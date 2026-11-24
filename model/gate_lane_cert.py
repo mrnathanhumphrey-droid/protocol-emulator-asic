@@ -144,6 +144,16 @@ every must-fire must turn its check red, or the gate is not testing what it says
                     symbol-generator images; n/a on an ISA without OP_SYMDEF
   M_LC_FT_UNSEEN    no ARM read as FALLTHROUGH                    -> check 3 red
   M_LC_FT_NOFLOOR   no lateness floor after the flush             -> check 3 red
+  check 24 THE TIMEOUT'S LAG IS RESET (ArmW.halfRange_after_tmo, 11-23): a FALLTHROUGH timeout
+           keeps ts, so its lateness (up to K + 1) is carried, and check 22's gap pays back only
+           each writeback's own. From every timed FALLTHROUGH ARM's timeout (PC+1) of every lane
+           of every window-certified image (slot off and 2), every path must reach, before a
+           second timed FALLTHROUGH ARM, a no-timeout ARM (its edge rebases ts: the lag is reset,
+           ArmW.halfRange_episode) or a timed plain ARM (its timeout halts the lane) -- or carry
+           a gap surplus sum(gap - (Rr + 3)) >= K + 1 (ArmW.reset_at_wb). Vacuous (no timed
+           FALLTHROUGH ARM) is red
+  M_LC_TMO_CHAIN    every no-timeout ARM read as a timed FALLTHROUGH ARM (the timeouts chain)
+                    -> check 24 red
 Static, < 2 s. Usage: python model/gate_lane_cert.py [dir holding usbdev.py]
 """
 from __future__ import annotations
@@ -524,6 +534,82 @@ def check_hfree(BB, LC, I, scheme="window"):
         return False, "%d writeback(s) short of hrel_of_gap: %s" % (len(rows), "; ".join(rows[:3]))
     return True, ("gap >= Rr + 3 on all %d non-ARM writebacks of %d %s-certified image runs "
                   "(slot off and 2): HfreeB.hrel_of_gap's premise" % (nwb, nimg, scheme))
+
+
+def check_tmo_reset(BB, LC, I, chain_mut=False):
+    """check 24 (ArmW, 11-23): the lag a FALLTHROUGH timeout carries is reset before the next
+    timeout can add to it. From each timed FALLTHROUGH ARM's PC+1, every path to its next ARM ends
+    at a no-timeout ARM (edge only: the rebase resets the lag), a timed plain ARM (its timeout
+    halts), or a timed FALLTHROUGH ARM reached with gap surplus sum(gap - (Rr + 3)) >= K + 1
+    (K = the lane's max Rr + 1). `chain_mut` (must-fire M_LC_TMO_CHAIN): every no-timeout ARM
+    read as a timed FALLTHROUGH ARM."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    orig = LC.certificate
+    per = {}
+
+    def spy(g, preds, gaps, k, B, tail, *a, **kw):
+        r = orig(g, preds, gaps, k, B, tail, *a, **kw)
+        if r is not None:
+            per[min(g)] = (g, gaps, r[2])
+        return r
+
+    def timed_ft(x):
+        if chain_mut and x["op"] == I.OP_ARM and x["delay"] == 0:
+            return True
+        return PC.arm_is_ft(x, I) and x["delay"] != 0
+
+    saved = BB.SLOT
+    rows, n = [], {"timed_ft": 0, "edge_reset": 0, "halts": 0, "surplus": 0, "loop": 0}
+    LC.certificate = spy
+    try:
+        for slot in (None, 2):
+            BB.SLOT = slot
+            for name, img in GB.corpus():
+                per.clear()
+                if BB._image_budget(img, scheme="window")["B"] is None:
+                    continue
+                for base, (g, gaps, Rr) in sorted(per.items()):
+                    K = max(Rr.values()) + 1
+                    for a in sorted(g):
+                        if not timed_ft(g[a][0]):
+                            continue
+                        n["timed_ft"] += 1
+                        stack = [(a + 1, 0, frozenset())]
+                        while stack:
+                            w, sur, seen = stack.pop()
+                            if w not in g:
+                                continue
+                            xw, succ = g[w]
+                            if xw["op"] == I.OP_ARM:
+                                if timed_ft(xw):
+                                    if sur >= K + 1:
+                                        n["surplus"] += 1
+                                    else:
+                                        rows.append("%s (slot %s) lane %d: timeout of w%d reaches "
+                                                    "timed FALLTHROUGH ARM w%d, surplus %d < K + 1 = %d"
+                                                    % (name, slot, base, a, w, sur, K + 1))
+                                elif xw["delay"] == 0:
+                                    n["edge_reset"] += 1
+                                else:
+                                    n["halts"] += 1
+                                continue
+                            if w in seen:
+                                n["loop"] += 1
+                                continue
+                            s2 = sur + sum(gp - (Rr[w] + 3) for gp in gaps[w])
+                            for s_ in succ:
+                                stack.append((s_, s2, seen | {w}))
+    finally:
+        LC.certificate = orig
+        BB.SLOT = saved
+    if n["timed_ft"] == 0:
+        return False, "no timed FALLTHROUGH ARM in the window-certified images: the check is vacuous"
+    if rows:
+        return False, "%d timeout path(s) chain without reset: %s" % (len(rows), "; ".join(rows[:3]))
+    return True, ("%d timed FALLTHROUGH ARM(s): every timeout path reset -- %d at a no-timeout "
+                  "ARM's edge, %d at a halting ARM, %d by gap surplus, %d loops with no ARM"
+                  % (n["timed_ft"], n["edge_reset"], n["halts"], n["surplus"], n["loop"]))
 
 
 #: ⛔ TRACKED DEBT, NOT AN EXEMPTION (check 23): pricing disagreements known and owed, each
@@ -1303,6 +1389,12 @@ def main():
     kills.append(("M_LC_HFREE_EDF", not k22,
                   "the gap check over the EDF-certified images (pair_busy, uart_tx_busy short): "
                   "check 22 red"))
+    # check 24: the FALLTHROUGH timeout's carried lag is reset (ArmW, 11-23)
+    ok24, msg24 = check_tmo_reset(BB, LC, I)
+    print("  check 24 %s  %s" % ("GREEN" if ok24 else "RED  ", msg24))
+    k24, _m = check_tmo_reset(BB, LC, I, chain_mut=True)
+    kills.append(("M_LC_TMO_CHAIN", not k24,
+                  "every no-timeout ARM read as a timed FALLTHROUGH ARM: check 24 red"))
     # check 23: one price per word (Wilson 11-22)
     ok23, msg23 = check_pricing(LC, I)
     print("  check 23 %s  %s" % ("GREEN" if ok23 else "RED  ", msg23))
@@ -1409,7 +1501,7 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21 and ok22 and ok23)
+             and ok20 and ok21 and ok22 and ok23 and ok24)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)
