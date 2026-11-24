@@ -304,7 +304,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ArmQInv.lean (11-24): an armed lane is not in its own dispatch, kept by stepBPR; the
        # no-timeout QUAL lane off USB stays armed for good
        "armNC_of_unarmed", "disp_ne_masked", "no_arm_park", "armNC_step", "armNC_runBPR",
-       "qual_nt_step", "qual_nt_armed_forever")
+       "qual_nt_step", "qual_nt_armed_forever",
+       # FtDrop.lean (11-24): lemma (b) restated on stepBKKR -- what an FT timeout leaves
+       # (probe points 4141 / 4142 / 4143, V2E1)
+       "ft_tmo_one_word", "ft_tmo_buf_empty", "ft_tmo_kill", "kill_files_nothingR", "ft_tmo_drop")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
