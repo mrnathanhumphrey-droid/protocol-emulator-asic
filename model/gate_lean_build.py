@@ -319,7 +319,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "armNCA_run", "not_wb_armed", "stepBTR_sel", "sel_armed", "head_after_arm", "not_self",
        "rule1_quiet", "tag_step", "tagInv_run", "tgtHead_of_cap", "head_step_tag", "port_cap",
        "port_mid", "psq_mid", "baseA_psq", "baseA_bsq", "baseA_sq", "baseA_nokill",
-       "lemma_a_tag")
+       "lemma_a_tag",
+       # ArmL2.lean (11-24, Wilson: every arming kind in the model; the park clears l_arm2): the
+       # two-pin level ARM latch over the QUAL run, and its hit condition (QUAL ignored on it)
+       "stepBQ2_Q", "runBQ2_Q", "runBQ2_B", "stepBQ2_park_arm2", "stepBQ2_arm_arm2",
+       "stepBQ2_arm2_keep", "armOK_arm2", "armOK_plain", "armEdges_qual", "armEdges_level")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
