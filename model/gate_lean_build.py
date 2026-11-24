@@ -300,7 +300,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "runBPR_halt_mono", "episode_cover",
        # ArmQ.lean (11-24): QUAL -- the latch (the park clears it, Wilson 11-23) and the qualifier
        "stepBPQ_B", "runBPQ_B", "stepBPQ_park_qual", "stepBPQ_arm_qual", "stepBPQ_qual_keep",
-       "qual_no_edge", "qual_nt_no_end", "qual_nt_stays_armed")
+       "qual_no_edge", "qual_nt_no_end", "qual_nt_stays_armed",
+       # ArmQInv.lean (11-24): an armed lane is not in its own dispatch, kept by stepBPR; the
+       # no-timeout QUAL lane off USB stays armed for good
+       "armNC_of_unarmed", "disp_ne_masked", "no_arm_park", "armNC_step", "armNC_runBPR",
+       "qual_nt_step", "qual_nt_armed_forever")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

@@ -17,7 +17,12 @@ trace), so QUAL enters in two parts:
 * the qualifier: `QualEdges` says the trace's edges respect `arm_q_ok` along the run (the replay's
   obligation). Under it, a QUAL lane off the USB lane never takes an edge (`qual_no_edge`); with a
   no-timeout ARM its arming never ends (`qual_nt_no_end`) and stays armed until the watchdog
-  (`qual_nt_stays_armed`). The park's rise is unconstrained: the park leaves `qual` false.
+  (`qual_nt_stays_armed`; every later cycle: `ArmQInv.qual_nt_armed_forever`). The park's rise is
+  unconstrained: the park leaves `qual` false.
+
+Images never reach that hang: `pe_isa.arm_lane_problems` refuses a QUAL ARM off the USB lane
+(both ways in `test/run_arm2.py`: `qual_off_usb_lane` refused, `qual_on_usb_lane` accepted).
+Corpus 11-24: 17 QUAL ARM words in 89 images, all on the USB lane, all no-timeout.
 
 Not modelled: the two-pin level ARM (`l_arm2`, which `arm_q_ok` does not gate).
 -/
