@@ -76,9 +76,17 @@ RTL_CONTRACTS = {
                 "mirrored; if the path reaches PC+2 it is refetched normally (Wilson 11-20 "
                 "ruling 1a, correcting the 11-19 'PC+2 the next word'). PC+1 captured by the "
                 "deadline is a lemma (from T >= FILL + L, ruling 1b), so no late PC+1 exists to "
-                "kill. Must-fire (agent 1): PC+2 left valid after the swap, caught",
+                "kill. THE DROP COVERS A WORD THAT LEAVES THE BUFFER IN THAT SAME CYCLE (V2E1, "
+                "Wilson 11-24): a buffered PC+2 the load moves into the emptied spare that cycle is "
+                "dropped too -- the drop wins over the load for the winner. Must-fire (agent 1): "
+                "PC+2 left valid after the swap, caught; V2E1's in 07a1150 (work/v2-final): the "
+                "drop's same-cycle-load guard removed, killed by the start-up-order image "
+                "run_ftflush.dw_image(1, 2, 8), timeout 2",
         "lean": "OrderT.ready_ft_timeout_T / ft_timeout_captured_T (READY_RULES ft_timeout): "
-                "the swap is the keep-flush keeping PC+1",
+                "the swap is the keep-flush keeping PC+1; FtDrop.ft_tmo_one_word / "
+                "ft_tmo_buf_empty (the flushed lane rebuilt from the start-of-cycle state, so the "
+                "drop wins over the load by construction); model must-fire model/mf_v2e1.py "
+                "(--fixed: one hand-built V2E1 state, caught every run; random: 42 / 1000)",
         "must_fire": {"status": OWED, "name": None}},
     "K7": {
         "what": "one fetch pointer per lane, shared by the slot fetches and the base refill; the "
