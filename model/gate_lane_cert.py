@@ -134,6 +134,16 @@ every must-fire must turn its check red, or the gate is not testing what it says
   check 22e the EDF images at gap >= Rr + 2 (RespEdfLe.wb_close_edf_le: hfree at or before the
            release, 11-23): the short writebacks are exactly EDF_HFREE_OWED, both ways
   M_LC_EDF_LE_STRICT the EDF check at the strict Rr + 3 (pair_busy short) -> check 22e red
+  check 22g THE GRID ROUTE (MixedClose.wb_close_mixed, 11-23): for each GRID_ROUTE lane y0 of an
+           EDF-certified image (slot off and 2): the other lanes carry no ARM and every price is a
+           positive multiple of the lane's period (GridPack.grid_run; they start together: no
+           header offset); y0's lateness is 0; the packing bound PackBound -- the most other-lane
+           decisions in a K-window, 3 cycles apart, one per (lane, release), each within
+           [release, release + Q_z] -- evaluated EXACTLY (search, every window offset over the
+           hyperperiod), K iterated to 3M + S + 3 (S = 0: no FALLTHROUGH ARM); y0's every
+           writeback gap >= R0 + 3 (hrel0, strict). Its writebacks then leave check 22e's shorts
+  M_LC_GRID_JITTER  the window count with independent jitter (branch_budget._decisions, no grid)
+                    -> check 22g red
   check 23 ONE PRICE PER WORD (Wilson 11-22, closing the class): every pricing path -- the stamp
            (cert_stamp._tuple), A2 (program_a2.lanes_of), lane_cert (_price) and spacing_of --
            equals pe_isa.dispatch_delay (the RTL's wb_dly) on every word of every image. A
@@ -496,7 +506,7 @@ def check_r_rules(BB, LC):
                 % (rw, re_, " (owed)" if owed_ok else "", DISARM_IMAGE, rl, missing or "none"))
 
 
-def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None):
+def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None, covered=frozenset()):
     """check 22 (L4 hfree, 11-21): HfreeB.hrel_of_gap's premise -- gap >= Rr + 3 on every non-ARM
     writeback (lane_cert.hfree_short) of every lane of every image the WINDOW scheme certifies
     (the composition's response bound, RespWinB.wb_bound_winBK_fl), the image universe slot off
@@ -529,7 +539,8 @@ def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None):
                     for w, i, gp, rr in LC.hfree_short(g, gaps, Rr, I, slack):
                         rows.append("%s (slot %s) w%d wb %d gap %d < Rr %d + %d"
                                     % (name, slot, w, i, gp, rr, slack))
-                        shorts.add((name, base, w))
+                        if (name, base) not in covered:
+                            shorts.add((name, base, w))
     finally:
         LC.certificate = orig
         BB.SLOT = saved
@@ -626,9 +637,128 @@ def check_tmo_reset(BB, LC, I, chain_mut=False):
 
 
 #: ⛔ OWED, NOT AN EXEMPTION (check 22e, rtl_contracts.COMPOSITION edf_hfree): EDF writebacks
-#: short of gap >= Rr + 2, (image, lane base word, word). uart_tx_busy lane 0's REARM (gap 20)
-#: against its EDF R 158 (RTL worst 14): needs an offset-aware bound. Exact both ways.
-EDF_HFREE_OWED = {("uart_tx_busy_image.hex", 0, 10)}
+#: short of gap >= Rr + 2 and not covered by the grid route (check 22g), (image, lane base word,
+#: word). Exact both ways. Empty since 11-23: uart_tx_busy lane 0 moved to GRID_ROUTE.
+EDF_HFREE_OWED = set()
+
+#: the grid route (check 22g, MixedClose.wb_close_mixed): image -> the lane y0 bounded by the
+#: window argument with hM from the other lanes' release grid
+GRID_ROUTE = {"uart_tx_busy_image.hex": 0}
+
+
+def _pack_max(K, jobs, r):
+    """PackBound evaluated exactly: the most placements at cycles of [r, r + K), 3 apart, each a
+    distinct job (lo, hi) with lo <= t <= hi (search)"""
+    from functools import lru_cache
+    jobs = [j for j in jobs if j[1] >= r and j[0] < r + K]
+
+    @lru_cache(maxsize=None)
+    def best(t, used):
+        if t >= r + K:
+            return 0
+        b = best(t + 1, used)
+        for i, (lo, hi) in enumerate(jobs):
+            if not (used >> i) & 1 and lo <= t <= hi:
+                b = max(b, 1 + best(t + 3, used | (1 << i)))
+        return b
+    return best(r, 0)
+
+
+def check_grid_route(BB, LC, I, jitter_mut=False):
+    """check 22g: MixedClose.wb_close_mixed's premises for each GRID_ROUTE lane, from the image and
+    the EDF certificate. -> (ok, message, {(image, y0 base word)} covered). `jitter_mut` (must-fire
+    M_LC_GRID_JITTER): the window count with independent jitter (no grid)."""
+    import math
+    import gen_branch_budget as GB
+    orig = LC.certificate
+    per = {}
+
+    def spy(g, preds, gaps, k, B, tail, *a, **kw):
+        r = orig(g, preds, gaps, k, B, tail, *a, **kw)
+        if r is not None:
+            per[min(g)] = (g, gaps, r[0], r[2])
+        return r
+    saved = BB.SLOT
+    rows, covered, notes, nrun = [], set(), [], 0
+    LC.certificate = spy
+    try:
+        for slot in (None, 2):
+            BB.SLOT = slot
+            for name, img in GB.corpus():
+                if name not in GRID_ROUTE:
+                    continue
+                per.clear()
+                if BB._image_budget(img, scheme="edf")["B"] is None:
+                    rows.append("%s (slot %s): not EDF-certified" % (name, slot))
+                    continue
+                nrun += 1
+                lanes = sorted(I.lane_programs(img))
+                y0 = GRID_ROUTE[name]
+                bw = {l: I.read_header(img, l)["base_word"] for l in lanes}
+                if any(bw[l] not in per for l in lanes):
+                    rows.append("%s (slot %s): a lane without a certificate" % (name, slot))
+                    continue
+                g0g, g0gaps, lat0, rr0 = per[bw[y0]]
+                if max(lat0.values()) != 0:
+                    rows.append("%s (slot %s): y0 lateness %d != 0" % (name, slot, max(lat0.values())))
+                    continue
+                if any(LC.PC.arm_is_ft(x, I) for x, _s in g0g.values()) or any(
+                        x["op"] == I.OP_ARM for l in lanes for x, _s in per[bw[l]][0].values()):
+                    rows.append("%s (slot %s): an ARM (S and the grid need none)" % (name, slot))
+                    continue
+                grid = {}
+                for z in lanes:
+                    if z == y0:
+                        continue
+                    g, gaps, _lat, rr = per[bw[z]]
+                    prices = [LC._price(x, I) for x, _s in g.values()]
+                    if min(prices) <= 0:
+                        rows.append("%s (slot %s) lane %d: a zero price" % (name, slot, z))
+                        break
+                    pd = 0
+                    for pr in prices:
+                        pd = math.gcd(pd, pr)
+                    grid[z] = (pd, max(rr.values()), g, gaps)
+                else:
+                    H = 1
+                    for pd, _q, _g, _gp in grid.values():
+                        H = H * pd // math.gcd(H, pd)
+                    K = 3
+                    for _ in range(50):
+                        if jitter_mut:
+                            M = sum(BB._decisions(g, gp, K, q) or 99 for _pd, q, g, gp in grid.values())
+                        else:
+                            M = 0
+                            for r in range(H):
+                                jobs = [(pd * k, pd * k + q) for pd, q, _g, _gp in grid.values()
+                                        for k in range((r - q) // pd - 1, (r + K) // pd + 2)]
+                                M = max(M, _pack_max(K, jobs, r))
+                        Kn = 3 * M + 0 + 3
+                        if Kn == K:
+                            break
+                        K = Kn
+                    else:
+                        rows.append("%s (slot %s): K does not settle" % (name, slot))
+                        continue
+                    R0 = K - 1
+                    short = [(w, gp) for w, (x, _s) in g0g.items() if x["op"] != I.OP_ARM
+                             for gp in g0gaps[w] if gp < R0 + 3]
+                    if short:
+                        rows.append("%s (slot %s) lane %d: R0 %d (M %d, K %d), gap %d < R0 + 3"
+                                    % (name, slot, y0, R0, M, K, min(gp for _w, gp in short)))
+                        continue
+                    covered.add((name, bw[y0]))
+                    notes.append("%s (slot %s) lane %d: M %d, K %d, R0 %d <= min gap %d - 3"
+                                 % (name, slot, y0, M, K, R0,
+                                    min(gp for w, (x, _s) in g0g.items() for gp in g0gaps[w])))
+    finally:
+        LC.certificate = orig
+        BB.SLOT = saved
+    if nrun == 0:
+        return False, "no GRID_ROUTE image run: the check is vacuous", covered
+    if rows:
+        return False, "; ".join(rows[:3]), covered
+    return True, "; ".join(notes), covered
 
 
 #: ⛔ TRACKED DEBT, NOT AN EXEMPTION (check 23): pricing disagreements known and owed, each
@@ -1414,10 +1544,19 @@ def main():
     k24, _m = check_tmo_reset(BB, LC, I, chain_mut=True)
     kills.append(("M_LC_TMO_CHAIN", not k24,
                   "every no-timeout ARM read as a timed FALLTHROUGH ARM: check 24 red"))
-    # check 22e: the EDF images at gap >= Rr + 2 (RespEdfLe), short exactly the owed
-    ok22e, msg22e = check_hfree(BB, LC, I, scheme="edf", slack=2, owed=EDF_HFREE_OWED)
+    # check 22g: the grid route (MixedClose.wb_close_mixed) for GRID_ROUTE lanes
+    ok22g, msg22g, cov22g = check_grid_route(BB, LC, I)
+    print("  check 22g %s  %s" % ("GREEN" if ok22g else "RED  ", msg22g))
+    k22g, _m, _c = check_grid_route(BB, LC, I, jitter_mut=True)
+    kills.append(("M_LC_GRID_JITTER", not k22g,
+                  "the window count with independent jitter (no grid): check 22g red"))
+    # check 22e: the EDF images at gap >= Rr + 2 (RespEdfLe), short exactly the owed, the grid
+    # route's lanes excluded
+    ok22e, msg22e = check_hfree(BB, LC, I, scheme="edf", slack=2, owed=EDF_HFREE_OWED,
+                                covered=cov22g)
     print("  check 22e %s  %s" % ("GREEN" if ok22e else "RED  ", msg22e))
-    k22e, _m = check_hfree(BB, LC, I, scheme="edf", slack=3, owed=EDF_HFREE_OWED)
+    k22e, _m = check_hfree(BB, LC, I, scheme="edf", slack=3, owed=EDF_HFREE_OWED,
+                           covered=cov22g)
     kills.append(("M_LC_EDF_LE_STRICT", not k22e,
                   "the EDF check at the strict gap (Rr + 3): pair_busy short, not owed: check 22e red"))
     # check 23: one price per word (Wilson 11-22)
@@ -1526,7 +1665,7 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21 and ok22 and ok22e and ok23 and ok24)
+             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)

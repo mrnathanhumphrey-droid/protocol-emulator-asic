@@ -412,7 +412,7 @@ COMPOSITION = {
     # 11-21 (hfree_measure, RTL traces): the EDF theorems (EdfB, RespEdf) carry their own hfree;
     # the gap route does not give it on two EDF-certified images although the RTL meets it
     "edf_hfree": {
-        "status": "owed",
+        "status": "proved",
         "steps": [
             # proved 11-23 (Nate's go): hfree at or before the release suffices (the strictness
             # only kept y out of its own dispatch at the window's first cycle; Lemma A's step
@@ -421,11 +421,14 @@ COMPOSITION = {
             {"step": "hfree under the EDF response bounds, gap >= Rr + 2 (pair_busy)",
              "status": "proved",
              "theorems": ("lemA_run_n0", "lemmaA_n0", "wb_bound_edf_le", "wb_close_edf_le")},
-            {"step": "hfree under the EDF response bounds: uart_tx_busy lane 0", "status": "owed",
-             "what": "uart_tx_busy lane 0 (REARM gap 20, EDF R 158: ds 255 against four lanes at "
-                     "ds 20, 13 EDF-earlier words each; the window bound settles near 38 with "
-                     "jitter 14; RTL worst response 14, every lane on the grid) -- an offset-aware "
-                     "bound (gate_lane_cert EDF_HFREE_OWED)"},
+            # proved 11-23 (Nate's go): uart_tx_busy lane 0 (REARM gap 20, EDF R 158; window with
+            # jitter ~38) on the grid route: lanes 1-4 release together every 20 cycles, so at
+            # most 4 other-lane decisions in any 15-window (PackBound, exact), R0 = 14 (RTL worst
+            # 14) < gap 20 - 3; gate_lane_cert check 22g
+            {"step": "hfree under the EDF response bounds: uart_tx_busy lane 0 (the grid route)",
+             "status": "proved",
+             "theorems": ("decListR_len", "mem_decListR", "pair_decListR", "grid_run", "hM_grid",
+                          "wb_close_mixed")},
         ]},
 }
 
@@ -439,6 +442,11 @@ COMP_EARLY_MUT = False
 def composition_problems(key, comp=None):
     """check 21 (Wilson 11-19): [problem] in COMPOSITION. `key`: gate_lean_build.KEY."""
     comp = COMPOSITION if comp is None else comp
+    if COMP_EARLY_MUT:
+        # the must-fire plants its own owed step (11-23: every real step is proved, so a mutant
+        # that only relabels milestones would find nothing to catch)
+        comp = dict(comp, planted_by_gate={"status": "owed", "steps": [
+            {"step": "planted", "status": "owed", "what": "must-fire M_RC_COMP_EARLY"}]})
     probs = []
     for m, v in sorted(comp.items()):
         st = "proved" if COMP_EARLY_MUT else v.get("status")
