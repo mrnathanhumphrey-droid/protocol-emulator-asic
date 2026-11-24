@@ -71,12 +71,23 @@ RTL_CONTRACTS = {
                 "underkill)",
         "must_fire": {"status": OWED, "name": None}},
     "K6": {
-        "what": "at a FALLTHROUGH timeout the head select moves to the timeout word (PC+1, "
-                "fetched second behind the edge word) and the edge word (PC+2) is dropped -- K2 "
-                "mirrored; if the path reaches PC+2 it is refetched normally (Wilson 11-20 "
-                "ruling 1a, correcting the 11-19 'PC+2 the next word'). PC+1 captured by the "
-                "deadline is a lemma (from T >= FILL + L, ruling 1b), so no late PC+1 exists to "
-                "kill. THE DROP COVERS A WORD THAT LEAVES THE BUFFER IN THAT SAME CYCLE (V2E1, "
+        # K6's PLACEMENT (Wilson 11-22, restated 11-24 -- it replaced the 11-20 "swap at the
+        # timeout"; the RTL is on it: agent 1 11-24, pe_engine.v ft_k6 / cix / ft_kv)
+        "what": "at an FT ARM's writeback the timeout word (PC+1) takes the head and the edge "
+                "word (PC+2) is held as the spare: the freed slot takes PC+1 and the select does "
+                "not flip while the spare holds or is receiving the edge word (no-swap, ft_k6); "
+                "the edge word is never filed into the head (spare, else the buffer: cix = pedge "
+                "? six). At a timeout nothing moves: the head already holds PC+1, and the held "
+                "PC+2 is invalidated. At the edge the select flips to the spare-held edge word "
+                "(K3: only the select moves); a buffered or capturing edge word goes into the "
+                "head. This is hord: the edge word is never the head a retirement consumes. The "
+                "fetch order stays edge word first. The model's spec engine (BufEng / OrderT) "
+                "describes the same run with head and spare exchanged on a no-swap lane: the "
+                "renaming (SwapRen / SwapRenK / RtlRun) maps the RTL-side run onto it, and its "
+                "keep-flush at the timeout (the select moving to PC+1) is that mirror, not a "
+                "swap in the RTL. If the path reaches PC+2 it is refetched normally (11-20 1a). "
+                "PC+1 captured by the deadline is a lemma (from T >= FILL + L, ruling 1b), so no "
+                "late PC+1 exists to kill. THE DROP COVERS A WORD THAT LEAVES THE BUFFER IN THAT SAME CYCLE (V2E1, "
                 "Wilson 11-24): a buffered PC+2 the load moves into the emptied spare that cycle is "
                 "dropped too -- the drop wins over the load for the winner. Must-fire (agent 1): "
                 "PC+2 left valid after the swap, caught; V2E1's in 07a1150 (work/v2-final): the "

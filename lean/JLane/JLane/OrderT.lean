@@ -2,6 +2,13 @@ import JLane.ComposeB
 /-!
 # Brick K6t — the timeout word on the timeout path (Wilson 11-20, rulings 1a / 1b)
 
+**K6's placement (Wilson 11-22, restated 11-24) supersedes the 11-20 wording below for the RTL:**
+at an FT ARM's writeback the timeout word PC+1 takes the head and the edge word PC+2 is held as
+the spare (no swap while the spare holds or is receiving the edge word); at a timeout nothing
+moves and the held PC+2 is invalidated. This file works on the spec engine (BufEng), where the
+same run has head and spare exchanged on a no-swap lane: the renaming (SwapRen / SwapRenK /
+RtlRun) carries the RTL-side run onto it, and the "select moves to PC+1" below is that mirror.
+
 K6 (Wilson 11-20 ruling 1a): **at a FALLTHROUGH timeout the head select moves to the timeout word
 PC+1 and the edge word PC+2 is dropped** -- K2 mirrored; PC+2 is refetched if the path reaches
 it. On the buffered engine this is the keep-flush the edge already is (`FlushKill.stepBKK`,
