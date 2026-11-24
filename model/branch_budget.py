@@ -188,7 +188,8 @@ READY_RULES = {
                         "release. RTL contract: agent 1's K1-K5 + the scan fix (liveFl); a "
                         "buffered edge word moves to the head in the flush cycle (ruling (a))"},
     # Wilson 11-24 (the edge before the edge word's capture): an FT ARM in the lane's primed
-    # prefix (offset <= slot_depth from the lane's first word, captured at start-up) has PC+1
+    # prefix (offset < slot_depth from the lane's first word -- priming loads head + spare,
+    # agent 1 11-24 -- captured at start-up) has PC+1
     # primed first (K12's timeout-first order, agent 1's run_ftflush.dw_image), so the edge word
     # is not the ARM's next fetch -- ready_ft_edge_head's hidxH fails and ft_edge_margin_scan's
     # premise (the edge word = the ARM's first slot fetch) does not hold. Owed until the start-up
@@ -351,8 +352,11 @@ def _slot_ready_tagged(g, I, depth, gaps, k=None):
             # _image_budget's certificate loop (slot_timeout_drop)
             prev = g.get(a - 1)
             after_arm = prev is not None and prev[0]["op"] == I.OP_ARM
-            # captured at start-up (Wilson 11-24): the timeout word is primed first
-            startup = a - min(g) <= k["slot_depth"] and not FT_STARTUP_MUT
+            # captured at start-up (Wilson 11-24): priming loads the head and the spare
+            # (offsets 0, 1; agent 1 11-24: slot fetches start at offset 2, held until every
+            # lane is primed). Offset 0: PC+1 primed before the edge word (inverted). Offset 1:
+            # the order after priming is unmeasured and unmodelled -- refused until EdgeBuf
+            startup = a - min(g) < k["slot_depth"] and not FT_STARTUP_MUT
             for w in g[a][1]:
                 if w not in g:
                     continue

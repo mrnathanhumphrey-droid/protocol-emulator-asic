@@ -169,7 +169,8 @@ every must-fire must turn its check red, or the gate is not testing what it says
                     -> check 24 red
   check 25 FT EDGE READINESS ONLY IN THE EDGE-FIRST ORDER (Wilson 11-24): at slot 2, every FT
            arming of every image whose edge word is counted ready (ft_edge_inputs) is beyond the
-           lane's primed prefix (offset > slot_depth): there the edge word is the ARM's first
+           lane's primed prefix (offset >= slot_depth: priming loads head + spare, agent 1
+           11-24): there the edge word is the ARM's first
            slot fetch and ft_edge_margin_scan + the port-wait test bound its capture by the edge
            (K10). An ARM captured at start-up (PC+1 primed first) is ft_edge_startup (owed) and
            charged the refetch. Vacuous (no FT arming) is red
@@ -589,8 +590,8 @@ def check_ft_edge_order(BB, LC, I, startup_mut=False):
                 for a, v in sorted(fi.get(l, {}).items()):
                     off = a - min(g)
                     rows.append((name, l, a, off, v["edge_ready"]))
-                    if v["edge_ready"] and off <= depth:
-                        bad.append("%s lane %d w%d (offset %d <= %d)" % (name, l, a, off, depth))
+                    if v["edge_ready"] and off < depth:
+                        bad.append("%s lane %d w%d (offset %d < %d)" % (name, l, a, off, depth))
     finally:
         BB.SLOT, BB.FT_STARTUP_MUT = saved
     if not rows:
@@ -599,9 +600,9 @@ def check_ft_edge_order(BB, LC, I, startup_mut=False):
         return False, ("edge word counted ready for an ARM captured at start-up (the timeout "
                        "word primed first): %s" % "; ".join(bad[:3]))
     nr = sum(1 for r in rows if r[4])
-    ns = sum(1 for r in rows if r[3] <= depth)
+    ns = sum(1 for r in rows if r[3] < depth)
     return True, ("%d FT armings at slot 2: %d with the edge word ready, all beyond the primed "
-                  "prefix (offset > %d); %d at start-up, not ready (ft_edge_startup owed, "
+                  "prefix (offset >= %d); %d at start-up, not ready (ft_edge_startup owed, "
                   "refetch charged)" % (len(rows), nr, depth, ns))
 
 
@@ -1163,7 +1164,7 @@ def _ft_slot_image(I, T, d1=80, lead=0):
     path, PC+2) -> LEVEL 0 -> REARM; the other lanes idle (run_arm2.ft_race_image's shape at
     spacing d1). The header goes through pe_isa.d_fields, the encoder the real images use
     (Wilson 11-17: a check never tests a packing the images do not have). `lead` LEVEL words
-    before the ARM: lead > slot_depth puts it beyond the primed prefix (the edge-first order,
+    before the ARM: lead >= slot_depth puts it beyond the primed prefix (the edge-first order,
     Wilson 11-24; at lead 0 the ARM is captured at start-up, ft_edge_startup)"""
     l0 = I.ACT_BASE
     prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(lead)]
