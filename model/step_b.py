@@ -634,6 +634,22 @@ def step_bpr(P, B, ext):
                    for l in L],
             "halt": [B["halt"][l] or ph[l] or bool(wd[l]) for l in L]}
 
+
+def step_bpq(P, Q, ext):
+    """ArmQ.stepBPQ: step_bpr on Q["B"] and the QUAL latch (l_armqual): the clocked park clears it
+    (Wilson 11-23), an ARM's writeback sets it from count[1] (ext["qual_w"]), else it holds."""
+    B = Q["B"]
+    A = B["A"]
+    x = A["X"]["x"]
+    ret = bool(_g(ext, "ret", True))
+    is_arm = bool(_g(ext, "is_arm", False))
+    L = range(K)
+    pk = [x["st"] == "wb" and l == x["cur"] and bool(_g(ext, "park", False)) for l in L]
+    ar = [arms_a(A, l, ret, is_arm) for l in L]
+    qw = bool(_g(ext, "qual_w", False))
+    return {"B": step_bpr(P, B, ext),
+            "qual": [False if pk[l] else (qw if ar[l] else Q["qual"][l]) for l in L]}
+
 def self_test_rtl(seeds=10, cycles=5000):
     """With no no-swap writeback, the RTL's buffered step IS BufEng's on well-formed states (the
     head-first load meets the spare load: a buffered word sits behind a valid head, WfB.bh)."""

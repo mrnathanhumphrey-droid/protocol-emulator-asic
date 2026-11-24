@@ -35,8 +35,8 @@ lane (`EngBP.parks`, `isPark`). It latches not-FALLTHROUGH, no-timeout and the o
 (`hdW`: the held action's HIGH length, `ck_hdly`), so its rise is a plain edge released at
 `now + max 1 hdly` (`stepBPR_park`, `fl_of_not_ft`, `stepBPR_pe_rel`). The watchdog
 (`CK_STRETCH_TO`) is a free input `wd` (the RTL's `l_ckpark & l_ckwdog >= CK_STRETCH_TO`, read
-off the trace): it halts and disarms the lane (`stepBPR_wd_halt`). QUAL is not modelled, so
-clearing `l_armqual` has no model counterpart yet.
+off the trace): it halts and disarms the lane (`stepBPR_wd_halt`). QUAL and the park's clearing
+of `l_armqual` are in `ArmQ` (`stepBPQ`, a latch on top of this step).
 -/
 namespace JLane
 

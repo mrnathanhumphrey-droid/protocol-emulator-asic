@@ -297,7 +297,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ... item 6: the slack that pays the timeout's lag back
        "cntW_shift", "notMid_after_wb", "reset_at_wb", "halfRange_after_tmo_reset",
        # ... item 7: every included cycle is in a proved case
-       "runBPR_halt_mono", "episode_cover")
+       "runBPR_halt_mono", "episode_cover",
+       # ArmQ.lean (11-24): QUAL -- the latch (the park clears it, Wilson 11-23) and the qualifier
+       "stepBPQ_B", "runBPQ_B", "stepBPQ_park_qual", "stepBPQ_arm_qual", "stepBPQ_qual_keep",
+       "qual_no_edge", "qual_nt_no_end", "qual_nt_stays_armed")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
