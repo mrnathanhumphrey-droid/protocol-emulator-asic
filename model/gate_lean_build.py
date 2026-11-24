@@ -2,6 +2,9 @@
 """gate_lean_build -- the Lean proofs, built and audited in CI (Wilson 11-12, approved).
 
   1. `lake build` in lean/JLane exits 0
+  1b. `lake build replay` exits 0 -- the replay executable (Replay.lean, CI ln1's `lake exe
+     replay`), which the default target does not build: from 015df45 (11-13) to c9cef14 it did not
+     compile (Engine.npf unset) while this gate stayed green (found by ln1, 11-23)
   2. no `sorry` token in lean/JLane/JLane/*.lean outside comments
   3. no `axiom` declaration in those sources
   4. `#print axioms` for every theorem in KEY (the published results) -- run through
@@ -34,6 +37,8 @@ MUST-FIRES, on a temporary copy of the tree:
                  WfB.bh and OrdB.o3, which no longer build)                 -> check 1 red
   M_LEAN_SWAP_ALWAYS  SwapRen's RTL step flips the select at every retiring writeback (the
                  no-swap ignored): sim_step no longer builds              -> check 1 red
+  M_LEAN_REPLAY  Replay.lean's toEngine without its `npf` field (the 015df45 break)
+                                                                            -> check 1b red
 All six are judged by the same `judge` as the clean arm (gate_meta's stub on it turns the gate
 red). The other direction (a listed binder the signature lacks) is shown red on the clean
 build's binders with a stale name added to a copy of PREMISES (no rebuild); likewise every
@@ -655,6 +660,10 @@ def judge(tree, names=KEY):
                        encoding="utf-8", errors="replace")
     if r.returncode != 0:
         return ["lake build failed: %s" % (r.stdout + r.stderr)[-300:]], {}
+    r = subprocess.run(["lake", "build", "replay"], cwd=tree, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        probs.append("lake build replay failed: %s" % (r.stdout + r.stderr)[-300:])
     s, a = scan(tree)
     if s:
         probs.append("`sorry` in %s" % ", ".join(s))
@@ -672,6 +681,9 @@ def judge(tree, names=KEY):
     got["_consts"] = consts
     got["_binders"] = binders
     return probs, got
+
+
+CRLF, LF = chr(13) + chr(10), chr(10)
 
 
 def _mutant_tree(kind):
@@ -693,6 +705,16 @@ def _mutant_tree(kind):
         for a, b in reps:
             assert src.count(a) == 1, a
             src = src.replace(a, b)
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(src)
+        return tmp, dst
+    if kind == "replay":
+        p = os.path.join(dst, "Replay.lean")
+        src = open(p, encoding="utf-8").read().replace(CRLF, LF)
+        a = "    cur := toLane r.cur" + LF
+        i = src.index(a) + len(a)
+        j = src.index("    npf := fun _ _ => false }", i) + len("    npf := fun _ _ => false }")
+        src = src[:i - 1] + " }" + src[j:]
         with open(p, "w", encoding="utf-8") as fh:
             fh.write(src)
         return tmp, dst
@@ -738,7 +760,7 @@ def main() -> int:
                  ", ".join(sorted(spec["contract"])), len(spec["shape"])))
     for p in probs:
         print("  ***", p)
-    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap"):
+    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "replay"):
         tmp, tree = _mutant_tree(kind)
         try:
             mp, _ = judge(tree, KEY + ((PLANT_THM,) if kind in ("sorry", "axiom") else ()))
@@ -753,9 +775,11 @@ def main() -> int:
                 # builds (BufEng's WfB / OrdB proofs, EdgeBuf downstream)
                 "edgebuf": "lake build failed",
                 # sim_step's select no longer matches: the tree does not build
-                "swap": "lake build failed"}[kind]
+                "swap": "lake build failed",
+                # the replay executable no longer compiles; the library still builds
+                "replay": "lake build replay failed"}[kind]
         name = {"premise": "PREMISE_UNLISTED", "edgebuf": "EDGE_BUFFERED",
-                "swap": "SWAP_ALWAYS"}.get(kind, kind.upper())
+                "swap": "SWAP_ALWAYS", "replay": "REPLAY"}.get(kind, kind.upper())
         hit = [p for p in mp if want in p]
         red = bool(hit)
         print("  must-fire M_LEAN_%-6s %s  %s" % (name, "RED (killed)" if red else "*** SURVIVED",
