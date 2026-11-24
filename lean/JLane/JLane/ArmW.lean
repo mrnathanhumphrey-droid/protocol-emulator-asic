@@ -80,6 +80,11 @@ chosen lag `L` (from the cycle after it, every cycle at most `L + K + 1` behind 
 `halfRange_after_tmo_reset` -- after a timeout, one writeback with `dly + ext ≥ 2K + 3 + reb`
 returns the lane to its pre-timeout bound, `now ≤ ts + L + K + 2`: **with that slack once per
 timeout, FALLTHROUGH timeouts do not accumulate**.
+
+Item 7, the cover: `episode_cover` -- every unarmed, unhalted cycle of `runBPR` is unarmed since
+the start, or follows its last arming, which ended at an edge or a FALLTHROUGH timeout (a
+watchdog or plain-timeout end halts the lane for good, `runBPR_halt_mono`): every included cycle
+is in `halfRange_BPR`, `halfRange_episode` or `halfRange_after_tmo`'s case.
 Excluded by design: lanes while armed with no timeout, parked, or halted.
 -/
 namespace JLane
@@ -1747,6 +1752,105 @@ theorem halfRange_after_tmo_reset (D : Nat)
     wdt nwt kt B0 hA0 (e + 1 + (w + 1 + n)) y, ?_⟩
   simp only at hb
   omega
+
+/-! ### Item 7: every included cycle is in a proved case
+
+An unarmed, unhalted cycle of `runBPR` is either unarmed since the start (`halfRange_BPR`'s run)
+or after its last arming, which ended at an edge (`halfRange_episode`) or a FALLTHROUGH timeout
+(`halfRange_after_tmo`, check 24): the other ends -- the watchdog, a plain timeout -- halt the
+lane for good. -/
+
+theorem runBPR_halt_mono (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
+    (y : Lane) (a : Nat)
+    (h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt a B0).halt y = true) :
+    ∀ i, (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (a + i) B0).halt y = true
+  | 0 => h
+  | i + 1 => stepBPR_halt_mono P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ y
+      (runBPR_halt_mono wdt nwt kt B0 y a h i)
+
+/-- **The cover.** -/
+theorem episode_cover (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (y : Lane)
+    (n : Nat)
+    (ha : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.armed y = false)
+    (hh : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).halt y = false) :
+    (∀ m, m ≤ n →
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y = false) ∨
+    ∃ j, j < n ∧
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.armed y = true ∧
+      ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.hit y = true ∨
+        ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).tmo win y = true ∧
+          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).ft y = true)) ∧
+      ∀ m, j < m → m ≤ n →
+        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y = false := by
+  rcases least_or_none (fun k => (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+      (n - k) B0).A.armed y = true) (n + 1) with ⟨k0, hk0, harm, hmin⟩ | hno
+  · right
+    have hk1 : 1 ≤ k0 := by
+      rcases Nat.eq_zero_or_pos k0 with h0 | h0
+      · subst h0; simp only [Nat.sub_zero] at harm; rw [ha] at harm; cases harm
+      · exact h0
+    refine ⟨n - k0, by omega, harm, ?_, ?_⟩
+    · -- armed at j, unarmed at j + 1: the arming ended (or the watchdog fired)
+      have hnext : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+          (n - k0 + 1) B0).A.armed y = false := by
+        have := hmin (k0 - 1) (by omega)
+        rw [show n - (k0 - 1) = n - k0 + 1 by omega] at this
+        cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+          (n - k0 + 1) B0).A.armed y
+        · rfl
+        · exact absurd h this
+      -- a halt at j + 1 would last to n
+      have nohalt : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+          (n - k0 + 1) B0).halt y = false := by
+        cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+          (n - k0 + 1) B0).halt y
+        · rfl
+        · have := runBPR_halt_mono P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0 y
+            (n - k0 + 1) h (k0 - 1)
+          rw [show n - k0 + 1 + (k0 - 1) = n by omega, hh] at this
+          cases this
+      generalize hB : runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (n - k0) B0
+        = B at harm hnext nohalt ⊢
+      have hstep : runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (n - k0 + 1) B0
+          = stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW
+              (wdt B.A.X.x.e.now) (nwt B.A.X.x.e.now) (kt B.A.X.x.e.now) B := by
+        rw [← hB]; rfl
+      rw [hstep] at hnext nohalt
+      have hA : (if (B.ends win y || wdt B.A.X.x.e.now y) = true then false
+          else if (B.A.arms P isArm y || B.parks isPark y) = true then true else B.A.armed y)
+          = false := hnext
+      have hH : (B.halt y || B.ph win y || wdt B.A.X.x.e.now y) = false := nohalt
+      simp only [Bool.or_eq_false_iff] at hH
+      obtain ⟨⟨_, hph⟩, hwd⟩ := hH
+      have hend : B.ends win y = true := by
+        cases he : B.ends win y
+        · rw [he, hwd] at hA; simp only [Bool.or_self, Bool.false_eq_true, if_false] at hA
+          split at hA
+          · cases hA
+          · rw [harm] at hA; cases hA
+        · rfl
+      unfold EngBP.ends at hend
+      cases hhit : B.A.hit y
+      · rw [hhit, Bool.false_or] at hend
+        right
+        refine ⟨hend, ?_⟩
+        cases hft : B.ft y
+        · unfold EngBP.ph at hph; rw [hend, hft] at hph; cases hph
+        · rfl
+      · left; rfl
+    · intro m h1 h2
+      have := hmin (n - m) (by omega)
+      rw [show n - (n - m) = m by omega] at this
+      cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y
+      · rfl
+      · exact absurd h this
+  · left
+    intro m hm
+    have := hno (n - m) (by omega)
+    rw [show n - (n - m) = m by omega] at this
+    cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y
+    · rfl
+    · exact absurd h this
 
 end
 

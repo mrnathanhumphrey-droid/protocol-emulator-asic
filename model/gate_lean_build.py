@@ -283,7 +283,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "progress_W", "from_anchor", "envelope_rel", "tmo_late", "restart_at_tmo",
        "halfRange_after_tmo",
        # ... item 6: the slack that pays the timeout's lag back
-       "cntW_shift", "notMid_after_wb", "reset_at_wb", "halfRange_after_tmo_reset")
+       "cntW_shift", "notMid_after_wb", "reset_at_wb", "halfRange_after_tmo_reset",
+       # ... item 7: every included cycle is in a proved case
+       "runBPR_halt_mono", "episode_cover")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
