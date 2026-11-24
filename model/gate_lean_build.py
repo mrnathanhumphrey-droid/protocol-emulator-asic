@@ -312,12 +312,14 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # flight
        "pkillR", "ft_tmo_spare", "ft_edge_kill",
        # ArmA.lean (11-24, Wilson's lemma (a) on K6's placement): while FT-armed the edge word is
-       # never in the head slot, on the RTL-side run (runBTR); the capture's slot from the
-       # issue-time latch; the filing rule's remainder premised (K6, rule 1)
+       # never in the head slot, on the RTL-side run (runBTR) with rule 1 in the engine
+       # (SwapRenK.rule1: the edge-tagged fetch / capture / load never into the head; Nate 11-24
+       # route 1); the tag's correctness (pett = the RTL's pedge) premised, checked by the replay
        "armNCA_of_unarmed", "disp_ne_armed", "stepBTR_disp", "arms_wb", "armNCA_step",
-       "armNCA_run", "not_wb_armed", "stepBTR_sel", "sel_armed", "head_after_arm", "head_step",
-       "lemma_a", "not_self", "issue_latch", "port_keep", "latch_step", "cap_ok", "head_step_latch",
-       "lemma_a_latch")
+       "armNCA_run", "not_wb_armed", "stepBTR_sel", "sel_armed", "head_after_arm", "not_self",
+       "rule1_quiet", "tag_step", "tagInv_run", "tgtHead_of_cap", "head_step_tag", "port_cap",
+       "port_mid", "psq_mid", "baseA_psq", "baseA_bsq", "baseA_sq", "baseA_nokill",
+       "lemma_a_tag")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -410,12 +412,12 @@ PREMISES = {
     # OrderH (Wilson 11-20, K9 / K10): the FT edge word on the armed run. Every premise is a
     # contract or the run's shape (its start from reset -- order, nothing armed -- the flush at
     # f, and L3's valid head there, ComposeB.head_valid_runBK); no per-image condition
-    # ArmA (Wilson 11-24, lemma (a)): K6's placement on the RTL-side run; the no-swap writeback
-    # and the edge word's filing (rule 1: never into the head) are K6's contract
-    "lemma_a_latch": {
+    # ArmA (Wilson 11-24, lemma (a)): K6's placement on the RTL-side run with rule 1 in the
+    # engine; the no-swap writeback (ft_k6) and the edge tag (pett = the RTL's pedge) premised
+    "lemma_a_tag": {
         "applies": {},
-        "contract": {"ft_placement": ("hnw", "hlat0", "hiss", "hpbE", "hloadE")},
-        "shape": ("h0", "harm"),
+        "contract": {"ft_placement": ("hnw",), "edge_tag": ("htag",)},
+        "shape": ("h0", "harm", "hT0"),
         # the conclusion's antecedent: y armed through cycle t0 + 1 + i
         "anon": 1,
     },

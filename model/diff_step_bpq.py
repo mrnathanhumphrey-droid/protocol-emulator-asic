@@ -43,7 +43,9 @@ def lean_case(i, Q, P, ext):
         assert s.count(a) == 1, (i, a[:60])
         return s.replace(a, b)
     # stepBPQ takes qualW after hdW, before wd nw k, and an EngBQ for the EngBP
-    wnk = " (tb1 %s) (tb1 %s) (tn1 %s) (" % (D.lb(ext["wd"]), D.lb(ext["nw"]), D.ln(ext["k"]))
+    wnk = " (tb1 %s) (tb1 %s) %s (tn1 %s) (" % (D.lb(ext["wd"]), D.lb(ext["nw"]),
+                                                   "true" if ext.get("pet") else "false",
+                                                   D.ln(ext["k"]))
     line = rep1(line, "renderB (stepBPR ", "renderQ (stepBPQ ")
     line = rep1(line, wnk, " (fun _ => %s)%s{ B := (" % ("true" if ext["qual_w"] else "false",
                                                         wnk))

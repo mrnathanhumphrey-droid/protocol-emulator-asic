@@ -40,6 +40,11 @@ structure EngBK where
   that moves `ts` (one with `dly + ext > 0`; a zero-delay writeback leaves the release at
   `ts + 1`), as `ArmFT.EngineT.reb` on the slot-off path -/
   reb   : Lane → Bool := fun _ => false
+  /-- ghost (RTL rule 1, Wilson / agent 1 11-24; groundwork, carried unchanged by every step so
+  far): the in-flight fetch carries an FT ARM's edge word (the RTL's `pedge`) -/
+  pedge : Bool := false
+  /-- ghost (rule 1, groundwork): lane `l`'s buffer holds an FT ARM's edge word -/
+  bedge : Lane → Bool := fun _ => false
 
 /-- The engine the cycle runs on: while a kill is pending, the in-flight fetch is a second fetch
 (its capture is dropped, so where it would land is never used). -/
@@ -84,7 +89,9 @@ def stepBKK (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
       else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait)))
     reb := fun l => if fl l = true then true
       else if X.x.e.st = .wb ∧ l = X.x.e.cur ∧ 0 < P.dly l + P.ext X.x.e.now l then false
-      else X.reb l }
+      else X.reb l
+    pedge := X.pedge
+    bedge := X.bedge }
 
 /-- The release: one past a rebased `ts` (the RTL's registered release after its rebase), else
 `ts`. The window bounds are anchored here; the EDF key reads `ts`. -/

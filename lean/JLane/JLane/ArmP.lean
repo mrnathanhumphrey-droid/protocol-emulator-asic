@@ -94,6 +94,8 @@ def EngBK.rebase (pe : Lane → Bool) (now : Nat) (off : Lane → Nat) (X : EngB
     ts := fun l => if pe l = true then now + off l else X.x.e.ts l } }
   pkill := X.pkill
   reb := fun l => if pe l = true then decide (off l = 0) else X.reb l
+  pedge := X.pedge
+  bedge := X.bedge
 
 theorem rebase_none (pe : Lane → Bool) (now : Nat) (off : Lane → Nat) (X : EngBK)
     (h : ∀ l, pe l = false) : EngBK.rebase pe now off X = X := by
@@ -152,11 +154,11 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (isPark : EngB → Bool) (hdW : EngB → Nat)
 
 /-- **One cycle of the RTL-side armed run with the plain end.** -/
-def stepBPR (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) : EngBP where
+def stepBPR (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) : EngBP where
   A :=
     { X := EngBK.rebase B.pe B.A.X.x.e.now B.off
         (EngBK.keepTs (B.tmo win) B.A.X
-          (stepBKKR (P.haltP B.halt) (winA win B.mask) usb sreq nw (B.fl win) (B.tmo win) k B.A.X))
+          (stepBKKR (P.haltP B.halt) (winA win B.mask) usb sreq nw (B.fl win) (B.tmo win) pet k B.A.X))
       armed := fun l => if (B.ends win l || wd l) = true then false
         else if (B.A.arms P isArm l || B.parks isPark l) = true then true else B.A.armed l
       armE := fun l => if (B.A.arms P isArm l || B.parks isPark l) = true
@@ -170,19 +172,19 @@ def stepBPR (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) : EngBP where
   halt := fun l => B.halt l || B.ph win l || wd l
 
 /-- `n` cycles; the no-swap decisions and the kept indices read by time. -/
-def runBPR (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) : Nat → EngBP → EngBP
+def runBPR (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) : Nat → EngBP → EngBP
   | 0, B => B
   | n + 1, B => stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW
-      (wdt (runBPR wdt nwt kt n B).A.X.x.e.now) (nwt (runBPR wdt nwt kt n B).A.X.x.e.now)
-      (kt (runBPR wdt nwt kt n B).A.X.x.e.now) (runBPR wdt nwt kt n B)
+      (wdt (runBPR wdt nwt pett kt n B).A.X.x.e.now) (nwt (runBPR wdt nwt pett kt n B).A.X.x.e.now)
+      (pett (runBPR wdt nwt pett kt n B).A.X.x.e.now) (kt (runBPR wdt nwt pett kt n B).A.X.x.e.now) (runBPR wdt nwt pett kt n B)
 
 /-- **With every latch FALLTHROUGH, no no-timeout ARM, no halt, no park and no watchdog, the step
 is `stepBTR`.** -/
-theorem stepBPR_A_eq (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP)
+theorem stepBPR_A_eq (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP)
     (hft : ∀ l, B.ft l = true) (hnt : ∀ l, B.nt l = false) (hh : ∀ l, B.halt l = false)
     (hpk : isPark B.A.X.base = false) (hwd : ∀ l, wd l = false) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A
-      = stepBTR P win usb sreq isArm edge nw k B.A := by
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A
+      = stepBTR P win usb sreq isArm edge nw pet k B.A := by
   have htmo : B.tmo win = B.A.tmo win := by
     funext l; unfold EngBP.tmo; rw [hnt l]; simp
   have hends : B.ends win = B.A.ends win := by
@@ -202,39 +204,39 @@ theorem stepBPR_A_eq (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP)
   rw [rebase_none _ _ _ _ hpe, htmo, hends, hfl, hmask, hP]
 
 /-- **A plain edge rebases `ts` to `now + off`.** -/
-theorem stepBPR_pe_ts (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_pe_ts (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.pe l = true) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.ts l
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.ts l
       = B.A.X.x.e.now + B.off l := by
   show (if B.pe l = true then B.A.X.x.e.now + B.off l else _) = _
   rw [if_pos h]
 
 /-- A plain edge sets the rebase bit exactly when `off = 0`. -/
-theorem stepBPR_pe_reb (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_pe_reb (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.pe l = true) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.reb l = decide (B.off l = 0) := by
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.reb l = decide (B.off l = 0) := by
   show (if B.pe l = true then decide (B.off l = 0) else _) = _
   rw [if_pos h]
 
 /-- **A plain edge releases at `now + max 1 off`**: the cycle after for a plain ARM, the edge
 plus half a period for HALF (`l_t/2 ≥ 1`). -/
-theorem stepBPR_pe_rel (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_pe_rel (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.pe l = true) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.rel l
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.rel l
       = B.A.X.x.e.now + max 1 (B.off l) := by
   unfold EngBK.rel
-  rw [stepBPR_pe_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B l h,
-    stepBPR_pe_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B l h]
+  rw [stepBPR_pe_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B l h,
+    stepBPR_pe_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B l h]
   by_cases h0 : B.off l = 0
   · simp [h0]
   · simp [h0]
     omega
 
 /-- **A plain timeout halts the lane and disarms it.** -/
-theorem stepBPR_ph_halt (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_ph_halt (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.ph win l = true) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).halt l = true ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.armed l = false := by
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).halt l = true ∧
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.armed l = false := by
   have he : (B.ends win l || wd l) = true := by
     unfold EngBP.ph at h
     unfold EngBP.ends
@@ -249,18 +251,18 @@ theorem stepBPR_ph_halt (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (
     rw [if_pos he]
 
 /-- A halted lane stays halted. -/
-theorem stepBPR_halt_mono (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_halt_mono (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.halt l = true) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).halt l = true := by
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).halt l = true := by
   show (B.halt l || B.ph win l || wd l) = true
   rw [h]
   simp
 
 /-- **The watchdog halts the lane and disarms it** (`CK_STRETCH_TO`, `clk_stretch_err`). -/
-theorem stepBPR_wd_halt (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_wd_halt (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : wd l = true) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).halt l = true ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.armed l = false := by
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).halt l = true ∧
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.armed l = false := by
   constructor
   · show (B.halt l || B.ph win l || wd l) = true
     rw [h]
@@ -271,13 +273,13 @@ theorem stepBPR_wd_halt (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (
 /-- **A park latches the ruling's flags** (Wilson 11-23: the park clears FALLTHROUGH): not
 FALLTHROUGH, no timeout, the release offset its held action's HIGH length `hdly`; the lane is
 armed unless it is halted the same cycle. -/
-theorem stepBPR_park (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_park (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.parks isPark l = true) (hn : (B.ends win l || wd l) = false) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).ft l = false ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).nt l = true ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).off l
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).ft l = false ∧
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).nt l = true ∧
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).off l
         = hdW B.A.X.base ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.armed l = true := by
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.armed l = true := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · show (if B.parks isPark l = true then false else _) = false
     rw [if_pos h]
@@ -290,8 +292,8 @@ theorem stepBPR_park (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l :
     rw [hn, h]
     simp
 
-theorem stepBPR_now (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.now
+theorem stepBPR_now (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) :
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.now
       = B.A.X.x.e.now + 1 := by
   show (stepBR (P.haltP B.halt) (winA win B.mask) usb sreq nw B.A.X.base).e.now = _
   have hn : (stepBR (P.haltP B.halt) (winA win B.mask) usb sreq nw B.A.X.base).e.now

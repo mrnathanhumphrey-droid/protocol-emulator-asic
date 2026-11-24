@@ -41,59 +41,59 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
 
 /-- **One cycle with QUAL**: `stepBPR`, and the latch -- cleared by the park, set from the ARM's
 `count[1]` (`qualW`), else held. -/
-def stepBPQ (wd nw : Lane → Bool) (k : Lane → Nat) (Q : EngBQ) : EngBQ where
-  B := stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k Q.B
+def stepBPQ (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (Q : EngBQ) : EngBQ where
+  B := stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k Q.B
   qual := fun l => if Q.B.parks isPark l = true then false
     else if Q.B.A.arms P isArm l = true then qualW Q.B.A.X.base else Q.qual l
 
 /-- `n` cycles, the inputs read by time as `runBPR`. -/
-def runBPQ (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) : Nat → EngBQ → EngBQ
+def runBPQ (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) : Nat → EngBQ → EngBQ
   | 0, Q => Q
   | n + 1, Q => stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW
-      (wdt (runBPQ wdt nwt kt n Q).B.A.X.x.e.now) (nwt (runBPQ wdt nwt kt n Q).B.A.X.x.e.now)
-      (kt (runBPQ wdt nwt kt n Q).B.A.X.x.e.now) (runBPQ wdt nwt kt n Q)
+      (wdt (runBPQ wdt nwt pett kt n Q).B.A.X.x.e.now) (nwt (runBPQ wdt nwt pett kt n Q).B.A.X.x.e.now)
+      (pett (runBPQ wdt nwt pett kt n Q).B.A.X.x.e.now) (kt (runBPQ wdt nwt pett kt n Q).B.A.X.x.e.now) (runBPQ wdt nwt pett kt n Q)
 
 /-- The `EngBP` part steps as `stepBPR`. -/
-theorem stepBPQ_B (wd nw : Lane → Bool) (k : Lane → Nat) (Q : EngBQ) :
-    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw k Q).B
-      = stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k Q.B := rfl
+theorem stepBPQ_B (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (Q : EngBQ) :
+    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw pet k Q).B
+      = stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k Q.B := rfl
 
 /-- **The `EngBP` part runs as `runBPR`**: every result on `runBPR` holds on the QUAL run. -/
-theorem runBPQ_B (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (Q0 : EngBQ) :
-    ∀ n, (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B
-      = runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n Q0.B
+theorem runBPQ_B (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (Q0 : EngBQ) :
+    ∀ n, (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B
+      = runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n Q0.B
   | 0 => rfl
   | n + 1 => by
     show stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW
-        (wdt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.A.X.x.e.now)
-        (nwt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.A.X.x.e.now)
-        (kt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.A.X.x.e.now)
-        (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B
-      = runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (n + 1) Q0.B
-    rw [runBPQ_B wdt nwt kt Q0 n]
+        (wdt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.X.x.e.now)
+        (nwt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.X.x.e.now)
+        (pett (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.X.x.e.now) (kt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.X.x.e.now)
+        (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B
+      = runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (n + 1) Q0.B
+    rw [runBPQ_B wdt nwt pett kt Q0 n]
     rfl
 
 /-- **The park clears QUAL** (Wilson 11-23). -/
-theorem stepBPQ_park_qual (wd nw : Lane → Bool) (k : Lane → Nat) (Q : EngBQ) (l : Lane)
+theorem stepBPQ_park_qual (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (Q : EngBQ) (l : Lane)
     (h : Q.B.parks isPark l = true) :
-    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw k Q).qual l = false := by
+    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw pet k Q).qual l = false := by
   show (if Q.B.parks isPark l = true then false
     else if Q.B.A.arms P isArm l = true then qualW Q.B.A.X.base else Q.qual l) = false
   rw [if_pos h]
 
 /-- **An ARM latches QUAL from `count[1]`.** -/
-theorem stepBPQ_arm_qual (wd nw : Lane → Bool) (k : Lane → Nat) (Q : EngBQ) (l : Lane)
+theorem stepBPQ_arm_qual (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (Q : EngBQ) (l : Lane)
     (hp : Q.B.parks isPark l = false) (ha : Q.B.A.arms P isArm l = true) :
-    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw k Q).qual l
+    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw pet k Q).qual l
       = qualW Q.B.A.X.base := by
   show (if Q.B.parks isPark l = true then false
     else if Q.B.A.arms P isArm l = true then qualW Q.B.A.X.base else Q.qual l) = _
   rw [hp, if_neg (by simp), if_pos ha]
 
 /-- Otherwise QUAL holds. -/
-theorem stepBPQ_qual_keep (wd nw : Lane → Bool) (k : Lane → Nat) (Q : EngBQ) (l : Lane)
+theorem stepBPQ_qual_keep (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (Q : EngBQ) (l : Lane)
     (hp : Q.B.parks isPark l = false) (ha : Q.B.A.arms P isArm l = false) :
-    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw k Q).qual l
+    (stepBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wd nw pet k Q).qual l
       = Q.qual l := by
   show (if Q.B.parks isPark l = true then false
     else if Q.B.A.arms P isArm l = true then qualW Q.B.A.X.base else Q.qual l) = _
@@ -106,26 +106,26 @@ def qualOK (uL : Lane) (se0 : Bool) (qual : Lane → Bool) (l : Lane) : Bool :=
 
 /-- **The trace's edges respect QUAL along the run** (the replay's obligation): every edge taken
 by a lane latched QUAL is on a cycle where `arm_q_ok` holds; `se0t` is `usb_qual_ok` by time. -/
-def QualEdges (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool)
+def QualEdges (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool)
     (kt : Nat → Lane → Nat) (Q0 : EngBQ) : Prop :=
   ∀ n l,
-    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.A.hit l
+    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.hit l
       = true →
-    qualOK uL (se0t (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n
+    qualOK uL (se0t (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n
       Q0).B.A.X.x.e.now)
-      (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).qual l
+      (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).qual l
       = true
 
 /-- **A QUAL lane off the USB lane never takes an edge.** -/
-theorem qual_no_edge (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool)
+theorem qual_no_edge (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool)
     (kt : Nat → Lane → Nat) (Q0 : EngBQ)
-    (hQ : QualEdges P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt kt Q0)
+    (hQ : QualEdges P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt pett kt Q0)
     (n : Nat) (l : Lane) (hl : l ≠ uL)
-    (hq : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).qual l
+    (hq : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).qual l
       = true) :
-    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.A.hit l
+    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.hit l
       = false := by
-  cases hh : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n
+  cases hh : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n
       Q0).B.A.hit l
   · rfl
   · have := hQ n l hh
@@ -134,41 +134,41 @@ theorem qual_no_edge (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane �
     simp [hl] at this
 
 /-- **A no-timeout QUAL arming off the USB lane never ends**: no edge, no timeout. -/
-theorem qual_nt_no_end (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool)
+theorem qual_nt_no_end (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool)
     (kt : Nat → Lane → Nat) (Q0 : EngBQ)
-    (hQ : QualEdges P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt kt Q0)
+    (hQ : QualEdges P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt pett kt Q0)
     (n : Nat) (l : Lane) (hl : l ≠ uL)
-    (hq : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).qual l
+    (hq : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).qual l
       = true)
-    (hnt : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.nt l
+    (hnt : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.nt l
       = true) :
-    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.ends win l
+    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.ends win l
       = false := by
   unfold EngBP.ends
-  rw [qual_no_edge P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt kt Q0
+  rw [qual_no_edge P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt pett kt Q0
     hQ n l hl hq, stepBPR_nt_no_tmo _ win l hnt]
   rfl
 
 /-- **...and stays armed into the next cycle, unless the watchdog fires.** -/
-theorem qual_nt_stays_armed (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool)
+theorem qual_nt_stays_armed (uL : Lane) (se0t : Nat → Bool) (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool)
     (kt : Nat → Lane → Nat) (Q0 : EngBQ)
-    (hQ : QualEdges P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt kt Q0)
+    (hQ : QualEdges P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt nwt pett kt Q0)
     (n : Nat) (l : Lane) (hl : l ≠ uL)
-    (hq : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).qual l
+    (hq : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).qual l
       = true)
-    (hnt : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.nt l
+    (hnt : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.nt l
       = true)
-    (ha : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n Q0).B.A.armed
+    (ha : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n Q0).B.A.armed
       l = true)
-    (hwd : wdt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n
+    (hwd : wdt (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n
       Q0).B.A.X.x.e.now l = false) :
-    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt (n + 1)
+    (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt (n + 1)
       Q0).B.A.armed l = true := by
   have he := qual_nt_no_end P win usb sreq isArm edge isFT offW ntW isPark hdW qualW uL se0t wdt
-    nwt kt Q0 hQ n l hl hq hnt
-  generalize hB : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt n
+    nwt pett kt Q0 hQ n l hl hq hnt
+  generalize hB : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt n
     Q0) = Q at he ha hwd
-  have hs : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt kt (n + 1)
+  have hs : (runBPQ P win usb sreq isArm edge isFT offW ntW isPark hdW qualW wdt nwt pett kt (n + 1)
       Q0).B.A.armed l
       = (if (Q.B.ends win l || wdt Q.B.A.X.x.e.now l) = true then false
         else if (Q.B.A.arms P isArm l || Q.B.parks isPark l) = true then true

@@ -81,6 +81,8 @@ def EngBK.keepTs (keep : Lane → Bool) (X0 : EngBK) (X : EngBK) : EngBK where
     ts := fun l => if keep l = true then X0.x.e.ts l else X.x.e.ts l } }
   pkill := X.pkill
   reb := fun l => if keep l = true then X0.reb l else X.reb l
+  pedge := X.pedge
+  bedge := X.bedge
 
 theorem keepTs_none (keep : Lane → Bool) (X0 : EngBK) (X : EngBK)
     (h : ∀ l, keep l = false) : EngBK.keepTs keep X0 X = X := by

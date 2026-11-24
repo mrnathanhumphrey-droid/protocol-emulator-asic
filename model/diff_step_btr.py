@@ -59,6 +59,8 @@ def render(A):
         ",".join(str(x["nr"][l]) for l in L),
         b(A["X"]["pkill"]),
         ",".join(b(v) for v in A["X"].get("reb", [False] * K)),
+        b(A["X"].get("pedge", False)),
+        ",".join(b(v) for v in A["X"].get("bedge", [False] * K)),
         ",".join(b(A["armed"][l]) for l in L),
         ",".join(str(A["armE"][l]) for l in L),
         b(x.get("usb_on", False)),
@@ -88,7 +90,8 @@ def rand_case(rng):
         "nr": [rng.randint(0, 9) for _ in range(K)],
         "usb_on": rb(),
     }
-    A = {"X": {"x": x, "pkill": rb(0.3), "reb": [rb(0.3) for _ in range(K)]},
+    A = {"X": {"x": x, "pkill": rb(0.3), "reb": [rb(0.3) for _ in range(K)],
+               "pedge": rb(0.3), "bedge": [rb(0.3) for _ in range(K)]},
          "armed": [rb(0.4) for _ in range(K)],
          "armE": [rng.randint(0, 80) for _ in range(K)]}
     # dly 0 on some lanes: a zero-delay writeback leaves K4's reb set (FlushKill.stepBKK)
@@ -101,7 +104,7 @@ def rand_case(rng):
            "is_arm": rb(0.4), "nw": [rb(0.2) for _ in range(K)],
            "k": [rng.randint(0, 9) for _ in range(K)],
            "edge": [rng.randint(0, 90) for _ in range(K)],
-           "usb_rx": rb(0.2)}
+           "usb_rx": rb(0.2), "pet": rb(0.3)}
     if rb(0.25):
         # a quarter of the cases at the slot's USB yield (K13): a scan, branch 1 at lane 0 (live,
         # head empty), a slot request pending -- usb_on decides between the USB refill and the
@@ -137,18 +140,21 @@ def lean_case(i, A, P, ext):
           "psq := %d, nr := tn1 %s }"
           % (e, lb(x["buf"]), lb(x["bnpf"]), "true" if x["pb"] else "false",
              ", ".join(ln(r) for r in x["sq"]), ln(x["bsq"]), x["psq"], ln(x["nr"])))
-    a = ("{ X := { x := %s, pkill := %s, reb := tb1 %s }, armed := tb1 %s, armE := tn1 %s }"
-         % (eb, "true" if A["X"]["pkill"] else "false", lb(A["X"]["reb"]), lb(A["armed"]),
-            ln(A["armE"])))
+    a = ("{ X := { x := %s, pkill := %s, reb := tb1 %s, pedge := %s, bedge := tb1 %s }, "
+         "armed := tb1 %s, armE := tn1 %s }"
+         % (eb, "true" if A["X"]["pkill"] else "false", lb(A["X"]["reb"]),
+            "true" if A["X"].get("pedge", False) else "false",
+            lb(A["X"].get("bedge", [False] * K)), lb(A["armed"]), ln(A["armE"])))
     p = ("{ live := tb1 %s, dly := tn1 %s, ext := fun _ _ => %d, ret := fun _ _ => %s, "
          "fnpf := fun _ => %s }"
          % (lb(P["live"]), ln(P["dly"]), ext["xd"], "true" if ext["ret"] else "false",
             "true" if ext["fnpf"] else "false"))
     call = ("stepBTR (%s : Program) (fun _ => %s) (usbOf %s) (fun _ => %s) (fun _ => %s) "
-            "(fun _ l => tn1 %s l) (tb1 %s) (tn1 %s) (%s : EngBA)"
+            "(fun _ l => tn1 %s l) (tb1 %s) %s (tn1 %s) (%s : EngBA)"
             % (p, lopt(ext["win"]), "true" if x["usb_on"] else "false", lopt(ext["sreq"]),
                "true" if ext["is_arm"] else "false",
-               ln(ext["edge"]), lb(ext["nw"]), ln(ext["k"]), a))
+               ln(ext["edge"]), lb(ext["nw"]), "true" if ext.get("pet") else "false",
+               ln(ext["k"]), a))
     on_next = "true" if (x["usb_on"] or ext["usb_rx"]) else "false"
     flag = "rb (%s || %s)" % ("true" if x["usb_on"] else "false",
                               "true" if ext["usb_rx"] else "false")
@@ -193,6 +199,8 @@ def renderA (A : EngBA) : String :=
     csv (lanes.map fun l => toString (x.nr l)),
     rb A.X.pkill,
     csv (lanes.map fun l => rb (A.X.reb l)),
+    rb A.X.pedge,
+    csv (lanes.map fun l => rb (A.X.bedge l)),
     csv (lanes.map fun l => rb (A.armed l)),
     csv (lanes.map fun l => toString (A.armE l))]
 

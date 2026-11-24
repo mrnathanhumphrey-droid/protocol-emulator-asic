@@ -78,9 +78,11 @@ def lean_case(i, B, P, ext):
           "psq := %d, nr := tn1 %s }"
           % (e, lb(x["buf"]), lb(x["bnpf"]), "true" if x["pb"] else "false",
              ", ".join(ln(r) for r in x["sq"]), ln(x["bsq"]), x["psq"], ln(x["nr"])))
-    a = ("{ X := { x := %s, pkill := %s, reb := tb1 %s }, armed := tb1 %s, armE := tn1 %s }"
-         % (eb, "true" if A["X"]["pkill"] else "false", lb(A["X"]["reb"]), lb(A["armed"]),
-            ln(A["armE"])))
+    a = ("{ X := { x := %s, pkill := %s, reb := tb1 %s, pedge := %s, bedge := tb1 %s }, "
+         "armed := tb1 %s, armE := tn1 %s }"
+         % (eb, "true" if A["X"]["pkill"] else "false", lb(A["X"]["reb"]),
+            "true" if A["X"].get("pedge", False) else "false",
+            lb(A["X"].get("bedge", [False] * K)), lb(A["armed"]), ln(A["armE"])))
     bp = ("{ A := %s, ft := tb1 %s, off := tn1 %s, nt := tb1 %s, halt := tb1 %s }"
           % (a, lb(B["ft"]), ln(B["off"]), lb(B["nt"]), lb(B["halt"])))
     p = ("{ live := tb1 %s, dly := tn1 %s, ext := fun _ _ => %d, ret := fun _ _ => %s, "
@@ -90,10 +92,11 @@ def lean_case(i, B, P, ext):
     tf = lambda v: "true" if v else "false"
     call = ("stepBPR (%s : Program) (fun _ => %s) (usbOf %s) (fun _ => %s) (fun _ => %s) "
             "(fun _ l => tn1 %s l) (fun _ => %s) (fun _ => %d) (fun _ => %s) (fun _ => %s) "
-            "(fun _ => %d) (tb1 %s) (tb1 %s) (tn1 %s) (%s : EngBP)"
+            "(fun _ => %d) (tb1 %s) (tb1 %s) %s (tn1 %s) (%s : EngBP)"
             % (p, lopt(ext["win"]), tf(x["usb_on"]), lopt(ext["sreq"]), tf(ext["is_arm"]),
                ln(ext["edge"]), tf(ext["is_ft"]), ext["off_w"], tf(ext["nt_w"]),
-               tf(ext["park"]), ext["hd_w"], lb(ext["wd"]), lb(ext["nw"]), ln(ext["k"]), bp))
+               tf(ext["park"]), ext["hd_w"], lb(ext["wd"]), lb(ext["nw"]), tf(ext.get("pet")),
+               ln(ext["k"]), bp))
     flag = "rb (%s || %s)" % (tf(x["usb_on"]), tf(ext["usb_rx"]))
     return ('#eval IO.println ("CASE %d " ++ renderB (%s) ++ "|" ++ %s)\n' % (i, call, flag))
 

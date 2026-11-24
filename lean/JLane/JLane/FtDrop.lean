@@ -26,37 +26,38 @@ namespace JLane
 
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
-  (sreq : EngB → Option Lane) (nw : Lane → Bool) (fl tm : Lane → Bool) (k : Lane → Nat)
+  (sreq : EngB → Option Lane) (nw : Lane → Bool) (fl tm : Lane → Bool) (pet : Bool)
+  (k : Lane → Nat)
 
 /-- **1. At most one valid word, the kept one, at the head** (4142, 4143, V2E1 included). -/
 theorem ft_tmo_one_word (X : EngBK) (l : Lane) (hf : fl l = true) (s : Slot)
-    (h : (stepBKKR P win usb sreq nw fl tm k X).x.e.actv l s = true) :
-    s = (stepBKKR P win usb sreq nw fl tm k X).x.e.sel l ∧
-      (stepBKKR P win usb sreq nw fl tm k X).x.sq l s
-        = (stepBKKR P win usb sreq nw fl tm k X).x.nr l := by
+    (h : (stepBKKR P win usb sreq nw fl tm pet k X).x.e.actv l s = true) :
+    s = (stepBKKR P win usb sreq nw fl tm pet k X).x.e.sel l ∧
+      (stepBKKR P win usb sreq nw fl tm pet k X).x.sq l s
+        = (stepBKKR P win usb sreq nw fl tm pet k X).x.nr l := by
   change (if fl l = true then X.base.hasEdge l (k l) && decide (s = keepSlot X.base l (k l))
       else if (X.kc && decide (l = X.base.e.pl) && capTo X.base l s) = true then false
-      else (stepBR P win usb sreq nw X.base).e.actv l s) = true at h
+      else (rule1 P X pet (stepBR P win usb sreq nw X.base)).e.actv l s) = true at h
   simp only [hf, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at h
   refine ⟨?_, ?_⟩
   · show s = (if fl l = true then keepSlot X.base l (k l) else (stepBR P win usb sreq nw X.base).e.sel l)
     simp [hf, h.2]
   · show (if fl l = true ∧ s = keepSlot X.base l (k l)
-        then (stepBR P win usb sreq nw X.base).nr l else (stepBR P win usb sreq nw X.base).sq l s)
+        then (stepBR P win usb sreq nw X.base).nr l else (rule1 P X pet (stepBR P win usb sreq nw X.base)).sq l s)
       = (stepBR P win usb sreq nw X.base).nr l
     simp [hf, h.2]
 
 /-- **2. The buffer is empty.** -/
 theorem ft_tmo_buf_empty (X : EngBK) (l : Lane) (hf : fl l = true) :
-    (stepBKKR P win usb sreq nw fl tm k X).x.buf l = false := by
+    (stepBKKR P win usb sreq nw fl tm pet k X).x.buf l = false := by
   show (if fl l = true then false
     else if (X.kc && decide (l = X.base.e.pl)) = true then false
-    else (stepBR P win usb sreq nw X.base).buf l) = false
+    else (rule1 P X pet (stepBR P win usb sreq nw X.base)).buf l) = false
   simp [hf]
 
 /-- The kill register after the cycle, as `stepBKKR` sets it. -/
 theorem pkillR (X : EngBK) :
-    (stepBKKR P win usb sreq nw fl tm k X).pkill =
+    (stepBKKR P win usb sreq nw fl tm pet k X).pkill =
       (if X.x.e.pst = .cap then false
        else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait))
          && !(tm X.x.e.pl && decide (X.x.psq = k X.x.e.pl)))) := rfl
@@ -65,7 +66,7 @@ theorem pkillR (X : EngBK) :
 kept index). -/
 theorem ft_tmo_kill (X : EngBK) (l : Lane) (hf : fl l = true) (hpl : X.x.e.pl = l)
     (hp : X.x.e.pst = .req ∨ X.x.e.pst = .wait) (hne : X.x.psq ≠ k l) :
-    (stepBKKR P win usb sreq nw fl tm k X).pkill = true := by
+    (stepBKKR P win usb sreq nw fl tm pet k X).pkill = true := by
   rw [pkillR]
   have hnc : X.x.e.pst ≠ .cap := by rcases hp with h | h <;> rw [h] <;> decide
   rw [if_neg hnc, hpl, hf]
@@ -76,7 +77,7 @@ set for it. -/
 theorem ft_tmo_spare (X : EngBK) (l : Lane) (hf : fl l = true) (ht : tm l = true)
     (hpl : X.x.e.pl = l) (hp : X.x.e.pst = .req ∨ X.x.e.pst = .wait) (heq : X.x.psq = k l)
     (hk0 : X.pkill = false) :
-    (stepBKKR P win usb sreq nw fl tm k X).pkill = false := by
+    (stepBKKR P win usb sreq nw fl tm pet k X).pkill = false := by
   rw [pkillR]
   have hnc : X.x.e.pst ≠ .cap := by rcases hp with h | h <;> rw [h] <;> decide
   rw [if_neg hnc, hpl, hf, ht, hk0, heq]
@@ -86,7 +87,7 @@ theorem ft_tmo_spare (X : EngBK) (l : Lane) (hf : fl l = true) (ht : tm l = true
 carries.** -/
 theorem ft_edge_kill (X : EngBK) (l : Lane) (hf : fl l = true) (ht : tm l = false)
     (hpl : X.x.e.pl = l) (hp : X.x.e.pst = .req ∨ X.x.e.pst = .wait) :
-    (stepBKKR P win usb sreq nw fl tm k X).pkill = true := by
+    (stepBKKR P win usb sreq nw fl tm pet k X).pkill = true := by
   rw [pkillR]
   have hnc : X.x.e.pst ≠ .cap := by rcases hp with h | h <;> rw [h] <;> decide
   rw [if_neg hnc, hpl, hf, ht]
@@ -95,15 +96,15 @@ theorem ft_edge_kill (X : EngBK) (l : Lane) (hf : fl l = true) (ht : tm l = fals
 /-- **...and a killed capture files nothing** (`kill_files_nothing` on the RTL-side step). -/
 theorem kill_files_nothingR (X : EngBK) (hkc : X.kc = true) (hf : fl X.x.e.pl = false) (s : Slot)
     (hc : capTo X.base X.x.e.pl s = true) :
-    (stepBKKR P win usb sreq nw fl tm k X).x.e.actv X.x.e.pl s = false ∧
-      (stepBKKR P win usb sreq nw fl tm k X).x.buf X.x.e.pl = false := by
+    (stepBKKR P win usb sreq nw fl tm pet k X).x.e.actv X.x.e.pl s = false ∧
+      (stepBKKR P win usb sreq nw fl tm pet k X).x.buf X.x.e.pl = false := by
   have hbe := base_e X
   constructor
   · show (if fl X.x.e.pl = true then X.base.hasEdge X.x.e.pl (k X.x.e.pl)
           && decide (s = keepSlot X.base X.x.e.pl (k X.x.e.pl))
         else if (X.kc && decide (X.x.e.pl = X.base.e.pl) && capTo X.base X.x.e.pl s) = true
           then false
-        else (stepBR P win usb sreq nw X.base).e.actv X.x.e.pl s) = false
+        else (rule1 P X pet (stepBR P win usb sreq nw X.base)).e.actv X.x.e.pl s) = false
     rw [hf]
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [if_pos]
@@ -111,7 +112,7 @@ theorem kill_files_nothingR (X : EngBK) (hkc : X.kc = true) (hf : fl X.x.e.pl = 
     simp
   · show (if fl X.x.e.pl = true then false
         else if (X.kc && decide (X.x.e.pl = X.base.e.pl)) = true then false
-        else (stepBR P win usb sreq nw X.base).buf X.x.e.pl) = false
+        else (rule1 P X pet (stepBR P win usb sreq nw X.base)).buf X.x.e.pl) = false
     rw [hf]
     simp only [Bool.false_eq_true, ↓reduceIte]
     rw [if_pos]
@@ -123,18 +124,18 @@ index PC+1's): after the cycle `l` holds at most its kept word, at the head; its
 a fetch of `l` in P_REQ / P_WAIT is killed when it is the edge word and survives when it is the
 PC+1 refill. -/
 theorem ft_tmo_drop (X : EngBK) (l : Lane) (hf : fl l = true) (ht : tm l = true) :
-    (∀ s, (stepBKKR P win usb sreq nw fl tm k X).x.e.actv l s = true →
-      s = (stepBKKR P win usb sreq nw fl tm k X).x.e.sel l ∧
-      (stepBKKR P win usb sreq nw fl tm k X).x.sq l s
-        = (stepBKKR P win usb sreq nw fl tm k X).x.nr l) ∧
-    (stepBKKR P win usb sreq nw fl tm k X).x.buf l = false ∧
+    (∀ s, (stepBKKR P win usb sreq nw fl tm pet k X).x.e.actv l s = true →
+      s = (stepBKKR P win usb sreq nw fl tm pet k X).x.e.sel l ∧
+      (stepBKKR P win usb sreq nw fl tm pet k X).x.sq l s
+        = (stepBKKR P win usb sreq nw fl tm pet k X).x.nr l) ∧
+    (stepBKKR P win usb sreq nw fl tm pet k X).x.buf l = false ∧
     (X.x.e.pl = l → (X.x.e.pst = .req ∨ X.x.e.pst = .wait) →
-      (X.x.psq ≠ k l → (stepBKKR P win usb sreq nw fl tm k X).pkill = true) ∧
-      (X.x.psq = k l → X.pkill = false → (stepBKKR P win usb sreq nw fl tm k X).pkill = false)) :=
-  ⟨fun s h => ft_tmo_one_word P win usb sreq nw fl tm k X l hf s h,
-   ft_tmo_buf_empty P win usb sreq nw fl tm k X l hf,
-   fun hpl hp => ⟨fun hne => ft_tmo_kill P win usb sreq nw fl tm k X l hf hpl hp hne,
-     fun heq hk0 => ft_tmo_spare P win usb sreq nw fl tm k X l hf ht hpl hp heq hk0⟩⟩
+      (X.x.psq ≠ k l → (stepBKKR P win usb sreq nw fl tm pet k X).pkill = true) ∧
+      (X.x.psq = k l → X.pkill = false → (stepBKKR P win usb sreq nw fl tm pet k X).pkill = false)) :=
+  ⟨fun s h => ft_tmo_one_word P win usb sreq nw fl tm pet k X l hf s h,
+   ft_tmo_buf_empty P win usb sreq nw fl tm pet k X l hf,
+   fun hpl hp => ⟨fun hne => ft_tmo_kill P win usb sreq nw fl tm pet k X l hf hpl hp hne,
+     fun heq hk0 => ft_tmo_spare P win usb sreq nw fl tm pet k X l hf ht hpl hp heq hk0⟩⟩
 
 end
 

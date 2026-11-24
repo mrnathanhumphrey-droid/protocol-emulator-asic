@@ -96,13 +96,13 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (isPark : EngB → Bool) (hdW : EngB → Nat)
 
 /-- **The four writes of `ts`.** -/
-theorem stepBPR_ts (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.ts l =
+theorem stepBPR_ts (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane) :
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.ts l =
       if B.pe l = true then B.A.X.x.e.now + B.off l
       else if B.tmo win l = true then B.A.X.x.e.ts l
       else if B.fl win l = true then B.A.X.x.e.now
       else tsNext (P.haltP B.halt) B.A.X.x.e l := by
-  have h1 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.ts l =
+  have h1 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.ts l =
       if B.pe l = true then B.A.X.x.e.now + B.off l
       else if B.tmo win l = true then B.A.X.x.e.ts l
       else if B.fl win l = true then B.A.X.base.e.now
@@ -110,14 +110,14 @@ theorem stepBPR_ts (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : L
   rw [h1, base_e]
 
 /-- The dispatch registers after the cycle: the base step's (`dispNext`, the winner masked). -/
-theorem stepBPR_disp (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.st
+theorem stepBPR_disp (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) :
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.st
         = (dispNext (winA win B.mask) B.A.X.x.e).st ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.cur
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.cur
         = (dispNext (winA win B.mask) B.A.X.x.e).cur := by
-  have h1 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.st
+  have h1 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.st
       = (dispNext (winA win B.mask) B.A.X.base.e).st := rfl
-  have h2 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.cur
+  have h2 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.cur
       = (dispNext (winA win B.mask) B.A.X.base.e).cur := rfl
   rw [h1, h2, base_e]
   exact ⟨rfl, rfl⟩
@@ -148,10 +148,10 @@ structure HalfAhead (D : Nat) (B : EngBP) : Prop where
 theorem stepBPR_halfAhead (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (hI : HalfAhead D B) :
-    HalfAhead D (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B) := by
-  have hnow := stepBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
-  obtain ⟨hst, hcur⟩ := stepBPR_disp P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+    (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (hI : HalfAhead D B) :
+    HalfAhead D (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B) := by
+  have hnow := stepBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
+  obtain ⟨hst, hcur⟩ := stepBPR_disp P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
   constructor
   · -- every ts at most D ahead
     intro l
@@ -233,8 +233,8 @@ theorem stepBPR_halfAhead (D : Nat)
           obtain ⟨hpe, htm, hfl⟩ := unarmed_quiet win B w harm
           obtain ⟨har, hpk⟩ := arms_parks_wb P isArm isPark B w (by rw [hs]; decide)
           constructor
-          · show (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.ts w
-              ≤ (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.now
+          · show (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.ts w
+              ≤ (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.now
             rw [stepBPR_ts, hnow, hpe, htm, hfl]
             simp only [Bool.false_eq_true, if_false]
             unfold tsNext
@@ -251,23 +251,23 @@ theorem stepBPR_halfAhead (D : Nat)
 theorem runBPR_halfAhead (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (h0 : HalfAhead D B0) :
-    ∀ n, HalfAhead D (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0)
+    (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (h0 : HalfAhead D B0) :
+    ∀ n, HalfAhead D (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0)
   | 0 => h0
   | n + 1 => stepBPR_halfAhead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-      _ _ _ _ (runBPR_halfAhead D hwin hD hoW hhW wdt nwt kt B0 h0 n)
+      _ _ _ _ _ (runBPR_halfAhead D hwin hD hoW hhW wdt nwt pett kt B0 h0 n)
 
 /-- **Every lane's `ts` is at most `D` ahead of `now`, every cycle** -- with `D ≤ 32767`, inside
 the RTL's signed half range on the ahead side. -/
 theorem runBPR_ts_ahead (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (h0 : HalfAhead D B0)
+    (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (h0 : HalfAhead D B0)
     (n : Nat) (l : Lane) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.ts l
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.now + D :=
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.ts l
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.now + D :=
   (runBPR_halfAhead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 h0 n).ts l
+    wdt nwt pett kt B0 h0 n).ts l
 
 /-- An idle start with every `ts` at most `D` ahead and every offset at most `D` satisfies the
 invariant (no lane in DRIVE / WB). -/
@@ -290,9 +290,9 @@ theorem quiet_of_unarmed (B : EngBP) (l : Lane) (ha : B.A.armed l = false)
   ⟨hw, h.1, h.2.1, h.2.2⟩
 
 /-- **A quiet cycle leaves `ts` as it was.** -/
-theorem stepBPR_ts_quiet (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_ts_quiet (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (hq : B.quiet win l) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.ts l
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.ts l
       = B.A.X.x.e.ts l := by
   obtain ⟨hw, hpe, htm, hfl⟩ := hq
   rw [stepBPR_ts, hpe, htm, hfl]
@@ -301,12 +301,12 @@ theorem stepBPR_ts_quiet (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) 
   rw [if_neg hw]
 
 /-- **... and the rebase bit.** -/
-theorem stepBPR_reb_quiet (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_reb_quiet (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (hq : B.quiet win l) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.reb l
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.reb l
       = B.A.X.reb l := by
   obtain ⟨hw, hpe, htm, hfl⟩ := hq
-  have h1 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.reb l =
+  have h1 : (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.reb l =
       if B.pe l = true then decide (B.off l = 0)
       else if B.tmo win l = true then B.A.X.reb l
       else if B.fl win l = true then true
@@ -317,68 +317,68 @@ theorem stepBPR_reb_quiet (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP)
   simp only [Bool.false_eq_true, if_false]
   rw [if_neg (fun h => hw ⟨h.1, h.2.1⟩)]
 
-theorem stepBPR_rel_quiet (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+theorem stepBPR_rel_quiet (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (hq : B.quiet win l) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.rel l
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.rel l
       = B.A.X.rel l := by
   unfold EngBK.rel
-  rw [stepBPR_ts_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B l hq,
-    stepBPR_reb_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B l hq]
+  rw [stepBPR_ts_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B l hq,
+    stepBPR_reb_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B l hq]
 
-theorem runBPR_now (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) :
-    ∀ n, (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.now
+theorem runBPR_now (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) :
+    ∀ n, (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.now
       = B0.A.X.x.e.now + n
   | 0 => rfl
   | n + 1 => by
-    show (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0)).A.X.x.e.now = _
-    rw [stepBPR_now, runBPR_now wdt nwt kt B0 n]
+    show (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0)).A.X.x.e.now = _
+    rw [stepBPR_now, runBPR_now wdt nwt pett kt B0 n]
     omega
 
 /-- **The release is flat across a quiet stretch.** -/
-theorem runBPR_rel_flat (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
+theorem runBPR_rel_flat (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
     (l : Lane) (c : Nat) :
     ∀ n, (∀ i, i < n →
-        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + i) B0).quiet win l) →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + n) B0).A.X.rel l
-        = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.rel l
+        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + i) B0).quiet win l) →
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + n) B0).A.X.rel l
+        = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.rel l
   | 0, _ => rfl
   | n + 1, hq => by
-    show (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + n) B0)).A.X.rel l = _
-    rw [stepBPR_rel_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ l (hq n (by omega))]
-    exact runBPR_rel_flat wdt nwt kt B0 l c n (fun i hi => hq i (by omega))
+    show (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + n) B0)).A.X.rel l = _
+    rw [stepBPR_rel_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ l (hq n (by omega))]
+    exact runBPR_rel_flat wdt nwt pett kt B0 l c n (fun i hi => hq i (by omega))
 
 /-- **A gap bound at the end of a quiet stretch holds all through it**: if `now ≤ rel + W` at
 cycle `c + n` (the response bound at `l`'s writeback) and `l` is quiet on `[c, c + n)`, then
 `now ≤ rel + W` at every cycle `c` before it -- the release does not move and `now` only
 grows. -/
-theorem runBPR_behind_back (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
+theorem runBPR_behind_back (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
     (l : Lane) (c n W : Nat)
     (hq : ∀ i, i < n →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + i) B0).quiet win l)
-    (hW : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + n) B0).A.X.x.e.now
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + n) B0).A.X.rel l + W) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.x.e.now + n
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.rel l + W := by
-  rw [runBPR_rel_flat P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0 l c n hq,
-    runBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0 (c + n)] at hW
-  rw [runBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0 c]
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + i) B0).quiet win l)
+    (hW : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + n) B0).A.X.x.e.now
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + n) B0).A.X.rel l + W) :
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.x.e.now + n
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.rel l + W := by
+  rw [runBPR_rel_flat P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0 l c n hq,
+    runBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0 (c + n)] at hW
+  rw [runBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0 c]
   omega
 
 /-- In `ts` terms (`ts ≤ rel`): `now ≤ ts + W + 1` all through the stretch. -/
-theorem runBPR_behind_back_ts (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
+theorem runBPR_behind_back_ts (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
     (l : Lane) (c n W : Nat)
     (hq : ∀ i, i < n →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + i) B0).quiet win l)
-    (hW : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + n) B0).A.X.x.e.now
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + n) B0).A.X.rel l + W) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.x.e.now
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.x.e.ts l + W + 1 := by
-  have h := runBPR_behind_back P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0 l c n W hq hW
-  have hr : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.rel l
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.x.e.ts l + 1 := by
-    unfold EngBK.rel; have := rbit_le ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt c B0).A.X.reb l); omega
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + i) B0).quiet win l)
+    (hW : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + n) B0).A.X.x.e.now
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + n) B0).A.X.rel l + W) :
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.x.e.now
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.x.e.ts l + W + 1 := by
+  have h := runBPR_behind_back P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0 l c n W hq hW
+  have hr : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.rel l
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.x.e.ts l + 1 := by
+    unfold EngBK.rel; have := rbit_le ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt c B0).A.X.reb l); omega
   omega
 
 /-! ### The side behind `now`, item 2: the response bound on the RTL-side run
@@ -393,7 +393,7 @@ of it -- a lane that is never served has no writeback and the bound says nothing
 
 /-- `R` is a run of `stepBPR`. -/
 def IsRunBPR (R : Nat → EngBP) : Prop :=
-  ∀ n, ∃ wd nw k, R (n + 1) = stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k (R n)
+  ∀ n, ∃ wd nw pet k, R (n + 1) = stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k (R n)
 
 /-- `y` is decided this cycle, by the cycle's masked winner. -/
 def DecP (y : Lane) (B : EngBP) : Prop := Dec (winA win B.mask) y B.A.X.x.e
@@ -409,12 +409,12 @@ def cntW (Q : EngBP → Bool) (R : Nat → EngBP) (c : Nat) : Nat → Nat
   | n + 1 => cntW Q R c n + (if Q (R (c + n)) = true then 1 else 0)
 
 /-- The dispatch FSM after a `stepBPR` is `step`'s, with the masked winner. -/
-theorem stepBPR_st_step (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.st
+theorem stepBPR_st_step (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) :
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.st
         = (step P (winA win B.mask) B.A.X.x.e).st ∧
-      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.x.e.cur
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.x.e.cur
         = (step P (winA win B.mask) B.A.X.x.e).cur :=
-  stepBPR_disp P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+  stepBPR_disp P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
 
 instance (y : Lane) (B : EngBP) : Decidable (DecP win y B) :=
   inferInstanceAs (Decidable (Dec (winA win B.mask) y B.A.X.x.e))
@@ -442,14 +442,14 @@ include hR
 theorem runR_st (n : Nat) :
     (R (n + 1)).A.X.x.e.st = (step P (winA win (R n).mask) (R n).A.X.x.e).st ∧
       (R (n + 1)).A.X.x.e.cur = (step P (winA win (R n).mask) (R n).A.X.x.e).cur := by
-  obtain ⟨wd, nw, k, h⟩ := hR n
+  obtain ⟨wd, nw, pet, k, h⟩ := hR n
   rw [h]
-  exact stepBPR_st_step P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k (R n)
+  exact stepBPR_st_step P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k (R n)
 
 theorem runR_now : ∀ n, (R n).A.X.x.e.now = (R 0).A.X.x.e.now + n
   | 0 => rfl
   | n + 1 => by
-    obtain ⟨wd, nw, k, h⟩ := hR n
+    obtain ⟨wd, nw, pet, k, h⟩ := hR n
     rw [h, stepBPR_now, runR_now n]
     omega
 
@@ -457,7 +457,7 @@ theorem runR_now : ∀ n, (R n).A.X.x.e.now = (R 0).A.X.x.e.now + n
 theorem runR_ts_step (y : Lane) (n : Nat) (ha : (R n).A.armed y = false) :
     (R n).A.X.x.e.ts y ≤ (R (n + 1)).A.X.x.e.ts y ∧
       (¬IsWB y (R n).A.X.x.e → (R (n + 1)).A.X.x.e.ts y = (R n).A.X.x.e.ts y) := by
-  obtain ⟨wd, nw, k, h⟩ := hR n
+  obtain ⟨wd, nw, pet, k, h⟩ := hR n
   rw [h]
   obtain ⟨hpe, htm, hfl⟩ := unarmed_quiet win (R n) y ha
   constructor
@@ -465,7 +465,7 @@ theorem runR_ts_step (y : Lane) (n : Nat) (ha : (R n).A.armed y = false) :
     simp only [Bool.false_eq_true, if_false]
     exact tsNext_ge _ _ _
   · intro hw
-    exact stepBPR_ts_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k (R n) y
+    exact stepBPR_ts_quiet P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k (R n) y
       (quiet_of_unarmed win (R n) y ha (fun h' => hw ⟨h'.1, h'.2.symm⟩))
 
 theorem runR_ts_mono (y : Lane) :
@@ -647,7 +647,7 @@ theorem runR_ts_flat (y : Lane) (c : Nat) :
 theorem runR_ts_wb (y : Lane) (n : Nat) (ha : (R n).A.armed y = false)
     (hw : IsWB y (R n).A.X.x.e) :
     (R (n + 1)).A.X.x.e.ts y = (R n).A.X.x.e.ts y + P.dly y + P.ext (R n).A.X.x.e.now y := by
-  obtain ⟨wd, nw, k, h⟩ := hR n
+  obtain ⟨wd, nw, pet, k, h⟩ := hR n
   rw [h]
   obtain ⟨hpe, htm, hfl⟩ := unarmed_quiet win (R n) y ha
   rw [stepBPR_ts, hpe, htm, hfl]
@@ -769,10 +769,10 @@ theorem behind_all_BPR (h0 : (R 0).A.X.x.e.st = .idle) (y : Lane)
 end run
 
 /-- `runBPR` is a run of `stepBPR`. -/
-theorem isRun_runBPR (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) :
+theorem isRun_runBPR (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) :
     IsRunBPR P win usb sreq isArm edge isFT offW ntW isPark hdW
-      (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) :=
-  fun n => ⟨_, _, _, rfl⟩
+      (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) :=
+  fun n => ⟨_, _, _, _, rfl⟩
 
 /-- **The side behind `now`, every cycle up to a writeback**: if `y`'s writeback at `t` is
 within `K + 1` of its timestamp (`wb_bound_winBPR`) and `y` is unarmed and not written back on
@@ -793,35 +793,35 @@ theorem behind_winBPR (R : Nat → EngBP)
 theorem halfRange_BPR (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
+    (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
     (h0 : B0.A.X.x.e.st = .idle) (y : Lane) (h0ts : B0.A.X.x.e.now ≤ B0.A.X.x.e.ts y)
     (M S K : Nat) (hK : 3 * M + S + 3 ≤ K) (T : Nat)
     (hun : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.armed y = false)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.armed y = false)
     (hnh : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).halt y = false)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).halt y = false)
     (hgap : ∀ n, n < T →
-      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e →
+      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e →
       K + 2 ≤ P.dly y
-        + P.ext (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.now y)
+        + P.ext (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.now y)
     (hM : ∀ c, c + K + 2 ≤ T →
       cntW (fun B => decOther (winA win B.mask) y B.A.X.x.e)
-        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) c K ≤ M)
+        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) c K ≤ M)
     (hS : ∀ c, c + K + 2 ≤ T → (∀ i, i < K →
-        WaitP win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + i) B0)) →
+        WaitP win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + i) B0)) →
       cntW (fun B => noDecB (winA win B.mask) B.A.X.x.e)
-        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) c K ≤ S)
+        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) c K ≤ S)
     (n : Nat) (hn : n + K + 2 ≤ T) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.ts y
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.now + D ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.now
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.X.x.e.ts y
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.ts y
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.now + D ∧
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.now
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.X.x.e.ts y
           + K + 1 :=
   ⟨runBPR_ts_ahead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-      wdt nwt kt B0 hA0 n y,
+      wdt nwt pett kt B0 hA0 n y,
     behind_all_BPR P win usb sreq isArm edge isFT offW ntW isPark hdW
-      (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0)
-      (isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0)
+      (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0)
+      (isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0)
       h0 y h0ts M S K hK T hun hnh hgap hM hS n hn⟩
 
 /-! ### Item 4: the restart -- the bound anchored at the release, from any cycle
@@ -833,8 +833,8 @@ release `rel = ts + reb` does not. The chain below is items 2-3 anchored at `rel
 (`NotMid`, in place of an idle engine) and released no earlier than `now`. -/
 
 /-- The rebase bit after one cycle. -/
-theorem stepBPR_reb (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (l : Lane) :
-    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B).A.X.reb l =
+theorem stepBPR_reb (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane) :
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.X.reb l =
       if B.pe l = true then decide (B.off l = 0)
       else if B.tmo win l = true then B.A.X.reb l
       else if B.fl win l = true then true
@@ -856,11 +856,11 @@ theorem runR_rel_step (y : Lane) (n : Nat) (ha : (R n).A.armed y = false) :
       (¬IsWB y (R n).A.X.x.e → (R (n + 1)).A.X.rel y = (R n).A.X.rel y) ∧
       (IsWB y (R n).A.X.x.e → 0 < P.dly y + P.ext (R n).A.X.x.e.now y →
         (R (n + 1)).A.X.rel y = (R n).A.X.x.e.ts y + P.dly y + P.ext (R n).A.X.x.e.now y) := by
-  obtain ⟨wd, nw, k, h⟩ := hR n
+  obtain ⟨wd, nw, pet, k, h⟩ := hR n
   rw [h]
   obtain ⟨hpe, htm, hfl⟩ := unarmed_quiet win (R n) y ha
-  have hts := stepBPR_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k (R n) y
-  have hrb := stepBPR_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k (R n) y
+  have hts := stepBPR_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k (R n) y
+  have hrb := stepBPR_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k (R n) y
   rw [hpe, htm, hfl] at hts hrb
   simp only [Bool.false_eq_true, if_false] at hts hrb
   have e1 : (P.haltP (R n).halt).dly = P.dly := rfl
@@ -868,7 +868,7 @@ theorem runR_rel_step (y : Lane) (n : Nat) (ha : (R n).A.armed y = false) :
   rw [e1, e2] at hrb
   unfold tsNext at hts
   rw [e1, e2] at hts
-  generalize stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k (R n) = B' at hts hrb ⊢
+  generalize stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k (R n) = B' at hts hrb ⊢
   have hr0 := rel_eq (R n).A.X y
   have hr1 := rel_eq B'.A.X y
   by_cases hw : (R n).A.X.x.e.st = .wb ∧ y = (R n).A.X.x.e.cur
@@ -1109,16 +1109,16 @@ theorem winA_mask (win : Engine → Option Lane) (B : EngBP) (l : Lane) (h : B.m
 FALLTHROUGH edge) meets the release-anchored chain's start: `y` unarmed, not in its own
 dispatch, and released no earlier than `now` (`rel = edge + max 1 off`, or `edge + 1` for the
 flush). `hH`: the ahead invariant at the edge (`runBPR_halfAhead`). -/
-theorem restart_at_edge (D : Nat) (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (y : Lane)
+theorem restart_at_edge (D : Nat) (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (y : Lane)
     (hH : HalfAhead D B) (hhit : B.A.hit y = true) :
-    let B' := stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+    let B' := stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
     B'.A.armed y = false ∧
       ¬(B'.A.X.x.e.st ≠ .idle ∧ B'.A.X.x.e.cur = y) ∧
       B'.A.X.x.e.now ≤ B'.A.X.rel y := by
   intro B'
   have harm : B.A.armed y = true := by
     unfold EngBA.hit at hhit; simp only [Bool.and_eq_true] at hhit; exact hhit.1
-  have hnow := stepBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+  have hnow := stepBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
   refine ⟨?_, ?_, ?_⟩
   · show (if (B.ends win y || wd y) = true then false else _) = false
     rw [if_pos (by unfold EngBP.ends; rw [hhit]; simp)]
@@ -1131,7 +1131,7 @@ theorem restart_at_edge (D : Nat) (wd nw : Lane → Bool) (k : Lane → Nat) (B 
     have hnd : ¬Dec (winA win B.mask) y B.A.X.x.e := fun hd =>
       winA_mask win B y (by unfold EngBP.mask; rw [harm]; simp) B.A.X.x.e hd.2.1
     have h := notMid_step P (winA win B.mask) y B.A.X.x.e hm hnd
-    obtain ⟨s1, c1⟩ := stepBPR_st_step P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+    obtain ⟨s1, c1⟩ := stepBPR_st_step P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
     unfold NotMid at h
     show ¬(B'.A.X.x.e.st ≠ .idle ∧ B'.A.X.x.e.cur = y)
     rw [show B'.A.X.x.e.st = _ from s1, show B'.A.X.x.e.cur = _ from c1]
@@ -1142,7 +1142,7 @@ theorem restart_at_edge (D : Nat) (wd nw : Lane → Bool) (k : Lane → Nat) (B 
     | false =>
       have hpe : B.pe y = true := by unfold EngBP.pe; rw [hhit, hft]; rfl
       rw [show B'.A.X.rel y = _ from
-        stepBPR_pe_rel P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B y hpe]
+        stepBPR_pe_rel P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B y hpe]
       omega
     | true =>
       have hpe : B.pe y = false := by unfold EngBP.pe; rw [hft]; simp
@@ -1150,8 +1150,8 @@ theorem restart_at_edge (D : Nat) (wd nw : Lane → Bool) (k : Lane → Nat) (B 
         unfold EngBP.tmo; rw [hit_tmo_excl B.A win y hhit]; simp
       have hfl : B.fl win y = true := by
         unfold EngBP.fl EngBP.ends; rw [hhit, hft]; simp
-      have hts := stepBPR_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B y
-      have hrb := stepBPR_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B y
+      have hts := stepBPR_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B y
+      have hrb := stepBPR_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B y
       rw [hpe, htm, hfl] at hts hrb
       simp only [Bool.false_eq_true, if_false, if_true] at hts hrb
       show B.A.X.x.e.now + 1 ≤ B'.A.X.x.e.ts y + (if B'.A.X.reb y = true then 1 else 0)
@@ -1172,55 +1172,55 @@ rebase bit (`K + 2 + reb ≤ dly + ext`, the bridged form). -/
 theorem halfRange_episode (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
+    (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
     (y : Lane) (e : Nat)
-    (hhit : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.hit y = true)
+    (hhit : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.hit y = true)
     (M S K : Nat) (hK : 3 * M + S + 3 ≤ K) (T : Nat)
     (hun : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.armed y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.armed y
         = false)
     (hnh : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).halt y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).halt y
         = false)
     (hgap : ∀ n, n < T →
-      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e →
-      K + 2 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n)
+      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e →
+      K + 2 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n)
           B0).A.X.reb y = true then 1 else 0)
         ≤ P.dly y + P.ext
-          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now y)
+          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now y)
     (hM : ∀ c, c + K + 2 ≤ T →
       cntW (fun B => decOther (winA win B.mask) y B.A.X.x.e)
-        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
         c K ≤ M)
     (hS : ∀ c, c + K + 2 ≤ T → (∀ i, i < K →
-        WaitR win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+        WaitR win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (e + 1 + (c + i)) B0)) →
       cntW (fun B => noDecB (winA win B.mask) B.A.X.x.e)
-        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
         c K ≤ S)
     (n : Nat) (hn : n + K + 2 ≤ T) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.ts y
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.ts y
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now
           + D ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.ts y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.ts y
           + K + 2 := by
   have hHe := runBPR_halfAhead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 hA0 e
+    wdt nwt pett kt B0 hA0 e
   obtain ⟨_, h0m, h0rel⟩ := restart_at_edge P win usb sreq isArm edge isFT offW ntW isPark hdW D
-    _ _ _ _ y hHe hhit
+    _ _ _ _ _ y hHe hhit
   have hRun := isRun_shift P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0)
-    (isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0) (e + 1)
+    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0)
+    (isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0) (e + 1)
   have hb := behind_rel P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+    (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
     hRun y (by simpa using h0m) (by simpa using h0rel) M S K hK T hun hnh hgap hM hS n hn
   have hr := rel_eq
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X y
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X y
   have hrb := rbit_le
-    ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.reb y)
+    ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.reb y)
   refine ⟨runBPR_ts_ahead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 hA0 (e + 1 + n) y, ?_⟩
+    wdt nwt pett kt B0 hA0 (e + 1 + n) y, ?_⟩
   simp only at hb
   omega
 
@@ -1391,7 +1391,7 @@ theorem tmo_late (D : Nat) (hH : ∀ n, HalfAhead D (R n)) (y : Lane) (M S K : N
   -- armed and quiet: the release is flat
   have hstep : ∀ j, a ≤ j → j < e → (R (j + 1)).A.X.rel y = (R j).A.X.rel y := by
     intro j h1 h2
-    obtain ⟨wd, nw, k, h⟩ := hR j
+    obtain ⟨wd, nw, pet, k, h⟩ := hR j
     rw [h]
     have ha := harm j h1 h2
     obtain ⟨hh, ht⟩ := hq j h1 h2
@@ -1444,9 +1444,9 @@ end run3
 /-- **The restart after a timeout**: the cycle after `y` times out (armed, the dispatcher's
 pick) keeps its release (`keepTs`, the rebase bit with it), is unarmed and not in its own
 dispatch. -/
-theorem restart_at_tmo (D : Nat) (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) (y : Lane)
+theorem restart_at_tmo (D : Nat) (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (y : Lane)
     (hH : HalfAhead D B) (htm : B.tmo win y = true) :
-    let B' := stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+    let B' := stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
     B'.A.armed y = false ∧
       ¬(B'.A.X.x.e.st ≠ .idle ∧ B'.A.X.x.e.cur = y) ∧
       B'.A.X.rel y = B.A.X.rel y := by
@@ -1468,14 +1468,14 @@ theorem restart_at_tmo (D : Nat) (wd nw : Lane → Bool) (k : Lane → Nat) (B :
     have hnd : ¬Dec (winA win B.mask) y B.A.X.x.e := fun hd =>
       winA_mask win B y (by unfold EngBP.mask; rw [harm]; simp) B.A.X.x.e hd.2.1
     have h := notMid_step P (winA win B.mask) y B.A.X.x.e hm hnd
-    obtain ⟨s1, c1⟩ := stepBPR_st_step P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B
+    obtain ⟨s1, c1⟩ := stepBPR_st_step P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B
     unfold NotMid at h
     show ¬(B'.A.X.x.e.st ≠ .idle ∧ B'.A.X.x.e.cur = y)
     rw [show B'.A.X.x.e.st = _ from s1, show B'.A.X.x.e.cur = _ from c1]
     exact h
   · have hpe : B.pe y = false := by unfold EngBP.pe; rw [hhit]; rfl
-    have hts := stepBPR_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B y
-    have hrb := stepBPR_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw k B y
+    have hts := stepBPR_ts P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B y
+    have hrb := stepBPR_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B y
     rw [hpe, htm] at hts hrb
     simp only [Bool.false_eq_true, if_false, if_true] at hts hrb
     show B'.A.X.x.e.ts y + (if B'.A.X.reb y = true then 1 else 0) = B.A.X.rel y
@@ -1489,92 +1489,92 @@ The timeout's lateness (up to `K`) is carried: nothing in the timeout advances `
 theorem halfRange_after_tmo (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
+    (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
     (y : Lane) (M S K : Nat) (hK : 3 * M + S + 3 ≤ K)
     (a e : Nat) (hae : a ≤ e)
     (harm : ∀ j, a ≤ j → j < e →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.armed y = true)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).A.armed y = true)
     (hq : ∀ j, a ≤ j → j < e →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.hit y = false ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).tmo win y = false)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).A.hit y = false ∧
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).tmo win y = false)
     (hnhA : ∀ j, a ≤ j → j < e →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).halt y = false)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).halt y = false)
     (hMT : ∀ c, a ≤ c → c + K ≤ e →
       cntW (fun B => decOther (winA win B.mask) y B.A.X.x.e)
-        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) c K ≤ M)
+        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) c K ≤ M)
     (hST : ∀ c, a ≤ c → c + K ≤ e → (∀ i, i < K →
-        WaitT win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + i) B0)) →
+        WaitT win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + i) B0)) →
       cntW (fun B => noDecB (winA win B.mask) B.A.X.x.e)
-        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) c K ≤ S)
+        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) c K ≤ S)
     (L : Nat)
-    (haL : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt a B0).A.X.x.e.now
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt a B0).A.X.rel y + L)
-    (htm : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).tmo win y = true)
+    (haL : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt a B0).A.X.x.e.now
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt a B0).A.X.rel y + L)
+    (htm : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).tmo win y = true)
     (T : Nat)
     (hun : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.armed y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.armed y
         = false)
     (hnh : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).halt y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).halt y
         = false)
     (hgap : ∀ n, n < T →
-      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e →
-      K + 2 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n)
+      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e →
+      K + 2 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n)
           B0).A.X.reb y = true then 1 else 0)
         ≤ P.dly y + P.ext
-          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now y)
+          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now y)
     (hM : ∀ c, c + K + 2 ≤ T →
       cntW (fun B => decOther (winA win B.mask) y B.A.X.x.e)
-        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
         c K ≤ M)
     (hS : ∀ c, c + K + 2 ≤ T → (∀ i, i < K →
-        WaitR win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+        WaitR win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (e + 1 + (c + i)) B0)) →
       cntW (fun B => noDecB (winA win B.mask) B.A.X.x.e)
-        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
         c K ≤ S)
     (n : Nat) (hn : n + K + 2 ≤ T) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.ts y
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.ts y
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now
           + D ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.ts y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.ts y
           + L + 2 * K + 3 := by
-  have hRun0 := isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0
+  have hRun0 := isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0
   have hH := runBPR_halfAhead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 hA0
+    wdt nwt pett kt B0 hA0
   obtain ⟨hre, hlate⟩ := tmo_late P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) hRun0 D hH
+    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) hRun0 D hH
     y M S K hK a e hae harm hq hnhA hMT hST L haL
   obtain ⟨_, h0m, h0rel⟩ := restart_at_tmo P win usb sreq isArm edge isFT offW ntW isPark hdW D
-    _ _ _ _ y (hH e) htm
+    _ _ _ _ _ y (hH e) htm
   have hn1 := stepBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (wdt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now)
-    (nwt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now)
-    (kt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now)
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0)
+    (wdt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now)
+    (nwt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now)
+    (pett (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now) (kt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now)
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0)
   have hRun := isRun_shift P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) hRun0 (e + 1)
+    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) hRun0 (e + 1)
   have hb := envelope_rel P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+    (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
     hRun y (by simpa using h0m) (L + K + 1)
     (by
-      show (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.x.e.now
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.rel y
+      show (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.x.e.now
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.rel y
           + (L + K + 1)
-      have h1 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.rel y
-          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.rel y := h0rel
-      have h2 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.x.e.now
-          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now + 1 := hn1
+      have h1 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.rel y
+          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.rel y := h0rel
+      have h2 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.x.e.now
+          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now + 1 := hn1
       rw [h1, h2]
       omega)
     M S K hK T hun hnh hgap hM hS n hn
   have hr := rel_eq
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X y
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X y
   have hrb := rbit_le
-    ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.reb y)
+    ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.reb y)
   refine ⟨runBPR_ts_ahead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 hA0 (e + 1 + n) y, ?_⟩
+    wdt nwt pett kt B0 hA0 (e + 1 + n) y, ?_⟩
   simp only at hb
   omega
 
@@ -1658,98 +1658,98 @@ to its pre-timeout lag: from the cycle after it, `now ≤ ts + L + K + 2` (and `
 theorem halfRange_after_tmo_reset (D : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hD : ∀ n l, P.dly l + P.ext n l ≤ D) (hoW : ∀ b, offW b ≤ D) (hhW : ∀ b, hdW b ≤ D)
-    (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
+    (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (hA0 : HalfAhead D B0)
     (y : Lane) (M S K : Nat) (hK : 3 * M + S + 3 ≤ K)
     (a e : Nat) (hae : a ≤ e)
     (harm : ∀ j, a ≤ j → j < e →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.armed y = true)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).A.armed y = true)
     (hq : ∀ j, a ≤ j → j < e →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.hit y = false ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).tmo win y = false)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).A.hit y = false ∧
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).tmo win y = false)
     (hnhA : ∀ j, a ≤ j → j < e →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).halt y = false)
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).halt y = false)
     (hMT : ∀ c, a ≤ c → c + K ≤ e →
       cntW (fun B => decOther (winA win B.mask) y B.A.X.x.e)
-        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) c K ≤ M)
+        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) c K ≤ M)
     (hST : ∀ c, a ≤ c → c + K ≤ e → (∀ i, i < K →
-        WaitT win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (c + i) B0)) →
+        WaitT win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (c + i) B0)) →
       cntW (fun B => noDecB (winA win B.mask) B.A.X.x.e)
-        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) c K ≤ S)
+        (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) c K ≤ S)
     (L : Nat)
-    (haL : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt a B0).A.X.x.e.now
-      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt a B0).A.X.rel y + L)
-    (htm : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).tmo win y = true)
+    (haL : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt a B0).A.X.x.e.now
+      ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt a B0).A.X.rel y + L)
+    (htm : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).tmo win y = true)
     (T : Nat)
     (hun : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.armed y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.armed y
         = false)
     (hnh : ∀ n, n < T →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).halt y
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).halt y
         = false)
     (hgap : ∀ n, n < T →
-      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e →
-      K + 2 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n)
+      IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e →
+      K + 2 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n)
           B0).A.X.reb y = true then 1 else 0)
         ≤ P.dly y + P.ext
-          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + n) B0).A.X.x.e.now y)
+          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + n) B0).A.X.x.e.now y)
     (hM : ∀ c, c + K + 2 ≤ T →
       cntW (fun B => decOther (winA win B.mask) y B.A.X.x.e)
-        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
         c K ≤ M)
     (hS : ∀ c, c + K + 2 ≤ T → (∀ i, i < K →
-        WaitR win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+        WaitR win y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (e + 1 + (c + i)) B0)) →
       cntW (fun B => noDecB (winA win B.mask) B.A.X.x.e)
-        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+        (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
         c K ≤ S)
     (w : Nat) (hwT : w + K + 2 ≤ T)
-    (hwb : IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + w) B0).A.X.x.e)
-    (hslack : 2 * K + 3 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+    (hwb : IsWB y (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + w) B0).A.X.x.e)
+    (hslack : 2 * K + 3 + (if (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
         (e + 1 + w) B0).A.X.reb y = true then 1 else 0)
       ≤ P.dly y + P.ext
-        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + w) B0).A.X.x.e.now y)
+        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + w) B0).A.X.x.e.now y)
     (n : Nat) (hn : w + 1 + n + K + 2 ≤ T) :
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + (w + 1 + n)) B0).A.X.x.e.ts y
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + (w + 1 + n))
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + (w + 1 + n)) B0).A.X.x.e.ts y
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + (w + 1 + n))
           B0).A.X.x.e.now + D ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + (w + 1 + n)) B0).A.X.x.e.now
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + (w + 1 + n))
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + (w + 1 + n)) B0).A.X.x.e.now
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + (w + 1 + n))
           B0).A.X.x.e.ts y + L + K + 2 := by
-  have hRun0 := isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0
+  have hRun0 := isRun_runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0
   have hH := runBPR_halfAhead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 hA0
+    wdt nwt pett kt B0 hA0
   obtain ⟨hre, hlate⟩ := tmo_late P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) hRun0 D hH
+    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) hRun0 D hH
     y M S K hK a e hae harm hq hnhA hMT hST L haL
   obtain ⟨_, h0m, h0rel⟩ := restart_at_tmo P win usb sreq isArm edge isFT offW ntW isPark hdW D
-    _ _ _ _ y (hH e) htm
+    _ _ _ _ _ y (hH e) htm
   have hn1 := stepBPR_now P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (wdt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now)
-    (nwt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now)
-    (kt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now)
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0)
+    (wdt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now)
+    (nwt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now)
+    (pett (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now) (kt (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now)
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0)
   have hRun := isRun_shift P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0) hRun0 (e + 1)
+    (fun n => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0) hRun0 (e + 1)
   have hb := reset_at_wb P win usb sreq isArm edge isFT offW ntW isPark hdW
-    (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + m) B0)
+    (fun m => runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + m) B0)
     hRun y (by simpa using h0m) (L + K + 1) L
     (by
-      show (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.x.e.now
-        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.rel y
+      show (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.x.e.now
+        ≤ (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.rel y
           + (L + K + 1)
-      have h1 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.rel y
-          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.rel y := h0rel
-      have h2 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1) B0).A.X.x.e.now
-          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt e B0).A.X.x.e.now + 1 := hn1
+      have h1 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.rel y
+          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.rel y := h0rel
+      have h2 : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1) B0).A.X.x.e.now
+          = (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt e B0).A.X.x.e.now + 1 := hn1
       rw [h1, h2]
       omega)
     M S K hK T hun hnh hgap hM hS w hwT hwb (by simp only at hslack ⊢; omega) n hn
   have hr := rel_eq
-    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + (w + 1 + n)) B0).A.X y
+    (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + (w + 1 + n)) B0).A.X y
   have hrb := rbit_le
-    ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (e + 1 + (w + 1 + n)) B0).A.X.reb y)
+    ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (e + 1 + (w + 1 + n)) B0).A.X.reb y)
   refine ⟨runBPR_ts_ahead P win usb sreq isArm edge isFT offW ntW isPark hdW D hwin hD hoW hhW
-    wdt nwt kt B0 hA0 (e + 1 + (w + 1 + n)) y, ?_⟩
+    wdt nwt pett kt B0 hA0 (e + 1 + (w + 1 + n)) y, ?_⟩
   simp only at hb
   omega
 
@@ -1760,29 +1760,29 @@ or after its last arming, which ended at an edge (`halfRange_episode`) or a FALL
 (`halfRange_after_tmo`, check 24): the other ends -- the watchdog, a plain timeout -- halt the
 lane for good. -/
 
-theorem runBPR_halt_mono (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
+theorem runBPR_halt_mono (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP)
     (y : Lane) (a : Nat)
-    (h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt a B0).halt y = true) :
-    ∀ i, (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (a + i) B0).halt y = true
+    (h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt a B0).halt y = true) :
+    ∀ i, (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (a + i) B0).halt y = true
   | 0 => h
-  | i + 1 => stepBPR_halt_mono P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ y
-      (runBPR_halt_mono wdt nwt kt B0 y a h i)
+  | i + 1 => stepBPR_halt_mono P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ y
+      (runBPR_halt_mono wdt nwt pett kt B0 y a h i)
 
 /-- **The cover.** -/
-theorem episode_cover (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (y : Lane)
+theorem episode_cover (wdt nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat) (B0 : EngBP) (y : Lane)
     (n : Nat)
-    (ha : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).A.armed y = false)
-    (hh : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt n B0).halt y = false) :
+    (ha : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).A.armed y = false)
+    (hh : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt n B0).halt y = false) :
     (∀ m, m ≤ n →
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y = false) ∨
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt m B0).A.armed y = false) ∨
     ∃ j, j < n ∧
-      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.armed y = true ∧
-      ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).A.hit y = true ∨
-        ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).tmo win y = true ∧
-          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt j B0).ft y = true)) ∧
+      (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).A.armed y = true ∧
+      ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).A.hit y = true ∨
+        ((runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).tmo win y = true ∧
+          (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt j B0).ft y = true)) ∧
       ∀ m, j < m → m ≤ n →
-        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y = false := by
-  rcases least_or_none (fun k => (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+        (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt m B0).A.armed y = false := by
+  rcases least_or_none (fun k => (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
       (n - k) B0).A.armed y = true) (n + 1) with ⟨k0, hk0, harm, hmin⟩ | hno
   · right
     have hk1 : 1 ≤ k0 := by
@@ -1791,29 +1791,29 @@ theorem episode_cover (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → N
       · exact h0
     refine ⟨n - k0, by omega, harm, ?_, ?_⟩
     · -- armed at j, unarmed at j + 1: the arming ended (or the watchdog fired)
-      have hnext : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+      have hnext : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (n - k0 + 1) B0).A.armed y = false := by
         have := hmin (k0 - 1) (by omega)
         rw [show n - (k0 - 1) = n - k0 + 1 by omega] at this
-        cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+        cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (n - k0 + 1) B0).A.armed y
         · rfl
         · exact absurd h this
       -- a halt at j + 1 would last to n
-      have nohalt : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+      have nohalt : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (n - k0 + 1) B0).halt y = false := by
-        cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt
+        cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt
           (n - k0 + 1) B0).halt y
         · rfl
-        · have := runBPR_halt_mono P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt B0 y
+        · have := runBPR_halt_mono P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt B0 y
             (n - k0 + 1) h (k0 - 1)
           rw [show n - k0 + 1 + (k0 - 1) = n by omega, hh] at this
           cases this
-      generalize hB : runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (n - k0) B0
+      generalize hB : runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (n - k0) B0
         = B at harm hnext nohalt ⊢
-      have hstep : runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt (n - k0 + 1) B0
+      have hstep : runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt (n - k0 + 1) B0
           = stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW
-              (wdt B.A.X.x.e.now) (nwt B.A.X.x.e.now) (kt B.A.X.x.e.now) B := by
+              (wdt B.A.X.x.e.now) (nwt B.A.X.x.e.now) (pett B.A.X.x.e.now) (kt B.A.X.x.e.now) B := by
         rw [← hB]; rfl
       rw [hstep] at hnext nohalt
       have hA : (if (B.ends win y || wdt B.A.X.x.e.now y) = true then false
@@ -1841,14 +1841,14 @@ theorem episode_cover (wdt nwt : Nat → Lane → Bool) (kt : Nat → Lane → N
     · intro m h1 h2
       have := hmin (n - m) (by omega)
       rw [show n - (n - m) = m by omega] at this
-      cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y
+      cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt m B0).A.armed y
       · rfl
       · exact absurd h this
   · left
     intro m hm
     have := hno (n - m) (by omega)
     rw [show n - (n - m) = m by omega] at this
-    cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt kt m B0).A.armed y
+    cases h : (runBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt nwt pett kt m B0).A.armed y
     · rfl
     · exact absurd h this
 

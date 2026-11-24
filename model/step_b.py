@@ -496,13 +496,107 @@ def keep_slot(x, l, k):
     return x["sel"][l]
 
 
+def r1_flags(X):
+    """SwapRenK's rule-1 predicates (tgtHead, tcS, tcB, tlS, tlH) on the flush run's state."""
+    xx = X["x"]
+    pl = xx["pl"]
+    bedge = X.get("bedge", [False] * K)
+    tgt = (not head_valid(xx, pl)) if xx["pb"] else (xx["pslot"] == xx["sel"][pl])
+    c = xx["pst"] == "cap" and bool(X.get("pedge", False)) and not X["pkill"] and tgt
+    tcS = c and not spare_valid(xx, pl)
+    tcB = c and spare_valid(xx, pl)
+    tlS = [bool(bedge[l]) and xx["buf"][l] and not head_valid(xx, l) and not spare_valid(xx, l)
+           for l in range(K)]
+    tlH = [bool(bedge[l]) and xx["buf"][l] and not head_valid(xx, l) and spare_valid(xx, l)
+           for l in range(K)]
+    return tcS, tcB, tlS, tlH
+
+
+def rule1(P, X, pet, y, ext, mut=None):
+    """SwapRenK.rule1 (RTL rule 1, Wilson / agent 1 11-24): an FT ARM's edge word (the tagged
+    fetch, `pedge`; the tagged buffered word, `bedge`) is never filed into the head. `y` is
+    step_br's result on base_k(X); the slots, npf, indices and buffer are recomputed from the base
+    with the capture / load that BufEng would put into the head redirected. `mut` (model/
+    mf_rule1.py): "cap" -- the tagged capture files into the empty head anyway; "load" -- the
+    tagged load does."""
+    b = base_k(X)
+    xx = X["x"]
+    pl = xx["pl"]
+    ret = bool(_g(ext, "ret", True))
+    fnpf = bool(_g(ext, "fnpf", False))
+    tcS, tcB, tlS, tlH = r1_flags(X)
+    if mut == "cap":
+        tcS = tcB = False
+    if mut == "load":
+        tlS = tlH = [False] * K
+    S = (False, True)
+
+    def capR(l, s):
+        return l == pl and (tcS or tcB) and s == xx["sel"][l]
+
+    def capS(l, s):
+        return l == pl and tcS and s == (not xx["sel"][l])
+
+    def ldR(l, s):
+        return (tlS[l] or tlH[l]) and s == xx["sel"][l]
+
+    def ldS(l, s):
+        return tlS[l] and s == (not xx["sel"][l])
+
+    def actv(l, s):
+        if b["st"] == "wb" and l == b["cur"] and s == b["sel"][b["cur"]] and ret:
+            return False
+        if ((cap_to(b, l, s) and not capR(l, s)) or capS(l, s)
+                or (load_to_r(b, l, s) and not ldR(l, s)) or ldS(l, s)):
+            return True
+        return b["actv"][l][int(s)]
+
+    def npf(l, s):
+        if capS(l, s) or (cap_to(b, l, s) and not capR(l, s)):
+            return fnpf
+        if ldS(l, s) or (load_to_r(b, l, s) and not ldR(l, s)):
+            return b["bnpf"][l]
+        return b["npf"][l][int(s)]
+
+    def sq(l, s):
+        if capS(l, s) or (cap_to(b, l, s) and not capR(l, s)):
+            return b["psq"]
+        if ldS(l, s) or (load_to_r(b, l, s) and not ldR(l, s)):
+            return b["bsq"][l]
+        return b["sq"][l][int(s)]
+
+    def buf(l):
+        if cap_buf(b, l) or (l == pl and tcB):
+            return True
+        if (load_to_r(b, l, True) or load_to_r(b, l, False)) and not tlH[l]:
+            return False
+        return b["buf"][l]
+
+    iss = xx["pst"] == "scan" and y["pst"] != "scan"
+    y1 = dict(y)
+    y1["actv"] = [[actv(l, s) for s in S] for l in range(K)]
+    y1["npf"] = [[npf(l, s) for s in S] for l in range(K)]
+    y1["sq"] = [[sq(l, s) for s in S] for l in range(K)]
+    y1["buf"] = [buf(l) for l in range(K)]
+    y1["bnpf"] = [fnpf if (l == pl and tcB) else y["bnpf"][l] for l in range(K)]
+    y1["bsq"] = [b["psq"] if (l == pl and tcB) else y["bsq"][l] for l in range(K)]
+    y1["pslot"] = (not xx["sel"][y["pl"]]) if (iss and pet) else y["pslot"]
+    return y1
+
+
+#: must-fire switch (model/mf_rule1.py): None, "cap" or "load"
+RULE1_MUT = None
+
+
 def step_bkkr(P, X, ext, fl, k, tm=None):
     """SwapRenK.stepBKKR: the RTL's flush step (keep-flush of `fl`, kept index `k`, the kill).
     K5 per path (Wilson 11-24): `tm[l]` marks l's flush a timeout -- an in-flight fetch of the
     flushed lane is then killed only when it is not the kept word (psq != k); at an edge always."""
     tm = tm or [False] * K
     b = base_k(X)
-    y = step_br(P, b, ext)
+    pet = bool(_g(ext, "pet", False))
+    y0 = step_br(P, b, ext)
+    y = rule1(P, X, pet, y0, ext, RULE1_MUT)
     kc = kc_k(X)
     S = (False, True)
     x2 = dict(y)
@@ -527,7 +621,20 @@ def step_bkkr(P, X, ext, fl, k, tm=None):
     reb = [True if fl[l] else (False if (xx["st"] == "wb" and l == xx["cur"]
                                          and P["dly"][l] + xd > 0) else bool(reb0[l]))
            for l in range(K)]
-    return {"x": x2, "pkill": pk, "reb": reb}
+    # rule 1's tags (SwapRenK.stepBKKR): set at a tagged issue, cleared at the capture; the
+    # buffer's set by the capture into it (to the fetch's tag), kept while it holds
+    tcS, tcB, _tlS, _tlH = r1_flags(X)
+    pedge0 = bool(X.get("pedge", False))
+    bedge0 = X.get("bedge", [False] * K)
+    if xx["pst"] == "cap":
+        pedge = False
+    elif xx["pst"] == "scan" and y0["pst"] != "scan":
+        pedge = pet
+    else:
+        pedge = pedge0
+    bedge = [pedge0 if ((l == xx["pl"] and tcB) or cap_buf(b, l))
+             else (bool(bedge0[l]) if y["buf"][l] else False) for l in range(K)]
+    return {"x": x2, "pkill": pk, "reb": reb, "pedge": pedge, "bedge": bedge}
 
 
 def hit_a(A, l):
