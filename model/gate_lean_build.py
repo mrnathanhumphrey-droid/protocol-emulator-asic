@@ -278,7 +278,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ... item 4: the restart at every arming end, anchored at the release
        "stepBPR_reb", "rel_eq", "runR_rel_step", "runR_rel_mono2", "runR_rel_flat2", "runR_wb_back2",
        "wb_bound_rel", "wb_close_rel", "behind_rel", "winA_mask", "restart_at_edge", "isRun_shift",
-       "halfRange_episode")
+       "halfRange_episode",
+       # ... item 5: the late-start envelope and the FALLTHROUGH timeout
+       "progress_W", "from_anchor", "envelope_rel", "tmo_late", "restart_at_tmo",
+       "halfRange_after_tmo")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
