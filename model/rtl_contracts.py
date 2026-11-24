@@ -285,10 +285,18 @@ CONTRACT_PREMISES = {
     "ft_placement": {
         "rtl": ("K6",),
         "why": "ArmA.lemma_a_tag (the edge word never in the head while FT-armed, on the "
-               "RTL-side run): hnw -- no swap at the FT ARM's writeback while the spare holds or "
-               "is receiving the edge word (ft_k6; nw is a free run input). The filing (rule 1: "
-               "never into the head) is in the engine since 11-24 (SwapRenK.rule1), so it is "
-               "proved, not premised"},
+               "RTL-side run): hnwk -- the run input nw equals ft_k6 at the FT ARM's writeback "
+               "(EngBK.ftk6 on the state: not ft_spt = the spare holds a valid untagged word or "
+               "an untagged first fetch is in flight into it; per-slot tag sedge = the RTL's "
+               "tg_s), checked by piece 5's replay. The filing (rule 1: never into the head) is "
+               "in the engine since 11-24 (SwapRenK.rule1), so it is proved, not premised"},
+    "ft_startup_order": {
+        "rtl": ("K6",),
+        "why": "ArmA.lemma_a_tag's hk6: at the arming writeback ftk6 holds -- the spare neither "
+               "holds nor is receiving an untagged word, i.e. not the inverted start-up order "
+               "(offset 0, PC+1 primed into the spare; agent 1's dw_image). OWED as a model "
+               "proof with K12 / EdgeBuf (the model starts primed); the certificate already "
+               "refuses that case (READY_RULES ft_edge_startup)"},
     "edge_tag": {
         "rtl": ("pedge",),
         "why": "ArmA.lemma_a_tag's htag: a fetch of y carrying the edge word's index issues with "

@@ -26,9 +26,11 @@ the arming writeback).
 Premises of `lemma_a_tag`, with what each stands for:
 * `h0` -- `ArmNCA` at the start (`armNCA_of_unarmed`: nothing armed at the start); `harm` -- `t0`
   is the FT ARM's arming writeback;
-* `hnw` -- the writeback is a no-swap one (agent 1's `ft_k6 = FT ARM && !ft_spt`: the spare holds
-  or is receiving the edge word). The inverted start-up order takes the ordinary swap and is
-  outside this lemma (`ft_edge_startup`, owed);
+* `hnwk` -- the run's no-swap input at the writeback IS `ft_k6` on the state (`EngBK.ftk6`; the
+  replay checks the RTL's `ft_k6` against it at every FT ARM writeback); `hk6` -- `ft_k6` holds
+  there: the spare neither holds nor is receiving an UNTAGGED word (`ft_spt` false), i.e. not the
+  inverted start-up order (PC+1 primed into the spare, `dw_image`; `ft_edge_startup`, owed): it
+  follows from the edge-first fetch order, which the model does not yet prove at start-up (K12);
 * `htag` -- **the tag is right**: at every issue of a fetch of `y` carrying index `E`, the run's
   input `pett` is set (the RTL's `pedge` for the edge word, read off the trace by piece 5's
   replay); `hT0` -- the tags are right at the run's start (nothing carrying `E` in flight or
@@ -503,7 +505,9 @@ for the edge word), and `hT0`: the tags are right at the run's start. -/
 theorem lemma_a_tag (nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
     (A0 : EngBA) (h0 : ArmNCA A0) (y : Lane) (t0 E : Nat)
     (harm : (runBTR P win usb sreq isArm edge nwt pett kt t0 A0).arms P isArm y = true)
-    (hnw : nwt (runBTR P win usb sreq isArm edge nwt pett kt t0 A0).X.x.e.now y = true)
+    (hnwk : nwt (runBTR P win usb sreq isArm edge nwt pett kt t0 A0).X.x.e.now y
+      = (runBTR P win usb sreq isArm edge nwt pett kt t0 A0).X.ftk6 y)
+    (hk6 : (runBTR P win usb sreq isArm edge nwt pett kt t0 A0).X.ftk6 y = true)
     (hT0 : TagInv y E A0.X)
     (htag : ∀ n, (runBTR P win usb sreq isArm edge nwt pett kt n A0).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBTR P win usb sreq isArm edge nwt pett kt n A0).X.base).pst ≠ .scan →
@@ -512,6 +516,8 @@ theorem lemma_a_tag (nwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Na
       pett (runBTR P win usb sreq isArm edge nwt pett kt n A0).X.x.e.now = true) :
     ∀ i, (∀ j, j ≤ i → (runBTR P win usb sreq isArm edge nwt pett kt (t0 + 1 + j) A0).armed y = true) →
       (runBTR P win usb sreq isArm edge nwt pett kt (t0 + 1 + i) A0).X.headHolds y E = false := by
+  have hnw : nwt (runBTR P win usb sreq isArm edge nwt pett kt t0 A0).X.x.e.now y = true := by
+    rw [hnwk]; exact hk6
   intro i
   induction i with
   | zero =>

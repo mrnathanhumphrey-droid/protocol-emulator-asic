@@ -45,6 +45,9 @@ structure EngBK where
   pedge : Bool := false
   /-- ghost (rule 1, groundwork): lane `l`'s buffer holds an FT ARM's edge word -/
   bedge : Lane → Bool := fun _ => false
+  /-- ghost (ft_k6, agent 1 11-24): slot `s` of lane `l` holds an FT ARM's edge word (the RTL's
+  per-slot tag `tg_s`) -/
+  sedge : Lane → Slot → Bool := fun _ _ => false
 
 /-- The engine the cycle runs on: while a kill is pending, the in-flight fetch is a second fetch
 (its capture is dropped, so where it would land is never used). -/
@@ -91,7 +94,8 @@ def stepBKK (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
       else if X.x.e.st = .wb ∧ l = X.x.e.cur ∧ 0 < P.dly l + P.ext X.x.e.now l then false
       else X.reb l
     pedge := X.pedge
-    bedge := X.bedge }
+    bedge := X.bedge
+    sedge := X.sedge }
 
 /-- The release: one past a rebased `ts` (the RTL's registered release after its rebase), else
 `ts`. The window bounds are anchored here; the EDF key reads `ts`. -/

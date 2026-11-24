@@ -206,7 +206,16 @@ theorem rule1_quiet (P : Program) (win : Engine → Option Lane) (usb : Option L
   · rfl
 
 /-- The state with the ghost tags cleared (the simulation compares the rest). -/
-def EngBK.untag (X : EngBK) : EngBK := { X with pedge := false, bedge := fun _ => false }
+def EngBK.untag (X : EngBK) : EngBK :=
+  { X with pedge := false, bedge := fun _ => false, sedge := fun _ _ => false }
+
+/-- **Agent 1's `ft_k6` on the state** (11-24): at an FT ARM's writeback of `l` the select does
+NOT flip unless `ft_spt` -- the spare holds an untagged word, or a non-edge first fetch (`pb =
+false`, untagged) is in flight into it. True = the no-swap writeback. -/
+def EngBK.ftk6 (X : EngBK) (l : Lane) : Bool :=
+  !((X.x.e.actv l (!X.x.e.sel l) && !X.sedge l (!X.x.e.sel l)) ||
+    (!decide (X.x.e.pst = .scan) && decide (X.x.e.pl = l) && !X.pedge && !X.x.pb &&
+      decide (X.x.e.pslot = !X.x.e.sel l)))
 
 /-- **The RTL's flush step**: `stepBKK` with the RTL's buffered step (`stepBR`, the no-swap `nw`)
 and K5 per path (Wilson 11-24, agent 1's reading of 07a1150): `tm l` marks `l`'s flush a
@@ -240,10 +249,21 @@ def stepBKKR (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
       else if X.iss (stepBR P win usb sreq nw b) = true then pet else X.pedge
     bedge := fun l =>
       if ((decide (l = X.x.e.pl) && X.tcB) || capBuf b l) = true then X.pedge
-      else if (rule1 P X pet (stepBR P win usb sreq nw b)).buf l = true then X.bedge l else false }
+      else if (rule1 P X pet (stepBR P win usb sreq nw b)).buf l = true then X.bedge l else false
+    -- the slots' tags: a valid slot's word written this cycle takes its source's tag (the
+    -- capture's pedge, the load's bedge), else keeps its own; at a flush the kept word is the edge
+    -- word at an edge (tagged) and PC+1 at a timeout (untagged)
+    sedge := fun l s =>
+      if fl l = true then b.hasEdge l (k l) && decide (s = keepSlot b l (k l)) && !tm l
+      else if (X.kc && decide (l = b.e.pl) && capTo b l s) = true then false
+      else if (rule1 P X pet (stepBR P win usb sreq nw b)).e.actv l s = true then
+        (if (X.capS l s || (capTo b l s && !X.capR l s)) = true then X.pedge
+         else if (X.ldS l s || (loadToR b l s && !X.ldR l s)) = true then X.bedge l
+         else X.sedge l s)
+      else false }
 
 theorem EngBK.ext' (a b : EngBK) (hx : a.x = b.x) (hk : a.pkill = b.pkill) (hr : a.reb = b.reb)
-    (hp : a.pedge = b.pedge) (hb : a.bedge = b.bedge) :
+    (hp : a.pedge = b.pedge) (hb : a.bedge = b.bedge) (hs : a.sedge = b.sedge) :
     a = b := by
   cases a; cases b; simp_all
 
@@ -364,6 +384,7 @@ theorem simK_step (ns nw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat) 
           · have h1 : X.x.e.pst ≠ .req := fun h => hrw (Or.inl h)
             have h2 : X.x.e.pst ≠ .wait := fun h => hrw (Or.inr h)
             simp [h1, h2]
+  · rfl
   · rfl
   · rfl
   · rfl

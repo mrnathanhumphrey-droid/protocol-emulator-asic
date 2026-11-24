@@ -416,7 +416,8 @@ PREMISES = {
     # engine; the no-swap writeback (ft_k6) and the edge tag (pett = the RTL's pedge) premised
     "lemma_a_tag": {
         "applies": {},
-        "contract": {"ft_placement": ("hnw",), "edge_tag": ("htag",)},
+        "contract": {"ft_placement": ("hnwk",), "edge_tag": ("htag",),
+                     "ft_startup_order": ("hk6",)},
         "shape": ("h0", "harm", "hT0"),
         # the conclusion's antecedent: y armed through cycle t0 + 1 + i
         "anon": 1,

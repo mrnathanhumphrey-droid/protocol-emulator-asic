@@ -96,6 +96,7 @@ def EngBK.rebase (pe : Lane → Bool) (now : Nat) (off : Lane → Nat) (X : EngB
   reb := fun l => if pe l = true then decide (off l = 0) else X.reb l
   pedge := X.pedge
   bedge := X.bedge
+  sedge := X.sedge
 
 theorem rebase_none (pe : Lane → Bool) (now : Nat) (off : Lane → Nat) (X : EngBK)
     (h : ∀ l, pe l = false) : EngBK.rebase pe now off X = X := by

@@ -512,6 +512,44 @@ def r1_flags(X):
     return tcS, tcB, tlS, tlH
 
 
+def r1_moves(X, tcS, tcB, tlS, tlH):
+    """SwapRenK's capR / capS / ldR / ldS"""
+    xx = X["x"]
+    pl = xx["pl"]
+
+    def capR(l, s):
+        return l == pl and (tcS or tcB) and s == xx["sel"][l]
+
+    def capS(l, s):
+        return l == pl and tcS and s == (not xx["sel"][l])
+
+    def ldR(l, s):
+        return (tlS[l] or tlH[l]) and s == xx["sel"][l]
+
+    def ldS(l, s):
+        return tlS[l] and s == (not xx["sel"][l])
+    return capR, capS, ldR, ldS
+
+
+#: must-fire switch (model/mf_ftk6.py): None, "tags" (the spare's tag ignored: any word in it
+#: forces the swap) or "always" (always the no-swap)
+FTK6_MUT = None
+
+
+def ftk6(X, l):
+    """SwapRenK.EngBK.ftk6 -- agent 1's ft_k6: no flip unless the spare holds an untagged word or
+    an untagged first fetch is in flight into it"""
+    if FTK6_MUT == "always":
+        return True
+    xx = X["x"]
+    sp = not xx["sel"][l]
+    sedge = X.get("sedge", [[False, False]] * K)
+    holds = xx["actv"][l][int(sp)] and (FTK6_MUT == "tags" or not sedge[l][int(sp)])
+    infl = (xx["pst"] != "scan" and xx["pl"] == l and not X.get("pedge", False) and not xx["pb"]
+            and xx["pslot"] == sp)
+    return not (holds or infl)
+
+
 def rule1(P, X, pet, y, ext, mut=None):
     """SwapRenK.rule1 (RTL rule 1, Wilson / agent 1 11-24): an FT ARM's edge word (the tagged
     fetch, `pedge`; the tagged buffered word, `bedge`) is never filed into the head. `y` is
@@ -530,18 +568,7 @@ def rule1(P, X, pet, y, ext, mut=None):
     if mut == "load":
         tlS = tlH = [False] * K
     S = (False, True)
-
-    def capR(l, s):
-        return l == pl and (tcS or tcB) and s == xx["sel"][l]
-
-    def capS(l, s):
-        return l == pl and tcS and s == (not xx["sel"][l])
-
-    def ldR(l, s):
-        return (tlS[l] or tlH[l]) and s == xx["sel"][l]
-
-    def ldS(l, s):
-        return tlS[l] and s == (not xx["sel"][l])
+    capR, capS, ldR, ldS = r1_moves(X, tcS, tcB, tlS, tlH)
 
     def actv(l, s):
         if b["st"] == "wb" and l == b["cur"] and s == b["sel"][b["cur"]] and ret:
@@ -634,7 +661,25 @@ def step_bkkr(P, X, ext, fl, k, tm=None):
         pedge = pedge0
     bedge = [pedge0 if ((l == xx["pl"] and tcB) or cap_buf(b, l))
              else (bool(bedge0[l]) if y["buf"][l] else False) for l in range(K)]
-    return {"x": x2, "pkill": pk, "reb": reb, "pedge": pedge, "bedge": bedge}
+    # the slots' tags (SwapRenK.stepBKKR sedge)
+    capR, capS, ldR, ldS = r1_moves(X, tcS, tcB, _tlS, _tlH)
+    sedge0 = X.get("sedge", [[False, False]] * K)
+    kc = kc_k(X)
+
+    def sg(l, s):
+        if fl[l]:
+            return has_edge(b, l, k[l]) and s == keep_slot(b, l, k[l]) and not tm[l]
+        if kc and l == b["pl"] and cap_to(b, l, s):
+            return False
+        if y["actv"][l][int(s)]:
+            if capS(l, s) or (cap_to(b, l, s) and not capR(l, s)):
+                return pedge0
+            if ldS(l, s) or (load_to_r(b, l, s) and not ldR(l, s)):
+                return bool(bedge0[l])
+            return bool(sedge0[l][int(s)])
+        return False
+    sedge = [[sg(l, s) for s in (False, True)] for l in range(K)]
+    return {"x": x2, "pkill": pk, "reb": reb, "pedge": pedge, "bedge": bedge, "sedge": sedge}
 
 
 def hit_a(A, l):

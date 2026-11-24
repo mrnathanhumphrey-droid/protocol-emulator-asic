@@ -61,6 +61,8 @@ def render(A):
         ",".join(b(v) for v in A["X"].get("reb", [False] * K)),
         b(A["X"].get("pedge", False)),
         ",".join(b(v) for v in A["X"].get("bedge", [False] * K)),
+        ",".join(b(r[0]) + b(r[1]) for r in A["X"].get("sedge", [[False, False]] * K)),
+        ",".join(b(S.ftk6(A["X"], l)) for l in L),
         ",".join(b(A["armed"][l]) for l in L),
         ",".join(str(A["armE"][l]) for l in L),
         b(x.get("usb_on", False)),
@@ -91,7 +93,8 @@ def rand_case(rng):
         "usb_on": rb(),
     }
     A = {"X": {"x": x, "pkill": rb(0.3), "reb": [rb(0.3) for _ in range(K)],
-               "pedge": rb(0.3), "bedge": [rb(0.3) for _ in range(K)]},
+               "pedge": rb(0.3), "bedge": [rb(0.3) for _ in range(K)],
+               "sedge": [[rb(0.3), rb(0.3)] for _ in range(K)]},
          "armed": [rb(0.4) for _ in range(K)],
          "armE": [rng.randint(0, 80) for _ in range(K)]}
     # dly 0 on some lanes: a zero-delay writeback leaves K4's reb set (FlushKill.stepBKK)
@@ -140,11 +143,13 @@ def lean_case(i, A, P, ext):
           "psq := %d, nr := tn1 %s }"
           % (e, lb(x["buf"]), lb(x["bnpf"]), "true" if x["pb"] else "false",
              ", ".join(ln(r) for r in x["sq"]), ln(x["bsq"]), x["psq"], ln(x["nr"])))
-    a = ("{ X := { x := %s, pkill := %s, reb := tb1 %s, pedge := %s, bedge := tb1 %s }, "
-         "armed := tb1 %s, armE := tn1 %s }"
+    a = ("{ X := { x := %s, pkill := %s, reb := tb1 %s, pedge := %s, bedge := tb1 %s, "
+         "sedge := tb2 [%s] }, armed := tb1 %s, armE := tn1 %s }"
          % (eb, "true" if A["X"]["pkill"] else "false", lb(A["X"]["reb"]),
             "true" if A["X"].get("pedge", False) else "false",
-            lb(A["X"].get("bedge", [False] * K)), lb(A["armed"]), ln(A["armE"])))
+            lb(A["X"].get("bedge", [False] * K)),
+            ", ".join(lb(r) for r in A["X"].get("sedge", [[False, False]] * K)),
+            lb(A["armed"]), ln(A["armE"])))
     p = ("{ live := tb1 %s, dly := tn1 %s, ext := fun _ _ => %d, ret := fun _ _ => %s, "
          "fnpf := fun _ => %s }"
          % (lb(P["live"]), ln(P["dly"]), ext["xd"], "true" if ext["ret"] else "false",
@@ -201,6 +206,8 @@ def renderA (A : EngBA) : String :=
     csv (lanes.map fun l => rb (A.X.reb l)),
     rb A.X.pedge,
     csv (lanes.map fun l => rb (A.X.bedge l)),
+    csv (lanes.map fun l => rb (A.X.sedge l false) ++ rb (A.X.sedge l true)),
+    csv (lanes.map fun l => rb (A.X.ftk6 l)),
     csv (lanes.map fun l => rb (A.armed l)),
     csv (lanes.map fun l => toString (A.armE l))]
 
