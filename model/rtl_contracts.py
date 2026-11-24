@@ -414,11 +414,18 @@ COMPOSITION = {
     "edf_hfree": {
         "status": "owed",
         "steps": [
-            {"step": "hfree under the EDF response bounds", "status": "owed",
-             "what": "EdfB / RespEdf's hfree on EDF-certified images: pair_busy lane 0 (gap 40, "
-                     "EDF R 38: one cycle short of gap >= Rr + 3; RTL edges on the grid, load "
-                     "delays the start 29) and uart_tx_busy lane 0 (REARM gap 20, EDF R 158; RTL "
-                     "worst response 14, V3-T) -- a tighter bound or another route"},
+            # proved 11-23 (Nate's go): hfree at or before the release suffices (the strictness
+            # only kept y out of its own dispatch at the window's first cycle; Lemma A's step
+            # identity needs neither Ready nor NotMid): gap >= L + R + 2. pair_busy lane 0 (gap 40,
+            # EDF R 38) meets it exactly; gate_lane_cert check 22e
+            {"step": "hfree under the EDF response bounds, gap >= Rr + 2 (pair_busy)",
+             "status": "proved",
+             "theorems": ("lemA_run_n0", "lemmaA_n0", "wb_bound_edf_le", "wb_close_edf_le")},
+            {"step": "hfree under the EDF response bounds: uart_tx_busy lane 0", "status": "owed",
+             "what": "uart_tx_busy lane 0 (REARM gap 20, EDF R 158: ds 255 against four lanes at "
+                     "ds 20, 13 EDF-earlier words each; the window bound settles near 38 with "
+                     "jitter 14; RTL worst response 14, every lane on the grid) -- an offset-aware "
+                     "bound (gate_lane_cert EDF_HFREE_OWED)"},
         ]},
 }
 

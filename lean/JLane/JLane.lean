@@ -57,6 +57,7 @@ import JLane.ArmSplit
 import JLane.NopSplit
 import JLane.RespEdf
 import JLane.RespEdfClose
+import JLane.RespEdfLe
 import JLane.ArmRetire
 import JLane.Slot
 import JLane.Buf

@@ -409,15 +409,16 @@ def br1_budget_fixpoint(g, gaps, lat, k):
     return None, None
 
 
-def hfree_short(g, gaps, Rr, I=None):
+def hfree_short(g, gaps, Rr, I=None, slack=3):
     """HfreeB.hrel_of_gap's premise per lane (L4 hfree, 11-21): every non-ARM writeback's gap at
     least Rr + 3 (K + 2 with Rr = K - 1), so a writeback within its bound lands before the
     release it opens. ARMs meet HfreeB.HrelS by their edge (ext3), not by the gap. -> [(word,
     writeback index, gap, Rr)] for every writeback that misses it; [] when the lane meets it.
-    `Rr`: the certificate's response per word (certificate(...)[2])."""
+    `Rr`: the certificate's response per word (certificate(...)[2]). `slack` 2: the EDF closure
+    with hfree at or before the release (RespEdfLe.wb_close_edf_le, gap >= Rr + 2)."""
     I = I or _isa()
     return [(w, i, gp, Rr[w]) for w in sorted(g) if g[w][0]["op"] != I.OP_ARM
-            for i, gp in enumerate(gaps[w]) if gp < Rr[w] + 3]
+            for i, gp in enumerate(gaps[w]) if gp < Rr[w] + slack]
 
 
 def ft_flush_late(B):

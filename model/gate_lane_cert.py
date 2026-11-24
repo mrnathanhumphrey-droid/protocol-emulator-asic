@@ -131,6 +131,9 @@ every must-fire must turn its check red, or the gate is not testing what it says
            edge; that case on runBK is owed, rtl_contracts.COMPOSITION)
   M_LC_HFREE_EDF    the check over the EDF-certified images (pair_busy, uart_tx_busy short)
                     -> check 22 red
+  check 22e the EDF images at gap >= Rr + 2 (RespEdfLe.wb_close_edf_le: hfree at or before the
+           release, 11-23): the short writebacks are exactly EDF_HFREE_OWED, both ways
+  M_LC_EDF_LE_STRICT the EDF check at the strict Rr + 3 (pair_busy short) -> check 22e red
   check 23 ONE PRICE PER WORD (Wilson 11-22, closing the class): every pricing path -- the stamp
            (cert_stamp._tuple), A2 (program_a2.lanes_of), lane_cert (_price) and spacing_of --
            equals pe_isa.dispatch_delay (the RTL's wb_dly) on every word of every image. A
@@ -493,7 +496,7 @@ def check_r_rules(BB, LC):
                 % (rw, re_, " (owed)" if owed_ok else "", DISARM_IMAGE, rl, missing or "none"))
 
 
-def check_hfree(BB, LC, I, scheme="window"):
+def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None):
     """check 22 (L4 hfree, 11-21): HfreeB.hrel_of_gap's premise -- gap >= Rr + 3 on every non-ARM
     writeback (lane_cert.hfree_short) of every lane of every image the WINDOW scheme certifies
     (the composition's response bound, RespWinB.wb_bound_winBK_fl), the image universe slot off
@@ -511,6 +514,7 @@ def check_hfree(BB, LC, I, scheme="window"):
         return r
     saved = BB.SLOT
     rows, nimg, nwb = [], 0, 0
+    shorts = set()
     LC.certificate = spy
     try:
         for slot in (None, 2):
@@ -522,14 +526,23 @@ def check_hfree(BB, LC, I, scheme="window"):
                 nimg += 1
                 for base, (g, gaps, Rr) in sorted(per.items()):
                     nwb += sum(len(gaps[w]) for w in g if g[w][0]["op"] != I.OP_ARM)
-                    for w, i, gp, rr in LC.hfree_short(g, gaps, Rr, I):
-                        rows.append("%s (slot %s) w%d wb %d gap %d < Rr %d + 3"
-                                    % (name, slot, w, i, gp, rr))
+                    for w, i, gp, rr in LC.hfree_short(g, gaps, Rr, I, slack):
+                        rows.append("%s (slot %s) w%d wb %d gap %d < Rr %d + %d"
+                                    % (name, slot, w, i, gp, rr, slack))
+                        shorts.add((name, base, w))
     finally:
         LC.certificate = orig
         BB.SLOT = saved
     if nimg == 0:
         return False, "no %s-certified image: the check is vacuous" % scheme
+    if owed is not None:
+        new, gone = sorted(shorts - owed), sorted(owed - shorts)
+        if new or gone:
+            return False, ("EDF gap >= Rr + %d: short and not owed %s; owed but no longer short "
+                           "(remove it) %s" % (slack, new[:3], gone))
+        return True, ("EDF gap >= Rr + %d (RespEdfLe.wb_close_edf_le) on %d writebacks of %d "
+                      "EDF-certified image runs; short exactly the owed %s"
+                      % (slack, nwb, nimg, sorted(owed)))
     if rows:
         return False, "%d writeback(s) short of hrel_of_gap: %s" % (len(rows), "; ".join(rows[:3]))
     return True, ("gap >= Rr + 3 on all %d non-ARM writebacks of %d %s-certified image runs "
@@ -610,6 +623,12 @@ def check_tmo_reset(BB, LC, I, chain_mut=False):
     return True, ("%d timed FALLTHROUGH ARM(s): every timeout path reset -- %d at a no-timeout "
                   "ARM's edge, %d at a halting ARM, %d by gap surplus, %d loops with no ARM"
                   % (n["timed_ft"], n["edge_reset"], n["halts"], n["surplus"], n["loop"]))
+
+
+#: ⛔ OWED, NOT AN EXEMPTION (check 22e, rtl_contracts.COMPOSITION edf_hfree): EDF writebacks
+#: short of gap >= Rr + 2, (image, lane base word, word). uart_tx_busy lane 0's REARM (gap 20)
+#: against its EDF R 158 (RTL worst 14): needs an offset-aware bound. Exact both ways.
+EDF_HFREE_OWED = {("uart_tx_busy_image.hex", 0, 10)}
 
 
 #: ⛔ TRACKED DEBT, NOT AN EXEMPTION (check 23): pricing disagreements known and owed, each
@@ -1395,6 +1414,12 @@ def main():
     k24, _m = check_tmo_reset(BB, LC, I, chain_mut=True)
     kills.append(("M_LC_TMO_CHAIN", not k24,
                   "every no-timeout ARM read as a timed FALLTHROUGH ARM: check 24 red"))
+    # check 22e: the EDF images at gap >= Rr + 2 (RespEdfLe), short exactly the owed
+    ok22e, msg22e = check_hfree(BB, LC, I, scheme="edf", slack=2, owed=EDF_HFREE_OWED)
+    print("  check 22e %s  %s" % ("GREEN" if ok22e else "RED  ", msg22e))
+    k22e, _m = check_hfree(BB, LC, I, scheme="edf", slack=3, owed=EDF_HFREE_OWED)
+    kills.append(("M_LC_EDF_LE_STRICT", not k22e,
+                  "the EDF check at the strict gap (Rr + 3): pair_busy short, not owed: check 22e red"))
     # check 23: one price per word (Wilson 11-22)
     ok23, msg23 = check_pricing(LC, I)
     print("  check 23 %s  %s" % ("GREEN" if ok23 else "RED  ", msg23))
@@ -1501,7 +1526,7 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21 and ok22 and ok23 and ok24)
+             and ok20 and ok21 and ok22 and ok22e and ok23 and ok24)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)

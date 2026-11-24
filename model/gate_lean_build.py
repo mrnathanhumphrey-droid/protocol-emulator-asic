@@ -85,6 +85,8 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "first_stable", "arm_release_bus", "arm_release_T_bus",
        "ord_wbDly", "ord_release", "ord_late_free",
        "cnt_mono_run", "wb_bound_edf", "cnt_le_sum5", "wb_close_edf",
+       # RespEdfLe (edf_hfree, 11-23): hfree at or before the release (gap >= L + R + 2)
+       "lemA_run_n0", "lemmaA_n0", "wb_bound_edf_le", "wb_close_edf_le",
        "arm_release_ge", "arm_rd", "cap_zc", "cap_hn",
        # Slot.lean (Wilson 11-16): the guaranteed slot below USB receive
        "struct_stepS", "chargeS_le", "chargeS_own", "port_wait_boundS", "slot_waitS",
