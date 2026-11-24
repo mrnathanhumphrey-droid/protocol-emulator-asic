@@ -16,6 +16,11 @@ Arms
   N1 SPI, one frame aborted (CS asserted with no clock)       -> VIOLATION, never an order
   N2 two free-running wires, both orders seen                  -> BOTH (`||`), never `->`
   N3 a wire with no events                                     -> ABSTAIN, never an order
+  R  RECALL (Wilson 11-24, item 3; host/poset/recall_arm.py): five protocols (UART, SPI, I2C,
+     USB, Modbus) generated at message level, the golden learning every pair on a flat capture,
+     scored on held-out transactions over 5 fixed seeds: recall must be 1.00 on every protocol
+     and seed (no emitted ORDER broken by a real transaction); rejection and the REFUSED
+     statements (alternation / optional / loop) are reported
 Every ORDER statement must carry `observed n`, n = the generator's own count, and its
 `during` bounds must equal the generator's drawn min / max, converted at clock.hz().
 
@@ -34,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import golden as G  # noqa: E402
 from golden import key  # noqa: E402
+import recall_arm as RA  # noqa: E402
 
 #: gate_mutant_kills' scratch-mutant registry (ruling AC2): this gate is the killer
 SCRATCH_MUTANTS = {
@@ -42,6 +48,8 @@ SCRATCH_MUTANTS = {
     "M_PG_DUR_OFF1": "killed in-process by this gate",
     "M_PG_NO_LABEL": "killed in-process by this gate",
     "M_PG_ABSTAIN": "killed in-process by this gate",
+    "M_PG_NO_REFUSE": "killed in-process by this gate (recall arm)",
+    "M_PG_PLANT_WRONG": "killed in-process by this gate (recall arm)",
 }
 #: the literal above must name exactly the module's MUTANTS (checked at start-up)
 if set(SCRATCH_MUTANTS) != set(G.MUTANTS):
@@ -234,6 +242,11 @@ def judge():
     for x in lines:
         if x and " during " in x and " observed " not in x:
             probs.append("unlabelled bound: %r" % x)
+
+    # R: held-out recall must be 1.00 on every protocol and seed (Wilson 11-24)
+    rows, rprobs = RA.run()
+    probs += ["R " + p for p in rprobs]
+    judge.recall_rows = rows
     return probs, lines
 
 
@@ -248,6 +261,15 @@ def main() -> int:
     probs, lines = judge()
     for x in lines:
         print("   ", x)
+    print("  R recall arm (held-out transactions, seeds %s):" % (RA.SEEDS,))
+    RA.report(judge.recall_rows)
+    seen = set()
+    for name, _seed, res in judge.recall_rows:
+        for r in res["refused"]:
+            k = (name, RA.stmt(r))
+            if k not in seen:
+                seen.add(k)
+                print("    REFUSED %-6s %-8s %s" % (name, RA.stmt(r), r["refusal"]))
     for p in probs:
         print("  ***", p)
     killed = []

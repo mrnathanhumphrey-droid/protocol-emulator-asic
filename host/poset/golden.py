@@ -11,6 +11,19 @@ Written from the protocol definitions and the spec's own semantics, never from t
 Verdict discipline (guiding doc §5): a pattern with no instance pairs is ABSTAIN, never "holds".
 A pattern with a violating pair is not emitted as an order. If both orders were seen it becomes `||`.
 
+THE RULE (Wilson 11-24, item 3): the golden never emits an order that a real transaction
+violates. `->` pairs the nth A with the nth B over the whole capture; where A and B do not occur
+one-for-one (an optional step, a loop, alternating branches) that pairing can hold on the capture
+by drift while a single transaction breaks it (the 11-17 study: USB recall 0.36-0.46, I2C 0.50 on
+one seed). So a `->` with no violating pair is emitted only when the capture's A and B instances,
+merged in time, STRICTLY ALTERNATE -- A B A B ... A B, equal counts -- and is otherwise REFUSED
+with the reason (`refusal`): optional (unequal counts), loop (an A or a B repeats before the
+other), alternation (a B precedes its A). `|>` already pairs each A with the next event of its own
+alphabet and refuses (VIOLATION) any A followed by another A or by a same-cycle B; no held-out
+transaction broke a `|>` in the study, so its criterion is unchanged: every A whose alphabet has a
+next event is followed by B. Once item 5's learner exists the pairwise orders are to be derived
+from the learned state machine instead (Wilson).
+
 Mutants for the gate's must-fires: env POSET_GOLDEN_MUTANT (one name; see MUTANTS).
 """
 from __future__ import annotations
@@ -28,7 +41,9 @@ MUTANTS = ("M_PG_SWAP",       # `->` compares the wrong way round
            "M_PG_IMM_LOOSE",  # `|>` skips intervening events of the pattern's own alphabet
            "M_PG_DUR_OFF1",   # every duration one cycle long
            "M_PG_NO_LABEL",   # bounds printed without `observed n`
-           "M_PG_ABSTAIN")    # no evidence reported as an order that holds
+           "M_PG_ABSTAIN",    # no evidence reported as an order that holds
+           "M_PG_NO_REFUSE",  # the alternation refusal off: `->` by nth-to-nth drift (pre-11-24)
+           "M_PG_PLANT_WRONG")  # a `->` every pair of which is reversed emitted as an order
 MUT = os.environ.get("POSET_GOLDEN_MUTANT", "")
 if MUT and MUT not in MUTANTS:
     raise SystemExit("poset golden: unknown mutant %r" % MUT)
@@ -133,24 +148,49 @@ def pairs(ev, a, op, b):
 # inference
 # ---------------------------------------------------------------------------
 
+def alternation(ev, a, b):
+    """None when A and B, merged in time, strictly alternate A B A B ... A B (equal counts);
+    otherwise the refusal's reason. Ties sort A first (a same-cycle B is a violation of `->`
+    already)."""
+    A, B = ev.get(a, []), ev.get(b, [])
+    if len(A) != len(B):
+        return "optional: %d %s against %d %s (one side missing in some transactions)" % (
+            len(A), name(a), len(B), name(b))
+    seq = [x for _t, _o, x in sorted([(t, 0, "A") for t in A] + [(t, 1, "B") for t in B])]
+    for i, x in enumerate(seq):
+        want = "A" if i % 2 == 0 else "B"
+        if x != want:
+            if i > 0 and seq[i - 1] == x:
+                return "loop: %s repeats before its partner (instance %d)" % (
+                    name(a) if x == "A" else name(b), i // 2 + 1)
+            return "alternation: %s precedes %s (instance %d)" % (name(b), name(a), i // 2 + 1)
+    return None
+
+
 def _ns(cycles, hz):
     return "%.4f" % (cycles * 1e9 / hz)
 
 
 def infer(ev, cands, hz=None):
     """cands: [(A, op, B)] -> [record]. A record is a dict with the verdict
-    (ORDER / BOTH / VIOLATION / ABSTAIN), the counts, the bounds in cycles and the
-    statement text (None unless ORDER or BOTH)."""
+    (ORDER / BOTH / VIOLATION / ABSTAIN / REFUSED), the counts, the bounds in cycles, the
+    statement text (None unless ORDER or BOTH) and, for REFUSED, the `refusal` reason."""
     hz = hz or clock.hz()
     out = []
     for a, op, b in cands:
         ok, bad, abst = pairs(ev, a, op, b)
         r = {"a": a, "op": op, "b": b, "n": len(ok), "violations": len(bad),
              "abstain": abst, "min": None, "max": None, "text": None}
+        why = alternation(ev, a, b) if op == "->" else None
         if not ok and not bad:
             r["verdict"] = "ABSTAIN"
             if MUT == "M_PG_ABSTAIN":
                 r["verdict"], r["text"] = "ORDER", "pattern %s %s %s;" % (name(a), op, name(b))
+        elif bad and not ok and op == "->" and MUT == "M_PG_PLANT_WRONG":
+            r["verdict"], r["min"], r["max"] = "ORDER", 0, 0
+            r["text"] = "pattern %s -> %s;" % (name(a), name(b))
+        elif not bad and why and MUT != "M_PG_NO_REFUSE":
+            r["verdict"], r["refusal"] = "REFUSED", why
         elif bad:
             rev = [p for p in bad if p[1] is not None and p[1] < p[0]]
             if ok and rev:
