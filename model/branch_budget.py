@@ -71,6 +71,82 @@ SLOT_PC3_MUT = False
 SLOT_BRPC1_MUT = False
 
 
+#: must-fire switch (gate_lane_cert check 26): the three FT premise refusals off
+FT_PREM_MUT = False
+
+
+def ft_premise_rows(graphs, I, k=None, lat=None):
+    """[{lane, arm, off, cw, T, edge_op, hnpf, hsrn, hsurv}] for every FALLTHROUGH ARM (Wilson
+    11-24, option 3 ENFORCED): the renaming's premises the model keeps (SwapRen.sim_step /
+    SwapRenK.simK_step / RtlRun.simT_step), each checked here by a SOUND static condition --
+    an image that could reach the excluded case is refused, never the other way round.
+
+    (a) hnpf -- sim_step's P3: an armed no-swap lane's BufEng head (its edge word, PC+2) is not a
+        no-prefetch word. A word's npf flag is its opcode's (BRANCH_OPS: the refill stops behind
+        a branch, BufEng.wantFetch / NpfB), and the edge word of an FT ARM is exactly its PC+2
+        (lane_cert.ft_paths), so PC+2's op outside BRANCH_OPS makes hnpf hold for every arming of
+        it. Over-approximates: refused whatever the swap decision.
+    (b) hsrn -- sim_step's P2: the requester never picks a renamed (armed no-swap) lane. A lane is
+        renamed only at a no-swap writeback (nw = ft_k6, ArmA.lemma_a_tag's hnwk). At offset 0
+        the spare holds the primed PC+1 (priming loads head + spare, agent 1 11-24), so ft_k6
+        fails, the writeback swaps, the lane is never renamed: hsrn holds vacuously. Beyond the
+        primed prefix (offset >= slot_depth) the edge word is the ARM's first slot fetch, raised
+        at the ARM's capture (Slot.RaiseAtCapture) and issued at once at a free port
+        (ContendB.slot_wait_fcfs_two, port wait 0), before the ARM's writeback (the dispatch
+        takes DISPATCH_CYCLES after the capture: FlushKeep.ft_edge_margin_scan's c + D <= wb),
+        so no slot request of the lane follows its no-swap writeback. Refused: offset 1 (the
+        order after priming unproved, cov_probe4 measured only) and any arming with a port wait
+        (slot_wait > 0: the request could slip past the writeback, 3b's refill-then-request).
+    (c) hsurv -- simK_step's K5 premise: no timeout flush meets its kept word (PC+1) in flight.
+        OrderT.ft_timeout_captured_T: with a + W1 + W2 + 8 <= T (the free-port fill
+        P1B2_FILL_SCAN from the ARM's capture plus both slot waits), PC+1 is captured unkilled
+        strictly before the deadline, so no PC+1 refill is in flight at the timeout. Checked as
+        T >= P1B2_FILL_SCAN + 2 * slot_wait + L (L the ARM's certified lateness, the capture's
+        offset from its release: Buf.p1b2_margin_timeout_scan's form, both windows charged);
+        an ARM with no timeout (delay 0) never times out. Refused where the room is not
+        guaranteed. `lat` None: (c) not evaluated (None)."""
+    k = k or PC.load()
+    rows = []
+    for l, gg in sorted(graphs.items()):
+        g = gg[0]
+        if not g:
+            continue
+        cw = slot_wait(graphs, I, l, k)
+        for a, (c1, c2) in sorted(LC.ft_paths(g, I).items()):
+            off = a - min(g)
+            op = g[c2][0]["op"] if c2 in g else None
+            T = g[a][0]["delay"]
+            hsurv = None
+            if lat is not None:
+                L = lat.get(l, {}).get(a, 0)
+                hsurv = T == 0 or T >= k["p1b2_fill_scan"] + 2 * cw + L
+            rows.append({"lane": l, "arm": a, "off": off, "cw": cw, "T": T, "edge_op": op,
+                         "hnpf": op not in I.BRANCH_OPS,
+                         "hsrn": off == 0 or (off >= k["slot_depth"] and cw == 0),
+                         "hsurv": hsurv})
+    return rows
+
+
+def ft_premise_reason(rows, which):
+    """the certificate's refusal for the first row failing `which` (None if none)"""
+    if FT_PREM_MUT:
+        return None
+    for r in rows:
+        if r[which] is False:
+            what = {"hnpf": "its edge word (PC+2) is a no-prefetch word (op %s): the renaming's "
+                            "hnpf premise (SwapRen.sim_step P3) can fail" % r["edge_op"],
+                    "hsrn": "the edge word's slot request may issue after the no-swap writeback "
+                            "(offset %d, port wait %d): the renaming's hsrn premise "
+                            "(SwapRen.sim_step P2, ruling 3b) can fail" % (r["off"], r["cw"]),
+                    "hsurv": "the timeout's room T %d < FILL + 2 * wait %d + L: a PC+1 refill may "
+                             "be in flight at the timeout, the K5 premise hsurv "
+                             "(SwapRenK.simK_step) can fail" % (r["T"], r["cw"])}[which]
+            return ("lane %d FT ARM w%d: %s -- contract premise %s, enforced per image (lane-cert "
+                    "check 26; retired with option 2, K6's placement in the spec engine)"
+                    % (r["lane"], r["arm"], what, which))
+    return None
+
+
 def slot_timeout_drop(g, I, ready, lat, k=None, contend=0):
     """{word}: the FALLTHROUGH timeout words (PC+1, fetched second) in `ready` whose theorem's
     premise fails -- Buf.p1b2_margin_timeout_scan needs P1B2_FILL_SCAN + L <= T (T the ARM's
@@ -742,6 +818,13 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         return {"B": None, "reason": "slot depth %d > slot_depth %d: no theorem (counterfactual "
                 "only, never certified)" % (SLOT, k["slot_depth"]), "lanes": {}}
     graphs = _graphs(img, lanes, premise_gaps, prem, I)
+    # Wilson 11-24 (option 3 ENFORCED): an image that could reach the renaming's excluded cases
+    # (a) hnpf / (b) hsrn is refused here -- static, before any certificate (ft_premise_rows)
+    st_rows = ft_premise_rows(graphs, I, k)
+    for which in ("hnpf", "hsrn"):
+        why = ft_premise_reason(st_rows, which)
+        if why:
+            return {"B": None, "reason": why, "lanes": {}}
     cw = {l: 0 for l in lanes}
     rentry = {}
     labels = []
@@ -907,13 +990,22 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 # lane_cert: max over words of Rr - L, Rr from PrioResp.prio_resp)
                 out[I.USB_LANE] = {"R": usb_R, "late_words": None, "max_late": usb_late,
                                    "max_late_rx": usb_rx_late, "arm_margin": usb_arm_margin}
+            # (c) hsurv with the certified lateness (Wilson 11-24, ft_premise_rows): the timeout's
+            # room for PC+1 on every FT ARM, the USB lane's included
+            lat_all = {l: lat[l] for l in generic}
+            if usb:
+                lat_all[I.USB_LANE] = ulat
+            ft_rows = ft_premise_rows(graphs, I, k, lat_all)
+            why = ft_premise_reason(ft_rows, "hsurv")
+            if why:
+                return {"B": None, "reason": why, "lanes": {}}
             # 1.6a with the certified lateness in J (Wilson 11-15): one verdict with the stamp
             why = queue_refusal(img, B, out)
             if why:
                 return {"B": None, "reason": why, "lanes": {}}
             return {"B": B, "reason": "certified" if scheme == "window" else
                     "certified (EDF response bounds, RespEdfClose.wb_close_edf)", "lanes": out,
-                    "timeout_rule_calls": tcalls, "labels": labels}
+                    "timeout_rule_calls": tcalls, "labels": labels, "ft_premises": ft_rows}
         if Bn > LIMIT or any(v > LIMIT for v in Rn.values()):
             return {"B": None, "reason": "no finite B (B %d -> %d, max R %d)"
                     % (B, Bn, max(Rn.values())), "lanes": {}}

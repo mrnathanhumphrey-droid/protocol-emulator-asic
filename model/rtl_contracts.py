@@ -302,6 +302,29 @@ CONTRACT_PREMISES = {
         "why": "ArmA.lemma_a_tag's htag: a fetch of y carrying the edge word's index issues with "
                "the run input pett set -- the model's copy of the RTL's pedge, checked against "
                "the trace by piece 5's replay"},
+    # Wilson 11-24 (option 3 ENFORCED, until option 2 -- K6's placement in the spec engine -- retires
+    # the renaming): the renaming simulation's premises, each refused per image by a sound static
+    # condition (branch_budget.ft_premise_rows, lane-cert check 26)
+    "hnpf": {
+        "rtl": ("K6",),
+        "why": "SwapRen.sim_step P3 / SwapRenK.simK_step / RtlRun.simT_step / simA_step: an armed "
+               "no-swap lane's BufEng head (the edge word) is not a no-prefetch word (ruling 2b's "
+               "case: the RTL refills past it, BufEng's wantFetch does not). Enforced per image by "
+               "lane-cert check 26 (PC+2 of every FT ARM not in BRANCH_OPS); retired with option 2"},
+    "hsrn": {
+        "rtl": ("K6", "issue_at_capture"),
+        "why": "SwapRen.sim_step P2 (and the sims above): the requester never picks a renamed lane "
+               "(ruling 3b's case: the edge word's slot request issued after the round robin "
+               "refilled the head). Enforced per image by lane-cert check 26 (offset 0 -- never "
+               "renamed -- or beyond the primed prefix at a free port: issued at the ARM's capture "
+               "before its writeback); retired with option 2"},
+    "hsurv": {
+        "rtl": ("K5",),
+        "why": "SwapRenK.simK_step / RtlRun.simT_step: no timeout flush meets its kept word (PC+1) "
+               "in flight (K5 per path: the RTL lets it survive, BufEng's stepBKK kills it; 4141). "
+               "Enforced per image by lane-cert check 26 (T >= FILL + 2 * wait + L, "
+               "OrderT.ft_timeout_captured_T: PC+1 captured before the deadline); retired with "
+               "option 2 (and k5_timeout_survive)"},
     "timeout_order": {
         "rtl": ("K6", "K7"),
         "why": "OrderT.ready_ft_timeout_T's hidx2 / hord: the K6 swap keeps the word fetched "

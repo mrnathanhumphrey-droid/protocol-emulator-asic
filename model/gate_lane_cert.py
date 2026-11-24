@@ -176,6 +176,17 @@ every must-fire must turn its check red, or the gate is not testing what it says
            charged the refetch. Vacuous (no FT arming) is red
   M_LC_FT_STARTUP_READY the start-up order not told apart (an ARM at start-up gets ft_edge)
                     -> check 25 red
+  check 26 THE RENAMING'S PREMISES, ENFORCED PER IMAGE (Wilson 11-24, option 3): every FT arming
+           of the corpus (slot off) with branch_budget.ft_premise_rows' three sound conditions --
+           (a) hnpf: PC+2 not a no-prefetch word; (b) hsrn: offset 0 (never renamed) or beyond
+           the primed prefix at a free port; (c) hsurv: T >= FILL + 2 * wait + L (or no timeout)
+           -- every certified image's armings pass all three, and each planted image is refused
+           with its reason. Vacuous (no FT arming) is red
+  M_LC_FT_HNPF      a planted FT ARM whose PC+2 is a BRANCH_BIT, refused citing hnpf
+  M_LC_FT_HSRN      a planted FT ARM at offset 1, refused citing hsrn
+  M_LC_FT_HSURV     a planted FT ARM with timeout 4 < FILL, refused citing hsurv
+  (each must-fire also needs the refusal: with branch_budget.FT_PREM_MUT the planted images
+   are not refused for that reason -> red)
 Static, < 2 s. Usage: python model/gate_lane_cert.py [dir holding usbdev.py]
 """
 from __future__ import annotations
@@ -567,6 +578,66 @@ def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None, covered=frozense
         return False, "%d writeback(s) short of hrel_of_gap: %s" % (len(rows), "; ".join(rows[:3]))
     return True, ("gap >= Rr + 3 on all %d non-ARM writebacks of %d %s-certified image runs "
                   "(slot off and 2): HfreeB.hrel_of_gap's premise" % (nwb, nimg, scheme))
+
+
+def _ft_prem_image(I, case):
+    """check 26's planted images (check 10's shape, _ft_slot_image): "hnpf" -- the ARM beyond the
+    primed prefix with its PC+2 a BRANCH_BIT (no-prefetch); "hsrn" -- the ARM at offset 1;
+    "hsurv" -- the ARM beyond the prefix with timeout 4 (< P1B2_FILL_SCAN 9)"""
+    T, d1 = TIMEOUT_E2E
+    if case == "hsrn":
+        return _ft_slot_image(I, T, d1=d1, lead=1)
+    if case == "hsurv":
+        return _ft_slot_image(I, 4, d1=d1, lead=3)
+    lead = 3
+    l0 = I.ACT_BASE
+    prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(lead)]
+    prog += [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
+             I.act_branch_bit(1, 0, lead + 3, min(max(I.BR_W_MIN, d1), I.BR_W_MAX)),
+             I.act(I.OP_LEVEL, I.UO0, 0, d1), I.act(I.OP_REARM, 0, 1, d1)]
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers = [I.hdr(I.UO0, I.UO0, 1, d1, 0, *I.d_fields(d1), l0)]
+    for j in range(1, I.N_LANES):
+        headers.append(I.hdr(j + 1, j + 1, 0, 500, 0, 200, 240, lp))
+    return I.join_image(headers, prog)
+
+
+def check_ft_premises(BB, LC, I, mut=False):
+    """check 26 (Wilson 11-24, option 3 ENFORCED): the renaming's premises hnpf / hsrn / hsurv per
+    image. -> (ok, message, table rows, {case: (refused, reason)})."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    k = PC.load()
+    saved = (BB.SLOT, BB.FT_PREM_MUT)
+    table, bad, planted = [], [], {}
+    try:
+        BB.SLOT, BB.FT_PREM_MUT = None, mut
+        for name, img in GB.corpus():
+            r = BB.image_budget(img)
+            rows = r.get("ft_premises")
+            cert = r["B"] is not None
+            if rows is None:
+                lanes = sorted(I.lane_programs(img))
+                rows = BB.ft_premise_rows(BB._graphs(img, lanes, {}, LC.premises(k), I), I, k)
+            for row in rows:
+                table.append(dict(row, image=name, certified=cert))
+                if cert and not (row["hnpf"] and row["hsrn"] and row["hsurv"]):
+                    bad.append("%s lane %d w%d" % (name, row["lane"], row["arm"]))
+        for case in ("hnpf", "hsrn", "hsurv"):
+            r = BB.image_budget(_ft_prem_image(I, case))
+            planted[case] = (r["B"] is None and ("contract premise %s" % case) in (r["reason"] or ""),
+                             r["reason"])
+    finally:
+        BB.SLOT, BB.FT_PREM_MUT = saved
+    if not table:
+        return False, "no FT arming in the corpus: the check is vacuous", table, planted
+    miss = [c for c, (ok, _r) in planted.items() if not ok]
+    if bad or miss:
+        return False, ("certified armings failing a premise %s; planted images not refused "
+                       "for their premise %s" % (bad[:3], miss)), table, planted
+    return True, ("%d FT armings: every certified one passes hnpf / hsrn / hsurv; planted "
+                  "images refused (%s)" % (len(table), ", ".join(sorted(planted)))), table, planted
 
 
 def check_ft_edge_order(BB, LC, I, startup_mut=False):
@@ -1612,6 +1683,22 @@ def main():
     k24, _m = check_tmo_reset(BB, LC, I, chain_mut=True)
     kills.append(("M_LC_TMO_CHAIN", not k24,
                   "every no-timeout ARM read as a timed FALLTHROUGH ARM: check 24 red"))
+    # check 26: the renaming's premises enforced per image (Wilson 11-24, option 3)
+    ok26, msg26, tab26, pl26 = check_ft_premises(BB, LC, I)
+    print("  check 26 %s  %s" % ("GREEN" if ok26 else "RED  ", msg26))
+    for r in tab26:
+        print("           %-22s lane %d w%-3d off %-3d wait %d T %-4s PC+2 op %-3s  hnpf %s  hsrn %s  "
+              "hsurv %s  %s" % (r["image"], r["lane"], r["arm"], r["off"], r["cw"], r["T"],
+                                r["edge_op"], r["hnpf"], r["hsrn"],
+                                "n/a" if r["hsurv"] is None else r["hsurv"],
+                                "certified" if r["certified"] else "not certified"))
+    for case, (refused, why) in sorted(pl26.items()):
+        kills.append(("M_LC_FT_%s" % case.upper(), refused,
+                      "a planted image reaching the %s case is refused citing it: %s"
+                      % (case, (why or "")[:70])))
+    _ok, _m, _t, plm = check_ft_premises(BB, LC, I, mut=True)
+    kills.append(("M_LC_FT_PREM_OFF", any(not v[0] for v in plm.values()),
+                  "the three refusals off: the planted images are not refused for their premise"))
     # check 25: FT edge readiness only in the edge-first order (Wilson 11-24)
     ok25, msg25 = check_ft_edge_order(BB, LC, I)
     print("  check 25 %s  %s" % ("GREEN" if ok25 else "RED  ", msg25))
@@ -1739,7 +1826,7 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25)
+             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25 and ok26)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)
