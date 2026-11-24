@@ -156,7 +156,7 @@ def stepBPR (wd nw : Lane → Bool) (k : Lane → Nat) (B : EngBP) : EngBP where
   A :=
     { X := EngBK.rebase B.pe B.A.X.x.e.now B.off
         (EngBK.keepTs (B.tmo win) B.A.X
-          (stepBKKR (P.haltP B.halt) (winA win B.mask) usb sreq nw (B.fl win) k B.A.X))
+          (stepBKKR (P.haltP B.halt) (winA win B.mask) usb sreq nw (B.fl win) (B.tmo win) k B.A.X))
       armed := fun l => if (B.ends win l || wd l) = true then false
         else if (B.A.arms P isArm l || B.parks isPark l) = true then true else B.A.armed l
       armE := fun l => if (B.A.arms P isArm l || B.parks isPark l) = true

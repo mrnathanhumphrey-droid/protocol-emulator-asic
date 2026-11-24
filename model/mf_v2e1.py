@@ -22,8 +22,8 @@ _orig = S.step_bkkr
 HITS = [0]
 
 
-def step_bkkr_v2e1(P, X, ext, fl, k):
-    out = _orig(P, X, ext, fl, k)
+def step_bkkr_v2e1(P, X, ext, fl, k, tm=None):
+    out = _orig(P, X, ext, fl, k, tm)
     b = S.base_k(X)
     y = S.step_br(P, b, ext)
     for l in range(S.K):

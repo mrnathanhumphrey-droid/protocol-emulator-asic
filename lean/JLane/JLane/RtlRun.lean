@@ -23,7 +23,7 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
 /-- **One cycle of the RTL-side armed run, both FT paths.** -/
 def stepBTR (nw : Lane → Bool) (k : Lane → Nat) (A : EngBA) : EngBA :=
   { X := EngBK.keepTs (A.tmo win) A.X
-      (stepBKKR P (winA win A.armed) usb sreq nw (A.ends win) k A.X)
+      (stepBKKR P (winA win A.armed) usb sreq nw (A.ends win) (A.tmo win) k A.X)
     armed := fun l => if A.ends win l = true then false
       else if A.arms P isArm l = true then true else A.armed l
     armE := fun l => if A.arms P isArm l = true then edge A.X.x.e.now l else A.armE l }
@@ -72,7 +72,9 @@ theorem simT_step (ns nw : Lane → Bool) (k : Lane → Nat) (A : EngBA) (hW : W
     (hfnpf : P.fnpf (renE ns A.X.base.e) = P.fnpf A.X.base.e)
     (hisArm : isArm (ren ns A.X.base) = isArm A.X.base)
     (hkeep : ∀ l, A.ends win l = true → ns l = true →
-      A.X.base.inSlot l (k l) true = true ∨ A.X.base.inSlot l (k l) false = true) :
+      A.X.base.inSlot l (k l) true = true ∨ A.X.base.inSlot l (k l) false = true)
+    (hsurv : ∀ l, A.ends win l = true → A.tmo win l = true → A.X.x.e.pl = l →
+      (A.X.x.e.pst = .req ∨ A.X.x.e.pst = .wait) → A.X.x.psq ≠ k l) :
     stepBTR P win usb sreq isArm edge nw k (renA ns A)
       = renA (fun l => (ns l || nw l) && !A.ends win l) (stepBT P win usb sreq isArm edge k A) := by
   have hw' : win (renE ns A.X.x.e) = win A.X.x.e := by rw [← base_e]; exact hwin
@@ -80,12 +82,12 @@ theorem simT_step (ns nw : Lane → Bool) (k : Lane → Nat) (A : EngBA) (hW : W
   have hT : (renA ns A).tmo win = A.tmo win := renA_tmo win ns A hw'
   unfold stepBTR
   rw [hE, hT]
-  have hK := simK_step P (winA win A.armed) usb sreq ns nw (A.ends win) k A.X hW hhead hdisp hnw hnpf
-    hwinq hsr hsrn (winA_ren win A.armed ns _ hwin)
-    (fun l h => winA_not_armed win A.armed _ l (hns_armed l h)) hpick hfnpf hkeep
+  have hK := simK_step P (winA win A.armed) usb sreq ns nw (A.ends win) (A.tmo win) k A.X hW hhead
+    hdisp hnw hnpf hwinq hsr hsrn (winA_ren win A.armed ns _ hwin)
+    (fun l h => winA_not_armed win A.armed _ l (hns_armed l h)) hpick hfnpf hkeep hsurv
   apply EngBA.ext'
   · show EngBK.keepTs (A.tmo win) A.X
-        (stepBKKR P (winA win A.armed) usb sreq nw (A.ends win) k (renK ns A.X))
+        (stepBKKR P (winA win A.armed) usb sreq nw (A.ends win) (A.tmo win) k (renK ns A.X))
       = renK (fun l => (ns l || nw l) && !A.ends win l) (EngBK.keepTs (A.tmo win) A.X
           (stepBKK P (winA win A.armed) usb sreq (A.ends win) k A.X))
     rw [hK, renK_keepTs]

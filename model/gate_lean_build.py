@@ -307,7 +307,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "qual_nt_step", "qual_nt_armed_forever",
        # FtDrop.lean (11-24): lemma (b) restated on stepBKKR -- what an FT timeout leaves
        # (probe points 4141 / 4142 / 4143, V2E1)
-       "ft_tmo_one_word", "ft_tmo_buf_empty", "ft_tmo_kill", "kill_files_nothingR", "ft_tmo_drop")
+       "ft_tmo_one_word", "ft_tmo_buf_empty", "ft_tmo_kill", "kill_files_nothingR", "ft_tmo_drop",
+       # ... K5 per path (Wilson 11-24): the timeout spares PC+1, the edge kills whatever is in
+       # flight
+       "pkillR", "ft_tmo_spare", "ft_edge_kill")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

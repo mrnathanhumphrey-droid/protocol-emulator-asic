@@ -52,10 +52,14 @@ theorem ren_keepSlot (ns : Lane → Bool) (x : EngB) (l : Lane) (k : Nat)
     · rw [if_pos ht, if_pos ht]
     · rw [if_neg ht, if_neg ht, if_pos hf, if_pos hf]
 
-/-- **The RTL's flush step**: `stepBKK` with the RTL's buffered step (`stepBR`, the no-swap `nw`). -/
+/-- **The RTL's flush step**: `stepBKK` with the RTL's buffered step (`stepBR`, the no-swap `nw`)
+and K5 per path (Wilson 11-24, agent 1's reading of 07a1150): `tm l` marks `l`'s flush a
+FALLTHROUGH timeout. At an edge (`tm l = false`) a fetch of the flushed lane in P_REQ / P_WAIT is
+killed whatever word it carries; at a timeout it is killed only when it is not the kept word
+(PC+1, index `k l`): the edge word's fetch is killed, an in-flight PC+1 refill survives. -/
 def stepBKKR (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
-    (sreq : EngB → Option Lane) (nw : Lane → Bool) (fl : Lane → Bool) (k : Lane → Nat)
-    (X : EngBK) : EngBK :=
+    (sreq : EngB → Option Lane) (nw : Lane → Bool) (fl : Lane → Bool) (tm : Lane → Bool)
+    (k : Lane → Nat) (X : EngBK) : EngBK :=
   let b := X.base
   let y := stepBR P win usb sreq nw b
   { x := { y with
@@ -69,7 +73,8 @@ def stepBKKR (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
         else if (X.kc && decide (l = b.e.pl)) = true then false else y.buf l
       sq := fun l s => if fl l = true ∧ s = keepSlot b l (k l) then y.nr l else y.sq l s }
     pkill := if X.x.e.pst = .cap then false
-      else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait)))
+      else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait))
+        && !(tm X.x.e.pl && decide (X.x.psq = k X.x.e.pl)))
     reb := fun l => if fl l = true then true
       else if X.x.e.st = .wb ∧ l = X.x.e.cur ∧ 0 < P.dly l + P.ext X.x.e.now l then false
       else X.reb l }
@@ -82,8 +87,10 @@ section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane)
 
-/-- **L1: the simulation through the flush.** -/
-theorem simK_step (ns nw fl : Lane → Bool) (k : Lane → Nat) (X : EngBK) (hW : WfBK X)
+/-- **L1: the simulation through the flush.** `hsurv` (K5 per path, 11-24): no timeout flush
+meets its kept word in flight -- there the RTL lets PC+1 survive while `stepBKK` kills every
+in-flight fetch of a flushed lane (probe point 4141; owed on the spec engine). -/
+theorem simK_step (ns nw fl tm : Lane → Bool) (k : Lane → Nat) (X : EngBK) (hW : WfBK X)
     (hhead : ∀ l, ns l = true → X.base.e.headValid l = true ∨
       (X.base.e.pst ≠ .scan ∧ X.base.e.pl = l ∧ X.base.pb = false))
     (hdisp : ∀ l, ns l = true → ¬(X.base.e.st ≠ .idle ∧ X.base.e.cur = l))
@@ -98,8 +105,10 @@ theorem simK_step (ns nw fl : Lane → Bool) (k : Lane → Nat) (X : EngBK) (hW 
       ∀ l, ns l = true → f X.base.e ≠ some l)
     (hfnpf : P.fnpf (renE ns X.base.e) = P.fnpf X.base.e)
     (hkeep : ∀ l, fl l = true → ns l = true →
-      X.base.inSlot l (k l) true = true ∨ X.base.inSlot l (k l) false = true) :
-    stepBKKR P win usb sreq nw fl k (renK ns X)
+      X.base.inSlot l (k l) true = true ∨ X.base.inSlot l (k l) false = true)
+    (hsurv : ∀ l, fl l = true → tm l = true → X.x.e.pl = l →
+      (X.x.e.pst = .req ∨ X.x.e.pst = .wait) → X.x.psq ≠ k l) :
+    stepBKKR P win usb sreq nw fl tm k (renK ns X)
       = renK (fun l => (ns l || nw l) && !fl l) (stepBKK P win usb sreq fl k X) := by
   have hs := sim_step P win usb sreq ns nw X.base hW.wf hhead hdisp
     (fun l h => let ⟨a, b, c, d, _⟩ := hnw l h; ⟨a, b, c, d⟩) hnpf hwinq hsr hsrn hwin hwinn
@@ -115,7 +124,7 @@ theorem simK_step (ns nw fl : Lane → Bool) (k : Lane → Nat) (X : EngBK) (hW 
   have hcapE := hcap
   simp only [ren] at hksE hcapE
   apply EngBK.ext'
-  · show (stepBKKR P win usb sreq nw fl k (renK ns X)).x
+  · show (stepBKKR P win usb sreq nw fl tm k (renK ns X)).x
         = ren (fun l => (ns l || nw l) && !fl l) (stepBKK P win usb sreq fl k X).x
     unfold stepBKKR stepBKK
     simp only [renK_base]
@@ -166,7 +175,24 @@ theorem simK_step (ns nw fl : Lane → Bool) (k : Lane → Nat) (X : EngBK) (hW 
     · rfl
     · rfl
     · rfl
-  · rfl
+  · show (if X.x.e.pst = .cap then false
+        else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait))
+          && !(tm X.x.e.pl && decide (X.x.psq = k X.x.e.pl))))
+      = (if X.x.e.pst = .cap then false
+        else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait))))
+    by_cases hc : X.x.e.pst = .cap
+    · rw [if_pos hc, if_pos hc]
+    · rw [if_neg hc, if_neg hc]
+      cases hfl : fl X.x.e.pl
+      · simp
+      · cases htm : tm X.x.e.pl
+        · simp
+        · by_cases hrw : X.x.e.pst = .req ∨ X.x.e.pst = .wait
+          · have hne := hsurv _ hfl htm rfl hrw
+            simp [hne]
+          · have h1 : X.x.e.pst ≠ .req := fun h => hrw (Or.inl h)
+            have h2 : X.x.e.pst ≠ .wait := fun h => hrw (Or.inr h)
+            simp [h1, h2]
   · rfl
 
 end
@@ -180,7 +206,7 @@ def renA (ns : Lane → Bool) (A : EngBA) : EngBA := { A with X := renK ns A.X }
 def stepBAR (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
     (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
     (nw : Lane → Bool) (k : Lane → Nat) (A : EngBA) : EngBA :=
-  { X := stepBKKR P (winA win A.armed) usb sreq nw A.hit k A.X
+  { X := stepBKKR P (winA win A.armed) usb sreq nw A.hit (fun _ => false) k A.X
     armed := fun l => if A.hit l = true then false
       else if A.arms P isArm l = true then true else A.armed l
     armE := fun l => if A.arms P isArm l = true then edge A.X.x.e.now l else A.armE l }
@@ -242,11 +268,12 @@ theorem simA_step (isArm : EngB → Bool) (edge : Nat → Lane → Nat) (ns nw :
       A.X.base.inSlot l (k l) true = true ∨ A.X.base.inSlot l (k l) false = true) :
     stepBAR P win usb sreq isArm edge nw k (renA ns A)
       = renA (fun l => (ns l || nw l) && !A.hit l) (stepBA P win usb sreq isArm edge k A) := by
-  have hK := simK_step P (winA win A.armed) usb sreq ns nw A.hit k A.X hW hhead hdisp hnw hnpf
-    hwinq hsr hsrn (winA_ren win A.armed ns _ hwin)
+  have hK := simK_step P (winA win A.armed) usb sreq ns nw A.hit (fun _ => false) k A.X hW hhead
+    hdisp hnw hnpf hwinq hsr hsrn (winA_ren win A.armed ns _ hwin)
     (fun l h => winA_not_armed win A.armed _ l (hns_armed l h)) hpick hfnpf hkeep
+    (fun _ _ h => by simp at h)
   apply EngBA.ext'
-  · show stepBKKR P (winA win A.armed) usb sreq nw A.hit k (renK ns A.X)
+  · show stepBKKR P (winA win A.armed) usb sreq nw A.hit (fun _ => false) k (renK ns A.X)
       = renK (fun l => (ns l || nw l) && !A.hit l) (stepBKK P (winA win A.armed) usb sreq A.hit k A.X)
     exact hK
   · funext l

@@ -54,13 +54,21 @@ RTL_CONTRACTS = {
         "what": "the flushed lane is released the cycle after the edge (FlushStep.tsF)",
         "lean": "FlushKeep (K4), RestartB.restart_runBK",
         "must_fire": {"status": OWED, "name": None}},
+    # K5 PER PATH (Wilson 11-24, agent 1's reading of 07a1150; the 11-22 ruling allowed it)
     "K5": {
-        "what": "a fetch for the flushed lane in flight at the edge is killed and files nothing "
-                "(the RTL's pkill); in flight under issue path (A) (Wilson 11-20): the held slot "
-                "request plus REQ / WAIT -- the refill mask's and the kill's must-fires cover "
-                "exactly that list",
+        "what": "a fetch for the flushed lane in flight at a FALLTHROUGH flush, per path. At an "
+                "EDGE: any fetch in P_REQ / P_WAIT is killed whatever word it carries (the edge "
+                "word's own too: it is refetched, 5432); a P_CAP landing is kept iff it is the edge "
+                "word. At a TIMEOUT: a fetch in P_REQ / P_WAIT is killed iff it is the edge word "
+                "(PC+2) -- an in-flight PC+1 refill survives (4141); a P_CAP landing is dropped "
+                "iff it is PC+2 (4142 slot / 4143 buffer). A killed fetch files nothing (the RTL's "
+                "pkill); in flight under issue path (A) (Wilson 11-20): the held slot request plus "
+                "REQ / WAIT",
         "issue_path": "(A) scan issue (Wilson 11-20)",
-        "lean": "FlushKill.kill_files_nothing, RestartB.kill_prov_runBK",
+        "lean": "FlushKill.kill_files_nothing, RestartB.kill_prov_runBK; RTL-side step "
+                "SwapRenK.stepBKKR (tm, per path): FtDrop.ft_tmo_kill / ft_tmo_spare / "
+                "ft_edge_kill / kill_files_nothingR; model must-fires model/mf_k5.py (overkill, "
+                "underkill)",
         "must_fire": {"status": OWED, "name": None}},
     "K6": {
         "what": "at a FALLTHROUGH timeout the head select moves to the timeout word (PC+1, "
@@ -429,6 +437,24 @@ COMPOSITION = {
              "status": "proved",
              "theorems": ("decListR_len", "mem_decListR", "pair_decListR", "grid_run", "hM_grid",
                           "wb_close_mixed")},
+        ]},
+    # K5 per path (Wilson 11-24): the RTL-side step follows the RTL (SwapRenK.stepBKKR with tm);
+    # the spec engine FlushKill.stepBKK -- every composition theorem's -- still kills every
+    # in-flight fetch of a flushed lane, so simK_step / simT_step carry `hsurv` (no timeout meets
+    # its kept word in flight). A run where a PC+1 refill survives a timeout (4141) is not yet
+    # covered by the composition
+    "k5_timeout_survive": {
+        "status": "owed",
+        "steps": [
+            {"step": "the RTL-side step follows K5 per path; the simulation premised on hsurv",
+             "status": "proved",
+             "theorems": ("simK_step", "simT_step", "ft_tmo_kill", "ft_tmo_spare",
+                          "ft_edge_kill")},
+            {"step": "the spec engine under K5 per path (a PC+1 refill surviving a timeout, "
+                     "4141): stepBKK / runBK with the timeout flag, or a bound showing the "
+                     "survivor's earlier capture never raises a certified figure",
+             "status": "owed",
+             "what": "discharges hsurv; agent 1 adds 4141 to the targeted images (Wilson 11-24)"},
         ]},
 }
 

@@ -496,8 +496,11 @@ def keep_slot(x, l, k):
     return x["sel"][l]
 
 
-def step_bkkr(P, X, ext, fl, k):
-    """SwapRenK.stepBKKR: the RTL's flush step (keep-flush of `fl`, kept index `k`, the kill)."""
+def step_bkkr(P, X, ext, fl, k, tm=None):
+    """SwapRenK.stepBKKR: the RTL's flush step (keep-flush of `fl`, kept index `k`, the kill).
+    K5 per path (Wilson 11-24): `tm[l]` marks l's flush a timeout -- an in-flight fetch of the
+    flushed lane is then killed only when it is not the kept word (psq != k); at an edge always."""
+    tm = tm or [False] * K
     b = base_k(X)
     y = step_br(P, b, ext)
     kc = kc_k(X)
@@ -516,7 +519,8 @@ def step_bkkr(P, X, ext, fl, k):
     if xx["pst"] == "cap":
         pk = False
     else:
-        pk = bool(X["pkill"] or (fl[xx["pl"]] and xx["pst"] in ("req", "wait")))
+        pk = bool(X["pkill"] or (fl[xx["pl"]] and xx["pst"] in ("req", "wait")
+                                 and not (tm[xx["pl"]] and xx["psq"] == k[xx["pl"]])))
     # ghost (K4): set at a flush, cleared at the lane's writeback when it moves ts (dly + ext > 0)
     xd = int(_g(ext, "xd", 0))
     reb0 = X.get("reb", [False] * K)
@@ -565,8 +569,8 @@ def step_btr(P, A, ext):
     ar = [arms_a(A, l, ret, is_arm) for l in range(K)]
     ext2 = dict(ext)
     ext2["win"] = win_a(_g(ext, "win"), A["armed"])
-    X2 = step_bkkr(P, A["X"], ext2, fl, k)
     tm = [tmo_a(A, l, _g(ext, "win")) for l in range(K)]
+    X2 = step_bkkr(P, A["X"], ext2, fl, k, tm)
     if any(tm):                                   # ArmT.EngBK.keepTs (ts and reb)
         ts0 = A["X"]["x"]["ts"]
         reb0 = A["X"].get("reb", [False] * K)
@@ -614,7 +618,7 @@ def step_bpr(P, B, ext):
     P2["live"] = [P["live"][l] and not B["halt"][l] for l in L]      # Program.haltP
     ext2 = dict(ext)
     ext2["win"] = win_a(win, mask)
-    X2 = dict(step_bkkr(P2, A["X"], ext2, fl, k))
+    X2 = dict(step_bkkr(P2, A["X"], ext2, fl, k, tm))
     X2["x"] = dict(X2["x"])
     ts0 = x["ts"]
     reb0 = A["X"].get("reb", [False] * K)
