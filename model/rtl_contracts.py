@@ -96,7 +96,9 @@ RTL_CONTRACTS = {
         "lean": "OrderT.ready_ft_timeout_T / ft_timeout_captured_T (READY_RULES ft_timeout): "
                 "the swap is the keep-flush keeping PC+1; FtDrop.ft_tmo_one_word / "
                 "ft_tmo_buf_empty (the flushed lane rebuilt from the start-of-cycle state, so the "
-                "drop wins over the load by construction); model must-fire model/mf_v2e1.py "
+                "drop wins over the load by construction); lemma (a) ArmA.lemma_a_latch "
+                "(placement on the RTL-side run, premises ft_placement); model must-fire "
+                "model/mf_v2e1.py "
                 "(--fixed: one hand-built V2E1 state, caught every run; random: 42 / 1000)",
         "must_fire": {"status": OWED, "name": None}},
     "K7": {
@@ -268,6 +270,18 @@ CONTRACT_PREMISES = {
         "rtl": ("K10",),
         "why": "hedge: an arming's edge is at least one cycle after its writeback, so the armed "
                "invariant holds (armInvB_runBA) and the ARM has retired before its edge"},
+    # Wilson 11-24 (lemma (a), agent 1's rules 1-3 at pe_engine.v): ArmA.lemma_a_latch's premises
+    "ft_placement": {
+        "rtl": ("K6",),
+        "why": "ArmA.lemma_a_latch (the edge word never in the head while FT-armed, on the "
+               "RTL-side run): hnw -- no swap at the FT ARM's writeback while the spare holds or "
+               "is receiving the edge word (ft_k6); hlat0 / hiss -- the edge word's fetch latches "
+               "the spare at issue (the model's fetchSlot latches an EMPTY head; the RTL's pedge "
+               "forces the spare: cix = pedge ? six); hpbE -- a base-refill capture of it lands "
+               "only with the head valid (the model's capSlot fills an empty head first; the "
+               "RTL's cap_tobuf = pb & cap_sv & (cap_hv | pedge)); hloadE -- its buffer load never "
+               "into the head. Rule 1 is not in the model's engine: these premises carry exactly "
+               "that difference"},
     "timeout_order": {
         "rtl": ("K6", "K7"),
         "why": "OrderT.ready_ft_timeout_T's hidx2 / hord: the K6 swap keeps the word fetched "

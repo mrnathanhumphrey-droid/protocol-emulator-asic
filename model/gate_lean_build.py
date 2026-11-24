@@ -310,7 +310,14 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "ft_tmo_one_word", "ft_tmo_buf_empty", "ft_tmo_kill", "kill_files_nothingR", "ft_tmo_drop",
        # ... K5 per path (Wilson 11-24): the timeout spares PC+1, the edge kills whatever is in
        # flight
-       "pkillR", "ft_tmo_spare", "ft_edge_kill")
+       "pkillR", "ft_tmo_spare", "ft_edge_kill",
+       # ArmA.lean (11-24, Wilson's lemma (a) on K6's placement): while FT-armed the edge word is
+       # never in the head slot, on the RTL-side run (runBTR); the capture's slot from the
+       # issue-time latch; the filing rule's remainder premised (K6, rule 1)
+       "armNCA_of_unarmed", "disp_ne_armed", "stepBTR_disp", "arms_wb", "armNCA_step",
+       "armNCA_run", "not_wb_armed", "stepBTR_sel", "sel_armed", "head_after_arm", "head_step",
+       "lemma_a", "not_self", "issue_latch", "port_keep", "latch_step", "cap_ok", "head_step_latch",
+       "lemma_a_latch")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -403,6 +410,15 @@ PREMISES = {
     # OrderH (Wilson 11-20, K9 / K10): the FT edge word on the armed run. Every premise is a
     # contract or the run's shape (its start from reset -- order, nothing armed -- the flush at
     # f, and L3's valid head there, ComposeB.head_valid_runBK); no per-image condition
+    # ArmA (Wilson 11-24, lemma (a)): K6's placement on the RTL-side run; the no-swap writeback
+    # and the edge word's filing (rule 1: never into the head) are K6's contract
+    "lemma_a_latch": {
+        "applies": {},
+        "contract": {"ft_placement": ("hnw", "hlat0", "hiss", "hpbE", "hloadE")},
+        "shape": ("h0", "harm"),
+        # the conclusion's antecedent: y armed through cycle t0 + 1 + i
+        "anon": 1,
+    },
     "ready_ft_edge_head": {
         "applies": {},
         "contract": {"engine_wf": ("hI",), "slot_requester": ("hok",),
