@@ -33,7 +33,10 @@ wb + 1 into the spare (729 of 729 timeout-first armings) -- a one-cycle margin, 
 (An earlier note cited 330 tag moves as the start-up order buffering the edge word: those were
 edge-first loop iterations after priming, not start-up armings.) The timeout-first clause awaits
 Wilson's choice of option (a), "never absent; if buffered, kept from the buffer as the head", and
-its proof the K12 model.
+its proof the K12 model. What K12 has to match (agent 1, 11-24): priming loads head + spare
+(offsets 0, 1; slot requests held until every lane is primed); an FT ARM at offset 0 is the
+inverted order (PC+1 primed first); an offset-1 ARM is edge-first in the RTL (cov_probe4: 640
+images, 8,448 runs, the edge word the first fetch in every one) -- measured, not yet proved.
 
 Must-fire `M_LEAN_EDGE_BUFFERED` (gate_lean_build): a planted step that leaves the edge word in the
 buffer (the load never happens, the buffer never clears) -- the invariants this lemma rests on no

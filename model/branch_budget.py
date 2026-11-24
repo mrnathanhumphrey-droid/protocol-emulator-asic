@@ -197,7 +197,12 @@ READY_RULES = {
     "ft_edge_startup": {"status": "owed", "theorems": ("EdgeBuf.edge_word_held_startup",),
                         "what": "FALLTHROUGH PC+2 of an ARM captured at start-up (timeout word "
                                 "primed first): the edge can beat the edge word's capture "
-                                "(5432 reachable); the start-up order is not modelled"},
+                                "(5432 reachable); the start-up order is not modelled. "
+                                "Offset 0 only is inverted in the RTL: agent 1's 11-24 probe "
+                                "(cov_probe4, dw_image + 1 filler word, 640 images, 8,448 runs, "
+                                "0 asserts) found an offset-1 ARM edge-first in every run (PC+2 "
+                                "the first fetch; 8,175 then PC+1, 273 then PC+3 after an edge) "
+                                "-- measured, so offset 1 stays refused until K12 proves it"},
     "ft_edge_after_arm": {"status": "owed", "theorems": ("BufEng.ft_merge_room",),
                           "what": "FALLTHROUGH ARM B at another ARM's PC+1, B's edge word: needs "
                                   "agent 1's merge + the buffer-room theorem on the one-word "
