@@ -88,6 +88,9 @@ def slot_timeout_drop(g, I, ready, lat, k=None, contend=0):
 CONTEND_MUT = False
 #: switch: the K6 refetch charge off (PC+2 kept ready on a timeout path that reaches it)
 REFETCH_MUT = False
+#: must-fire switch (gate_lane_cert M_LC_FT_STARTUP_READY): the start-up order not told apart,
+#: so an FT ARM in the lane's primed prefix gets ft_edge readiness
+FT_STARTUP_MUT = False
 
 
 def refetch_drop(g, I):
@@ -184,6 +187,16 @@ READY_RULES = {
                         "it on the armed lane, kept by the flush (K1-K5), the head at the "
                         "release. RTL contract: agent 1's K1-K5 + the scan fix (liveFl); a "
                         "buffered edge word moves to the head in the flush cycle (ruling (a))"},
+    # Wilson 11-24 (the edge before the edge word's capture): an FT ARM in the lane's primed
+    # prefix (offset <= slot_depth from the lane's first word, captured at start-up) has PC+1
+    # primed first (K12's timeout-first order, agent 1's run_ftflush.dw_image), so the edge word
+    # is not the ARM's next fetch -- ready_ft_edge_head's hidxH fails and ft_edge_margin_scan's
+    # premise (the edge word = the ARM's first slot fetch) does not hold. Owed until the start-up
+    # order is modelled (EdgeBuf, K12); never ready, the refetch is charged (FlushLate 25 + B)
+    "ft_edge_startup": {"status": "owed", "theorems": ("EdgeBuf.edge_word_held_startup",),
+                        "what": "FALLTHROUGH PC+2 of an ARM captured at start-up (timeout word "
+                                "primed first): the edge can beat the edge word's capture "
+                                "(5432 reachable); the start-up order is not modelled"},
     "ft_edge_after_arm": {"status": "owed", "theorems": ("BufEng.ft_merge_room",),
                           "what": "FALLTHROUGH ARM B at another ARM's PC+1, B's edge word: needs "
                                   "agent 1's merge + the buffer-room theorem on the one-word "
@@ -230,7 +243,9 @@ RUN_THM = {
     # ready_ft_edge_head (OrderH, Nate 11-20; was ready_ft_edge_armed / _K) takes the keep premise
     # from the arming chain down to hidxH -- the flush keeps the word fetched right after the ARM
     # (CONTRACT_PREMISES fetch_order); ScanOk and hedge are contracts K9 / K10 (Wilson 11-20).
-    # No per-image condition: every premise is a contract or the run's shape
+    # No per-image condition: every premise is a contract or the run's shape. hidxH (the edge
+    # word = the ARM's next fetch) holds only outside the primed prefix: an FT ARM captured at
+    # start-up is tagged ft_edge_startup (owed) instead, by shape, before this rule applies
     "ft_edge": {"run_thm": "ready_ft_edge_head", "run_status": "proved", "applies": ()},
     # ready_ft_timeout_T (OrderT, Wilson 11-20): its one per-image condition is the timeout's
     # room, T >= FILL + wait + L (slot_timeout_drop, tested by check 13 with its switch)
@@ -336,13 +351,16 @@ def _slot_ready_tagged(g, I, depth, gaps, k=None):
             # _image_budget's certificate loop (slot_timeout_drop)
             prev = g.get(a - 1)
             after_arm = prev is not None and prev[0]["op"] == I.OP_ARM
+            # captured at start-up (Wilson 11-24): the timeout word is primed first
+            startup = a - min(g) <= k["slot_depth"] and not FT_STARTUP_MUT
             for w in g[a][1]:
                 if w not in g:
                     continue
                 if w == a + 1:
                     out.append((a, w, "ft_timeout"))
                 else:
-                    out.append((a, w, "ft_edge_after_arm" if after_arm else "ft_edge"))
+                    out.append((a, w, "ft_edge_after_arm" if after_arm else
+                                "ft_edge_startup" if startup else "ft_edge"))
             continue
         front = {w for w in g[a][1] if w in g}
         out += [(a, w, "pc1_plain") for w in front]

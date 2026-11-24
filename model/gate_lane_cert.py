@@ -167,6 +167,14 @@ every must-fire must turn its check red, or the gate is not testing what it says
            FALLTHROUGH ARM) is red
   M_LC_TMO_CHAIN    every no-timeout ARM read as a timed FALLTHROUGH ARM (the timeouts chain)
                     -> check 24 red
+  check 25 FT EDGE READINESS ONLY IN THE EDGE-FIRST ORDER (Wilson 11-24): at slot 2, every FT
+           arming of every image whose edge word is counted ready (ft_edge_inputs) is beyond the
+           lane's primed prefix (offset > slot_depth): there the edge word is the ARM's first
+           slot fetch and ft_edge_margin_scan + the port-wait test bound its capture by the edge
+           (K10). An ARM captured at start-up (PC+1 primed first) is ft_edge_startup (owed) and
+           charged the refetch. Vacuous (no FT arming) is red
+  M_LC_FT_STARTUP_READY the start-up order not told apart (an ARM at start-up gets ft_edge)
+                    -> check 25 red
 Static, < 2 s. Usage: python model/gate_lane_cert.py [dir holding usbdev.py]
 """
 from __future__ import annotations
@@ -560,6 +568,43 @@ def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None, covered=frozense
                   "(slot off and 2): HfreeB.hrel_of_gap's premise" % (nwb, nimg, scheme))
 
 
+def check_ft_edge_order(BB, LC, I, startup_mut=False):
+    """check 25 (Wilson 11-24): no FT arming in a lane's primed prefix has its edge word counted
+    ready. -> (ok, message). `startup_mut` (must-fire M_LC_FT_STARTUP_READY): the start-up order
+    not told apart (branch_budget.FT_STARTUP_MUT)."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    k = PC.load()
+    depth = k["slot_depth"]
+    saved = (BB.SLOT, BB.FT_STARTUP_MUT)
+    rows, bad = [], []
+    try:
+        BB.SLOT, BB.FT_STARTUP_MUT = 2, startup_mut
+        for name, img in GB.corpus():
+            lanes = sorted(I.lane_programs(img))
+            graphs = BB._graphs(img, lanes, {}, LC.premises(k), I)
+            fi = BB.ft_edge_inputs(img)
+            for l in lanes:
+                g = graphs[l][0]
+                for a, v in sorted(fi.get(l, {}).items()):
+                    off = a - min(g)
+                    rows.append((name, l, a, off, v["edge_ready"]))
+                    if v["edge_ready"] and off <= depth:
+                        bad.append("%s lane %d w%d (offset %d <= %d)" % (name, l, a, off, depth))
+    finally:
+        BB.SLOT, BB.FT_STARTUP_MUT = saved
+    if not rows:
+        return False, "no FT arming in the corpus: the check is vacuous"
+    if bad:
+        return False, ("edge word counted ready for an ARM captured at start-up (the timeout "
+                       "word primed first): %s" % "; ".join(bad[:3]))
+    nr = sum(1 for r in rows if r[4])
+    ns = sum(1 for r in rows if r[3] <= depth)
+    return True, ("%d FT armings at slot 2: %d with the edge word ready, all beyond the primed "
+                  "prefix (offset > %d); %d at start-up, not ready (ft_edge_startup owed, "
+                  "refetch charged)" % (len(rows), nr, depth, ns))
+
+
 def check_tmo_reset(BB, LC, I, chain_mut=False):
     """check 24 (ArmW, 11-23): the lag a FALLTHROUGH timeout carries is reset before the next
     timeout can add to it. From each timed FALLTHROUGH ARM's PC+1, every path to its next ARM ends
@@ -861,7 +906,10 @@ def check_restart(BB, LC, I, late_edge=0):
     try:
         T, d1 = TIMEOUT_E2E
         cases = [("%s (slot %s)" % (n, s), s, img) for s in (None, 2) for n, img in GB.corpus()]
-        cases.append(("check 10's image (slot 2)", 2, _ft_slot_image(I, T, d1=d1)))
+        # the ARM beyond the primed prefix (Wilson 11-24): at word 0 it is captured at start-up
+        # and its edge word is not ready (ft_edge_startup), so no generic row would exist
+        cases.append(("check 10's image, edge-first (slot 2)", 2, _ft_slot_image(I, T, d1=d1,
+                                                                                 lead=3)))
         for name, slot, img in cases:
             BB.SLOT = slot
             CTX[0] = name
@@ -957,6 +1005,8 @@ def check_registry(BB, PC, I, rules=None, run=None):
              (_slot_graph(I, dmin), 3),
              (({0: (ft, [1, 2]), 1: (plain, [3]), 2: (plain, [3]), 3: (plain, [0])},
                {0: [1], 1: [5], 2: [5], 3: [5]}), 2),
+             # the FT ARM beyond the primed prefix: ft_edge (the one above is ft_edge_startup)
+             (_cond_case(BB, I, k, "ft_edge", None)[:2], 2),
              (({0: (arm, [1]), 1: (ft, [2, 3]), 2: (plain, [4]), 3: (plain, [4]),
                 4: (plain, [0])}, {0: [1], 1: [dmin], 2: [5], 3: [5], 4: [5]}), 2),
              # a spare-possible ARM (w3 plain): its words go to the spare-capture rules (SpareB)
@@ -991,6 +1041,15 @@ def _cond_case(BB, I, k, rule, cond):
     `cond` (None: all met). A spare-capture rule (BB.SPARE_BASE) is its base rule's case with the
     ARM spare-possible (w3 plain)."""
     dmin = k["p1b2_plain_min_d"]
+    if rule == "ft_edge":
+        # the FT ARM beyond the lane's primed prefix (offset 3 > slot_depth, Wilson 11-24: an ARM
+        # captured at start-up is ft_edge_startup, owed): plain 0 -> 1 -> 2 -> ARM 3 -> PC+1 4
+        # (timeout) / PC+2 5 (edge) -> 6 -> 0
+        ft = {"op": I.OP_ARM, "mod": I.ARM_MOD_FT, "delay": 40}
+        plain = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+        return ({0: (plain, [1]), 1: (plain, [2]), 2: (plain, [3]), 3: (ft, [4, 5]),
+                 4: (plain, [6]), 5: (plain, [6]), 6: (plain, [0])},
+                {0: [5], 1: [5], 2: [5], 3: [1], 4: [5], 5: [5], 6: [5]}, 0, 5)
     if rule in ("ft_edge", "ft_timeout"):
         # check 13's FALLTHROUGH case: ARM (FT, T 40) -> PC+1 (timeout, word 1) / PC+2 (edge,
         # word 2). ft_edge (OrderH.ready_ft_edge_head) has no per-image condition; ft_timeout's
@@ -1049,7 +1108,10 @@ def _run_thm_problems(BB, PC, I, rules, run):
         saved = set(BB.COND_OFF)
         try:
             g, gaps, cw, w = _cond_case(BB, I, k, rid, None)
-            if (0, w, rid) not in BB.slot_ready_tagged(g, I, 2, gaps, k) or \
+            # the word under this rule from its ARM (word 0, or word 3 for ft_edge: beyond the
+            # primed prefix, Wilson 11-24)
+            if not any(ww == w and rr == rid
+                       for _a, ww, rr in BB.slot_ready_tagged(g, I, 2, gaps, k)) or \
                     w not in BB.slot_ready(g, I, 2, gaps, k, contend=cw):
                 probs.append("%s: word %d not ready with every condition met" % (rid, w))
             for c in sorted(mine):
@@ -1096,13 +1158,16 @@ def _run_thm_problems(BB, PC, I, rules, run):
     return probs, n
 
 
-def _ft_slot_image(I, T, d1=80):
+def _ft_slot_image(I, T, d1=80, lead=0):
     """lane 0: ARM(fall, timeout T, FALLTHROUGH) -> REARM (timeout path, PC+1) -> LEVEL 1 (edge
     path, PC+2) -> LEVEL 0 -> REARM; the other lanes idle (run_arm2.ft_race_image's shape at
     spacing d1). The header goes through pe_isa.d_fields, the encoder the real images use
-    (Wilson 11-17: a check never tests a packing the images do not have)"""
+    (Wilson 11-17: a check never tests a packing the images do not have). `lead` LEVEL words
+    before the ARM: lead > slot_depth puts it beyond the primed prefix (the edge-first order,
+    Wilson 11-24; at lead 0 the ARM is captured at start-up, ft_edge_startup)"""
     l0 = I.ACT_BASE
-    prog = [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
+    prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(lead)]
+    prog += [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
             I.act(I.OP_LEVEL, I.UO0, 1, d1), I.act(I.OP_LEVEL, I.UO0, 0, d1),
             I.act(I.OP_REARM, 0, 1, d1)]
     lp = l0 + len(prog) * I.ACT_BYTES
@@ -1114,7 +1179,9 @@ def _ft_slot_image(I, T, d1=80):
 
 
 #: check 10's end-to-end image (Wilson 11-17): certifies under proved rules only (sweep 11-17:
-#: spacing 60 / 80, T >= 35 at B 4 before ft_edge was proved; B 0 since)
+#: spacing 60 / 80, T >= 35 at B 4 before ft_edge was proved; B 0 after; B 4 again since 11-24:
+#: its ARM is word 0, captured at start-up, so its edge word is ft_edge_startup -- owed -- and the
+#: refetch is charged; the same image with the ARM beyond the primed prefix (lead 3) is B 0)
 TIMEOUT_E2E = (35, 60)
 
 
@@ -1544,6 +1611,12 @@ def main():
     k24, _m = check_tmo_reset(BB, LC, I, chain_mut=True)
     kills.append(("M_LC_TMO_CHAIN", not k24,
                   "every no-timeout ARM read as a timed FALLTHROUGH ARM: check 24 red"))
+    # check 25: FT edge readiness only in the edge-first order (Wilson 11-24)
+    ok25, msg25 = check_ft_edge_order(BB, LC, I)
+    print("  check 25 %s  %s" % ("GREEN" if ok25 else "RED  ", msg25))
+    k25, _m = check_ft_edge_order(BB, LC, I, startup_mut=True)
+    kills.append(("M_LC_FT_STARTUP_READY", not k25,
+                  "an FT ARM captured at start-up given ft_edge readiness: check 25 red"))
     # check 22g: the grid route (MixedClose.wb_close_mixed) for GRID_ROUTE lanes
     ok22g, msg22g, cov22g = check_grid_route(BB, LC, I)
     print("  check 22g %s  %s" % ("GREEN" if ok22g else "RED  ", msg22g))
@@ -1665,7 +1738,7 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24)
+             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)
