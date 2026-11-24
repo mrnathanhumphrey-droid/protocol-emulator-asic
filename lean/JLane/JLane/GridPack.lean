@@ -203,7 +203,7 @@ theorem hM_grid (R : Lane → Nat) (K M : Nat)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hdly : ∀ z, z ≠ y → 0 < P.dly z) (e : Engine)
     (hgrid : ∀ s z, z ≠ y → g0 z ≤ (run P win s e).ts z ∧ ((run P win s e).ts z - g0 z) % Pd z = 0)
-    (hR : ∀ s z, z ≠ y → IsWB z (run P win s e) →
+    (hR : ∀ s z, z ≠ y → s < K + 2 → P.live z = true → IsWB z (run P win s e) →
       (run P win s e).now ≤ (run P win s e).ts z + R z + 2)
     (hpack : PackBound g0 Pd R y K M) :
     cnt P win (fun e => decOther win y e = true) K e ≤ M := by
@@ -217,7 +217,7 @@ theorem hM_grid (R : Lane → Nat) (K M : Nat)
   have hrel := (hwin _ _ hw).2
   have hwb := dec_wb P win e s a.2.1 hD
   obtain ⟨ht2, hn2⟩ := dec_ts P win e s a.2.1 hD
-  have hb := hR (s + 2) a.2.1 hwy hwb
+  have hb := hR (s + 2) a.2.1 hwy (by omega) (hwin _ _ hw).1 hwb
   rw [ht2, hn2] at hb
   obtain ⟨gg, gm⟩ := hgrid s a.2.1 hwy
   have hk := Nat.div_add_mod ((run P win s e).ts a.2.1 - g0 a.2.1) (Pd a.2.1)

@@ -90,6 +90,8 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # GridPack (edf_hfree, uart_tx_busy piece 1): hM from the release grid
        "decListR_len", "mem_decListR", "dec_spacing", "grid_inj", "pair_decListR", "grid_run",
        "hM_grid",
+       # MixedClose (uart_tx_busy piece 2): the closure with one lane on the grid bound
+       "wb_close_mixed",
        "arm_release_ge", "arm_rd", "cap_zc", "cap_hn",
        # Slot.lean (Wilson 11-16): the guaranteed slot below USB receive
        "struct_stepS", "chargeS_le", "chargeS_own", "port_wait_boundS", "slot_waitS",

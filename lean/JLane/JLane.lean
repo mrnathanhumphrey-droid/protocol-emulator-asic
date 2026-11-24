@@ -59,6 +59,7 @@ import JLane.RespEdf
 import JLane.RespEdfClose
 import JLane.RespEdfLe
 import JLane.GridPack
+import JLane.MixedClose
 import JLane.ArmRetire
 import JLane.Slot
 import JLane.Buf
