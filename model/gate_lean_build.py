@@ -42,6 +42,9 @@ MUST-FIRES, on a temporary copy of the tree:
   M_LEAN_K6_SURV_INDEX  stepBK6 without K5's survive relabel (the surviving fetch keeps its
                  old index): K6Ord no longer builds (z_psq, the relabel o4_step's survive case
                  uses; checked 11-24)                                         -> check 1 red
+  M_LEAN_K6_NOARM  the armed run on K6's placement never arms (stepBT6's arming dropped): a
+                 no-swap window lane unarmed: K6Spec.stepBT6_quiet breaks first; with it stubbed,
+                 K6Arm (stepBT6_armed, under armB_step) -- checked 11-24   -> check 1 red
   M_LEAN_REPLAY  Replay.lean's toEngine without its `npf` field (the 015df45 break)
                                                                             -> check 1b red
 All six are judged by the same `judge` as the clean arm (gate_meta's stub on it turns the gate
@@ -344,7 +347,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # or the edge-first window B), kept with Wf6; K5's survive discharged (surv_of_ord)
        "fill_one", "zsq_keep", "zsq_fill", "zcount_nofill", "ol_step", "nofill_bufcap",
        "nofill_kept", "o3_step", "o4_step", "o5_step", "ord6_step", "slot_ne_next",
-       "surv_of_ord", "inv6_step", "inv6_run")
+       "surv_of_ord", "inv6_step", "inv6_run",
+       # K6Arm.lean (11-24, option 2, stage S2): the armed run on K6's placement (stepBT6 over
+       # stepBK6); Wf6 / Ord6 through the timeout's ts keep; ArmB (window lanes armed) discharges
+       # the order's dispatch premise; K3 at the edge = the select flips to the spare-held edge word
+       "keepTs_untag", "wf6_keepTs", "ord6_keepTs", "okOrd_disp_of_armB", "edge_flip",
+       "edge_flip_ord", "armB_step", "invA_step", "invA_run", "armB_init")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -466,6 +474,17 @@ PREMISES = {
                      "k6_same_cycle_capture": ("hB",), "k6_same_cycle_issue": ("hB",),
                      "armed_not_dispatched": ("hD",), "k6_timeout_keep": ("hD",)},
         "shape": ("hW", "hR"),
+    },
+    # K6Arm (11-24, option 2 S2): the armed run; hO bundles OkA (Ok6B under the armed mask, K6's
+    # timeout keep, an FT writeback arms, the spare filed behind an empty head only when armed)
+    "invA_step": {
+        "applies": {},
+        "contract": {"slot_requester": ("hO",), "scan_ok": ("hO",), "ft_writeback": ("hO",),
+                     "branch1_unbuffered": ("hO",), "edge_tag": ("hO",),
+                     "k6_same_cycle_capture": ("hO",), "k6_same_cycle_issue": ("hO",),
+                     "k6_timeout_keep": ("hO",), "ft_arming": ("hO",),
+                     "k6_spare_after_arm": ("hO",)},
+        "shape": ("hW", "hR", "hA"),
     },
     "ready_ft_edge_head": {
         "applies": {},
@@ -605,6 +624,11 @@ K6S_PLANT = ("K6Spec.lean", [
     ("      psq := if X.survK fl tm k = true then Z.x.nr X.x.e.pl else Z.x.psq } }\n",
      "      psq := if X.survK fl tm k = true then Z.x.psq else Z.x.psq } }\n"),
 ])
+#: the M_LEAN_K6_NOARM plant (option 2, S2): stepBT6 without the arming. (file, [(text, repl)])
+K6A_PLANT = ("K6Spec.lean", [
+    ("      else if A.arms P isArm l = true then true else A.armed l\n",
+     "      else A.armed l\n"),
+])
 #: the M_LEAN_PREMISE_UNLISTED plant: (file, theorem, the signature text it extends, the binder)
 #: ⚠ planted in a theorem NOTHING calls: a planted premise in a theorem with a caller breaks the
 #: caller's build, so check 6 never runs (moved 11-22 from ready_pc1_plain_T, which ReadyBK now
@@ -626,6 +650,8 @@ SCRATCH_MUTANTS = {
     "M_LEAN_K6_UNTAGGED": "EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the "
                           "spare), in a temp copy of the tree",
     "M_LEAN_K6_SURV_INDEX": "stepBK6 without K5's survive relabel, in a temp copy of the tree",
+    "M_LEAN_K6_NOARM": "stepBT6 (the armed run on K6's placement) without the arming, in a temp "
+                       "copy of the tree",
 }
 
 
@@ -790,9 +816,9 @@ def _mutant_tree(kind):
         with open(jp, "w", encoding="utf-8") as fh:
             json.dump(k, fh, indent=2)
         return tmp, dst
-    if kind in ("edgebuf", "swap", "k6", "k6s"):
+    if kind in ("edgebuf", "swap", "k6", "k6s", "k6a"):
         f, reps = {"edgebuf": EDGEBUF_PLANT, "swap": SWAP_PLANT, "k6": K6_PLANT,
-                   "k6s": K6S_PLANT}[kind]
+                   "k6s": K6S_PLANT, "k6a": K6A_PLANT}[kind]
         p = os.path.join(dst, "JLane", f)
         src = open(p, encoding="utf-8").read().replace("\r\n", "\n")
         for a, b in reps:
@@ -853,7 +879,8 @@ def main() -> int:
                  ", ".join(sorted(spec["contract"])), len(spec["shape"])))
     for p in probs:
         print("  ***", p)
-    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "k6", "k6s", "replay"):
+    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "k6", "k6s", "k6a",
+                 "replay"):
         tmp, tree = _mutant_tree(kind)
         try:
             mp, _ = judge(tree, KEY + ((PLANT_THM,) if kind in ("sorry", "axiom") else ()))
@@ -873,11 +900,13 @@ def main() -> int:
                 "k6": "lake build failed",
                 # Ord6's flight clause needs the survive relabel: the tree does not build
                 "k6s": "lake build failed",
+                # ArmB's window lanes are armed by the no-swap writeback's arming
+                "k6a": "lake build failed",
                 # the replay executable no longer compiles; the library still builds
                 "replay": "lake build replay failed"}[kind]
         name = {"premise": "PREMISE_UNLISTED", "edgebuf": "EDGE_BUFFERED",
                 "swap": "SWAP_ALWAYS", "k6": "K6_UNTAGGED", "k6s": "K6_SURV_INDEX",
-                "replay": "REPLAY"}.get(kind, kind.upper())
+                "k6a": "K6_NOARM", "replay": "REPLAY"}.get(kind, kind.upper())
         hit = [p for p in mp if want in p]
         red = bool(hit)
         print("  must-fire M_LEAN_%-6s %s  %s" % (name, "RED (killed)" if red else "*** SURVIVED",

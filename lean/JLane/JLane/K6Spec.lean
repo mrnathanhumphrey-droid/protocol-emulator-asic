@@ -114,9 +114,20 @@ theorem stepBK6_quiet (ftw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat
 
 variable (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
 
-/-- **The armed step on K6's placement** (both FT paths): `stepBTR` with `nw` = `nwK`. -/
+/-- **The armed step on K6's placement** (both FT paths): `ArmT.stepBT`'s shape -- the dispatcher
+masked by `armed`, the flush set the arming ends (edge or timeout), a timeout keeping `ts` /
+`reb` -- with the flush step `stepBK6` (the RTL's flush step, no-swap = `nwK`, K5's survive
+relabelled). S2 (11-24): it replaced the alias of `RtlRun.stepBTR` so the armed run carries the
+relabel. -/
 def stepBT6 (ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : EngBA) : EngBA :=
-  stepBTR P win usb sreq isArm edge (nwK ftw A.X) pet k A
+  { X := EngBK.keepTs (A.tmo win) A.X
+      (stepBK6 P (winA win A.armed) usb sreq ftw (A.ends win) (A.tmo win) pet k A.X)
+    armed := fun l => if A.ends win l = true then false
+      else if A.arms P isArm l = true then true else A.armed l
+    armE := fun l => if A.arms P isArm l = true then edge A.X.x.e.now l else A.armE l }
+
+theorem keepTs_untag (keep : Lane → Bool) (X0 X : EngBK) :
+    (EngBK.keepTs keep X0 X).untag = EngBK.keepTs keep X0 X.untag := rfl
 
 /-- **The quiet lemma, armed level**: off K6's cases the new armed step is `stepBT`. -/
 theorem stepBT6_quiet (ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : EngBA)
@@ -124,24 +135,16 @@ theorem stepBT6_quiet (ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A :
     (hQ : A.X.Quiet6 P (winA win A.armed) usb sreq ftw (A.ends win) (A.tmo win) pet k) :
     (stepBT6 P win usb sreq isArm edge ftw pet k A).untagA
       = (stepBT P win usb sreq isArm edge k A).untagA := by
-  obtain ⟨hn, hsurv, hq⟩ := hQ
-  have hns : ∀ l, (fun _ : Lane => false) l = false := fun _ => rfl
-  have hT := simT_step P win usb sreq isArm edge (fun _ => false) (fun _ => false) pet k A hW
-    (fun _ h => by simp at h) (fun _ h => by simp at h) (fun _ h => by simp at h)
-    (fun _ h => by simp at h) (fun _ h => by simp at h) (fun _ h => by simp at h)
-    (by rw [ren_of_false _ _ hns]) (fun _ h => by simp at h)
-    (by rw [renE_of_false _ _ hns])
-    (fun f _ => ⟨by rw [renE_of_false _ _ hns], fun _ h => by simp at h⟩)
-    (by rw [renE_of_false _ _ hns]) (by rw [ren_of_false _ _ hns])
-    (fun _ _ h => by simp at h) hsurv
-    (by rw [renK_of_false _ _ hns]; exact hq)
-  rw [renA_of_false _ _ hns] at hT
-  have hns' : ∀ l, (((fun _ : Lane => false) l || (fun _ : Lane => false) l) && !A.ends win l) = false :=
-    fun _ => by simp
-  rw [renA_of_false _ _ hns'] at hT
-  unfold stepBT6
-  rw [nwK_false ftw A.X hn]
-  exact hT
+  have hK := stepBK6_quiet P (winA win A.armed) usb sreq ftw (A.ends win) (A.tmo win) pet k A.X
+    hW hQ
+  apply EngBA.ext'
+  · show (EngBK.keepTs (A.tmo win) A.X
+        (stepBK6 P (winA win A.armed) usb sreq ftw (A.ends win) (A.tmo win) pet k A.X)).untag
+      = (EngBK.keepTs (A.tmo win) A.X
+        (stepBKK P (winA win A.armed) usb sreq (A.ends win) k A.X)).untag
+    rw [keepTs_untag, keepTs_untag, hK]
+  · rfl
+  · rfl
 
 end
 

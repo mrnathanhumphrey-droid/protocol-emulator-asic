@@ -15,8 +15,10 @@ A buffered word is the newest held (`nr + nslots`); an unkilled in-flight fetch 
 index (`nr + nslots` of its lane); the dispatched lane's head is `nr` (`o5`).
 
 Kept by the new step (`ord6_step`) under `Ok6` and two premises (`OkOrd`):
-* `disp` -- the dispatcher never names a lane whose spare holds a tagged word (an FT-armed lane:
-  K11, the armed mask `winA`);
+* `disp` -- the dispatcher never names a lane in shape (B) (the edge-first window after PC+1
+  lands: an FT-armed lane, K11 / the armed mask `winA`; discharged on the armed run by
+  `K6Arm`). NOT "never a lane with a tagged spare": the ARM's own dispatch has the edge word,
+  fetched at the ARM's capture, already in its spare (narrowed 11-24, S2);
 * `keepT` -- **K6 at a timeout**: the kept word (index `k`) is the head if the head is valid ("at
   a timeout nothing moves: the head already holds PC+1").
 
@@ -57,10 +59,14 @@ section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane) (ftw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat)
 
+/-- Shape (B): the edge-first window after PC+1 lands. -/
+def ShapeB (X : EngBK) (l : Lane) : Prop :=
+  X.x.e.headValid l = true ∧ X.x.e.spareValid l = true ∧ X.sedge l (!X.x.e.sel l) = true ∧
+    X.x.sq l (X.x.e.sel l) = X.x.nr l + 1 ∧ X.x.sq l (!X.x.e.sel l) = X.x.nr l
+
 /-- **The order invariant's premises** (see the header). -/
 structure OkOrd (X : EngBK) : Prop where
-  disp  : ∀ w, win X.x.e = some w → X.x.e.spareValid w = true →
-    X.sedge w (!X.x.e.sel w) = false
+  disp  : ∀ w, win X.x.e = some w → ¬ShapeB X w
   keepT : ∀ l, fl l = true → tm l = true → X.x.e.headValid l = true →
     X.x.sq l (X.x.e.sel l) = k l
 
@@ -793,9 +799,9 @@ theorem o5_step (X : EngBK) (hW : Wf6 X) (hR : Ord6 X)
         intro _ hf
         dsimp only at hf ⊢
         have hH : X.x.sq w (X.x.e.sel w) = X.x.nr w := by
-          rcases hR.ol w with ⟨h1, -⟩ | ⟨-, h2, h3, -, -⟩
+          rcases hR.ol w with ⟨h1, -⟩ | hB
           · exact h1 hv
-          · rw [hD.disp w hwin h2] at h3; cases h3
+          · exact absurd hB (hD.disp w hwin)
         exact key w (by rw [hs]; decide) hf hv hH
       · rw [if_neg hv]
         intro h

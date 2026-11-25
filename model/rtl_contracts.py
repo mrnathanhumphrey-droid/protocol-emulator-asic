@@ -345,10 +345,24 @@ CONTRACT_PREMISES = {
     # K6Ord (11-24, option 2 S1b): the order invariant's two premises (OkOrd)
     "armed_not_dispatched": {
         "rtl": ("K11", "disp_released_only"),
-        "why": "K6Ord.OkOrd.disp: the dispatcher never names a lane whose spare holds a tagged "
-               "word -- an FT-armed lane (the edge word held as the spare), masked by winA / not "
+        "why": "K6Ord.OkOrd.disp: the dispatcher never names a lane in shape (B) -- the "
+               "edge-first window after PC+1 lands, an FT-armed lane, masked by winA / not "
                "released before its deadline (K11); at the deadline the pick ends the arming "
-               "(ruling 1b) without a dispatch"},
+               "(ruling 1b) without a dispatch. Narrowed 11-24 (S2): NOT 'never a lane with a "
+               "tagged spare' -- the ARM's own dispatch has the edge word in its spare already. "
+               "DISCHARGED on the armed run (K6Arm.okOrd_disp_of_armB: ArmB.w2 + winA)"},
+    # K6Arm (11-24, option 2 S2): the armed run's two new premises (OkA)
+    "ft_arming": {
+        "rtl": ("K6",),
+        "why": "K6Arm.OkA.armft: an FT ARM writeback (the one ft_k6 reads: a_op == OP_ARM && "
+               "a_mod[1], 3263) is an arming writeback of the lane (EngBA.arms)"},
+    "k6_spare_after_arm": {
+        "rtl": ("K6", "pedge", "issue_at_capture"),
+        "why": "K6Arm.OkA.fillE: a word filed into a lane's spare behind an EMPTY head is for an "
+               "armed lane. Before the FT ARM's writeback the ARM (or an older word) is the head, "
+               "so the edge word -- fetched at the ARM's capture, tagged -- lands behind a valid "
+               "head; behind an empty head only after the no-swap writeback armed the lane "
+               "(agent 1 11-24, pe_engine.v 3261-3269); a nested FT ARM is refused (check 27)"},
     "k6_timeout_keep": {
         "rtl": ("K6",),
         "why": "K6Ord.OkOrd.keepT: at a FALLTHROUGH timeout the kept word (index k) is the head "
