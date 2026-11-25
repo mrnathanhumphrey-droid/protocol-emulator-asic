@@ -323,7 +323,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ArmL2.lean (11-24, Wilson: every arming kind in the model; the park clears l_arm2): the
        # two-pin level ARM latch over the QUAL run, and its hit condition (QUAL ignored on it)
        "stepBQ2_Q", "runBQ2_Q", "runBQ2_B", "stepBQ2_park_arm2", "stepBQ2_arm_arm2",
-       "stepBQ2_arm2_keep", "armOK_arm2", "armOK_plain", "armEdges_qual", "armEdges_level")
+       "stepBQ2_arm2_keep", "armOK_arm2", "armOK_plain", "armEdges_qual", "armEdges_level",
+       # K6Spec.lean (11-24, Wilson option 2, stage S0): the spec engine's step on K6's placement
+       # (the RTL's flush / armed step with the no-swap computed on the state, ft_k6) and its quiet
+       # lemma -- off K6's cases it is BufEng's step; the empty renaming is the identity
+       "renE_of_false", "ren_of_false", "renK_of_false", "renA_of_false", "nwK_false",
+       "stepBK6_quiet", "stepBT6_quiet")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
