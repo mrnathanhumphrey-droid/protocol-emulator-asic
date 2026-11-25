@@ -111,3 +111,4 @@ import JLane.ArmA
 import JLane.ArmL2
 import JLane.K6Spec
 import JLane.K6Wf
+import JLane.K6Ord

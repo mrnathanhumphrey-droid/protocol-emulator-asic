@@ -26,8 +26,8 @@ Premises of the step (`Ok6`), each with the RTL fact it stands for:
   writeback's own cycle is not seen by it (asked of agent 1, 11-24);
 * `surv` -- K5's survive (a timeout meets its kept word, PC+1, in flight): the kept word is not
   held, and the surviving fetch lands in the head slot (a second fetch, or latched into the head:
-  the round robin's refill of an empty head, 3611 / 4032). The order invariant (S1b) is to
-  discharge it.
+  the round robin's refill of an empty head, 3611 / 4032) or is tagged. Discharged by S1b
+  (`K6Ord.surv_of_ord`) from the order invariant and K6's timeout keep.
 * `hok` -- the requester's contract `SReqB`, unchanged: the RTL's requester needs a valid head
   (`sq_ok`, `hv_q`, 3184; probe SLOTNPF).
 -/
@@ -197,7 +197,8 @@ structure Ok6 (X : EngBK) : Prop where
     (portNextB P usb sreq X.base).pl = l → pbNext P usb sreq X.base = false → pet = true
   surv : ∀ l, fl l = true → tm l = true → X.x.e.pl = l →
     (X.x.e.pst = .req ∨ X.x.e.pst = .wait) → X.x.psq = k l → X.pkill = false →
-    X.base.hasEdge l (k l) = false ∧ (X.x.pb = true ∨ X.x.e.pslot = X.x.e.sel l)
+    X.base.hasEdge l (k l) = false ∧
+      (X.x.pb = true ∨ X.x.e.pslot = X.x.e.sel l ∨ X.pedge = true)
 
 /-! ### Slots after the cycle -/
 
@@ -886,15 +887,16 @@ theorem sf6_step (X : EngBK) (hW : Wf6 X) (hO : Ok6 P win usb sreq ftw fl tm pet
           · exact Or.inl (zact_old P win usb sreq ftw fl tm pet k X hW _ _ hfl
               (fun h' => hR ⟨h'.1, h'.2.1, h'.2.2.2⟩) h)
           · exact Or.inr h
-      · exfalso
-        obtain ⟨htm, hpsq⟩ := hsv hfl (by rw [hp]; simp)
+      · obtain ⟨htm, hpsq⟩ := hsv hfl (by rw [hp]; simp)
         have hs := hO.surv _ hfl htm rfl (by rw [hp]; simp) hpsq hk0
-        rw [z_sel, hfl] at hsp
-        simp only [↓reduceIte] at hsp
-        rw [keepSlot_noEdge _ _ _ hs.1, base_e] at hsp
-        rcases hs.2 with h | h
+        rcases hs.2 with h | h | h
         · rw [h] at hpb; cases hpb
-        · exact hsp h
+        · exfalso
+          rw [z_sel, hfl] at hsp
+          simp only [↓reduceIte] at hsp
+          rw [keepSlot_noEdge _ _ _ hs.1, base_e] at hsp
+          exact hsp h
+        · exact Or.inr h
 
 theorem ki6_step (X : EngBK) (hW : Wf6 X) :
     (stepBK6 P win usb sreq ftw fl tm pet k X).pkill = true →

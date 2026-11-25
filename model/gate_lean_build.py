@@ -39,6 +39,9 @@ MUST-FIRES, on a temporary copy of the tree:
                  no-swap ignored): sim_step no longer builds              -> check 1 red
   M_LEAN_K6_UNTAGGED  EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the
                  spare): K6Wf.hf6_step no longer builds                    -> check 1 red
+  M_LEAN_K6_SURV_INDEX  stepBK6 without K5's survive relabel (the surviving fetch keeps its
+                 old index): K6Ord no longer builds (z_psq, the relabel o4_step's survive case
+                 uses; checked 11-24)                                         -> check 1 red
   M_LEAN_REPLAY  Replay.lean's toEngine without its `npf` field (the 015df45 break)
                                                                             -> check 1b red
 All six are judged by the same `judge` as the clean arm (gate_meta's stub on it turns the gate
@@ -336,7 +339,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # writeback leaves the head empty (a tagged spare, a tagged fetch into it); premises Ok6
        "fill6_empty", "zact_new", "zact_old", "zact_ret", "issue6", "zsel_cases", "hf6_step",
        "disp6_step", "fe6_step", "fnb6_step", "bh6_step", "sf6_step", "ki6_step", "wf6_step",
-       "wf6_of_wfBK", "wf6_run")
+       "wf6_of_wfBK", "wf6_run",
+       # K6Ord.lean (11-24, option 2, stage S1b): fetch order on K6's placement (Ord6: shape A,
+       # or the edge-first window B), kept with Wf6; K5's survive discharged (surv_of_ord)
+       "fill_one", "zsq_keep", "zsq_fill", "zcount_nofill", "ol_step", "nofill_bufcap",
+       "nofill_kept", "o3_step", "o4_step", "o5_step", "ord6_step", "slot_ne_next",
+       "surv_of_ord", "inv6_step", "inv6_run")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -448,6 +456,16 @@ PREMISES = {
                      "k6_same_cycle_capture": ("hO",), "k6_same_cycle_issue": ("hO",),
                      "k5_survive_landing": ("hO",)},
         "shape": ("hW",),
+    },
+    # K6Ord (11-24, option 2 S1b): Wf6 + Ord6 together, K5's survive discharged. hB bundles Ok6B
+    # (Ok6 less surv), hD the order's two premises (OkOrd: disp, keepT)
+    "inv6_step": {
+        "applies": {},
+        "contract": {"slot_requester": ("hB",), "scan_ok": ("hB",), "ft_writeback": ("hB",),
+                     "branch1_unbuffered": ("hB",), "edge_tag": ("hB",),
+                     "k6_same_cycle_capture": ("hB",), "k6_same_cycle_issue": ("hB",),
+                     "armed_not_dispatched": ("hD",), "k6_timeout_keep": ("hD",)},
+        "shape": ("hW", "hR"),
     },
     "ready_ft_edge_head": {
         "applies": {},
@@ -581,6 +599,12 @@ K6_PLANT = ("SwapRenK.lean", [
     ("  !((X.x.e.actv l (!X.x.e.sel l) && !X.sedge l (!X.x.e.sel l)) ||\n",
      "  !((X.x.e.actv l (!X.x.e.sel l) && false) ||\n"),
 ])
+#: the M_LEAN_K6_SURV_INDEX plant (option 2, S1b): the survive relabel removed -- the in-flight
+#: index after a survive is no longer the lane's next. (file, [(text, replacement)])
+K6S_PLANT = ("K6Spec.lean", [
+    ("      psq := if X.survK fl tm k = true then Z.x.nr X.x.e.pl else Z.x.psq } }\n",
+     "      psq := if X.survK fl tm k = true then Z.x.psq else Z.x.psq } }\n"),
+])
 #: the M_LEAN_PREMISE_UNLISTED plant: (file, theorem, the signature text it extends, the binder)
 #: ⚠ planted in a theorem NOTHING calls: a planted premise in a theorem with a caller breaks the
 #: caller's build, so check 6 never runs (moved 11-22 from ready_pc1_plain_T, which ReadyBK now
@@ -601,6 +625,7 @@ SCRATCH_MUTANTS = {
                             "edge word left in the buffer), in a temp copy of the tree",
     "M_LEAN_K6_UNTAGGED": "EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the "
                           "spare), in a temp copy of the tree",
+    "M_LEAN_K6_SURV_INDEX": "stepBK6 without K5's survive relabel, in a temp copy of the tree",
 }
 
 
@@ -765,8 +790,9 @@ def _mutant_tree(kind):
         with open(jp, "w", encoding="utf-8") as fh:
             json.dump(k, fh, indent=2)
         return tmp, dst
-    if kind in ("edgebuf", "swap", "k6"):
-        f, reps = {"edgebuf": EDGEBUF_PLANT, "swap": SWAP_PLANT, "k6": K6_PLANT}[kind]
+    if kind in ("edgebuf", "swap", "k6", "k6s"):
+        f, reps = {"edgebuf": EDGEBUF_PLANT, "swap": SWAP_PLANT, "k6": K6_PLANT,
+                   "k6s": K6S_PLANT}[kind]
         p = os.path.join(dst, "JLane", f)
         src = open(p, encoding="utf-8").read().replace("\r\n", "\n")
         for a, b in reps:
@@ -827,7 +853,7 @@ def main() -> int:
                  ", ".join(sorted(spec["contract"])), len(spec["shape"])))
     for p in probs:
         print("  ***", p)
-    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "k6", "replay"):
+    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "k6", "k6s", "replay"):
         tmp, tree = _mutant_tree(kind)
         try:
             mp, _ = judge(tree, KEY + ((PLANT_THM,) if kind in ("sorry", "axiom") else ()))
@@ -845,10 +871,13 @@ def main() -> int:
                 "swap": "lake build failed",
                 # Wf6's HeadFirst exception needs the tag ft_k6 reads: the tree does not build
                 "k6": "lake build failed",
+                # Ord6's flight clause needs the survive relabel: the tree does not build
+                "k6s": "lake build failed",
                 # the replay executable no longer compiles; the library still builds
                 "replay": "lake build replay failed"}[kind]
         name = {"premise": "PREMISE_UNLISTED", "edgebuf": "EDGE_BUFFERED",
-                "swap": "SWAP_ALWAYS", "k6": "K6_UNTAGGED", "replay": "REPLAY"}.get(kind, kind.upper())
+                "swap": "SWAP_ALWAYS", "k6": "K6_UNTAGGED", "k6s": "K6_SURV_INDEX",
+                "replay": "REPLAY"}.get(kind, kind.upper())
         hit = [p for p in mp if want in p]
         red = bool(hit)
         print("  must-fire M_LEAN_%-6s %s  %s" % (name, "RED (killed)" if red else "*** SURVIVED",

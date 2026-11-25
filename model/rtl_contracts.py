@@ -339,9 +339,21 @@ CONTRACT_PREMISES = {
         "rtl": ("K5", "K7"),
         "why": "K6Wf.Ok6.surv: at K5's survive (a timeout meets its kept word, PC+1, in flight) "
                "the kept word is not also held, and the surviving fetch lands in the head slot "
-               "(a second fetch, or the round robin's refill of the empty head, pslot = l_sel, "
-               "4032-4039). OWED as a model proof: S1b's order invariant (fetch indices distinct, "
-               "K7) is to discharge it"},
+               "or is tagged. DISCHARGED (S1b, 11-24): K6Ord.surv_of_ord from Wf6, Ord6 and K6's "
+               "timeout keep (k6_timeout_keep); inv6_step / inv6_run carry no surv premise. Still "
+               "a premise of wf6_step alone"},
+    # K6Ord (11-24, option 2 S1b): the order invariant's two premises (OkOrd)
+    "armed_not_dispatched": {
+        "rtl": ("K11", "disp_released_only"),
+        "why": "K6Ord.OkOrd.disp: the dispatcher never names a lane whose spare holds a tagged "
+               "word -- an FT-armed lane (the edge word held as the spare), masked by winA / not "
+               "released before its deadline (K11); at the deadline the pick ends the arming "
+               "(ruling 1b) without a dispatch"},
+    "k6_timeout_keep": {
+        "rtl": ("K6",),
+        "why": "K6Ord.OkOrd.keepT: at a FALLTHROUGH timeout the kept word (index k) is the head "
+               "whenever the head is valid -- K6: 'at a timeout nothing moves: the head already "
+               "holds PC+1'. With Ord6 it gives K5's survive (surv_of_ord)"},
     # Wilson 11-24 (option 3 ENFORCED, until option 2 -- K6's placement in the spec engine -- retires
     # the renaming): the renaming simulation's premises, each refused per image by a sound static
     # condition (branch_budget.ft_premise_rows, lane-cert check 26)

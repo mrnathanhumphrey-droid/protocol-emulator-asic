@@ -55,9 +55,20 @@ section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane)
 
-/-- **The flush step on K6's placement**: the RTL's flush step with `nw` = `nwK`. -/
+/-- **K5's survive this cycle**: a timeout flush of the in-flight lane whose fetch carries the
+kept word (index `k`) in P_REQ / P_WAIT -- the RTL lets it land (4141). -/
+def EngBK.survK (fl tm : Lane → Bool) (k : Lane → Nat) (X : EngBK) : Bool :=
+  fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait)) && tm X.x.e.pl &&
+    decide (X.x.psq = k X.x.e.pl)
+
+/-- **The flush step on K6's placement**: the RTL's flush step with `nw` = `nwK`. At K5's survive
+the in-flight fetch's GHOST index is relabelled the lane's next retirement index, as the flush
+relabels a kept word in a slot (`sq := nr`); the RTL carries no index, so its behaviour is
+unchanged (S1b, the order invariant). -/
 def stepBK6 (ftw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat) (X : EngBK) : EngBK :=
-  stepBKKR P win usb sreq (nwK ftw X) fl tm pet k X
+  let Z := stepBKKR P win usb sreq (nwK ftw X) fl tm pet k X
+  { Z with x := { Z.x with
+      psq := if X.survK fl tm k = true then Z.x.nr X.x.e.pl else Z.x.psq } }
 
 /-- Nothing K6-specific fires this cycle. -/
 def EngBK.Quiet6 (ftw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat) (X : EngBK) : Prop :=
@@ -87,8 +98,18 @@ theorem stepBK6_quiet (ftw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat
   have hns' : ∀ l, (((fun _ : Lane => false) l || (fun _ : Lane => false) l) && !fl l) = false :=
     fun _ => by simp
   rw [renK_of_false _ _ hns'] at hK
-  unfold stepBK6
-  rw [nwK_false ftw X hn]
+  have hs : X.survK fl tm k = false := by
+    cases h : X.survK fl tm k
+    · rfl
+    · exfalso
+      unfold EngBK.survK at h
+      simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq] at h
+      exact hsurv _ h.1.1.1 h.1.2 rfl h.1.1.2 h.2
+  have hZ : stepBK6 P win usb sreq ftw fl tm pet k X
+      = stepBKKR P win usb sreq (nwK ftw X) fl tm pet k X := by
+    unfold stepBK6
+    simp only [hs, Bool.false_eq_true, ↓reduceIte]
+  rw [hZ, nwK_false ftw X hn]
   exact hK
 
 variable (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
