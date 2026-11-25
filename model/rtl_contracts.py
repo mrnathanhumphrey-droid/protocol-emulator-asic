@@ -93,7 +93,9 @@ RTL_CONTRACTS = {
                 "PC+2 left valid after the swap, caught; V2E1's in 07a1150 (work/v2-final): the "
                 "drop's same-cycle-load guard removed, killed by the start-up-order image "
                 "run_ftflush.dw_image(1, 2, 8), timeout 2",
-        "lean": "OrderT.ready_ft_timeout_T / ft_timeout_captured_T (READY_RULES ft_timeout): "
+        "lean": "spec engine on K6's placement (option 2): K6Spec.stepBK6 (no-swap = ft_k6 on "
+                "the state), K6Wf.wf6_step (Wf6: HeadFirst only behind a tagged spare); "
+                "OrderT.ready_ft_timeout_T / ft_timeout_captured_T (READY_RULES ft_timeout): "
                 "the swap is the keep-flush keeping PC+1; FtDrop.ft_tmo_one_word / "
                 "ft_tmo_buf_empty (the flushed lane rebuilt from the start-of-cycle state, so the "
                 "drop wins over the load by construction); lemma (a) ArmA.lemma_a_tag "
@@ -301,7 +303,45 @@ CONTRACT_PREMISES = {
         "rtl": ("pedge",),
         "why": "ArmA.lemma_a_tag's htag: a fetch of y carrying the edge word's index issues with "
                "the run input pett set -- the model's copy of the RTL's pedge, checked against "
-               "the trace by piece 5's replay"},
+               "the trace by piece 5's replay. K6Wf.Ok6.tgi (wf6_step's hO): a tagged first-fetch "
+               "issue targets an empty spare (the edge word fetched into the spare, cix = pedge ? "
+               "six)"},
+    # K6Wf (11-24, option 2 S1a): wf6_step's hO (Ok6), the fields not listed above
+    "ft_writeback": {
+        "rtl": ("K6",),
+        "why": "K6Wf.Ok6.hftw: the FT ARM writeback the no-swap reads (ft_k6, 3263: a_op == "
+               "OP_ARM && a_mod[1]) is a retiring writeback of the dispatched lane"},
+    "branch1_unbuffered": {
+        "rtl": ("K11", "disp_released_only"),
+        "why": "K6Wf.Ok6.hbr1: branch 1 never targets a lane holding a buffered word. Branch 1 "
+               "serves only the registered dispatch winner (4013); the one lane with a buffered "
+               "word behind an empty head is an FT-armed lane the cycle after its no-swap "
+               "writeback, which is not picked before its deadline (K11). Was WfB.bh's consequence "
+               "before K6's placement weakened bh"},
+    "k6_same_cycle_capture": {
+        "rtl": ("K6", "pedge", "issue_at_capture"),
+        "why": "K6Wf.Ok6.scap: at a no-swap writeback a capture into that lane's spare in the "
+               "same cycle is the edge word (tagged). ft_spt reads the registered spare. Agent 1 "
+               "11-24 (pe_engine.v f04d66b), for every FT ARM: an untagged second fetch is the "
+               "timeout word, issued after the edge word's capture (requester order, 3205; buffer "
+               "empty, 3185), so the spare holds the tagged edge word until the ARM retires and "
+               "the registered cap_sv sends the capture to the buffer (cap_tobuf, 3268)"},
+    "k6_same_cycle_issue": {
+        "rtl": ("K6", "pedge", "issue_at_capture"),
+        "why": "K6Wf.Ok6.siss: at a no-swap writeback a first-fetch issue for that lane in the same "
+               "cycle is the edge word (tagged). Agent 1 11-24: for a RAISED FT ARM the requester "
+               "holds the port with its first word, the edge word (pedge <= ft_ne, 4030), and the "
+               "round robin is reached only with no issuable slot request. NOT for a nested FT ARM "
+               "(at another FT ARM's PC+1 / PC+2: not raised, cap_isarm 3251) -- the RTL "
+               "mishandles it (agent 1: duplicated PC+1, untagged PC+2 past the K6 drop); refused "
+               "per image by lane-cert check 27 (branch_budget.ft_nest_reason)"},
+    "k5_survive_landing": {
+        "rtl": ("K5", "K7"),
+        "why": "K6Wf.Ok6.surv: at K5's survive (a timeout meets its kept word, PC+1, in flight) "
+               "the kept word is not also held, and the surviving fetch lands in the head slot "
+               "(a second fetch, or the round robin's refill of the empty head, pslot = l_sel, "
+               "4032-4039). OWED as a model proof: S1b's order invariant (fetch indices distinct, "
+               "K7) is to discharge it"},
     # Wilson 11-24 (option 3 ENFORCED, until option 2 -- K6's placement in the spec engine -- retires
     # the renaming): the renaming simulation's premises, each refused per image by a sound static
     # condition (branch_budget.ft_premise_rows, lane-cert check 26)

@@ -439,6 +439,16 @@ PREMISES = {
         # the conclusion's antecedent: y armed through cycle t0 + 1 + i
         "anon": 1,
     },
+    # K6Wf (11-24, option 2 S1a): Wf6 kept by the spec step on K6's placement. hO bundles Ok6; each
+    # field is a contract premise (Ok6's header names the RTL fact behind each)
+    "wf6_step": {
+        "applies": {},
+        "contract": {"slot_requester": ("hO",), "scan_ok": ("hO",), "ft_writeback": ("hO",),
+                     "branch1_unbuffered": ("hO",), "edge_tag": ("hO",),
+                     "k6_same_cycle_capture": ("hO",), "k6_same_cycle_issue": ("hO",),
+                     "k5_survive_landing": ("hO",)},
+        "shape": ("hW",),
+    },
     "ready_ft_edge_head": {
         "applies": {},
         "contract": {"engine_wf": ("hI",), "slot_requester": ("hok",),
