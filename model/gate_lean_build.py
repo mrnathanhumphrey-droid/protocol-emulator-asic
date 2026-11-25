@@ -37,6 +37,8 @@ MUST-FIRES, on a temporary copy of the tree:
                  WfB.bh and OrdB.o3, which no longer build)                 -> check 1 red
   M_LEAN_SWAP_ALWAYS  SwapRen's RTL step flips the select at every retiring writeback (the
                  no-swap ignored): sim_step no longer builds              -> check 1 red
+  M_LEAN_K6_UNTAGGED  EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the
+                 spare): K6Wf.hf6_step no longer builds                    -> check 1 red
   M_LEAN_REPLAY  Replay.lean's toEngine without its `npf` field (the 015df45 break)
                                                                             -> check 1b red
 All six are judged by the same `judge` as the clean arm (gate_meta's stub on it turns the gate
@@ -328,7 +330,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # (the RTL's flush / armed step with the no-swap computed on the state, ft_k6) and its quiet
        # lemma -- off K6's cases it is BufEng's step; the empty renaming is the identity
        "renE_of_false", "ren_of_false", "renK_of_false", "renA_of_false", "nwK_false",
-       "stepBK6_quiet", "stepBT6_quiet")
+       "stepBK6_quiet", "stepBT6_quiet",
+       # K6Wf.lean (11-24, option 2, stage S1a): well-formedness on K6's placement (Wf6) kept by
+       # the new step -- HeadFirst / the buffer / SpareFill weakened exactly where the no-swap
+       # writeback leaves the head empty (a tagged spare, a tagged fetch into it); premises Ok6
+       "fill6_empty", "zact_new", "zact_old", "zact_ret", "issue6", "zsel_cases", "hf6_step",
+       "disp6_step", "fe6_step", "fnb6_step", "bh6_step", "sf6_step", "ki6_step", "wf6_step",
+       "wf6_of_wfBK", "wf6_run")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -557,6 +565,12 @@ SWAP_PLANT = ("SwapRen.lean", [
     ("  if nw l = true then x.e.sel l else selNext P x.e l\n",
      "  selNext P x.e l\n"),
 ])
+#: the M_LEAN_K6_UNTAGGED plant (option 2, S1a): ft_k6 no longer reads the spare's tag -- the
+#: no-swap writeback may leave an untagged word behind the empty head. (file, [(text, replacement)])
+K6_PLANT = ("SwapRenK.lean", [
+    ("  !((X.x.e.actv l (!X.x.e.sel l) && !X.sedge l (!X.x.e.sel l)) ||\n",
+     "  !((X.x.e.actv l (!X.x.e.sel l) && false) ||\n"),
+])
 #: the M_LEAN_PREMISE_UNLISTED plant: (file, theorem, the signature text it extends, the binder)
 #: ⚠ planted in a theorem NOTHING calls: a planted premise in a theorem with a caller breaks the
 #: caller's build, so check 6 never runs (moved 11-22 from ready_pc1_plain_T, which ReadyBK now
@@ -575,6 +589,8 @@ SCRATCH_MUTANTS = {
                           "no-swap ignored), in a temp copy of the tree",
     "M_LEAN_EDGE_BUFFERED": "BufEng's buffered word never loads and the buffer never clears (the "
                             "edge word left in the buffer), in a temp copy of the tree",
+    "M_LEAN_K6_UNTAGGED": "EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the "
+                          "spare), in a temp copy of the tree",
 }
 
 
@@ -739,8 +755,8 @@ def _mutant_tree(kind):
         with open(jp, "w", encoding="utf-8") as fh:
             json.dump(k, fh, indent=2)
         return tmp, dst
-    if kind in ("edgebuf", "swap"):
-        f, reps = EDGEBUF_PLANT if kind == "edgebuf" else SWAP_PLANT
+    if kind in ("edgebuf", "swap", "k6"):
+        f, reps = {"edgebuf": EDGEBUF_PLANT, "swap": SWAP_PLANT, "k6": K6_PLANT}[kind]
         p = os.path.join(dst, "JLane", f)
         src = open(p, encoding="utf-8").read().replace("\r\n", "\n")
         for a, b in reps:
@@ -801,7 +817,7 @@ def main() -> int:
                  ", ".join(sorted(spec["contract"])), len(spec["shape"])))
     for p in probs:
         print("  ***", p)
-    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "replay"):
+    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "k6", "replay"):
         tmp, tree = _mutant_tree(kind)
         try:
             mp, _ = judge(tree, KEY + ((PLANT_THM,) if kind in ("sorry", "axiom") else ()))
@@ -817,10 +833,12 @@ def main() -> int:
                 "edgebuf": "lake build failed",
                 # sim_step's select no longer matches: the tree does not build
                 "swap": "lake build failed",
+                # Wf6's HeadFirst exception needs the tag ft_k6 reads: the tree does not build
+                "k6": "lake build failed",
                 # the replay executable no longer compiles; the library still builds
                 "replay": "lake build replay failed"}[kind]
         name = {"premise": "PREMISE_UNLISTED", "edgebuf": "EDGE_BUFFERED",
-                "swap": "SWAP_ALWAYS", "replay": "REPLAY"}.get(kind, kind.upper())
+                "swap": "SWAP_ALWAYS", "k6": "K6_UNTAGGED", "replay": "REPLAY"}.get(kind, kind.upper())
         hit = [p for p in mp if want in p]
         red = bool(hit)
         print("  must-fire M_LEAN_%-6s %s  %s" % (name, "RED (killed)" if red else "*** SURVIVED",
