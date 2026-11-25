@@ -127,6 +127,38 @@ def ft_premise_rows(graphs, I, k=None, lat=None):
     return rows
 
 
+#: must-fire switch (gate_lane_cert M_LC_FT_NEST_OFF): the nested-FT-ARM refusal off
+FT_NEST_MUT = False
+
+
+def ft_nested(g, I):
+    """[(outer, inner)]: an FT ARM at another FT ARM's PC+1 or PC+2 (lane_cert.ft_paths). Agent 1
+    11-24 (pe_engine.v f04d66b): such an inner FT ARM is not raised (cap_isarm, 3251: the lane's
+    FT ARM still owes words), yet ft_k6 (3263) applies to it -- its no-swap may leave an untagged
+    PC+1 in the spare behind the empty head (duplicated PC+1, SLOTORD) and an untagged PC+2 past
+    the K6 drop (FTTMO). pe_isa's arm_lane_problems does not refuse the placement."""
+    fts = LC.ft_paths(g, I)
+    return [(a, b) for a in sorted(fts) for b in (a + 1, a + 2) if b in fts]
+
+
+def ft_nest_reason(graphs, I):
+    """the certificate's refusal for the first nested FT ARM (None if none)"""
+    if FT_NEST_MUT:
+        return None
+    for l, gg in sorted(graphs.items()):
+        g = gg[0]
+        if not g:
+            continue
+        for a, b in ft_nested(g, I):
+            return ("lane %d FT ARM w%d at FT ARM w%d's PC+%d: a nested FT ARM -- the RTL does not "
+                    "raise it and mishandles its no-swap (agent 1 11-24: duplicated PC+1, SLOTORD; "
+                    "untagged PC+2 past the K6 drop, FTTMO); the spec engine's same-cycle premise "
+                    "siss holds only for a raised FT ARM (K6Wf.Ok6), so the image is refused until "
+                    "the nesting is refused at load or fixed (lane-cert check 27)"
+                    % (l, b, a, b - a))
+    return None
+
+
 def ft_premise_reason(rows, which):
     """the certificate's refusal for the first row failing `which` (None if none)"""
     if FT_PREM_MUT:
@@ -820,6 +852,11 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
     graphs = _graphs(img, lanes, premise_gaps, prem, I)
     # Wilson 11-24 (option 3 ENFORCED): an image that could reach the renaming's excluded cases
     # (a) hnpf / (b) hsrn is refused here -- static, before any certificate (ft_premise_rows)
+    # agent 1 / Wilson 11-24: a nested FT ARM (at another's PC+1 / PC+2) is refused -- the RTL
+    # mishandles it and the spec engine's siss premise does not cover it (check 27)
+    why = ft_nest_reason(graphs, I)
+    if why:
+        return {"B": None, "reason": why, "lanes": {}}
     st_rows = ft_premise_rows(graphs, I, k)
     for which in ("hnpf", "hsrn"):
         why = ft_premise_reason(st_rows, which)

@@ -185,6 +185,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_FT_HNPF      a planted FT ARM whose PC+2 is a BRANCH_BIT, refused citing hnpf
   M_LC_FT_HSRN      a planted FT ARM at offset 1, refused citing hsrn
   M_LC_FT_HSURV     a planted FT ARM with timeout 4 < FILL, refused citing hsurv
+  M_LC_FT_NESTED_PC1 / _PC2  a planted FT ARM at another FT ARM's PC+1 / PC+2, refused citing the
+                    nesting (check 27; agent 1 11-24: the RTL mishandles a nested FT ARM)
+  M_LC_FT_NEST_OFF  the nesting refusal off (branch_budget.FT_NEST_MUT): the planted images are not
+                    refused for it
   (each must-fire also needs the refusal: with branch_budget.FT_PREM_MUT the planted images
    are not refused for that reason -> red)
 Static, < 2 s. Usage: python model/gate_lane_cert.py [dir holding usbdev.py]
@@ -601,6 +605,62 @@ def _ft_prem_image(I, case):
     for j in range(1, I.N_LANES):
         headers.append(I.hdr(j + 1, j + 1, 0, 500, 0, 200, 240, lp))
     return I.join_image(headers, prog)
+
+
+def _ft_nest_image(I, gap):
+    """check 27's planted image: _ft_slot_image's lane 0 (lead 3, beyond the primed prefix) with a
+    second FT ARM at the first one's PC+`gap` (1 or 2)"""
+    T, d1 = TIMEOUT_E2E
+    l0 = I.ACT_BASE
+    prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(3)]
+    prog.append(I.act_arm(1, 0, T, ft=True))
+    if gap == 2:
+        prog.append(I.act(I.OP_REARM, 0, 1, d1))
+    prog += [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
+             I.act(I.OP_LEVEL, I.UO0, 1, d1), I.act(I.OP_LEVEL, I.UO0, 0, d1),
+             I.act(I.OP_REARM, 0, 1, d1)]
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers = [I.hdr(I.UO0, I.UO0, 1, d1, 0, *I.d_fields(d1), l0)]
+    for j in range(1, I.N_LANES):
+        headers.append(I.hdr(j + 1, j + 1, 0, 500, 0, 200, 240, lp))
+    return I.join_image(headers, prog)
+
+
+def check_ft_nested(BB, LC, I, mut=False):
+    """check 27 (agent 1 / Wilson 11-24): no certified image has an FT ARM at another FT ARM's
+    PC+1 or PC+2, and the planted nested images (PC+1, PC+2) are refused citing it.
+    -> (ok, message, {gap: (refused, reason)}). `mut`: branch_budget.FT_NEST_MUT."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    k = PC.load()
+    saved = (BB.SLOT, BB.FT_NEST_MUT)
+    nft, bad, planted = 0, [], {}
+    try:
+        BB.SLOT, BB.FT_NEST_MUT = None, mut
+        for name, img in GB.corpus():
+            lanes = sorted(I.lane_programs(img))
+            graphs = BB._graphs(img, lanes, {}, LC.premises(k), I)
+            for l in lanes:
+                g = graphs[l][0]
+                if not g:
+                    continue
+                nft += len(LC.ft_paths(g, I))
+                pairs = BB.ft_nested(g, I)
+                if pairs and BB.image_budget(img)["B"] is not None:
+                    bad.append("%s lane %d %s" % (name, l, pairs))
+        for gap in (1, 2):
+            r = BB.image_budget(_ft_nest_image(I, gap))
+            planted[gap] = (r["B"] is None and "a nested FT ARM" in (r["reason"] or ""),
+                            r["reason"])
+    finally:
+        BB.SLOT, BB.FT_NEST_MUT = saved
+    miss = [g for g, (ok, _r) in planted.items() if not ok]
+    if bad or miss:
+        return False, ("certified images with a nested FT ARM %s; planted nested images not "
+                       "refused for it: PC+%s" % (bad[:3], miss)), planted
+    return True, ("%d FT ARMs in the corpus, none nested in a certified image; the planted nested "
+                  "images (PC+1, PC+2) refused" % nft), planted
 
 
 def check_ft_premises(BB, LC, I, mut=False):
@@ -1699,6 +1759,16 @@ def main():
     _ok, _m, _t, plm = check_ft_premises(BB, LC, I, mut=True)
     kills.append(("M_LC_FT_PREM_OFF", any(not v[0] for v in plm.values()),
                   "the three refusals off: the planted images are not refused for their premise"))
+    # check 27: no nested FT ARM certified (agent 1 / Wilson 11-24)
+    ok27, msg27, pl27 = check_ft_nested(BB, LC, I)
+    print("  check 27 %s  %s" % ("GREEN" if ok27 else "RED  ", msg27))
+    for gap, (refused, why) in sorted(pl27.items()):
+        kills.append(("M_LC_FT_NESTED_PC%d" % gap, refused,
+                      "a planted FT ARM at another's PC+%d is refused citing the nesting: %s"
+                      % (gap, (why or "")[:70])))
+    _ok, _m, pln = check_ft_nested(BB, LC, I, mut=True)
+    kills.append(("M_LC_FT_NEST_OFF", any(not v[0] for v in pln.values()),
+                  "the nesting refusal off: the planted nested images are not refused for it"))
     # check 25: FT edge readiness only in the edge-first order (Wilson 11-24)
     ok25, msg25 = check_ft_edge_order(BB, LC, I)
     print("  check 25 %s  %s" % ("GREEN" if ok25 else "RED  ", msg25))
@@ -1826,7 +1896,8 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25 and ok26)
+             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25 and ok26
+             and ok27)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)
