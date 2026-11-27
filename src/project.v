@@ -153,7 +153,11 @@ module tt_um_protocol_emulator #(
     parameter integer EN_SLOTBUF = 1,
     parameter integer EN_SYMGEN  = 1,
     parameter integer EN_FLAGS   = 1,
-    parameter integer EN_DS      = 1
+    parameter integer EN_DS      = 1,
+    // EN_PIT (Wilson 11-27): the PIT's fallback rung. 0 = no PIT: a SNIFF image is refused at load (bad_magic,
+    // the same status bit as any refused image) and the PIT's store writes are tied off, so synthesis removes
+    // it. Default 1 = the design as committed. USING 0 IS NATHAN'S CALL ONLY (the PIT is a flagship feature).
+    parameter integer EN_PIT     = 1
 ) (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -446,7 +450,7 @@ module tt_um_protocol_emulator #(
       if (ptr == {{(AW-1){1'b0}}, 1'b1}) pit_bud <= uio_q1;
     end
   end
-  wire sniff = sniff_hi & sniff_lo;
+  wire sniff = sniff_hi & sniff_lo & (EN_PIT != 0);   // EN_PIT = 0: a SNIFF image is not a magic -> bad_magic
 `ifdef M_NO_MAGIC
   wire bad_magic = 1'b0;
 `else
@@ -560,6 +564,8 @@ module tt_um_protocol_emulator #(
   // ⭐ v2 PIT: SNIFF mode's capture is the store's third write source (the
   // engine never writes it; the loader writes only in load mode)
   wire           pit_run = run & store_full & sniff;
+  // EN_PIT = 0: the PIT's two store writers tied off (with sniff held 0 its read select folds too) -> no PIT output is read
+  wire           pit_we_e, s0_we_e;
   wire           pit_we;
   wire [AW-1:0]  pit_waddr;
   wire [7:0]     pit_wdata;
@@ -591,6 +597,8 @@ module tt_um_protocol_emulator #(
       .ck_arm(ck_arm), .ck_i2c(ck_i2c), .ck_c(ck_c), .ck_d(ck_d), .ck_f(ck_f), .ck_act(ck_act),
       .ck_edge(ck_edge), .ck_done(ck_done), .ck_wp(ck_wp), .ck_nmsg(ck_nmsg));
   wire _unused_s0 = &{1'b0, s0_done};
+  assign pit_we_e = pit_we & (EN_PIT != 0);
+  assign s0_we_e  = s0_we  & (EN_PIT != 0);
   // bundle 5: the USB response buffer's store side, declared ahead of the
   // store (the buffer block below the TX queue drives them)
   reg  [4:0]    ub_wp;
@@ -607,9 +615,9 @@ module tt_um_protocol_emulator #(
   reg  [7:0]    tx_asm;                         // the half-assembled byte
   pe_store #(.AW(AW), .MEM_TYPE(MEM_TYPE), .WIDE_B(ACT_BYTES_T)) u_store (
       .clk(clk), .rst_n(rst_n_s),
-      .we((pm_we & {ACT_BYTES_T{wr_rise}}) | {ACT_BYTES_T{pit_we | s0_we}}),
-      .waddr(pit_we ? pit_waddr : s0_we ? s0_waddr : ptr),
-      .wdata(pit_we ? pit_wdata : s0_we ? s0_wdata : uio_q1),
+      .we((pm_we & {ACT_BYTES_T{wr_rise}}) | {ACT_BYTES_T{pit_we_e | s0_we_e}}),
+      .waddr(pit_we_e ? pit_waddr : s0_we_e ? s0_waddr : ptr),
+      .wdata(pit_we_e ? pit_wdata : s0_we_e ? s0_wdata : uio_q1),
       // the SNIFF-only select sits on the ENGINE side of pm_rd's mux: pm_rd's
       // own level is unchanged (sniff is a static mode bit)
       .re(pm_rd ? rb_re : (sniff ? s0_re : e_re)),
