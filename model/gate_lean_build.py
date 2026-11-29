@@ -379,7 +379,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "trajY_runBT6", "k6_stretch_lift",
        # K6Rdy.lean (S4c item 1): the six slot readiness rules on K6's armed run
        "k6_lift", "ready_pc1_plain_K6", "ready_pc2_plain_K6", "ready_pc2_arm_K6",
-       "ready_pc1_spare_K6", "ready_pc2_plain_spare_K6", "ready_pc2_arm_spare_K6")
+       "ready_pc1_spare_K6", "ready_pc2_plain_spare_K6", "ready_pc2_arm_spare_K6",
+       # K6Edge.lean (S4c item 2): ft_edge on K6's placement -- a held word keeps its slot and
+       # index while armed, the edge rebases ts, the edge word heads y at f + 1, released
+       "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
