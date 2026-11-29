@@ -358,7 +358,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # for other lanes, other lanes' branch 1), the rank on K6's step, the empty head
        # persisting, the wait bound 22 + charges on the armed run
        "chargeB_split", "phi_step6", "fill6_noHit", "empty_step6", "bounded_dec",
-       "port_waitT6", "pc1_wait_boundT6", "pc1_capturedT6")
+       "port_waitT6", "pc1_wait_boundT6", "pc1_capturedT6",
+       # K6Ready.lean (option 2, S3b): the capture is PC+1 into the head (an in-flight edge-word or
+       # killed fetch spent first), held while armed, the valid head after the timeout's keep
+       "good_hit6", "buf_load6", "head_keep6", "buf_bad6", "clean_step6", "edge_survives6",
+       "hasEdge_of_head6", "armNCA_step6", "armNCA_run6", "bounded_least", "chargeSumT6_add",
+       "pc1_headT6", "pc1_readyT6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
