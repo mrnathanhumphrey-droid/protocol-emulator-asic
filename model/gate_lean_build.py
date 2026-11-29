@@ -386,6 +386,15 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "k6_stretch_liftW", "k6StretchW_of", "k6_liftW", "ready_pc1_plain_K6W",
        "ready_pc2_plain_K6W", "ready_pc2_arm_K6W", "ready_pc1_spare_K6W",
        "ready_pc2_plain_spare_K6W", "ready_pc2_arm_spare_K6W",
+       # K6QInv.lean (S6 L1/L2 step 2, 11-29): QuietW's run-invariant fields -- sedge only on a
+       # valid slot, bh from ns, ns for an unarmed lane, the kill's provenance (kc)
+       "sedge_actv_step6", "bh_of_nef", "nef_of_unarmed", "sedge_actvT6", "pkill_srcT6",
+       "sedge_actv_run6", "kill_prov6", "kc_stretch6",
+       # K6Tag.lean (step 3): cap / iss from the tag's provenance (TagProv, the converse of
+       # edge_tag, a premise until ruled) and K6StretchW assembled from the run
+       "portNextB_req_from", "issue_slot", "issW_of_head", "flight_stepT6", "pkill_prevT6",
+       "issue_stepT6", "head_flightT6", "cap_backT6", "wait_backT6", "req_backT6", "capW_run",
+       "k6StretchW_run",
        # K6Edge.lean (S4c item 2): ft_edge on K6's placement -- a held word keeps its slot and
        # index while armed, the edge rebases ts, the edge word heads y at f + 1, released
        "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6",
