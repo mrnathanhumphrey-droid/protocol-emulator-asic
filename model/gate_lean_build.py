@@ -380,6 +380,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6Rdy.lean (S4c item 1): the six slot readiness rules on K6's armed run
        "k6_lift", "ready_pc1_plain_K6", "ready_pc2_plain_K6", "ready_pc2_arm_K6",
        "ready_pc1_spare_K6", "ready_pc2_plain_spare_K6", "ready_pc2_arm_spare_K6",
+       # K6TrajW.lean (S6 L1/L2 step 1, 11-29): the stretch's conditions weakened (QuietW: no
+       # ld; a tagged capture / issue of y off its head), the lift and the readiness rules on it
+       "tc_y_false", "rule1_quiet_yW", "agree_stepBT6W", "quietW_of_quietY", "trajY_runBT6W",
+       "k6_stretch_liftW", "k6StretchW_of", "k6_liftW", "ready_pc1_plain_K6W",
+       "ready_pc2_plain_K6W", "ready_pc2_arm_K6W", "ready_pc1_spare_K6W",
+       "ready_pc2_plain_spare_K6W", "ready_pc2_arm_spare_K6W",
        # K6Edge.lean (S4c item 2): ft_edge on K6's placement -- a held word keeps its slot and
        # index while armed, the edge rebases ts, the edge word heads y at f + 1, released
        "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6",
