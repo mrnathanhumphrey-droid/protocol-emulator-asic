@@ -376,7 +376,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6Traj.lean (S4b): K6's armed run as lane y's trajectory -- one cycle agrees with stepB
        # for a quiet y, WfY from Wf6 outside y's no-swap window, the stretch and the lift
        "agree_base", "rule1_quiet_y", "loadToR_eq", "agree_stepBT6", "wfY_of_wf6",
-       "trajY_runBT6", "k6_stretch_lift")
+       "trajY_runBT6", "k6_stretch_lift",
+       # K6Rdy.lean (S4c item 1): the six slot readiness rules on K6's armed run
+       "k6_lift", "ready_pc1_plain_K6", "ready_pc2_plain_K6", "ready_pc2_arm_K6",
+       "ready_pc1_spare_K6", "ready_pc2_plain_spare_K6", "ready_pc2_arm_spare_K6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
