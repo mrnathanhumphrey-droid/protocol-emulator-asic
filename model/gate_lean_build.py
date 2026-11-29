@@ -372,7 +372,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # well-formedness (WfY: disp / fe / fnb global, HeadFirst and buffer-behind-head of y) and
        # the port as y reads it (PortY: the latched slot only when the port serves y)
        "fill_emptyY", "cap_load_exclY", "slot_balanceY", "buf_balanceY", "held_stepY",
-       "head_of_heldY", "want_stepY", "held_le_oneY", "agree_prr", "phi_portY")
+       "head_of_heldY", "want_stepY", "held_le_oneY", "agree_prr", "phi_portY",
+       # K6Traj.lean (S4b): K6's armed run as lane y's trajectory -- one cycle agrees with stepB
+       # for a quiet y, WfY from Wf6 outside y's no-swap window, the stretch and the lift
+       "agree_base", "rule1_quiet_y", "loadToR_eq", "agree_stepBT6", "wfY_of_wf6",
+       "trajY_runBT6", "k6_stretch_lift")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
