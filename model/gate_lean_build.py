@@ -415,7 +415,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # most nD z per W-window by the pick-anchored span hspanD (hGD: K y + K z <= GD z + 1);
        # writebacks and picks in one strong induction (closeA_joint)
        "ite_pickO_le", "cntA_pickO_le", "pickZ_ends", "runA_ts_armed", "decOther_spanA",
-       "pick_boundA", "pickZ_spaceA", "disarmA", "closeA_joint", "wb_closeA_D")
+       "pick_boundA", "pickZ_spaceA", "disarmA", "closeA_joint", "wb_closeA_D",
+       # K6Pc2.lean (S4c item 3, piece 1e): PC+2's head after an edge flush on K6 -- released at
+       # f + 1, valid within 23 + B of it (S3b's pc1_headT6 from the empty head; unarmed until
+       # then, runA_unarmed_after_hit), under ft_flush_late's 25 + B
+       "runA_unarmed_after_hit", "pc2_edge_headT6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
