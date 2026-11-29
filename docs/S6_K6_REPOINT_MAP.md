@@ -46,6 +46,7 @@ to state the same thing; **none** = no K6 counterpart yet (owed before the step 
 | contracts hedge-timing / ScanOk (K10, K9) | check | `Ok6` premises of `K6Arm.invA_run` |
 | spare-capture readiness (`ready_*_spare_T`) | K6 | `K6Rdy.ready_pc1_spare_K6`, `ready_pc2_plain_spare_K6`, `ready_pc2_arm_spare_K6` |
 | `ready_ft_edge_T` | K6 | `K6Edge.ready_ft_edge_K6` |
+| `ft_timeout`, the FT ARM at lane offset 0 (`OrderT.ready_ft_timeout_T` / `ft_timeout_captured_T`, on `runBK`) | K6 | `K6Ready.pc1_heldT6` (added 11-29, 4fb4f27): the writeback swapped, PC+1 already the head, held while armed, the head after the timeout's keep (`hkeep`, contract `k6_timeout_keep`) |
 | span_min ⇒ hspan, the release chain (`rel_chainBA_ge`, `rel_chainBK_ge`) | K6 | `K6Close.rel_chainA_ge`; `hspan` / `hspanD` stay the certificate's premises |
 | hRdy (`ready_*_BK`) | K6 | `K6Rdy.ready_pc1_plain_K6`, `ready_pc2_plain_K6`, `ready_pc2_arm_K6` |
 | hZS (`start_rel_runBK`, `hZS0_runBK`, `hHS0_runBK`) | none | — |
@@ -72,9 +73,26 @@ These premises are `SwapRen.sim_step` P2 / P3 and `simK_step` / `simT_step`'s `h
 `branch_budget` enforces them as option 3: the `ft_premise_rows` refusals. K6's run has no
 renaming, so on K6 these premises don't arise.
 
-**Retiring them lifts option 3's refusals, which can change certification verdicts.** Before
-that: run a read-only probe of the 89-image corpus with the option-3 rows switched off, image by
-image. The result goes to Wilson before anything is deleted or regenerated.
+**Retiring them lifts option 3's refusals, which can change certification verdicts.** The
+read-only probe (11-29) ran the 89-image corpus with the option-3 rows on and off
+(`branch_budget.FT_PREM_MUT`), image by image:
+
+- **Corpus:** 3 images have an FT ARM (ft_race, offset 0; usbdev_dev / usbdev_fpga, offset 101;
+  all with no port wait). 0 are refused by a renaming premise, 0 verdicts flip, 0 figures move.
+- **Check 26's planted images:** hnpf, hsrn and hsurv are each refused for their own premise with
+  option 3 on. With it off, each certifies at B 4 (lane 0 R 14, max_late 29; lanes 1-4 R 18).
+  Check 27's nested-FT-ARM images stay refused both ways (an RTL defect, not the renaming).
+
+**Each refused shape on K6** (the certificate's rule per word, then the K6 theorem behind it):
+
+| premise | shape it refuses | PC+1 | PC+2 | on K6 |
+|---|---|---|---|---|
+| hnpf | PC+2 a no-prefetch (branch) word | `ft_timeout_rr`: `pc1_capturedT6` / `pc1_headT6` / `pc1_readyT6`, no npf premise (`wantFetch` checks npf only on a valid head, so the refill on the empty head ignores the held edge word's flag: 2b, in the step) | `ft_edge`: `K6Edge.ready_ft_edge_K6`, no npf premise | covered once S6 re-cites `ft_edge` from `ready_ft_edge_head` (through the renaming, carries hnpf) to `ready_ft_edge_K6` |
+| hsrn | offset 1; or offset >= 2 with a port wait | offset 1: `ft_timeout_rr`; no swap -> `pc1_readyT6`, swap -> `pc1_heldT6`. Port wait: the edge request after the writeback leaves `ftk6` true, no swap, head empty -> `pc1_readyT6` | offset 1 `ft_edge_startup`, port wait: out of `ft_edge` (margin 0 < wait); both on the 25 + B floor, `K6Pc2.pc2_edge_headT6` (23 + B, no held-edge-word premise) | covered |
+| hsurv | T < FILL + 2 * wait + L: PC+1 in flight at the timeout | K6's step lets it land (`survK`); `K6Ord.surv_of_ord` derives `Ok6.surv`, no premise. Past offset 0: `pc1_readyT6`'s room puts PC+1 in the head before the deadline, or it is dropped from ready and charged (`xr`, `K6Tmo.wb_bound_tmoA`). Offset 0 with a port wait, T in [FILL + wait + L, FILL + 2 * wait + L): `ft_timeout`, on K6 `pc1_heldT6` | unchanged | covered; the offset-0 band is not reached by any corpus image (no port wait) |
+
+The probe and the per-shape read are the S6 input for Wilson. Nothing is deleted or regenerated
+before the ruling.
 
 ## Owed before S6 can repoint every step
 
