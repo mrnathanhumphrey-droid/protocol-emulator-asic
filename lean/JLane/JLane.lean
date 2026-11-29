@@ -97,6 +97,8 @@ import JLane.ReadyBK
 import JLane.RestartZS
 import JLane.EdgeBuf
 import JLane.SecondB
+import JLane.RtlStep
+import JLane.RtlStepK
 import JLane.SwapRen
 import JLane.SwapRenK
 import JLane.ArmRel
@@ -110,6 +112,7 @@ import JLane.FtDrop
 import JLane.ArmA
 import JLane.ArmL2
 import JLane.K6Spec
+import JLane.K6Quiet
 import JLane.K6Wf
 import JLane.K6Ord
 import JLane.K6Arm

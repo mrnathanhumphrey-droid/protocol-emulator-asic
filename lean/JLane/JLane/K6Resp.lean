@@ -1,5 +1,4 @@
 import JLane.K6Ready
-import JLane.ArmW
 /-!
 # Option 2, S3 anchor -- the response bound on K6's armed run (Wilson 11-29, ruling 1)
 

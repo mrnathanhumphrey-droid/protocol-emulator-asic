@@ -43,36 +43,6 @@ namespace JLane
 def EngBK.headHolds (X : EngBK) (y : Lane) (E : Nat) : Bool :=
   X.x.e.actv y (X.x.e.sel y) && decide (X.x.sq y (X.x.e.sel y) = E)
 
-/-- An armed lane is not in its own dispatch (`ArmInvB`'s first half, on `EngBA`). -/
-def ArmNCA (A : EngBA) : Prop :=
-  ∀ l, A.armed l = true → ¬(A.X.x.e.st ≠ .idle ∧ A.X.x.e.cur = l)
-
-theorem armNCA_of_unarmed (A : EngBA) (h : ∀ l, A.armed l = false) : ArmNCA A := by
-  intro l ha
-  rw [h l] at ha
-  cases ha
-
-/-- The dispatch after the cycle never names an armed lane not in its own dispatch now. -/
-theorem disp_ne_armed (win : Engine → Option Lane) (armed : Lane → Bool) (e : Engine) (l : Lane)
-    (ha : armed l = true) (hnc : ¬(e.st ≠ .idle ∧ e.cur = l))
-    (hne : (dispNext (winA win armed) e).st ≠ .idle) :
-    (dispNext (winA win armed) e).cur ≠ l := by
-  revert hne
-  unfold dispNext
-  cases hs : e.st with
-  | wb => intro h; exact absurd rfl h
-  | drive => intro _ hc; exact hnc ⟨by rw [hs]; decide, hc⟩
-  | idle =>
-    have hw := winA_not_armed win armed e l ha
-    cases hv : winA win armed e with
-    | none => intro h; exact absurd rfl h
-    | some w =>
-      have hwl : w ≠ l := fun h => hw (by rw [hv, h])
-      dsimp only
-      split
-      · intro _ hc; exact hwl hc
-      · intro h; exact absurd rfl h
-
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
@@ -89,10 +59,6 @@ theorem stepBTR_disp (nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : E
       = (dispNext (winA win A.armed) A.X.base.e).cur := rfl
   rw [h1, h2, base_e]
   exact ⟨rfl, rfl⟩
-
-/-- Arming happens only at a writeback. -/
-theorem arms_wb (A : EngBA) (l : Lane) (h : A.X.x.e.st ≠ .wb) : A.arms P isArm l = false := by
-  unfold EngBA.arms; simp [h]
 
 /-- **`ArmNCA` is kept by the step.** -/
 theorem armNCA_step (nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : EngBA) (hA : ArmNCA A) :
@@ -206,12 +172,6 @@ theorem not_self (b : Bool) : (!b) ≠ b := by cases b <;> decide
 def TagInv (y : Lane) (E : Nat) (X : EngBK) : Prop :=
   (X.x.e.pst ≠ .scan → X.x.e.pl = y → X.x.psq = E → X.pedge = true) ∧
     (X.x.buf y = true → X.x.bsq y = E → X.bedge y = true)
-
-theorem baseA_psq (X : EngBK) : X.base.psq = X.x.psq := by unfold EngBK.base; split <;> rfl
-theorem baseA_bsq (X : EngBK) : X.base.bsq = X.x.bsq := by unfold EngBK.base; split <;> rfl
-theorem baseA_sq (X : EngBK) : X.base.sq = X.x.sq := by unfold EngBK.base; split <;> rfl
-theorem baseA_nokill (X : EngBK) (h : X.pkill = false) : X.base = X.x := by
-  unfold EngBK.base; rw [if_neg (by rw [h]; decide)]
 
 /-- From P_CAP the port returns to the scan. -/
 theorem port_cap (X : EngBK) (h : X.x.e.pst = .cap) : (portNextB P usb sreq X.base).pst = .scan := by

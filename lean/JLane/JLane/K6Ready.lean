@@ -1,5 +1,4 @@
 import JLane.K6Wait
-import JLane.ArmA
 /-!
 # Option 2, stage S3b -- PC+1 ready by the deadline on K6's run (Wilson 11-25)
 

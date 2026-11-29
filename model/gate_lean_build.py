@@ -691,13 +691,13 @@ EDGEBUF_PLANT = ("BufEng.lean", [
 ])
 #: the M_LEAN_SWAP_ALWAYS plant (K12 Part A): the RTL step flips the select at every retiring
 #: writeback, the no-swap ignored. (file, [(text, replacement)])
-SWAP_PLANT = ("SwapRen.lean", [
+SWAP_PLANT = ("RtlStep.lean", [
     ("  if nw l = true then x.e.sel l else selNext P x.e l\n",
      "  selNext P x.e l\n"),
 ])
 #: the M_LEAN_K6_UNTAGGED plant (option 2, S1a): ft_k6 no longer reads the spare's tag -- the
 #: no-swap writeback may leave an untagged word behind the empty head. (file, [(text, replacement)])
-K6_PLANT = ("SwapRenK.lean", [
+K6_PLANT = ("RtlStepK.lean", [
     ("  !((X.x.e.actv l (!X.x.e.sel l) && !X.sedge l (!X.x.e.sel l)) ||\n",
      "  !((X.x.e.actv l (!X.x.e.sel l) && false) ||\n"),
 ])

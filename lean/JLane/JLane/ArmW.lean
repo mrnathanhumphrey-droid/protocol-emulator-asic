@@ -842,9 +842,6 @@ theorem stepBPR_reb (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B :
           0 < (P.haltP B.halt).dly l + (P.haltP B.halt).ext B.A.X.x.e.now l then false
       else B.A.X.reb l := rfl
 
-theorem rel_eq (X : EngBK) (l : Lane) : X.rel l = X.x.e.ts l + (if X.reb l = true then 1 else 0) :=
-  rfl
-
 section run2
 variable (R : Nat → EngBP) (hR : IsRunBPR P win usb sreq isArm edge isFT offW ntW isPark hdW R)
 include hR
