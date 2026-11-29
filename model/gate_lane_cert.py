@@ -83,6 +83,9 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_REG_PREMISE_DROP  a premise class dropped from a rule's conditions (check 13 red)
   M_LC_SPARE_READY    hempty untested: a spare-possible ARM's words under the hempty rules
                       (check 13 red)
+  M_LC_FT_TMO_NSWAP   the S3 narrowing off (branch_budget.FT_TMO_NSWAP_MUT, Wilson 11-25): a
+                      planted FT ARM past the primed prefix, timeout room ample, writeback
+                      allowed at capture + 3 -- its PC+1 counted ready on the timeout (check 13 red)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1212,6 +1215,20 @@ def _cond_case(BB, I, k, rule, cond):
     return g, gaps, contend, w
 
 
+def _ft_late_case(I, k):
+    """(g, PC+1): an FT ARM (T 40) at lane offset slot_depth, past the primed prefix: plain 0 ->
+    1 -> ARM 2 -> PC+1 3 (timeout) / PC+2 4 (edge) -> 5 -> 0 (S3, Wilson 11-25)"""
+    d = k["slot_depth"]
+    ft = {"op": I.OP_ARM, "mod": I.ARM_MOD_FT, "delay": 40}
+    plain = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+    g = {j: (plain, [j + 1]) for j in range(d)}
+    g[d] = (ft, [d + 1, d + 2])
+    g[d + 1] = (plain, [d + 3])
+    g[d + 2] = (plain, [d + 3])
+    g[d + 3] = (plain, [0])
+    return g, d + 1
+
+
 def _run_thm_problems(BB, PC, I, rules, run):
     """check 13 (step 3, Wilson 11-19): each proved rule names its run-level theorem; the run
     theorem is at the Lean gate and its PREMISES applies-classes equal the rule's conditions,
@@ -1258,6 +1275,22 @@ def _run_thm_problems(BB, PC, I, rules, run):
                     broken = wT not in BB.slot_timeout_drop(gT, I, {wT}, {0: 0}, k)
                     BB.COND_OFF = saved | {c}
                     off = wT not in BB.slot_timeout_drop(gT, I, {wT}, {0: 0}, k)
+                    BB.COND_OFF = set(saved)
+                    if broken or not off:
+                        probs.append("%s: condition %s not enforced (broken %s, switch off %s)"
+                                     % (rid, c, "KEPT" if broken else "dropped",
+                                        "kept" if off else "DROPPED"))
+                    continue
+                if c == "req_before_wb":
+                    # S3 (Wilson 11-25): the FT ARM past the primed prefix (offset 2 =
+                    # slot_depth), T 40 (room ample), free port: the no-swap writeback may land
+                    # at capture + DISPATCH_CYCLES, before PC+1's request -- PC+1 is dropped;
+                    # with the condition's switch set it is kept. The all-met case above (ARM
+                    # at offset 0) keeps it
+                    gR, wR = _ft_late_case(I, k)
+                    broken = wR not in BB.slot_timeout_drop(gR, I, {wR}, {}, k)
+                    BB.COND_OFF = saved | {c}
+                    off = wR not in BB.slot_timeout_drop(gR, I, {wR}, {}, k)
                     BB.COND_OFF = set(saved)
                     if broken or not off:
                         probs.append("%s: condition %s not enforced (broken %s, switch off %s)"
@@ -1649,6 +1682,15 @@ def main():
     kills.append(("M_LC_SPARE_READY", not kr,
                   "hempty not tested: a spare-possible ARM's words under the hempty rules: "
                   "check 13 red"))
+    # S3 (Wilson 11-25, option 1): the narrowing off -> the planted late FT ARM's PC+1 counted
+    BB.FT_TMO_NSWAP_MUT = True
+    try:
+        kr, _m = check_registry(BB, PC, I)
+    finally:
+        BB.FT_TMO_NSWAP_MUT = False
+    kills.append(("M_LC_FT_TMO_NSWAP", not kr,
+                  "S3 narrowing off: PC+1 of an FT ARM past the primed prefix (writeback at "
+                  "capture + 3 allowed) counted ready on its timeout: check 13 red"))
     # check 14: the slot under contention (ContendB, Wilson 11-17)
     ok14, msg14 = check_slot_contend(BB, PC, I)
     print("  check 14 %s  %s" % ("GREEN" if ok14 else "RED  ", msg14))

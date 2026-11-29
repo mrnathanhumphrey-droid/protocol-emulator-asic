@@ -496,7 +496,11 @@ PREMISES = {
     # OrderT (Wilson 11-20, K6 rulings 1a / 1b): the timeout word on the timeout path. Its one
     # per-image condition is the timeout's room (the waits and the fill under T)
     "ready_ft_timeout_T": {
-        "applies": {"timeout_room": ("hn", "hC1", "hW1", "hC2", "hW2")},
+        "applies": {"timeout_room": ("hn", "hC1", "hW1", "hC2", "hW2"),
+                    # S3 (Wilson 11-25): hq2 / hold2 also a condition -- the requester stops
+                    # behind the empty head after the no-swap writeback (sq_ok), so they hold
+                    # only where both requests precede it (lane offset 0)
+                    "req_before_wb": ("hq2", "hold2")},
         "contract": {"engine_wf": ("hI",), "engine_model": ("hT",),
                      "slot_requester": ("hok", "hq1", "hold1", "hq2", "hold2"),
                      "scan_ok": ("hF",), "timeout_order": ("hidx2", "hord")},

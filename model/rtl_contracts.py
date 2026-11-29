@@ -236,7 +236,11 @@ CONTRACT_PREMISES = {
                 "no_fetch_past_branch"),
         "why": "hq / hold (and hq1 / hold1 / hq2 / hold2): the requester asks for y on every "
                "cycle of the wait, with only y or older lanes ahead; for the second fetch only "
-               "behind a non-npf PC+1 (SReqB)"},
+               "behind a non-npf PC+1 (SReqB). S3 (Wilson 11-25): the RTL requester issues "
+               "only behind a valid head (sq_ok), so after an FT ARM's no-swap writeback "
+               "(from capture + 3) PC+1's hq2 / hold2 can fail -- ft_timeout counts PC+1 only "
+               "for an FT ARM at lane offset 0 (branch_budget.ft_tmo_nswap) until the S3 "
+               "round-robin bound lands"},
     "disp_released_only": {
         "rtl": ("disp_released_only",),
         "why": "hwin: win picks only live, released lanes (pc2_arm's PC+1 ARM picked at release)"},
