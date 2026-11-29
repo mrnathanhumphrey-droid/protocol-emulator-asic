@@ -392,7 +392,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # keeps the release and is one undecided cycle; PC+1 within K + 2 (the certificate's
        # xr = 1) under the same K-window budget, the pick left out of S
        "cntA_or_le", "stepBT6_ts_reb_q", "stepBT6_rel_tmo", "runA_rel_step_q", "runA_rel_tmo",
-       "wb_bound_tmoA")
+       "wb_bound_tmoA",
+       # K6Free.lean (S4c item 3, piece 1c): hnf / hfree with two kinds of flush -- the edge
+       # releases at now + 1, the timeout keeps the release; HrelA per writeback by its gap or
+       # vacuously for an ARM not timed out before its edge
+       "tmo_of_wb", "armed_stepBT6", "stepBT6_rel_hit", "stepBT6_rel_wb", "runA_rel_hit",
+       "runA_rel_nohit", "runA_rel_mono_nohit", "rel_after_hitA", "hnf_runA", "hit_or_clearA",
+       "hfree_runA", "hrelA_of_gap")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
