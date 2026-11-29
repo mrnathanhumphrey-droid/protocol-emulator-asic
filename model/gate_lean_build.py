@@ -387,7 +387,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
        "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",
        "cntA_le_of", "cntA_le_one_sep", "cntA_sparse_g", "ite_decA", "cntA_decOther_split",
-       "cntA_decAny_split")
+       "cntA_decAny_split",
+       # K6Tmo.lean (S4c item 3, piece 1b): the response bound across an FT timeout -- the pick
+       # keeps the release and is one undecided cycle; PC+1 within K + 2 (the certificate's
+       # xr = 1) under the same K-window budget, the pick left out of S
+       "cntA_or_le", "stepBT6_ts_reb_q", "stepBT6_rel_tmo", "runA_rel_step_q", "runA_rel_tmo",
+       "wb_bound_tmoA")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
