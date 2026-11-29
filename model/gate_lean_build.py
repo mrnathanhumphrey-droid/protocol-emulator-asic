@@ -408,7 +408,14 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "isRunA_shift", "last_armedA", "last_unarmedA", "runA_armed_succ", "runA_armE_succ",
        "runA_armed_succ_false", "runA_ends_false", "runA_reb_lt", "runA_rel_le_dec",
        "runA_dec_sep", "cntA_wb_shiftA", "runA_armed_wb", "runA_notmid", "armed_originA",
-       "dec_spanA", "wb_closeA", "gsumA_skip", "runA_rel_wb2", "rel_chainA_ge")
+       "dec_spanA", "wb_stepA", "wb_closeA", "gsumA_skip", "runA_rel_wb2", "rel_chainA_ge",
+       # K6Disarm.lean (S4c item 3, piece 1d'): hD discharged -- each armed-stretch pick is one
+       # other lane's (cntA_pickO_le), a pick ends the arming (pickZ_ends); a timeout pick within
+       # K z - 1 of its deadline (pick_boundA, Lemma A on the armed stretch); one lane's picks at
+       # most nD z per W-window by the pick-anchored span hspanD (hGD: K y + K z <= GD z + 1);
+       # writebacks and picks in one strong induction (closeA_joint)
+       "ite_pickO_le", "cntA_pickO_le", "pickZ_ends", "runA_ts_armed", "decOther_spanA",
+       "pick_boundA", "pickZ_spaceA", "disarmA", "closeA_joint", "wb_closeA_D")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

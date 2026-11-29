@@ -123,3 +123,4 @@ import JLane.K6Count
 import JLane.K6Tmo
 import JLane.K6Free
 import JLane.K6Close
+import JLane.K6Disarm

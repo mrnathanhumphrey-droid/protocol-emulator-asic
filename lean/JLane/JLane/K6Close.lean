@@ -392,7 +392,7 @@ theorem dec_spanA (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w
       (∀ x, x1 ≤ x → x < x1 + n → IsWB z (R x).X.x.e →
         (R x).X.x.e.now ≤ (R x).X.rel z + K z + 2) →
       (R x1).X.rel z + G z ≤ (R (x1 + n)).X.rel z)
-    (y z : Lane) (hG : K y + K z ≤ G z) (c t : Nat) (hct : c + K y + 2 ≤ t)
+    (y z : Lane) (hG : K y + K z ≤ G z) (c t : Nat) (hct : c + K y ≤ t)
     (IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
       (R t').X.x.e.now ≤ (R t').X.rel z + K z + 2) :
     cntA (fun A => decide (DecA win z A)) R c (K y) ≤ m z := by
@@ -436,6 +436,208 @@ theorem dec_spanA (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w
     have hnj := runA_now P win usb sreq isArm edge R hR (c + j)
     omega
 
+/-- **The closure's induction step** (piece 1d, split out for 1d′): the bound at writeback `t`
+from the bounds on every earlier writeback (`IH`) and the disarm count in every `K y`-window
+ending two cycles before `t` (`hDt`). -/
+theorem wb_stepA (h0 : (R 0).X.x.e.st = .idle)
+    (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
+    (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
+    (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
+    (hb : BPrimeWin win) (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
+    (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
+    (hgap : ∀ y x, IsWB y (R x).X.x.e →
+      K y + 2 + 1 + (if (R x).X.reb y = true then 1 else 0) ≤ P.dly y + P.ext (R x).X.x.e.now y ∨
+      ((R x).arms P isArm y = true ∧
+        ∀ j, x < j → (∀ i, x ≤ i → i ≤ j → (R i).hit y = false) → (R j).tmo win y = false))
+    (hspan : ∀ z x1 n, IsWB z (R x1).X.x.e →
+      cntA (fun A => decide (IsWB z A.X.x.e)) R x1 n = m z →
+      (∀ x, x1 ≤ x → x < x1 + n → IsWB z (R x).X.x.e →
+        (R x).X.x.e.now ≤ (R x).X.rel z + K z + 2) →
+      (R x1).X.rel z + G z ≤ (R (x1 + n)).X.rel z)
+    (hG : ∀ y z, z ≠ y → K y + K z ≤ G z)
+    (hK : ∀ y, 3 * (m L0 + m L1 + m L2 + m L3 + m L4 - m y) + S y + 3 ≤ K y)
+    (t : Nat) (IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
+      (R t').X.x.e.now ≤ (R t').X.rel z + K z + 2)
+    (y : Lane) (hy : P.live y = true) (hwb : IsWB y (R t).X.x.e)
+    (hDt : ∀ c, c + K y + 2 ≤ t → cntA (pickO win y) R c (K y) ≤ S y) :
+    (R t).X.x.e.now ≤ (R t).X.rel y + K y + 2 := by
+  have h0m : ∀ y, ¬((R 0).X.x.e.st ≠ .idle ∧ (R 0).X.x.e.cur = y) := fun _ h => h.1 h0
+  -- hfree (1c)
+  have hfreeG := hfree_runA P win usb sreq isArm edge R hR y (K y + 2) t hwb
+    (hrelA_of_gap P win usb sreq isArm edge R hR y (K y + 2) (hgap y))
+    (fun w hw hwbw => IH w hw y hy hwbw)
+  -- hM by the span rule
+  have hMG : ∀ c, c + K y + 2 ≤ t →
+      cntA (fun A => decOther (winA win A.armed) y A.X.x.e) R c (K y)
+        ≤ m L0 + m L1 + m L2 + m L3 + m L4 - m y := by
+    intro c hc
+    have hz : ∀ z, z ≠ y → cntA (fun A => decide (DecA win z A)) R c (K y) ≤ m z :=
+      fun z hzy => dec_spanA P win usb sreq isArm edge R hR hwin h0reb K m G hm1 hspan y z
+        (hG y z hzy) c t (by omega) IH
+    have hs := cntA_decOther_split win R y c (K y)
+    have ha := cntA_decAny_split win R c (K y)
+    rcases lane_cases y with rfl | rfl | rfl | rfl | rfl
+    · have a := hz L1 (by decide); have b := hz L2 (by decide)
+      have c' := hz L3 (by decide); have d := hz L4 (by decide); omega
+    · have a := hz L0 (by decide); have b := hz L2 (by decide)
+      have c' := hz L3 (by decide); have d := hz L4 (by decide); omega
+    · have a := hz L0 (by decide); have b := hz L1 (by decide)
+      have c' := hz L3 (by decide); have d := hz L4 (by decide); omega
+    · have a := hz L0 (by decide); have b := hz L1 (by decide)
+      have c' := hz L2 (by decide); have d := hz L4 (by decide); omega
+    · have a := hz L0 (by decide); have b := hz L1 (by decide)
+      have c' := hz L2 (by decide); have d := hz L3 (by decide); omega
+  -- hS: other lanes' picks while y is armed (hD); none while y is unarmed
+  have hSG : ∀ c, c + K y + 2 ≤ t → (∀ i, i < K y → WaitE win y (R (c + i))) →
+      cntA (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) R c (K y) ≤ S y := by
+    intro c hc hw
+    have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y)
+      (pickO win y) R c (K y)
+      (fun s hs hq => noDec_pickO P win y (R (c + s)) hy (hw s hs) (hK11 _) hws hb hq)
+    have h2 := hDt c hc
+    omega
+  have hSA : ∀ c, c + K y + 2 ≤ t → (∀ i, i < K y → WaitA win y (R (c + i))) →
+      cntA (fun A => noDecB (winA win A.armed) A.X.x.e) R c (K y) ≤ S y := by
+    intro c hc hw
+    have hwe : ∀ i, i < K y → WaitE win y (R (c + i)) := by
+      intro i hi
+      obtain ⟨ha, hr, hd⟩ := hw i hi
+      exact ⟨hr, hd, by simp [EngBA.hit, ha]⟩
+    have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e)
+      (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) R c (K y)
+      (fun s hs hq => by
+        have ht := (unarmed_ends win (R (c + s)) y (hw s hs).1).1
+        show (noDecB (winA win (R (c + s)).armed) (R (c + s)).X.x.e
+          && !(R (c + s)).tmo win y) = true
+        rw [ht]
+        simpa using hq)
+    have h2 := hSG c hc hwe
+    omega
+  -- the decision two cycles back
+  obtain ⟨D, hD2, hdec⟩ := runA_wb_back2 P win usb sreq isArm edge R hR y (h0m y) t hwb
+  have haD : (R D).armed y = false := winA_unarmed win _ _ y hdec.2.1
+  have hidle : (R D).X.x.e.st = .idle := hdec.1
+  have haD1 : (R (D + 1)).armed y = false :=
+    runA_armed_succ_false P win usb sreq isArm edge R hR y D haD
+      (arms_false_of_st P isArm _ y (by rw [hidle]; decide))
+  rcases last_armedA R y t with hnone | ⟨a, hat, haa, hafter⟩
+  · -- no arming before t: from the start
+    have hbd := wb_bound_relA P win usb sreq isArm edge R hR y (h0m y) (h0rel y)
+      (m L0 + m L1 + m L2 + m L3 + m L4 - m y) (S y) (K y) (hK y) t hwb hnone hfreeG
+      hMG hSA
+    omega
+  · have haD' : a < D := by
+      rcases Nat.lt_or_ge a D with h | h
+      · exact h
+      · exfalso
+        rcases (show a = D ∨ a = D + 1 by omega) with rfl | rfl
+        · rw [haD] at haa; cases haa
+        · rw [haD1] at haa; cases haa
+    have ha1 : (R (a + 1)).armed y = false := hafter (a + 1) (by omega) (by omega)
+    have hend : (R a).ends win y = true := by
+      cases he : (R a).ends win y with
+      | true => rfl
+      | false =>
+        exfalso
+        have h1 := ha1
+        rw [runA_armed_succ P win usb sreq isArm edge R hR, he, haa] at h1
+        cases hm : (R a).arms P isArm y <;> simp [hm] at h1
+    cases hh : (R a).hit y with
+    | true =>
+      -- the edge: released at now + 1, unarmed after
+      obtain ⟨t', rfl⟩ : ∃ t', t = a + 1 + t' := ⟨t - (a + 1), by omega⟩
+      have h0r : (R (a + 1)).X.x.e.now ≤ (R (a + 1)).X.rel y := by
+        have := runA_rel_hit P win usb sreq isArm edge R hR y a hh
+        have := runA_now P win usb sreq isArm edge R hR (a + 1)
+        have := runA_now P win usb sreq isArm edge R hR a
+        omega
+      have hbd := wb_bound_relA P win usb sreq isArm edge (fun n => R (a + 1 + n))
+        (isRunA_shift P win usb sreq isArm edge R hR (a + 1)) y
+        (runA_notmid P win usb sreq isArm edge R hR h0 y a haa) h0r
+        (m L0 + m L1 + m L2 + m L3 + m L4 - m y) (S y) (K y) (hK y) t' hwb
+        (fun n hn => hafter (a + 1 + n) (by omega) (by omega))
+        (fun w hw hx => hfreeG (a + 1 + w) (by omega) hx)
+        (fun c hc => by
+          rw [cntA_shift _ R (a + 1) c (K y)]
+          exact hMG (a + 1 + c) (by omega))
+        (fun c hc hw => by
+          rw [cntA_shift _ R (a + 1) c (K y)]
+          exact hSA (a + 1 + c) (by omega) (fun i hi => by
+            have e : a + 1 + c + i = a + 1 + (c + i) := by omega
+            rw [e]
+            exact hw i hi))
+      try dsimp only at hbd
+      omega
+    | false =>
+      -- the timeout: from the cycle after the arming writeback
+      have htm : (R a).tmo win y = true := by
+        unfold EngBA.ends at hend
+        rw [hh] at hend
+        simpa using hend
+      obtain ⟨b, hba, hbu, hbarm⟩ := last_unarmedA R y (h0a y) a haa
+      have hab : (R b).arms P isArm y = true := by
+        have h1 := hbarm (b + 1) (by omega) (by omega)
+        rw [runA_armed_succ P win usb sreq isArm edge R hR, hbu] at h1
+        cases hm : (R b).arms P isArm y with
+        | true => rfl
+        | false =>
+          exfalso
+          rw [hm] at h1
+          cases he : (R b).ends win y <;> simp [he] at h1
+      have hwbb : IsWB y (R b).X.x.e := arms_wbA P isArm _ y hab
+      obtain ⟨f, rfl⟩ : ∃ f, a = b + 1 + f := ⟨a - (b + 1), by omega⟩
+      obtain ⟨t', rfl⟩ : ∃ t', t = b + 1 + t' := ⟨t - (b + 1), by omega⟩
+      have hq' : ∀ n, n < f → (R (b + 1 + n)).hit y = false ∧
+          (R (b + 1 + n)).tmo win y = false := fun n hn =>
+        runA_ends_false P win usb sreq isArm edge R hR y (b + 1 + n)
+          (hbarm (b + 1 + n + 1) (by omega) (by omega))
+      have h0s : (R (b + 1)).X.x.e.st = .idle :=
+        (runA_st P win usb sreq isArm edge R hR b).1.trans (stA_wb_idle P _ _ hwbb.1)
+      -- released no earlier than b + 1: the ARM timed out, so its gap is the first case
+      have h0r : (R (b + 1)).X.x.e.now ≤ (R (b + 1)).X.rel y := by
+        have hIb := IH b (by omega) y hy hwbb
+        have ht0 := tmo_of_wb win (R b) y hwbb.1
+        have he0 := (unarmed_ends win (R b) y hbu).2
+        obtain ⟨ftw, pet, k, h⟩ := hR b
+        have hw := stepBT6_rel_wb P win usb sreq isArm edge ftw pet k (R b) y hwbb ht0 he0
+        rw [← h] at hw
+        have hr := rel_eq (R b).X y
+        have hn1 := runA_now P win usb sreq isArm edge R hR (b + 1)
+        have hn0 := runA_now P win usb sreq isArm edge R hR b
+        rcases hgap y b hwbb with hg | ⟨_, hnt⟩
+        · omega
+        · exfalso
+          have hx := hnt (b + 1 + f) (by omega) (fun i h1 h2 => by
+            rcases Nat.lt_or_ge b i with hbi | hbi
+            · rcases Nat.lt_or_ge i (b + 1 + f) with hif | hif
+              · obtain ⟨n, rfl⟩ : ∃ n, i = b + 1 + n := ⟨i - (b + 1), by omega⟩
+                exact (hq' n (by omega)).1
+              · rw [show i = b + 1 + f by omega]; exact hh
+            · rw [show i = b by omega]
+              simp [EngBA.hit, hbu])
+          rw [htm] at hx
+          cases hx
+      have hbd := wb_bound_tmoA P win usb sreq isArm edge (fun n => R (b + 1 + n))
+        (isRunA_shift P win usb sreq isArm edge R hR (b + 1)) y
+        (fun h => h.1 h0s) h0r
+        (m L0 + m L1 + m L2 + m L3 + m L4 - m y) (S y) (K y) (hK y) f t' hwb
+        (fun n hn => hbarm (b + 1 + n) (by omega) (by omega))
+        hq' htm
+        (fun n h1 h2 => hafter (b + 1 + n) (by omega) (by omega))
+        (fun w hw hx => hfreeG (b + 1 + w) (by omega) hx)
+        (fun c hc => by
+          rw [cntA_shift _ R (b + 1) c (K y)]
+          exact hMG (b + 1 + c) (by omega))
+        (fun c hc hw => by
+          rw [cntA_shift _ R (b + 1) c (K y)]
+          exact hSG (b + 1 + c) (by omega) (fun i hi => by
+            have e : b + 1 + c + i = b + 1 + (c + i) := by omega
+            rw [e]
+            exact hw i hi))
+      try dsimp only at hbd
+      omega
+
 /-- **The per-lane bounds closed on K6's armed run, in span form** (piece 1d). Every writeback of a
 live lane `y` lands within `K y + 2` of its release, given: an idle, released, unarmed start; the
 scheduler's rules (`hwin`, (b′), `hws`, K11); each writeback's gap (`hgap`, 1c's form at
@@ -465,7 +667,6 @@ theorem wb_closeA (h0 : (R 0).X.x.e.st = .idle)
     (hK : ∀ y, 3 * (m L0 + m L1 + m L2 + m L3 + m L4 - m y) + S y + 3 ≤ K y) :
     ∀ t y, P.live y = true → IsWB y (R t).X.x.e →
       (R t).X.x.e.now ≤ (R t).X.rel y + K y + 2 := by
-  have h0m : ∀ y, ¬((R 0).X.x.e.st ≠ .idle ∧ (R 0).X.x.e.cur = y) := fun _ h => h.1 h0
   have key : ∀ N t, t < N → ∀ y, P.live y = true → IsWB y (R t).X.x.e →
       (R t).X.x.e.now ≤ (R t).X.rel y + K y + 2 := by
     intro N
@@ -475,182 +676,9 @@ theorem wb_closeA (h0 : (R 0).X.x.e.st = .idle)
       intro t ht y hy hwb
       rcases Nat.lt_or_ge t N with htn | htn
       · exact ih t htn y hy hwb
-      have IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
-          (R t').X.x.e.now ≤ (R t').X.rel z + K z + 2 := fun t' h' => ih t' (by omega)
-      -- hfree (1c)
-      have hfreeG := hfree_runA P win usb sreq isArm edge R hR y (K y + 2) t hwb
-        (hrelA_of_gap P win usb sreq isArm edge R hR y (K y + 2) (hgap y))
-        (fun w hw hwbw => IH w hw y hy hwbw)
-      -- hM by the span rule
-      have hMG : ∀ c, c + K y + 2 ≤ t →
-          cntA (fun A => decOther (winA win A.armed) y A.X.x.e) R c (K y)
-            ≤ m L0 + m L1 + m L2 + m L3 + m L4 - m y := by
-        intro c hc
-        have hz : ∀ z, z ≠ y → cntA (fun A => decide (DecA win z A)) R c (K y) ≤ m z :=
-          fun z hzy => dec_spanA P win usb sreq isArm edge R hR hwin h0reb K m G hm1 hspan y z
-            (hG y z hzy) c t hc IH
-        have hs := cntA_decOther_split win R y c (K y)
-        have ha := cntA_decAny_split win R c (K y)
-        rcases lane_cases y with rfl | rfl | rfl | rfl | rfl
-        · have a := hz L1 (by decide); have b := hz L2 (by decide)
-          have c' := hz L3 (by decide); have d := hz L4 (by decide); omega
-        · have a := hz L0 (by decide); have b := hz L2 (by decide)
-          have c' := hz L3 (by decide); have d := hz L4 (by decide); omega
-        · have a := hz L0 (by decide); have b := hz L1 (by decide)
-          have c' := hz L3 (by decide); have d := hz L4 (by decide); omega
-        · have a := hz L0 (by decide); have b := hz L1 (by decide)
-          have c' := hz L2 (by decide); have d := hz L4 (by decide); omega
-        · have a := hz L0 (by decide); have b := hz L1 (by decide)
-          have c' := hz L2 (by decide); have d := hz L3 (by decide); omega
-      -- hS: other lanes' picks while y is armed (hD); none while y is unarmed
-      have hSG : ∀ c, c + K y + 2 ≤ t → (∀ i, i < K y → WaitE win y (R (c + i))) →
-          cntA (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) R c (K y) ≤ S y := by
-        intro c hc hw
-        have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y)
-          (pickO win y) R c (K y)
-          (fun s hs hq => noDec_pickO P win y (R (c + s)) hy (hw s hs) (hK11 _) hws hb hq)
-        have h2 := hD y c (fun x z hx hz hxw => IH x (by omega) z hz hxw)
-        omega
-      have hSA : ∀ c, c + K y + 2 ≤ t → (∀ i, i < K y → WaitA win y (R (c + i))) →
-          cntA (fun A => noDecB (winA win A.armed) A.X.x.e) R c (K y) ≤ S y := by
-        intro c hc hw
-        have hwe : ∀ i, i < K y → WaitE win y (R (c + i)) := by
-          intro i hi
-          obtain ⟨ha, hr, hd⟩ := hw i hi
-          exact ⟨hr, hd, by simp [EngBA.hit, ha]⟩
-        have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e)
-          (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) R c (K y)
-          (fun s hs hq => by
-            have ht := (unarmed_ends win (R (c + s)) y (hw s hs).1).1
-            show (noDecB (winA win (R (c + s)).armed) (R (c + s)).X.x.e
-              && !(R (c + s)).tmo win y) = true
-            rw [ht]
-            simpa using hq)
-        have h2 := hSG c hc hwe
-        omega
-      -- the decision two cycles back
-      obtain ⟨D, hD2, hdec⟩ := runA_wb_back2 P win usb sreq isArm edge R hR y (h0m y) t hwb
-      have haD : (R D).armed y = false := winA_unarmed win _ _ y hdec.2.1
-      have hidle : (R D).X.x.e.st = .idle := hdec.1
-      have haD1 : (R (D + 1)).armed y = false :=
-        runA_armed_succ_false P win usb sreq isArm edge R hR y D haD
-          (arms_false_of_st P isArm _ y (by rw [hidle]; decide))
-      rcases last_armedA R y t with hnone | ⟨a, hat, haa, hafter⟩
-      · -- no arming before t: from the start
-        have hbd := wb_bound_relA P win usb sreq isArm edge R hR y (h0m y) (h0rel y)
-          (m L0 + m L1 + m L2 + m L3 + m L4 - m y) (S y) (K y) (hK y) t hwb hnone hfreeG
-          hMG hSA
-        omega
-      · have haD' : a < D := by
-          rcases Nat.lt_or_ge a D with h | h
-          · exact h
-          · exfalso
-            rcases (show a = D ∨ a = D + 1 by omega) with rfl | rfl
-            · rw [haD] at haa; cases haa
-            · rw [haD1] at haa; cases haa
-        have ha1 : (R (a + 1)).armed y = false := hafter (a + 1) (by omega) (by omega)
-        have hend : (R a).ends win y = true := by
-          cases he : (R a).ends win y with
-          | true => rfl
-          | false =>
-            exfalso
-            have h1 := ha1
-            rw [runA_armed_succ P win usb sreq isArm edge R hR, he, haa] at h1
-            cases hm : (R a).arms P isArm y <;> simp [hm] at h1
-        cases hh : (R a).hit y with
-        | true =>
-          -- the edge: released at now + 1, unarmed after
-          obtain ⟨t', rfl⟩ : ∃ t', t = a + 1 + t' := ⟨t - (a + 1), by omega⟩
-          have h0r : (R (a + 1)).X.x.e.now ≤ (R (a + 1)).X.rel y := by
-            have := runA_rel_hit P win usb sreq isArm edge R hR y a hh
-            have := runA_now P win usb sreq isArm edge R hR (a + 1)
-            have := runA_now P win usb sreq isArm edge R hR a
-            omega
-          have hbd := wb_bound_relA P win usb sreq isArm edge (fun n => R (a + 1 + n))
-            (isRunA_shift P win usb sreq isArm edge R hR (a + 1)) y
-            (runA_notmid P win usb sreq isArm edge R hR h0 y a haa) h0r
-            (m L0 + m L1 + m L2 + m L3 + m L4 - m y) (S y) (K y) (hK y) t' hwb
-            (fun n hn => hafter (a + 1 + n) (by omega) (by omega))
-            (fun w hw hx => hfreeG (a + 1 + w) (by omega) hx)
-            (fun c hc => by
-              rw [cntA_shift _ R (a + 1) c (K y)]
-              exact hMG (a + 1 + c) (by omega))
-            (fun c hc hw => by
-              rw [cntA_shift _ R (a + 1) c (K y)]
-              exact hSA (a + 1 + c) (by omega) (fun i hi => by
-                have e : a + 1 + c + i = a + 1 + (c + i) := by omega
-                rw [e]
-                exact hw i hi))
-          try dsimp only at hbd
-          omega
-        | false =>
-          -- the timeout: from the cycle after the arming writeback
-          have htm : (R a).tmo win y = true := by
-            unfold EngBA.ends at hend
-            rw [hh] at hend
-            simpa using hend
-          obtain ⟨b, hba, hbu, hbarm⟩ := last_unarmedA R y (h0a y) a haa
-          have hab : (R b).arms P isArm y = true := by
-            have h1 := hbarm (b + 1) (by omega) (by omega)
-            rw [runA_armed_succ P win usb sreq isArm edge R hR, hbu] at h1
-            cases hm : (R b).arms P isArm y with
-            | true => rfl
-            | false =>
-              exfalso
-              rw [hm] at h1
-              cases he : (R b).ends win y <;> simp [he] at h1
-          have hwbb : IsWB y (R b).X.x.e := arms_wbA P isArm _ y hab
-          obtain ⟨f, rfl⟩ : ∃ f, a = b + 1 + f := ⟨a - (b + 1), by omega⟩
-          obtain ⟨t', rfl⟩ : ∃ t', t = b + 1 + t' := ⟨t - (b + 1), by omega⟩
-          have hq' : ∀ n, n < f → (R (b + 1 + n)).hit y = false ∧
-              (R (b + 1 + n)).tmo win y = false := fun n hn =>
-            runA_ends_false P win usb sreq isArm edge R hR y (b + 1 + n)
-              (hbarm (b + 1 + n + 1) (by omega) (by omega))
-          have h0s : (R (b + 1)).X.x.e.st = .idle :=
-            (runA_st P win usb sreq isArm edge R hR b).1.trans (stA_wb_idle P _ _ hwbb.1)
-          -- released no earlier than b + 1: the ARM timed out, so its gap is the first case
-          have h0r : (R (b + 1)).X.x.e.now ≤ (R (b + 1)).X.rel y := by
-            have hIb := IH b (by omega) y hy hwbb
-            have ht0 := tmo_of_wb win (R b) y hwbb.1
-            have he0 := (unarmed_ends win (R b) y hbu).2
-            obtain ⟨ftw, pet, k, h⟩ := hR b
-            have hw := stepBT6_rel_wb P win usb sreq isArm edge ftw pet k (R b) y hwbb ht0 he0
-            rw [← h] at hw
-            have hr := rel_eq (R b).X y
-            have hn1 := runA_now P win usb sreq isArm edge R hR (b + 1)
-            have hn0 := runA_now P win usb sreq isArm edge R hR b
-            rcases hgap y b hwbb with hg | ⟨_, hnt⟩
-            · omega
-            · exfalso
-              have hx := hnt (b + 1 + f) (by omega) (fun i h1 h2 => by
-                rcases Nat.lt_or_ge b i with hbi | hbi
-                · rcases Nat.lt_or_ge i (b + 1 + f) with hif | hif
-                  · obtain ⟨n, rfl⟩ : ∃ n, i = b + 1 + n := ⟨i - (b + 1), by omega⟩
-                    exact (hq' n (by omega)).1
-                  · rw [show i = b + 1 + f by omega]; exact hh
-                · rw [show i = b by omega]
-                  simp [EngBA.hit, hbu])
-              rw [htm] at hx
-              cases hx
-          have hbd := wb_bound_tmoA P win usb sreq isArm edge (fun n => R (b + 1 + n))
-            (isRunA_shift P win usb sreq isArm edge R hR (b + 1)) y
-            (fun h => h.1 h0s) h0r
-            (m L0 + m L1 + m L2 + m L3 + m L4 - m y) (S y) (K y) (hK y) f t' hwb
-            (fun n hn => hbarm (b + 1 + n) (by omega) (by omega))
-            hq' htm
-            (fun n h1 h2 => hafter (b + 1 + n) (by omega) (by omega))
-            (fun w hw hx => hfreeG (b + 1 + w) (by omega) hx)
-            (fun c hc => by
-              rw [cntA_shift _ R (b + 1) c (K y)]
-              exact hMG (b + 1 + c) (by omega))
-            (fun c hc hw => by
-              rw [cntA_shift _ R (b + 1) c (K y)]
-              exact hSG (b + 1 + c) (by omega) (fun i hi => by
-                have e : b + 1 + c + i = b + 1 + (c + i) := by omega
-                rw [e]
-                exact hw i hi))
-          try dsimp only at hbd
-          omega
+      exact wb_stepA P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb hws hK11 K S m G
+        hm1 hgap hspan hG hK t (fun t' h' => ih t' (by omega)) y hy hwb
+        (fun c hc => hD y c (fun x z hx hz hxw => ih x (by omega) z hz hxw))
   intro t y hy hwb
   exact key (t + 1) t (Nat.lt_succ_self t) y hy hwb
 
@@ -782,6 +810,7 @@ end
 #print axioms runA_notmid
 #print axioms armed_originA
 #print axioms dec_spanA
+#print axioms wb_stepA
 #print axioms wb_closeA
 #print axioms rel_chainA_ge
 
