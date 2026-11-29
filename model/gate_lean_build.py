@@ -363,7 +363,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # killed fetch spent first), held while armed, the valid head after the timeout's keep
        "good_hit6", "buf_load6", "head_keep6", "buf_bad6", "clean_step6", "edge_survives6",
        "hasEdge_of_head6", "armNCA_step6", "armNCA_run6", "bounded_least", "chargeSumT6_add",
-       "pc1_headT6", "pc1_readyT6")
+       "pc1_headT6", "pc1_readyT6",
+       # K6Resp.lean (S3 anchor, Wilson 11-29): the response bound on K6's armed run and the
+       # FT ARM's writeback-to-deadline margin the lift prices
+       "stepBT6_ts_reb", "runA_rel_step", "runA_lemA", "runA_wb_back2", "wb_bound_relA",
+       "ft_window_margin")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -516,6 +520,18 @@ PREMISES = {
                      "slot_requester": ("hok", "hq1", "hold1", "hq2", "hold2"),
                      "scan_ok": ("hF",), "timeout_order": ("hidx2", "hord")},
         "shape": ("hτ", "hnf", "hfl"),
+    },
+    # K6Ready (Wilson 11-29, S3 lift): ft_timeout_rr's run theorem. rr_room: hd (23 + B < d, from
+    # T >= Rr + 26 + B by K6Resp.ft_window_margin) and hB (the window's charges, the certificate's
+    # B); hW is Wf6 along the armed run (K6Arm.invA_run under OkA's contracts)
+    "pc1_readyT6": {
+        "applies": {"rr_room": ("hd", "hB")},
+        "contract": {"slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "edge_tag": ("hW", "hsp", "hb0"),
+                     "k6_timeout_keep": ("hW", "hkeep"), "k6_pc1_first": ("hpet",)},
+        "shape": ("hy", "hnc", "harm", "hfl", "hend", "hh"),
     },
     # CloseBKSpan (Wilson 11-21, span ruling; PREMISES widening): the per-lane bound closed on
     # the bridged run in span form -- the composition's L4 closure. Per-image: the non-arming

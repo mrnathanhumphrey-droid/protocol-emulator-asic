@@ -83,9 +83,11 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_REG_PREMISE_DROP  a premise class dropped from a rule's conditions (check 13 red)
   M_LC_SPARE_READY    hempty untested: a spare-possible ARM's words under the hempty rules
                       (check 13 red)
-  M_LC_FT_TMO_NSWAP   the S3 narrowing off (branch_budget.FT_TMO_NSWAP_MUT, Wilson 11-25): a
-                      planted FT ARM past the primed prefix, timeout room ample, writeback
-                      allowed at capture + 3 -- its PC+1 counted ready on the timeout (check 13 red)
+  M_LC_FT_TMO_NSWAP   the S3 split off (branch_budget.FT_TMO_NSWAP_MUT, Wilson 11-25): a planted
+                      FT ARM past the primed prefix has its PC+1 under ft_timeout, whose requester
+                      premises hq2 / hold2 can fail there (check 13 red)
+  M_LC_FT_TMO_RR      ft_timeout_rr's room unchecked (branch_budget.FT_TMO_RR_MUT, Wilson 11-29):
+                      the planted FT ARM at T = Rr + 25 + B keeps its PC+1 (check 13 red)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1185,6 +1187,10 @@ def _cond_case(BB, I, k, rule, cond):
         return ({0: (plain, [1]), 1: (plain, [2]), 2: (plain, [3]), 3: (ft, [4, 5]),
                  4: (plain, [6]), 5: (plain, [6]), 6: (plain, [0])},
                 {0: [5], 1: [5], 2: [5], 3: [1], 4: [5], 5: [5], 6: [5]}, 0, 5)
+    if rule == "ft_timeout_rr":
+        # S3 (Wilson 11-29): the FT ARM past the primed prefix (offset slot_depth), T 40
+        gR, wR = _ft_late_case(I, k)
+        return gR, {j: ([1] if j == k["slot_depth"] else [5]) for j in gR}, 0, wR
     if rule in ("ft_edge", "ft_timeout"):
         # check 13's FALLTHROUGH case: ARM (FT, T 40) -> PC+1 (timeout, word 1) / PC+2 (edge,
         # word 2). ft_edge (OrderH.ready_ft_edge_head) has no per-image condition; ft_timeout's
@@ -1282,20 +1288,48 @@ def _run_thm_problems(BB, PC, I, rules, run):
                                         "kept" if off else "DROPPED"))
                     continue
                 if c == "req_before_wb":
-                    # S3 (Wilson 11-25): the FT ARM past the primed prefix (offset 2 =
-                    # slot_depth), T 40 (room ample), free port: the no-swap writeback may land
-                    # at capture + DISPATCH_CYCLES, before PC+1's request -- PC+1 is dropped;
-                    # with the condition's switch set it is kept. The all-met case above (ARM
-                    # at offset 0) keeps it
+                    # S3 (Wilson 11-25): the FT ARM past the primed prefix (offset slot_depth):
+                    # its PC+1 is never under ft_timeout (hq2 / hold2 can fail there: the no-swap
+                    # writeback may land before PC+1's request) -- it is ft_timeout_rr's; with the
+                    # condition's switch set it falls back under ft_timeout. The all-met case
+                    # above (ARM at offset 0) keeps it under ft_timeout
                     gR, wR = _ft_late_case(I, k)
-                    broken = wR not in BB.slot_timeout_drop(gR, I, {wR}, {}, k)
+                    gpR = {j: [5] for j in gR}
+
+                    def _under_tmo():
+                        return any(ww == wR and r2 == "ft_timeout"
+                                   for _a, ww, r2 in BB.slot_ready_tagged(gR, I, 2, gpR, k))
+                    broken = _under_tmo()
                     BB.COND_OFF = saved | {c}
-                    off = wR not in BB.slot_timeout_drop(gR, I, {wR}, {}, k)
+                    off = _under_tmo()
                     BB.COND_OFF = set(saved)
                     if broken or not off:
                         probs.append("%s: condition %s not enforced (broken %s, switch off %s)"
-                                     % (rid, c, "KEPT" if broken else "dropped",
-                                        "kept" if off else "DROPPED"))
+                                     % (rid, c, "UNDER ft_timeout" if broken else "split",
+                                        "under ft_timeout" if off else "NOT"))
+                    continue
+                if c == "rr_room":
+                    # S3 (Wilson 11-29): T >= Rr + RR_ROOM + B. The planted FT ARM past the
+                    # primed prefix (Rr 0, B 0): kept at T 40 and at the bound T = RR_ROOM,
+                    # dropped one below; with the condition's switch set it is kept there too
+                    gR, wR = _ft_late_case(I, k)
+                    aR = k["slot_depth"]
+
+                    def _kept(T):
+                        gT = dict(gR)
+                        gT[aR] = (dict(gT[aR][0], delay=T), gT[aR][1])
+                        return wR not in BB.slot_timeout_drop(gT, I, {wR}, {}, k, rr={aR: 0},
+                                                               charge=0)
+                    good = _kept(40) and _kept(BB.RR_ROOM)
+                    broken = _kept(BB.RR_ROOM - 1)
+                    BB.COND_OFF = saved | {c}
+                    off = _kept(BB.RR_ROOM - 1)
+                    BB.COND_OFF = set(saved)
+                    if not good or broken or not off:
+                        probs.append("%s: condition %s not enforced (at the bound %s, one below "
+                                     "%s, switch off %s)" % (rid, c, "kept" if good else "DROPPED",
+                                                             "KEPT" if broken else "dropped",
+                                                             "kept" if off else "DROPPED"))
                     continue
                 if (rid, c) in BB.IMPLIED:
                     if I.OP_ARM in I.BRANCH_OPS:
@@ -1689,8 +1723,17 @@ def main():
     finally:
         BB.FT_TMO_NSWAP_MUT = False
     kills.append(("M_LC_FT_TMO_NSWAP", not kr,
-                  "S3 narrowing off: PC+1 of an FT ARM past the primed prefix (writeback at "
-                  "capture + 3 allowed) counted ready on its timeout: check 13 red"))
+                  "S3 split off: PC+1 of an FT ARM past the primed prefix under ft_timeout "
+                  "(hq2 / hold2 can fail after the no-swap writeback): check 13 red"))
+    # S3 lift (Wilson 11-29): ft_timeout_rr's room unchecked -> the plant one below the bound kept
+    BB.FT_TMO_RR_MUT = True
+    try:
+        kr, _m = check_registry(BB, PC, I)
+    finally:
+        BB.FT_TMO_RR_MUT = False
+    kills.append(("M_LC_FT_TMO_RR", not kr,
+                  "ft_timeout_rr's room off: the planted FT ARM at T = Rr + 25 + B keeps PC+1: "
+                  "check 13 red"))
     # check 14: the slot under contention (ContendB, Wilson 11-17)
     ok14, msg14 = check_slot_contend(BB, PC, I)
     print("  check 14 %s  %s" % ("GREEN" if ok14 else "RED  ", msg14))

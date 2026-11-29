@@ -58,9 +58,16 @@ SLOT_SPACING_MUT = False
 #: must-fire switch (gate_lane_cert M_LC_SLOT_TIMEOUT_OFF): a FALLTHROUGH ARM's timeout word
 #: marked ready without p1b2_margin_timeout_scan's premise T >= FILL + L
 SLOT_TIMEOUT_MUT = False
-#: must-fire switch (gate_lane_cert M_LC_FT_TMO_NSWAP): the S3 narrowing off (Wilson 11-25) --
-#: PC+1 of an FT ARM past the primed prefix counted ready on its timeout again
+#: must-fire switch (gate_lane_cert M_LC_FT_TMO_NSWAP): the S3 split off (Wilson 11-25) -- PC+1
+#: of an FT ARM past the primed prefix put under ft_timeout (whose hq2 / hold2 can fail there)
 FT_TMO_NSWAP_MUT = False
+#: must-fire switch (gate_lane_cert M_LC_FT_TMO_RR): ft_timeout_rr's room (rr_room) not checked
+FT_TMO_RR_MUT = False
+#: ft_timeout_rr's room (Wilson 11-29): T >= Rr + RR_ROOM + B. K6Resp.ft_window_margin: from the
+#: cycle after the ARM's writeback the deadline is >= T - Rr - 2 away (the rebase bit, the window
+#: one past the writeback; the writeback within Rr of the release, K6Resp.wb_bound_relA);
+#: K6Ready.pc1_readyT6 needs 23 + B < d, so T - Rr - 2 >= 24 + B
+RR_ROOM = 26
 
 
 #: must-fire switch (gate_lane_cert M_LC_SLOT_BRANCH_OFF): a branch PC+1's taken target marked
@@ -182,37 +189,39 @@ def ft_premise_reason(rows, which):
     return None
 
 
-def slot_timeout_drop(g, I, ready, lat, k=None, contend=0):
-    """{word}: the FALLTHROUGH timeout words (PC+1, fetched second) in `ready` whose theorem's
-    premise fails -- Buf.p1b2_margin_timeout_scan needs P1B2_FILL_SCAN + L <= T (T the ARM's
-    timeout, L its certified lateness `lat`). Wilson 11-17: ready only when T >= FILL + L; under
-    contention the fill moves by the port's wait (ContendB.contend_margin): T >= FILL + wait + L."""
+def ft_timeout_rule(g, a):
+    """The readiness rule of FT ARM `a`'s timeout word (PC+1). S3 (Wilson 11-25 / 11-29): at lane
+    offset 0 priming loads both words before the ARM's capture, so the writeback swaps and the
+    requester premises hq2 / hold2 of OrderT.ready_ft_timeout_T hold (req_before_wb); past the
+    primed prefix the no-swap writeback empties the head, the requester (sq_ok) stops, and PC+1
+    comes by the port's refill -- K6Ready.pc1_readyT6 on K6's armed run (ft_timeout_rr)."""
+    if a == min(g) or FT_TMO_NSWAP_MUT or "req_before_wb" in COND_OFF:
+        return "ft_timeout"
+    return "ft_timeout_rr"
+
+
+def slot_timeout_drop(g, I, ready, lat, k=None, contend=0, rr=None, charge=None):
+    """{word}: the FALLTHROUGH timeout words (PC+1) in `ready` whose theorem's premise fails.
+    ft_timeout (lane offset 0): Buf.p1b2_margin_timeout_scan needs P1B2_FILL_SCAN + L <= T (T the
+    ARM's timeout, L its certified lateness `lat`; Wilson 11-17), under contention T >= FILL +
+    wait + L (ContendB.contend_margin). ft_timeout_rr (past the primed prefix, Wilson 11-29):
+    T >= Rr + RR_ROOM + B -- `rr` the certificate's response bounds (the ARM's writeback within
+    rr[a] of its release, K6Resp.wb_bound_relA), `charge` the lane's window charge bound B (the
+    three kinds of K6Wait.chargeB_split); either unknown: dropped (fail-closed)."""
     k = k or PC.load()
-    fts = LC.ft_paths(g, I)
     out = set()
-    if not (SLOT_TIMEOUT_MUT or "timeout_room" in COND_OFF):
-        fill = k["p1b2_fill_scan"] + contend
-        out |= {c1 for a, (c1, _c2) in fts.items()
-                if c1 in ready and g[a][0]["delay"] < fill + lat.get(a, 0)}
-    if not (FT_TMO_NSWAP_MUT or "req_before_wb" in COND_OFF):
-        out |= ft_tmo_nswap(g, I, ready)
+    for a, (c1, _c2) in LC.ft_paths(g, I).items():
+        if c1 not in ready:
+            continue
+        T = g[a][0]["delay"]
+        if ft_timeout_rule(g, a) == "ft_timeout":
+            if not (SLOT_TIMEOUT_MUT or "timeout_room" in COND_OFF) and \
+                    T < k["p1b2_fill_scan"] + contend + lat.get(a, 0):
+                out.add(c1)
+        elif not (FT_TMO_RR_MUT or "rr_room" in COND_OFF):
+            if rr is None or charge is None or a not in rr or T < rr[a] + RR_ROOM + charge:
+                out.add(c1)
     return out
-
-
-def ft_tmo_nswap(g, I, ready):
-    """{PC+1}: ready FT timeout words whose slot requests are not shown to precede the ARM's
-    writeback (S3 ruling, Wilson 11-25, option 1). ready_ft_timeout_T's hq2 / hold2: the requester
-    asks for PC+1 through its wait (from capture + 4). The RTL requester issues only behind a
-    valid head (sq_ok / hv_q, agent 1), and the ARM's no-swap writeback (allowed from capture +
-    DISPATCH_CYCLES = 3, FlushKeep.ft_edge_margin_scan's c + D <= wb) empties the head; PC+1 then
-    comes by the round robin, which the theorem does not cover. Only an FT ARM at lane offset 0
-    has both words loaded by priming before its capture (the writeback swaps, the head is never
-    emptied); every other FT ARM's PC+1 is not counted (fail-closed). Lifted when the S3 build
-    (PC+1 by the round robin within a named bound, on the K6 run) lands."""
-    if not g:
-        return set()
-    base = min(g)
-    return {c1 for a, (c1, _c2) in LC.ft_paths(g, I).items() if c1 in ready and a != base}
 
 
 #: must-fire switch (gate_lane_cert M_LC_CONTEND_OFF): the port's contention ignored
@@ -273,7 +282,7 @@ def slot_margin(g, I, gaps, a, w, rule, k=None):
         return min(ds) - k["p1b2_plain_min_d"]
     if rule == "ft_edge":
         return k["ft_edge_margin_scan"]
-    return None if rule == "ft_timeout" else 0
+    return None if rule in ("ft_timeout", "ft_timeout_rr") else 0
 
 
 def _plain_edge_arm(x, I):
@@ -312,7 +321,18 @@ READY_RULES = {
                            "proved (ft_timeout_captured_T). S3 (Wilson 11-25, option 1): "
                            "only for an FT ARM at lane offset 0 -- past the primed prefix the "
                            "no-swap writeback can empty the head before PC+1's request (hq2 / "
-                           "sq_ok), so PC+1 is not counted (ft_tmo_nswap)"},
+                           "sq_ok): past it PC+1 is ft_timeout_rr's (ft_timeout_rule)"},
+    "ft_timeout_rr": {"status": "proved", "theorems": ("K6Ready.pc1_readyT6", "K6Ready.pc1_headT6",
+                                                        "K6Wait.pc1_capturedT6",
+                                                        "K6Wait.chargeB_split",
+                                                        "K6Resp.wb_bound_relA",
+                                                        "K6Resp.ft_window_margin"),
+                      "what": "FALLTHROUGH PC+1 past the primed prefix (S3, Wilson 11-29): after the "
+                              "ARM's no-swap writeback PC+1 is refilled into the empty head within "
+                              "23 + B (the round-robin rank, K13's USB receive, slot fetches and "
+                              "other lanes' branch 1, L_REFILL each), held while armed, the valid "
+                              "head after the timeout's keep; T >= Rr + 26 + B checked in "
+                              "_image_budget (slot_timeout_drop)"},
     "ft_edge": {"status": "proved",
                 "theorems": ("Slot.p1b_margin_scan", "FlushKeep.edge_survives_flush",
                              "FlushKill.wfBK_run", "FlushHeld.ft_edge_at_release_armed",
@@ -393,6 +413,9 @@ RUN_THM = {
     # each tested by check 13 with its switch)
     "ft_timeout": {"run_thm": "ready_ft_timeout_T", "run_status": "proved",
                    "applies": ("timeout_room", "req_before_wb")},
+    # pc1_readyT6 (K6Ready, Wilson 11-29): its per-image condition is the room from the ARM's
+    # writeback to the deadline, T >= Rr + 26 + B (hd with K6Resp.ft_window_margin; hB the charges)
+    "ft_timeout_rr": {"run_thm": "pc1_readyT6", "run_status": "proved", "applies": ("rr_room",)},
     "pc1_spare": {"run_thm": "ready_pc1_spare_T", "run_status": "proved",
                   "applies": ("plain_edge_arm", "wait_in_margin")},
     "pc2_plain_spare": {"run_thm": "ready_pc2_plain_spare_T", "run_status": "proved",
@@ -502,7 +525,7 @@ def _slot_ready_tagged(g, I, depth, gaps, k=None):
                 if w not in g:
                     continue
                 if w == a + 1:
-                    out.append((a, w, "ft_timeout"))
+                    out.append((a, w, ft_timeout_rule(g, a)))
                 else:
                     out.append((a, w, "ft_edge_after_arm" if after_arm else
                                 "ft_edge_startup" if startup else "ft_edge"))
@@ -953,7 +976,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 if SLOT:
                     tcalls += 1
                     drop = slot_timeout_drop(g, I, ready.get(l, set()), cert[0], k,
-                                             contend=cw[l])
+                                             contend=cw[l], rr=cert[2], charge=Bl)
                 if not drop:
                     break
                 ready[l] = set(ready[l]) - drop

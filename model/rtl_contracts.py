@@ -213,6 +213,17 @@ RTL_CONTRACTS = {
         "lean": "BPrime.BPrimeWin; premise hb of CloseBK.noDec_zero_K11 / wb_closeBK_K11 "
                 "(through the mask: SchedK11.winA_bprime)",
         "must_fire": {"status": OWED, "name": None}},
+    # Wilson 11-29 (S3 lift, item 3): agent 1's case C reading, as an RTL contract
+    "pc1_first": {
+        "what": "after an FT ARM's no-swap writeback (ft_k6), the lane's next fetch issued is "
+                "PC+1, not the edge word: no fetch of the lane issues tagged (pedge) until PC+1 "
+                "is captured (agent 1 11-24, case C: PC+1 first by the round robin, the edge "
+                "word after into the spare). Must-fire (agent 1, RTL batch): a planted edge-word "
+                "issue for an armed lane with an empty head before PC+1's capture, caught; the "
+                "probe (Wilson 11-25: at each no-swap writeback, was PC+1's request pending; "
+                "PC+1's capture against the 23 + B bound) cross-checks the bound",
+        "lean": "premise hpet of K6Ready.pc1_headT6 / pc1_readyT6",
+        "must_fire": {"status": OWED, "name": None}},
     "sched_names_ready": {
         "what": "in an idle cycle with some lane ready, the dispatcher names a lane. Must-fire "
                 "(agent 1): a planted idle cycle with a ready lane and no decision, caught",
@@ -239,8 +250,9 @@ CONTRACT_PREMISES = {
                "behind a non-npf PC+1 (SReqB). S3 (Wilson 11-25): the RTL requester issues "
                "only behind a valid head (sq_ok), so after an FT ARM's no-swap writeback "
                "(from capture + 3) PC+1's hq2 / hold2 can fail -- ft_timeout counts PC+1 only "
-               "for an FT ARM at lane offset 0 (branch_budget.ft_tmo_nswap) until the S3 "
-               "round-robin bound lands"},
+               "for an FT ARM at lane offset 0 under ft_timeout; past the primed prefix "
+               "PC+1 is ft_timeout_rr's (K6Ready.pc1_readyT6, the port's refill, no requester "
+               "premise)"},
     "disp_released_only": {
         "rtl": ("disp_released_only",),
         "why": "hwin: win picks only live, released lanes (pc2_arm's PC+1 ARM picked at release)"},
@@ -367,6 +379,11 @@ CONTRACT_PREMISES = {
                "so the edge word -- fetched at the ARM's capture, tagged -- lands behind a valid "
                "head; behind an empty head only after the no-swap writeback armed the lane "
                "(agent 1 11-24, pe_engine.v 3261-3269); a nested FT ARM is refused (check 27)"},
+    "k6_pc1_first": {
+        "rtl": ("pc1_first", "pedge"),
+        "why": "K6Ready.pc1_headT6's hpet: no fetch issued for y in the window after its no-swap "
+               "writeback carries the edge word's tag -- PC+1 is fetched first (case C), so every "
+               "later capture of y fills the head (Clean). The tag is the run input pett (pedge)"},
     "k6_timeout_keep": {
         "rtl": ("K6",),
         "why": "K6Ord.OkOrd.keepT: at a FALLTHROUGH timeout the kept word (index k) is the head "
