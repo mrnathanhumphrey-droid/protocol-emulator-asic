@@ -43,15 +43,15 @@ theorem stretch_lift (hok : SReqB P sreq) (fl : Nat → Lane → Bool) (k : Nat 
       (runBK P win usb sreq fl k j X0))
     (hstr : StretchAt P win usb sreq y fl k X0 s t)
     (R : (Nat → EngB) → Nat → Prop)
-    (hR : ∀ τ T, TrajY P win usb sreq y τ T → (∀ n, n ≤ T → WfB (τ n)) → R τ T) :
+    (hR : ∀ τ T, TrajY P win usb sreq y τ T → (∀ n, n ≤ T → WfY y (τ n)) → R τ T) :
     R (fun n => (runBK P win usb sreq fl k (s + n) X0).base) (t - s) := by
   rcases hstr with ⟨rfl, hpk, hnf⟩ | ⟨f, rfl, hft, hfl, hedge, hlast⟩
   · obtain ⟨h1, h2⟩ := stretch_first P win usb sreq hok fl k X0 hI hpk y t hF hnf
     rw [Nat.sub_zero]
-    exact hR _ _ h1 h2
+    exact hR _ _ h1 (fun n hn => (h2 n hn).toY y)
   · obtain ⟨h1, h2, -, -⟩ := stretch_after_flush P win usb sreq hok fl k X0 hI f t y hft hF hfl
       hedge hlast
-    exact hR _ _ h1 h2
+    exact hR _ _ h1 (fun n hn => (h2 n hn).toY y)
 
 set_option linter.unusedVariables false
 

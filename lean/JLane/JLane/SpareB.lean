@@ -70,7 +70,7 @@ theorem cnt_two_hits (c q t : Nat) (h1 : c < q) (h2 : q < t)
 `k ≤ held` words at the ARM's capture `c`, and they are the `k` retirements of `y` in `[c, w2)`
 (the last at `w0 ≥ c`); `w2` is the ARM's. Then `y`'s head is valid at `t`. -/
 theorem ready_pc1_spare_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (old : Lane → Bool) (c w0 w2 t C k : Nat) (ht : t ≤ T)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (old : Lane → Bool) (c w0 w2 t C k : Nat) (ht : t ≤ T)
     (hcap : Hit y (τ c).e) (hk : k ≤ (τ c).held y)
     (hcw0 : c ≤ w0) (hw02 : w0 < w2) (hw2t : w2 < t)
     (hw0 : IsRet P y (τ w0).e) (hw2 : IsRet P y (τ w2).e)
@@ -111,7 +111,7 @@ theorem ready_pc1_spare_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
 /-- **`pc2_plain`, spare capture.** As `ready_pc2_plain_T` with `hempty` replaced by the `k`
 held words retiring first (the last at `w0 ≥ c`). -/
 theorem ready_pc2_plain_spare_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (old : Lane → Bool) (c w0 w1 w2 t d W1 W2 C1 C2 k : Nat)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (old : Lane → Bool) (c w0 w1 w2 t d W1 W2 C1 C2 k : Nat)
     (ht : t ≤ T) (hcap : Hit y (τ c).e) (hk : k ≤ (τ c).held y)
     (hcw0 : c ≤ w0) (hw01 : w0 < w1) (hw12 : w1 < w2) (hw2t : w2 < t)
     (hw0 : IsRet P y (τ w0).e) (hw1 : IsRet P y (τ w1).e) (hw2 : IsRet P y (τ w2).e)
@@ -158,7 +158,7 @@ theorem ready_pc2_plain_spare_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
 /-- **`pc2_arm`, spare capture.** As `ready_pc2_arm_T` with `hempty` replaced by the `k` held
 words retiring first (the last at `w0 ≥ c`). -/
 theorem ready_pc2_arm_spare_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n))
+    (hWf : ∀ n, n ≤ T → WfY y (τ n))
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (old : Lane → Bool) (c w0 w1 w2 t W1 W2 C1 C2 k : Nat)
     (ht : t ≤ T) (hcap : Hit y (τ c).e) (hk : k ≤ (τ c).held y)

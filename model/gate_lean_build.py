@@ -367,7 +367,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6Resp.lean (S3 anchor, Wilson 11-29): the response bound on K6's armed run and the
        # FT ARM's writeback-to-deadline margin the lift prices
        "stepBT6_ts_reb", "runA_rel_step", "runA_lemA", "runA_wb_back2", "wb_bound_relA",
-       "ft_window_margin")
+       "ft_window_margin",
+       # WfY.lean / TrajB (S4a, option 1, Nate 11-29): the trajectory layer on lane-local
+       # well-formedness (WfY: disp / fe / fnb global, HeadFirst and buffer-behind-head of y) and
+       # the port as y reads it (PortY: the latched slot only when the port serves y)
+       "fill_emptyY", "cap_load_exclY", "slot_balanceY", "buf_balanceY", "held_stepY",
+       "head_of_heldY", "want_stepY", "held_le_oneY", "agree_prr", "phi_portY")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

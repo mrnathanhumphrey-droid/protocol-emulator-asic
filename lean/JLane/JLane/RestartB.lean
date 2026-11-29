@@ -30,7 +30,7 @@ theorem agree_stepBKK (fl : Lane → Bool) (k : Lane → Nat) (X : EngBK) (y : L
       simp [hne]
   unfold AgreeY
   rw [base_e (stepBKK P win usb sreq fl k X), base_buf (stepBKK P win usb sreq fl k X)]
-  refine ⟨rfl, rfl, rfl, rfl, ?_, ?_, ?_, fun _ => rfl, ?_⟩
+  refine ⟨⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩, rfl, rfl, rfl, ?_, ?_, ?_, fun _ => rfl, ?_⟩
   · show (if fl y = true then X.base.e.now else (stepB P win usb sreq X.base).e.ts y) = _
     rw [if_neg (by simp [hf])]
   · rw [selK]; simp [hf]

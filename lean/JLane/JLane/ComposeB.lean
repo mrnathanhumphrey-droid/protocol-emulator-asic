@@ -219,7 +219,7 @@ structure CertT (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
 /-- **The head at the end of a certified stretch** (`head_late_gapT` at `t = T`). -/
 theorem head_of_cert (hok : SReqB P sreq) (y : Lane) (hy : P.live y = true) (τ : Nat → EngB)
     (T B : Nat) (Rr Z L : Nat → Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (hH0 : (τ 0).held y = 1 ∨ (τ 0).held y = 2)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (hH0 : (τ 0).held y = 1 ∨ (τ 0).held y = 2)
     (hC : CertT P win usb sreq y τ T B Rr Z L) : (τ T).e.headValid y = true :=
   head_late_gapT P win usb sreq y τ hok hy T hT hWf B Rr Z L hH0 hC.hR hC.hB hC.hZ0 hC.hZF
     hC.hZC hC.hZS0 hC.hHD hC.hHN hC.hHS0 T (Nat.le_refl T) hC.hlate
@@ -251,7 +251,7 @@ theorem head_valid_runBK (hok : SReqB P sreq) (fl : Nat → Lane → Bool) (k : 
   rcases flush_cut P win usb sreq fl k X0 y t with hnone | ⟨f, hft, hfl, hlast⟩
   · -- the first stretch
     obtain ⟨hT, hW⟩ := stretch_first P win usb sreq hok fl k X0 hI hpk y t hF hnone
-    have h := head_of_cert P win usb sreq hok y hy _ t B Rr Z L hT hW hH0 (hC0 hnone)
+    have h := head_of_cert P win usb sreq hok y hy _ t B Rr Z L hT (fun n hn => (hW n hn).toY y) hH0 (hC0 hnone)
     have e : (runBK P win usb sreq fl k (0 + t) X0) = runBK P win usb sreq fl k t X0 := by
       rw [Nat.zero_add]
     simp only [e, base_e] at h
@@ -269,7 +269,7 @@ theorem head_valid_runBK (hok : SReqB P sreq) (fl : Nat → Lane → Bool) (k : 
     · -- the stretch from f + 3
       obtain ⟨hT, hW, hh, -⟩ := stretch_after_flush P win usb sreq hok fl k X0 hI f t y
         (by omega) hF hfl (hedge f hft hfl) hlast
-      have h := head_of_cert P win usb sreq hok y hy _ (t - (f + 3)) B _ _ _ hT hW
+      have h := head_of_cert P win usb sreq hok y hy _ (t - (f + 3)) B _ _ _ hT (fun n hn => (hW n hn).toY y)
         (Or.inl hh) (hCf f (by omega) hfl hlast)
       have e : (runBK P win usb sreq fl k (f + 3 + (t - (f + 3))) X0)
           = runBK P win usb sreq fl k t X0 := by

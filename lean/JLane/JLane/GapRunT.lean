@@ -52,7 +52,7 @@ theorem ts_gapT (T : Nat) (hT : TrajY P win usb sreq y τ T) (x z : Nat) (hw : I
 /-! ### The deferred case -/
 
 theorem pb_defer_gT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) (B : Nat) (Rr : Nat → Nat)
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) (B : Nat) (Rr : Nat → Nat)
     (s w2 t : Nat)
     (hRw : (τ w2).e.now ≤ (τ w2).e.ts y + Rr w2 + 2)
     (hB : ∀ a m, a + m ≤ T → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)
@@ -87,7 +87,7 @@ theorem pb_defer_gT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
 and the first retirement at `w2 < t`: deferred past a no-prefetch head to `w2`, or `t` within one
 port wait of the start. -/
 theorem pending_startT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) (B : Nat) (Rr : Nat → Nat)
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) (B : Nat) (Rr : Nat → Nat)
     (h1 : (τ 0).held y = 1)
     (hR : ∀ x, x < T → IsRet P y (τ x).e → (τ x).e.now ≤ (τ x).e.ts y + Rr x + 2)
     (hB : ∀ a m, a + m ≤ T → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)
@@ -96,7 +96,7 @@ theorem pending_startT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
     (hh : cntT τ (fun z => Hit y z.e) t = 0) :
     (NpfAt y (τ w2).e ∧ (τ 0).e.now + t ≤ (τ w2).e.ts y + Rr w2 + PENDING_SLACK + B) ∨
       t ≤ 22 + B := by
-  obtain ⟨hb, ho⟩ := held_le_one _ (hWf 0 (by omega)) y (by omega)
+  obtain ⟨hb, ho⟩ := held_le_oneY _ y (hWf 0 (by omega)) (by omega)
   cases hwant : (τ 0).e.wantFetch y with
   | true =>
     right
@@ -116,7 +116,7 @@ retirement `#k` at `w` (capture `#(k + 2 - H0)`), still pending at `t` after ret
 at `w2`: deferred past a no-prefetch head (bound against `w2`), or within the certificate
 `Z w`. -/
 theorem pending_bound_gapT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) (B : Nat) (Rr Z : Nat → Nat)
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) (B : Nat) (Rr Z : Nat → Nat)
     (hH0 : (τ 0).held y = 1 ∨ (τ 0).held y = 2)
     (hR : ∀ x, x < T → IsRet P y (τ x).e → (τ x).e.now ≤ (τ x).e.ts y + Rr x + 2)
     (hB : ∀ a m, a + m ≤ T → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)
@@ -146,7 +146,7 @@ theorem pending_bound_gapT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
     have hr1 : cntT τ (fun z => IsRet P y z.e) (w + 1) = k + 1 := by
       rw [cntT_succ, if_pos hwb]; omega
     have hheld := held_runT P win usb sreq y τ T hT hWf (w + 1) (by omega)
-    obtain ⟨hb, ho⟩ := held_le_one _ (hWf (w + 1) (by omega)) y (by omega)
+    obtain ⟨hb, ho⟩ := held_le_oneY _ y (hWf (w + 1) (by omega)) (by omega)
     cases hwant : (τ (w + 1)).e.wantFetch y with
     | true =>
       right
@@ -176,7 +176,7 @@ theorem pending_bound_gapT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
       rw [cntT_succ, if_pos hwb]; omega
     have hrc := cntT_mono τ (fun z => IsRet P y z.e) (w + 1) (c + 1) (by omega)
     have hheld := held_runT P win usb sreq y τ T hT hWf (c + 1) (by omega)
-    obtain ⟨hb, ho⟩ := held_le_one _ (hWf (c + 1) (by omega)) y (by omega)
+    obtain ⟨hb, ho⟩ := held_le_oneY _ y (hWf (c + 1) (by omega)) (by omega)
     cases hwant : (τ (c + 1)).e.wantFetch y with
     | true =>
       right
@@ -283,7 +283,7 @@ theorem pending_bound_gapT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
 /-- **Head valid along a trajectory, from a start of `H0` words.** GapRun's head theorem with
 the start's refill (`H0 = 1`) carried by `hZS0` / `hHS0`. -/
 theorem head_late_gapT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) (B : Nat) (Rr Z L : Nat → Nat)
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) (B : Nat) (Rr Z L : Nat → Nat)
     (hH0 : (τ 0).held y = 1 ∨ (τ 0).held y = 2)
     (hR : ∀ x, x < T → IsRet P y (τ x).e → (τ x).e.now ≤ (τ x).e.ts y + Rr x + 2)
     (hB : ∀ a m, a + m ≤ T → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)

@@ -1,4 +1,4 @@
-import JLane.NpfB
+import JLane.WfY
 /-!
 # Brick C3d — the buffered engine as lane `y` sees it, along any trajectory
 (`slot_on_composition`, step 3a: the foundation for the flush as a restart)
@@ -18,9 +18,15 @@ no-prefetch hold and unlock (`want_frozenB`, `npf_unlockB`) -- each one BufEng's
 -/
 namespace JLane
 
+/-- The port as lane `y` reads it (S4a, 11-29): the FSM, its lane, the round-robin pointer, the
+branch-1 bit; the latched slot only when the port serves `y` -- on K6's run rule 1 re-latches the
+slot of another lane's tagged (edge-word) fetch, which no proof about `y` reads. -/
+def PortY (y : Lane) (a b : Engine) : Prop :=
+  a.pst = b.pst ∧ a.pl = b.pl ∧ a.prr = b.prr ∧ a.pbr1 = b.pbr1 ∧ (a.pl = y → a.pslot = b.pslot)
+
 /-- `a` agrees with `b` on everything lane `y`'s certificate reads. -/
 def AgreeY (y : Lane) (a b : EngB) : Prop :=
-  portOf a.e = portOf b.e ∧ a.e.now = b.e.now ∧ a.e.st = b.e.st ∧ a.e.cur = b.e.cur ∧
+  PortY y a.e b.e ∧ a.e.now = b.e.now ∧ a.e.st = b.e.st ∧ a.e.cur = b.e.cur ∧
     a.e.ts y = b.e.ts y ∧ a.e.sel y = b.e.sel y ∧ (∀ s, a.e.actv y s = b.e.actv y s) ∧
     (∀ s, a.e.npf y s = b.e.npf y s) ∧ a.buf y = b.buf y
 
@@ -33,12 +39,19 @@ def TrajY (T : Nat) : Prop := ∀ n, n < T → AgreeY y (τ (n + 1)) (stepB P wi
 
 /-! ### Reading `AgreeY` -/
 
-theorem agree_pst {a b : EngB} (h : AgreeY y a b) : a.e.pst = b.e.pst := by
-  have := congrArg Port.pst h.1; exact this
-theorem agree_pl {a b : EngB} (h : AgreeY y a b) : a.e.pl = b.e.pl := by
-  have := congrArg Port.pl h.1; exact this
-theorem agree_pbr1 {a b : EngB} (h : AgreeY y a b) : a.e.pbr1 = b.e.pbr1 := by
-  have := congrArg Port.pbr1 h.1; exact this
+theorem agree_pst {a b : EngB} (h : AgreeY y a b) : a.e.pst = b.e.pst := h.1.1
+theorem agree_pl {a b : EngB} (h : AgreeY y a b) : a.e.pl = b.e.pl := h.1.2.1
+theorem agree_prr {a b : EngB} (h : AgreeY y a b) : a.e.prr = b.e.prr := h.1.2.2.1
+theorem agree_pbr1 {a b : EngB} (h : AgreeY y a b) : a.e.pbr1 = b.e.pbr1 := h.1.2.2.2.1
+
+/-- The rank reads the port's FSM, lane, pointer and branch-1 bit, not its latched slot. -/
+theorem phi_portY {a b : EngB} (h : AgreeY y a b) : phi y (portOf a.e) = phi y (portOf b.e) := by
+  have h1 : (portOf a.e).pst = (portOf b.e).pst := agree_pst y h
+  have h2 : (portOf a.e).pl = (portOf b.e).pl := agree_pl y h
+  have h3 : (portOf a.e).prr = (portOf b.e).prr := agree_prr y h
+  have h4 : (portOf a.e).pbr1 = (portOf b.e).pbr1 := agree_pbr1 y h
+  unfold phi ptr
+  rw [h1, h2, h3, h4]
 
 theorem agree_hit {a b : EngB} (h : AgreeY y a b) : Hit y a.e ↔ Hit y b.e := by
   unfold Hit; rw [agree_pst y h, agree_pl y h]
@@ -151,7 +164,7 @@ theorem ts_after_wbT (T : Nat) (hT : TrajY P win usb sreq y τ T) (t : Nat) (ht 
 /-! ### The port wait along `τ` -/
 
 theorem port_waitT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) :
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) :
     ∀ (n a : Nat), a + n ≤ T → (τ a).e.wantFetch y = true → (τ a).buf y = false →
       (∀ i, i < n → ¬Hit y (τ (a + i)).e) →
       phi y (portOf (τ (a + n)).e) + n ≤ phi y (portOf (τ a).e) + chargeSumT P usb sreq y τ a n
@@ -160,19 +173,19 @@ theorem port_waitT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
     have h0 : ¬Hit y (τ a).e := by have := hnh 0 (Nat.succ_pos n); simpa using this
     have hag := hT a (by omega)
     have hstep := phi_stepB P win usb sreq y (τ a) hy hw hb h0
-    have hws := want_stepB P win usb sreq y (τ a) (hWf a (by omega)) hw hb h0
+    have hws := want_stepY P win usb sreq y (τ a) (hWf a (by omega)) hw hb h0
     have hw1 : (τ (a + 1)).e.wantFetch y = true := by rw [agree_want y hag]; exact hws.1
     have hb1 : (τ (a + 1)).buf y = false := by rw [hag.2.2.2.2.2.2.2.2]; exact hws.2
     have ih := port_waitT hok hy T hT hWf n (a + 1) (by omega) hw1 hb1
       (fun i hi => by have := hnh (i + 1) (by omega); rwa [show a + (i + 1) = a + 1 + i by omega] at this)
     have hp : phi y (portOf (τ (a + 1)).e) = phi y (portOf (stepB P win usb sreq (τ a)).e) := by
-      rw [hag.1]
+      exact phi_portY y hag
     rw [show a + (n + 1) = a + 1 + n by omega]
     show _ ≤ phi y (portOf (τ a).e) + (chargeB P usb sreq y (τ a) + chargeSumT P usb sreq y τ (a + 1) n)
     omega
 
 theorem window_leT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) (a B n : Nat)
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) (a B n : Nat)
     (han : a + n ≤ T) (hw : (τ a).e.wantFetch y = true) (hb : (τ a).buf y = false)
     (hB : ∀ m, m ≤ n → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)
     (hnh : ∀ i, i < n → ¬Hit y (τ (a + i)).e) : n ≤ 22 + B := by
@@ -188,7 +201,7 @@ theorem window_leT (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
     omega
 
 theorem window_le_19T (hok : SReqB P sreq) (hy : P.live y = true) (T : Nat)
-    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) (a B n : Nat)
+    (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) (a B n : Nat)
     (han : a + n ≤ T) (hw : (τ a).e.wantFetch y = true) (hb : (τ a).buf y = false)
     (hq : (τ a).e.pst = .scan ∨ (τ a).e.pbr1 = false)
     (hB : ∀ m, m ≤ n → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)
@@ -210,14 +223,14 @@ theorem hit_then_scanT (T : Nat) (hT : TrajY P win usb sreq y τ T) (n : Nat) (h
 
 /-! ### Conservation and the head bridge along `τ` -/
 
-theorem held_runT (T : Nat) (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n)) :
+theorem held_runT (T : Nat) (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n)) :
     ∀ n, n ≤ T → (τ n).held y + cntT τ (fun z => IsRet P y z.e) n
       = (τ 0).held y + cntT τ (fun z => Hit y z.e) n
   | 0, _ => by simp [cntT]
   | n + 1, h => by
     have ih := held_runT T hT hWf n (by omega)
     have hag := hT n (by omega)
-    have hs := held_step P win usb sreq (τ n) (hWf n (by omega)) y
+    have hs := held_stepY P win usb sreq (τ n) y (hWf n (by omega))
     rw [← agree_held y hag] at hs
     have e1 : cntT τ (fun z => IsRet P y z.e) (n + 1)
         = cntT τ (fun z => IsRet P y z.e) n + (if IsRet P y (τ n).e then 1 else 0) := rfl
@@ -227,11 +240,11 @@ theorem held_runT (T : Nat) (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n �
     omega
 
 theorem head_valid_of_countsT (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (n : Nat) (hn : n ≤ T)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (n : Nat) (hn : n ≤ T)
     (h : cntT τ (fun z => IsRet P y z.e) n + 1 ≤ cntT τ (fun z => Hit y z.e) n + (τ 0).held y) :
     (τ n).e.headValid y = true := by
   have hr := held_runT P win usb sreq y τ T hT hWf n hn
-  exact head_of_held _ (hWf n hn) y (by omega)
+  exact head_of_heldY _ y (hWf n hn) (by omega)
 
 /-! ### The no-prefetch hold along `τ` -/
 
