@@ -122,3 +122,4 @@ import JLane.K6Edge
 import JLane.K6Count
 import JLane.K6Tmo
 import JLane.K6Free
+import JLane.K6Close

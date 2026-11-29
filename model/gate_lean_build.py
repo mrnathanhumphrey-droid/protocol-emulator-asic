@@ -398,7 +398,17 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # vacuously for an ARM not timed out before its edge
        "tmo_of_wb", "armed_stepBT6", "stepBT6_rel_hit", "stepBT6_rel_wb", "runA_rel_hit",
        "runA_rel_nohit", "runA_rel_mono_nohit", "rel_after_hitA", "hnf_runA", "hit_or_clearA",
-       "hfree_runA", "hrelA_of_gap")
+       "hfree_runA", "hrelA_of_gap",
+       # K6Close.lean (S4c item 3, piece 1d): the per-lane bounds closed on K6's armed run in
+       # span form -- every writeback within K + 2 of its release (relA after an edge or from the
+       # start, tmoA after its own timeout); hM by the span rule (hG: K y + K z <= G z); S = 0
+       # while y is unarmed (K11, b', hws); the armed stretch's other-lane picks = hD (the
+       # _disarm_S charge; discharge is 1d'); the release chain with the timeout's kept release
+       "stA_wb_idle", "arms_wbA", "arms_false_of_st", "cntA_le_of_lt", "noDec_pickO",
+       "isRunA_shift", "last_armedA", "last_unarmedA", "runA_armed_succ", "runA_armE_succ",
+       "runA_armed_succ_false", "runA_ends_false", "runA_reb_lt", "runA_rel_le_dec",
+       "runA_dec_sep", "cntA_wb_shiftA", "runA_armed_wb", "runA_notmid", "armed_originA",
+       "dec_spanA", "wb_closeA", "gsumA_skip", "runA_rel_wb2", "rel_chainA_ge")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
