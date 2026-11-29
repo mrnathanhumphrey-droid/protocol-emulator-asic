@@ -113,3 +113,4 @@ import JLane.K6Spec
 import JLane.K6Wf
 import JLane.K6Ord
 import JLane.K6Arm
+import JLane.K6Wait

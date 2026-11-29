@@ -352,7 +352,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # stepBK6); Wf6 / Ord6 through the timeout's ts keep; ArmB (window lanes armed) discharges
        # the order's dispatch premise; K3 at the edge = the select flips to the spare-held edge word
        "keepTs_untag", "wf6_keepTs", "ord6_keepTs", "okOrd_disp_of_armB", "edge_flip",
-       "edge_flip_ord", "armB_step", "invA_step", "invA_run", "armB_init")
+       "edge_flip_ord", "armB_step", "invA_step", "invA_run", "armB_init",
+       # K6Wait.lean (option 2, S3a, Wilson 11-25): PC+1 by the round robin after the no-swap
+       # writeback -- the charge split into its named terms (K13 USB receive first, slot fetches
+       # for other lanes, other lanes' branch 1), the rank on K6's step, the empty head
+       # persisting, the wait bound 22 + charges on the armed run
+       "chargeB_split", "phi_step6", "fill6_noHit", "empty_step6", "bounded_dec",
+       "port_waitT6", "pc1_wait_boundT6", "pc1_capturedT6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
