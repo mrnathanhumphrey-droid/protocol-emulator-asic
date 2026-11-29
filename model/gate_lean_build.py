@@ -363,7 +363,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # killed fetch spent first), held while armed, the valid head after the timeout's keep
        "good_hit6", "buf_load6", "head_keep6", "buf_bad6", "clean_step6", "edge_survives6",
        "hasEdge_of_head6", "armNCA_step6", "armNCA_run6", "bounded_least", "chargeSumT6_add",
-       "pc1_headT6", "pc1_readyT6",
+       "pc1_headT6", "pc1_readyT6", "pc1_heldT6",
        # K6Resp.lean (S3 anchor, Wilson 11-29): the response bound on K6's armed run and the
        # FT ARM's writeback-to-deadline margin the lift prices
        "stepBT6_ts_reb", "runA_rel_step", "runA_lemA", "runA_wb_back2", "wb_bound_relA",

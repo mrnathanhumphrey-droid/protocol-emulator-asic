@@ -634,6 +634,61 @@ theorem pc1_readyT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : N
   rw [hR d]
   exact hs
 
+/-- **PC+1 ready after the timeout when the writeback swapped** (option-3 check, 11-29). The
+swap case of `pc1_readyT6`: at the window's start `y` is armed and its head is already valid (the
+FT ARM's writeback flipped the select onto the spare's untagged word -- `ftk6` false: the lane's
+offset-0 `ft_timeout` rule, and an offset-1 arming whose spare holds PC+1). Held while armed
+(never dispatched), the timeout's keep (`hkeep`, contract `k6_timeout_keep`, as in
+`pc1_readyT6`) leaves it the valid head with the lane's retirement index the cycle after. No
+refill, so none of `pc1_readyT6`'s window premises (`hh`, `hb0`, `hpet`, `hsp`, `hB`, `23 + B < d`). -/
+theorem pc1_heldT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (y : Lane) (A : EngBA) (d : Nat)
+    (hW : ∀ j, j ≤ d → Wf6 (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X)
+    (hnc : ArmNCA A) (harm : A.armed y = true)
+    (hfl : ∀ j, j < d → (runBT6 P win usb sreq isArm edge ftwt pett kt j A).ends win y = false)
+    (hend : (runBT6 P win usb sreq isArm edge ftwt pett kt d A).ends win y = true)
+    (hv : A.X.x.e.headValid y = true)
+    (hkeep : (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.e.now y) :
+    (runBT6 P win usb sreq isArm edge ftwt pett kt (d + 1) A).X.x.e.headValid y = true ∧
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (d + 1) A).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt (d + 1) A).X.x.e.sel y)
+      = (runBT6 P win usb sreq isArm edge ftwt pett kt (d + 1) A).X.x.nr y := by
+  have hR := runBT6_succ P win usb sreq isArm edge ftwt pett kt
+  -- armed through the window, so never in its own dispatch
+  have harmj : ∀ j, j ≤ d → (runBT6 P win usb sreq isArm edge ftwt pett kt j A).armed y = true := by
+    intro j
+    induction j with
+    | zero => intro _; exact harm
+    | succ j ih =>
+      intro hj
+      rw [hR j]
+      exact armed_step6 P win usb sreq isArm edge _ _ _ _ y (ih (by omega)) (hfl j (by omega))
+  have hnr : ∀ j, j ≤ d → ¬((runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.st = .wb ∧
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.cur = y) := fun j hj h =>
+    armNCA_run6 P win usb sreq isArm edge ftwt pett kt j A hnc y (harmj j hj)
+      ⟨by rw [h.1]; decide, h.2⟩
+  -- the head held from the start to `d`
+  have hheld : ∀ j, j ≤ d →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.headValid y = true := by
+    intro j hjd
+    induction j with
+    | zero => exact hv
+    | succ j ih =>
+      rw [hR j]
+      exact head_keepT6 P win usb sreq isArm edge _ _ _ _ (hW j (by omega)) y (ih (by omega))
+        (hfl j (by omega)) (hnr j (by omega))
+  have hvd := hheld d (Nat.le_refl d)
+  -- the timeout's keep of the head
+  have hE := hasEdge_of_head6 (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X y _ hvd
+    (hkeep hvd)
+  have hs := edge_survives6 P (winA win (runBT6 P win usb sreq isArm edge ftwt pett kt d A).armed) usb sreq (ftwt (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.e.now)
+    ((runBT6 P win usb sreq isArm edge ftwt pett kt d A).ends win) ((runBT6 P win usb sreq isArm edge ftwt pett kt d A).tmo win) (pett (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.e.now) (kt (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X.x.e.now) (runBT6 P win usb sreq isArm edge ftwt pett kt d A).X y hend hE
+  rw [hR d]
+  exact hs
+
 end
 
 #print axioms good_hit6
@@ -646,5 +701,6 @@ end
 #print axioms bounded_least
 #print axioms pc1_headT6
 #print axioms pc1_readyT6
+#print axioms pc1_heldT6
 
 end JLane
