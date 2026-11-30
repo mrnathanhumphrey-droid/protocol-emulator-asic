@@ -141,13 +141,30 @@ def main(apply_it):
         text = fh.read()
     # ⛔ HIGHEST LINE FIRST, so a rewrite cannot collide with a number that is
     # itself about to move onto it.
+    # ⛔ BOTH QUOTE STYLES. The gate writes entries as ("src/x.v", N, ...)
+    # and as CLASSIFIED[('src/x.v', N, ...)] / ('src/x.v', N): -- matching only
+    # the double-quoted form once moved 12 of 75 while reporting 75. Count what
+    # was actually rewritten, and refuse a move that rewrote nothing.
+    rewrote, missed = 0, []
     for f, old, new, _t in sorted(moves, key=lambda m: -m[1]):
-        a = '("%s", %d, ' % (f, old)
-        b = '("%s", %d, ' % (f, new)
-        text = text.replace(a, b)
-        a2 = '("%s", %d):' % (f, old)
-        b2 = '("%s", %d):' % (f, new)
-        text = text.replace(a2, b2)
+        n = 0
+        for q in ('"', "'"):
+            for tail in (", ", "):"):
+                a = "(%s%s%s, %d%s" % (q, f, q, old, tail)
+                b = "(%s%s%s, %d%s" % (q, f, q, new, tail)
+                n += text.count(a)
+                text = text.replace(a, b)
+        if n:
+            rewrote += 1
+        else:
+            missed.append((f, old, new))
+    if missed:
+        print()
+        print("  *** NOT WRITTEN -- %d move(s) matched no entry; nothing saved:"
+              % len(missed))
+        for f, old, new in missed:
+            print("    %s %d -> %d" % (f, old, new))
+        return 1
     # the full-case line list travels with them
     m = re.search(r"for line in \(([\d, ]+)\):", text)
     if m:
@@ -162,7 +179,7 @@ def main(apply_it):
     with io.open(GATE, "w", encoding="utf-8", newline="") as fh:
         fh.write(text)
     print()
-    print("  rewrote %d anchor(s) in test/gate_coverage.py" % len(moves))
+    print("  rewrote %d anchor(s) in test/gate_coverage.py" % rewrote)
     print("  ⛔ NOW RE-RUN THE GATE. This tool moves numbers; it does not")
     print("     adjudicate a point, and a NEW uncovered point still needs a")
     print("     written reason by hand.")
