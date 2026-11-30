@@ -66,8 +66,17 @@ ROOT = os.path.dirname(HERE)
 
 START = "u_s0.u_s12.acc_s3[13]"   # acc split by pass group (Wilson 11-27, b1): A = the stage-3 register
 DEPTH = 6
-GROUPS = (("A", r"u_s0\.u_s12\.acc_s3\["), ("B", r"u_s0\.u_s12\.dv_[rq]\["), ("D", r"u_s0\.u_s12\.dv_d\["))
-#: group flops found 11-12: A 75, B 53, D 23. Floors well under, so an RTL
+#: B / D moved to stage 3's own scratch registers with b2-i (11-30): the op-select copies drive s3_*, not the divider.
+#: ⛔ THE NETLIST NAMES 43 OF THOSE 76 FLOPS BY THE WIRES THAT ALIAS THEM, NOT BY THE REGISTER (LibreLane
+#: 3.1.0.dev4 synthesis of the b2-i RTL, 11-30: every bit carries ONE name, and these bits carry only the wire's):
+#:   s3_r[23:4] -> p_uu[19:0]      s3_d[12:0] -> p_uu[32:20]      s3_d[22:13] -> p_vv[31:22]
+#: (`P_U = {s3_d[12:0], s3_r[23:4]}`, `P_V = {s3_d[22:13], ...}` in src/project.v). So B / D match those exact
+#: bit ranges too -- nothing wider: a flop named by any other wire still counts for no group.
+GROUPS = (("A", r"u_s0\.u_s12\.acc_s3\["),
+          ("B", r"u_s0\.u_s12\.(s3_[rq]\[|p_uu\[(1[0-9]|[0-9])\]$)"),
+          ("D", r"u_s0\.u_s12\.(s3_d\[|p_uu\[(2[0-9]|3[0-2])\]$|p_vv\[(2[2-9]|3[01])\]$)"))
+#: group flops found 11-12: A 75, B 53, D 23 (b2-i, 11-30: the same 53 / 23 counted through the aliases
+#: above). Floors well under, so an RTL
 #: change that renames or drops a group reads red rather than vacuously green.
 FLOORS = {"A": 64, "B": 40, "D": 16}
 #: the ONE keep_hierarchy that keeps the three copies (src/project.v), stripped
@@ -188,9 +197,10 @@ def flow_check(env, wsl, pdk=True):
 # ---------------------------------------------------------------------------
 # judge must-fires: planted netlists
 # ---------------------------------------------------------------------------
-def _planted(merged=False, start="s", drop=None, top="top"):
+def _planted(merged=False, start="s", drop=None, top="top", alias=None):
     """start -> buf -> per-group nets -> flops of A / B / D (FLOORS of each);
-    `merged` adds one net feeding a flop of every group."""
+    `merged` adds one net feeding a flop of every group. `alias` = {group: [names]}
+    names that group's flops one bit each, as the real netlist does (b2-i, 11-30)."""
     nn, cells, bit = {}, {}, [10]
 
     def new(name):
@@ -199,7 +209,7 @@ def _planted(merged=False, start="s", drop=None, top="top"):
         return bit[0]
 
     s = new(start)
-    regs = {"A": "u_s0.u_s12.acc_s3", "B": "u_s0.u_s12.dv_r", "D": "u_s0.u_s12.dv_d"}
+    regs = {"A": "u_s0.u_s12.acc_s3", "B": "u_s0.u_s12.s3_r", "D": "u_s0.u_s12.s3_d"}
     for g, base in regs.items():
         if g == drop:
             continue
@@ -208,7 +218,10 @@ def _planted(merged=False, start="s", drop=None, top="top"):
                            "connections": {"A": [s], "Y": [sel]}}
         for i in range(FLOORS[g]):
             q = bit[0] + 1
-            nn.setdefault(base, {"bits": []})["bits"].append(q)
+            if alias and g in alias:
+                nn[alias[g][i]] = {"bits": [q]}
+            else:
+                nn.setdefault(base, {"bits": []})["bits"].append(q)
             bit[0] = q
             cells["f_%s%d" % (g, i)] = {"type": "$_DFF_P_",
                                          "port_directions": {"D": "input", "Q": "output"},
@@ -233,8 +246,27 @@ def must_fires():
             ("one select net feeds A, B and D", bool(judge(_planted(True, st), "top", start=st)[0])),
             ("start net missing", bool(judge(_planted(False, st), "top", start="u_s0.u_s12.absent")[0])),
             ("group D has no flops", bool(judge(_planted(False, st, drop="D"), "top", start=st)[0])),
-            ("top module missing", bool(judge(_planted(False, st), "nope", start=st)[0]))], \
-        not judge(_planted(False, st), "top", start=st)[0]
+            ("top module missing", bool(judge(_planted(False, st), "nope", start=st)[0])),
+            ("group D named by another wire (p_ri)",
+             bool(judge(_planted(False, st, alias=_aliases(d="u_s0.u_s12.p_ri[%d]")), "top", start=st)[0])),
+            ("group B named past its alias range (p_uu[20+])",
+             bool(judge(_planted(False, st, alias=_aliases(b_hi=True)), "top", start=st)[0]))], \
+        not judge(_planted(False, st), "top", start=st)[0] \
+        and not judge(_planted(False, st, alias=_aliases()), "top", start=st)[0]
+
+
+def _aliases(d=None, b_hi=False):
+    """B / D flop names as the b2-i netlist gives them (11-30): B = p_uu[19:0] then s3_q;
+    D = p_uu[32:20] then p_vv[31:22]. `d` renames D to another wire; `b_hi` starts B at
+    p_uu[20] (D's range) with no s3_q, so B finds nothing."""
+    if b_hi:
+        b = ["u_s0.u_s12.p_uu[%d]" % i for i in range(20, 33)] + ["u_s0.u_s12.p_ri[%d]" % i for i in range(40)]
+    else:
+        b = ["u_s0.u_s12.p_uu[%d]" % i for i in range(20)] + ["u_s0.u_s12.s3_q[%d]" % i for i in range(29)]
+    dd = ["u_s0.u_s12.p_uu[%d]" % i for i in range(20, 33)] + ["u_s0.u_s12.p_vv[%d]" % i for i in range(22, 32)]
+    if d:
+        dd = [d % i for i in range(len(dd))]
+    return {"B": b[:FLOORS["B"]], "D": dd[:FLOORS["D"]]}
 
 
 # ---------------------------------------------------------------------------

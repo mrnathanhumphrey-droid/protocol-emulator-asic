@@ -180,7 +180,7 @@ SITES = [
          "same self-proof as DIVMASK_KILLS: M_DECODE_STALE must die on the subset "
          "in both arms every run"),
     Site("model/gate_select_copies.py", "FLOORS", RECORD,
-         "minimum flops per register group (acc / dv_r+dv_q / dv_d) for the "
+         "minimum flops per register group (acc_s3 / s3_r+s3_q / s3_d) for the "
          "copy walk to count as real: 64 / 40 / 16",
          "model/gate_select_copies.py",
          "set under the counts found 11-12 on LibreLane's synthesis "
@@ -711,6 +711,12 @@ SPEC_SYMBOLS = {
     # measurements, and drift in them is caught by `check_anchors` -- which
     # names expected vs found -- rather than by an audit here.
     ("test/gate_coverage.py", "ANCHOR_TEXT"),
+    # ⭐ gate_select_copies' GROUPS (b2-i, 11-30): netlist NAME PATTERNS for the op-select groups.
+    # The digits are BIT RANGES of the wires that alias stage 3's registers in the synthesized
+    # netlist (p_uu[19:0] / p_uu[32:20] / p_vv[31:22], from `P_U` / `P_V` in src/project.v) --
+    # a declaration of which names count, not a measurement. Drift is caught there: a group
+    # under its FLOORS is red, and two must-fires plant a wrong alias.
+    ("model/gate_select_copies.py", "GROUPS"),
     # ⭐ THE CAPACITY BOUND'S CITATION (Wilson 11-29): `CAPACITY_BOUND_POINTS`
     # names 8 toggle points (signal[bit]:edge -- the digits are bit indices)
     # with their UNREACHABLE reasons, and `CAPACITY_PINS` is VERBATIM RTL /

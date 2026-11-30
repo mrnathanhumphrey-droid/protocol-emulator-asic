@@ -48,7 +48,7 @@ module tb_gcd;
     repeat (3) @(negedge clk); rst_n = 1; run = 1;
     @(negedge clk);
     // the state piece 1 leaves: stage 3 on wire 0, messages decoded up to `end`
-    dut.st = 5'd17; dut.t3 = 7'd22; dut.dv_q[15:8] = 8'd0;
+    dut.st = 5'd17; dut.t3 = 7'd22; dut.s3_q[15:8] = 8'd0;
     dut.p[8:0] = endm[8:0]; dut.s3_found = 1'b1; dut.s3_fbs = 1'b0; dut.s3_nmsg = nm[7:0];
     cyc = 0;
     while (!done && cyc < ncyc) begin @(negedge clk); cyc = cyc + 1; end

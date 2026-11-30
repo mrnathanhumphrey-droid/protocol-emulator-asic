@@ -2189,6 +2189,14 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   reg  [23:0] dv_r;                 // remainder
   reg  [22:0] dv_d;                 // divisor
   reg  [4:0]  dv_n;
+  // ⭐ b2-i (Wilson 11-27 lever (b), the divider's wide buses): the divider above is used by stages 1-2 ONLY
+  // (divides start in S_RB / S_REF2 / S_RIVAL and the x_ph path; the 11-30 traced owner map). Stage 3 kept its
+  // scratch fields in the divider's 76 bits, which made dv_q / dv_r / dv_d a hub read and written across the block.
+  // Stage 3's fields now live in their own registers, loaded from the divider on the edge into S_S3 (S_NEXT), so
+  // stage 3 starts from the same values and runs the same writes: bit-exact by construction.
+  reg  [28:0] s3_q;                 // stage 3's scratch (was dv_q): S3_E / S3_TOT / G_J..G_S / P_B / P_Q..P_TWO
+  reg  [23:0] s3_r;                 // (was dv_r): S3_TOT / G_HP / G_Q / P_B / P_U / P_LP / P_LC
+  reg  [22:0] s3_d;                 // (was dv_d): S3_FL / S3_CLEN / G_A / G_BB / P_U / P_V / P_PZ
   reg         dv_busy;
   wire [23:0] dv_try = {dv_r[22:0], dv_q[28]} - {1'b0, dv_d};
   // round(dividend / divisor) and its distance, from the quotient and remainder
@@ -2296,10 +2304,10 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define S3_FB    acc_s3[62:50]                 // frame_bits, before the multiply
 `define S3_OPEN  acc_s3[73]                    // a message is open
 `define S3_MBYTE acc_s3[74]                    // sampling a byte (else scanning)
-`define S3_E     dv_q[24:0]                 // the current interval's end
-`define S3_TOT   {dv_q[25], dv_r[23:0]}     // the total time (< 341 x 0xFFFF < 2^25)
-`define S3_FL    {dv_q[28:26], dv_d[21:0]}  // (fb p16) >> 4, all ones if >= 2^25
-`define S3_CLEN  {dv_d[22], bp}             // the current interval's length; the pre-pass maximum
+`define S3_E     s3_q[24:0]                 // the current interval's end
+`define S3_TOT   {s3_q[25], s3_r[23:0]}     // the total time (< 341 x 0xFFFF < 2^25)
+`define S3_FL    {s3_q[28:26], s3_d[21:0]}  // (fb p16) >> 4, all ones if >= 2^25
+`define S3_CLEN  {s3_d[22], bp}             // the current interval's length; the pre-pass maximum
 `define S3_BY    bh[7:0]
 `define S3_MLEN  n[7:0]
 `define S3_WP    p[8:0]
@@ -2349,13 +2357,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define G_CB     acc_s3[60:53]                 // a byte held across reads
 `define G_GRD    acc_s3[68:61]                 // the byte read
 `define G_RRET   p16[6:0]                   // where a read returns
-`define G_J      dv_q[7:0]                  // byte index from the top (counts down)
-`define G_K      dv_q[15:8]                 // byte index from the bottom; the record byte
-`define G_S      dv_q[25:16]                // the shift's source index
-`define G_HP     dv_r[8:0]                  // the group's first message
-`define G_Q      dv_r[17:9]                 // the counting scan
-`define G_A      dv_d[8:0]                  // the member being differenced
-`define G_BB     dv_d[17:9]                 // buffer B = end + L (buffer A = end)
+`define G_J      s3_q[7:0]                  // byte index from the top (counts down)
+`define G_K      s3_q[15:8]                 // byte index from the bottom; the record byte
+`define G_S      s3_q[25:16]                // the shift's source index
+`define G_HP     s3_r[8:0]                  // the group's first message
+`define G_Q      s3_r[17:9]                 // the counting scan
+`define G_A      s3_d[8:0]                  // the member being differenced
+`define G_BB     s3_d[17:9]                 // buffer B = end + L (buffer A = end)
 `define G_LEN    bh[7:0]
 `define G_CNT    n[7:0]                     // frames of this length
 `define G_USED   n1[7:0]                    // nonzero differences
@@ -2403,7 +2411,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   wire        g_better = !`G_BF || (`G_USED > `G_BU) ||
                          ((`G_USED == `G_BU) && ((!`G_LSB && `G_BL) || ((`G_LSB == `G_BL) && (`G_CNT > `G_GRD))));
   // the poly bytes: the low w bits of g are its last w / 8 bytes
-  wire        g_pb  = (`G_K == 8'd4) || ((`G_K == 8'd5) && (g_wc != 2'd1)) || (dv_q[15:9] == 7'd3 && g_wc == 2'd3);
+  wire        g_pb  = (`G_K == 8'd4) || ((`G_K == 8'd5) && (g_wc != 2'd1)) || (s3_q[15:9] == 7'd3 && g_wc == 2'd3);
   assign      raddr = (t3 >= G_INI) ? `G_RA : 9'd40 + {3'd0, w, 3'b000} + {5'd0, w, 1'b0} + {5'd0, wb};
   // ===========================================================================
   // STAGE 3, PIECE 3 (Wilson 11-05): init and xorout -- golden io_evidence +
@@ -2431,9 +2439,9 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // (option (a)): init, xorout little-endian, zeros when there is none.
   // ===========================================================================
 `define P_A      acc_s3[41:9]                  // a: the register passes, the gcd's a, the remainder
-`define P_V      {dv_d[22:13], p16[18:7], acc_s3[51:42]}   // v (32)
-`define P_B      {dv_r[3:0], dv_q[28:0]}    // b (33): P', then the gcd's b = h, then init
-`define P_U      {dv_d[12:0], dv_r[23:4]}   // u (33)
+`define P_V      {s3_d[22:13], p16[18:7], acc_s3[51:42]}   // v (32)
+`define P_B      {s3_r[3:0], s3_q[28:0]}    // b (33): P', then the gcd's b = h, then init
+`define P_U      {s3_d[12:0], s3_r[23:4]}   // u (33)
 `define P_G      {n[7:0], bh[8:0], bp[14:0]}             // g without its top bit (32)
 `define P_A1     n1[8:0]                    // m1's header
 `define P_A2     {acc_s3[74:69], wb[2:0]}      // m2's header
@@ -2446,18 +2454,18 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define P_YF     n[8]                       // the second frame's pass; xorout's CRC bytes
 `define P_LSB    a_L[0]
 `define P_WC     a_L[2:1]
-`define P_LP     dv_r[11:4]                 // the evidence scan: the last length tried
-`define P_LC     dv_r[19:12]                // ... the next (0 = none)
-`define P_Q      dv_q[8:0]                  // ... the header scan
-`define P_M0     dv_q[17:9]                 // ... the group's first frame
-`define P_PM     dv_q[26:18]                // ... the member's byte
-`define P_M0F    dv_q[27]
-`define P_TWO    dv_q[28]                   // ... a second frame was seen
-`define P_PZ     dv_d[8:0]                  // ... m_0's byte
+`define P_LP     s3_r[11:4]                 // the evidence scan: the last length tried
+`define P_LC     s3_r[19:12]                // ... the next (0 = none)
+`define P_Q      s3_q[8:0]                  // ... the header scan
+`define P_M0     s3_q[17:9]                 // ... the group's first frame
+`define P_PM     s3_q[26:18]                // ... the member's byte
+`define P_M0F    s3_q[27]
+`define P_TWO    s3_q[28]                   // ... a second frame was seen
+`define P_PZ     s3_d[8:0]                  // ... m_0's byte
 // writes: one per register (yosys refuses some multi-register LHS concatenations)
-`define P_V_W(x) begin dv_d[22:13] <= (x) >> 22; p16[18:7] <= (x) >> 10; acc_s3[51:42] <= (x); end
-`define P_B_W(x) begin dv_r[3:0] <= (x) >> 29; dv_q[28:0] <= (x); end
-`define P_U_W(x) begin dv_d[12:0] <= (x) >> 20; dv_r[23:4] <= (x); end
+`define P_V_W(x) begin s3_d[22:13] <= (x) >> 22; p16[18:7] <= (x) >> 10; acc_s3[51:42] <= (x); end
+`define P_B_W(x) begin s3_r[3:0] <= (x) >> 29; s3_q[28:0] <= (x); end
+`define P_U_W(x) begin s3_d[12:0] <= (x) >> 20; s3_r[23:4] <= (x); end
 `define P_G_W(x) begin n[7:0] <= (x) >> 24; bh[8:0] <= (x) >> 15; bp[14:0] <= (x); end
 `define P_A2_W(x) begin acc_s3[74:69] <= (x) >> 3; wb[2:0] <= (x); end
 `define P_J_W(x) begin x_ph <= (x) >> 6; why <= (x) >> 3; cls <= (x); end
@@ -2664,8 +2672,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // ⭐ s12 NOTE §3: THE OP SELECT, ONE KEPT COPY PER REGISTER GROUP. The swap test
   // chose every group's operation through ONE driver (b6: `_24011_`, a 7-buffer chain
   // across the die; the new pin: `_72831_`, one weak cell on a 0.30 pF net). Each
-  // copy drives only its own group: A = acc (`P_A`), B = dv_r/dv_q (`P_B`, the low
-  // `P_U`), D = dv_d (the high `P_U`, `P_V`). Their inputs are the §1 flags,
+  // copy drives only its own group: A = acc (`P_A`), B = s3_r/s3_q (`P_B`, the low
+  // `P_U`), D = s3_d (the high `P_U`, `P_V`). Their inputs are the §1 flags,
   // never t3.
   // ⭐ THE COPIES ARE KEPT BY (* keep_hierarchy *) ON pe_s3_opsel (Wilson 11-12,
   // the copy-mechanism ruling). (* keep *) on these select nets was tried
@@ -2727,7 +2735,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       PB_S8:   pb_nx = `P_B >> 8;
       default: pb_nx = 33'd0;
     endcase
-    // u twice: its dv_r part on group B's op, its dv_d part on group D's (§3)
+    // u twice: its s3_r part on group B's op, its s3_d part on group D's (§3)
     case (pu_op_lo)
       PU_HALF: pu_nx_lo = p_uu[0] ? ((p_uu ^ p_gf) >> 1) : (p_uu >> 1);   // u / x mod g
       PU_V:    pu_nx_lo = {1'b0, p_vv};
@@ -2774,6 +2782,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       dv_q <= 29'd0; dv_r <= 24'd0; dv_d <= 23'd0; dv_n <= 5'd0; dv_busy <= 1'b0;
+      s3_q <= 29'd0; s3_r <= 24'd0; s3_d <= 23'd0;
       st <= S_IDLE; w <= 3'd0; p <= P_FIRST; walk_go <= 1'b0; hold <= 1'b0; done <= 1'b0;
       we <= 1'b0; waddr <= {AW{1'b0}}; wdata <= 8'h00;
       has_prev <= 1'b0; last_l <= 1'b0; wend <= 1'b0;
@@ -3055,6 +3064,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
         // stage 3 follows wire 7's record (Wilson 11-05): `done` is stages 1-3
         S_NEXT: if (w == 3'd7) begin
                   w <= 3'd0; wb <= 4'd0; st <= S_S3; `T3((T_RD));
+                  s3_q <= dv_q; s3_r <= dv_r; s3_d <= dv_d;   // b2-i: stage 3 starts from the divider's values
                   s3_found <= 1'b0; s3_fbs <= 1'b0; s3_nmsg <= 8'd0;
                   s3_why <= 4'd0; g_try <= 1'b0; g_skip <= 1'b0;
                 end else begin w <= w + 3'd1; st <= S_WIRE; end
@@ -3163,10 +3173,10 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             // ================= piece 2: the GCD (golden crc_poly_gcd_s3_fit) =================
             // the record 120..127: wire | 8 (0 with no NRZ_ASYNC wire), the rest 0
             G_INI: begin
-              we <= 1'b1; waddr <= {6'b001111, dv_q[10:8]};
-              wdata <= (dv_q[10:8] == 3'd0 && s3_found) ? {5'b00001, w} : 8'd0;
+              we <= 1'b1; waddr <= {6'b001111, s3_q[10:8]};
+              wdata <= (s3_q[10:8] == 3'd0 && s3_found) ? {5'b00001, w} : 8'd0;
               `G_K <= `G_K + 8'd1;
-              if (dv_q[10:8] == 3'd7) begin
+              if (s3_q[10:8] == 3'd7) begin
                 if (s3_found && !s3_fbs) begin `G_HP <= S3_CAP; `T3((G_HDR)); end
                 else `T3((G_FIN));
               end
@@ -3282,15 +3292,15 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             // write it: 0..3 from registers (byte 3 = the group's size until G_FIN),
             // 4..7 = g's last w / 8 bytes (the low w bits: the poly without its top)
             G_CW: begin
-              if (dv_q[10]) begin
+              if (s3_q[10]) begin
                 if (g_pb) begin `G_RA <= al[8:0]; `G_RRET <= G_CW1; `T3((G_RD)); end
                 else begin
-                  we <= 1'b1; waddr <= {6'b001111, dv_q[10:8]}; wdata <= 8'd0; `G_K <= `G_K + 8'd1;
-                  if (dv_q[10:8] == 3'd7) `T3((G_GNX));
+                  we <= 1'b1; waddr <= {6'b001111, s3_q[10:8]}; wdata <= 8'd0; `G_K <= `G_K + 8'd1;
+                  if (s3_q[10:8] == 3'd7) `T3((G_GNX));
                 end
               end else begin
-                we <= 1'b1; waddr <= {6'b001111, dv_q[10:8]}; `G_K <= `G_K + 8'd1;
-                case (dv_q[9:8])
+                we <= 1'b1; waddr <= {6'b001111, s3_q[10:8]}; `G_K <= `G_K + 8'd1;
+                case (s3_q[9:8])
                   2'd0:    wdata <= {1'b0, `G_LSB, 1'b0, 1'b1, 1'b1, w};
                   2'd1:    wdata <= {(`G_LEN > 8'd63) ? 6'd63 : bh[5:0], g_wc};
                   2'd2:    wdata <= `G_USED;
@@ -3299,9 +3309,9 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               end
             end
             G_CW1: begin
-              we <= 1'b1; waddr <= {6'b001111, dv_q[10:8]}; wdata <= `G_GRD;
+              we <= 1'b1; waddr <= {6'b001111, s3_q[10:8]}; wdata <= `G_GRD;
               `G_J <= `G_J - 8'd1; `G_K <= `G_K + 8'd1;
-              `T3(((dv_q[10:8] == 3'd7) ? G_GNX : G_CW));
+              `T3(((s3_q[10:8] == 3'd7) ? G_GNX : G_CW));
             end
             // the other bit order, else the next header (hp + L + 1)
             G_GNX:  if (!`G_LSB) begin `G_LSB <= 1'b1; `T3((G_GRP)); end
@@ -3428,7 +3438,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               we <= 1'b1; waddr <= 9'd128 + {1'b0, `P_J}; `P_J_W((`P_J + 8'd1))
               // init unsolved: 128..135 are zero but for the reason code (128, bits 3..0)
               wdata <= !`P_IO ? ((`P_J == 8'd0) ? {4'd0, s3_why} : 8'd0)
-                       : (`P_J < 8'd4) ? dv_q[7:0] : acc_s3[16:9];
+                       : (`P_J < 8'd4) ? s3_q[7:0] : acc_s3[16:9];
               if (`P_J == 8'd7) `T3((T_DONE));
             end
             // a store read: data 2 cycles after the request
@@ -3440,8 +3450,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           // piece 3's a, b, u, v: one write each, its operation chosen above
           if (pa_op != PA_HOLD) `P_A <= pa_nx;
           if (pb_op != PB_HOLD) `P_B_W((pb_nx))
-          if (pu_op_hi != PU_HOLD) dv_d[12:0] <= pu_nx_hi >> 20;
-          if (pu_op_lo != PU_HOLD) dv_r[23:4] <= pu_nx_lo;
+          if (pu_op_hi != PU_HOLD) s3_d[12:0] <= pu_nx_hi >> 20;
+          if (pu_op_lo != PU_HOLD) s3_r[23:4] <= pu_nx_lo;
           // §2: the divisor's top, the step before each loop (d is fixed through it)
 `ifdef M_DIVMASK_LATE
           if (f3[F_V1] | f3[F_V3]) p_dm <= top1(`P_B);
@@ -3481,6 +3491,12 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   always @(posedge clk)
     if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && f3[F_DV] && p_lt_div !== ((p_ri ^ p_d) < p_ri)) begin
       $display("*** ASSERT pe_pit_s12 s12-2: mask test %b != (r ^ d) < r at t3 = %0d", p_lt_div, t3);
+      $finish;
+    end
+  //  b2-i (11-30): the entry copy is exact only if no divide is running when stage 3 starts
+  always @(posedge clk)
+    if (s12_rst_seen && rst_n === 1'b1 && run && st == S_NEXT && w == 3'd7 && dv_busy) begin
+      $display("*** ASSERT pe_pit_s12 s12-5: stage 3 entered with a divide running (dv_n = %0d)", dv_n);
       $finish;
     end
   //  §4: the tree compare equals `<` (11-12)
