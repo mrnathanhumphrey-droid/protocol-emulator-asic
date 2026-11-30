@@ -34,7 +34,7 @@ prepush test/run_within_mf.py
 prepush model/gate_live_price.py
 prepush model/gate_uart_spacing.py
 prepush model/gate_spi_premise.py
-prepush model/b6_slack.py
+debt model/b6_slack.py STALE by design (Wilson 11-29): b6's slack record predates the PIT acc split; held until the finished-RTL harden re-measures it (ci/prepush_debts.json)
 prepush model/gate_lean_anchors.py
 prepush model/gen_op_reads.py
 prepush model/gate_sim_runs.py
@@ -60,7 +60,7 @@ ci-only model/gate_f2_local.py needs the M_COMB_OUT netlist (PE_NETLIST_COMB_JSO
 ci-only model/gate_cdc.py needs the M_CDC_RAW netlist (PE_NETLIST_CDCRAW_JSON), built by CI's netlist step
 ci-only model/gate_cdc_qual.py shard cdcq: CDC simulations
 ci-only model/gate_macro_inputs.py shard cdcq: CDC simulations
-ci-only model/gate_select_copies.py LibreLane synthesis twice in its container (CI sets up the image + PDK)
+ci-only model/gate_select_copies.py RED-AT-ORIGIN (the b6 RTL tie, Wilson 11-29): LibreLane synthesis twice in its container (CI sets up the image + PDK); its b6 section reads model/b6_slack.json STALE after the PIT acc split; owner agent 1; clears: the finished-RTL harden (b6 re-measured, record regenerated)
 ci-only test/run_ckack.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_i2c.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_recert.py shard sim2: simulations + kill audit, ~610 s in CI

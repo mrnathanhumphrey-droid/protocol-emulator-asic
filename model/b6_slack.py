@@ -22,10 +22,20 @@ key of src/config.json at the harden commit, except comments and the spread vari
 PL_WIRE_LENGTH_COEF. Any key that moves, disappears or is added reads STALE -- red, never a pass --
 until the runs are re-measured on the new configuration and the record regenerated.
 
-    problems(record=None, config=None) -> [problem]   (empty: b6 holds on the configuration of record)
+⛔ THE RTL TIE (Wilson 11-29). The configuration tie cannot see an RTL change: the PIT acc split
+(46e7a52) rewrote the logic b6's path starts from while every config key stayed put. The record
+therefore also carries a hash of each module b6's path runs through (B6_MODULES), taken from the
+harden commit's src/project.v. A module whose text differs from its recorded hash reads STALE --
+red, never a pass -- until b6 is re-measured on that RTL. As ruled, post-route slack is measured
+once, on the finished RTL; until then this record is STALE by design, and the gate says so.
+
+    problems(record=None, config=None, rtl=None) -> [problem]   (empty: b6 holds on the record's
+                                                                  configuration and RTL)
 
 Must-fires (self_test): a run below the threshold is red; a net with no slack is red; an empty
-record is red; a moved key is STALE; an added key is STALE; the record as measured passes.
+record is red; a moved key is STALE; an added key is STALE; a changed b6 module is STALE; a record
+with no RTL tie is STALE; a b6 module missing from the tree is red; the module reader finds both
+modules with LF or CRLF and refuses a prefix name; the record as measured passes.
 """
 from __future__ import annotations
 
@@ -46,6 +56,8 @@ THRESHOLD_NS = 1.5
 NETS = ("u_s0.u_s12.op_anz", "u_s0.u_s12.p_lt_s0")
 #: the spread variable: each run sets it; it is not part of the configuration of record
 SPREAD_KEY = "PL_WIRE_LENGTH_COEF"
+#: the modules b6's path runs through: the s12 swap step and the per-group select copies
+B6_MODULES = (("src/project.v", "pe_pit_s12"), ("src/project.v", "pe_s3_opsel"))
 MAX_RPT = os.path.join("runs", "wokwi", "58-openroad-stapostpnr", "nom_slow_1p08V_125C", "max.rpt")
 
 
@@ -68,6 +80,34 @@ def scan(rpt_text):
     return {k: ([via[k], "eq"] if via[k] is not None else [last, "ge"]) for k in NETS}
 
 
+def module_text(text, name):
+    """the text of `module <name>` through its `endmodule`, CR stripped; None unless found once"""
+    lines = text.replace("\r\n", "\n").split("\n")
+    starts = [i for i, l in enumerate(lines) if re.match(r"module\s+%s\b" % re.escape(name), l)]
+    if len(starts) != 1:
+        return None
+    for j in range(starts[0], len(lines)):
+        if lines[j].startswith("endmodule"):
+            return "\n".join(lines[starts[0]:j + 1]) + "\n"
+    return None
+
+
+def rtl_tie(read=None):
+    """{"file:module": sha256 of its text} for B6_MODULES; a module not found once maps to None"""
+    import hashlib
+    if read is None:
+        def read(f):
+            with open(os.path.join(ROOT, f), encoding="utf-8", errors="replace", newline="") as fh:
+                return fh.read()
+    out, cache = {}, {}
+    for f, m in B6_MODULES:
+        if f not in cache:
+            cache[f] = read(f)
+        body = module_text(cache[f], m)
+        out["%s:%s" % (f, m)] = hashlib.sha256(body.encode("utf-8")).hexdigest() if body else None
+    return out
+
+
 def tie_of(config):
     return {k: v for k, v in config.items() if not k.startswith("//") and k != SPREAD_KEY}
 
@@ -81,6 +121,14 @@ def write(run_dirs, commit):
     else:
         cfg = json.loads(subprocess.run(["git", "-C", ROOT, "show", "%s:src/config.json" % commit],
                                         capture_output=True, text=True, check=True).stdout)
+    # PE_B6_PROJECT_V: the harden commit's src/project.v, exported the same way
+    if os.environ.get("PE_B6_PROJECT_V"):
+        with open(os.environ["PE_B6_PROJECT_V"], encoding="utf-8", errors="replace", newline="") as fh:
+            pv = fh.read()
+    else:
+        pv = subprocess.run(["git", "-C", ROOT, "show", "%s:src/project.v" % commit],
+                            capture_output=True, text=True, check=True, encoding="utf-8",
+                            errors="replace").stdout
     runs = {}
     for d in run_dirs:
         name = os.path.basename(os.path.normpath(d))
@@ -91,7 +139,7 @@ def write(run_dirs, commit):
         runs[name] = {"coef": coef, "slack_ns": sl}
     rec = {"what": "b6 slow-corner slack per run of the spread (model/b6_slack.py)",
            "commit": commit, "threshold_ns": THRESHOLD_NS, "nets": list(NETS),
-           "runs": runs, "config": tie_of(cfg)}
+           "runs": runs, "config": tie_of(cfg), "rtl": rtl_tie(lambda f: pv)}
     with open(RECORD, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(rec, fh, indent=1, sort_keys=True)
         fh.write("\n")
@@ -103,11 +151,22 @@ def load():
         return json.load(fh)
 
 
-def problems(record=None, config=None):
+def problems(record=None, config=None, rtl=None):
     import config_tie as CT
     rec = load() if record is None else record
     cfg = CT.config_of_record() if config is None else config
+    cur = rtl_tie() if rtl is None else rtl
     out = []
+    tied = rec.get("rtl") or {}
+    if not tied:
+        out.append("STALE: the record carries no RTL tie -- re-measure b6 and regenerate the record")
+    for key in sorted(set(tied) | set(cur)):
+        if cur.get(key) is None:
+            out.append("%s: not found exactly once in the tree -- the RTL tie cannot be checked" % key)
+        elif tied and tied.get(key) != cur[key]:
+            out.append("STALE: %s changed after b6 was measured at %s -- re-measure b6 on this RTL "
+                       "(ruled: once, on the finished RTL) and regenerate the record"
+                       % (key, rec.get("commit")))
     runs = rec.get("runs") or {}
     if not runs:
         out.append("b6 slack record has NO runs: nothing measured")
@@ -134,19 +193,32 @@ def problems(record=None, config=None):
 
 def self_test():
     good = {"runs": {"r": {"coef": 0.025, "slack_ns": {n: [THRESHOLD_NS + 1.0, "eq"] for n in NETS}}},
-            "config": {"SYNTH_STRATEGY": "AREA 0"}}
+            "config": {"SYNTH_STRATEGY": "AREA 0"}, "rtl": {"src/project.v:pe_pit_s12": "h"}}
     cfg = {"SYNTH_STRATEGY": "AREA 0", SPREAD_KEY: 0.026, "// note": "x"}
+    rt = {"src/project.v:pe_pit_s12": "h"}
     low = json.loads(json.dumps(good))
     low["runs"]["r"]["slack_ns"][NETS[0]] = [THRESHOLD_NS - 0.001, "eq"]
     nonet = json.loads(json.dumps(good))
     del nonet["runs"]["r"]["slack_ns"][NETS[1]]
+    norec = json.loads(json.dumps(good))
+    del norec["rtl"]
+    pv = "\n".join(["x", "module pe_pit_s12 #(parameter integer AW = 9) (", "  input clk);",
+                    "endmodule", "module pe_s3_opsel (", ");", "endmodule", ""])
+    reads = all(module_text(pv.replace("\n", nl), m) for nl in ("\n", "\r\n")
+                for m in ("pe_pit_s12", "pe_s3_opsel"))
     return [
-        ("a run below the threshold is red", bool(problems(low, cfg))),
-        ("a net with no slack is red", bool(problems(nonet, cfg))),
-        ("an empty record is red", bool(problems(dict(good, runs={}), cfg))),
-        ("a moved key is STALE", bool(problems(good, dict(cfg, SYNTH_STRATEGY="DELAY 4")))),
-        ("an added key is STALE", bool(problems(good, dict(cfg, GRT_LAYER_ADJUSTMENTS=[0, 0.5])))),
-        ("the record as measured passes", not problems(good, cfg)),
+        ("a run below the threshold is red", bool(problems(low, cfg, rt))),
+        ("a net with no slack is red", bool(problems(nonet, cfg, rt))),
+        ("an empty record is red", bool(problems(dict(good, runs={}), cfg, rt))),
+        ("a moved key is STALE", bool(problems(good, dict(cfg, SYNTH_STRATEGY="DELAY 4"), rt))),
+        ("an added key is STALE", bool(problems(good, dict(cfg, GRT_LAYER_ADJUSTMENTS=[0, 0.5]), rt))),
+        ("a changed b6 module is STALE", bool(problems(good, cfg, {"src/project.v:pe_pit_s12": "h2"}))),
+        ("a record with no RTL tie is STALE", bool(problems(norec, cfg, rt))),
+        ("a b6 module missing from the tree is red",
+         bool(problems(good, cfg, {"src/project.v:pe_pit_s12": None}))),
+        ("the module reader: LF, CRLF, no prefix match",
+         reads and module_text(pv, "pe_pit_s1") is None),
+        ("the record as measured passes", not problems(good, cfg, rt)),
     ]
 
 

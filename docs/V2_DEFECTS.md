@@ -176,3 +176,28 @@ take 0 while `run` is low. Must-fire: `run` drops for exactly one cycle as a wal
 next `P_WAIT` must not exit on the old done (red on the pre-fix RTL, green after). `walk.sby` then
 drops its two-cycle assumption. Lands with the acc split and the a1 revert's successor commit, so the
 netlist re-rolls once.
+
+**Reachable trace (BMC, 2026-11-29; recorded, Wilson 11-29).** The must-fire as a bounded model check
+on `pe_pit_s0` with the gold `pe_pit_s12` inside: from reset, free inputs, the record count held
+while a run lasts (`walk.sby`'s environment), and NO assumption on `run`'s pulse width. The property:
+every exit from `P_WAIT` (phase 21) follows a decoder `walk_done` seen after that `P_WAIT` was entered.
+On the pre-fix stage 0 it fails at step 5:
+
+| step | `rst_n` | `run` | phase | `walk_done` | `wdone_p2` |
+|---|---|---|---|---|---|
+| 0 | 0 | 0 | 0 | 0 | 0 |
+| 1 | 1 | 1 | 0 | 0 | 0 |
+| 2 | 1 | 1 | 21 (`P_WAIT`) | 0 | 0 |
+| 3 | 1 | **0** | 21 | **1** | 0 |
+| 4 | 1 | 1 | 0 | 0 | 0 |
+| 5 | 1 | 1 | 21 (the restart's `P_WAIT`) | 0 | **1**: exits on the old done |
+
+`run` drops for exactly one cycle, on the cycle of the walk's `walk_done`. The restart's first
+`P_WAIT` then meets that marker at `wdone_p2`, with no `walk_done` of its own since it entered.
+
+**Fixed in.** 46e7a52: `wdone_p1 <= walk_done & run; wdone_p2 <= wdone_p1 & run;`. The same check
+passes to depth 40 on the fixed stage 0. Evidence, kept off-repo with agent 1's proof runs (the
+repo ignores `*.vcd`): the counterexample `wd_pre/engine_0/trace.vcd`, the failing run
+`wd_pre.run.log` (smtbmc yices, FAIL at step 5, 4 s) and the passing run `wd_fix.run.log` (PASS
+to depth 40, 117 s). The coverage re-sweep after the fix measured the same toggle points as before
+it.

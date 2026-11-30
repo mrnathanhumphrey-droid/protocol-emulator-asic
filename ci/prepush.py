@@ -150,9 +150,11 @@ def debt_gates(gl, rs):
 def self_test(gl):
     """check must reject what it claims to (planted lists)."""
     good = [("prepush", g) for g in gl]
-    ok = not problems(gl, good)
+    # db={}: the control is a planted list like the must-fires below, so it must not read the real
+    # ci/prepush_debts.json (whose entries name `debt` rows this all-prepush list does not have)
+    ok = not problems(gl, good, db={})
     if not ok:
-        print("    *** the all-prepush control list is red: %s" % problems(gl, good)[:2])
+        print("    *** the all-prepush control list is red: %s" % problems(gl, good, db={})[:2])
     for what, plant, ex in (
             ("an unlisted gate", good[1:], None),
             ("a gate listed twice", good + [("ci-only", gl[0], "x")], None),

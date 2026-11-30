@@ -1,0 +1,10 @@
+{
+ "model/b6_slack.py": {
+  "clears": "model/b6_slack.py",
+  "expect": [
+   "*** STALE: src/project.v:pe_pit_s12 changed after b6 was measured at 9c0df0c -- re-measure b6 on this RTL (ruled: once, on the finished RTL) and regenerate the record"
+  ],
+  "owner": "agent 1",
+  "why": "Wilson 11-29: b6's post-route slack record (measured at 9c0df0c) is STALE after the PIT acc split; no harden for it now -- post-route slack is measured once, on the finished RTL, and the record regenerated (python3 model/b6_slack.py --write), which turns this gate green and retires the debt"
+ }
+}
