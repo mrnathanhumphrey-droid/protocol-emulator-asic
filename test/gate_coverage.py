@@ -2006,12 +2006,9 @@ FALLBACK_TOP_ONLY = ("EN_PIT",)
 FALLBACK_PASS = ".EN_SLOTBUF(EN_SLOTBUF), .EN_SYMGEN(EN_SYMGEN), .EN_FLAGS(EN_FLAGS), .EN_DS(EN_DS),"
 
 
-def check_fallback_defaults(texts=None) -> int:
-    """The DEAD_CONFIG fallback entries' premise: every switch defaults to 1 in
-    both files (exactly one declaration each) and the top passes all four on.
-    `texts` = {path: source} replaces the files (the must-fire)."""
-    print()
-    print("  --- the fallback ladder's switch-off arms (DEAD_CONFIG, 81e1088) ---")
+def _fallback_problems(texts=None):
+    """[problem] for the fallback premise; `texts` = {path: source} replaces the
+    files (the must-fires). Quiet: check_fallback_defaults prints."""
     src = {}
     for f in ("src/project.v", "src/pe_engine.v"):
         if texts and f in texts:
@@ -2033,6 +2030,15 @@ def check_fallback_defaults(texts=None) -> int:
                     bad.append("%s: %s declared %s" % (f, sw, got or "nowhere"))
     if FALLBACK_PASS not in src["src/project.v"]:
         bad.append("src/project.v: the pass-through to pe_engine is not as recorded")
+    return bad
+
+
+def check_fallback_defaults(texts=None) -> int:
+    """The DEAD_CONFIG fallback entries' premise: every switch defaults to 1 in
+    both files (exactly one declaration each) and the top passes all four on."""
+    print()
+    print("  --- the fallback ladder's switch-off arms (DEAD_CONFIG, 81e1088) ---")
+    bad = _fallback_problems(texts)
     if bad:
         for b in bad:
             print("    *** %s" % b)
@@ -2374,16 +2380,19 @@ def main() -> int:
     rc |= check_capacity_bound(agg)
     _pv = open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8").read()
     rc |= check_fallback_defaults()
-    _pl = _pv.replace("parameter integer EN_FLAGS   = 1", "parameter integer EN_FLAGS   = 0", 1)
-    _red = _pl != _pv and check_fallback_defaults({"src/project.v": _pl}) != 0
-    print("    must-fire: EN_FLAGS default 0 turns the fallback entries red   %s"
-          % ("red  ok" if _red else "*** MISSED"))
-    rc |= 0 if _red else 1
-    _pl = _pv.replace("parameter integer EN_PIT     = 1", "parameter integer EN_PIT     = 0", 1)
-    _red = _pl != _pv and check_fallback_defaults({"src/project.v": _pl}) != 0
-    print("    must-fire: EN_PIT default 0 turns the fallback entries red     %s"
-          % ("red  ok" if _red else "*** MISSED"))
-    rc |= 0 if _red else 1
+    # ⛔ each must-fire needs ITS OWN planted problem: present when planted, absent
+    # unplanted. "The planted run is red" alone passed vacuously whenever the base
+    # check was already red (seen 11-29, a broken EN_PIT pattern).
+    _base = _fallback_problems()
+    for _sw, _decl in (("EN_FLAGS", "parameter integer EN_FLAGS   = "),
+                       ("EN_PIT", "parameter integer EN_PIT     = ")):
+        _pl = _pv.replace(_decl + "1", _decl + "0", 1)
+        _want = "src/project.v: %s declared ['0']" % _sw
+        _red = (_pl != _pv and _want in _fallback_problems({"src/project.v": _pl})
+                and _want not in _base)
+        print("    must-fire: %-8s default 0 turns the fallback entries red   %s"
+              % (_sw, "red  ok" if _red else "*** MISSED"))
+        rc |= 0 if _red else 1
     # must-fire: a bigger capture, and a lower floor, each turn the 8 entries red
     with open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8", errors="replace") as fh:
         _pv = fh.read()
