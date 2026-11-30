@@ -146,3 +146,33 @@ across all 19 `run_usbaddr` scenarios with the host shifted 0-59 cycles, **0 / 1
 Locked by `run_ftflush`'s `plain1` / `plain2` (+ `_t2`) images, which the clean build must run with
 no assert. The plain placement pairs (plain at FT PC+1, plain at FT PC+2) are COVERED by this
 probe; they go into the placement-pair audit (Wilson item 7, not yet built) as covered, citing it.
+
+## V2E3 — a one-cycle `run` drop as a walk ends lets stage 0's next P_WAIT exit on the OLD walk's done (found 2026-11-28)
+
+**What.** `pe_pit_s0` pipes the decoder's `walk_done` through `wdone_p1` / `wdone_p2`
+(`src/project.v`, the shared pipeline register: `wdone_p1 <= walk_done; wdone_p2 <= wdone_p1;`),
+and stage 0 leaves `P_WAIT` on `wdone_p2`. Only reset clears the pipe; `!run` does not. If `run`
+drops for exactly one cycle while a walk's done marker is in the pipe, the restarted run's first
+walk enters `P_WAIT` with the old marker still one or two cycles from `wdone_p2`, and stage 0 leaves
+`P_WAIT` on it, before its own walk has delivered a record.
+
+**Effect.** Stage 0 proceeds past a walk that has not run: the phase after that `P_WAIT` reads per-wire
+state the new walk has not yet built. The pin-level difference (which roles, refusal or record it
+changes) has not been measured.
+
+**Seen on.** The walker-contract proof (`walk.sby`, 2026-11-28, pe_pit_s0 with pe_pit_s12, free
+inputs): the contract holds only with an environment assumption that a `run` low pulse lasts at least
+two cycles, and the stale marker is what that assumption excludes. No image or bench of record drops
+`run` for one cycle, which is why the gate set stayed green. Whether a host can produce a one-cycle
+drop through the mode path is not established; the fix makes the question moot.
+
+**Introduced in.** 76523de (v2 PIT stage 0: pipelined fold, the shared pipeline register).
+
+**v1.** Not present: `v1-lock` has no PIT.
+
+**Fix (Wilson 11-29): clear the pipe on `!run`, in RTL.** A host rule ("hold `run` low for at least
+two cycles") would be a trap of the same class as V2E2; the RTL fix is cheap. `wdone_p1` / `wdone_p2`
+take 0 while `run` is low. Must-fire: `run` drops for exactly one cycle as a walk ends, and stage 0's
+next `P_WAIT` must not exit on the old done (red on the pre-fix RTL, green after). `walk.sby` then
+drops its two-cycle assumption. Lands with the acc split and the a1 revert's successor commit, so the
+netlist re-rolls once.

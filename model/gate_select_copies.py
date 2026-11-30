@@ -31,7 +31,7 @@ own Yosys.Synthesis step (dockerized, the pinned version) on the tree, twice:
 ⛔ ONE FLOW (Wilson 11-12): the local path runs the ttihp27a mirror and is
 REFUSED unless ci/flow_pins.py matches gds.yaml's pins; the retired dev3 flow
 is a must-fire.
-"merged" = a net in the forward cone of u_s0.u_s12.acc[13] (combinational,
+"merged" = a net in the forward cone of u_s0.u_s12.acc_s3[13] (combinational,
 flops stop the walk) that reaches flops of ALL of A, B and D within 6 levels.
 The group flops must be found (floors below) or the walk is vacuous: red.
 
@@ -64,9 +64,9 @@ except Exception:
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
-START = "u_s0.u_s12.acc[13]"
+START = "u_s0.u_s12.acc_s3[13]"   # acc split by pass group (Wilson 11-27, b1): A = the stage-3 register
 DEPTH = 6
-GROUPS = (("A", r"u_s0\.u_s12\.acc\["), ("B", r"u_s0\.u_s12\.dv_[rq]\["), ("D", r"u_s0\.u_s12\.dv_d\["))
+GROUPS = (("A", r"u_s0\.u_s12\.acc_s3\["), ("B", r"u_s0\.u_s12\.dv_[rq]\["), ("D", r"u_s0\.u_s12\.dv_d\["))
 #: group flops found 11-12: A 75, B 53, D 23. Floors well under, so an RTL
 #: change that renames or drops a group reads red rather than vacuously green.
 FLOORS = {"A": 64, "B": 40, "D": 16}
@@ -199,7 +199,7 @@ def _planted(merged=False, start="s", drop=None, top="top"):
         return bit[0]
 
     s = new(start)
-    regs = {"A": "u_s0.u_s12.acc", "B": "u_s0.u_s12.dv_r", "D": "u_s0.u_s12.dv_d"}
+    regs = {"A": "u_s0.u_s12.acc_s3", "B": "u_s0.u_s12.dv_r", "D": "u_s0.u_s12.dv_d"}
     for g, base in regs.items():
         if g == drop:
             continue

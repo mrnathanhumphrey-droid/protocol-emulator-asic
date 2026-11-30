@@ -1614,7 +1614,7 @@ module pe_pit_s0 #(parameter integer AW = 9) (
       p1_civ <= {TW{1'b0}}; p_aux <= {TW{1'b0}};
       last_t <= {TW{1'b0}}; pend_x <= {TW{1'b0}};
     end else begin
-      p1_v <= rec_v; p2_v <= p1_v; wdone_p1 <= walk_done; wdone_p2 <= wdone_p1;
+      p1_v <= rec_v; p2_v <= p1_v; wdone_p1 <= walk_done & run; wdone_p2 <= wdone_p1 & run;   // V2E3: !run clears the done pipe
       if (rec_v) begin
         p1_rm <= rm; p1_lv <= lv;
         p1_dt <= (iv >= 16'd2) ? 2'd2 : iv[1:0];          // the clocked fold's ages (sat 2)
@@ -2250,8 +2250,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   //   PRE:      IVMAX [15:0] (cut 3: the longest interval, free before the bank)
   //   PHASE:    PH [58:44]  PHDONE 59 (cut 7: the phase from a closing walk -- the
   //             first interval again, divided by the FINAL P_hat; no t0, no phase register)
-  reg  [74:0] acc;
-  wire        qual   = (acc[8:0] >= n_act - {3'd0, n_act[8:3]}) && ({acc[17:9], 1'b0} >= {1'b0, n_idl});
+  reg  [74:0] acc_bk, acc_s3; reg  [65:0] acc_s2;   // acc split by pass group (Wilson 11-27, b1): bank / stage 2 (writes 65..0) / stage 3
+  wire        qual   = (acc_bk[8:0] >= n_act - {3'd0, n_act[8:3]}) && ({acc_bk[17:9], 1'b0} >= {1'b0, n_idl});
   // stage 2's tests, reduced to flags as its walk ends (frees the accumulator)
   reg         f_clock, f_manch, f_nrzi, f_irreg, f_atry, f_body, a_idle;
   // ASYNC: the frame length under test, and the one found
@@ -2261,8 +2261,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   reg  [2:0]  cls, why;
   reg         cond, wh, f_span;
   reg  [3:0]  wb;
-  wire [12:0] fb     = (cls != C_ASYNC) ? 13'd0 : f_span ? acc[34:22] + 13'd1 : {9'd0, a_L};
-  wire [7:0]  frames = (cls != C_ASYNC || !f_span) ? 8'd0 : (acc[43:35] > 9'd255) ? 8'd255 : acc[42:35];   // v1-literal-ok: an 8-bit saturation clamp, not a store address
+  wire [12:0] fb     = (cls != C_ASYNC) ? 13'd0 : f_span ? acc_s2[34:22] + 13'd1 : {9'd0, a_L};
+  wire [7:0]  frames = (cls != C_ASYNC || !f_span) ? 8'd0 : (acc_s2[43:35] > 9'd255) ? 8'd255 : acc_s2[42:35];   // v1-literal-ok: an 8-bit saturation clamp, not a store address
 
   wire [8:0]  cnt_w [0:7];
   genvar gi;
@@ -2289,13 +2289,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // (its borrow is every compare), a few cycles a step, and every wide value in
   // a register stages 1-2 are done with (their records are written):
   // ===========================================================================
-`define S3_X     acc[24:0]                  // the scan point; the byte's start s while sampling
-`define S3_LQ    acc[49:25]                 // le + p16 + p16/4 (the gap test); the sample point while sampling
-`define S3_P30   acc[29:0]                  // the fl product {LQ[4:0], X}, before the decode
-`define S3_SA    acc[72:50]                 // (2b + 3) p16 (< 17 x 2^18)
-`define S3_FB    acc[62:50]                 // frame_bits, before the multiply
-`define S3_OPEN  acc[73]                    // a message is open
-`define S3_MBYTE acc[74]                    // sampling a byte (else scanning)
+`define S3_X     acc_s3[24:0]                  // the scan point; the byte's start s while sampling
+`define S3_LQ    acc_s3[49:25]                 // le + p16 + p16/4 (the gap test); the sample point while sampling
+`define S3_P30   acc_s3[29:0]                  // the fl product {LQ[4:0], X}, before the decode
+`define S3_SA    acc_s3[72:50]                 // (2b + 3) p16 (< 17 x 2^18)
+`define S3_FB    acc_s3[62:50]                 // frame_bits, before the multiply
+`define S3_OPEN  acc_s3[73]                    // a message is open
+`define S3_MBYTE acc_s3[74]                    // sampling a byte (else scanning)
 `define S3_E     dv_q[24:0]                 // the current interval's end
 `define S3_TOT   {dv_q[25], dv_r[23:0]}     // the total time (< 341 x 0xFFFF < 2^25)
 `define S3_FL    {dv_q[28:26], dv_d[21:0]}  // (fb p16) >> 4, all ones if >= 2^25
@@ -2341,13 +2341,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // a key: more differences, then bit order MSB-first, then the larger group,
   // then the earlier (= the one found first). Every value in an idle register.
   // ===========================================================================
-`define G_RA     acc[8:0]                   // the read address
-`define G_DX     acc[19:9]                  // deg x (the buffer being reduced)
-`define G_DY     acc[30:20]                 // deg y (= g between differences)
-`define G_DN     acc[41:31]                 // a pass's top set bit
-`define G_TZ     acc[52:42]                 // a pass's lowest set bit (the shift)
-`define G_CB     acc[60:53]                 // a byte held across reads
-`define G_GRD    acc[68:61]                 // the byte read
+`define G_RA     acc_s3[8:0]                   // the read address
+`define G_DX     acc_s3[19:9]                  // deg x (the buffer being reduced)
+`define G_DY     acc_s3[30:20]                 // deg y (= g between differences)
+`define G_DN     acc_s3[41:31]                 // a pass's top set bit
+`define G_TZ     acc_s3[52:42]                 // a pass's lowest set bit (the shift)
+`define G_CB     acc_s3[60:53]                 // a byte held across reads
+`define G_GRD    acc_s3[68:61]                 // the byte read
 `define G_RRET   p16[6:0]                   // where a read returns
 `define G_J      dv_q[7:0]                  // byte index from the top (counts down)
 `define G_K      dv_q[15:8]                 // byte index from the bottom; the record byte
@@ -2395,7 +2395,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   wire [7:0]  g_d   = `G_LSB ? {g_dv[0], g_dv[1], g_dv[2], g_dv[3], g_dv[4], g_dv[5], g_dv[6], g_dv[7]} : g_dv;
   wire [7:0]  g_xv  = `G_CB ^ `G_GRD;            // x ^ y
   wire [7:0]  g_nx  = `G_NX0 ? 8'd0 : `G_GRD;    // the shift's next-higher source byte
-  wire [15:0] g_fn  = {g_nx, `G_CB} >> acc[44:42];
+  wire [15:0] g_fn  = {g_nx, `G_CB} >> acc_s3[44:42];
   wire [1:0]  g_wc  = (`G_DY == 11'd8) ? 2'd1 : (`G_DY == 11'd16) ? 2'd2 : 2'd3;
   wire        g_cand = `G_GV && (`G_USED >= 8'd3) &&
                        ((`G_DY == 11'd8) || (`G_DY == 11'd16) || (`G_DY == 11'd32));
@@ -2430,13 +2430,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // is only read. The record's last 8 bytes (128..135) are written LAST
   // (option (a)): init, xorout little-endian, zeros when there is none.
   // ===========================================================================
-`define P_A      acc[41:9]                  // a: the register passes, the gcd's a, the remainder
-`define P_V      {dv_d[22:13], p16[18:7], acc[51:42]}   // v (32)
+`define P_A      acc_s3[41:9]                  // a: the register passes, the gcd's a, the remainder
+`define P_V      {dv_d[22:13], p16[18:7], acc_s3[51:42]}   // v (32)
 `define P_B      {dv_r[3:0], dv_q[28:0]}    // b (33): P', then the gcd's b = h, then init
 `define P_U      {dv_d[12:0], dv_r[23:4]}   // u (33)
 `define P_G      {n[7:0], bh[8:0], bp[14:0]}             // g without its top bit (32)
 `define P_A1     n1[8:0]                    // m1's header
-`define P_A2     {acc[74:69], wb[2:0]}      // m2's header
+`define P_A2     {acc_s3[74:69], wb[2:0]}      // m2's header
 `define P_J      {x_ph, why, cls}           // bytes / steps left in a pass
 `define P_BI     {f_clock, f_manch, f_nrzi} // the bit in the byte
 `define P_NV     {f_irreg, f_atry}          // lengths found as evidence
@@ -2455,11 +2455,11 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define P_TWO    dv_q[28]                   // ... a second frame was seen
 `define P_PZ     dv_d[8:0]                  // ... m_0's byte
 // writes: one per register (yosys refuses some multi-register LHS concatenations)
-`define P_V_W(x) begin dv_d[22:13] <= (x) >> 22; p16[18:7] <= (x) >> 10; acc[51:42] <= (x); end
+`define P_V_W(x) begin dv_d[22:13] <= (x) >> 22; p16[18:7] <= (x) >> 10; acc_s3[51:42] <= (x); end
 `define P_B_W(x) begin dv_r[3:0] <= (x) >> 29; dv_q[28:0] <= (x); end
 `define P_U_W(x) begin dv_d[12:0] <= (x) >> 20; dv_r[23:4] <= (x); end
 `define P_G_W(x) begin n[7:0] <= (x) >> 24; bh[8:0] <= (x) >> 15; bp[14:0] <= (x); end
-`define P_A2_W(x) begin acc[74:69] <= (x) >> 3; wb[2:0] <= (x); end
+`define P_A2_W(x) begin acc_s3[74:69] <= (x) >> 3; wb[2:0] <= (x); end
 `define P_J_W(x) begin x_ph <= (x) >> 6; why <= (x) >> 3; cls <= (x); end
 `define P_BI_W(x) begin f_clock <= (x) >> 2; f_manch <= (x) >> 1; f_nrzi <= (x); end
 `define P_NV_W(x) begin f_irreg <= (x) >> 1; f_atry <= (x); end
@@ -2520,7 +2520,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // that takes the CRC bytes for xorout (no feedback: top ^ bit shifts in)
   wire [7:0]  p_cb  = `G_CB;
   wire        p_bit = `P_LSB ? p_cb[`P_BI] : p_cb[3'd7 - `P_BI];
-  wire [31:0] p_ar  = acc[40:9];
+  wire [31:0] p_ar  = acc_s3[40:9];
   wire        p_top = (`P_WC == 2'd1) ? p_ar[7] : (`P_WC == 2'd2) ? p_ar[15] : p_ar[31];
   wire [31:0] p_sh  = (`P_WC == 2'd1) ? {24'd0, p_ar[6:0], 1'b0} :
                       (`P_WC == 2'd2) ? {16'd0, p_ar[14:0], 1'b0} : {p_ar[30:0], 1'b0};
@@ -2533,7 +2533,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   wire [32:0] p_uu  = `P_U;
   wire [31:0] p_vv  = `P_V;
   wire        p_qv  = f3[F_V3] ? p_uu[32] : p_vv[31];
-  wire [32:0] p_ri  = {acc[40:9], p_qv};
+  wire [32:0] p_ri  = {acc_s3[40:9], p_qv};
   wire [32:0] p_d   = f3[F_V5] ? `P_U : `P_B;
   // ⭐ s12 NOTE §2: THE compare (one 33-bit magnitude compare behind a t3 select)
   // is SPLIT BY USE. The gcd swap (P_S0) compares two flop groups directly, no
@@ -2601,7 +2601,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   reg  [26:0] al;                   // the ALU result, a cycle late
   reg         al_lt;                // on a subtract, (a < b), a cycle late
   reg         a_ph;                 // 1: this step's result is in al
-  wire [4:0]  hi5   = {1'b0, acc[28:25]} + {4'd0, al[26]};      // the product's top, doubled + carry
+  wire [4:0]  hi5   = {1'b0, acc_s3[28:25]} + {4'd0, al[26]};      // the product's top, doubled + carry
   wire [25:0] w_p16 = {7'd0, p16};
   always @(*) begin
     al_sub = 1'b0; al_ci = 1'b0; al_a = {1'b0, `S3_X}; al_b = 26'd0;
@@ -2624,7 +2624,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       G_NXM:   begin al_a = {17'd0, `G_A};  al_b = {18'd0, `G_LEN}; al_ci = 1'b1; end
       G_GNX:   begin al_a = {17'd0, `G_HP}; al_b = {18'd0, `G_LEN}; al_ci = 1'b1; end
       G_ST:    begin al_a = {15'd0, `G_DX}; al_b = {15'd0, `G_DY}; al_sub = 1'b1; end
-      G_SH0:   begin al_a = {18'd0, `G_LEN}; al_b = ~{18'd0, acc[52:45]}; end   // L - q - 1
+      G_SH0:   begin al_a = {18'd0, `G_LEN}; al_b = ~{18'd0, acc_s3[52:45]}; end   // L - q - 1
       G_SH1, G_SH3B:
                begin al_a = {17'd0, g_xb};  al_b = {16'd0, `G_S}; end
       G_SHE:   begin al_a = {15'd0, `G_DX}; al_b = {15'd0, `G_TZ}; al_sub = 1'b1; end
@@ -2633,7 +2633,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                begin al_a = {16'd0, e10(`P_Q)};  al_b = {16'd0, s3_end}; al_sub = 1'b1; end
       P_E2, P_G2:
                begin al_a = {17'd0, `P_Q};  al_b = {18'd0, `G_GRD}; al_ci = 1'b1; end
-      T_MUL:   begin al_a = {acc[24:0], 1'b0}; al_b = acc[7'd50 + {3'd0, wb}] ? w_p16 : 26'd0; end
+      T_MUL:   begin al_a = {acc_s3[24:0], 1'b0}; al_b = acc_s3[7'd50 + {3'd0, wb}] ? w_p16 : 26'd0; end
       T_PRE:   begin al_a = {1'b0, `S3_TOT}; al_b = {10'd0, x_iv}; end
       T_PRE1:  begin al_a = {10'd0, `S3_CLEN}; al_b = {10'd0, x_iv}; al_sub = 1'b1; end
       T_CHK:   begin al_b = {1'b0, `S3_TOT}; al_sub = 1'b1; end
@@ -2643,7 +2643,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       T_FOUND: begin al_a = {1'b0, `S3_E}; al_b = {10'd0, `S3_CLEN}; al_sub = 1'b1; end
       T_SPL:   begin al_a = {1'b0, `S3_LQ}; al_b = {1'b0, `S3_X}; al_sub = 1'b1; end
       T_SA0:   begin al_a = w_p16; al_b = {w_p16[24:0], 1'b0}; end
-      T_MID:   al_b = {8'd0, acc[72:55]};
+      T_MID:   al_b = {8'd0, acc_s3[72:55]};
       T_MLOC:  begin al_a = {1'b0, `S3_LQ}; al_b = {1'b0, `S3_E}; al_sub = 1'b1; end
       T_SAI:   begin al_a = {3'd0, `S3_SA}; al_b = {w_p16[24:0], 1'b0}; end
       T_XE:    al_b = {1'b0, `S3_FL};
@@ -2693,13 +2693,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                        f3[F_Y6], f3[F_S0], f3[F_V2], f3[F_F]};
   wire [2:0] op_fx  = {f3[F_V1] | f3[F_V5], f3[F_V3], f3[F_W2]};
   pe_s3_opsel u_ops_a (.s3(op_s3), .f(op_f), .fx(op_fx), .g2(op_g2), .yf(`P_YF), .anz(op_anz),
-                       .aodd(acc[9]), .lt(p_lt_s0), .j4(op_j4),
+                       .aodd(acc_s3[9]), .lt(p_lt_s0), .j4(op_j4),
                        .pa_op(pa_op), .pb_op(pb_op_a), .pu_op(pu_op_a), .pv_op(pv_op_a));
   pe_s3_opsel u_ops_b (.s3(op_s3), .f(op_f), .fx(op_fx), .g2(op_g2), .yf(`P_YF), .anz(op_anz),
-                       .aodd(acc[9]), .lt(p_lt_s0), .j4(op_j4),
+                       .aodd(acc_s3[9]), .lt(p_lt_s0), .j4(op_j4),
                        .pa_op(pa_op_b), .pb_op(pb_op), .pu_op(pu_op_lo), .pv_op(pv_op_b));
   pe_s3_opsel u_ops_d (.s3(op_s3), .f(op_f), .fx(op_fx), .g2(op_g2), .yf(`P_YF), .anz(op_anz),
-                       .aodd(acc[9]), .lt(p_lt_s0), .j4(op_j4),
+                       .aodd(acc_s3[9]), .lt(p_lt_s0), .j4(op_j4),
                        .pa_op(pa_op_d), .pb_op(pb_op_d), .pu_op(pu_op_hi), .pv_op(pv_op));
   wire _unused_ops = &{1'b0, pa_op_b, pa_op_d, pb_op_a, pb_op_d, pu_op_a, pv_op_a, pv_op_b};
   reg [32:0] pa_nx, pb_nx, pu_nx_lo, pu_nx_hi;
@@ -2743,7 +2743,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       default: pu_nx_hi = {p_uu[31:0], p_lt_div};                       // PU_DIV
     endcase
     case (pv_op)
-      PV_A:    pv_nx = acc[40:9];
+      PV_A:    pv_nx = acc_s3[40:9];
       PV_U:    pv_nx = p_uu[31:0];
       PV_DIV:  pv_nx = {p_vv[30:0], p_lt_div};
       default: pv_nx = 32'd0;
@@ -2780,7 +2780,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       x_v <= 1'b0; x_lvl <= 1'b0; x_ph <= 2'd0;
       n <= 9'd0; n1 <= 9'd0; idle_lvl <= 1'b0;
       bp <= 15'd0; bh <= 9'd0; bq <= 1'b0; rival <= 1'b0; s1ok <= 1'b0; p16 <= 19'd0;
-      acc <= 75'd0; f_clock <= 1'b0; f_manch <= 1'b0; f_nrzi <= 1'b0; f_irreg <= 1'b0; f_atry <= 1'b0;
+      acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; f_clock <= 1'b0; f_manch <= 1'b0; f_nrzi <= 1'b0; f_irreg <= 1'b0; f_atry <= 1'b0;
       f_body <= 1'b0; a_idle <= 1'b0; L <= 4'd7; a_L <= 4'd0;
       cls <= C_NONE; why <= 3'd0; cond <= 1'b0; wh <= 1'b0; f_span <= 1'b0; wb <= 4'd0;
       t3 <= T_RD; f3 <= t3fl(T_RD); re <= 1'b0; s3_found <= 1'b0; s3_fbs <= 1'b0; s3_nmsg <= 8'd0;
@@ -2816,14 +2816,14 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           if (x_iv != OVF) begin
             n <= n + 9'd1;
             if (x_lvl) n1 <= n1 + 9'd1;
-            if (x_iv > acc[15:0]) begin acc[15:0] <= x_iv; idle_lvl <= x_lvl; end   // IVMAX
+            if (x_iv > acc_bk[15:0]) begin acc_bk[15:0] <= x_iv; idle_lvl <= x_lvl; end   // IVMAX
           end
           x_v <= 1'b0; hold <= 1'b0;
         end else if (x_ph == 2'd0) begin
           if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF
           else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end
           // the phase walk: golden t0 = the FIRST non-OVF interval, then nothing
-          else if (st == S_PHASE && (x_iv == OVF || acc[59])) begin x_v <= 1'b0; hold <= 1'b0; end
+          else if (st == S_PHASE && (x_iv == OVF || acc_s2[59])) begin x_v <= 1'b0; hold <= 1'b0; end
           else if (x_iv == OVF) begin                                         // stage 2: an idle run
             x_ph <= 2'd1;                                                     // no divide: m is idle
           end else begin
@@ -2836,61 +2836,61 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           case (st)
             S_BANK, S_RIVAL, S_RB, S_REF2: begin
               if (hit) begin
-                acc[26:18] <= acc[26:18] + 9'd1;                              // H
-                if (x_lvl != idle_lvl) acc[8:0] <= acc[8:0] + 9'd1;           // HA
-                else acc[17:9] <= acc[17:9] + 9'd1;                           // HI
-                acc[51:27] <= acc[51:27] + {9'd0, x_iv};                      // SI
-                acc[74:52] <= acc[74:52] + m_r[22:0];                         // SM
+                acc_bk[26:18] <= acc_bk[26:18] + 9'd1;                              // H
+                if (x_lvl != idle_lvl) acc_bk[8:0] <= acc_bk[8:0] + 9'd1;           // HA
+                else acc_bk[17:9] <= acc_bk[17:9] + 9'd1;                           // HI
+                acc_bk[51:27] <= acc_bk[51:27] + {9'd0, x_iv};                      // SI
+                acc_bk[74:52] <= acc_bk[74:52] + m_r[22:0];                         // SM
               end
               x_v <= 1'b0; hold <= 1'b0;
             end
             S_ST2: begin
               if (x_iv == OVF || m_r > 29'd15) begin
-                acc[17:9] <= acc[17:9] + 9'd1; acc[54 + x_lvl] <= 1'b1;      // IDLE, ILV
+                acc_s2[17:9] <= acc_s2[17:9] + 9'd1; acc_s2[54 + x_lvl] <= 1'b1;      // IDLE, ILV
               end else begin
-                acc[8:0] <= acc[8:0] + 9'd1; acc[56 + x_lvl] <= 1'b1;        // BODY, BLV
-                if (m_r == 29'd1) acc[58] <= 1'b1;
-                else if (m_r == 29'd2) acc[59] <= 1'b1;
-                else acc[60] <= 1'b1;
-                if (m_r == 29'd7) acc[61] <= 1'b1;
-                if (m_r[3:0] > acc[65:62]) acc[65:62] <= m_r[3:0];
-                if (x_lvl) begin acc[53:45] <= acc[53:45] + 9'd1; if (m_r <= 29'd1) acc[35:27] <= acc[35:27] + 9'd1; end
-                else begin acc[44:36] <= acc[44:36] + 9'd1; if (m_r <= 29'd1) acc[26:18] <= acc[26:18] + 9'd1; end
+                acc_s2[8:0] <= acc_s2[8:0] + 9'd1; acc_s2[56 + x_lvl] <= 1'b1;        // BODY, BLV
+                if (m_r == 29'd1) acc_s2[58] <= 1'b1;
+                else if (m_r == 29'd2) acc_s2[59] <= 1'b1;
+                else acc_s2[60] <= 1'b1;
+                if (m_r == 29'd7) acc_s2[61] <= 1'b1;
+                if (m_r[3:0] > acc_s2[65:62]) acc_s2[65:62] <= m_r[3:0];
+                if (x_lvl) begin acc_s2[53:45] <= acc_s2[53:45] + 9'd1; if (m_r <= 29'd1) acc_s2[35:27] <= acc_s2[35:27] + 9'd1; end
+                else begin acc_s2[44:36] <= acc_s2[44:36] + 9'd1; if (m_r <= 29'd1) acc_s2[26:18] <= acc_s2[26:18] + 9'd1; end
               end
               x_v <= 1'b0; hold <= 1'b0;
             end
             S_PHASE: begin
-              acc[58:44] <= dv_r[18:4]; acc[59] <= 1'b1;                       // (16 t0) mod P_hat, / 16
+              acc_s2[58:44] <= dv_r[18:4]; acc_s2[59] <= 1'b1;                       // (16 t0) mod P_hat, / 16
               x_v <= 1'b0; hold <= 1'b0;
             end
             S_ASYNC: begin
-              acc[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN
+              acc_s2[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN
               x_ph <= 2'd2;
             end
             default: begin   // S_SPAN
               if (x_iv == OVF || m_r > 29'd15) begin
-                if (acc[21:9] != 13'd0) begin
-                  acc[43:35] <= acc[43:35] + 9'd1;
-                  if (acc[21:9] > acc[34:22]) acc[34:22] <= acc[21:9];
+                if (acc_s2[21:9] != 13'd0) begin
+                  acc_s2[43:35] <= acc_s2[43:35] + 9'd1;
+                  if (acc_s2[21:9] > acc_s2[34:22]) acc_s2[34:22] <= acc_s2[21:9];
                 end
-                acc[21:9] <= 13'd0;
-              end else acc[21:9] <= acc[21:9] + {9'd0, m_r[3:0]};
+                acc_s2[21:9] <= 13'd0;
+              end else acc_s2[21:9] <= acc_s2[21:9] + {9'd0, m_r[3:0]};
               x_v <= 1'b0; hold <= 1'b0;
             end
           endcase
         end else if (x_ph == 2'd2) begin
           // ASYNC: one bit of the run per cycle (golden async_frame_len's bits)
-          if (acc[19:15] == 5'd0) begin x_v <= 1'b0; hold <= 1'b0; end
+          if (acc_s2[19:15] == 5'd0) begin x_v <= 1'b0; hold <= 1'b0; end
           else begin
-            acc[19:15] <= acc[19:15] - 5'd1;                                     // RUN
-            if (!acc[14]) begin                                                 // !ABAD
-              if (!acc[13]) begin                                               // !INFR
-                if (x_lvl != a_idle) begin acc[13] <= 1'b1; acc[12:9] <= 4'd1; end
-              end else if (acc[12:9] == L - 4'd1) begin
-                acc[13] <= 1'b0;
-                if (x_lvl != a_idle) acc[14] <= 1'b1;
-                else acc[8:0] <= acc[8:0] + 9'd1;                             // FR
-              end else acc[12:9] <= acc[12:9] + 4'd1;                            // FJ
+            acc_s2[19:15] <= acc_s2[19:15] - 5'd1;                                     // RUN
+            if (!acc_s2[14]) begin                                                 // !ABAD
+              if (!acc_s2[13]) begin                                               // !INFR
+                if (x_lvl != a_idle) begin acc_s2[13] <= 1'b1; acc_s2[12:9] <= 4'd1; end
+              end else if (acc_s2[12:9] == L - 4'd1) begin
+                acc_s2[13] <= 1'b0;
+                if (x_lvl != a_idle) acc_s2[14] <= 1'b1;
+                else acc_s2[8:0] <= acc_s2[8:0] + 9'd1;                             // FR
+              end else acc_s2[12:9] <= acc_s2[12:9] + 4'd1;                            // FJ
             end
           end
         end
@@ -2901,20 +2901,20 @@ module pe_pit_s12 #(parameter integer AW = 9) (
         S_WIRE: begin
           cls <= C_NONE; why <= 3'd0; cond <= 1'b0; wh <= 1'b0; f_span <= 1'b0; a_L <= 4'd0;
           bq <= 1'b0; rival <= 1'b0; s1ok <= 1'b0; bh <= 9'd0; p16 <= 19'd0; a_idle <= 1'b0;
-          n <= 9'd0; n1 <= 9'd0; acc <= 75'd0; wb <= 4'd0;
+          n <= 9'd0; n1 <= 9'd0; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; wb <= 4'd0;
           if (!act[w]) st <= S_WR;                                             // inactive: a zero record
           else if (refused) begin cls <= C_UNK; why <= 3'd6; st <= S_WR; end
           else if (roled[w]) begin cls <= C_ROLE; st <= S_WR; end
           else begin walk_go <= 1'b1; st <= S_PRE; end
         end
         S_PRE: if (pass_end) begin
-          if (n < 9'd16) begin cls <= C_UNK; why <= 3'd1; acc <= 75'd0; st <= S_WR; end
-          else begin p <= P_FIRST; acc <= 75'd0; walk_go <= 1'b1; st <= S_BANK; end
+          if (n < 9'd16) begin cls <= C_UNK; why <= 3'd1; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; st <= S_WR; end
+          else begin p <= P_FIRST; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_BANK; end
         end
         S_BANK: if (pass_end) begin
           // ascending P: the last qualifier is the LARGEST qualifying period
-          if (qual) begin bq <= 1'b1; bp <= p; bh <= acc[26:18]; end
-          acc <= 75'd0;
+          if (qual) begin bq <= 1'b1; bp <= p; bh <= acc_bk[26:18]; end
+          acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0;
           if (p_end) begin
             if (!(bq || qual)) begin cls <= C_UNK; why <= 3'd2; st <= S_WR; end
             // `M_S12_NO_RIVAL`, the must-fire: no rival check -- a non-harmonic tie reports a period
@@ -2926,14 +2926,14 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           end else begin p <= p_next[14:0]; walk_go <= 1'b1; end
         end
         S_RIVAL: if (pass_end) begin
-          if (qual && acc[26:18] + {4'd0, n[8:4]} >= bh) begin
+          if (qual && acc_bk[26:18] + {4'd0, n[8:4]} >= bh) begin
             // _harmonic(P_best, q): k = round(hi / lo), |hi - k lo| * 8 <= hi
             dv_busy <= 1'b1; dv_n <= 5'd29; dv_r <= 24'd0;
             dv_q <= {14'd0, (p > bp) ? p : bp}; dv_d <= {8'd0, (p > bp) ? bp : p};
             st <= S_HARM;
           end else if (p_end) begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end
           else begin p <= p_next[14:0]; walk_go <= 1'b1; end
-          acc <= 75'd0;
+          acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0;
         end
         S_HARM: if (!dv_busy) begin
           if (!(m_r != 29'd0 && {err, 3'b000} <= {11'd0, rv_hi})) begin
@@ -2944,59 +2944,59 @@ module pe_pit_s12 #(parameter integer AW = 9) (
         S_RB: if (pass_end) begin
           // refine 1: P_hat = (16 SI + SM / 2) / SM over the best's hits (recomputed by this walk)
           dv_busy <= 1'b1; dv_n <= 5'd29; dv_r <= 24'd0;
-          dv_q <= {acc[51:27], 4'd0} + {7'd0, acc[74:53]}; dv_d <= acc[74:52];
+          dv_q <= {acc_bk[51:27], 4'd0} + {7'd0, acc_bk[74:53]}; dv_d <= acc_bk[74:52];
           st <= S_REF1;
         end
         S_REF1: if (!dv_busy) begin
-          p16 <= dv_q[18:0]; acc <= 75'd0; walk_go <= 1'b1; st <= S_REF2;
+          p16 <= dv_q[18:0]; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_REF2;
         end
         S_REF2: if (pass_end) begin
           // refine 2 over the full hit set at P_hat (M2)
-          if (acc[74:52] != 23'd0) begin
+          if (acc_bk[74:52] != 23'd0) begin
             dv_busy <= 1'b1; dv_n <= 5'd29; dv_r <= 24'd0;
-            dv_q <= {acc[51:27], 4'd0} + {7'd0, acc[74:53]}; dv_d <= acc[74:52];
+            dv_q <= {acc_bk[51:27], 4'd0} + {7'd0, acc_bk[74:53]}; dv_d <= acc_bk[74:52];
           end
           st <= S_REF2D;
         end
         S_REF2D: if (!dv_busy) begin
 `ifndef M_S12_NO_REF2
-          if (acc[74:52] != 23'd0) p16 <= dv_q[18:0];
+          if (acc_bk[74:52] != 23'd0) p16 <= dv_q[18:0];
 `endif
-          acc <= 75'd0; walk_go <= 1'b1; st <= S_ST2;
+          acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_ST2;
         end
         S_PHASE: if (pass_end) st <= S_CLASS;
         S_ST2: if (pass_end) begin
-          f_body  <= (acc[8:0] != 9'd0);
-          f_clock <= (acc[17:9] == 9'd0) && acc[58] && !acc[59] && !acc[60] && (acc[57:56] == 2'b11);
-          f_manch <= acc[58] && acc[59] && !acc[60] && (acc[8:0] >= 9'd16);
-          f_atry  <= (acc[17:9] >= 9'd2) && (acc[55:54] != 2'b11);
-          f_nrzi  <= (acc[17:9] == 9'd0) && (acc[65:62] <= 4'd7) && acc[61] && (acc[8:0] >= 9'd64);
-          f_irreg <= (acc[44:36] != 9'd0) && (acc[53:45] != 9'd0)
-                     && ({acc[26:18], 2'b00} >= {2'b00, acc[44:36]} + {1'b0, acc[44:36], 1'b0})
-                     && ({acc[35:27], 2'b00} >= {2'b00, acc[53:45]} + {1'b0, acc[53:45], 1'b0});
-          a_idle  <= acc[55];                                                   // the idle runs' one level
-          acc <= 75'd0;
+          f_body  <= (acc_s2[8:0] != 9'd0);
+          f_clock <= (acc_s2[17:9] == 9'd0) && acc_s2[58] && !acc_s2[59] && !acc_s2[60] && (acc_s2[57:56] == 2'b11);
+          f_manch <= acc_s2[58] && acc_s2[59] && !acc_s2[60] && (acc_s2[8:0] >= 9'd16);
+          f_atry  <= (acc_s2[17:9] >= 9'd2) && (acc_s2[55:54] != 2'b11);
+          f_nrzi  <= (acc_s2[17:9] == 9'd0) && (acc_s2[65:62] <= 4'd7) && acc_s2[61] && (acc_s2[8:0] >= 9'd64);
+          f_irreg <= (acc_s2[44:36] != 9'd0) && (acc_s2[53:45] != 9'd0)
+                     && ({acc_s2[26:18], 2'b00} >= {2'b00, acc_s2[44:36]} + {1'b0, acc_s2[44:36], 1'b0})
+                     && ({acc_s2[35:27], 2'b00} >= {2'b00, acc_s2[53:45]} + {1'b0, acc_s2[53:45], 1'b0});
+          a_idle  <= acc_s2[55];                                                   // the idle runs' one level
+          acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0;
           st <= S_PHASE; walk_go <= 1'b1; a_L <= 4'd0; L <= 4'd7;
           // the async frame length is needed only on the NRZ_ASYNC branch
-          if ((acc[8:0] != 9'd0)
-              && !((acc[17:9] == 9'd0) && acc[58] && !acc[59] && !acc[60] && (acc[57:56] == 2'b11))
-              && !(acc[58] && acc[59] && !acc[60] && (acc[8:0] >= 9'd16))
-              && (acc[17:9] >= 9'd2) && (acc[55:54] != 2'b11)) begin
+          if ((acc_s2[8:0] != 9'd0)
+              && !((acc_s2[17:9] == 9'd0) && acc_s2[58] && !acc_s2[59] && !acc_s2[60] && (acc_s2[57:56] == 2'b11))
+              && !(acc_s2[58] && acc_s2[59] && !acc_s2[60] && (acc_s2[8:0] >= 9'd16))
+              && (acc_s2[17:9] >= 9'd2) && (acc_s2[55:54] != 2'b11)) begin
             st <= S_ASYNC; walk_go <= 1'b1;                                   // FJ, INFR, ABAD: clear (acc)
           end
         end
         S_ASYNC: if (pass_end) begin
-          if (!acc[14] && acc[8:0] >= 9'd4) begin a_L <= L; acc <= 75'd0; walk_go <= 1'b1; st <= S_PHASE; end   // the SMALLEST such L
-          else if (L == 4'd12) begin acc <= 75'd0; walk_go <= 1'b1; st <= S_SPAN; end
-          else begin L <= L + 4'd1; acc <= 75'd0; walk_go <= 1'b1; end
+          if (!acc_s2[14] && acc_s2[8:0] >= 9'd4) begin a_L <= L; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_PHASE; end   // the SMALLEST such L
+          else if (L == 4'd12) begin acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_SPAN; end
+          else begin L <= L + 4'd1; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; end
         end
         S_SPAN: if (pass_end) begin
           // the open span at the end of the walk counts too
-          if (acc[21:9] != 13'd0) begin
-            acc[43:35] <= acc[43:35] + 9'd1;
-            if (acc[21:9] > acc[34:22]) acc[34:22] <= acc[21:9];
+          if (acc_s2[21:9] != 13'd0) begin
+            acc_s2[43:35] <= acc_s2[43:35] + 9'd1;
+            if (acc_s2[21:9] > acc_s2[34:22]) acc_s2[34:22] <= acc_s2[21:9];
           end
-          acc[21:9] <= 13'd0;
+          acc_s2[21:9] <= 13'd0;
           walk_go <= 1'b1; st <= S_PHASE;
         end
         S_CLASS: begin
@@ -3013,7 +3013,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `ifdef M_S12_NO_SPAN
           end else if (1'b0) begin      // the must-fire: the span fallback off
 `else
-          end else if (f_atry && acc[43:35] >= 9'd2) begin
+          end else if (f_atry && acc_s2[43:35] >= 9'd2) begin
 `endif
             cls <= C_ASYNC; cond <= 1'b1; f_span <= 1'b1;
           end else if (f_nrzi) begin cls <= C_NRZI; cond <= 1'b1; end
@@ -3041,8 +3041,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               4'd1: wdata <= {(cls == C_ASYNC) ? a_idle : 1'b0, p16[18:16], fb[12:9]};
               4'd2: wdata <= p16[15:8];
               4'd3: wdata <= p16[7:0];
-              4'd4: wdata <= {fb[8], acc[58:52]};                                 // PH
-              4'd5: wdata <= acc[51:44];
+              4'd4: wdata <= {fb[8], acc_s2[58:52]};                                 // PH
+              4'd5: wdata <= acc_s2[51:44];
               4'd6: wdata <= s1ok ? sc8 : 8'd0;
               4'd7: wdata <= n8;
               4'd8: wdata <= frames;
@@ -3072,13 +3072,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                 4'd0: if (rdata[7:5] == C_ASYNC) begin s3_found <= 1'b1; wb <= 4'd1; end
                       else if (w == 3'd7) `T3((T_CK));         // no UART wire: a clocked bus?
                       else w <= w + 3'd1;
-                4'd1: begin p16[18:16] <= rdata[6:4]; acc[62:59] <= rdata[3:0]; wb <= 4'd2; end
+                4'd1: begin p16[18:16] <= rdata[6:4]; acc_s3[62:59] <= rdata[3:0]; wb <= 4'd2; end
                 4'd2: begin p16[15:8] <= rdata; wb <= 4'd3; end
                 4'd3: begin p16[7:0] <= rdata; wb <= 4'd4; end
-                4'd4: begin acc[58] <= rdata[7]; wb <= 4'd9; end
+                4'd4: begin acc_s3[58] <= rdata[7]; wb <= 4'd9; end
                 default: begin
-                  acc[57:50] <= rdata;
-                  if ({acc[62:58], rdata} < S3_MIN_FB) begin
+                  acc_s3[57:50] <= rdata;
+                  if ({acc_s3[62:58], rdata} < S3_MIN_FB) begin
                     s3_fbs <= 1'b1; s3_why <= 4'd1; `T3((G_INI)); `G_K <= 8'd0;
                   end
                   else begin `S3_P30 <= 30'd0; `S3_HLE <= 1'b0; wb <= 4'd12; `T3((T_MUL)); end
@@ -3089,10 +3089,10 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             //      >= 2^29 (or a sticky overflow) saturates fl past any total ----
             T_MUL: begin
               `S3_P30 <= {hi5[3:0], al[25:0]};
-              if (acc[29] | hi5[4]) `S3_HLE <= 1'b1;
+              if (acc_s3[29] | hi5[4]) `S3_HLE <= 1'b1;
               wb <= wb - 4'd1;
               if (wb == 4'd0) begin
-                `S3_FL <= (`S3_HLE | acc[29] | hi5[4] | hi5[3]) ? {25{1'b1}} : {hi5[2:0], al[25:4]};
+                `S3_FL <= (`S3_HLE | acc_s3[29] | hi5[4] | hi5[3]) ? {25{1'b1}} : {hi5[2:0], al[25:4]};
                 `S3_TOT <= 25'd0; `S3_CLEN <= 16'd0; `S3_IDLE <= 1'b0;
                 walk_go <= 1'b1; `T3((T_PRE));
               end
@@ -3275,7 +3275,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             // ---- the group's candidate against the record's best (the golden's order) ----
             G_GEND: if (g_cand) begin `G_RA <= 9'd120; `G_RRET <= G_C1; `T3((G_RD)); end
                     else `T3((G_GNX));
-            G_C1: begin `G_BF <= acc[65]; `G_BL <= acc[67]; `G_RA <= 9'd122; `G_RRET <= G_C2; `T3((G_RD)); end
+            G_C1: begin `G_BF <= acc_s3[65]; `G_BL <= acc_s3[67]; `G_RA <= 9'd122; `G_RRET <= G_C2; `T3((G_RD)); end
             G_C2: begin `G_BU <= `G_GRD; `G_RA <= 9'd123; `G_RRET <= G_C3; `T3((G_RD)); end
             G_C3:   if (g_better) begin `G_K <= 8'd0; `G_J <= `G_LEN - 8'd1; `T3((G_CW)); end
                     else `T3((G_GNX));
@@ -3311,12 +3311,12 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             // crc_init_xorout + canonical_member, the method in the header) =========
             // the GCD's result from the record: found? bit order, width, g
             P_R0:   begin `G_RA <= 9'd120; `G_RRET <= P_R1; `T3((G_RD)); end
-            P_R1:   if (!acc[65]) begin                                    // byte 0 bit 4: a polynomial
+            P_R1:   if (!acc_s3[65]) begin                                    // byte 0 bit 4: a polynomial
                       `T3((P_F));
                       if (s3_found && !s3_fbs) s3_why <= (g_skip && !g_try) ? 4'd2 : 4'd3;
                     end
-                    else begin `P_LSB <= acc[67]; `G_RA <= 9'd121; `G_RRET <= P_R2; `T3((G_RD)); end
-            P_R2:   begin `P_WC <= acc[62:61]; `G_RA <= 9'd124; `G_RRET <= P_R3; `T3((G_RD)); end
+                    else begin `P_LSB <= acc_s3[67]; `G_RA <= 9'd121; `G_RRET <= P_R2; `T3((G_RD)); end
+            P_R2:   begin `P_WC <= acc_s3[62:61]; `G_RA <= 9'd124; `G_RRET <= P_R3; `T3((G_RD)); end
             P_R3: begin
               `P_G_W(({`G_GRD, n[7:0], bh[8:0], bp[14:8]}))                   // little-endian, in from the top
               if (`G_RA == 9'd127) begin `P_NV_W((2'd0)) `P_LP <= 8'd0; `T3((P_E0)); end
@@ -3428,7 +3428,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               we <= 1'b1; waddr <= 9'd128 + {1'b0, `P_J}; `P_J_W((`P_J + 8'd1))
               // init unsolved: 128..135 are zero but for the reason code (128, bits 3..0)
               wdata <= !`P_IO ? ((`P_J == 8'd0) ? {4'd0, s3_why} : 8'd0)
-                       : (`P_J < 8'd4) ? dv_q[7:0] : acc[16:9];
+                       : (`P_J < 8'd4) ? dv_q[7:0] : acc_s3[16:9];
               if (`P_J == 8'd7) `T3((T_DONE));
             end
             // a store read: data 2 cycles after the request

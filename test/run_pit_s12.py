@@ -91,6 +91,14 @@ def span(bit=20, nfr=6, gap=40):
     for f in range(nfr):
         segs += [(0, bit * 12), (1, bit), (0, bit), (1, bit), (0, bit * (1 + f % 3)), (1, bit * gap)]
     return segs
+def span_long(bit=20, nfr=6, gap=40, pairs=4):
+    """span()'s frames with `pairs` more single-bit high / low pairs: the 12-bit low run still
+    fails every L in 7..12 (the SPAN fallback), and each frame's run sum is 12 + 2 x pairs + 1
+    + (1..3) = 22..24 at pairs = 4 -- the span pass's longest run sets its bits 2 and 3 (measured 11-28)"""
+    segs = [(1, bit * gap)]
+    for f in range(nfr):
+        segs += [(0, bit * 12)] + [(1, bit), (0, bit)] * pairs + [(1, bit), (0, bit * (1 + f % 3)), (1, bit * gap)]
+    return segs
 def noise(n=60, seed=3):
     r = random.Random(seed); return [(i & 1, r.randint(17, 400)) for i in range(n)]
 def nrzi(bit=10, n=80, seed=4):
@@ -116,6 +124,16 @@ S12_WAVES = {
   "s12_nobody": {0: nobody()},
   "s12_irreg": {0: irreg()},
   "s12_span": {0: span()},
+  # the acc split (Wilson 11-27, b1): each pass's register must reach its own counters' top bits.
+  # One shared acc toggled them through other passes' fields; split, they need these cases.
+  #   s12_long: 89 hits of 50 000 cycles at P = 4 -> the bank's SI (acc_bk[51:27]) passes 2^22
+  "s12_long": {0: clock(half=50000, n=90)},
+  #   s12_many: 179 body intervals -> stage 2's BODY count (acc_s2[8:0]) passes 128, its
+  #   low-level count (acc_s2[26:18]) 64; 180 jittered edges at half 30 fit the capture (a
+  #   jitter-free clock is a non-harmonic rival for stage 1: no stage 2)
+  "s12_many": {0: clock(half=30, n=180, j=3, seed=9)},
+  #   s12_span_long: the span pass's longest run reaches 22..24 -> acc_s2[34:22] bits 2 and 3
+  "s12_span_long": {0: span_long()},
 }
 
 #: from gate pit-s0's set: the empty walk, and stage 0 refusing the bus
@@ -266,6 +284,7 @@ PATHS = {
     "s12_nobody": (C_UNK, 4),
     "s12_irreg": (C_UNK, 5),
     "s12_span": (C_ASYNC, "span"),
+    "s12_span_long": (C_ASYNC, "span"),
 }
 
 

@@ -711,6 +711,22 @@ SPEC_SYMBOLS = {
     # measurements, and drift in them is caught by `check_anchors` -- which
     # names expected vs found -- rather than by an audit here.
     ("test/gate_coverage.py", "ANCHOR_TEXT"),
+    # ⭐ THE CAPACITY BOUND'S CITATION (Wilson 11-29): `CAPACITY_BOUND_POINTS`
+    # names 8 toggle points (signal[bit]:edge -- the digits are bit indices)
+    # with their UNREACHABLE reasons, and `CAPACITY_PINS` is VERBATIM RTL /
+    # golden text (CAP_BITS = 384 * 8, RATE_FLOOR = 25'd8, the record-length
+    # lines) that `check_capacity_bound` re-finds, exactly once each, in the
+    # source on every run -- the same kind as count_ranges.ANCHORS. Not
+    # measurements: a constant that changes turns all 8 entries red there,
+    # with three must-fires (CAP_BITS 3200, RTL floor 4, golden floor 4).
+    ("test/gate_coverage.py", "CAPACITY_BOUND_POINTS"),
+    ("test/gate_coverage.py", "CAPACITY_PINS"),
+    # ⭐ THE FALLBACK LADDER'S DEAD_CONFIG KEYS (81e1088; ruled (c), Wilson
+    # 11-29): five (file, line, kind, arm) coverage keys, each with the switch
+    # it belongs to. Line ANCHORS like CLASSIFIED's, drift caught by
+    # `check_anchors`; the premise (every EN_* defaults to 1) is checked by
+    # `check_fallback_defaults` every run, with two must-fires.
+    ("test/gate_coverage.py", "FALLBACK_POINTS"),
     # ⭐ a MUTANT INVENTORY, like the others above: a define, the bench it is
     # judged by, the failure text that certifies the kill, and why. Its
     # numbers are line counts in prose, not measurements.

@@ -126,7 +126,7 @@ CLASSIFIED = {
     # formal/argmin_equiv.sby); the loop survives only in the generate branch
     # for other lane counts, which is not elaborated, so the point no longer
     # exists to classify.
-    ("src/pe_engine.v", 3734, "v_branch", "if"): (
+    ("src/pe_engine.v", 3758, "v_branch", "if"): (
         TOOL_DIVERGENT,
         "`if (hdr_done && !prime_unp) primed_q <= 1'b1;` -- the prime scan's "
         "COMPLETION test, which sits AFTER the `for` over lanes, not inside "
@@ -146,7 +146,7 @@ CLASSIFIED = {
         "number out of the artefact; do not reconstruct it from memory."),
 
     # ---- src/pe_engine.v --------------------------------------------------
-    ("src/pe_engine.v", 3830, "v_branch", "else"): (
+    ("src/pe_engine.v", 3854, "v_branch", "else"): (
         UNREACHABLE,
         "H_IDLE (line 1134) with `hdr_done` ALREADY SET. Every assignment that puts the "
         "header FSM into H_IDLE clears `hdr_done` in the same non-blocking "
@@ -156,7 +156,7 @@ CLASSIFIED = {
         "the arm of a condition that is true on every entry. ⭐ Checked "
         "structurally by `check_h_idle_clears` below rather than asserted, "
         "because the claim is about two specific lines and would rot."),
-    ("src/pe_engine.v", 4218, "v_branch", "else"): (
+    ("src/pe_engine.v", 4242, "v_branch", "else"): (
         UNREACHABLE,
         "ST_IDLE's `if (w_hv)` with no else: a dispatch winner whose HEAD is EMPTY. Since "
         "(b') (9c0df0c; agent 2 729111f) the dispatcher never picks a lane with an empty head: "
@@ -169,7 +169,7 @@ CLASSIFIED = {
         "its must-fire build), which the coverage sweep does not build. ⭐ Checked "
         "structurally by `check_whv_ready` below, because the claim rests on three lines "
         "that a refactor could separate."),
-    ("src/pe_engine.v", 4122, "v_line", "case"): (
+    ("src/pe_engine.v", 4146, "v_line", "case"): (
         UNREACHABLE,
         "The prefetch FSM's defensive `default`. `pst` is declared `[2:0]` and "
         "its four encodings P_SCAN/P_REQ/P_WAIT/P_CAP are 3'd0..3'd3, all "
@@ -177,7 +177,7 @@ CLASSIFIED = {
         "⭐ Verified mechanically by `check_full_case` below, which reads the "
         "encodings out of the source -- a hand-counted enumeration is the sort "
         "of claim that survives the addition of a fifth state."),
-    ("src/pe_engine.v", 4647, "v_line", "case"): (
+    ("src/pe_engine.v", 4671, "v_line", "case"): (
         UNREACHABLE,
         "The opcode `case`'s `default`. ⭐ v2 (Wilson 10-26): the opcode is 5 "
         "bits and the EIGHT BUILT opcodes are named in arms (OP_LEVEL .. "
@@ -196,7 +196,7 @@ CLASSIFIED = {
     # other lane, with the lane still LIVE -- the flag must report, never
     # stall. The entry is removed rather than kept, because a stale OWED claim
     # says something is untested when it is tested.
-    ("src/pe_engine.v", 5259, "v_line", "case"): (
+    ("src/pe_engine.v", 5299, "v_line", "case"): (
         UNREACHABLE,
         "The dispatch FSM's defensive `default`. `st` is declared `[1:0]` with "
         "three encodings ST_IDLE/ST_DRIVE/ST_WB = 2'd0..2'd2 at line 666; "
@@ -207,7 +207,7 @@ CLASSIFIED = {
 
     # ---- src/project.v ----------------------------------------------------
     # ⭐ PIT chunk 2, stage 0 (Wilson 10-29, both proofs accepted)
-    ("src/project.v", 1911, "v_branch", "if"): (
+    ("src/project.v", 1930, "v_branch", "if"): (
         UNREACHABLE,
         "stage 0's clock_like guard: each level needs >= 4 intervals. P_CLVL "
         "is entered only from P_CNEXT, which requires cnt[ci] >= "
@@ -215,7 +215,7 @@ CLASSIFIED = {
         "ALTERNATE level (each edge toggles it), so 16 edges give 15 "
         "intervals split 8 / 7 between the two levels: nlv0, nlv1 >= 7 > 4. "
         "The guard mirrors the frozen model's own check and stays."),
-    ("src/project.v", 2094, "v_line", "case"): (
+    ("src/project.v", 2113, "v_line", "case"): (
         UNREACHABLE,
         "stage 0's sequencer `default`. `ph` is [4:0] with 19 named states "
         "P_IDLE .. P_DONE = 5'd0 .. 5'd18; every `ph <=` writes a named P_* "
@@ -281,7 +281,7 @@ CLASSIFIED = {
     # `case (st)`, so none of the dispatch arm's own guards dominate it --
     # which is why it carries its own, and why `gate_program_index` classifies
     # both writes as members of the program-indexed family.
-    ("src/pe_engine.v", 5360, "v_branch", "else"): (
+    ("src/pe_engine.v", 5400, "v_branch", "else"): (
         OWED,
         "The `l_pin[i] < N_PINS` guard on the hold expiry. Its `else` is "
         "REACHABLE, not unreachable: a lane may legally name the RESERVED data "
@@ -301,7 +301,7 @@ CLASSIFIED = {
     # no input path, so the observed rise never came), and THAT is what covered
     # this branch on every sweep. With the fix it went dark -- which is the fix
     # working, and also a branch nothing legitimate is known to reach.
-    ("src/pe_engine.v", 4911, "v_branch", "if"): (
+    ("src/pe_engine.v", 4942, "v_branch", "if"): (
         OWED,
         "`ck_consume & ~l_ckgot`: a clocked SHIFTIN consumes a bit that was "
         "never captured, and reports it (`clk_stretch_err`). Covered before "
@@ -319,7 +319,7 @@ CLASSIFIED = {
     # clocked twin IS covered -- every clocked open-drain image runs at d = 9,
     # so the clamp sends them all down the direct path -- and the asymmetry is
     # the whole reason this one is debt rather than a waiver.
-    ("src/pe_engine.v", 4461, "v_branch", "else"): (
+    ("src/pe_engine.v", 4485, "v_branch", "else"): (
         OWED,
         "The `if (l_mode[cur])` inside the UNCLOCKED SHIFT's direct-drive arm, "
         "open-drain side. Reaching it needs an unclocked open-drain SHIFT whose "
@@ -333,7 +333,7 @@ CLASSIFIED = {
         "⚠ NOT waived as unreachable: it is reachable, by exactly the class "
         "of program the clamp was written for, and leaving the clamp's own "
         "fallback untested is how a safety path rots."),
-    ("src/pe_engine.v", 4332, "v_branch", "else"): (
+    ("src/pe_engine.v", 4356, "v_branch", "else"): (
         UNREACHABLE,
         "The local `if (pin_real)` inside the SELF-CLOCKED SHIFT's LOW phase. "
         "Its `else` cannot be taken: the enclosing case label is "
@@ -343,7 +343,7 @@ CLASSIFIED = {
         "at the enclosing arm -- and widening that window is refused, since the "
         "gate's own docstring records a `clk_real` 30 lines away falsely "
         "guarding a deliberately unguarded mutant arm."),
-    ("src/pe_engine.v", 4365, "v_branch", "else"): (
+    ("src/pe_engine.v", 4389, "v_branch", "else"): (
         UNREACHABLE,
         "The `if (clk_real)` around the LOW phase's CLOCK write. Unreachable "
         "`else`: this block runs only under `ck_shift`, which is DEFINED as "
@@ -351,14 +351,14 @@ CLASSIFIED = {
         "conjunct of the condition that got us here. ⚠ It is still written, "
         "because the guard must be visible at the indexed write rather than "
         "inferred through a wire's definition."),
-    ("src/pe_engine.v", 4385, "v_branch", "else"): (
+    ("src/pe_engine.v", 4409, "v_branch", "else"): (
         UNREACHABLE,
         "The same `if (clk_real)` around the HIGH phase's clock write, "
         "unreachable for the identical reason -- `ck_shift` carries "
         "`clk_real`. Both phases guard separately because a guard shared "
         "across two write groups is how the 1.6x refusal first failed: it "
         "suppressed the data write and let the clock write run anyway."),
-    ("src/pe_engine.v", 4455, "v_branch", "else"): (
+    ("src/pe_engine.v", 4479, "v_branch", "else"): (
         UNREACHABLE,
         "The local `if (pin_real)` inside the UNCLOCKED SHIFT body. Same "
         "structure as the clocked one at 1621 and unreachable for the same "
@@ -366,7 +366,7 @@ CLASSIFIED = {
         "CODE: inserting the clocked arm pushed the case label's own guard "
         "more than 60 lines away from five writes that were fine the day "
         "before, which is exactly the drift that window exists to detect."),
-    ("src/pe_engine.v", 4595, "v_branch", "if"): (
+    ("src/pe_engine.v", 4619, "v_branch", "if"): (
         UNREACHABLE,
         "`if (ck_shiftin & ack_drv[1]) pin_out[a_pin] <= ack_drv[0];` -- the "
         "TRUE arm cannot be taken in a clean build, because `ack_drv` is "
@@ -495,68 +495,68 @@ CLASSIFIED[('src/pe_store.v', 498, 'v_branch', 'if')] = (
 # PAID 11-18 (Wilson 11-18 ruling, removed): project.v 1728 / 1729 (dirty-rise / dirty-fall data
 # edge), 2062 (CS active high), 2064 (CS level unclear). Pinned 5.053, three-mode sweeps: count 0
 # at fdb3074, 144 / 151 / 2 / 2 with the st_done batch's run_pit_clk cases.
-CLASSIFIED[('src/project.v', 2797, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 2816, 'v_branch', 'else')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval (an edge gap longer than the interval counter) in the PRE pass, which skips it for n / n1 / IVMAX.")
-CLASSIFIED[('src/project.v', 2804, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/project.v', 2823, 'v_line', 'elsif')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval reaching the stage-1 division pass (div_ip), which drops it -- a long idle gap inside the capture.")
-CLASSIFIED[('src/project.v', 2805, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/project.v', 2824, 'v_line', 'elsif')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval reaching refine 2 (S_REF2), which drops it -- a long idle gap inside the capture.")
-CLASSIFIED[('src/project.v', 2808, 'v_line', 'if')] = (
+CLASSIFIED[('src/project.v', 2827, 'v_line', 'if')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval in stage 2 outside the phase walk: an idle run, which takes no divide.")
-CLASSIFIED[('src/project.v', 2848, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/project.v', 2867, 'v_branch', 'cond_then')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_ASYNC's run length of an OVF interval (saturated at 16) -- a long idle gap in an async capture.")
-CLASSIFIED[('src/project.v', 2922, 'v_line', 'if')] = (
+CLASSIFIED[('src/project.v', 2941, 'v_line', 'if')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_HARM reaching the end of the period walk with every rival harmonic (p_end): the best period accepted after the harmonic check.")
-CLASSIFIED[('src/project.v', 2936, 'v_branch', 'else')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2 with NO hit at refine 1's P_hat (acc[74:52] == 0): no divide is started.")
-CLASSIFIED[('src/project.v', 2944, 'v_branch', 'else')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2's result not taken because it had no hit (acc[74:52] == 0) -- the same capture as 2933.")
-CLASSIFIED[('src/project.v', 2976, 'v_branch', 'else')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_SPAN with the walk ending on a span close (no open span to count, acc[21:9] == 0).")
-CLASSIFIED[('src/project.v', 2978, 'v_branch', 'if')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_SPAN's final OPEN span being the longest span of the walk (acc[21:9] > acc[34:22]).")
-CLASSIFIED[('src/project.v', 3062, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 2955, 'v_branch', 'else')] = (
+    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2 with NO hit at refine 1's P_hat (acc_bk[74:52] == 0): no divide is started.")
+CLASSIFIED[('src/project.v', 2963, 'v_branch', 'else')] = (
+    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2's result not taken because it had no hit (acc_bk[74:52] == 0) -- the same capture as 2933.")
+CLASSIFIED[('src/project.v', 2995, 'v_branch', 'else')] = (
+    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_SPAN with the walk ending on a span close (no open span to count, acc_s2[21:9] == 0).")
+CLASSIFIED[('src/project.v', 2997, 'v_branch', 'if')] = (
+    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_SPAN's final OPEN span being the longest span of the walk (acc_s2[21:9] > acc_s2[34:22]).")
+CLASSIFIED[('src/project.v', 3081, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: a frame bound below S3_MIN_FB: the refusal s3_why 1, straight to the GCD init.")
-CLASSIFIED[('src/project.v', 3073, 'v_branch', 'if')] = (
-    OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the fl = fb * p16 shift-add overflowing (acc[29] or hi5[4]): the sticky high flag S3_HLE.")
-CLASSIFIED[('src/project.v', 3076, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/project.v', 3092, 'v_branch', 'if')] = (
+    OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the fl = fb * p16 shift-add overflowing (acc_s3[29] or hi5[4]): the sticky high flag S3_HLE.")
+CLASSIFIED[('src/project.v', 3095, 'v_branch', 'cond_then')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: fl saturated (all ones) after an overflow -- the same capture as 3070.")
-CLASSIFIED[('src/project.v', 3095, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3114, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_LOC outside a message advancing on a valid interval (x_v) before the scan is exhausted.")
-CLASSIFIED[('src/project.v', 3107, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3126, 'v_branch', 'else')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_SPL closing a message with the message count already saturated at 255.")
-CLASSIFIED[('src/project.v', 3126, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/project.v', 3145, 'v_branch', 'cond_then')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_XE's position saturating (al[25]) -- a sum past 2^25.")
-CLASSIFIED[('src/project.v', 3130, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3149, 'v_branch', 'else')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_END with no message open: the decode ends between messages.")
-CLASSIFIED[('src/project.v', 3132, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3151, 'v_branch', 'else')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_END closing a message with the count saturated at 255.")
-CLASSIFIED[('src/project.v', 3297, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/project.v', 3316, 'v_branch', 'cond_then')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the GCD record says no polynomial and stage 3 found frames, with the GCD skipped and not tried -> s3_why 2 (else 3).")
-CLASSIFIED[('src/project.v', 3317, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3336, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: P_E3: the length count no greater than the data-bit count -- `no data bits: not a length`.")
-CLASSIFIED[('src/project.v', 3384, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3403, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: P_V2: the verification remainder non-zero (P_A != 0) -> the refusal s3_why 5.")
-CLASSIFIED[('src/project.v', 3436, 'v_line', 'case')] = (
+CLASSIFIED[('src/project.v', 3455, 'v_line', 'case')] = (
     UNREACHABLE, "pe_pit_s12's sequencer `default`. `st` is [4:0] with 18 named states S_IDLE .. S_S3 = 5'd0 .. 5'd17, every one with its own case arm, and every `st <=` in the module writes a named S_* state, so 5'd18 .. 5'd31 is reachable only by corruption of a reset-bearing flop. A defensive return to S_IDLE.")
-CLASSIFIED[('src/project.v', 3458, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3477, 'v_branch', 'if')] = (
     UNREACHABLE, "the s12 note's proof s12-1 as an every-cycle simulation assertion: the flags f3 are the decode of the CURRENT t3 by construction, so a passing run never reaches it -- it $finishes the run. run_pit_gcd builds with PE_S12_NOASSERT only for its record mutant.")
-CLASSIFIED[('src/project.v', 3463, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3482, 'v_branch', 'if')] = (
     UNREACHABLE, 'proof s12-2 as a simulation assertion: on a division step the mask test equals the (r ^ d) < r compare it replaced. A failure $finishes the run, so a passing run never reaches it; a tripwire, not a path.')
-CLASSIFIED[('src/project.v', 3469, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3488, 'v_branch', 'if')] = (
     UNREACHABLE, 'proof s12-4 as a simulation assertion: the tree compare lt33 equals P_A < P_B in stage 3. A failure $finishes the run, so a passing run never reaches it; a tripwire, not a path.')
-CLASSIFIED[('src/project.v', 3474, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3493, 'v_branch', 'if')] = (
     UNREACHABLE, "the initial check that pe_s3_opsel's operation codes equal this module's (proof section 3): both sides are localparams of the same values, so it is false at elaboration unless one copy is edited -- a tripwire on the copies, not a path.")
-CLASSIFIED[('src/project.v', 4032, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 4051, 'v_branch', 'else')] = (
     UNREACHABLE, 'the saturation arm of `ck_nmsg` (messages kept, sat 255). ck_nmsg is cleared at each clocked-capture start (line 4008), and a message is counted only when kept (`s_keep`: s_mlen != 0), so each takes >= 2 bytes ([len][>= 1 byte]) of the capture region CAP_BASE 128 .. S_END 384 (s_full stops the capture at 384): at most 128 messages per capture, never 255. THE BOUND DEPENDS ON THREE CONSTANTS in pe_pit\'s clocked capture: (1) the MINIMUM MESSAGE SIZE, 2 bytes = the one length byte at s_la (`s_end = s_la + 1 + s_mlen`) plus the >= 1 data byte `s_keep` demands (`s_mlen != 8\'d0`); (2) `CAP_BASE = 128` (localparam integer, next to CAP_BITS); (3) `S_END = 10\'d384` (localparam, enforced by `s_full`). Max messages = (S_END - CAP_BASE) / min size = 256 / 2 = 128. The arm needs a 256th kept message, i.e. (S_END - CAP_BASE) / min size reaching the 256 the 8-bit count saturates below: the region growing to ~512 bytes, or s_keep admitting a 0-data-byte message (min size 1, 256 / 1 -- then this entry is wrong and must be re-measured). Re-check this entry whenever s_keep, CAP_BASE or S_END changes.')
 
 # 11-20: the second sweep batch's written reasons (assertion fire arms, a
 # structurally empty else; the never-called `len_of` was deleted 11-20, Wilson)
-CLASSIFIED[('src/pe_engine.v', 1726, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 1745, 'v_branch', 'if')] = (
     UNREACHABLE, "the FLAG1 assertion's fire arm (Wilson 11-19: at most ONE flag's posted count moves per cycle). The engine has one writeback per cycle and OP_FLAG_SET is the only writer of `fl_post`, adding 1 to the one flag its word names, so `fl_n` (the summed posted-count deltas this cycle) is 0 or 1 and `fl_n > 1` is false in every shipped build. It fires only under `M_FLAG_POST2` (a POST that also counts its neighbour), its planted case, run by run_flags and monitor_mustfire, which the coverage sweep does not build. A tripwire, not a path; re-check if a second POST writer or a second writeback port is ever added.")
-CLASSIFIED[('src/pe_engine.v', 2058, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 2076, 'v_branch', 'if')] = (
     UNREACHABLE, "the K8 assertion's fire arm (Wilson 11-19: a lane is never flushed again within 2 cycles of its last flush; Lean takes K8 as a premise). In the shipped build every flush path ORs into `flush_ev` and none re-fires inside the two quiet cycles, so `flush_ev[k] && (k8_f1[k] || k8_f2[k])` is false. It fires only under `M_FT_REFLUSH` (the FT edge's flush applied twice), K8's must-fire, run by run_arm2 A4-K8 and monitor_mustfire, which the coverage sweep does not build. A tripwire, not a path; a new flush path must OR into `flush_ev` or K8 is blind.")
-CLASSIFIED[('src/pe_engine.v', 4628, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 4652, 'v_branch', 'else')] = (
     UNREACHABLE, "DRIVE_SAMPLE's dispatch: `if (ds_refuse) ... else if (pin_real) ...` with no final else. `ds_refuse` (line 2831) is `~pin_real | ~pinb_real | (a_pin == a_pinb) | (clk_real & ...)`, so the `else if` is reached only with ds_refuse = 0, which forces pin_real = 1: the condition is true on every entry and its else arm is structurally empty. Under `M_NOOP_DRIVES` pin_real is the constant 1, so no build reaches it either. Re-check if `~pin_real` ever leaves `ds_refuse`.")
 
 # ---- the slot buffer's points (Wilson 11-24: every assertion gets a must-fire; a point a
@@ -564,63 +564,63 @@ CLASSIFIED[('src/pe_engine.v', 4628, 'v_branch', 'else')] = (
 # uncovered list (probe_cov_1124b) and mapped to this tree; each fire arm's mutant was RUN and seen
 # to print THIS line's message (R:/claude_scratch/s12c/park1/assertmap.out -- scratch evidence; the
 # gated kill is the runner named).
-CLASSIFIED[('src/pe_engine.v', 3437, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3461, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTRAISE assertion's fire arm (issue at capture: an ARM captured last cycle has its slot request raised). A passing run never reaches it. It fires under `M_SLOT_RAISE_LATE`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3447, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3471, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTNPF assertion's fire arm (no slot issue past a no-prefetch word, a full buffer or an empty head). A passing run never reaches it. It fires under `M_SLOT_PAST_NPF`, measured 11-24 on slotbuf_npf, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3450, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3474, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTPRIME assertion's fire arm (no slot issue before `primed` (K12)). A passing run never reaches it. It fires under `M_SLOT_BEFORE_PRIME`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3453, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3477, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTUSB assertion's fire arm (the slot issue never ahead of USB receive's branch-1 refill (its first clause)). A passing run never reaches it. It fires under `M_SLOT_OVER_USB`, measured 11-24 on slotbuf_usb, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3457, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3481, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTFCFS assertion's fire arm (slot requests served first-come-first-served). A passing run never reaches it. It fires under `M_SLOT_LIFO`, measured 11-24 on slotbuf_usb, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3460, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3484, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTUSB assertion's fire arm (a slot request issuable at the scan is issued (its second clause, `else if`)). A passing run never reaches it. It fires under `M_SLOT_YIELD_UNGATED and M_SLOT_BELOW_BR1`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3464, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3488, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTMASK assertion's fire arm (no round-robin refill for a lane whose buffer holds a word). A passing run never reaches it. It fires under `M_SLOT_NOMASK`, measured 11-24 on slotbuf_mask, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3495, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3519, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTORD assertion's fire arm (the head holds the word of the lane's PC (shadow addresses)). A passing run never reaches it. It fires under `M_FT_NO_PKILL (and nine others)`, measured 11-24 on ftflush quick, flip 123, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3500, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3524, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTKEEP assertion's fire arm (K1: the edge word, held or arriving, is the head after the FT flush). A passing run never reaches it. It fires under `M_FT_DROP_EDGE`, measured 11-24 on ftflush fall, flip 120, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3503, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3527, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTDROP assertion's fire arm (K2: nothing but the edge word survives the FT flush). A passing run never reaches it. It fires under `M_FT_KEEP_TMO`, measured 11-24 on ftflush fall, flip 121, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3506, 'v_branch', 'if')] = (
-    UNREACHABLE, "the FTREL assertion's fire arm (K4: the lane is released the cycle after its FT edge). A passing run never reaches it. It fires under `M_FT_REL_LATE`, measured 11-24 on ftflush fall, flip 120, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3516, 'v_branch', 'if')] = (
-    UNREACHABLE, "the FTTMO assertion's fire arm (K6: no PC+2 held the cycle after a FALLTHROUGH timeout). A passing run never reaches it. It fires under `M_FT_TMO_KEEP`, measured 11-24 on ftflush loop, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3522, 'v_branch', 'if')] = (
-    UNREACHABLE, "the TMOPICK assertion's fire arm (the FT timeout pick is one ST_IDLE cycle with no dispatch). A passing run never reaches it. It fires under `M_TMOPICK_DISPATCH`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3530, 'v_branch', 'if')] = (
-    UNREACHABLE, "the K9 assertion's fire arm (ScanOk: no fetch for a lane in the cycle its FT edge flushes it). A passing run never reaches it. It fires under `M_FT_SCAN_RACE`, measured 11-24 on ftflush quick_b7, flip 268, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3537, 'v_branch', 'if')] = (
-    UNREACHABLE, "the K10 assertion's fire arm (an edge acts only from the arming writeback + 1). A passing run never reaches it. It fires under `M_K10_EARLY`, measured 11-24 on ftflush fall, flip 119, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3542, 'v_branch', 'if')] = (
-    UNREACHABLE, "the K11 assertion's fire arm (never an armed lane chosen before its deadline). A passing run never reaches it. It fires under `M_K11_EARLY`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+    UNREACHABLE, "the FTREL assertion's fire arm (K4: the lane is released the cycle after its FT edge). A passing run never reaches it. It fires under `M_FT_REL_LATE`, measured 11-24 on ftflush fall, flip 120, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3540, 'v_branch', 'if')] = (
+    UNREACHABLE, "the FTTMO assertion's fire arm (K6: no PC+2 held the cycle after a FALLTHROUGH timeout). A passing run never reaches it. It fires under `M_FT_TMO_KEEP`, measured 11-24 on ftflush loop, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3546, 'v_branch', 'if')] = (
-    UNREACHABLE, "the BPRIME assertion's fire arm (sched_bprime: the dispatcher's winner has a valid head). A passing run never reaches it. It fires under `M_GLOBAL_STALL`, measured 11-24 on slotbuf_fcfs, killed ON THIS LINE by test/run_slotbuf.py (slotbuf_fcfs, BPRIME 2240) and by test/run_mutants.py (corpus_all5, progress.vh), and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3551, 'v_branch', 'if')] = (
-    UNREACHABLE, "the NAMES assertion's fire arm (sched_names_ready: a decision cycle with a ready lane names one). A passing run never reaches it. It fires under `M_SCHED_SKIP`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3557, 'v_branch', 'if')] = (
-    UNREACHABLE, "the PARKFLAGS assertion's fire arm (park item 1: a lane armed by its park carries no FT / QUAL flag). A passing run never reaches it. It fires under `M_PARK_KEEPS_FT and M_PARK_KEEPS_QUAL`, measured 11-24 on ftflush parkft / parkqual, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+    UNREACHABLE, "the TMOPICK assertion's fire arm (the FT timeout pick is one ST_IDLE cycle with no dispatch). A passing run never reaches it. It fires under `M_TMOPICK_DISPATCH`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3554, 'v_branch', 'if')] = (
+    UNREACHABLE, "the K9 assertion's fire arm (ScanOk: no fetch for a lane in the cycle its FT edge flushes it). A passing run never reaches it. It fires under `M_FT_SCAN_RACE`, measured 11-24 on ftflush quick_b7, flip 268, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3561, 'v_branch', 'if')] = (
-    UNREACHABLE, "the PARKEND assertion's fire arm (park item 2: the lane is unparked the cycle after its park's rise). A passing run never reaches it. It fires under `M_PARK_STUCK`, measured 11-24 on ftflush parkft and the park witness, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3565, 'v_branch', 'if')] = (
-    UNREACHABLE, "the STRETCHFALSE assertion's fire arm (the stretch watchdog never halts a lane whose rise came). A passing run never reaches it. It fires under `M_PARK_STUCK`, measured 11-24 on the park witness (CK_PRE 4), killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+    UNREACHABLE, "the K10 assertion's fire arm (an edge acts only from the arming writeback + 1). A passing run never reaches it. It fires under `M_K10_EARLY`, measured 11-24 on ftflush fall, flip 119, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3566, 'v_branch', 'if')] = (
+    UNREACHABLE, "the K11 assertion's fire arm (never an armed lane chosen before its deadline). A passing run never reaches it. It fires under `M_K11_EARLY`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3570, 'v_branch', 'if')] = (
-    UNREACHABLE, "the PARKARM assertion's fire arm (a plain ARM never writes back on a lane still marked parked). A passing run never reaches it. It fires under `M_PARKARM_MARK`, measured 11-24 on ftflush parkpp, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+    UNREACHABLE, "the BPRIME assertion's fire arm (sched_bprime: the dispatcher's winner has a valid head). A passing run never reaches it. It fires under `M_GLOBAL_STALL`, measured 11-24 on slotbuf_fcfs, killed ON THIS LINE by test/run_slotbuf.py (slotbuf_fcfs, BPRIME 2240) and by test/run_mutants.py (corpus_all5, progress.vh), and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3575, 'v_branch', 'if')] = (
+    UNREACHABLE, "the NAMES assertion's fire arm (sched_names_ready: a decision cycle with a ready lane names one). A passing run never reaches it. It fires under `M_SCHED_SKIP`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3581, 'v_branch', 'if')] = (
+    UNREACHABLE, "the PARKFLAGS assertion's fire arm (park item 1: a lane armed by its park carries no FT / QUAL flag). A passing run never reaches it. It fires under `M_PARK_KEEPS_FT and M_PARK_KEEPS_QUAL`, measured 11-24 on ftflush parkft / parkqual, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3585, 'v_branch', 'if')] = (
+    UNREACHABLE, "the PARKEND assertion's fire arm (park item 2: the lane is unparked the cycle after its park's rise). A passing run never reaches it. It fires under `M_PARK_STUCK`, measured 11-24 on ftflush parkft and the park witness, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3589, 'v_branch', 'if')] = (
+    UNREACHABLE, "the STRETCHFALSE assertion's fire arm (the stretch watchdog never halts a lane whose rise came). A passing run never reaches it. It fires under `M_PARK_STUCK`, measured 11-24 on the park witness (CK_PRE 4), killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3594, 'v_branch', 'if')] = (
+    UNREACHABLE, "the PARKARM assertion's fire arm (a plain ARM never writes back on a lane still marked parked). A passing run never reaches it. It fires under `M_PARKARM_MARK`, measured 11-24 on ftflush parkpp, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3599, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE assertion's fire arm (the edge tag only on a valid slot (its slot clause)). A passing run never reaches it. It fires under `M_TMO_TAG_KEEP`, measured 11-24 on ftflush loop, no edge (41 hits); M_TAG_STALE never reaches this clause (780 edge runs, 0), killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3579, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3603, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE assertion's fire arm (the edge tag only on a full buffer (its buffer clause)). A passing run never reaches it. It fires under `M_TAG_STALE`, measured 11-24 on ftflush spare / quick / dw1, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 4182, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4206, 'v_branch', 'if')] = (
     OWED, "`tg_s[hix[winner]]` at an FT timeout: the edge word in the HEAD while the lane is FT-armed. Agent 2's lemma (a) (Wilson 11-24, the K6 placement ruling) says it never is: the RTL never files the edge word into the head while armed (`cix = pedge ? six : ...`). 0 hits over the 11-24 probes (740 images, ~10,360 runs) and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
-CLASSIFIED[('src/pe_engine.v', 5485, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/pe_engine.v', 5525, 'v_line', 'elsif')] = (
     OWED, "the FT edge's keep from the HEAD (`ft_kv[i][0]`): the edge word in the head at the edge. Same claim as the timeout's head clause -- agent 2's lemma (a) (Wilson 11-24). 0 hits over the 11-24 probes and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
-CLASSIFIED[('src/pe_engine.v', 5490, 'v_line', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5530, 'v_line', 'else')] = (
     OWED, 'the FT edge with NO edge word anywhere (`keepnone`, the refetch branch): 0 over the run_ftflush sweeps (3,253 runs at 11-22, 1,463 at 11-24) and the 11-24 probes. Agent 2\'s "never absent" lemma decides it (Wilson 11-22); run_ftflush reports it as PENDING. OWED until the lemma lands or a case reaches it.')
-CLASSIFIED[('src/pe_engine.v', 4186, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4210, 'v_branch', 'if')] = (
     OWED, "the K6 drop killing the winner's own in-flight edge-word fetch (P_REQ / P_WAIT with `pedge`) at its FT timeout. No image reaches it: the 11-24 probes (740 images, start-up order with timeouts 2..40) gave 0. ft_tmo_drop (agent 2, FtDrop.lean) proves the drop CORRECT if reached, not that it is unreachable. OWED to an image that times out with the edge word's fetch still in flight, or a lemma that it cannot be.")
-CLASSIFIED[('src/pe_engine.v', 4188, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4212, 'v_branch', 'if')] = (
     OWED, "the K6 drop of the winner's own capture when it lands in the BUFFER (`cap_tobuf`) in the timeout's cycle. The slot arm is reached (run_ftflush fall_b2_t1, killed by M_FT_TMO_CAPKEEP); the buffer arm is not -- 0 over the 11-24 probes. OWED to an image whose timeout lands on a buffered edge-word capture, or a lemma that it cannot.")
 
 #: ⭐ 11-18 (Wilson): EACH CEILING HAS ITS POINT LIST in test/coverage_points/ (see
@@ -786,7 +786,14 @@ TOGGLE_CEILING = {
     # that did not exist on 11-04 (largest: kmask 113, v_raw 80, unary 66, v_esc 64, v_rec 48, v_all 48, acc_d 48), 0 covered
     # points went dark, 255 paid. The list is test/coverage_points/src__project.v.txt, from
     # probe_cov_1125 (f04d66b).
-    "src/project.v": 1833,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108
+    # ⚠ 1833 -> 1749 (-84) RE-RECORDED 11-29 on the re-sweep of the PIT acc split (b1), measured
+    # name by name: 92 PAID, every one now COVERED (none gone by the split's renames) -- stage 0's
+    # t / last_t 36, m_ans / med_l / med0 / med1 / half / two_h / four_h 27, pe_pit's sum / sum_n
+    # / mean / kmask / v11 / bud_cnt 29 -- and 8 NEW, all from the split: acc_bk[16], [17], [26]
+    # and acc_s2[8], both edges. ⛔ THOSE 8 ARE NOT DEBT: they are UNREACHABLE by the capacity
+    # bound (F1 + F2, Wilson 11-29), pinned by check_capacity_bound, which turns them red if a
+    # constant they rest on changes. 0 covered points went dark.
+    "src/project.v": 1749,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -837,51 +844,51 @@ ANCHOR_TEXT = {
     # `if (clk_real) begin` in their original order. The serial-select entry
     # (old 1021) is RETIRED: TF2 replaced that loop with a tree for
     # N_LANES = 5, so the branch is no longer elaborated (see CLASSIFIED).
-    ("src/pe_engine.v", 3734):
+    ("src/pe_engine.v", 3758):
         "if (hdr_done && !prime_unp) primed_q <= 1'b1;",
     # the self-clocked arms' redundant-by-construction guards. ⭐ TWO PAIRS
     # SHARE THEIR TEXT (`if (pin_real) begin` at 1621/1694, `if (clk_real)
     # begin` at 1630/1641), which is exactly why the anchor is keyed on the
     # LINE and the text is the drift check rather than the identifier.
-    ("src/pe_engine.v", 4332):
+    ("src/pe_engine.v", 4356):
         "if (pin_real) begin",
     # ⛔ THE TWO RULING-H ENTRIES NEED ANCHORS LIKE EVERY OTHER, and the
     # first version of them did not have any -- so `reanchor.py` could not move
     # them when the hold's own edits shifted the file, and the gate failed on a
     # classification that had slid off its line. The gate already demands this
     # ("Add it to ANCHOR_TEXT"); I had simply not met it.
-    ("src/pe_engine.v", 4461):
+    ("src/pe_engine.v", 4485):
         "if (l_mode[cur]) begin",
-    ("src/pe_engine.v", 5360):
+    ("src/pe_engine.v", 5400):
         "if (l_pin[i] < N_PINS[PINW-1:0]) begin",
-    ("src/pe_engine.v", 4365):
+    ("src/pe_engine.v", 4389):
         "if (clk_real) begin",
-    ("src/pe_engine.v", 4385):
+    ("src/pe_engine.v", 4409):
         "if (clk_real) begin",
-    ("src/pe_engine.v", 4455):
+    ("src/pe_engine.v", 4479):
         "if (pin_real) begin",
-    ("src/pe_engine.v", 4595):
+    ("src/pe_engine.v", 4619):
         "if (ck_shiftin & ack_drv[1]) pin_out[a_pin] <= ack_drv[0];",
-    ("src/pe_engine.v", 3830):
+    ("src/pe_engine.v", 3854):
         "H_IDLE: if (!hdr_done) begin",
-    ("src/pe_engine.v", 4218):
+    ("src/pe_engine.v", 4242):
         "if (w_hv) begin",
-    ("src/pe_engine.v", 4911):
+    ("src/pe_engine.v", 4942):
         "if (ck_consume & ~l_ckgot[cur]) begin",
-    ("src/pe_engine.v", 4122):
+    ("src/pe_engine.v", 4146):
         "default: pst <= P_SCAN;",
-    ("src/pe_engine.v", 4647):
+    ("src/pe_engine.v", 4671):
         "default: ;",
-    ("src/pe_engine.v", 5259):
+    ("src/pe_engine.v", 5299):
         "default: st <= ST_IDLE;",
     # `src/project.v` 557 -- `if (RX_SERIAL != 0) begin` -- is gone with the
     # parameter. ⭐ THE ANCHOR IS WHAT MADE THAT SAFE TO DO: the source text
     # was recorded beside the line number, so the deletion had to account for
     # the anchor instead of leaving a live number pointing at whatever moved
     # into line 557.
-    ("src/project.v", 1911):
+    ("src/project.v", 1930):
         "P_CLVL: if (nlv0 < 9'd4 || nlv1 < 9'd4) begin regular <= 1'b0; ph <= P_CHALF; end",
-    ("src/project.v", 2094):
+    ("src/project.v", 2113):
         "default: ph <= P_IDLE;",
     ("test/fram_i2c.v", 281):
         "P_WDATA: begin",
@@ -908,69 +915,69 @@ ANCHOR_TEXT.update({
     ('src/pe_store.v', 477): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && wre === 1'b1 && (wr === 1'b1 || re === 1'b1 || (pw === 1'b1 && pa[AWW-1] !== 1'b1))) begin",
     ('src/pe_store.v', 484): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && (wr === 1'b1 || bwe === 1'b1) && pw === 1'b1 && rd_now === 1'b1) begin",
     ('src/pe_store.v', 498): "if (pw && pa == {{(AWW-(AW-WB_W)){1'b0}}, a[AW-1:WB_W]}) wd = (wd & ~pbm) | (pd & pbm);",
-    ('src/project.v', 2797): 'if (x_iv != OVF) begin',
-    ('src/project.v', 2804): "if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF",
-    ('src/project.v', 2805): "else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end",
-    ('src/project.v', 2808): 'else if (x_iv == OVF) begin                                         // stage 2: an idle run',
-    ('src/project.v', 2848): "acc[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN",
-    ('src/project.v', 2922): "end else if (p_end) begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end",
-    ('src/project.v', 2936): "if (acc[74:52] != 23'd0) begin",
-    ('src/project.v', 2944): "if (acc[74:52] != 23'd0) p16 <= dv_q[18:0];",
-    ('src/project.v', 2976): "if (acc[21:9] != 13'd0) begin",
-    ('src/project.v', 2978): 'if (acc[21:9] > acc[34:22]) acc[34:22] <= acc[21:9];',
-    ('src/project.v', 3062): 'if ({acc[62:58], rdata} < S3_MIN_FB) begin',
-    ('src/project.v', 3073): "if (acc[29] | hi5[4]) `S3_HLE <= 1'b1;",
-    ('src/project.v', 3076): "`S3_FL <= (`S3_HLE | acc[29] | hi5[4] | hi5[3]) ? {25{1'b1}} : {hi5[2:0], al[25:4]};",
-    ('src/project.v', 3095): 'if (x_v) `T3((T_ADV)); else if (exh) `T3((T_END));',
-    ('src/project.v', 3107): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
-    ('src/project.v', 3126): "T_XE:  begin `S3_X <= al[25] ? {25{1'b1}} : al[24:0]; `S3_MBYTE <= 1'b0; `T3((T_LQ1)); end",
-    ('src/project.v', 3130): 'if (`S3_OPEN) begin',
-    ('src/project.v', 3132): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
-    ('src/project.v', 3297): "if (s3_found && !s3_fbs) s3_why <= (g_skip && !g_try) ? 4'd2 : 4'd3;",
-    ('src/project.v', 3317): 'if (`P_LC <= p_nb) `T3((P_E0));                       // no data bits: not a length',
-    ('src/project.v', 3384): "P_V2:   if (`P_A != 33'd0) begin `T3((P_F)); s3_why <= 4'd5; end",
-    ('src/project.v', 3436): 'default: st <= S_IDLE;',
-    ('src/project.v', 3458): "if (s12_rst_seen && rst_n === 1'b1 && f3 !== t3fl(t3)) begin",
-    ('src/project.v', 3463): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && f3[F_DV] && p_lt_div !== ((p_ri ^ p_d) < p_ri)) begin",
-    ('src/project.v', 3469): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && p_lt_s0 !== (`P_A < `P_B)) begin",
-    ('src/project.v', 3474): 'if (u_ops_a.PA_SHX != PA_SHX || u_ops_a.PA_SH != PA_SH || u_ops_a.PA_XB != PA_XB ||',
-    ('src/project.v', 4032): "if (ck_nmsg != 8'hFF) ck_nmsg <= ck_nmsg + 8'd1;",
-    ('src/pe_engine.v', 1726): 'if (fl_n > 1)',
-    ('src/pe_engine.v', 2058): 'if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))',
-    ('src/pe_engine.v', 4628): 'end else if (pin_real) begin',
+    ('src/project.v', 2816): 'if (x_iv != OVF) begin',
+    ('src/project.v', 2823): "if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF",
+    ('src/project.v', 2824): "else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end",
+    ('src/project.v', 2827): 'else if (x_iv == OVF) begin                                         // stage 2: an idle run',
+    ('src/project.v', 2867): "acc_s2[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN",
+    ('src/project.v', 2941): "end else if (p_end) begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end",
+    ('src/project.v', 2955): "if (acc_bk[74:52] != 23'd0) begin",
+    ('src/project.v', 2963): "if (acc_bk[74:52] != 23'd0) p16 <= dv_q[18:0];",
+    ('src/project.v', 2995): "if (acc_s2[21:9] != 13'd0) begin",
+    ('src/project.v', 2997): 'if (acc_s2[21:9] > acc_s2[34:22]) acc_s2[34:22] <= acc_s2[21:9];',
+    ('src/project.v', 3081): 'if ({acc_s3[62:58], rdata} < S3_MIN_FB) begin',
+    ('src/project.v', 3092): "if (acc_s3[29] | hi5[4]) `S3_HLE <= 1'b1;",
+    ('src/project.v', 3095): "`S3_FL <= (`S3_HLE | acc_s3[29] | hi5[4] | hi5[3]) ? {25{1'b1}} : {hi5[2:0], al[25:4]};",
+    ('src/project.v', 3114): 'if (x_v) `T3((T_ADV)); else if (exh) `T3((T_END));',
+    ('src/project.v', 3126): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
+    ('src/project.v', 3145): "T_XE:  begin `S3_X <= al[25] ? {25{1'b1}} : al[24:0]; `S3_MBYTE <= 1'b0; `T3((T_LQ1)); end",
+    ('src/project.v', 3149): 'if (`S3_OPEN) begin',
+    ('src/project.v', 3151): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
+    ('src/project.v', 3316): "if (s3_found && !s3_fbs) s3_why <= (g_skip && !g_try) ? 4'd2 : 4'd3;",
+    ('src/project.v', 3336): 'if (`P_LC <= p_nb) `T3((P_E0));                       // no data bits: not a length',
+    ('src/project.v', 3403): "P_V2:   if (`P_A != 33'd0) begin `T3((P_F)); s3_why <= 4'd5; end",
+    ('src/project.v', 3455): 'default: st <= S_IDLE;',
+    ('src/project.v', 3477): "if (s12_rst_seen && rst_n === 1'b1 && f3 !== t3fl(t3)) begin",
+    ('src/project.v', 3482): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && f3[F_DV] && p_lt_div !== ((p_ri ^ p_d) < p_ri)) begin",
+    ('src/project.v', 3488): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && p_lt_s0 !== (`P_A < `P_B)) begin",
+    ('src/project.v', 3493): 'if (u_ops_a.PA_SHX != PA_SHX || u_ops_a.PA_SH != PA_SH || u_ops_a.PA_XB != PA_XB ||',
+    ('src/project.v', 4051): "if (ck_nmsg != 8'hFF) ck_nmsg <= ck_nmsg + 8'd1;",
+    ('src/pe_engine.v', 1745): 'if (fl_n > 1)',
+    ('src/pe_engine.v', 2076): 'if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))',
+    ('src/pe_engine.v', 4652): 'end else if (pin_real) begin',
 })
 
 # the slot buffer's points (Wilson 11-24), keyed to this tree
 ANCHOR_TEXT.update({
-    ('src/pe_engine.v', 3437): "if (ck_arm_q && sq_n[ck_arm_l] != 2'd2)",
-    ('src/pe_engine.v', 3447): 'if (!ck_ok[pl])',
-    ('src/pe_engine.v', 3450): 'if (!ck_pr)',
-    ('src/pe_engine.v', 3453): 'if (ck_usbp)',
-    ('src/pe_engine.v', 3457): 'if (ck_sq[ck_k] && ck_k != pl && ck_t[ck_k] < ck_t[pl])',
-    ('src/pe_engine.v', 3460): 'end else if (ck_scan && |ck_sq && !(ck_usbp && pst == P_REQ && pl == USB_LANE[LW-1:0])) begin',
-    ('src/pe_engine.v', 3464): 'if (ck_scan && pst == P_REQ && !pbr1 && ck_bv[pl])',
-    ('src/pe_engine.v', 3495): 'if (l_live[ck_k] && l_actv[hix[ck_k]] && sh_a[hix[ck_k]] !== l_pc[ck_k])',
-    ('src/pe_engine.v', 3500): 'if (ck_fh[ck_k] && !l_actv[hix[ck_k]])',
-    ('src/pe_engine.v', 3503): 'if (l_actv[six[ck_k]] || l_bufv[ck_k])',
-    ('src/pe_engine.v', 3506): 'if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow)',
-    ('src/pe_engine.v', 3516): 'if (ck_tv && ((l_actv[hix[ck_tl]] && sh_a[hix[ck_tl]] == ck_ta) ||',
-    ('src/pe_engine.v', 3522): 'if (ck_tv && st != ST_IDLE)',
-    ('src/pe_engine.v', 3530): 'if (ck_k9v && pst != P_SCAN && ck_k9f[pl])',
-    ('src/pe_engine.v', 3537): 'if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)',
-    ('src/pe_engine.v', 3542): 'if (l_armed[winner] && (l_notmo[winner] || tf_diff(now, l_timestamp[winner])))',
-    ('src/pe_engine.v', 3546): 'if (!l_actv[hix[winner]])',
-    ('src/pe_engine.v', 3551): 'if (ck_dec && |ck_rdy && !dec_v)',
-    ('src/pe_engine.v', 3557): 'if (l_ckpark[ck_k] && l_armed[ck_k] && (l_armft[ck_k] || l_armqual[ck_k]))',
-    ('src/pe_engine.v', 3561): 'if (ck_pe[ck_k] && l_ckpark[ck_k])',
-    ('src/pe_engine.v', 3565): 'if (l_ckpark[ck_k] && !l_armed[ck_k] && (l_ckwdog[ck_k] >= CK_STRETCH_TO[CKW-1:0]))',
-    ('src/pe_engine.v', 3570): 'if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])',
-    ('src/pe_engine.v', 3575): 'if (tg_s[ck_k] && !l_actv[ck_k])',
-    ('src/pe_engine.v', 3579): 'if (tg_b[ck_k] && !l_bufv[ck_k])',
-    ('src/pe_engine.v', 4182): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
-    ('src/pe_engine.v', 4186): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
-    ('src/pe_engine.v', 4188): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
-    ('src/pe_engine.v', 5485): 'end else if (ft_kv[i][0]) begin',
-    ('src/pe_engine.v', 5490): 'end else if (ft_kv[i][3] | ft_kv[i][2]) begin',
+    ('src/pe_engine.v', 3461): "if (ck_arm_q && sq_n[ck_arm_l] != 2'd2)",
+    ('src/pe_engine.v', 3471): 'if (!ck_ok[pl])',
+    ('src/pe_engine.v', 3474): 'if (!ck_pr)',
+    ('src/pe_engine.v', 3477): 'if (ck_usbp)',
+    ('src/pe_engine.v', 3481): 'if (ck_sq[ck_k] && ck_k != pl && ck_t[ck_k] < ck_t[pl])',
+    ('src/pe_engine.v', 3484): 'end else if (ck_scan && |ck_sq && !(ck_usbp && pst == P_REQ && pl == USB_LANE[LW-1:0])) begin',
+    ('src/pe_engine.v', 3488): 'if (ck_scan && pst == P_REQ && !pbr1 && ck_bv[pl])',
+    ('src/pe_engine.v', 3519): 'if (l_live[ck_k] && l_actv[hix[ck_k]] && sh_a[hix[ck_k]] !== l_pc[ck_k])',
+    ('src/pe_engine.v', 3524): 'if (ck_fh[ck_k] && !l_actv[hix[ck_k]])',
+    ('src/pe_engine.v', 3527): 'if (l_actv[six[ck_k]] || l_bufv[ck_k])',
+    ('src/pe_engine.v', 3530): 'if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow)',
+    ('src/pe_engine.v', 3540): 'if (ck_tv && ((l_actv[hix[ck_tl]] && sh_a[hix[ck_tl]] == ck_ta) ||',
+    ('src/pe_engine.v', 3546): 'if (ck_tv && st != ST_IDLE)',
+    ('src/pe_engine.v', 3554): 'if (ck_k9v && pst != P_SCAN && ck_k9f[pl])',
+    ('src/pe_engine.v', 3561): 'if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)',
+    ('src/pe_engine.v', 3566): 'if (l_armed[winner] && (l_notmo[winner] || tf_diff(now, l_timestamp[winner])))',
+    ('src/pe_engine.v', 3570): 'if (!l_actv[hix[winner]])',
+    ('src/pe_engine.v', 3575): 'if (ck_dec && |ck_rdy && !dec_v)',
+    ('src/pe_engine.v', 3581): 'if (l_ckpark[ck_k] && l_armed[ck_k] && (l_armft[ck_k] || l_armqual[ck_k]))',
+    ('src/pe_engine.v', 3585): 'if (ck_pe[ck_k] && l_ckpark[ck_k])',
+    ('src/pe_engine.v', 3589): 'if (l_ckpark[ck_k] && !l_armed[ck_k] && (l_ckwdog[ck_k] >= CK_STRETCH_TO[CKW-1:0]))',
+    ('src/pe_engine.v', 3594): 'if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])',
+    ('src/pe_engine.v', 3599): 'if (tg_s[ck_k] && !l_actv[ck_k])',
+    ('src/pe_engine.v', 3603): 'if (tg_b[ck_k] && !l_bufv[ck_k])',
+    ('src/pe_engine.v', 4206): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
+    ('src/pe_engine.v', 4210): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
+    ('src/pe_engine.v', 4212): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
+    ('src/pe_engine.v', 5525): 'end else if (ft_kv[i][0]) begin',
+    ('src/pe_engine.v', 5530): 'end else if (ft_kv[i][3] | ft_kv[i][2]) begin',
 })
 
 #: ⛔⛔ EVERY COVERAGE FIGURE IS LABELLED WITH THE TOOL THAT MEASURED IT
@@ -1668,14 +1675,49 @@ def _load_guard():
     with open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8",
               errors="replace") as fh:
         pv = fh.read()
-    m = re.search(r"localparam\s+\[[^\]]+\]\s+BUILT_OPS\s*=\s*\d+'h([0-9a-fA-F_]+)\s*;", pv)
     present = ("~BUILT_OPS[uio_q1[7 -: OP_W_T]]" in pv
                and re.search(r"\bcfg_err_any\s*=.*\bbad_op\b", pv) is not None
                and re.search(r"\beng_run\s*=.*~bad_op\b", pv) is not None)
-    if not m:
+    mask = _built_ops_mask(pv)
+    if mask is None:
         return None, present
-    mask = int(m.group(1).replace("_", ""), 16)
     return {k for k in range(mask.bit_length()) if mask >> k & 1}, present
+
+
+def _built_ops_mask(pv):
+    """project.v's BUILT_OPS mask AT THE TOP'S EN_* DEFAULTS, or None.
+
+    ⛔ WHY IT IS EVALUATED, NOT MATCHED AS ONE LITERAL. 81e1088 (the fallback
+    ladder, 11-25) made the mask `32'h... & ~((EN_X != 0) ? 32'h0 : 32'h...)`
+    per switch, so an EN_X = 0 build refuses that feature's opcodes at load. The
+    old single-literal regex then read NO mask, and the opcode `default` waiver
+    went false although nothing about it had changed. ⇒ The base literal and
+    each switch term are parsed and the switch is read from project.v's own
+    parameter default -- the build the sweep measures. ⚠ ANY term of another
+    shape returns None (the waiver goes red), never a guessed mask."""
+    bare = re.sub(r"//[^\n]*", "", pv)
+    m = re.search(r"localparam\s+\[[^\]]+\]\s+BUILT_OPS\s*=\s*([^;]+);", bare)
+    if not m:
+        return None
+    expr = " ".join(m.group(1).split())
+    b = re.match(r"\d+'h([0-9a-fA-F_]+)", expr)
+    if not b:
+        return None
+    mask = int(b.group(1).replace("_", ""), 16)
+    rest = expr[b.end():]
+    term = re.compile(r"\s*&\s*~\(\(\s*(EN_\w+)\s*!=\s*0\s*\)\s*\?\s*\d+'h0+\s*:"
+                      r"\s*\d+'h([0-9a-fA-F_]+)\s*\)")
+    while rest.strip():
+        t = term.match(rest)
+        if not t:
+            return None
+        d = re.search(r"\bparameter\s+integer\s+%s\s*=\s*(\d+)" % t.group(1), pv)
+        if not d:
+            return None
+        if int(d.group(1)) == 0:
+            mask &= ~int(t.group(2).replace("_", ""), 16)
+        rest = rest[t.end():]
+    return mask
 
 
 def _case_arms(lines, default_line):
@@ -1756,7 +1798,7 @@ def check_full_case() -> int:
     # 11-24 (the stale-tag clears): 4082 -> 4097, 4598 -> 4613, 5195 -> 5219, HEAD -> tree map
     # 11-24 (V2E1, 07a1150): 4097 -> 4122, 4613 -> 4638, 5219 -> 5244; then 87e5d08 + the
     # 11-24 CAPKEEP / TMO_TAG_KEEP arms (9df5157 -> tree map)
-    for line in (4122, 4647, 5259):
+    for line in (4146, 4671, 5299):
         sel, arms = _case_arms(lines, line)
         if sel is None:
             print("    line %-5d *** no enclosing `case` found -- the waiver's"
@@ -1895,6 +1937,189 @@ def check_whv_ready(text=None) -> int:
         print("    %-48s %s" % (label, "ok" if ok else "*** NOT FOUND -- the waiver no "
                                  "longer describes the code"))
         rc |= 0 if ok else 1
+    return rc
+
+
+#: ⭐ 11-29 (Wilson): TOGGLE POINTS UNREACHABLE BY A PROVEN CAPACITY BOUND. The acc split (b1)
+#: left these 8 dark: before it they toggled only because the shared `acc` register's other users
+#: wrote them. Each is the top bit of a per-pass counter in pe_pit_s12 whose peak a capture cannot
+#: reach. THE BOUND (design note: v2_pit_s12_acc_split, "The 8 UNREACHABLE toggle points"):
+#:   F1 (SBY): a coded capture record costs at least 10 + floor(log2 interval) bits, for every k.
+#:   F2 (SBY k-induction, pe_pit_s0 + pe_pit_s12): per pass every counter <= N, the wire's intervals
+#:     walked, at most one +1 each; levels alternate, so the idle-level loads are <= (N + 1) / 2.
+#:   Count (exhaustive): 16 raw 24-bit records, the k field, coded records per F1, and stage 0's
+#:     rate floor (at most (N - 1) / 2 intervals under the floor, or the bus is refused before
+#:     s12 runs) fit N <= 250 in CAP_BITS. So H and BODY / FR <= 250 (bit 8 needs 256) and
+#:     HI <= 125 (bit 7 needs 128). Must-fire: HI counting every hit reaches 228 in sim and toggles
+#:     acc_bk[16]; F2 fails on it.
+#: ⛔ THE BOUND HOLDS ONLY FOR THE PINNED SOURCE BELOW. check_capacity_bound turns all 8 entries
+#: red if any pin no longer matches. BREAK POINTS (the same count): CAP_BITS 3200 -> N 261,
+#: HI 131 (bit 7 reachable); a floor of 4 -> N 260, HI 130. Margins today: 6 on H / BODY, 3 on HI.
+# ---- the fallback ladder's switch-off arms (81e1088, 11-25): DEAD_CONFIG ----
+# ⛔⛔ NOT UNREACHABLE. EN_SLOTBUF / EN_SYMGEN / EN_FLAGS / EN_DS default to 1 in
+# src/project.v AND src/pe_engine.v, the top passes all four through, and no bench
+# overrides them -- so the sweep builds only the design as committed and these
+# arms are constant-false IN IT. ⚠ But a chip harden CAN select a 0
+# (.github/actions/harden-setup's `en:` input, e.g. EN_FLAGS=0), and in that
+# build the arm is the one that runs. "No swept build selects it" is exactly
+# DEAD_CONFIG's definition. ⭐ RULED (c), Wilson 11-29: the switches stay (the
+# fallback ladder, EN_PIT with them) and no EN_X = 0 sweep is run before the
+# finished-RTL gate decides. If that gate ships a switch-off configuration, it
+# becomes the swept build: its coverage is paid then, and the branches it leaves
+# unused become ITS DEAD_CONFIG. ⚠ EN_PIT has NO branch points today (it only
+# ANDs into sniff and the PIT store writes), so it has no entry here -- only its
+# default pin. A future `if` / `?:` on it surfaces as UNCLASSIFIED and lands here.
+# ⭐ Held by check_fallback_defaults(): a default that is no longer 1, or a lost
+# pass-through, turns all five red.
+_FB_WHY = ("DEAD_CONFIG, not UNREACHABLE: %s defaults to 1 in src/project.v and src/pe_engine.v, the top "
+           "passes it through and no swept bench overrides it, so the coverage sweep builds only the "
+           "design as committed, where this arm is constant-false. A chip harden built with %s = 0 "
+           "(harden-setup's en input) runs it: %s. Ruled (c), Wilson 11-29: the switches stay; if the "
+           "finished-RTL gate ships an %s = 0 configuration, that becomes the swept build, its "
+           "coverage is paid then and its unused branches become its DEAD_CONFIG. Pinned by "
+           "check_fallback_defaults.")
+FALLBACK_POINTS = {
+    ('src/pe_engine.v', 3118, 'v_branch', 'cond_else'): ("EN_SYMGEN",
+        "the symbol generator's outputs tied to 0 (SER / SYMDEF are also refused at load)"),
+    ('src/pe_engine.v', 4676, 'v_branch', 'if'): ("EN_SLOTBUF",
+        "an ARM with FALLTHROUGH (mod bit 1) raises config_err and the lane stops"),
+    ('src/pe_engine.v', 5032, 'v_branch', 'if'): ("EN_FLAGS",
+        "a POST raises config_err and the lane stops (the loader also refuses POST, so it is the second guard)"),
+    ('src/pe_engine.v', 5041, 'v_branch', 'if'): ("EN_FLAGS",
+        "a WAIT raises config_err and the lane stops (the loader also refuses WAIT, so it is the second guard)"),
+    ('src/pe_engine.v', 5049, 'v_branch', 'if'): ("EN_FLAGS",
+        "an OBSERVE raises config_err and the lane stops (the loader also refuses OBSERVE, so it is the second guard)"),
+}
+for _k, (_sw, _what) in FALLBACK_POINTS.items():
+    CLASSIFIED[_k] = (DEAD_CONFIG, _FB_WHY % (_sw, _sw, _what, _sw))
+ANCHOR_TEXT.update({
+    ('src/pe_engine.v', 3118): "assign {sg_pa, sg_pb, sg_busy, sg_ovr} = (EN_SYMGEN != 0) ? {sg_pa_g, sg_pb_g, sg_busy_g, sg_ovr_g}",
+    ('src/pe_engine.v', 4676): "if ((EN_SLOTBUF == 0) && (a_op == OP_ARM) && a_mod[1]) begin",
+    ('src/pe_engine.v', 5032): "OP_FLAG_SET: if (EN_FLAGS == 0) begin",
+    ('src/pe_engine.v', 5041): "OP_FLAG_WAIT: if (EN_FLAGS == 0) begin   // consumed at its pick (ST_IDLE)",
+    ('src/pe_engine.v', 5049): "OP_OBSERVE: if (EN_FLAGS == 0) begin",
+})
+FALLBACK_SWITCHES = ("EN_SLOTBUF", "EN_SYMGEN", "EN_FLAGS", "EN_DS")
+#: the top-only rung (Wilson 11-27, joined to the classification 11-29): declared in
+#: src/project.v alone and not passed to pe_engine
+FALLBACK_TOP_ONLY = ("EN_PIT",)
+FALLBACK_PASS = ".EN_SLOTBUF(EN_SLOTBUF), .EN_SYMGEN(EN_SYMGEN), .EN_FLAGS(EN_FLAGS), .EN_DS(EN_DS),"
+
+
+def check_fallback_defaults(texts=None) -> int:
+    """The DEAD_CONFIG fallback entries' premise: every switch defaults to 1 in
+    both files (exactly one declaration each) and the top passes all four on.
+    `texts` = {path: source} replaces the files (the must-fire)."""
+    print()
+    print("  --- the fallback ladder's switch-off arms (DEAD_CONFIG, 81e1088) ---")
+    src = {}
+    for f in ("src/project.v", "src/pe_engine.v"):
+        if texts and f in texts:
+            src[f] = texts[f]
+        else:
+            with open(os.path.join(ROOT, f), encoding="utf-8", errors="replace") as fh:
+                src[f] = fh.read()
+    bad = []
+    for f, s in sorted(src.items()):
+        code = re.sub(r"//[^\n]*", "", s)
+        for sw in FALLBACK_SWITCHES:
+            got = re.findall(r"\bparameter\s+integer\s+%s\s*=\s*(\d+)" % sw, code)
+            if got != ["1"]:
+                bad.append("%s: %s declared %s" % (f, sw, got or "nowhere"))
+        if f == "src/project.v":
+            for sw in FALLBACK_TOP_ONLY:
+                got = re.findall(r"\bparameter\s+integer\s+%s\s*=\s*(\d+)" % sw, code)
+                if got != ["1"]:
+                    bad.append("%s: %s declared %s" % (f, sw, got or "nowhere"))
+    if FALLBACK_PASS not in src["src/project.v"]:
+        bad.append("src/project.v: the pass-through to pe_engine is not as recorded")
+    if bad:
+        for b in bad:
+            print("    *** %s" % b)
+        print("    *** ALL %d FALLBACK ENTRIES ARE STALE: the swept build is no longer"
+              % len(FALLBACK_POINTS))
+        print("        the one their reasons describe. Re-read each arm.")
+        return 1
+    print("    %d points, %d switches: every default is 1 in both files, passed through"
+          % (len(FALLBACK_POINTS), len(FALLBACK_SWITCHES) + len(FALLBACK_TOP_ONLY)))
+    return 0
+
+
+_CAP_WHY = ("the counter is per pass and its peak, bounded by the capture's interval count under "
+            "CAP_BITS and stage 0's rate floor (F1, F2 and the exhaustive count), stays below this bit")
+CAPACITY_BOUND_POINTS = {
+    "pe_pit_s12 acc_bk[16]:0->1": "HI (idle-level hits) bit 7: HI <= 125; " + _CAP_WHY,
+    "pe_pit_s12 acc_bk[16]:1->0": "HI (idle-level hits) bit 7: HI <= 125; " + _CAP_WHY,
+    "pe_pit_s12 acc_bk[17]:0->1": "HI (idle-level hits) bit 8: HI <= 125; " + _CAP_WHY,
+    "pe_pit_s12 acc_bk[17]:1->0": "HI (idle-level hits) bit 8: HI <= 125; " + _CAP_WHY,
+    "pe_pit_s12 acc_bk[26]:0->1": "H (bank-pass hits) bit 8: H <= 250; " + _CAP_WHY,
+    "pe_pit_s12 acc_bk[26]:1->0": "H (bank-pass hits) bit 8: H <= 250; " + _CAP_WHY,
+    "pe_pit_s12 acc_s2[8]:0->1": "BODY / FR (stage 2 body intervals, S_ASYNC frames) bit 8: <= 250; " + _CAP_WHY,
+    "pe_pit_s12 acc_s2[8]:1->0": "BODY / FR (stage 2 body intervals, S_ASYNC frames) bit 8: <= 250; " + _CAP_WHY,
+}
+#: (file, what it pins, the exact source text, which must occur exactly once). P_FIRST is NOT
+#: pinned: once F2 bounds every counter by N, the bound no longer uses the hit rule.
+CAPACITY_PINS = [
+    ("src/project.v", "CAP_BITS = 3072 (the capture's bit budget)",
+     "localparam integer CAP_BASE = 128, CAP_BITS = 384 * 8;"),
+    ("src/project.v", "the capture limit is CAP_BITS",
+     "localparam [16:0] CAP_LIM = CAP_BITS;"),
+    ("src/project.v", "stage 0's rate floor = 8 (the RTL refuses the bus below it)",
+     "localparam [TW-1:0] RATE_FLOOR      = 25'd8;   // S0_RATE_FLOOR"),
+    ("model/pit_golden.py", "the golden's rate floor = 8",
+     "S0_RATE_FLOOR = 8"),
+    ("src/project.v", "records 0..15 are raw", "wire        rawr  = (n < 16'd16);"),
+    ("src/project.v", "the k field precedes record 16", "wire        kpre  = (n == 16'd16);"),
+    ("src/project.v", "the k field is 4 bits", "wire [6:0]  l_all = kpre ? l_rec + 7'd4 : l_rec;"),
+    # the record-length expression, verbatim as F1 proves it (raw = 24 bits, escape = 40)
+    ("src/project.v", "F1: ke", "wire [4:0]  ke    = {1'b0, k};"),
+    ("src/project.v", "F1: q", "wire [CW-1:0] q   = tcnt >> ke;"),
+    ("src/project.v", "F1: esc", "wire        esc   = (q >= 16'd16);"),
+    ("src/project.v", "F1: l_gr", "wire [6:0]  l_gr  = {2'b0, q[4:0]} + 7'd1 + {2'b0, ke} + 7'd8;"),
+    ("src/project.v", "F1: l_rec (raw 24, escape 40)", "wire [6:0]  l_rec = rawr ? 7'd24 : esc ? 7'd40 : l_gr;"),
+]
+
+
+def check_capacity_bound(agg, texts=None) -> int:
+    """The 8 capacity-bound UNREACHABLE toggle points: every pin still matches, every point is
+    still uncovered, every reason substantive. `texts`: {file: planted source} (must-fire)."""
+    print()
+    print("  --- toggle points UNREACHABLE by the capacity bound (Wilson 11-29) ---")
+    rc = 0
+    bad = []
+    for fn, what, line in CAPACITY_PINS:
+        if texts is not None and fn in texts:
+            src = texts[fn]
+        else:
+            with open(os.path.join(ROOT, fn), encoding="utf-8", errors="replace") as fh:
+                src = fh.read()
+        # code text only: a trailing `//` comment may change without changing the bound
+        n = sum(1 for ln in src.splitlines() if ln.split("//")[0].strip() == line.split("//")[0].strip())
+        ok = n == 1
+        print("    pin %-58s %s" % (what, "ok" if ok else "*** CHANGED (%d exact copies)" % n))
+        if not ok:
+            bad.append(what)
+    if bad:
+        print("    *** THE BOUND NO LONGER DESCRIBES THE SOURCE -- ALL %d ENTRIES ARE STALE:"
+              % len(CAPACITY_BOUND_POINTS))
+        for p in sorted(CAPACITY_BOUND_POINTS):
+            print("        RED  %s" % p)
+        print("        Re-derive (F1, F2, the count) before keeping them. Break points: CAP_BITS")
+        print("        3200 -> HI 131, a floor of 4 -> HI 130.")
+        rc = 1
+    if agg is not None:
+        unc = uncovered_points(agg, "src/project.v")
+        for p in sorted(CAPACITY_BOUND_POINTS):
+            if unc.get(p, 0) == 0:
+                print("    *** THE REASON WAS FALSE: %s is covered (or gone) in this data" % p)
+                rc = 1
+    for p, why in sorted(CAPACITY_BOUND_POINTS.items()):
+        if len(why) < 60:
+            print("    *** REASON TOO SHORT  %s" % p)
+            rc = 1
+    if rc == 0:
+        print("    %d points, %d pins, every pin matches and every point is still dark"
+              % (len(CAPACITY_BOUND_POINTS), len(CAPACITY_PINS)))
     return rc
 
 
@@ -2146,6 +2371,33 @@ def main() -> int:
     print("    must-fire: `ready` without the head-valid term is caught   %s"
           % ("red  ok" if _red else "*** MISSED"))
     rc |= 0 if _red else 1
+    rc |= check_capacity_bound(agg)
+    _pv = open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8").read()
+    rc |= check_fallback_defaults()
+    _pl = _pv.replace("parameter integer EN_FLAGS   = 1", "parameter integer EN_FLAGS   = 0", 1)
+    _red = _pl != _pv and check_fallback_defaults({"src/project.v": _pl}) != 0
+    print("    must-fire: EN_FLAGS default 0 turns the fallback entries red   %s"
+          % ("red  ok" if _red else "*** MISSED"))
+    rc |= 0 if _red else 1
+    _pl = _pv.replace("parameter integer EN_PIT     = 1", "parameter integer EN_PIT     = 0", 1)
+    _red = _pl != _pv and check_fallback_defaults({"src/project.v": _pl}) != 0
+    print("    must-fire: EN_PIT default 0 turns the fallback entries red     %s"
+          % ("red  ok" if _red else "*** MISSED"))
+    rc |= 0 if _red else 1
+    # must-fire: a bigger capture, and a lower floor, each turn the 8 entries red
+    with open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8", errors="replace") as fh:
+        _pv = fh.read()
+    with open(os.path.join(ROOT, "model", "pit_golden.py"), encoding="utf-8", errors="replace") as fh:
+        _pg = fh.read()
+    for _lbl, _txt in (
+            ("CAP_BITS 3200", {"src/project.v": _pv.replace("CAP_BITS = 384 * 8;", "CAP_BITS = 400 * 8;")}),
+            ("RTL floor 4", {"src/project.v": _pv.replace("RATE_FLOOR      = 25'd8;", "RATE_FLOOR      = 25'd4;")}),
+            ("golden floor 4", {"model/pit_golden.py": _pg.replace("\nS0_RATE_FLOOR = 8\n", "\nS0_RATE_FLOOR = 4\n")})):
+        _planted = next(iter(_txt.values())) != (_pv if "src/project.v" in _txt else _pg)
+        _red = _planted and check_capacity_bound(None, _txt) != 0
+        print("    must-fire: %-14s turns the capacity-bound entries red   %s"
+              % (_lbl, "red  ok" if _red else "*** MISSED"))
+        rc |= 0 if _red else 1
     rc |= check_toggle(agg)
     rc |= selftest(agg)
     print()
