@@ -2511,7 +2511,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define P_V_W(x) begin s3_d[22:13] <= (x) >> 22; p16[18:7] <= (x) >> 10; acc_s3[51:42] <= (x); end
 `define P_B_W(x) begin s3_r[3:0] <= (x) >> 29; s3_q[28:0] <= (x); end
 `define P_U_W(x) begin s3_d[12:0] <= (x) >> 20; s3_r[23:4] <= (x); end
-`define P_G_W(x) begin n[7:0] <= (x) >> 24; bh[8:0] <= (x) >> 15; bp[14:0] <= (x); end
+`define P_G_W(x) begin n[7:0] <= (x) >> 24; bh[8:0] <= (x) >> 15; bp[14:0] <= (x); end  // count-ok: shift amounts of a packed word
 `define P_A2_W(x) begin acc_s3[74:69] <= (x) >> 3; wb[2:0] <= (x); end
 `define P_J_W(x) begin x_ph <= (x) >> 6; why <= (x) >> 3; cls <= (x); end
 `define P_BI_W(x) begin f_clock <= (x) >> 2; f_manch <= (x) >> 1; f_nrzi <= (x); end
@@ -2535,7 +2535,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // M_DECODE_STALE decodes the OLD t3 and must make it fire.
   // ===========================================================================
   localparam integer NF3 = 19;
-  localparam integer F_S0 = 0, F_V0 = 1, F_V1 = 2, F_V2 = 3, F_V3 = 4, F_V4 = 5, F_V5 = 6, F_DV = 7, F_P25 = 8, F_X4 = 9, F_Y6 = 10, F_G2 = 11, F_SHX = 12, F_ONE = 13, F_ZERO = 14, F_PBA = 15, F_P6 = 16, F_F = 17, F_W2 = 18;
+  localparam integer F_S0 = 0, F_V0 = 1, F_V1 = 2, F_V2 = 3, F_V3 = 4, F_V4 = 5, F_V5 = 6, F_DV = 7, F_P25 = 8, F_X4 = 9, F_Y6 = 10, F_G2 = 11, F_SHX = 12, F_ONE = 13, F_ZERO = 14, F_PBA = 15, F_P6 = 16, F_F = 17, F_W2 = 18;  // count-ok: field indices (enum codes)
   function [NF3-1:0] t3fl(input [6:0] v);
     begin
       t3fl = {NF3{1'b0}};

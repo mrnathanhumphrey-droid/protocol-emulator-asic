@@ -762,7 +762,7 @@ module pe_engine #(
   // OBSERVE (Wilson 11-19): the NON-BLOCKING look -- writes flag pinb[2:0]'s
   // available count (posted - consumed, mod 8, true under the compiler's lag bound)
   // into the lane's RX register for CMP_BRANCH; consumes NOTHING (WAIT's job).
-  localparam [OP_W-1:0] OP_OBSERVE    = 23;
+  localparam [OP_W-1:0] OP_OBSERVE    = 23;   // count-ok: an opcode (enum code), not a tolerance
   localparam integer    N_FLAGS = 8, FLW = 3, FCW = 3;
   // ⭐ THE WINDOW COUNTER (v2 step 2, design draft 1 12-01; Wilson's §6 rulings owed before
   // merge). WIN (24) is an ordinary timed word with no pin effect: at its writeback it OPENS the
