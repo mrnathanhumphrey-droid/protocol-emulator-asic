@@ -1035,6 +1035,25 @@ SPEC_SYMBOLS = {
     # ServerAliveInterval 15 s, ServerAliveCountMax 6 -- connection settings the
     # launcher passes to ssh/scp, inputs to a tool, not an observation of the design
     ("model/eqsplit/launch_eq.py", "OPTS"),
+    # ⭐ 12-01 (the window counter, clock recovery, the V2 plan, the K6 replay):
+    # WIN_PRESCALE is the WIN word's prescale encoding (mod 0..3 -> x1 / x16 / x256 / x4096,
+    # the RTL's win_pre slices) and REC_LANES the lanes whose USB-class receive is the
+    # recovered receive (the RTL's REC_MASK default, 30 = lanes 1-4) -- the ISA's own
+    # definition, like CMP_MASKS; judged live by run_window / run_recv against the RTL.
+    ("test/pe_isa.py", "WIN_PRESCALE"),
+    ("test/pe_isa.py", "REC_LANES"),
+    # run_window's WIN (prescale -> (lo, hi) ticks) and DLY (prescale -> B's delay for
+    # early / inside / late) are STIMULUS -- which windows to open and where to put the edge;
+    # the verdicts are measured live by tb_within every run.
+    ("test/run_window.py", "WIN"),
+    ("test/run_window.py", "DLY"),
+    # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
+    # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
+    ("model/gate_v2_plan.py", "PLANTED"),
+    # replay_k6's PST: the prefetch state's encoding -> name (the RTL's P_SCAN / P_REQ /
+    # P_WAIT / P_CAP = 0..3), the table the replay decodes a trace's `pst` column with
+    # against agent 2's model -- a specification of the encoding, not a reading.
+    ("model/replay_k6.py", "PST"),
 }
 
 

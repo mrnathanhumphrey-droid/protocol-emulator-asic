@@ -68,7 +68,7 @@ FIELDS = ("pin", "level", "delay", "count", "q", "pinb", "mod")
 FULL = {"pin": 0xF, "level": 0x1, "delay": 0x3FF, "count": 0xF, "q": 0x3, "pinb": 0xF, "mod": 0x3}
 OPS = ("LEVEL", "SHIFT", "SHIFTIN", "READBIT", "START", "STOP", "ARM", "REARM",
        "BRANCH_BIT", "CMP_BRANCH", "LOOP", "SHIFTI", "SER", "SYMDEF", "FLAG_SET", "FLAG_WAIT",
-       "OBSERVE", "DRIVE_SAMPLE")
+       "OBSERVE", "DRIVE_SAMPLE", "WIN")
 ALL = OPS
 
 #: base decode tokens -> (field, mask). A bit-select `a_cnt[0]` reads only that bit.
@@ -265,7 +265,7 @@ SITES = [
     # piece 4 (K10): the ARM word in its writeback -- the K10 check, and M_K10_EARLY's arm
     ("wire arm_on = l_armed[gi] | ((st == ST_WB) && (cur == gi) && (cur_act[ACT_W-1 -: OP_W] == OP_ARM));",
      "DEF", "mutant"),
-    ("if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)", "DEF",
+    ("if (arm_hit[ck_k] && st == ST_WB && cur == ck_k[LW-1:0] && cur_act[ACT_W-1 -: OP_W] == OP_ARM)", "DEF",
      "sim-only check: the ARM word's own writeback cycle (K10)"),
     # the park (Wilson 11-23, item 2): an ARM's writeback on a lane still marked parked
     ("if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])", "DEF",
@@ -276,6 +276,30 @@ SITES = [
     # the fallback ladder (11-24): with the slot buffer switched off, an FT ARM is refused at dispatch
     ("if ((EN_SLOTBUF == 0) && (a_op == OP_ARM) && a_mod[1]) begin", ("ARM",),
      "fallback ladder: an FT ARM refused (config_err) when EN_SLOTBUF = 0"),
+    # the V2E2 backstop (Wilson 12-01): an FT ARM (mod[1]) at the last FT ARM's PC+1 / PC+2 halts
+    ("if (a_mod[1] && (EN_SLOTBUF != 0)) begin", ("ARM",),
+     "V2E2 backstop: the FT ARM's (mod[1]) placement check and the last-FT-ARM record"),
+    # the window counter (12-01): WIN opens the window -- lo = {count, q, pinb}, prescale = mod;
+    # the WINDOWED ARM (count[2]) is judged against it, its delay = hi
+    ("w_lo[i]  <= cur_act[MOD_W +: WCW];", ("WIN",), "WIN: lo = {count, q, pinb} (word bits 11:2)"),
+    ("w_ps[i]  <= a_mod;", ("WIN",), "WIN: the prescale = mod"),
+    ("l_armwin[cur]  <= a_cnt[2] && (EN_WIN != 0);", ("ARM",),
+     "ARM latch: WINDOWED = count[2] (0 when the window counter is switched off)"),
+    ("if (a_cnt[2]) begin", ("ARM",), "the WINDOWED ARM's dispatch: no window open -> refused"),
+    ("w_hi[cur]    <= a_dly;", ("ARM",), "the WINDOWED ARM: its delay is the window's hi"),
+    # clock recovery (Wilson 11-26): the recovered receive (a USB-class SHIFTIN off the USB lane,
+    # on a REC_MASK lane) and CAN mode (its mod[0], on CAN_LANE)
+    ("(~rec_lane[cur] | (a_mod[0] & ~((cur == CAN_LANE[LW-1:0]) & CAN_ON)));", ("SHIFTIN",),
+     "usb_wrong: a USB-class SHIFTIN off the USB lane refused unless recovered; mod[0] = CAN only on CAN_LANE"),
+    ("wire can_act   = st_act & cur_cls[C_USB] & a_mod[0] & (cur == CAN_L) & CAN_ON;", ("SHIFTIN",),
+     "CAN mode: the USB-class SHIFTIN's mod[0] on CAN_LANE"),
+    ("wire [ACT_W-1:0] r_head  = l_act[hix[gi]];", ("SHIFTIN",),
+     "clock recovery: the head SHIFTIN word (its pin, mod[0] and delay, sliced from r_head)"),
+    ("if (rx_bit == can_prev) can_serr <= 1'b1;", ("SHIFTIN",), "CAN STUFF_ERR (inside `if (can_act)`)"),
+    ("can_run <= (rx_bit == can_prev) ? can_run + 3'd1 : 3'd1;", ("SHIFTIN",), "CAN run count"),
+    ("can_crc <= {can_crc[13:0], 1'b0} ^ ((rx_bit ^ can_crc[14]) ? 15'h4599 : 15'h0000);", ("SHIFTIN",),
+     "CAN CRC15"),
+    ("can_prev <= rx_bit;", ("SHIFTIN",), "CAN run tracker"),
     ("wire ck_hrl = l_cls[hix[gi]][C_REARM] && !l_act[hix[gi]][ACT_W-1-OP_W-PINW];", ("REARM",),
      "sim-only checker: the head's no-prefetch REARM"),
     ("wire ck_srl = l_cls[six[gi]][C_REARM] && !l_act[six[gi]][ACT_W-1-OP_W-PINW];", ("REARM",),
@@ -450,6 +474,10 @@ def _head_fields(raw):
     # the event-flag index: pinb[2:0] (the slice just above mod), Wilson 11-19
     if "[MOD_W +: FLW]" in raw:
         out["pinb"] = out.get("pinb", 0) | 0x7
+    # WIN's lo (12-01): {count, q, pinb}, the WCW = 10 bits just above mod
+    if "[MOD_W +: WCW]" in raw:
+        for f in ("pinb", "q", "count"):
+            out[f] = out.get(f, 0) | FULL[f]
     return out
 
 

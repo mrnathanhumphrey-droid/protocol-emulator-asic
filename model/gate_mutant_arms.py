@@ -335,6 +335,20 @@ EXPECT = {
     "M_FT_REFLUSH":       (12, "K8's planted second flush: its own register, flush_ev, the four flush effects again"),
     "M_RX_CAPGATE_EARLY": (2, None),
     "M_RX_CAPGATE_LATE":  (2, None),
+    # the window counter WIN + windowed ARM (12-01): run_window.py's must-fires
+    "M_WIN_NO_EARLY":     (2, None),   # win_early tied to 0: no early fire
+    "M_WIN_LATE_PASS":    (2, None),   # win_late tied to 0: the hi compare dropped
+    "M_WIN_NOTE_SIDE":    (2, None),   # the RX kind-6 notice frames every verdict LATE
+    "M_WIN_STALE":        (2, None),   # the two window closes (fire, hit) removed: 2 lines out
+    "M_WIN_PRESCALE_X1":  (5, "one substitution, declared: the 4-way prescale tick expression (w_ps 0 / 1 / 2 / 3 against win_pre's 0 / 4 / 8 / 12 low bits) spans four lines and the mutant replaces it with one `1'b1` -- 4 removed + 1 added; no shorter form of the expression exists"),
+    # the V2E2 backstop (Wilson 12-01): run_v2e2_backstop.py's must-fire
+    "M_V2E2_NO_BACKSTOP": (5, "a BLOCK deletion, declared: the mutation removes the whole backstop if-block -- its two-line condition (the lane's last FT ARM at PC+1 / PC+2), the config_err raise, the halt, and its `end` -- and there is no single expression whose value expresses 'do not halt'; 5 removed, 0 added"),
+    # clock recovery (Wilson 11-26): run_recv.py's must-fire
+    "M_RECV_NO_REANCHOR": (2, None),   # the recovered re-anchor's capture tied to 0
+    # CAN mode on lane 1 (Wilson 11-26): run_can.py's must-fires
+    "M_CAN_STUFF6":       (2, None),   # the stuff check at 6 equal bits, USB's count
+    "M_CAN_STUFF_NOFLAG": (1, None),   # a 6th equal bit never raises STUFF_ERR
+    "M_CAN_CRC_STALE":    (1, None),   # the CRC15 not cleared at the ARM
     # ruling CS1: silicon fix #6 undone -- the MISO enable's D unqualified
     "M_CS_RAW_D":        (2, None),
     # ruling PR2: the 94cebb7 form, the 5-way `l_clkpin[cur]` select feeding

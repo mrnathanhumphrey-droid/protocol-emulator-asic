@@ -53,7 +53,7 @@
  },
  "reads": {
   "ARM": {
-   "count": 3,
+   "count": 7,
    "delay": 1023,
    "level": 1,
    "mod": 3,
@@ -211,6 +211,15 @@
    "level": 1,
    "mod": 3,
    "pin": 15,
+   "pinb": 15,
+   "q": 3
+  },
+  "WIN": {
+   "count": 15,
+   "delay": 1023,
+   "level": 0,
+   "mod": 3,
+   "pin": 0,
    "pinb": 15,
    "q": 3
   }
