@@ -875,6 +875,240 @@ def empty_state(now=0, ts=None, usb_on=None):
     return x
 
 
+# ---------------------------------------------------------------- K6Spec.lean (A4, piece 5)
+# The replay target (Wilson 12-01, ruling 1): K6's armed step `stepBT6`. It is stepBTR's shape
+# with the flush step `stepBK6`: the no-swap at an FT ARM's writeback is computed on the state
+# (`nwK ftw X l = ftw l && X.ftk6 l`), not a free input; at K5's survive the in-flight fetch's
+# ghost index is relabelled the lane's next retirement index.
+
+#: must-fire switch (A4): None, "nw_raw" (the no-swap read straight from the FT writeback,
+#: ft_k6 ignored) or "no_relabel" (K5's survive leaves the in-flight ghost index alone)
+K6_MUT = None
+
+
+def nw_k(ftw, X, l):
+    """K6Spec.nwK"""
+    if K6_MUT == "nw_raw":
+        return bool(ftw[l])
+    return bool(ftw[l]) and ftk6(X, l)
+
+
+def surv_k(X, fl, tm, k):
+    """K6Spec.EngBK.survK: a timeout flush of the in-flight lane whose fetch (P_REQ / P_WAIT)
+    carries the kept word"""
+    xx = X["x"]
+    pl = xx["pl"]
+    return bool(fl[pl] and xx["pst"] in ("req", "wait") and tm[pl] and xx["psq"] == k[pl])
+
+
+def step_bk6(P, X, ext, ftw, fl, tm, k):
+    """K6Spec.stepBK6: stepBKKR with nw = nwK ftw X; the survive relabel of the ghost psq."""
+    ext2 = dict(ext)
+    ext2["nw"] = [nw_k(ftw, X, l) for l in range(K)]
+    Z = step_bkkr(P, X, ext2, fl, k, tm)
+    if surv_k(X, fl, tm, k) and K6_MUT != "no_relabel":
+        Z = dict(Z)
+        Z["x"] = dict(Z["x"])
+        Z["x"]["psq"] = Z["x"]["nr"][X["x"]["pl"]]
+    return Z
+
+
+def step_bt6(P, A, ext):
+    """K6Spec.stepBT6: one cycle of K6's armed run. `ext` as step_btr's, with `ftw` (the FT
+    ARM writebacks, per lane) for `nw`. The dispatcher is masked by `armed`; the flush set is the
+    armings that end (edge or timeout, with the UNMASKED winner); a timeout keeps ts and reb."""
+    ret = bool(_g(ext, "ret", True))
+    is_arm = bool(_g(ext, "is_arm", False))
+    edge = _g(ext, "edge", [0] * K)
+    k = _g(ext, "k", [0] * K)
+    ftw = _g(ext, "ftw", [False] * K)
+    win = _g(ext, "win")
+    fl = [ends_a(A, l, win) for l in range(K)]
+    tm = [tmo_a(A, l, win) for l in range(K)]
+    ar = [arms_a(A, l, ret, is_arm) for l in range(K)]
+    ext2 = dict(ext)
+    ext2["win"] = win_a(win, A["armed"])
+    X2 = step_bk6(P, A["X"], ext2, ftw, fl, tm, k)
+    if any(tm):                                   # ArmT.EngBK.keepTs (ts and reb)
+        ts0 = A["X"]["x"]["ts"]
+        reb0 = A["X"].get("reb", [False] * K)
+        X2 = dict(X2)
+        X2["x"] = dict(X2["x"])
+        X2["x"]["ts"] = [ts0[l] if tm[l] else X2["x"]["ts"][l] for l in range(K)]
+        X2["reb"] = [bool(reb0[l]) if tm[l] else X2["reb"][l] for l in range(K)]
+    armed = [False if fl[l] else (True if ar[l] else A["armed"][l]) for l in range(K)]
+    armE = [edge[l] if ar[l] else A["armE"][l] for l in range(K)]
+    return {"X": X2, "armed": armed, "armE": armE}
+
+
+def a0_k6(usb_on=False, now=0):
+    """The armed run's start: everything empty, nothing armed, no tags."""
+    return {"X": {"x": empty_state(now=now, usb_on=usb_on), "pkill": False,
+                  "reb": [False] * K, "pedge": False, "bedge": [False] * K,
+                  "sedge": [[False, False] for _ in range(K)]},
+            "armed": [False] * K, "armE": [0] * K}
+
+
+def k_kept(gh, A):
+    """The kept index per lane (OrderH.hidxA): the word after the ARM (index `nr` just after its
+    retirement), or after an FT ARM's edge the word after that (PC+2)."""
+    return [gh["nr"][l] + (1 if gh["ft"][l] and hit_a(A, l) else 0) for l in range(K)]
+
+
+def issue_target(P, A, sreq):
+    """(lane, ghost index) of the fetch this cycle issues, or None (portNextB leaving scan)."""
+    X = A["X"]
+    x = X["x"]
+    if x["pst"] != "scan":
+        return None
+    b = base_k(X)
+    np_ = port_next_b(P, usb_of(P, b), sreq, b)
+    if np_[0] == "scan":
+        return None
+    w = np_[1]
+    return w, x["nr"][w] + nslots(x, w)
+
+
+def pet_index(P, A, sreq, gh):
+    """The tag, in index form: the issue fetches an FT-armed lane's PC+2 (its edge word)."""
+    t = issue_target(P, A, sreq)
+    if t is None:
+        return False
+    w, idx = t
+    return bool(A["armed"][w] and gh["ft"][w] and idx == gh["nr"][w] + 1)
+
+
+def gh_track(gh, A, ext, A2):
+    """Record each arming: the index after the ARM and whether it is an FT ARM."""
+    ret = bool(_g(ext, "ret", True))
+    is_arm = bool(_g(ext, "is_arm", False))
+    for l in range(K):
+        if arms_a(A, l, ret, is_arm):
+            gh["nr"][l] = A2["X"]["x"]["nr"][l]
+            gh["ft"][l] = bool(_g(ext, "ftw", [False] * K)[l])
+
+
+def _rand_ext_k6(P, A, rng, gh, arm_rate, ft_rate):
+    x = A["X"]["x"]
+    rel = [l for l in range(K) if P["live"][l] and x["ts"][l] <= x["now"]]
+    win = rng.choice(rel) if rel and rng.random() < 0.8 else None
+    cand = [l for l in range(K) if sreq_ok(P, x, l)]
+    sreq = rng.choice(cand) if cand and rng.random() < 0.5 else None
+    ret = rng.random() < 0.9
+    is_arm = rng.random() < arm_rate
+    ft = rng.random() < ft_rate
+    ext = {"win": win, "sreq": sreq, "ret": ret, "xd": rng.randint(0, 5),
+           "fnpf": rng.random() < 0.2,
+           "pick": rng.randrange(K) if rng.random() < 0.8 else None,
+           "usb_rx": False, "is_arm": is_arm,
+           "ftw": [bool(is_arm and ft and arms_a(A, l, ret, True)) for l in range(K)],
+           "edge": [x["now"] + rng.randint(2, 90) for _ in range(K)],
+           "k": k_kept(gh, A), "nw": [False] * K}
+    ext["pet"] = pet_index(P, A, sreq, gh)
+    return ext
+
+
+def _diff_a(a, b, ghosts=False):
+    d = ["x." + f for f in diff(a["X"]["x"], b["X"]["x"], ghosts=ghosts)]
+    for f in ("pkill", "reb", "pedge", "bedge", "sedge"):
+        if a["X"].get(f) != b["X"].get(f):
+            d.append(f)
+    for f in ("armed", "armE"):
+        if a[f] != b[f]:
+            d.append(f)
+    return d
+
+
+def self_test_k6(seeds=10, cycles=20000):
+    """(1) With no FT writeback, step_bt6 IS step_btr (no-swap off), the ghost psq aside at K5's
+    survive (stepBT6_quiet's content). (2) With FT ARMs, `nw_raw` diverges from the clean step on
+    the same state, and the situations happen (vacuity). (3) At every reachable survive the
+    relabel is the IDENTITY: the kept word is the timeout's PC+1, index `nr` (the armed lane
+    retires nothing), so the in-flight index already is `nr` (S1b's order). `no_relabel` is
+    therefore a PLANTED must-fire: a survive state with the in-flight index and `k` moved off
+    `nr` together, where the clean step relabels and the mutant does not."""
+    global K6_MUT
+    n = {"surv": 0, "flush": 0, "ftw": 0, "nwk": 0, "nwk_off": 0, "pet": 0,
+         "mf_nw_raw": 0, "mf_no_relabel": 0, "surv_id": 0}
+    for seed in range(seeds):
+        for phase in ("quiet", "ft"):
+            rng = random.Random(7000 + seed * 2 + (phase == "ft"))
+            P = {"live": [rng.random() < 0.9 for _ in range(K)],
+                 "dly": [rng.randint(3, 40) for _ in range(K)], "pick": seed % 2 == 1}
+            A = a0_k6(usb_on=False)
+            gh = {"nr": [0] * K, "ft": [False] * K}
+            for _ in range(cycles):
+                ext = _rand_ext_k6(P, A, rng, gh, 0.25, 0.0 if phase == "quiet" else 0.6)
+                win = ext["win"]
+                fl = [ends_a(A, l, win) for l in range(K)]
+                tm = [tmo_a(A, l, win) for l in range(K)]
+                sv = surv_k(A["X"], fl, tm, ext["k"])
+                n["surv"] += sv
+                n["flush"] += any(fl)
+                a = step_bt6(P, A, ext)
+                if sv:
+                    if a["X"]["x"]["psq"] != A["X"]["x"]["psq"]:
+                        print("FAIL k6 seed %d now %d: a reachable survive relabelled psq %d -> %d"
+                              % (seed, A["X"]["x"]["now"], A["X"]["x"]["psq"], a["X"]["x"]["psq"]))
+                        return 1
+                    n["surv_id"] += 1
+                    pl = A["X"]["x"]["pl"]
+                    Ap = copy.deepcopy(A)
+                    off = A["X"]["x"]["nr"][pl] + 5
+                    Ap["X"]["x"]["psq"] = off
+                    extp = dict(ext)
+                    extp["k"] = list(ext["k"])
+                    extp["k"][pl] = off
+                    cl = step_bt6(P, Ap, extp)
+                    K6_MUT = "no_relabel"
+                    try:
+                        mm = step_bt6(P, Ap, extp)
+                    finally:
+                        K6_MUT = None
+                    if cl["X"]["x"]["psq"] != mm["X"]["x"]["psq"]:
+                        n["mf_no_relabel"] += 1
+                if phase == "quiet":
+                    b = step_btr(P, A, ext)
+                    d = _diff_a(a, b)
+                    if d or (not sv and a["X"]["x"]["psq"] != b["X"]["x"]["psq"]):
+                        print("FAIL k6 quiet seed %d now %d: %s" % (seed, A["X"]["x"]["now"],
+                                                                    d or ["psq"]))
+                        return 1
+                else:
+                    for l in range(K):
+                        if ext["ftw"][l]:
+                            n["ftw"] += 1
+                            if nw_k(ext["ftw"], A["X"], l):
+                                n["nwk"] += 1
+                            else:
+                                n["nwk_off"] += 1
+                    n["pet"] += ext["pet"]
+                    for m in ("nw_raw",):
+                        K6_MUT = m
+                        try:
+                            mm = step_bt6(P, A, ext)
+                        finally:
+                            K6_MUT = None
+                        if _diff_a(a, mm, ghosts=True):
+                            n["mf_" + m] += 1
+                gh_track(gh, A, ext, a)
+                A = a
+    vac = [s for s in ("surv", "flush", "ftw", "nwk", "nwk_off", "pet") if n[s] == 0]
+    if vac:
+        print("FAIL k6: vacuous, never happened: %s" % ", ".join(vac))
+        return 1
+    dead = [m for m in ("mf_nw_raw", "mf_no_relabel") if n[m] == 0]
+    if dead:
+        print("FAIL k6: must-fire never diverged: %s" % ", ".join(dead))
+        return 1
+    print("step_bt6 self-test: %d seeds x %d cycles x 2 phases: quiet == step_btr; FT writebacks "
+          "%d (no-swap %d, swap %d), tagged issues %d, flushes %d, survives %d (relabel the identity at "
+          "all %d); must-fires RED: nw_raw on %d cycles, no_relabel (planted) on %d" % (
+              seeds, cycles, n["ftw"], n["nwk"], n["nwk_off"], n["pet"], n["flush"], n["surv"],
+              n["surv_id"], n["mf_nw_raw"], n["mf_no_relabel"]))
+    return 0
+
+
 # ---------------------------------------------------------------- self-test
 # The contracts Lean assumes are sampled at random (win: a live released lane or None;
 # sreq: SReqB), and the theorems Lean proves under them are checked each cycle:
@@ -962,4 +1196,4 @@ def self_test(seeds=20, cycles=20000):
 
 
 if __name__ == "__main__":
-    sys.exit(self_test() or self_test_rtl())
+    sys.exit(self_test() or self_test_rtl() or self_test_k6())
