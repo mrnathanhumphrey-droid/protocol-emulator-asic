@@ -1710,7 +1710,7 @@
       "sha": "ad636deae4cee81ce21adddbae7229cc2cd05d6b3c0831a3143d2674319849c7",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 0 FT ARM w1: the edge word's slot request may issue after the no-swap writeback (offset 1, port wait 0): the renaming's hsrn premise (SwapRen.sim_step P2, ruling 3b) can fail -- contract premise hsrn, enforced per image (lane-cert check 26; retired with option 2, K6's placement in the spec engine); EDF response bounds: lane 0 FT ARM w1: the edge word's slot request may issue after the no-swap writeback (offset 1, port wait 0): the renaming's hsrn premise (SwapRen.sim_step P2, ruling 3b) can fail -- contract premise hsrn, enforced per image (lane-cert check 26; retired with option 2, K6's placement in the spec engine)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 2 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 2 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -2653,22 +2653,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2692,22 +2692,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2731,22 +2731,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2770,22 +2770,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2809,22 +2809,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2848,22 +2848,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2887,22 +2887,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -2926,63 +2926,61 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
     "symgen_x_mod3.hex": {
       "sha": "1e20cf062e72b0b076a12d0f48b929863b30a71b48ee1c148e9059d30b7fd8ff",
       "branch_lanes": [],
-      "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 50 > T 40 (J 45) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 50 > T 40 (J 45) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "B": 0,
+      "reason": "certified",
       "cert": {
-        "status": "uncertified",
-        "reason": "A2: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 50 > T 40 (J 45) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 50 > T 40 (J 45) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
         "d_min": 40,
         "J": 1
       },
-      "lanes": {},
-      "queue_B": 4,
-      "queue_lanes": {
+      "lanes": {
         "0": {
-          "max_late": 44,
-          "max_late_pin": 44,
+          "max_late": 0,
+          "max_late_pin": 0,
           "R": 14
         },
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 20
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 20
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 20
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 20
+          "R": 14
         }
       }
     },
@@ -3006,22 +3004,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
