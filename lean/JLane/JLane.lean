@@ -125,6 +125,7 @@ import JLane.K6TrajW
 import JLane.K6QInv
 import JLane.K6Tag
 import JLane.K6StretchRun
+import JLane.K6Head
 import JLane.K6Edge
 import JLane.K6Count
 import JLane.K6Tmo

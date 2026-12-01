@@ -399,6 +399,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # (nef_flushT6 / nef_stepT6), no tagged capture the two cycles after a flush, the stretches
        "head_stayT6", "nef_flushT6", "nef_stepT6", "flush_tagT6", "cap_after_flush1",
        "cap_after_flush2", "stretch_firstA", "stretch_after_flushA",
+       # K6Head.lean (step 5): L3 on K6's armed run -- cut at the last end / FT writeback; the
+       # restart window (head, empty buffer, held 1 or 2 at f + 3); headValid or armed at t
+       "held12_of_head", "ends_armed", "buf_flushT6", "spare_flushT6", "head_flushT6",
+       "buf_stayT6", "spare_stayT6", "no_disp_flush1", "no_wb_flush2", "head_valid_runBT6",
        # K6Edge.lean (S4c item 2): ft_edge on K6's placement -- a held word keeps its slot and
        # index while armed, the edge rebases ts, the edge word heads y at f + 1, released
        "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6",
