@@ -91,3 +91,28 @@ Options:
 3. `run_poset_compile` C10 cases: `lo > 0` without a datasheet compiles and re-reads the WIN + ARM
    from the image; P3's band refusal.
 4. POSET_SPEC.md "The lower bound" rewritten.
+
+## RULED (Wilson 12-01): option (a), with a snapshot so it can't fire falsely
+
+- Snapshot B's pin level at A's event. At arm time, fire EARLY only if the level now **differs from the
+  snapshot and equals the edge's target** (an edge really happened). A B resting at the target level
+  with no edge does not fire. One flop and one compare per lane.
+- Still invisible: a B that toggles out and back inside the blind interval. Document it, and state the
+  blind interval's length in the ISA table now and in the certificate later.
+- Must-fires: an early B inside the blind interval reports EARLY; a B resting at the target level with
+  no edge does not fire; the windowed ARM's other paths are unchanged.
+
+**Making "A's event" concrete (for agent 1).** The chip doesn't know which word is A: A is an ordinary
+LEVEL. WIN is the one word the window owns, and its pin field is reserved (zero). So:
+
+1. **WIN carries B's pin** in its reserved pin field, and the snapshot is taken at WIN's writeback.
+2. **The compiler emits WIN before A** (WIN, then A's LEVEL, then the windowed ARM), so the snapshot
+   and the window both open before A moves its pin, and the whole interval from A to arming is
+   covered. `lo` / `hi` shift by A's known spacing, and its lateness joins the band.
+   This needs `pe_isa`'s pairing rule (`win_problems`, not yet written) to allow one non-ARM word
+   between WIN and its windowed ARM.
+
+If the rule stays "WIN immediately before the ARM", the snapshot at WIN's writeback leaves a residual
+blind interval from A to WIN (about D\* + L), and that interval is what the ISA table states.
+**Agent 2's lean: 1 + 2.** It gives the full coverage Wilson's ruling asks for, still one flop and one
+compare.
