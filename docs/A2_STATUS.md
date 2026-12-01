@@ -1,0 +1,26 @@
+# Agent 2 status, keyed to `docs/V2_PLAN.md` (work/v2-final) row IDs
+
+`V2_PLAN.md` lives on agent 1's branch, so agent 2 keeps its rows' state here, on `a2/q16a`, in the
+same commit as the work. Nathan carries the row updates over. States follow `gate_v2_plan`: not
+started / in progress / blocked / done, and a done row carries its commit.
+
+| ID | Item | State | Evidence / blocker |
+|---|---|---|---|
+| RTL-6 (a2 side) | Slot buffer piece 5, the model side: `step_bt6` + replay driver + field map | done | `dbb7c37`: step_bt6 = Lean stepBT6, 1000 cases 0 mismatches; driver self-test green; 8 existing differentials green. On work/v2-final as `0f2cd91` (agent 1, 12-01; step_b.py byte-identical). Next on this row is a1's: the tr_mon.v columns |
+| LATER-23 (P15) | Does `a2/proofs-host` have poset work `work/v2-final` lacks? | done | Read-only git, 12-01: no. It is 1 commit ahead (`cc665b2`, Pico SPI master, fpga/host only). The missing poset work is on `a2/q16a`: 6 commits `69e977b 0e68a77 33ad638 5501c6d 6fb41bb 6a0acf2` (11-20..11-24), none in v2-final; only `33ad638` touches a non-poset file (`model/branch_budget.py`, also changed by a1 in `eeddf14`) |
+| LATER-23 (P14) | `run_poset_compile` 1800 s watchdog (318 s before) | in progress | Full gate, a2/q16a tip: 751 s, PASSED 16/16. Clean pass: a2/q16a 175 s (301 `image_budget` calls, 15 % of the time, 0.086 s/call) vs v2-final 29 s (68 calls, 0.076 s/call): per-call cost unchanged, the 6x is the poset commits' added work outside the budget. The poset commits also need a2's `lane_cert.certificate(ready_entry=)` (v2-final lacks it). cProfile, clean pass 213 s: `pe_asm.assemble` 1064 calls = 157 s, of which `pyrta_src.provenance` (2 git subprocesses per assemble, 4256 runs) = 101 s; `image_budget` 49 s. Fix in compile.py (a2's lowering): `_assemble` memo keyed by the exact arguments + `pe_asm.MODS_MUT` (same image; refusals never cached) -- the drain search re-assembled the unchanged plain lowering every round. Full gate with it: 132 s (was 751 s), PASSED 16/16, peak 75 MB. Next: the same gate on v2-final + these poset commits + a2's model/ (3-way merged), with and without the memo |
+| LATER-10 (part) | Pricing: clock recovery + CAN ACK reflex deadline | blocked | `a0a95d5` docs/PRICING_CLKREC_CANACK.md: priced; window counter not (no design). Wilson ruled 12-01: SJW d/4 (+ glitch must-fire, a1 RTL), ACK form A (a1 RTL), envelope 500 k / 40 m alone (certificate). Coding into lane_cert / Lean: after the lock |
+| POS-1 (P1) | Window counter lowering | blocked | agent 1's window counter RTL |
+| P2 / P3 | Long windows (prescaler), ±J = 2 band | blocked | with POS-1; P3 also Wilson's prescaler ruling |
+| S6 Lean (B3 / B4 / B5) | hR on a stretch, hidxA, S6 map rows + TagProv spec | blocked | Nathan: chip to-do first (12-01); paused at `f07968e` |
+
+## Wilson's rulings, 12-01 (on a2's questions)
+
+| Ruling | Owner | When |
+|---|---|---|
+| SJW = d/4 per lane from the word's delay; must-fire: a mid-bit glitch is rejected | a1 | RTL, now |
+| ACK deadline form A: never drive dominant before the slot | a1 | RTL, now |
+| CAN envelope 500 kbit/s, <= 40 m, alone; 1 Mbit/s out of scope at 255 ns transceivers | a2 | certificate + ISA table wording, after the lock |
+| TagProv ruled in as a contract, the replay as its evidence; the `ret` clause gets a bench case once a1 adds the piece-5 trace columns; narrow it only if no case can reach it | a2 (+ a1 bench case) | after the lock, bench case with the trace columns |
+| A timeout end stays a restart; price the lag from the pick delay; bring the check-20 figure that moves BEFORE regenerating | a2 | after the lock |
+| S6 L3 = head valid OR armed: accepted | a2 | after the lock |

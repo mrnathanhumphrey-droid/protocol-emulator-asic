@@ -329,6 +329,23 @@ def _budget(img, pg, rd):
     return _BB_CACHE[key]
 
 
+#: pe_asm.assemble per (lanes, headers, args, pe_asm's mutant switch) -- P14, 12-01: the drain
+#: search assembled the same programs over and over (the plain lowering on every round of every
+#: trial; the windowed program again on each converging round), and each assemble re-checks
+#: pyRTA's provenance by two git subprocesses (pinned_pyrta, ~0.1 s): 1064 assembles were 157 s of
+#: a 213 s clean pass. Same arguments, same image; a refusal (pe_asm.Reject) is never cached.
+_ASM_CACHE = {}
+
+
+def _assemble(lanes, hdr, a_, kw):
+    import pe_asm
+    key = (repr(sorted(lanes.items())), repr(hdr), repr(a_), repr(sorted(kw.items())),
+           pe_asm.MODS_MUT)
+    if key not in _ASM_CACHE:
+        _ASM_CACHE[key] = bytes(pe_asm.assemble(lanes, hdr, *a_, **kw))
+    return _ASM_CACHE[key]
+
+
 def drain_closed_form(next_delay, k=None):
     """the drain the post-ARM term alone needs (ArmRetire): the word two after a plain ARM is
     late by at most head_slack - ARM_RETIRE_GAP - (the next word's gap: its delay less the
@@ -664,7 +681,7 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
                     out[iarm_ + 1] = t_[:3] + (t_[3] + dp,) + t_[4:]
             lanes[ln] = out
         try:
-            img = bytes(pe_asm.assemble(lanes, hdr, *a_, **kw))
+            img = _assemble(lanes, hdr, a_, kw)
         except pe_asm.Reject as e:
             raise Refused("within: pe_asm refused the windowed program: %s" % e)
         pg, used, rd = {}, set(), {}
@@ -682,7 +699,7 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
         fti = BB.ft_edge_inputs(img, pg, rd)
         # the closed forms assume the lane certifies at J 1 apart from its windows: read from
         # the plain lowering's own certificate (same switches, cached)
-        b0 = _budget(bytes(pe_asm.assemble(lanes0, hdr, *a_, **kw)), {}, {})
+        b0 = _budget(_assemble(lanes0, hdr, a_, kw), {}, {})
         plain_j1 = {ln: b0["B"] is not None and ln in b0["lanes"]
                     and b0["lanes"][ln]["max_late"] == 0 for ln in lanes}
         info = _win(where, {s_: fti[s_[0]].get(

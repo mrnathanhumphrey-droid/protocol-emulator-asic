@@ -1,6 +1,6 @@
 # Pricing: clock recovery + the CAN ACK slot (agent 2, 2026-12-01)
 
-> **STATUS: E11 partial.** Clock recovery and the CAN ACK deadline are priced here; the window counter is not (no design yet). Three questions open for Wilson (section 4). Not yet coded into `lane_cert` / Lean -- that waits on his answers. Numbers: `model/price_clkrec_can.py`.
+> **STATUS: E11 partial.** Clock recovery and the CAN ACK deadline are priced here; the window counter is not (no design yet). Section 4's three questions RULED 12-01 (SJW d/4, form A, 500 k / 40 m). Not yet coded into `lane_cert` / Lean -- that waits on his answers. Numbers: `model/price_clkrec_can.py`.
 
 The prices the 11-26 ruling asks for **before** the RTL lands (ruling item 3), against agent 1's
 design draft `ProtocolEmulator_internal/v2/v2_batch_clockrec_canack_design.draft1.md`:
@@ -178,7 +178,15 @@ This needs one must-fire: an image whose declared bus is 1 m too long is refused
 - **The tolerance and ACK inequalities** are arithmetic premises, gate-checked the way `rean_drift` is
   today. No new engine theorem: releases are absolute, and lateness is the existing certified L.
 
-## 4. Open, for Wilson
+## 4. RULED (Wilson 12-01)
+
+1. **SJW = d/4 per lane, from the word's own delay: accepted.** Add a must-fire showing a mid-bit glitch is rejected (agent 1, RTL).
+2. **ACK deadline: form A, accepted.** The chip never drives dominant before the slot, at any node (agent 1, RTL).
+3. **Envelope: 500 kbit/s up to 40 m, running alone**, for the certificate and the ISA table wording; 1 Mbit/s stated as out of scope with 255 ns transceivers (certificate, after the lock).
+
+The questions as asked:
+
+## 4a. (was) Open, for Wilson
 
 1. **SJW = d/4 per lane (my lean, above), or another value.**
 2. **ACK form A or B.** My lean is A. It never drives before the slot at any node, and needs no
