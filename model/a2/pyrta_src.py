@@ -166,6 +166,9 @@ def judge(src: str, declared: str | None):
                    % (ident[:20], PINNED_COMMIT[:12], DECLARE_ENV, ident))
 
 
+_PIN_CACHE = {}      # (clone, declaration) -> judge()'s verdict, for this process
+
+
 def pinned_pyrta(quiet: bool = False):
     """`find_pyrta()`, but only a PINNED (or declared) clone counts.
 
@@ -177,7 +180,14 @@ def pinned_pyrta(quiet: bool = False):
     src = find_pyrta()
     if not src:
         return None
-    ok, label = judge(src, os.environ.get(DECLARE_ENV))
+    # ⭐ ONE provenance check per process (agent 2, 12-01): `judge` shells out to git twice,
+    # and pe_asm.assemble calls this on every image -- ~0.1 s per assemble in gates that
+    # build hundreds. The clone cannot change under a running gate, so the verdict is cached
+    # per (clone, declaration). The self-test calls `judge` directly, never this cache.
+    key = (src, os.environ.get(DECLARE_ENV))
+    if key not in _PIN_CACHE:
+        _PIN_CACHE[key] = judge(src, key[1])
+    ok, label = _PIN_CACHE[key]
     if not quiet:
         print("  pyRTA: %s" % src)
         print("  pyRTA commit: %s" % label)
