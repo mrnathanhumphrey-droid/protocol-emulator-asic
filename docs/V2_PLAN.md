@@ -112,6 +112,7 @@ The v2 final batch and the work since mid-November, newest first. Every hash is 
 | RTL-15 | Timer T8: window counter top of range, hi = 1023 at x4096 | a1 | not started | RTL-2 | - |
 | RTL-16 | Window counter EARLY vs LATE made host-distinguishable IF CHEAP, through an existing readout path and no new status bit (e.g. a reason written on the timeout path the way OBSERVE writes RX, or the cheapest existing route). Report its area and confirm it adds no logic in the PIT's congested block. If there is no cheap route: ship as is, and the ISA table says EARLY and LATE share the timeout path and look the same to the host (Wilson 12-01). BUILT 12-01 as an RX kind-6 notice: every fired window frames {early, 0000, lane} through the serialiser's existing notice path (kind 6 was free; kind 5 is the USB reset notice); one pending + one early flop per lane; no new status bit; nothing in the PIT block (engine outputs + serialiser only). run_window checks side and lane on every fired case and no notice on a hit; must-fire M_WIN_NOTE_SIDE. OWED: its area from synthesis | a1 | done | - | 27691ff -- RX kind-6 notice {early, 0000, lane}; run_window checks side and lane |
 | RTL-17 | CAN SJW clamp: its must-fire (a noise / glitch stimulus the clamp must hold against); two unkillable CAN mutants (every-edge resync, no clamp) were removed rather than left unkilled | a1 | not started | - | - |
+| RTL-18 | Window counter blind interval (Wilson 12-01): WIN carries B's pin / level, one snapshot flop + one compare per lane, EARLY at the arming; must-fire M_WIN_NO_BLIND; run_window arms blind (EARLY at the arming) and rest (no fire, LATE at hi). Open with Wilson: place WIN BEFORE A's word so the snapshot predates A (else [A, WIN] stays invisible) -- a P1 placement rule | a1 | in progress | - | - |
 
 ### Poset
 
@@ -225,6 +226,7 @@ lock tag, not failed.
 
 One line each, dated. Newest first.
 
+- 2026-12-01 Wilson: an early B in the windowed ARM's BLIND INTERVAL (between the window opening and the ARM being armed) reports EARLY -- WIN names B and snapshots its level; the ARM's writeback fires EARLY only if B moved since AND sits at the edge's target (a B resting at the target never fires). A B that toggles out and back inside the interval stays invisible: documented, its length in the ISA table now and the certificate later.
 - 2026-12-01 Wilson (OD-1): window encoding accepted as built -- WIN = opcode 24, ARM count[2] = windowed. Check run 12-01: no tracked image sets count[2] on an ARM (48 images, 180 ARM words); the loader refuses a windowed ARM without its WIN.
 - 2026-12-01 Wilson (OD-2): lo checked at the edge -- an early edge is a violation, taken at once, reported as EARLY (the RX kind-6 notice).
 - 2026-12-01 Wilson (OD-3): one shared prescaler with outward rounding. The one-tick band is documented in the ISA table, and the compiler refuses windows tighter than the band (P3, agent 2).

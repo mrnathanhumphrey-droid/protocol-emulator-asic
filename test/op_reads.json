@@ -36,7 +36,8 @@
    "SHIFTI",
    "SHIFTIN",
    "START",
-   "STOP"
+   "STOP",
+   "WIN"
   ],
   "refused": [
    "ARM",
@@ -47,7 +48,8 @@
    "SHIFTI",
    "SHIFTIN",
    "START",
-   "STOP"
+   "STOP",
+   "WIN"
   ],
   "value": 15
  },
@@ -219,7 +221,7 @@
    "delay": 1023,
    "level": 0,
    "mod": 3,
-   "pin": 0,
+   "pin": 15,
    "pinb": 15,
    "q": 3
   }

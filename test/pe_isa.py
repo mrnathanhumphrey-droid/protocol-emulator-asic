@@ -342,16 +342,21 @@ def act_observe(flag, delay) -> bytes:
     return act(OP_OBSERVE, 0, 0, delay, pinb=int(flag))
 
 
-def act_win(lo, prescale, delay) -> bytes:
+def act_win(lo, prescale, delay, pin=0, level=0) -> bytes:
     """WIN: open the lane's window at this word's writeback. `lo` (0..1023) is in ticks of
     `prescale` cycles (1, 16, 256 or 4096); `delay` is this word's own release delay, i.e. the
-    time to the windowed ARM that must follow it. lo rides in {count, q, pinb} (bits 11:2)."""
+    time to the windowed ARM that must follow it. lo rides in {count, q, pinb} (bits 11:2).
+    `pin` / `level` name B -- the windowed ARM's pin and its edge's target level (1 rise,
+    0 fall): WIN snapshots B there, and the ARM's writeback fires EARLY if B has moved to the
+    target since (the BLIND INTERVAL, Wilson 12-01 -- an edge between WIN's writeback and the ARM
+    being armed, ~delay + 3 cycles, is not seen as an edge). A B that toggles out and back
+    inside the blind interval is invisible; a B that merely rests at the target does not fire."""
     lo, delay = int(lo), int(delay)
     if not 0 <= lo < (1 << WIN_W):
         raise ValueError("WIN lo %d: 0..%d ticks" % (lo, (1 << WIN_W) - 1))
     if prescale not in WIN_PRESCALE:
         raise ValueError("WIN prescale %r: one of %s" % (prescale, WIN_PRESCALE))
-    return act(OP_WIN, 0, 0, delay, count=lo >> (BQW + PINB_W),
+    return act(OP_WIN, int(pin), int(level), delay, count=lo >> (BQW + PINB_W),
                q=(lo >> PINB_W) & ((1 << BQW) - 1), pinb=lo & ((1 << PINB_W) - 1),
                mod=WIN_PRESCALE.index(prescale))
 
@@ -844,13 +849,15 @@ def arm_problems(img):
             break
         x = _unpack(ACT_FIELDS, img[a:a + ACT_BYTES], ACT_BYTES)
         if x["op"] == OP_WIN:
-            if x["pin"] or x["level"]:
-                out.append("word %d: WIN pin / level must be zero (reserved)" % w)
             nxt = (_unpack(ACT_FIELDS, img[a + ACT_BYTES:a + 2 * ACT_BYTES], ACT_BYTES)
                    if a + 2 * ACT_BYTES <= len(img) else None)
             if nxt is None or nxt["op"] != OP_ARM or not nxt["count"] & ARM_CNT_WIN:
                 out.append("word %d: WIN not followed by a WINDOWED ARM -- a window "
                            "nothing judges" % w)
+            elif (x["pin"], x["level"]) != (nxt["pin"], nxt["level"]):
+                out.append("word %d: WIN names B as pin %d level %d, its windowed ARM waits on "
+                           "pin %d level %d -- the blind-interval snapshot would watch the wrong "
+                           "pin (Wilson 12-01)" % (w, x["pin"], x["level"], nxt["pin"], nxt["level"]))
             continue
         if x["op"] != OP_ARM:
             continue

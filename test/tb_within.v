@@ -27,6 +27,7 @@ module tb_within;
   reg  [7:0] img [0:IMG_MAX-1];
   integer    img_bytes, i, ncyc, fd, ffd, r, nfeed, cyc = 0;
   integer    cs_k, sck_k, b_k, dly, t_fall = -1;
+  reg        blow = 1'b0;                  // +BLOW: B held LOW from the start, never an edge
   reg [8*256-1:0] imgfile, outfile, feedfile;
   reg [7:0]  fb;
   reg        running = 1'b0, cs_q = 1'b1, sck_q = 1'b0, to_q = 1'b0;
@@ -74,7 +75,7 @@ module tb_within;
     end
     if (!cs_q && uo_out[cs_k]) begin
       t_fall <= -1;
-      uio_drv[b_k] <= 1'b1;                        // released with CS
+      if (!blow) uio_drv[b_k] <= 1'b1;             // released with CS (+BLOW: never)
     end
     if (dly > 0 && t_fall >= 0 && cyc == t_fall + dly && !uo_out[cs_k]) begin
       uio_drv[b_k] <= 1'b0;                        // the peer answers: B falls
@@ -101,6 +102,7 @@ module tb_within;
     if (!$value$plusargs("DLY=%d", dly)) dly = 0;
     if (!$value$plusargs("NCYC=%d", ncyc)) ncyc = 20000;
     if ($test$plusargs("TRACE")) trace = 1'b1;
+    if ($test$plusargs("BLOW")) blow = 1'b1;
     $readmemh(imgfile, img);
     begin : chk_img
       `PE_REQUIRE_IMG_LOADED(imgfile)
@@ -134,6 +136,7 @@ module tb_within;
     // run: the bus pulled up (B idles high), the host feeding queue 0
     ui_in[PIN_PROG] = 1'b0;
     uio_drv = 8'hFF;
+    if (blow) uio_drv[b_k] = 1'b0;
     hf_en = (nfeed > 0);
     running = 1'b1;
     while (cyc < ncyc) @(negedge clk);

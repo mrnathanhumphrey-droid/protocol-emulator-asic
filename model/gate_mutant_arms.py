@@ -337,6 +337,7 @@ EXPECT = {
     "M_RX_CAPGATE_LATE":  (2, None),
     # the window counter WIN + windowed ARM (12-01): run_window.py's must-fires
     "M_WIN_NO_EARLY":     (2, None),   # win_early tied to 0: no early fire
+    "M_WIN_NO_BLIND":     (1, None),   # the blind-interval snapshot check removed (Wilson 12-01)
     "M_WIN_LATE_PASS":    (2, None),   # win_late tied to 0: the hi compare dropped
     "M_WIN_NOTE_SIDE":    (2, None),   # the RX kind-6 notice frames every verdict LATE
     "M_WIN_STALE":        (2, None),   # the two window closes (fire, hit) removed: 2 lines out

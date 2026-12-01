@@ -23,6 +23,11 @@ pulls B low DLY cycles after each CS fall. Every other lane is parked.
     M_WIN_PRESCALE_X1   x16 inside times out (the window ran 16x fast)
     M_WIN_STALE         the no-window ARM is judged against the old window instead of refused
     M_WIN_NOTE_SIDE     the host notice says LATE for an early verdict
+    M_WIN_NO_BLIND      an early B inside the blind interval reads LATE at hi (Wilson 12-01)
+  BLIND INTERVAL (Wilson 12-01): WIN names B and snapshots it; a B edge between WIN's writeback and
+    the ARM being armed fires EARLY at the arming (arm "blind"); a B RESTING at the target level
+    never fires (arm "rest", bench +BLOW). A B that toggles out and back inside the interval, or
+    moves before WIN's writeback, is invisible -- documented, not detected.
   NOTICE: every fired window frames RX kind 6 = {early, 0000, lane} to the host (Wilson 12-01:
     early and late distinguishable without a status bit); a hit or a refusal frames none.
   STATIC: pe_isa refuses a windowed ARM with no WIN before it, a WIN with no windowed ARM after
@@ -58,7 +63,7 @@ WIN = {1: (100, 300), 16: (10, 30), 256: (2, 5), 4096: (2, 4)}
 DLY = {1: (70, 220, 420), 16: (100, 320, 600), 256: (170, 790, 1500),
        4096: (2020, 10020, 16900)}
 MUTANTS = ("M_WIN_NO_EARLY", "M_WIN_LATE_PASS", "M_WIN_PRESCALE_X1", "M_WIN_STALE",
-           "M_WIN_NOTE_SIDE")
+           "M_WIN_NOTE_SIDE", "M_WIN_NO_BLIND")
 
 
 def image(ps, ft=False, second_arm=False, control=False):
@@ -71,7 +76,7 @@ def image(ps, ft=False, second_arm=False, control=False):
         win = I.act(I.OP_LEVEL, I.UO0 + 3, 0, GAP)
         arm = I.act(I.OP_ARM, B, 0, (1 << I.DLY_W) - 1, mod=I.ARM_MOD_FT if ft else 0)
     else:
-        win = I.act_win(lo, ps, GAP)
+        win = I.act_win(lo, ps, GAP, pin=B, level=0)          # WIN names B (the blind interval)
         arm = I.act(I.OP_ARM, B, 0, hi, count=I.ARM_CNT_WIN, mod=I.ARM_MOD_FT if ft else 0)
     body = [I.act(I.OP_LEVEL, I.UO0 + SCK, 1, GAP), I.act(I.OP_LEVEL, I.UO0 + SCK, 0, GAP)]
     if second_arm:     # a windowed ARM with no WIN of its own (the no-window arm)
@@ -86,7 +91,7 @@ def image(ps, ft=False, second_arm=False, control=False):
     return I.join_image(headers, prog)
 
 
-def run_case(vvp, tmp, tag, img, dly):
+def run_case(vvp, tmp, tag, img, dly, blow=False):
     import sim_run
     ip =os.path.join(tmp, "win_%s.hex" % tag)
     I.write_image(ip, img)
@@ -97,7 +102,8 @@ def run_case(vvp, tmp, tag, img, dly):
     op = os.path.join(tmp, "win_%s.log" % tag)
     rc, out = W.run(sim_run.vvp(["-n", vvp, "+IMG=%s" % ip, "+NBYTES=%d" % I.STORE_BYTES,
                                  "+OUT=%s" % op, "+FEED=%s" % fp, "+CS=%d" % CS, "+SCK=%d" % SCK,
-                                 "+B=%d" % B, "+DLY=%d" % dly, "+NCYC=%d" % NCYC], images=[ip]))
+                                 "+B=%d" % B, "+DLY=%d" % dly, "+NCYC=%d" % NCYC]
+                                + (["+BLOW"] if blow else []), images=[ip]))
     if not os.path.isfile(op):
         raise RuntimeError("tb_within wrote no log (%s): %s" % (tag, out[-400:]))
     ev = {"A": [], "B": [], "K": [], "T": [], "N": []}
@@ -131,7 +137,8 @@ def judge(case, ps, ev, st):
     # the window opens at the WIN's writeback, ~GAP after A; one tick of band each side
     w0 = a + GAP
     # the window verdict notice (RX kind 6, Wilson 12-01): {early, 0000, lane}; lane 0 here
-    want = {"early": 0x80, "ft_early": 0x80, "late": 0x00, "never": 0x00, "ft_late": 0x00}
+    want = {"early": 0x80, "ft_early": 0x80, "late": 0x00, "never": 0x00, "ft_late": 0x00,
+            "blind": 0x80, "rest": 0x00}
     notes = [d for _c, d in ev["N"]]
     if case in want:
         if not notes or notes[0] != want[case]:
@@ -145,6 +152,14 @@ def judge(case, ps, ev, st):
             return "timeout %s / live %s on an in-window B" % (t, st["live0"])
         if b is None or k is None or k - b != REF[False]:
             return "first SCK %s - B %s != the control's edge-path gap %s" % (k, b, REF[False])
+    elif case == "blind":
+        # B fell between WIN's snapshot and the ARM being armed: EARLY at the arming, lane halted
+        if t is None or st["live0"] != 0 or not t <= a + 4 * GAP:
+            return "blind-interval B: verdict %s, live %s (want EARLY by ~A + %d)" % (t, st["live0"], 4 * GAP)
+    elif case == "rest":
+        # B rests LOW at the target from the start: no edge, no EARLY -- the window closes LATE at hi
+        if t is None or not (w0 + (hi - 1) * ps <= t <= w0 + hi * ps + 40):
+            return "resting B: verdict %s, want LATE at hi %d" % (t, w0 + hi * ps)
     elif case in ("early", "late", "never"):
         if t is None or st["live0"] != 0 or st["ovr"] != 1:
             return "no halt: timeout %s, live %s, ovr %s" % (t, st["live0"], st["ovr"])
@@ -174,7 +189,8 @@ def judge(case, ps, ev, st):
 
 def dly_of(case, ps):
     e, n, l = DLY[ps]
-    span = {"early": e, "inside": n, "late": l, "never": 0}
+    span = {"early": e, "inside": n, "late": l, "never": 0,
+            "blind": GAP + 5, "rest": 0}     # blind: after WIN's snapshot (~A + GAP + 2), before arming
     if case.startswith("ft_"):
         return span[case[3:]]
     if case == "nowin":
@@ -187,7 +203,8 @@ def cases():
     for ps in (1, 16, 256, 4096):
         for c in ("inside", "early", "late"):
             out.append((c, ps))
-    out += [("never", 1), ("ft_inside", 1), ("ft_early", 1), ("ft_late", 1), ("nowin", 1)]
+    out += [("never", 1), ("ft_inside", 1), ("ft_early", 1), ("ft_late", 1), ("nowin", 1),
+            ("blind", 1), ("rest", 1)]
     return out
 
 
@@ -247,7 +264,8 @@ def main() -> int:
             if REF[ft] is None or ev["T"]:
                 probs.append("control %s: no edge path measured" % ("FT" if ft else "plain"))
         for c, ps in cases():
-            ev, st = run_case(vvp, tmp, "%s_%d" % (c, ps), img_for(c, ps), dly_of(c, ps))
+            ev, st = run_case(vvp, tmp, "%s_%d" % (c, ps), img_for(c, ps), dly_of(c, ps),
+                              blow=(c == "rest"))
             why = judge(c, ps, ev, st)
             print("  pass  x%-5d %-10s DLY %6d  A %s B %s T %s first SCK %s live %s  %s"
                   % (ps, c, dly_of(c, ps), ev["A"][:1], ev["B"][:1], ev["T"][:1],
@@ -257,7 +275,7 @@ def main() -> int:
                 probs.append("%s x%d: %s" % (c, ps, why))
         mf_arm = {"M_WIN_NO_EARLY": ("early", 1), "M_WIN_LATE_PASS": ("late", 1),
                   "M_WIN_PRESCALE_X1": ("inside", 16), "M_WIN_STALE": ("nowin", 1),
-                  "M_WIN_NOTE_SIDE": ("early", 1)}
+                  "M_WIN_NOTE_SIDE": ("early", 1), "M_WIN_NO_BLIND": ("blind", 1)}
         for m in MUTANTS:
             mv = os.path.join(tmp, "tb_win_%s.vvp" % m)
             rc, out = W.run([tool("iverilog"), "-g2012", "-I", ROOT, "-D%s" % m, "-o", mv, "-s",
@@ -266,7 +284,8 @@ def main() -> int:
                 probs.append("%s: build failed" % m)
                 continue
             c, ps = mf_arm[m]
-            ev, st = run_case(mv, tmp, "%s_%s_%d" % (m, c, ps), img_for(c, ps), dly_of(c, ps))
+            ev, st = run_case(mv, tmp, "%s_%s_%d" % (m, c, ps), img_for(c, ps), dly_of(c, ps),
+                              blow=(c == "rest"))
             why = judge(c, ps, ev, st)
             print("  must-fire %-18s on %s x%d: %s" % (m, c, ps, "red  ok -- " + why if why
                                                       else "*** MUST-FIRE FAILED (the arm passed)"))

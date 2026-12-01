@@ -242,7 +242,7 @@
         w_cnt[i]       <= {WCW{1'b0}}; \
         w_lo[i]        <= {WCW{1'b0}}; \
         w_hi[i]        <= {WCW{1'b0}}; \
-        w_ps[i]        <= 2'd0; \
+        w_ps[i]        <= 2'd0;         w_snap[i]      <= 1'b0;         w_pe[i]        <= 1'b0; \
         l_buf[i]       <= {ACT_W{1'b0}}; \
         sq_n[i]        <= 2'd0; \
       end \
@@ -1286,6 +1286,10 @@ module pe_engine #(
   reg [WCW-1:0]   w_lo     [0:N_LANES-1];
   reg [WCW-1:0]   w_hi     [0:N_LANES-1];
   reg [1:0]       w_ps     [0:N_LANES-1];
+  // the BLIND INTERVAL (Wilson 12-01): B's level at WIN's writeback (WIN names B in its pin /
+  // level), and the EARLY a B edge in the blind interval earns at the windowed ARM's writeback
+  reg             w_snap   [0:N_LANES-1];
+  reg             w_pe     [0:N_LANES-1];
   reg [11:0]      win_pre;
   wire [N_LANES-1:0] win_early, win_late, win_fire, arm_raw;
   // clock recovery: which lanes take the recovered receive, and each one's re-anchor (g_rec)
@@ -1725,7 +1729,11 @@ module pe_engine #(
 `else
       assign win_late[gi]  = arm_on & l_armwin[gi] & w_on[gi] & (w_cnt[gi] >= w_hi[gi]);
 `endif
-      assign win_fire[gi]  = win_late[gi] | (arm_raw[gi] & win_early[gi]);
+      // ...or the BLIND INTERVAL's early B (Wilson 12-01): an edge between WIN's writeback and the
+      // ARM being armed is not seen as an edge, so the ARM's writeback compares B against WIN's
+      // snapshot (`w_pe`); it fires EARLY on the first armed cycle unless hi already closed it
+      assign win_fire[gi]  = win_late[gi] | (arm_raw[gi] & win_early[gi]) |
+                             (arm_on & l_armwin[gi] & w_on[gi] & w_pe[gi]);
       assign win_fire_o[gi]  = win_fire[gi];
       assign win_early_o[gi] = ~win_late[gi];     // lo < hi: a fire is late or early, never both
       assign arm_hit[gi]   = arm_raw[gi] & ~win_early[gi] & ~win_late[gi];
@@ -4901,6 +4909,14 @@ module pe_engine #(
               end else begin
                 w_hi[cur]    <= a_dly;
                 notmo_n[cur] = 1'b1;
+                // the blind interval (Wilson 12-01): B moved since WIN's snapshot AND sits at the
+                // edge's target level -> an edge happened before the ARM could see it: EARLY.
+                // A B that merely RESTS at the target matches the snapshot and does not fire; a B
+                // that toggled out and back inside the interval is invisible (documented).
+                // `M_WIN_NO_BLIND` drops the check (the early B then reads LATE at hi).
+`ifndef M_WIN_NO_BLIND
+                w_pe[cur]    <= pin_real && (pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl);
+`endif
               end
             end
           end
@@ -5823,15 +5839,19 @@ module pe_engine #(
           w_on[i]  <= 1'b1;
           w_cnt[i] <= {WCW{1'b0}};
           w_lo[i]  <= cur_act[MOD_W +: WCW];      // {count, q, pinb}
+          w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start
+          w_pe[i]   <= 1'b0;
           w_ps[i]  <= a_mod;
         end else if (win_fire[i]) begin
           l_timestamp[i] <= now;
           notmo_n[i]     = 1'b0;
+          w_pe[i]        <= 1'b0;
 `ifndef M_WIN_STALE
           w_on[i]        <= 1'b0;
 `endif
           l_armwin[i]    <= 1'b0;
         end else if (arm_hit[i] && l_armwin[i]) begin
+          w_pe[i]        <= 1'b0;
 `ifndef M_WIN_STALE
           w_on[i]        <= 1'b0;
 `endif
