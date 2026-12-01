@@ -48,6 +48,10 @@ USB_TRSPIPD1_HALF_BITS = 13
 #: the host-interval premises
 PPM_MUT = False
 
+#: must-fire switch (gate_lane_cert M_LC_SYMDEF_PAYLOAD): SYMDEF's delay field (config payload)
+#: read as its dispatch delay -- the bug cert_stamp had until 870cc3f
+SYMDEF_MUT = False
+
 
 def slow_factor():
     """The device clock's slow edge as a fraction of nominal: 1 - SOURCE_PPM / 1e6, the worse of
@@ -164,7 +168,17 @@ def lane_graph(img, lane, I=None):
     ws = dict(PC.lane_words(img, lane, I))
     base = min(ws)
     g = {}
+    sym = getattr(I, "OP_SYMDEF", None)
+    t = I.read_header(img, lane)["t"]
     for w, x in ws.items():
+        x = dict(x, lane_t=t)                           # _price reads the lane's header period
+        if sym is not None and x["op"] == sym and not SYMDEF_MUT:
+            # ⛔ SYMDEF's delay field is CONFIG PAYLOAD (Wilson 11-22): the RTL advances the lane
+            # by the header period (`a_dly_sg = (a_op == OP_SYMDEF) ? l_t[cur_rel] : a_dly_wb`),
+            # as cert_stamp (870cc3f) and A2 (program_a2.lanes_of) price it. Priced here, where
+            # the lane is known, so word_gaps, upper_gaps and every caller read the same delay;
+            # the payload is kept under its own key
+            x = dict(x, delay=_price(x, I), sym_payload=x["delay"])
         if x["op"] == I.OP_REARM:
             succ = [base] if x["level"] else [w]       # looping: the base; chaining: itself
         elif x["op"] in I.BRANCH_OPS:
@@ -177,29 +191,37 @@ def lane_graph(img, lane, I=None):
     return g
 
 
+def _price(x, I):
+    """the word's ONE price, pe_isa.dispatch_delay (Wilson 11-22, closing the class), at its
+    lane's header period (`lane_t`, set by lane_graph). SYMDEF_MUT (the must-fire): SYMDEF's
+    payload read as its delay."""
+    if SYMDEF_MUT and x["op"] == getattr(I, "OP_SYMDEF", None):
+        return x.get("sym_payload", x["delay"])
+    return I.dispatch_delay(x, {"t": x.get("lane_t")})
+
+
 def word_gaps(x, after_arm, after_se0, prem, I, half_t=0):
     """the release gaps of the word's writebacks, in order (the last one is its retirement).
     `half_t`: HALF's extra release beyond a plain ARM, max(1, l_t // 2) - 1 (ArmHalf)."""
     op = x["op"]
     if op in I.BRANCH_OPS:
-        return [I.branch_wait(x)]
+        return [_price(x, I)]
     if op == I.OP_ARM:
         g = prem["arm_j"] if (arm_kind(x, I) == "edge" and after_se0) else prem["arm_floor"]
         g += half_t if arm_half(x, I) else 0
         if PC.arm_is_ft(x, I):
             # ArmFT.arm_release_T: released at min(edge + 1, D), D = ts + a_dly (less the
             # rebase's cycle after an ARM): the gap is at least the smaller
-            g = min(g, x["delay"] - (1 if after_arm else 0))
+            g = min(g, _price(x, I) - (1 if after_arm else 0))
         return [g]
     st = (op in (I.OP_SHIFT, I.OP_SHIFTIN) and x["mod"] & I.MOD_SELF_TIMED) or op == I.OP_SHIFTI
     if op == I.OP_SHIFTI:
-        d = x["delay"] & 0xFF
-        return [d] * 8
+        return [_price(x, I)] * 8
     if st and op == I.OP_SHIFTIN:
-        return [min(x["delay"], prem["rean_floor"])] * max(1, x["count"])
+        return [min(_price(x, I), prem["rean_floor"])] * max(1, x["count"])
     if st:
-        return [x["delay"]] * 8
-    d = x["delay"] - (REBASE if after_arm else 0)
+        return [_price(x, I)] * 8
+    d = _price(x, I) - (REBASE if after_arm else 0)
     return [max(d, 0)]
 
 
@@ -259,7 +281,8 @@ ARM_RETIRE_GAP = PC.load()["arm_retire_gap"]
 REBASE = 1
 
 
-def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None):
+def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
+                ready_entry=None):
     """GapRun's certificate on the word graph with Rr = L + 2 (+ tail): returns (lat, Z, Rr) or
     None when the values keep growing (no fixpoint: no certificate exists for this image).
     `floor`: a lateness floor per word (a FALLTHROUGH ARM's PC+2, refilled after its flush);
@@ -267,10 +290,16 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
     `rbase`: the response past the head's lateness -- 2 for the USB lane (prio_resp: it wins its
     decisions); a lane's window bound R for any other lane (RespWinN.wb_bound_win_n).
     `ready`: words whose head is valid AT their release -- the COUNTERFACTUAL of an RTL that
-    prefetches them (Wilson 11-15, agent 1's prefetch note); never used for a record."""
+    prefetches them (Wilson 11-15, agent 1's prefetch note); never used for a record.
+    `ready_entry` {word: {pred}}: the word is ready when entered from those predecessors only
+    (K6, Wilson 11-20: a FALLTHROUGH PC+2 is ready entered by its edge flush -- the ARM -- and
+    refetched entered from PC+1 on the timeout path). Those entries contribute nothing, the
+    word's flush floor included (it is the edge entry's); every other entry is charged as
+    usual. Default none: unchanged."""
     floor = floor or {}
     xr = xr or {}
     ready = ready or ()
+    ready_entry = ready_entry or {}
     I = _isa()
     D, HS = k["dstar"], k["head_slack"]
     npf = {w: g[w][0]["op"] in I.BRANCH_OPS for w in g}
@@ -300,8 +329,11 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
             Zn[w] = z
         ln = {}
         for c in g:
-            v = floor.get(c, 0)
+            skip = ready_entry.get(c, ())
+            v = 0 if skip else floor.get(c, 0)
             for b in preds[c]:
+                if b in skip:
+                    continue
                 if npf[b]:
                     v = max(v, Rr[b] + HS + B - gp[b])
                 for a in preds[b]:
@@ -377,6 +409,18 @@ def br1_budget_fixpoint(g, gaps, lat, k):
     return None, None
 
 
+def hfree_short(g, gaps, Rr, I=None, slack=3):
+    """HfreeB.hrel_of_gap's premise per lane (L4 hfree, 11-21): every non-ARM writeback's gap at
+    least Rr + 3 (K + 2 with Rr = K - 1), so a writeback within its bound lands before the
+    release it opens. ARMs meet HfreeB.HrelS by their edge (ext3), not by the gap. -> [(word,
+    writeback index, gap, Rr)] for every writeback that misses it; [] when the lane meets it.
+    `Rr`: the certificate's response per word (certificate(...)[2]). `slack` 2: the EDF closure
+    with hfree at or before the release (RespEdfLe.wb_close_edf_le, gap >= Rr + 2)."""
+    I = I or _isa()
+    return [(w, i, gp, Rr[w]) for w in sorted(g) if g[w][0]["op"] != I.OP_ARM
+            for i, gp in enumerate(gaps[w]) if gp < Rr[w] + slack]
+
+
 def ft_flush_late(B):
     """FlushRestart.flush_head_refill: after a flush at f the lane's head is captured from a CAP
     state within the 3 cycles to Wf plus the 23 + B window (the last such state f + 3 + (23 + B)
@@ -395,16 +439,16 @@ def upper_gaps(x, I):
     None where no upper bound holds (an ARM, a USB receive: their releases are the bus's)"""
     op = x["op"]
     if op in I.BRANCH_OPS:
-        return I.branch_wait(x)
+        return _price(x, I)
     if PC.arm_is_ft(x, I):
-        return x["delay"]                             # min(edge + 1, D) <= D (arm_release_T)
+        return _price(x, I)                           # min(edge + 1, D) <= D (arm_release_T)
     if op == I.OP_ARM or (op == I.OP_SHIFTIN and x["mod"] & I.MOD_SELF_TIMED):
         return None
     if op == I.OP_SHIFTI:
-        return 8 * (x["delay"] & 0xFF)
+        return 8 * _price(x, I)
     if op in (I.OP_SHIFT, I.OP_SHIFTIN) and x["mod"] & I.MOD_SELF_TIMED:
         return None                                   # a buffer send: its length is the data's
-    return x["delay"]
+    return _price(x, I)
 
 
 def is_our_j(x, I):
@@ -422,7 +466,7 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
         for p in preds[w]:
             x = g[p][0]
             if PC.arm_is_ft(x, I) and w == p + 1:
-                out.append(("FT timeout", acc + x["delay"]))   # correction A's path
+                out.append(("FT timeout", acc + _price(x, I)))   # correction A's path
                 continue
             if arm_kind(x, I) == "edge" and preds[p] and all(
                     arm_kind(g[q][0], I) == "se0" for q in preds[p]):
@@ -438,7 +482,7 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
                 # a receive word: its packet's EOP ends >= its last bit's release (mid-bit,
                 # +/- drift) + half a bit + the SE0 (TLEOPR); the next word is released a bit
                 # after that last bit
-                dd = x["delay"]
+                dd = _price(x, I)
                 out.append(("packet EOP", dd - dd // 2 - prem["tleopr"] + prem["rean_drift"]
                             + acc))
                 continue
@@ -495,7 +539,7 @@ def full_report(img, name="image"):
         if offs and not any(kd is None for kd, _o in ch):
             ftoff[a] = max(offs)
             egap[a] = max(prem["arm_floor"], prem["tipd_fast"] + SYNC_MIN + 1 - max(offs))
-            gaps[a] = [min(egap[a], g[a][0]["delay"])]
+            gaps[a] = [min(egap[a], _price(g[a][0], I))]
         c2 = a + 2
         if c2 in g and arm_kind(g[c2][0], I) == "se0":
             # PREMISE (FT edge path): PC+2 is released at the reply's SOP edge + 1; the reply's
@@ -710,7 +754,7 @@ def full_report(img, name="image"):
             if not okp:
                 probs.append("PC+2 w%d armed late on the edge path" % c2)
         print("  ARM w%d: timeout -> w%d released <= ts + %d, + 1 disarm cycle; edge -> flush, "
-              "w%d head valid <= release + %s %s" % (a, c1, g[a][0]["delay"], c2,
+              "w%d head valid <= release + %s %s" % (a, c1, _price(g[a][0], I), c2,
                                                     "-" if lt is None else lt,
                                                     "OK" if not probs else "REFUSED: " +
                                                     "; ".join(probs)))
@@ -729,11 +773,22 @@ def full_report(img, name="image"):
             print("== correction A: ARM w%d has a timeout but an unanchored chain" % a)
             fails.append(("A", "w%d unanchored" % a))
             continue
-        t_lo = min(offs) + g[a][0]["delay"]                 # earliest timeout after our EOP
-        t_hi = max(offs) + g[a][0]["delay"]                 # latest
+        t_lo = min(offs) + _price(g[a][0], I)                 # earliest deadline after our EOP
+        t_hi = max(offs) + _price(g[a][0], I)                 # latest
+        # Wilson 11-22 ruling (1b): the timeout ends at the PICK -- the first cycle the scheduler
+        # names the lane at or after its deadline (the RTL's FT disarm). The deadline still
+        # bounds it below (ok1); above, the USB lane's decision bound (PrioRespF / prio_resp:
+        # decided within L + 2 of its release, L its certified lateness) bounds the pick
+        if cb is None or not cb[0]:
+            print("== correction A: ARM w%d -- no USB-lane certificate to bound the timeout pick"
+                  % a)
+            fails.append(("A", "w%d pick unbounded" % a))
+            continue
+        pick = max(cb[0].values()) + 2
         ok1 = t_lo >= prem["resp_window"]
         worst = None
-        stack = [(n, t_hi) for n in g[a][1] if n == a + 1]  # PC+1: the timeout continuation
+        # PC+1: the timeout continuation, from the latest pick
+        stack = [(n, t_hi + pick) for n in g[a][1] if n == a + 1]
         seen = set()
         while stack:
             w, acc = stack.pop()
@@ -753,9 +808,9 @@ def full_report(img, name="image"):
             for n in g[w][1]:
                 stack.append((n, acc + up))
         ok2 = worst is not None and worst[0] <= worst[1]
-        print("== correction A: ARM w%d times out at EOP + %d..%d (window_end %d) %s; TOP arm_sop "
-              "retired <= EOP + %s (next-token deadline %s) %s"
-              % (a, t_lo, t_hi, prem["resp_window"], "OK" if ok1 else "EARLY",
+        print("== correction A: ARM w%d times out at EOP + %d..%d + pick <= %d (window_end %d) %s; "
+              "TOP arm_sop retired <= EOP + %s (next-token deadline %s) %s"
+              % (a, t_lo, t_hi, pick, prem["resp_window"], "OK" if ok1 else "EARLY",
                  worst[0] if worst else "-", worst[1] if worst else "-", "OK" if ok2 else "LATE"))
         if not ok1:
             fails.append(("A", "w%d early timeout" % a))

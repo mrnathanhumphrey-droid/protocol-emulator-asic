@@ -73,20 +73,17 @@ def _words(img, base):
 
 
 def _tuple(x, t=None):
-    if x["op"] == I.OP_SYMDEF and t is not None and not SYMDEF_MUT:
-        # ⛔ SYMDEF's delay field is CONFIG PAYLOAD; the RTL advances the lane by the header
-        # period `t` (`a_dly_sg`), and A2 prices it so (program_a2.lanes_of, 08fdf55) -- found
-        # 11-20: the coverage sweep's symbol-generator images read "delay 0, a zero release
-        # spacing" here and were stamped uncertified while A2 certified them (B 0)
-        return (x["op"], x["pin"], x["level"], t, x["q"])
+    """(op, pin, level, delay, q) as compute_j reads it, the delay being the word's ONE price,
+    pe_isa.dispatch_delay (Wilson 11-22, closing the class): a branch's wait W, SYMDEF's header
+    period `t` (870cc3f), SHIFTI's low 8 bits -- never a target, payload or immediate read as
+    a delay. `t`: the lane header's period (image_lanes passes it)."""
+    if x["op"] == getattr(I, "OP_SYMDEF", None) and SYMDEF_MUT:
+        d = x["delay"]                                  # the must-fire: payload as delay
+    else:
+        d = I.dispatch_delay(x, {"t": t})
     if x["op"] == I.OP_LOOP:
-        return (x["op"], 0, 0, (x["count"] << I.PINB_W) | x["pinb"], x["q"])
-    if x["op"] in I.BRANCH_OPS:
-        # ⛔ a BRANCH's delay field is its TARGET (delay[6:0]); its spacing is the wait W
-        # (count:pinb, pe_isa.branch_wait) -- found 11-15: run_branch_check's braw images read
-        # "d_min = 6" (a target) and were stamped uncertified while A2 certified them
-        return (x["op"], x["pin"], x["level"], I.branch_wait(x), x["q"])
-    return (x["op"], x["pin"], x["level"], x["delay"], x["q"])
+        return (x["op"], 0, 0, d, x["q"])
+    return (x["op"], x["pin"], x["level"], d, x["q"])
 
 
 def image_lanes(img):

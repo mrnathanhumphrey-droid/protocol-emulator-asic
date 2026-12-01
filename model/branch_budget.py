@@ -58,6 +58,16 @@ SLOT_SPACING_MUT = False
 #: must-fire switch (gate_lane_cert M_LC_SLOT_TIMEOUT_OFF): a FALLTHROUGH ARM's timeout word
 #: marked ready without p1b2_margin_timeout_scan's premise T >= FILL + L
 SLOT_TIMEOUT_MUT = False
+#: must-fire switch (gate_lane_cert M_LC_FT_TMO_NSWAP): the S3 split off (Wilson 11-25) -- PC+1
+#: of an FT ARM past the primed prefix put under ft_timeout (whose hq2 / hold2 can fail there)
+FT_TMO_NSWAP_MUT = False
+#: must-fire switch (gate_lane_cert M_LC_FT_TMO_RR): ft_timeout_rr's room (rr_room) not checked
+FT_TMO_RR_MUT = False
+#: ft_timeout_rr's room (Wilson 11-29): T >= Rr + RR_ROOM + B. K6Resp.ft_window_margin: from the
+#: cycle after the ARM's writeback the deadline is >= T - Rr - 2 away (the rebase bit, the window
+#: one past the writeback; the writeback within Rr of the release, K6Resp.wb_bound_relA);
+#: K6Ready.pc1_readyT6 needs 23 + B < d, so T - Rr - 2 >= 24 + B
+RR_ROOM = 26
 
 
 #: must-fire switch (gate_lane_cert M_LC_SLOT_BRANCH_OFF): a branch PC+1's taken target marked
@@ -71,21 +81,168 @@ SLOT_PC3_MUT = False
 SLOT_BRPC1_MUT = False
 
 
-def slot_timeout_drop(g, I, ready, lat, k=None, contend=0):
-    """{word}: the FALLTHROUGH timeout words (PC+1, fetched second) in `ready` whose theorem's
-    premise fails -- Buf.p1b2_margin_timeout_scan needs P1B2_FILL_SCAN + L <= T (T the ARM's
-    timeout, L its certified lateness `lat`). Wilson 11-17: ready only when T >= FILL + L; under
-    contention the fill moves by the port's wait (ContendB.contend_margin): T >= FILL + wait + L."""
-    if SLOT_TIMEOUT_MUT:
-        return set()
+#: must-fire switch (gate_lane_cert check 26): the three FT premise refusals off
+FT_PREM_MUT = False
+
+
+def ft_premise_rows(graphs, I, k=None, lat=None):
+    """[{lane, arm, off, cw, T, edge_op, hnpf, hsrn, hsurv}] for every FALLTHROUGH ARM (Wilson
+    11-24, option 3 ENFORCED): the renaming's premises the model keeps (SwapRen.sim_step /
+    SwapRenK.simK_step / RtlRun.simT_step), each checked here by a SOUND static condition --
+    an image that could reach the excluded case is refused, never the other way round.
+
+    (a) hnpf -- sim_step's P3: an armed no-swap lane's BufEng head (its edge word, PC+2) is not a
+        no-prefetch word. A word's npf flag is its opcode's (BRANCH_OPS: the refill stops behind
+        a branch, BufEng.wantFetch / NpfB), and the edge word of an FT ARM is exactly its PC+2
+        (lane_cert.ft_paths), so PC+2's op outside BRANCH_OPS makes hnpf hold for every arming of
+        it. Over-approximates: refused whatever the swap decision.
+    (b) hsrn -- sim_step's P2: the requester never picks a renamed (armed no-swap) lane. A lane is
+        renamed only at a no-swap writeback (nw = ft_k6, ArmA.lemma_a_tag's hnwk). At offset 0
+        the spare holds the primed PC+1 (priming loads head + spare, agent 1 11-24), so ft_k6
+        fails, the writeback swaps, the lane is never renamed: hsrn holds vacuously. Beyond the
+        primed prefix (offset >= slot_depth) the edge word is the ARM's first slot fetch, raised
+        at the ARM's capture (Slot.RaiseAtCapture) and issued at once at a free port
+        (ContendB.slot_wait_fcfs_two, port wait 0), before the ARM's writeback (the dispatch
+        takes DISPATCH_CYCLES after the capture: FlushKeep.ft_edge_margin_scan's c + D <= wb),
+        so no slot request of the lane follows its no-swap writeback. Refused: offset 1 (the
+        order after priming unproved, cov_probe4 measured only) and any arming with a port wait
+        (slot_wait > 0: the request could slip past the writeback, 3b's refill-then-request).
+    (c) hsurv -- simK_step's K5 premise: no timeout flush meets its kept word (PC+1) in flight.
+        OrderT.ft_timeout_captured_T: with a + W1 + W2 + 8 <= T (the free-port fill
+        P1B2_FILL_SCAN from the ARM's capture plus both slot waits), PC+1 is captured unkilled
+        strictly before the deadline, so no PC+1 refill is in flight at the timeout. Checked as
+        T >= P1B2_FILL_SCAN + 2 * slot_wait + L (L the ARM's certified lateness, the capture's
+        offset from its release: Buf.p1b2_margin_timeout_scan's form, both windows charged);
+        an ARM with no timeout (delay 0) never times out. Refused where the room is not
+        guaranteed. `lat` None: (c) not evaluated (None)."""
     k = k or PC.load()
-    fill = k["p1b2_fill_scan"] + contend
-    return {c1 for a, (c1, _c2) in LC.ft_paths(g, I).items()
-            if c1 in ready and g[a][0]["delay"] < fill + lat.get(a, 0)}
+    rows = []
+    for l, gg in sorted(graphs.items()):
+        g = gg[0]
+        if not g:
+            continue
+        cw = slot_wait(graphs, I, l, k)
+        for a, (c1, c2) in sorted(LC.ft_paths(g, I).items()):
+            off = a - min(g)
+            op = g[c2][0]["op"] if c2 in g else None
+            T = g[a][0]["delay"]
+            hsurv = None
+            if lat is not None:
+                L = lat.get(l, {}).get(a, 0)
+                hsurv = T == 0 or T >= k["p1b2_fill_scan"] + 2 * cw + L
+            rows.append({"lane": l, "arm": a, "off": off, "cw": cw, "T": T, "edge_op": op,
+                         "hnpf": op not in I.BRANCH_OPS,
+                         "hsrn": off == 0 or (off >= k["slot_depth"] and cw == 0),
+                         "hsurv": hsurv})
+    return rows
+
+
+#: must-fire switch (gate_lane_cert M_LC_FT_NEST_OFF): the nested-FT-ARM refusal off
+FT_NEST_MUT = False
+
+
+def ft_nested(g, I):
+    """[(outer, inner)]: an FT ARM at another FT ARM's PC+1 or PC+2 (lane_cert.ft_paths). Agent 1
+    11-24 (pe_engine.v f04d66b): such an inner FT ARM is not raised (cap_isarm, 3251: the lane's
+    FT ARM still owes words), yet ft_k6 (3263) applies to it -- its no-swap may leave an untagged
+    PC+1 in the spare behind the empty head (duplicated PC+1, SLOTORD) and an untagged PC+2 past
+    the K6 drop (FTTMO). pe_isa's arm_lane_problems does not refuse the placement."""
+    fts = LC.ft_paths(g, I)
+    return [(a, b) for a in sorted(fts) for b in (a + 1, a + 2) if b in fts]
+
+
+def ft_nest_reason(graphs, I):
+    """the certificate's refusal for the first nested FT ARM (None if none)"""
+    if FT_NEST_MUT:
+        return None
+    for l, gg in sorted(graphs.items()):
+        g = gg[0]
+        if not g:
+            continue
+        for a, b in ft_nested(g, I):
+            return ("lane %d FT ARM w%d at FT ARM w%d's PC+%d: a nested FT ARM -- the RTL does not "
+                    "raise it and mishandles its no-swap (agent 1 11-24: duplicated PC+1, SLOTORD; "
+                    "untagged PC+2 past the K6 drop, FTTMO); the spec engine's same-cycle premise "
+                    "siss holds only for a raised FT ARM (K6Wf.Ok6), so the image is refused until "
+                    "the nesting is refused at load or fixed (lane-cert check 27)"
+                    % (l, b, a, b - a))
+    return None
+
+
+def ft_premise_reason(rows, which):
+    """the certificate's refusal for the first row failing `which` (None if none)"""
+    if FT_PREM_MUT:
+        return None
+    for r in rows:
+        if r[which] is False:
+            what = {"hnpf": "its edge word (PC+2) is a no-prefetch word (op %s): the renaming's "
+                            "hnpf premise (SwapRen.sim_step P3) can fail" % r["edge_op"],
+                    "hsrn": "the edge word's slot request may issue after the no-swap writeback "
+                            "(offset %d, port wait %d): the renaming's hsrn premise "
+                            "(SwapRen.sim_step P2, ruling 3b) can fail" % (r["off"], r["cw"]),
+                    "hsurv": "the timeout's room T %d < FILL + 2 * wait %d + L: a PC+1 refill may "
+                             "be in flight at the timeout, the K5 premise hsurv "
+                             "(SwapRenK.simK_step) can fail" % (r["T"], r["cw"])}[which]
+            return ("lane %d FT ARM w%d: %s -- contract premise %s, enforced per image (lane-cert "
+                    "check 26; retired with option 2, K6's placement in the spec engine)"
+                    % (r["lane"], r["arm"], what, which))
+    return None
+
+
+def ft_timeout_rule(g, a):
+    """The readiness rule of FT ARM `a`'s timeout word (PC+1). S3 (Wilson 11-25 / 11-29): at lane
+    offset 0 priming loads both words before the ARM's capture, so the writeback swaps and the
+    requester premises hq2 / hold2 of OrderT.ready_ft_timeout_T hold (req_before_wb); past the
+    primed prefix the no-swap writeback empties the head, the requester (sq_ok) stops, and PC+1
+    comes by the port's refill -- K6Ready.pc1_readyT6 on K6's armed run (ft_timeout_rr)."""
+    if a == min(g) or FT_TMO_NSWAP_MUT or "req_before_wb" in COND_OFF:
+        return "ft_timeout"
+    return "ft_timeout_rr"
+
+
+def slot_timeout_drop(g, I, ready, lat, k=None, contend=0, rr=None, charge=None):
+    """{word}: the FALLTHROUGH timeout words (PC+1) in `ready` whose theorem's premise fails.
+    ft_timeout (lane offset 0): Buf.p1b2_margin_timeout_scan needs P1B2_FILL_SCAN + L <= T (T the
+    ARM's timeout, L its certified lateness `lat`; Wilson 11-17), under contention T >= FILL +
+    wait + L (ContendB.contend_margin). ft_timeout_rr (past the primed prefix, Wilson 11-29):
+    T >= Rr + RR_ROOM + B -- `rr` the certificate's response bounds (the ARM's writeback within
+    rr[a] of its release, K6Resp.wb_bound_relA), `charge` the lane's window charge bound B (the
+    three kinds of K6Wait.chargeB_split); either unknown: dropped (fail-closed)."""
+    k = k or PC.load()
+    out = set()
+    for a, (c1, _c2) in LC.ft_paths(g, I).items():
+        if c1 not in ready:
+            continue
+        T = g[a][0]["delay"]
+        if ft_timeout_rule(g, a) == "ft_timeout":
+            if not (SLOT_TIMEOUT_MUT or "timeout_room" in COND_OFF) and \
+                    T < k["p1b2_fill_scan"] + contend + lat.get(a, 0):
+                out.add(c1)
+        elif not (FT_TMO_RR_MUT or "rr_room" in COND_OFF):
+            if rr is None or charge is None or a not in rr or T < rr[a] + RR_ROOM + charge:
+                out.add(c1)
+    return out
 
 
 #: must-fire switch (gate_lane_cert M_LC_CONTEND_OFF): the port's contention ignored
 CONTEND_MUT = False
+#: switch: the K6 refetch charge off (PC+2 kept ready on a timeout path that reaches it)
+REFETCH_MUT = False
+#: must-fire switch (gate_lane_cert M_LC_FT_STARTUP_READY): the start-up order not told apart,
+#: so an FT ARM in the lane's primed prefix gets ft_edge readiness
+FT_STARTUP_MUT = False
+
+
+def refetch_drop(g, I):
+    """{PC+2: its FALLTHROUGH ARM}: K6 as ruled 11-20 -- the timeout swap drops PC+2, refetched
+    if the path reaches it. Where PC+1 continues to PC+2, PC+2 is entered two ways: by the edge
+    flush (from the ARM: ready, ft_edge) and from PC+1 on the timeout path (refetched). The
+    certificate takes PC+2 as ready on the ARM's entry only (lane_cert.certificate's
+    ready_entry); the PC+1 entry is charged by the refill analysis"""
+    if REFETCH_MUT:
+        return {}
+    return {c2: a for a, (c1, c2) in LC.ft_paths(g, I).items()
+            if c1 in g and c2 in g and c2 in g[c1][1]}
 #: must-fire switch (gate_lane_cert M_LC_DEPTH_GT2): a slot depth above slot_depth certified
 DEPTH_MUT = False
 #: must-fire switch (gate_lane_cert M_LC_EDGEPACED_CRASH): queue_refusal lets EdgePacedNoTExt out
@@ -115,6 +272,7 @@ def slot_margin(g, I, gaps, a, w, rule, k=None):
     the successor's earliest release. None for the FALLTHROUGH timeout word (its premise is
     checked in the certificate loop, slot_timeout_drop)."""
     k = k or PC.load()
+    rule = SPARE_BASE.get(rule, rule)       # a spare-capture rule keeps its base rule's margin
     if rule == "pc1_plain":
         return k["p1b_margin_scan"]
     if rule == "pc2_arm":
@@ -124,7 +282,7 @@ def slot_margin(g, I, gaps, a, w, rule, k=None):
         return min(ds) - k["p1b2_plain_min_d"]
     if rule == "ft_edge":
         return k["ft_edge_margin_scan"]
-    return None if rule == "ft_timeout" else 0
+    return None if rule in ("ft_timeout", "ft_timeout_rr") else 0
 
 
 def _plain_edge_arm(x, I):
@@ -152,13 +310,29 @@ READY_RULES = {
                   "what": "PC+2, PC+1 any other word that is not no-prefetch (a branch PC+1 "
                           "blocks the second fetch: BufEng.SReqB, Wilson 11-19), "
                           "d >= p1b2_plain_min_d"},
-    "ft_timeout": {"status": "owed", "theorems": ("OrderB.ft_timeout_order",
-                                                   "Buf.p1b2_margin_timeout_scan",
-                                                   "ContendB.slot_wait_fcfs_two"),
-                   "what": "FALLTHROUGH PC+1 (timeout, fetched second); T >= FILL + L "
-                           "checked in _image_budget (slot_timeout_drop). Owed (Wilson 11-19): "
-                           "fetched behind the edge word, it is not the head on the timeout "
-                           "path until the K6 swap and its order theorem"},
+    "ft_timeout": {"status": "proved", "theorems": ("OrderT.ready_ft_timeout_T",
+                                                     "OrderT.ft_timeout_captured_T",
+                                                     "Buf.p1b2_margin_timeout_scan",
+                                                     "ContendB.slot_wait_fcfs_two"),
+                   "what": "FALLTHROUGH PC+1 (timeout, fetched second); T >= FILL + wait + L "
+                           "checked in _image_budget (slot_timeout_drop). K6 as ruled 11-20: "
+                           "at the timeout the head select moves to PC+1 and PC+2 is dropped "
+                           "(the keep-flush keeping PC+1); PC+1 captured by the deadline is "
+                           "proved (ft_timeout_captured_T). S3 (Wilson 11-25, option 1): "
+                           "only for an FT ARM at lane offset 0 -- past the primed prefix the "
+                           "no-swap writeback can empty the head before PC+1's request (hq2 / "
+                           "sq_ok): past it PC+1 is ft_timeout_rr's (ft_timeout_rule)"},
+    "ft_timeout_rr": {"status": "proved", "theorems": ("K6Ready.pc1_readyT6", "K6Ready.pc1_headT6",
+                                                        "K6Wait.pc1_capturedT6",
+                                                        "K6Wait.chargeB_split",
+                                                        "K6Resp.wb_bound_relA",
+                                                        "K6Resp.ft_window_margin"),
+                      "what": "FALLTHROUGH PC+1 past the primed prefix (S3, Wilson 11-29): after the "
+                              "ARM's no-swap writeback PC+1 is refilled into the empty head within "
+                              "23 + B (the round-robin rank, K13's USB receive, slot fetches and "
+                              "other lanes' branch 1, L_REFILL each), held while armed, the valid "
+                              "head after the timeout's keep; T >= Rr + 26 + B checked in "
+                              "_image_budget (slot_timeout_drop)"},
     "ft_edge": {"status": "proved",
                 "theorems": ("Slot.p1b_margin_scan", "FlushKeep.edge_survives_flush",
                              "FlushKill.wfBK_run", "FlushHeld.ft_edge_at_release_armed",
@@ -167,19 +341,52 @@ READY_RULES = {
                         "it on the armed lane, kept by the flush (K1-K5), the head at the "
                         "release. RTL contract: agent 1's K1-K5 + the scan fix (liveFl); a "
                         "buffered edge word moves to the head in the flush cycle (ruling (a))"},
-    "ft_edge_after_arm": {"status": "owed", "theorems": ("BufFifo.ft_merge_room",),
+    # Wilson 11-24 (the edge before the edge word's capture): an FT ARM in the lane's primed
+    # prefix (offset < slot_depth from the lane's first word -- priming loads head + spare,
+    # agent 1 11-24 -- captured at start-up) has PC+1
+    # primed first (K12's timeout-first order, agent 1's run_ftflush.dw_image), so the edge word
+    # is not the ARM's next fetch -- ready_ft_edge_head's hidxH fails and ft_edge_margin_scan's
+    # premise (the edge word = the ARM's first slot fetch) does not hold. Owed until the start-up
+    # order is modelled (EdgeBuf, K12); never ready, the refetch is charged (FlushLate 25 + B)
+    "ft_edge_startup": {"status": "owed", "theorems": ("EdgeBuf.edge_word_held_startup",),
+                        "what": "FALLTHROUGH PC+2 of an ARM captured at start-up (timeout word "
+                                "primed first): the edge can beat the edge word's capture "
+                                "(5432 reachable); the start-up order is not modelled. "
+                                "Offset 0 only is inverted in the RTL: agent 1's 11-24 probe "
+                                "(cov_probe4, dw_image + 1 filler word, 640 images, 8,448 runs, "
+                                "0 asserts) found an offset-1 ARM edge-first in every run (PC+2 "
+                                "the first fetch; 8,175 then PC+1, 273 then PC+3 after an edge) "
+                                "-- measured, so offset 1 stays refused until K12 proves it"},
+    "ft_edge_after_arm": {"status": "owed", "theorems": ("BufEng.ft_merge_room",),
                           "what": "FALLTHROUGH ARM B at another ARM's PC+1, B's edge word: needs "
-                                  "agent 1's merge + the buffer-room theorem (the compiler "
-                                  "refuses the shape, dae31dc)"},
+                                  "agent 1's merge + the buffer-room theorem on the one-word "
+                                  "buffer (Wilson 11-20 depth ruling; the compiler refuses the "
+                                  "shape, dae31dc)"},
     "depth_gt2": {"status": "counterfactual", "theorems": (),
                   "what": "words beyond depth 2 (SLOT > 2): no theorem"},
-    "spare_capture": {"status": "owed", "theorems": ("SlotReadyB.ready_spare_capture_T",),
-                      "what": "PC+1 / PC+2 of a plain ARM that may be captured into the spare "
-                              "(a predecessor is not no-prefetch): ready_*_T take hempty. Owed "
-                              "(Wilson 11-19): the spare-capture readiness theorem (FIFO buffer "
-                              "(b), issue at capture, the 11-17 spare margins), composition "
-                              "step 3"},
+    # spare capture (Wilson 11-19 / 11-20): a plain ARM that may be captured into the spare (a
+    # predecessor is not no-prefetch) -- ready_*_T take hempty; SpareB's ready_*_spare_T replace it
+    # by the held words retiring first (one-word buffer, issue path (A), wait at capture 1). Each
+    # rule keeps its base rule's margin and conditions, less arm_capture_empty
+    "pc1_spare": {"status": "proved", "theorems": ("SpareB.ready_pc1_spare_T",
+                                                   "Slot.p1b_margin_scan",
+                                                   "ContendB.slot_wait_fcfs_two"),
+                  "what": "PC+1 of a plain ARM captured behind held words (spare capture)"},
+    "pc2_plain_spare": {"status": "proved", "theorems": ("SpareB.ready_pc2_plain_spare_T",
+                                                         "Buf.p1b2_margin_plain_scan",
+                                                         "ContendB.slot_wait_fcfs_two"),
+                        "what": "PC+2 behind a plain PC+1, the ARM captured behind held words, "
+                                "d >= p1b2_plain_min_d"},
+    "pc2_arm_spare": {"status": "proved", "theorems": ("SpareB.ready_pc2_arm_spare_T",
+                                                       "Buf.p1b2_margin_arm_scan",
+                                                       "ContendB.slot_wait_fcfs_two"),
+                      "what": "PC+2, PC+1 a plain edge ARM (m1 / m3), the ARM captured behind "
+                              "held words"},
 }
+#: hempty rule -> its spare-capture rule (slot_ready_tagged retags a spare-possible ARM's words)
+SPARE_OF = {"pc1_plain": "pc1_spare", "pc2_plain": "pc2_plain_spare", "pc2_arm": "pc2_arm_spare"}
+#: spare-capture rule -> the hempty rule whose margin and conditions it keeps
+SPARE_BASE = {v: k for k, v in SPARE_OF.items()}
 #: the run-level theorem behind each rule (Wilson 11-19, step 3) and the conditions slot_ready
 #: tests for it -- each a premise class of gate_lean_build.PREMISES[run_thm]["applies"], both
 #: ways (gate_lane_cert check 13). run_status "owed (...)": the run theorem is not yet one
@@ -193,15 +400,39 @@ RUN_THM = {
     "pc2_arm": {"run_thm": "ready_pc2_arm_T", "run_status": "proved",
                 "applies": ("arm_capture_empty", "plain_edge_arm", "pc1_plain_edge_arm",
                             "pc1_not_npf", "wait_in_margin")},
-    "ft_edge": {"run_thm": "ready_ft_edge_T", "run_status": "owed (composition)", "applies": ()},
+    # ready_ft_edge_head (OrderH, Nate 11-20; was ready_ft_edge_armed / _K) takes the keep premise
+    # from the arming chain down to hidxH -- the flush keeps the word fetched right after the ARM
+    # (CONTRACT_PREMISES fetch_order); ScanOk and hedge are contracts K9 / K10 (Wilson 11-20).
+    # No per-image condition: every premise is a contract or the run's shape. hidxH (the edge
+    # word = the ARM's next fetch) holds only outside the primed prefix: an FT ARM captured at
+    # start-up is tagged ft_edge_startup (owed) instead, by shape, before this rule applies
+    "ft_edge": {"run_thm": "ready_ft_edge_head", "run_status": "proved", "applies": ()},
+    # ready_ft_timeout_T (OrderT, Wilson 11-20): per-image conditions -- the timeout's room,
+    # T >= FILL + wait + L, and (S3, Wilson 11-25) req_before_wb: hq2 / hold2 hold only where both
+    # slot requests precede the ARM's writeback, the FT ARM at lane offset 0 (slot_timeout_drop,
+    # each tested by check 13 with its switch)
+    "ft_timeout": {"run_thm": "ready_ft_timeout_T", "run_status": "proved",
+                   "applies": ("timeout_room", "req_before_wb")},
+    # pc1_readyT6 (K6Ready, Wilson 11-29): its per-image condition is the room from the ARM's
+    # writeback to the deadline, T >= Rr + 26 + B (hd with K6Resp.ft_window_margin; hB the charges)
+    "ft_timeout_rr": {"run_thm": "pc1_readyT6", "run_status": "proved", "applies": ("rr_room",)},
+    "pc1_spare": {"run_thm": "ready_pc1_spare_T", "run_status": "proved",
+                  "applies": ("plain_edge_arm", "wait_in_margin")},
+    "pc2_plain_spare": {"run_thm": "ready_pc2_plain_spare_T", "run_status": "proved",
+                        "applies": ("plain_edge_arm", "pc1_not_npf", "d_ge_min",
+                                    "wait_in_margin")},
+    "pc2_arm_spare": {"run_thm": "ready_pc2_arm_spare_T", "run_status": "proved",
+                      "applies": ("plain_edge_arm", "pc1_plain_edge_arm", "pc1_not_npf",
+                                  "wait_in_margin")},
 }
 #: a condition whose Lean premise is reached through a bridge lemma: pc1_not_npf (Python: PC+1
 #: not in I.BRANCH_OPS) discharges hq2 / hold2 only through npf_no_issue_T (Wilson 11-19)
 BRIDGES = {"pc1_not_npf": "npf_no_issue_T"}
 #: (rule, condition) met by another tested condition: a plain edge ARM at PC+1 is an OP_ARM,
 #: never a no-prefetch word (check 13 confirms OP_ARM is not in I.BRANCH_OPS)
-IMPLIED = {("pc2_arm", "pc1_not_npf"): "pc1_plain_edge_arm"}
-#: the label on slot-on figures while spare_capture is owed (Wilson 11-19)
+IMPLIED = {("pc2_arm", "pc1_not_npf"): "pc1_plain_edge_arm",
+           ("pc2_arm_spare", "pc1_not_npf"): "pc1_plain_edge_arm"}
+#: the label on slot-on figures while a spare-capture rule is not proved (Wilson 11-19)
 SPARE_LABEL = "refusal in force: spare-capture readiness owed"
 #: must-fire switches (gate_lane_cert check 13): conditions slot_ready stops testing
 #: (M_LC_SPARE_READY: {"arm_capture_empty"}); check 13 also sets each one in turn
@@ -260,11 +491,12 @@ def slot_ready_by_arm(g, I, depth, gaps, k=None):
 def slot_ready_tagged(g, I, depth, gaps, k=None):
     """[(ARM, word, rule id)]: every word the slot would make ready, with its READY_RULES rule.
     A plain ARM that may be captured into the spare (not arm_capture_empty) has its words under
-    spare_capture (owed, Wilson 11-19), not under the rules whose theorems take hempty."""
+    the spare-capture rules (SPARE_OF; SpareB, Wilson 11-20), not under the rules whose theorems
+    take hempty."""
     out = []
     for a, w, r in _slot_ready_tagged(g, I, depth, gaps, k):
         if r in _HEMPTY_RULES and not arm_capture_empty(g, a, I):
-            r = "spare_capture"
+            r = SPARE_OF[r]
         out.append((a, w, r))
     return out
 
@@ -284,13 +516,19 @@ def _slot_ready_tagged(g, I, depth, gaps, k=None):
             # _image_budget's certificate loop (slot_timeout_drop)
             prev = g.get(a - 1)
             after_arm = prev is not None and prev[0]["op"] == I.OP_ARM
+            # captured at start-up (Wilson 11-24): priming loads the head and the spare
+            # (offsets 0, 1; agent 1 11-24: slot fetches start at offset 2, held until every
+            # lane is primed). Offset 0: PC+1 primed before the edge word (inverted). Offset 1:
+            # the order after priming is unmeasured and unmodelled -- refused until EdgeBuf
+            startup = a - min(g) < k["slot_depth"] and not FT_STARTUP_MUT
             for w in g[a][1]:
                 if w not in g:
                     continue
                 if w == a + 1:
-                    out.append((a, w, "ft_timeout"))
+                    out.append((a, w, ft_timeout_rule(g, a)))
                 else:
-                    out.append((a, w, "ft_edge_after_arm" if after_arm else "ft_edge"))
+                    out.append((a, w, "ft_edge_after_arm" if after_arm else
+                                "ft_edge_startup" if startup else "ft_edge"))
             continue
         front = {w for w in g[a][1] if w in g}
         out += [(a, w, "pc1_plain") for w in front]
@@ -599,6 +837,48 @@ def _edf_R(y, lanes, graphs, rmax, lmax, ds, mmax=40):
     return None
 
 
+def _graphs(img, lanes, premise_gaps, prem, I):
+    """{lane: lane_cert.build(...)} with the named peer premises' gaps applied to their ARMs"""
+    graphs = {l: LC.build(img, l, prem, I) for l in lanes}
+    for l, pg in (premise_gaps or {}).items():
+        for w, gp in pg.items():
+            if l in graphs and w in graphs[l][2]:
+                graphs[l][2][w] = [max(graphs[l][2][w][0], gp)] + graphs[l][2][w][1:]
+    return graphs
+
+
+def _slot_sets(graphs, I, k, ready):
+    """the guaranteed slot's readiness (SLOT set) -> (cw, pre, rf, rentry, ready): the port's
+    wait per lane, the slot-ready words (+ the counterfactual `ready`), the K6 refetch drops,
+    the per-entry readiness for the certificate, and the words ready on every entry"""
+    lanes = sorted(graphs)
+    # after the premise gaps: slot_ready's d is the release distance the certificate uses;
+    # the port's wait behind older slot requesters (ContendB, FCFS by capture)
+    cw = {l: slot_wait(graphs, I, l, k) for l in lanes}
+    pre = {l: set(ready.get(l, ())) | slot_ready(graphs[l][0], I, SLOT, graphs[l][2], k,
+                                                 contend=cw[l])
+           for l in lanes}
+    rf = {l: refetch_drop(graphs[l][0], I) for l in lanes}
+    # K6 (Wilson 11-20): PC+2 ready on its edge entry only, where the timeout path reaches it
+    rentry = {l: {c2: {a} for c2, a in rf[l].items() if c2 in pre[l]} for l in lanes}
+    return cw, pre, rf, rentry, {l: pre[l] - set(rf[l]) for l in lanes}
+
+
+def ft_edge_inputs(img, premise_gaps=None, ready=None):
+    """{lane: {FALLTHROUGH ARM word: {"edge_ready", "arm_gap"}}} -- the certificate's own inputs
+    for the `else continue` drain's closed form (poset compile.drain_closed_form_ft): whether
+    PC+2 is ready on its edge entry (the slot's, as _image_budget computes it; never without a
+    slot) and the ARM's retiring gap after the premise gaps. Same helpers as _image_budget."""
+    I = LC._isa()
+    k = PC.load()
+    lanes = sorted(I.lane_programs(img))
+    graphs = _graphs(img, lanes, premise_gaps, LC.premises(k), I)
+    pre = _slot_sets(graphs, I, k, ready or {})[1] if SLOT else {l: set() for l in lanes}
+    return {l: {a: {"edge_ready": c2 in pre[l], "arm_gap": graphs[l][2][a][-1]}
+                for a, (_c1, c2) in LC.ft_paths(graphs[l][0], I).items()}
+            for l in lanes}
+
+
 def image_budget(img, iters=80, premise_gaps=None, ready=None):
     """The certificate with the window response bound (RespWinN.wb_bound_win_n), and, when that
     finds none, with the EDF response bounds (RespEdfClose.wb_close_edf, Wilson 11-15): one
@@ -639,25 +919,29 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         # counterfactual); the certificate refuses it outright rather than drop its words
         return {"B": None, "reason": "slot depth %d > slot_depth %d: no theorem (counterfactual "
                 "only, never certified)" % (SLOT, k["slot_depth"]), "lanes": {}}
-    graphs = {l: LC.build(img, l, prem, I) for l in lanes}
-    for l, pg in premise_gaps.items():
-        for w, gp in pg.items():
-            if l in graphs and w in graphs[l][2]:
-                graphs[l][2][w] = [max(graphs[l][2][w][0], gp)] + graphs[l][2][w][1:]
+    graphs = _graphs(img, lanes, premise_gaps, prem, I)
+    # Wilson 11-24 (option 3 ENFORCED): an image that could reach the renaming's excluded cases
+    # (a) hnpf / (b) hsrn is refused here -- static, before any certificate (ft_premise_rows)
+    # agent 1 / Wilson 11-24: a nested FT ARM (at another's PC+1 / PC+2) is refused -- the RTL
+    # mishandles it and the spec engine's siss premise does not cover it (check 27)
+    why = ft_nest_reason(graphs, I)
+    if why:
+        return {"B": None, "reason": why, "lanes": {}}
+    st_rows = ft_premise_rows(graphs, I, k)
+    for which in ("hnpf", "hsrn"):
+        why = ft_premise_reason(st_rows, which)
+        if why:
+            return {"B": None, "reason": why, "lanes": {}}
     cw = {l: 0 for l in lanes}
+    rentry = {}
     labels = []
     if SLOT:
-        # Wilson 11-19: a spare-possible ARM's words are refused (spare_capture owed); a figure
-        # where the refusal acted carries the label
-        if any(r == "spare_capture" for l in lanes
+        # Wilson 11-19: a spare-possible ARM's words are refused while their spare-capture rule
+        # is not proved; a figure where the refusal acted carries the label
+        if any(r in SPARE_BASE and READY_RULES[r]["status"] != "proved" for l in lanes
                for _a, _w, r in slot_ready_tagged(graphs[l][0], I, SLOT, graphs[l][2], k)):
             labels.append(SPARE_LABEL)
-        # after the premise gaps: slot_ready's d is the release distance the certificate uses;
-        # the port's wait behind older slot requesters (ContendB, FCFS by capture)
-        cw = {l: slot_wait(graphs, I, l, k) for l in lanes}
-        ready = {l: set(ready.get(l, ())) | slot_ready(graphs[l][0], I, SLOT, graphs[l][2], k,
-                                                       contend=cw[l])
-                 for l in lanes}
+        cw, pre, rf, rentry, ready = _slot_sets(graphs, I, k, ready)
     usb_n, usb_rmax = 0, None
     if usb:
         with contextlib.redirect_stdout(io.StringIO()):
@@ -701,7 +985,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
             while True:
                 cert = LC.certificate(g, preds, gaps, k, Bl, 0, floor=floor, xr=xr, rbase=R[l],
-                                      ready=ready.get(l))
+                                      ready=ready.get(l), ready_entry=rentry.get(l))
                 if cert is None:
                     return {"B": None, "reason": "lane %d: no lateness certificate at B = %d%s"
                             % (l, Bl, " (slot charge %d)" % SB[l] if SB[l] else ""), "lanes": {}}
@@ -711,7 +995,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 if SLOT:
                     tcalls += 1
                     drop = slot_timeout_drop(g, I, ready.get(l, set()), cert[0], k,
-                                             contend=cw[l])
+                                             contend=cw[l], rr=cert[2], charge=Bl)
                 if not drop:
                     break
                 ready[l] = set(ready[l]) - drop
@@ -813,6 +1097,15 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 # lane_cert: max over words of Rr - L, Rr from PrioResp.prio_resp)
                 out[I.USB_LANE] = {"R": usb_R, "late_words": None, "max_late": usb_late,
                                    "max_late_rx": usb_rx_late, "arm_margin": usb_arm_margin}
+            # (c) hsurv with the certified lateness (Wilson 11-24, ft_premise_rows): the timeout's
+            # room for PC+1 on every FT ARM, the USB lane's included
+            lat_all = {l: lat[l] for l in generic}
+            if usb:
+                lat_all[I.USB_LANE] = ulat
+            ft_rows = ft_premise_rows(graphs, I, k, lat_all)
+            why = ft_premise_reason(ft_rows, "hsurv")
+            if why:
+                return {"B": None, "reason": why, "lanes": {}}
             # 1.6a with the certified lateness in J (Wilson 11-15): one verdict with the stamp
             why = queue_refusal(img, B, out)
             if why:
@@ -825,7 +1118,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 return {"B": None, "reason": why, "lanes": {}}
             return {"B": B, "reason": "certified" if scheme == "window" else
                     "certified (EDF response bounds, RespEdfClose.wb_close_edf)", "lanes": out,
-                    "timeout_rule_calls": tcalls, "labels": labels}
+                    "timeout_rule_calls": tcalls, "labels": labels, "ft_premises": ft_rows}
         if Bn > LIMIT or any(v > LIMIT for v in Rn.values()):
             return {"B": None, "reason": "no finite B (B %d -> %d, max R %d)"
                     % (B, Bn, max(Rn.values())), "lanes": {}}

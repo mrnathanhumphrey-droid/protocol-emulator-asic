@@ -340,6 +340,13 @@ SITES = [
          "entry is the `pslot` alias by the concatenation identity "
          "fix = {pl, pslot}; `pslot` does NOT survive into the mapped "
          "netlist as a name, so a check spelling it would pass vacuously"),
+    Site("model/gate_lane_cert.py", "PRICE_DEBT", LIVE,
+         "check 23's tracked pricing debt: (path, image, lane, opcode) -> owner",
+         "model/gate_lane_cert.py", "n/a -- check 23 reprices every word every run",
+         "⛔ DEBT, NOT AN EXEMPTION: owed to agent 1's lanes_of fix (route through "
+         "dispatch_delay, 11-22). Exact both ways -- an unlisted disagreement is red, and "
+         "an entry no longer seen is red (must-fire M_LC_PRICE_DEBT_STALE), so the table "
+         "empties in the commit that fixes lanes_of"),
 ]
 
 # ⛔ Collections that carry numbers but are SPECIFICATIONS, not measurements:
@@ -363,6 +370,10 @@ SPEC_SYMBOLS = {
     # (dates and durations in prose -- "due 11-13", "~5 h"), declarations too
     ("model/stale_records.py", "DEBT"),
     ("test/pe_isa.py", "RESERVED_OPCODES"),
+    # A4 piece 5 (12-01): the replay's decode of the RTL trace's state columns -- the
+    # dispatcher / port state ENCODINGS, pe_engine.v's own localparams (ST_IDLE / ST_DRIVE /
+    # ST_WB = 0 / 1 / 2, P_SCAN..P_CAP = 0..3): an input to the decode, not an observation
+    ("model/replay_k6.py", "PST"),
     ("test/run_mutants.py", "MUTANTS"),
     # the bench set's EXCLUSIONS: written reasons a bench is not swept (their
     # numbers are prose -- "v1", "v2", "item 5"), declarations, not observations
@@ -623,6 +634,12 @@ SPEC_SYMBOLS = {
     # gate_lane_cert check 21 (every contract premise mapped, every contract
     # with a registered or owed must-fire).
     ("model/rtl_contracts.py", "RTL_CONTRACTS"),
+    # The same file's premise map and milestone registry (Wilson 11-19, K8 and
+    # slot_on_composition): digits in step labels and prose ("f+1", "L1",
+    # "2 cycles"), not results. Staleness is check 21 (composition_problems:
+    # proved steps' theorems at the Lean gate, the milestone not proved early).
+    ("model/rtl_contracts.py", "CONTRACT_PREMISES"),
+    ("model/rtl_contracts.py", "COMPOSITION"),
     # ⭐ WF2 round 2: V3's table generator. GENERATED names each runner's
     # on-the-fly image and calls the runner's OWN builder (its "numbers" are
     # builder arguments such as T_MIN 232, d = 60, d = 4 -- inputs, not

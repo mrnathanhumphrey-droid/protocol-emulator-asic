@@ -29,7 +29,8 @@ PRESENT = "present"
 #:            {"status": OWED, "name": None}
 RTL_CONTRACTS = {
     "bufeng_cycle": {
-        "what": "the lane's fetch path is BufEng cycle for cycle: depth-2 buffer, first fetch to "
+        "what": "the lane's fetch path is BufEng cycle for cycle: a one-word buffer per lane "
+                "(Wilson 11-20 depth ruling; 'depth 2' = two fetches per ARM), first fetch to "
                 "the latched slot, a second into capSlot (head, spare, buffer), filed in capture "
                 "order (HeadFirst); the replay compares the RTL's run against stepB",
         "lean": "BufEng.stepB / WfB (wfB_run)",
@@ -60,25 +61,73 @@ RTL_CONTRACTS = {
         "what": "the flushed lane is released the cycle after the edge (FlushStep.tsF)",
         "lean": "FlushKeep (K4), RestartB.restart_runBK",
         "must_fire": {"status": PRESENT, "name": "M_FT_REL_LATE"}},
+    # K5 PER PATH (Wilson 11-24, agent 1's reading of 07a1150; the 11-22 ruling allowed it)
     "K5": {
-        "what": "a fetch for the flushed lane in flight at the edge (REQ / WAIT) is killed and "
-                "files nothing (the RTL's pkill)",
-        "lean": "FlushKill.kill_files_nothing, RestartB.kill_prov_runBK",
+        "what": "a fetch for the flushed lane in flight at a FALLTHROUGH flush, per path. At an "
+                "EDGE: any fetch in P_REQ / P_WAIT is killed whatever word it carries (the edge "
+                "word's own too: it is refetched, 5432); a P_CAP landing is kept iff it is the edge "
+                "word. At a TIMEOUT: a fetch in P_REQ / P_WAIT is killed iff it is the edge word "
+                "(PC+2) -- an in-flight PC+1 refill survives (4141); a P_CAP landing is dropped "
+                "iff it is PC+2 (4142 slot / 4143 buffer). A killed fetch files nothing (the RTL's "
+                "pkill); in flight under issue path (A) (Wilson 11-20): the held slot request plus "
+                "REQ / WAIT",
+        "issue_path": "(A) scan issue (Wilson 11-20)",
+        "lean": "FlushKill.kill_files_nothing, RestartB.kill_prov_runBK; RTL-side step "
+                "SwapRenK.stepBKKR (tm, per path): FtDrop.ft_tmo_kill / ft_tmo_spare / "
+                "ft_edge_kill / kill_files_nothingR; model must-fires model/mf_k5.py (overkill, "
+                "underkill)",
         "must_fire": {"status": PRESENT, "name": "M_FT_NO_PKILL"}},
     "K6": {
-        "what": "at an FT ARM's writeback the timeout word takes the head and the edge word is "
-                "held as the spare; at a timeout, the held PC+2 is invalidated (Wilson 11-22)",
-        "lean": "OrderB.ft_timeout_order (owed; READY_RULES ft_timeout)",
+        # K6's PLACEMENT (Wilson 11-22, restated 11-24 -- it replaced the 11-20 "swap at the
+        # timeout"; the RTL is on it: agent 1 11-24, pe_engine.v ft_k6 / cix / ft_kv)
+        "what": "at an FT ARM's writeback the timeout word (PC+1) takes the head and the edge "
+                "word (PC+2) is held as the spare: the freed slot takes PC+1 and the select does "
+                "not flip while the spare holds or is receiving the edge word (no-swap, ft_k6); "
+                "the edge word is never filed into the head (spare, else the buffer: cix = pedge "
+                "? six). At a timeout nothing moves: the head already holds PC+1, and the held "
+                "PC+2 is invalidated. At the edge the select flips to the spare-held edge word "
+                "(K3: only the select moves); a buffered or capturing edge word goes into the "
+                "head. This is hord: the edge word is never the head a retirement consumes. The "
+                "fetch order stays edge word first. The model's spec engine (BufEng / OrderT) "
+                "describes the same run with head and spare exchanged on a no-swap lane: the "
+                "renaming (SwapRen / SwapRenK / RtlRun) maps the RTL-side run onto it, and its "
+                "keep-flush at the timeout (the select moving to PC+1) is that mirror, not a "
+                "swap in the RTL. If the path reaches PC+2 it is refetched normally (11-20 1a). "
+                "PC+1 captured by the deadline is a lemma (from T >= FILL + L, ruling 1b), so no "
+                "late PC+1 exists to kill. THE DROP COVERS A WORD THAT LEAVES THE BUFFER IN THAT SAME CYCLE (V2E1, "
+                "Wilson 11-24): a buffered PC+2 the load moves into the emptied spare that cycle is "
+                "dropped too -- the drop wins over the load for the winner. Must-fire (agent 1): "
+                "PC+2 left valid after the swap, caught; V2E1's in 07a1150 (work/v2-final): the "
+                "drop's same-cycle-load guard removed, killed by the start-up-order image "
+                "run_ftflush.dw_image(1, 2, 8), timeout 2",
+        "lean": "spec engine on K6's placement (option 2): K6Spec.stepBK6 (no-swap = ft_k6 on "
+                "the state), K6Wf.wf6_step (Wf6: HeadFirst only behind a tagged spare); "
+                "OrderT.ready_ft_timeout_T / ft_timeout_captured_T (READY_RULES ft_timeout): "
+                "the swap is the keep-flush keeping PC+1; FtDrop.ft_tmo_one_word / "
+                "ft_tmo_buf_empty (the flushed lane rebuilt from the start-of-cycle state, so the "
+                "drop wins over the load by construction); lemma (a) ArmA.lemma_a_tag "
+                "(placement on the RTL-side run with rule 1 in the engine; premises "
+                "ft_placement, edge_tag); model must-fires model/mf_rule1.py and "
+                "model/mf_v2e1.py "
+                "(--fixed: one hand-built V2E1 state, caught every run; random: 42 / 1000)",
         "must_fire": {"status": PRESENT, "name": "M_FT_TMO_KEEP"}},
     "K7": {
         "what": "one fetch pointer per lane, shared by the slot fetches and the base refill; the "
                 "replay compares fetch indices (Wilson 11-19)",
-        "lean": "BufEng fetch indices (issue_index, order_kept)",
+        "lean": "BufEng fetch indices (issue_index, order_kept); on the flushed run "
+                "OrderK.ordBK_run",
         "must_fire": {"status": OWED, "name": None}},
     "issue_at_capture": {
-        "what": "an ARM's slot request is raised at its capture and held, cycle by cycle, until "
-                "the slot issues for it",
-        "lean": "SlotReadyB.slot_issue_cap_T / slot_issue_within_T (sreq requests y)",
+        "what": "an ARM's slot request is raised in the CAP cycle of the ARM's own fetch, held as "
+                "a flag, cycle by cycle, and issued by the next scan (Wilson 11-20 ruling: the "
+                "wait at capture is rem .cap = 1, the 1 in P1B_FILL_SCAN; SLOT_WAIT_BASE = 3 "
+                "bounds only requests raised outside the CAP cycle, which this design never "
+                "raises). Must-fire (agent 1): a raise delayed by one cycle is caught -- the "
+                "cycle-exact check measures the raise cycle, not only the arrival",
+        "issue_path": "(A) scan issue (Wilson 11-20); in flight under (A): the held request "
+                      "plus REQ / WAIT",
+        "lean": "Slot.RaiseAtCapture / p1b_capture (from pst = .cap); "
+                "SlotReadyB.slot_issue_cap_T / slot_issue_within_T (sreq requests y)",
         "must_fire": {"status": OWED, "name": None}},
     "slot_fcfs_capture": {
         "what": "the slot serves requesters first come, first served by capture: only lanes "
@@ -129,6 +178,94 @@ RTL_CONTRACTS = {
                 "SHIFT does (byte load, underrun, tx_bitp): a full-duplex byte goes out bit for bit",
         "lean": "none (a writeback effect of an ordinary word)",
         "must_fire": {"status": PRESENT, "name": "M_DS_NO_TXADV"}},
+    "K8": {
+        "what": "a lane is never flushed again within 2 cycles of its last flush (Wilson 11-19). "
+                "Must-fire (agent 1): a simulation assertion firing on any lane flushed twice "
+                "within the window, plus a planted case it catches",
+        "lean": "ComposeB (flush_spacing behind hedge); proof (b) from FALLTHROUGH arming owed",
+        "must_fire": {"status": OWED, "name": None}},
+    "post_at_wb": {
+        "what": "an event-flag POST counts only at a lane's writeback, so (one writeback per "
+                "cycle) at most one POST per cycle (Wilson 11-19 flag ruling). RTL side: agent "
+                "1's 93ddd43, sim assertion FLAG1, planted M_FLAG_POST2 -- present once "
+                "registered in gate_mutant_kills on the merged tree",
+        "lean": "Count.wb_unique",
+        "must_fire": {"status": OWED, "name": None}},
+    "K9": {
+        "what": "ScanOk (Wilson 11-20 ruling 2: the RTL text is the Lean premise transcribed). "
+                "LEAN (FlushHeld.ScanOk, verbatim): `def ScanOk (A : EngBA) : Prop := "
+                "forall l, A.hit l = true -> A.X.x.e.pst = .scan -> "
+                "(stepB P (winA win A.armed) usb sreq A.X.base).e.pst != .scan -> "
+                "(stepB P (winA win A.armed) usb sreq A.X.base).e.pl != l` -- in a cycle where "
+                "lane l is flushed (its edge hits) and the port is at its scan, if the scan "
+                "issues a fetch, that fetch is not for l. RTL MEANING (agent 1, to write and "
+                "confirm): the 11-14 scan fix -- the scan never selects a lane whose slots are "
+                "being flushed. Must-fire (agent 1): a planted scan selection of a flushed lane, "
+                "caught",
+        "lean": "FlushHeld.ScanOk; premise of ComposeB.flushOk_runBA / flush_spacing_runBA, "
+                "OrderH.ready_ft_edge_head",
+        "must_fire": {"status": OWED, "name": None}},
+    "K10": {
+        "what": "edge timing (Wilson 11-20 ruling 3): a lane's edge detector fires only when its "
+                "armed flag was set in an earlier cycle, so the earliest edge a lane can act on "
+                "is its arming writeback + 1 (Lean: hedge, forall t l, t + 1 <= edge t l). A "
+                "hardware property, separate from the peer-side 'armed before the earliest SOP' "
+                "premise. Must-fire (agent 1): a planted edge recognised in the arming writeback "
+                "cycle itself, caught",
+        "lean": "hedge (ComposeB.flushOk_runBA / flush_spacing_runBA / armInvB_runBA, "
+                "OrderH.ready_ft_edge_head)",
+        "must_fire": {"status": OWED, "name": None}},
+    "K11": {
+        "what": "the scheduler never chooses an armed lane before its deadline (Wilson 11-22 "
+                "ruling (b), rewording 11-21's 'while an unarmed lane is ready'). RTL: the "
+                "registered release rel_q (TF2-R3), masked ~(armed & notmo): an untimed ARM is "
+                "never a candidate; a timed ARM's timestamp is set by its writeback to its "
+                "deadline, so it is not released before then; at the deadline it competes in EDF "
+                "and that pick is the timeout -- one ST_IDLE cycle, armed cleared, no drive, no "
+                "writeback (agent 1 11-22, read from the code; sim confirmation offered), charged "
+                "once as an idle cycle by branch_budget._disarm_S. The armed run (runBA) covers "
+                "edges before the deadline, where SchedK11.K11At follows (owed: the armed-release "
+                "invariant). Must-fire (agent 1, piece 4): a release that ignores the deadline "
+                "for an armed lane. The keep-flush replay referees it: every chosen lane checked "
+                "against the model's",
+        "lean": "SchedK11.K11At, DERIVED (11-22): ArmRel.K11At_runBA from the armed-release "
+                "invariant and disp_released_only; premise of SchedK11.winA_eq_of_K11 / "
+                "winS_eq_of_K11",
+        "must_fire": {"status": OWED, "name": None}},
+    # Nate 11-24 route 1 (rule 1 in the RTL-side engine): the edge tag the model reads
+    "pedge": {
+        "what": "the RTL's pedge marks the in-flight fetch of an FT ARM's edge word (cix = pedge "
+                "? six; cap_tobuf = pb & cap_sv & (cap_hv | pedge)): every fetch of a lane "
+                "carrying its edge word's index issues tagged. The model reads it as the run "
+                "input pett (SwapRenK.rule1); piece 5's replay compares pett with the trace's "
+                "pedge cycle by cycle. Must-fire (agent 1): a planted edge-word fetch issued "
+                "untagged, caught",
+        "lean": "premise htag of ArmA.lemma_a_tag (with TagInv at the start, hT0)",
+        "must_fire": {"status": OWED, "name": None}},
+    # Wilson 11-21 (closure ruling, ask 1): the two scheduler premises wb_closeBK_K11 rests on
+    "sched_bprime": {
+        "what": "(b') the dispatcher's winner always has a valid head -- the (b') readiness fix in "
+                "RTL since 9c0df0c. Must-fire (agent 1): a planted dispatcher that can pick a "
+                "lane with an empty head, caught",
+        "lean": "BPrime.BPrimeWin; premise hb of CloseBK.noDec_zero_K11 / wb_closeBK_K11 "
+                "(through the mask: SchedK11.winA_bprime)",
+        "must_fire": {"status": OWED, "name": None}},
+    # Wilson 11-29 (S3 lift, item 3): agent 1's case C reading, as an RTL contract
+    "pc1_first": {
+        "what": "after an FT ARM's no-swap writeback (ft_k6), the lane's next fetch issued is "
+                "PC+1, not the edge word: no fetch of the lane issues tagged (pedge) until PC+1 "
+                "is captured (agent 1 11-24, case C: PC+1 first by the round robin, the edge "
+                "word after into the spare). Must-fire (agent 1, RTL batch): a planted edge-word "
+                "issue for an armed lane with an empty head before PC+1's capture, caught; the "
+                "probe (Wilson 11-25: at each no-swap writeback, was PC+1's request pending; "
+                "PC+1's capture against the 23 + B bound) cross-checks the bound",
+        "lean": "premise hpet of K6Ready.pc1_headT6 / pc1_readyT6",
+        "must_fire": {"status": OWED, "name": None}},
+    "sched_names_ready": {
+        "what": "in an idle cycle with some lane ready, the dispatcher names a lane. Must-fire "
+                "(agent 1): a planted idle cycle with a ready lane and no decision, caught",
+        "lean": "premise hws of CloseBK.noDec_zero_K11 / wb_closeBK_K11 (LemmaA's hws)",
+        "must_fire": {"status": OWED, "name": None}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL
@@ -147,15 +284,415 @@ CONTRACT_PREMISES = {
                 "no_fetch_past_branch"),
         "why": "hq / hold (and hq1 / hold1 / hq2 / hold2): the requester asks for y on every "
                "cycle of the wait, with only y or older lanes ahead; for the second fetch only "
-               "behind a non-npf PC+1 (SReqB)"},
+               "behind a non-npf PC+1 (SReqB). S3 (Wilson 11-25): the RTL requester issues "
+               "only behind a valid head (sq_ok), so after an FT ARM's no-swap writeback "
+               "(from capture + 3) PC+1's hq2 / hold2 can fail -- ft_timeout counts PC+1 only "
+               "for an FT ARM at lane offset 0 under ft_timeout; past the primed prefix "
+               "PC+1 is ft_timeout_rr's (K6Ready.pc1_readyT6, the port's refill, no requester "
+               "premise)"},
     "disp_released_only": {
         "rtl": ("disp_released_only",),
         "why": "hwin: win picks only live, released lanes (pc2_arm's PC+1 ARM picked at release)"},
+    # DERIVED (Wilson 11-22, K11's three checks, item 2): K11At follows from the armed run's
+    # scope (an armed lane's edge before its deadline, EdgeFirst) and disp_released_only (the
+    # scheduler names only released lanes) -- ArmRel.K11At_runBA. No longer an RTL contract of its
+    # own: the premise maps to disp_released_only; K11's RTL must-fire stays and checks that
+    # contract from another angle (a timed ARM chosen before its deadline).
+    "sched_k11": {
+        "rtl": ("disp_released_only",),
+        "derived": "on the armed run with both FT paths (ArmT, Wilson 11-22): "
+                   "ArmT.K11At_unless_ending -- K11 holds at every idle cycle where no arming "
+                   "ends; the scheduler names an armed lane only on the cycle its arming ends "
+                   "(picked_armed_ends; the timeout ends at the pick, ruling 1b): the timeout "
+                   "picks (and the edge-on-pick tie), the cycles branch_budget._disarm_S "
+                   "charges. On edge-first armings, "
+                   "ArmRel.K11At_runBA (every cycle). Both from disp_released_only",
+        "why": "hK: K11At at every cycle of the armed run, so winA win armed chooses as win "
+               "whenever an unarmed lane is ready (SchedK11.winS_eq_of_K11): the window bound's "
+               "no-decision count S has no masked-pick stall (composition L4 hS). Derived: an "
+               "armed lane is unreleased (now <= armE < ts), and win names only released lanes"},
+    "sched_bprime": {
+        "rtl": ("sched_bprime",),
+        "why": "hb: the winner's head is valid (BPrimeWin), so with an unarmed ready lane no idle "
+               "cycle goes undecided (CloseBK.noDec_zero_K11: hS = 0)"},
+    "sched_names_ready": {
+        "rtl": ("sched_names_ready",),
+        "why": "hws: an idle cycle with a ready lane names one (CloseBK.noDec_zero_K11: hS = 0)"},
+    "flush_spacing": {
+        "rtl": ("K8",),
+        "proof": "contract K8; proof (b) proved on the armed run (ComposeB.flush_spacing_runBA, "
+                 "carried to runBK by runBA_proj: flush_spacing_runBK) under hedge-timing and "
+                 "ScanOk; K8 stays as the RTL check (Wilson 11-19)",
+        "why": "the composition restarts from y's LAST flush (ComposeB.flush_cut), so "
+               "restart_runBK's 'no flush at f+1, f+2' holds by construction; the spacing enters "
+               "through hedge -- y's edge word present at every flush restarted from -- which a "
+               "second flush within 2 cycles could break (composition L1, d03bf22)"},
+    "scan_ok": {
+        "rtl": ("K9",),
+        "why": "hscan: the scan never issues for a lane in the cycle its edge flushes it "
+               "(FlushHeld.ScanOk), so the flush's FlushOk holds on the armed run "
+               "(flushOk_runBA) and no flush comes within 2 cycles of another (flush_spacing)"},
+    "edge_timing": {
+        "rtl": ("K10",),
+        "why": "hedge: an arming's edge is at least one cycle after its writeback, so the armed "
+               "invariant holds (armInvB_runBA) and the ARM has retired before its edge"},
+    # Wilson 11-24 (lemma (a), agent 1's rules 1-3 at pe_engine.v): ArmA.lemma_a_latch's premises
+    "ft_placement": {
+        "rtl": ("K6",),
+        "why": "ArmA.lemma_a_tag (the edge word never in the head while FT-armed, on the "
+               "RTL-side run): hnwk -- the run input nw equals ft_k6 at the FT ARM's writeback "
+               "(EngBK.ftk6 on the state: not ft_spt = the spare holds a valid untagged word or "
+               "an untagged first fetch is in flight into it; per-slot tag sedge = the RTL's "
+               "tg_s), checked by piece 5's replay. The filing (rule 1: never into the head) is "
+               "in the engine since 11-24 (SwapRenK.rule1), so it is proved, not premised"},
+    "ft_startup_order": {
+        "rtl": ("K6",),
+        "why": "ArmA.lemma_a_tag's hk6: at the arming writeback ftk6 holds -- the spare neither "
+               "holds nor is receiving an untagged word, i.e. not the inverted start-up order "
+               "(offset 0, PC+1 primed into the spare; agent 1's dw_image). OWED as a model "
+               "proof with K12 / EdgeBuf (the model starts primed); the certificate already "
+               "refuses that case (READY_RULES ft_edge_startup)"},
+    "edge_tag": {
+        "rtl": ("pedge",),
+        "why": "ArmA.lemma_a_tag's htag: a fetch of y carrying the edge word's index issues with "
+               "the run input pett set -- the model's copy of the RTL's pedge, checked against "
+               "the trace by piece 5's replay. K6Wf.Ok6.tgi (wf6_step's hO): a tagged first-fetch "
+               "issue targets an empty spare (the edge word fetched into the spare, cix = pedge ? "
+               "six)"},
+    # K6Wf (11-24, option 2 S1a): wf6_step's hO (Ok6), the fields not listed above
+    "ft_writeback": {
+        "rtl": ("K6",),
+        "why": "K6Wf.Ok6.hftw: the FT ARM writeback the no-swap reads (ft_k6, 3263: a_op == "
+               "OP_ARM && a_mod[1]) is a retiring writeback of the dispatched lane"},
+    "branch1_unbuffered": {
+        "rtl": ("K11", "disp_released_only"),
+        "why": "K6Wf.Ok6.hbr1: branch 1 never targets a lane holding a buffered word. Branch 1 "
+               "serves only the registered dispatch winner (4013); the one lane with a buffered "
+               "word behind an empty head is an FT-armed lane the cycle after its no-swap "
+               "writeback, which is not picked before its deadline (K11). Was WfB.bh's consequence "
+               "before K6's placement weakened bh"},
+    "k6_same_cycle_capture": {
+        "rtl": ("K6", "pedge", "issue_at_capture"),
+        "why": "K6Wf.Ok6.scap: at a no-swap writeback a capture into that lane's spare in the "
+               "same cycle is the edge word (tagged). ft_spt reads the registered spare. Agent 1 "
+               "11-24 (pe_engine.v f04d66b), for every FT ARM: an untagged second fetch is the "
+               "timeout word, issued after the edge word's capture (requester order, 3205; buffer "
+               "empty, 3185), so the spare holds the tagged edge word until the ARM retires and "
+               "the registered cap_sv sends the capture to the buffer (cap_tobuf, 3268)"},
+    "k6_same_cycle_issue": {
+        "rtl": ("K6", "pedge", "issue_at_capture"),
+        "why": "K6Wf.Ok6.siss: at a no-swap writeback a first-fetch issue for that lane in the same "
+               "cycle is the edge word (tagged). Agent 1 11-24: for a RAISED FT ARM the requester "
+               "holds the port with its first word, the edge word (pedge <= ft_ne, 4030), and the "
+               "round robin is reached only with no issuable slot request. NOT for a nested FT ARM "
+               "(at another FT ARM's PC+1 / PC+2: not raised, cap_isarm 3251) -- the RTL "
+               "mishandles it (agent 1: duplicated PC+1, untagged PC+2 past the K6 drop); refused "
+               "per image by lane-cert check 27 (branch_budget.ft_nest_reason)"},
+    "k5_survive_landing": {
+        "rtl": ("K5", "K7"),
+        "why": "K6Wf.Ok6.surv: at K5's survive (a timeout meets its kept word, PC+1, in flight) "
+               "the kept word is not also held, and the surviving fetch lands in the head slot "
+               "or is tagged. DISCHARGED (S1b, 11-24): K6Ord.surv_of_ord from Wf6, Ord6 and K6's "
+               "timeout keep (k6_timeout_keep); inv6_step / inv6_run carry no surv premise. Still "
+               "a premise of wf6_step alone"},
+    # K6Ord (11-24, option 2 S1b): the order invariant's two premises (OkOrd)
+    "armed_not_dispatched": {
+        "rtl": ("K11", "disp_released_only"),
+        "why": "K6Ord.OkOrd.disp: the dispatcher never names a lane in shape (B) -- the "
+               "edge-first window after PC+1 lands, an FT-armed lane, masked by winA / not "
+               "released before its deadline (K11); at the deadline the pick ends the arming "
+               "(ruling 1b) without a dispatch. Narrowed 11-24 (S2): NOT 'never a lane with a "
+               "tagged spare' -- the ARM's own dispatch has the edge word in its spare already. "
+               "DISCHARGED on the armed run (K6Arm.okOrd_disp_of_armB: ArmB.w2 + winA)"},
+    # K6Arm (11-24, option 2 S2): the armed run's two new premises (OkA)
+    "ft_arming": {
+        "rtl": ("K6",),
+        "why": "K6Arm.OkA.armft: an FT ARM writeback (the one ft_k6 reads: a_op == OP_ARM && "
+               "a_mod[1], 3263) is an arming writeback of the lane (EngBA.arms)"},
+    "k6_spare_after_arm": {
+        "rtl": ("K6", "pedge", "issue_at_capture"),
+        "why": "K6Arm.OkA.fillE: a word filed into a lane's spare behind an EMPTY head is for an "
+               "armed lane. Before the FT ARM's writeback the ARM (or an older word) is the head, "
+               "so the edge word -- fetched at the ARM's capture, tagged -- lands behind a valid "
+               "head; behind an empty head only after the no-swap writeback armed the lane "
+               "(agent 1 11-24, pe_engine.v 3261-3269); a nested FT ARM is refused (check 27)"},
+    "k6_pc1_first": {
+        "rtl": ("pc1_first", "pedge"),
+        "why": "K6Ready.pc1_headT6's hpet: no fetch issued for y in the window after its no-swap "
+               "writeback carries the edge word's tag -- PC+1 is fetched first (case C), so every "
+               "later capture of y fills the head (Clean). The tag is the run input pett (pedge)"},
+    "k6_timeout_keep": {
+        "rtl": ("K6",),
+        "why": "K6Ord.OkOrd.keepT: at a FALLTHROUGH timeout the kept word (index k) is the head "
+               "whenever the head is valid -- K6: 'at a timeout nothing moves: the head already "
+               "holds PC+1'. With Ord6 it gives K5's survive (surv_of_ord)"},
+    # Wilson 11-24 (option 3 ENFORCED, until option 2 -- K6's placement in the spec engine -- retires
+    # the renaming): the renaming simulation's premises, each refused per image by a sound static
+    # condition (branch_budget.ft_premise_rows, lane-cert check 26)
+    "hnpf": {
+        "rtl": ("K6",),
+        "why": "SwapRen.sim_step P3 / SwapRenK.simK_step / RtlRun.simT_step / simA_step: an armed "
+               "no-swap lane's BufEng head (the edge word) is not a no-prefetch word (ruling 2b's "
+               "case: the RTL refills past it, BufEng's wantFetch does not). Enforced per image by "
+               "lane-cert check 26 (PC+2 of every FT ARM not in BRANCH_OPS); retired with option 2"},
+    "hsrn": {
+        "rtl": ("K6", "issue_at_capture"),
+        "why": "SwapRen.sim_step P2 (and the sims above): the requester never picks a renamed lane "
+               "(ruling 3b's case: the edge word's slot request issued after the round robin "
+               "refilled the head). Enforced per image by lane-cert check 26 (offset 0 -- never "
+               "renamed -- or beyond the primed prefix at a free port: issued at the ARM's capture "
+               "before its writeback); retired with option 2"},
+    "hsurv": {
+        "rtl": ("K5",),
+        "why": "SwapRenK.simK_step / RtlRun.simT_step: no timeout flush meets its kept word (PC+1) "
+               "in flight (K5 per path: the RTL lets it survive, BufEng's stepBKK kills it; 4141). "
+               "Enforced per image by lane-cert check 26 (T >= FILL + 2 * wait + L, "
+               "OrderT.ft_timeout_captured_T: PC+1 captured before the deadline); retired with "
+               "option 2 (and k5_timeout_survive)"},
+    "timeout_order": {
+        "rtl": ("K6", "K7"),
+        "why": "OrderT.ready_ft_timeout_T's hidx2 / hord: the K6 swap keeps the word fetched "
+               "SECOND after the ARM (PC+1; kept index = the second slot fetch's) and no "
+               "retirement consumes it before the deadline (the armed lane is not dispatched; "
+               "on the armed run as hord_runBK does for the edge). K6 as ruled 11-20 + K7"},
+    "fetch_order": {
+        "rtl": ("K1", "K7"),
+        "why": "OrderK's keep premise (K6 build, Nate 11-20): KeepOk at every flush and hkeep at "
+               "the edge -- the kept word's fetch index is the lane's retirement count, i.e. the "
+               "edge word is the lane's oldest unretired word and the lane does not retire in "
+               "the edge cycle (agent 1's 'K3(a): the edge word heads the lane at f+1'). Under "
+               "it the order holds on the flushed run (OrderK.ordBK_run), hord is proved "
+               "(hord_runBK) and hidx is not needed (ready_ft_edge_K). Proved from the arming "
+               "chain (Nate 11-20 option 1, OrderK keep_at_hit / keepOk_runBK / hkeep_runBK: the "
+               "ARM retires at its arming and the armed lane is frozen) down to one premise per "
+               "arming, hidxA, itself proved (OrderH.hidxA_of_head: order and keep together, by "
+               "strong induction on the arming time) from the hardware's part, hidxH: AT AN FT "
+               "EDGE THE FLUSH KEEPS THE WORD FETCHED IMMEDIATELY AFTER THE ARM (kept index = "
+               "the ARM's fetch index + 1) -- K1 made exact, with K7 (one fetch pointer per "
+               "lane, consecutive indices) and the edge-first order (the requester fetches the "
+               "edge word first). ready_ft_edge_head asks hidxH only at the arming whose edge "
+               "it is, so other armings may end in a K6 timeout swap (fetch order holds across "
+               "both, OrderK.ordBK_run)"},
 }
 
-#: must-fire switches (gate_lane_cert M_RC_PREMISE_ORPHAN / M_RC_CONTRACT_NO_MF)
+#: THE MILESTONE (Wilson 11-18 / 11-19): slot_on_composition -- GapRun on the buffered engine with
+#: flushes, one certificate over a whole run. status "proved" only when every step is; a proved
+#: step names its theorems (each at the Lean gate, gate_lean_build.KEY); an owed step says what it
+#: owes. gate_lane_cert check 21 turns red on a proved milestone with an owed step, a proved step
+#: with a theorem not at the Lean gate or none, or an owed step with no "what".
+COMPOSITION = {
+    # proved 11-22 (Nate's go): all 25 steps proved at the Lean gate. The Lean side only: the RTL
+    # contracts it rests on (RTL_CONTRACTS) still have their must-fires owed (RTL batch, agent 1),
+    # and the buffer's configuration of record also waits on the harden at 3 coefficients
+    "slot_on_composition": {
+        "status": "proved",
+        "steps": [
+            {"step": "trajectory between flushes (3a-3c)", "status": "proved",
+             "theorems": ("trajY_runBK", "trajY_runBK_noflush", "kill_prov_runBK")},
+            {"step": "the restart (3c part 2)", "status": "proved",
+             "theorems": ("restart_runBK",)},
+            {"step": "certificate from either start (3b)", "status": "proved",
+             "theorems": ("head_late_gapT", "pending_bound_gapT")},
+            {"step": "L1 cut at the last flush", "status": "proved",
+             "theorems": ("flush_cut", "restart_head_runBK", "stretch_after_flush")},
+            {"step": "L2 the first stretch", "status": "proved",
+             "theorems": ("stretch_first",)},
+            {"step": "L3 head_valid_runBK", "status": "proved",
+             "theorems": ("head_of_cert", "head_valid_runBK")},
+            {"step": "L4 hR on a stretch", "status": "proved",
+             "theorems": ("hR_stretch", "hstart_after_flush")},
+            # L4 hfree split 11-21: the induction and the gap case proved; HrelS for an ARM
+            # writeback (by its edge, not its gap) on runBK owed
+            {"step": "L4 hfree: the stretch induction and non-ARM writebacks (gap >= Rr + 3, "
+                     "lane-cert check 22)", "status": "proved",
+             "theorems": ("hpre_after_flush", "hrel_of_gap", "hR_stretch_gap",
+                          "hR_stretch_nofree")},
+            {"step": "L4 hfree: ARM writebacks on runBK (vacuous: armed until the edge, which "
+                     "flushes y)", "status": "proved",
+             "theorems": ("armed_after_arm", "arm_no_dec", "flS_runBK", "hrel_bridged")},
+            # L4 hM / hS split 11-21 (Wilson ruling: wb_closeBK in four parts; part 4 by K11)
+            {"step": "L4 hM part 2: decision spacing on the bridged run (hsepBK)",
+             "status": "proved",
+             "theorems": ("ts_wb_bridged", "ts_mono_bridged", "hsep_bridged")},
+            {"step": "L4 hS: the K11 scheduler lemma (contract K11, must-fire owed by agent 1)",
+             "status": "proved",
+             "theorems": ("winA_eq_of_K11", "winA_ne_none_of_K11", "winA_bprime",
+                          "winA_released", "winS_eq_of_K11")},
+            # closure 11-21: counting on runBK (CountBK), hnf / hfree in run coordinates
+            # (HfreeR), hS handed the decision + no-flush (4a), the closure + hS = 0 (CloseBK)
+            # Wilson 11-21 (span ruling): the certificate counts other-lane decisions by the span
+            # rule (branch_budget._decisions: span_min(m) >= K + 1 + R_z), so the closure that
+            # backs it is the span form (CloseBKSpan), not the sigma form (wb_closeBK_K11, kept
+            # proved but not the backing theorem). hspan on runBK (anchored at a writeback) is
+            # the span checker's premise, as under RespSpan.wb_close_span; nonarm_gap is the R + 3
+            # part only (check 22) -- no sigma + R <= gap condition remains.
+            {"step": "L4 hM / hS closure in span form: wb_closeBK_span; hS = 0 under K11 + (b')",
+             "status": "proved",
+             "theorems": ("cntBK_add", "cntBK_reach", "cntBK_decOther_split",
+                          "cntBK_decAny_split", "hnf_runBK", "hfree_runBK", "hrelR_bridged",
+                          "dec_sepBK", "cntBK_wb_shift", "wb_closeBK_span", "unarmed_in_window",
+                          "noDec_zero_K11", "wb_closeBK_span_K11")},
+            {"step": "bridge: the armed run is a runBK run", "status": "proved",
+             "theorems": ("runBA_proj", "flushOk_runBA")},
+            {"step": "flush spacing (K8), proof (b)", "status": "proved",
+             "theorems": ("flush_spacing_runBA", "flush_spacing_runBK")},
+            {"step": "hedge on the bridged run", "status": "proved",
+             "theorems": ("armed_origin", "hedge_runBK", "hedge_runBK_armed")},
+            {"step": "hword: the edge word in time", "status": "proved",
+             "theorems": ("slot_cap_index", "held_persist_runBK")},
+            {"step": "fetch order on the flushed run (K6 steps 1-2)", "status": "proved",
+             "theorems": ("ordBK_run", "hord_runBK", "ready_ft_edge_K")},
+            {"step": "keep premise KeepOk / hkeep", "status": "proved",
+             "theorems": ("keep_at_hit", "keepOk_runBK", "hkeep_runBK", "ready_ft_edge_armed")},
+            {"step": "hidxA: the edge word is the ARM's next fetch", "status": "proved",
+             "theorems": ("hidxA_of_head", "hidxA_runBA", "ready_ft_edge_head")},
+            {"step": "contracts for hedge-timing and ScanOk (K10, K9; Wilson 11-20)",
+             "status": "proved",
+             "theorems": ("flushOk_runBA", "flush_spacing_runBA", "ready_ft_edge_head")},
+            {"step": "spare-capture readiness (ready_*_spare_T)", "status": "proved",
+             "theorems": ("ready_pc1_spare_T", "ready_pc2_plain_spare_T",
+                          "ready_pc2_arm_spare_T")},
+            {"step": "ready_ft_edge_T", "status": "proved",
+             "theorems": ("ready_ft_edge_T",)},
+            # Wilson 11-21 (hspan ruling): on run hspan stays the span checker's premise; on runBK a
+            # flush can lower a timestamp (FT deadline D, then edge + 1 < D), so span_min =>
+            # hspan there is its own lemma, owed
+            # 11-21 (flush lemma): on runF flushes only add (FlushChain, proved). On runBK there is
+            # no view: an arming writeback sets ts + dly + ext (ts_wb_bridged), and the edge's
+            # flush sets ts to the edge cycle and releases at now + 1 (K4: ts_flush_stepBK,
+            # rel_flush_runBK) -- an FT ARM whose edge precedes its deadline D drops the release
+            # from D to edge + 1. "Flushes only add" does not hold there.
+            # proved 11-22 (ChainBK, Nate's go): the release chain on the bridged run with an
+            # arming writeback counted as the checker's ARM gap gA, not dly + ext: hgw (gA <=
+            # dly + ext, the timeout path) is the checker's per-word gap fact, the standing the
+            # per-word gaps have on run; hge (release + gA <= edge + 1, the edge path) is the
+            # same gap's other half: the earliest edge after a release, the peer premise lane_cert
+            # prices (arm_floor / arm_j) -- a per-image fact, NOT contract K10 (corrected 11-22:
+            # edge_timing is hedge, the edge after the ARM's writeback; gate_lean_build.PREMISES
+            # rel_chainBK_ge lists hgw / hge as applies arm_gap). armed_origin ties each flush to
+            # its ARM; the chain is anchored
+            # at a writeback of the lane, so it never starts inside an armed stretch.
+            {"step": "span_min => hspan on runBK (the flush lemma)", "status": "proved",
+             "theorems": ("gsumBA_skip", "relBA_hit", "relBA_le", "relBA_wb", "relBA_flat",
+                          "rel_chainBA_ge", "rel_chainBK_ge")},
+            # proved 11-22 (ReadyBK, Nate's go): each ready_*_T on y's stretch of the flush run
+            # (from the start, or from f + 3 after the last flush with the edge word present;
+            # the restart window is the kept edge word, K1); a capture before the stretch is
+            # not covered (a flush clears the slots but the edge word)
+            {"step": "hRdy", "status": "proved",
+             "theorems": ("stretch_lift", "ready_pc1_plain_BK", "ready_pc2_plain_BK",
+                          "ready_pc2_arm_BK", "ready_pc1_spare_BK", "ready_pc2_plain_spare_BK",
+                          "ready_pc2_arm_spare_BK")},
+            # proved 11-22 (RestartZS, Nate's go): hZS0 / hHS0 derived on the flush run from
+            # check 20's margins at the stretch's first retirement (the margins stay the
+            # checker's, applies restart_margin): the release after the flush is never below the
+            # stretch start less 2 (restart_runBK + ts_monoT)
+            {"step": "hZS", "status": "proved",
+             "theorems": ("start_rel_runBK", "hZS0_runBK", "hHS0_runBK")},
+        ]},
+    # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
+    # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;
+    # wb_close_span does not reach them
+    # proved 11-21 (Nate's go): backs the slot-off stamps; a slot-on figure for these images
+    # rests on slot_on_composition's runBK flush lemma (owed) -- agent 1 to confirm which run ships
+    "usbdev_flush_stamps": {
+        "status": "proved",
+        "steps": [
+            {"step": "usbdev_dev.hex / usbdev_fpga.hex: hM from the span rule on the flush run",
+             "status": "proved",
+             "theorems": ("cntF_reach", "cntF_wb_shift", "dec_sepF", "wb_close_spanF",
+                          "wb_close_spanT")},
+            # 11-21 (hRz check): the USB lane's own R is PrioResp.prio_resp's, stated on run only;
+            # on usbdev the USB lane is the flushed lane -- re-derived with flushes (PrioRespF)
+            {"step": "USB-lane bound on the flush run (wb_close_spanT's hRz)", "status": "proved",
+             "theorems": ("relT_le_fl", "ts_monoF_fl", "ts_constF", "idle3F", "prio_respF",
+                          "prio_respT")},
+            {"step": "hpri on run3T (prio_respT's: the USB lane wins when ready, head valid)",
+             "status": "proved",
+             "theorems": ("dec_tsF1", "hpri_bF", "prio_resp_edfF", "prio_resp_edfT")},
+            # the flush lemma, runF half (Wilson 11-21 hspan ruling): flushes only add, so on the
+            # flush run span_min => hspan stands as on run (the release chain vs the checker's
+            # per-word gaps)
+            {"step": "the flush lemma for hspan on runF: the release chain across flushes",
+             "status": "proved",
+             "theorems": ("relT_le_fl", "ts_flushF", "ts_chainF_ge", "ts_chainT_ge")},
+        ]},
+    # 11-21 (hfree_measure, RTL traces): the EDF theorems (EdfB, RespEdf) carry their own hfree;
+    # the gap route does not give it on two EDF-certified images although the RTL meets it
+    "edf_hfree": {
+        "status": "proved",
+        "steps": [
+            # proved 11-23 (Nate's go): hfree at or before the release suffices (the strictness
+            # only kept y out of its own dispatch at the window's first cycle; Lemma A's step
+            # identity needs neither Ready nor NotMid): gap >= L + R + 2. pair_busy lane 0 (gap 40,
+            # EDF R 38) meets it exactly; gate_lane_cert check 22e
+            {"step": "hfree under the EDF response bounds, gap >= Rr + 2 (pair_busy)",
+             "status": "proved",
+             "theorems": ("lemA_run_n0", "lemmaA_n0", "wb_bound_edf_le", "wb_close_edf_le")},
+            # proved 11-23 (Nate's go): uart_tx_busy lane 0 (REARM gap 20, EDF R 158; window with
+            # jitter ~38) on the grid route: lanes 1-4 release together every 20 cycles, so at
+            # most 4 other-lane decisions in any 15-window (PackBound, exact), R0 = 14 (RTL worst
+            # 14) < gap 20 - 3; gate_lane_cert check 22g
+            {"step": "hfree under the EDF response bounds: uart_tx_busy lane 0 (the grid route)",
+             "status": "proved",
+             "theorems": ("decListR_len", "mem_decListR", "pair_decListR", "grid_run", "hM_grid",
+                          "wb_close_mixed")},
+        ]},
+    # K5 per path (Wilson 11-24): the RTL-side step follows the RTL (SwapRenK.stepBKKR with tm);
+    # the spec engine FlushKill.stepBKK -- every composition theorem's -- still kills every
+    # in-flight fetch of a flushed lane, so simK_step / simT_step carry `hsurv` (no timeout meets
+    # its kept word in flight). A run where a PC+1 refill survives a timeout (4141) is not yet
+    # covered by the composition
+    "k5_timeout_survive": {
+        "status": "owed",
+        "steps": [
+            {"step": "the RTL-side step follows K5 per path; the simulation premised on hsurv",
+             "status": "proved",
+             "theorems": ("simK_step", "simT_step", "ft_tmo_kill", "ft_tmo_spare",
+                          "ft_edge_kill")},
+            {"step": "the spec engine under K5 per path (a PC+1 refill surviving a timeout, "
+                     "4141): stepBKK / runBK with the timeout flag, or a bound showing the "
+                     "survivor's earlier capture never raises a certified figure",
+             "status": "owed",
+             "what": "discharges hsurv; agent 1 adds 4141 to the targeted images (Wilson 11-24)"},
+        ]},
+}
+
+#: must-fire switches (gate_lane_cert M_RC_PREMISE_ORPHAN / M_RC_CONTRACT_NO_MF /
+#: M_RC_COMP_EARLY: the milestone marked proved with steps owed)
 ORPHAN_MUT = False
 NO_MF_MUT = False
+COMP_EARLY_MUT = False
+
+
+def composition_problems(key, comp=None):
+    """check 21 (Wilson 11-19): [problem] in COMPOSITION. `key`: gate_lean_build.KEY."""
+    comp = COMPOSITION if comp is None else comp
+    if COMP_EARLY_MUT:
+        # the must-fire plants its own owed step (11-23: every real step is proved, so a mutant
+        # that only relabels milestones would find nothing to catch)
+        comp = dict(comp, planted_by_gate={"status": "owed", "steps": [
+            {"step": "planted", "status": "owed", "what": "must-fire M_RC_COMP_EARLY"}]})
+    probs = []
+    for m, v in sorted(comp.items()):
+        st = "proved" if COMP_EARLY_MUT else v.get("status")
+        owed = [s["step"] for s in v["steps"] if s.get("status") != "proved"]
+        if st == "proved" and owed:
+            probs.append("%s marked proved with %d step(s) owed (%s)"
+                         % (m, len(owed), "; ".join(owed[:2])))
+        for s in v["steps"]:
+            if s.get("status") == "proved":
+                th = tuple(s.get("theorems") or ())
+                if not th:
+                    probs.append("%s / %s: proved, no theorem" % (m, s["step"]))
+                probs += ["%s / %s: %s not at the Lean gate" % (m, s["step"], t)
+                          for t in th if t not in key]
+            elif s.get("status") == "owed":
+                if not s.get("what"):
+                    probs.append("%s / %s: owed, says nothing owed" % (m, s["step"]))
+            else:
+                probs.append("%s / %s: status %r" % (m, s["step"], s.get("status")))
+    return probs
 
 
 def _registered():

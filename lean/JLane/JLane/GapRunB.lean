@@ -129,7 +129,7 @@ theorem pb_defer_gB (hok : SReqB P sreq) (y : Lane) (x0 : EngB) (B T : Nat) (Rr 
 /-! ### `runB` is a trajectory (`TrajB`): the conversions -/
 
 theorem agree_refl (y : Lane) (a : EngB) : AgreeY y a a :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => rfl, rfl⟩
+  ⟨⟨rfl, rfl, rfl, rfl, fun _ => rfl⟩, rfl, rfl, rfl, rfl, rfl, fun _ => rfl, fun _ => rfl, rfl⟩
 
 theorem trajY_runB (y : Lane) (x0 : EngB) (T : Nat) :
     TrajY P win usb sreq y (fun n => runB P win usb sreq n x0) T := fun n _ => by
@@ -183,7 +183,7 @@ theorem pending_bound_gapB (hok : SReqB P sreq) (y : Lane) (x0 : EngB) (B T : Na
   have hc := cntT_runB P win usb sreq x0 (fun z => IsRet P y z.e)
   have hh' := cntT_runB P win usb sreq x0 (fun z => Hit y z.e)
   exact pending_bound_gapT P win usb sreq y (fun n => runB P win usb sreq n x0) hok hy T
-    (trajY_runB P win usb sreq y x0 T) (fun n _ => wfB_run P win usb sreq hok n x0 hW) B Rr Z
+    (trajY_runB P win usb sreq y x0 T) (fun n _ => (wfB_run P win usb sreq hok n x0 hW).toY y) B Rr Z
     (Or.inr h0) hR
     (fun a m h1 h2 => by rw [chargeSumT_runB]; exact hB a m h1 h2) hZ0 hZF
     (fun x x2 h hcs => hZC x x2 h ⟨hcs.1, hcs.2.1, hcs.2.2.1, by
@@ -226,7 +226,7 @@ theorem head_late_gapB (hok : SReqB P sreq) (y : Lane) (x0 : EngB) (B T : Nat)
       ConsecB P win usb sreq y x0 x x2 := fun x x2 hcs =>
     ⟨hcs.1, hcs.2.1, hcs.2.2.1, by have := hcs.2.2.2; rw [hc, hc] at this; exact this⟩
   exact head_late_gapT P win usb sreq y (fun n => runB P win usb sreq n x0) hok hy T
-    (trajY_runB P win usb sreq y x0 T) (fun n _ => wfB_run P win usb sreq hok n x0 hW) B Rr Z L
+    (trajY_runB P win usb sreq y x0 T) (fun n _ => (wfB_run P win usb sreq hok n x0 hW).toY y) B Rr Z L
     (Or.inr h0) hR
     (fun a m h1 h2 => by rw [chargeSumT_runB]; exact hB a m h1 h2) hZ0 hZF
     (fun x x2 h hcs => hZC x x2 h (hconsec x x2 hcs))

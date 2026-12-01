@@ -330,6 +330,21 @@ SCRATCH = {
     # the premise lists (Wilson 11-19): an extra hypothesis planted in a run-level theorem's
     # signature -- gate lean-build check 6 reds on the unlisted premise (CI, lean shard)
     "M_LEAN_PREMISE_UNLISTED": "model/gate_lean_build.py",
+    # K3's buffer clause (Wilson 11-22): a planted step leaving the edge word in the buffer --
+    # the invariants EdgeBuf rests on no longer build, gate lean-build reds (CI, lean shard)
+    "M_LEAN_EDGE_BUFFERED": "model/gate_lean_build.py",
+    # K12 Part A (11-22): the RTL step swapping at every writeback -- SwapRen.sim_step no longer
+    # builds, gate lean-build reds (CI, lean shard)
+    "M_LEAN_SWAP_ALWAYS": "model/gate_lean_build.py",
+    # option 2, S1a (11-24): ft_k6 ignoring the spare's tag -- K6Wf.hf6_step no longer builds,
+    # gate lean-build reds (CI, lean shard)
+    "M_LEAN_K6_UNTAGGED": "model/gate_lean_build.py",
+    # option 2, S1b (11-24): stepBK6 without K5's survive relabel -- K6Ord (z_psq, under o4_step)
+    # no longer builds, gate lean-build reds (CI, lean shard)
+    "M_LEAN_K6_SURV_INDEX": "model/gate_lean_build.py",
+    # option 2, S2 (11-24): the armed run on K6's placement without the arming -- K6Spec.stepBT6_quiet
+    # and K6Arm (stepBT6_armed / armB_step) no longer build, gate lean-build reds (CI, lean shard)
+    "M_LEAN_K6_NOARM": "model/gate_lean_build.py",
     # the USB sweep (Wilson 11-13 condition 4; a2 02bf147): the deadline margin at 1
     # -- gate usb_sweep's J <= 2 reds (CI, sim2)
     "M_USB_MARGIN1": "model/gate_usb_sweep.py",

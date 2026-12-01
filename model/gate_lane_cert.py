@@ -73,14 +73,21 @@ every must-fire must turn its check red, or the gate is not testing what it says
            names its run theorem (branch_budget.RUN_THM), at the Lean gate, its premise classes
            (gate_lean_build.PREMISES applies) equal to the rule's conditions both ways; each
            condition is tested (broken: refused; its COND_OFF switch set: ready); bridges
-           (pc1_not_npf -> npf_no_issue_T) at the Lean gate. A spare-possible ARM's words are
-           spare_capture (owed): refused until the spare-capture theorem
+           (pc1_not_npf -> npf_no_issue_T) at the Lean gate. A spare-possible ARM's words go
+           to the spare-capture rules (pc1_spare / pc2_plain_spare / pc2_arm_spare, SpareB,
+           Wilson 11-20), never to the rules whose theorems take hempty
   M_LC_REG_NOTHEOREM  a proved rule with no theorem          (check 13 red)
   M_LC_REG_NOTLEAN    a theorem not at the Lean gate          (check 13 red)
   M_LC_REG_UNREG      an emitted rule not registered          (check 13 red)
   M_LC_REG_LEAK       owed / counterfactual words reach ready (check 13 red)
   M_LC_REG_PREMISE_DROP  a premise class dropped from a rule's conditions (check 13 red)
-  M_LC_SPARE_READY    a spare-possible ARM's words ready      (check 13 red)
+  M_LC_SPARE_READY    hempty untested: a spare-possible ARM's words under the hempty rules
+                      (check 13 red)
+  M_LC_FT_TMO_NSWAP   the S3 split off (branch_budget.FT_TMO_NSWAP_MUT, Wilson 11-25): a planted
+                      FT ARM past the primed prefix has its PC+1 under ft_timeout, whose requester
+                      premises hq2 / hold2 can fail there (check 13 red)
+  M_LC_FT_TMO_RR      ft_timeout_rr's room unchecked (branch_budget.FT_TMO_RR_MUT, Wilson 11-29):
+                      the planted FT ARM at T = Rr + 25 + B keeps its PC+1 (check 13 red)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -118,11 +125,77 @@ every must-fire must turn its check red, or the gate is not testing what it says
   check 21 the run-level contract list (model/rtl_contracts.py, Wilson 11-19): every contract
            premise of a run-level theorem (gate_lean_build.PREMISES) maps to an RTL contract,
            every RTL contract it names is defined, and every RTL contract has a must-fire --
-           registered in gate_mutant_kills when "present", else listed "owed (RTL batch)"
+           registered in gate_mutant_kills when "present", else listed "owed (RTL batch)".
+           And the milestone (rtl_contracts.COMPOSITION, slot_on_composition): proved only when
+           every step is; a proved step's theorems at the Lean gate; an owed step says what
   M_RC_PREMISE_ORPHAN  a contract premise with no RTL contract    (check 21 red)
   M_RC_CONTRACT_NO_MF  an RTL contract (K6) with no must-fire entry (check 21 red)
+  M_RC_COMP_EARLY      slot_on_composition proved with steps owed (check 21 red)
+  check 22 L4 hfree's gap premise (HfreeB.hrel_of_gap, 11-21): gap >= Rr + 3 on every non-ARM
+           writeback of every window-certified image, slot off and 2 (ARMs meet HrelS by their
+           edge; that case on runBK is owed, rtl_contracts.COMPOSITION)
+  M_LC_HFREE_EDF    the check over the EDF-certified images (pair_busy, uart_tx_busy short)
+                    -> check 22 red
+  check 22e the EDF images at gap >= Rr + 2 (RespEdfLe.wb_close_edf_le: hfree at or before the
+           release, 11-23): the short writebacks are exactly EDF_HFREE_OWED, both ways
+  M_LC_EDF_LE_STRICT the EDF check at the strict Rr + 3 (pair_busy short) -> check 22e red
+  check 22g THE GRID ROUTE (MixedClose.wb_close_mixed, 11-23): for each GRID_ROUTE lane y0 of an
+           EDF-certified image (slot off and 2): the other lanes carry no ARM and every price is a
+           positive multiple of the lane's period (GridPack.grid_run; they start together: no
+           header offset); y0's lateness is 0; the packing bound PackBound -- the most other-lane
+           decisions in a K-window, 3 cycles apart, one per (lane, release), each within
+           [release, release + Q_z] -- evaluated EXACTLY (search, every window offset over the
+           hyperperiod), K iterated to 3M + S + 3 (S = 0: no FALLTHROUGH ARM); y0's every
+           writeback gap >= R0 + 3 (hrel0, strict). Its writebacks then leave check 22e's shorts
+  M_LC_GRID_JITTER  the window count with independent jitter (branch_budget._decisions, no grid)
+                    -> check 22g red
+  check 23 ONE PRICE PER WORD (Wilson 11-22, closing the class): every pricing path -- the stamp
+           (cert_stamp._tuple), A2 (program_a2.lanes_of), lane_cert (_price) and spacing_of --
+           equals pe_isa.dispatch_delay (the RTL's wb_dly) on every word of every image. A
+           disagreement is red unless it is named in PRICE_DEBT; a PRICE_DEBT entry no longer
+           seen is red too (remove it): fail-closed both ways
+  M_LC_PRICE_BYPASS lane_cert prices from the raw delay field, not dispatch_delay -> check 23 red
+  M_LC_PRICE_DEBT_STALE a PRICE_DEBT entry nothing disagrees with (a fixed path left listed)
+                    -> check 23 red
+  M_LC_SYMDEF_PAYLOAD SYMDEF's payload read as its delay (it is priced at the header period t,
+                    Wilson 11-22, as cert_stamp and A2 price it) -> check 22 red on the
+                    symbol-generator images; n/a on an ISA without OP_SYMDEF
   M_LC_FT_UNSEEN    no ARM read as FALLTHROUGH                    -> check 3 red
   M_LC_FT_NOFLOOR   no lateness floor after the flush             -> check 3 red
+  check 24 THE TIMEOUT'S LAG IS RESET (ArmW.halfRange_after_tmo, 11-23): a FALLTHROUGH timeout
+           keeps ts, so its lateness (up to K + 1) is carried, and check 22's gap pays back only
+           each writeback's own. From every timed FALLTHROUGH ARM's timeout (PC+1) of every lane
+           of every window-certified image (slot off and 2), every path must reach, before a
+           second timed FALLTHROUGH ARM, a no-timeout ARM (its edge rebases ts: the lag is reset,
+           ArmW.halfRange_episode) or a timed plain ARM (its timeout halts the lane) -- or carry
+           a gap surplus sum(gap - (Rr + 3)) >= K + 1 (ArmW.reset_at_wb). Vacuous (no timed
+           FALLTHROUGH ARM) is red
+  M_LC_TMO_CHAIN    every no-timeout ARM read as a timed FALLTHROUGH ARM (the timeouts chain)
+                    -> check 24 red
+  check 25 FT EDGE READINESS ONLY IN THE EDGE-FIRST ORDER (Wilson 11-24): at slot 2, every FT
+           arming of every image whose edge word is counted ready (ft_edge_inputs) is beyond the
+           lane's primed prefix (offset >= slot_depth: priming loads head + spare, agent 1
+           11-24): there the edge word is the ARM's first
+           slot fetch and ft_edge_margin_scan + the port-wait test bound its capture by the edge
+           (K10). An ARM captured at start-up (PC+1 primed first) is ft_edge_startup (owed) and
+           charged the refetch. Vacuous (no FT arming) is red
+  M_LC_FT_STARTUP_READY the start-up order not told apart (an ARM at start-up gets ft_edge)
+                    -> check 25 red
+  check 26 THE RENAMING'S PREMISES, ENFORCED PER IMAGE (Wilson 11-24, option 3): every FT arming
+           of the corpus (slot off) with branch_budget.ft_premise_rows' three sound conditions --
+           (a) hnpf: PC+2 not a no-prefetch word; (b) hsrn: offset 0 (never renamed) or beyond
+           the primed prefix at a free port; (c) hsurv: T >= FILL + 2 * wait + L (or no timeout)
+           -- every certified image's armings pass all three, and each planted image is refused
+           with its reason. Vacuous (no FT arming) is red
+  M_LC_FT_HNPF      a planted FT ARM whose PC+2 is a BRANCH_BIT, refused citing hnpf
+  M_LC_FT_HSRN      a planted FT ARM at offset 1, refused citing hsrn
+  M_LC_FT_HSURV     a planted FT ARM with timeout 4 < FILL, refused citing hsurv
+  M_LC_FT_NESTED_PC1 / _PC2  a planted FT ARM at another FT ARM's PC+1 / PC+2, refused citing the
+                    nesting (check 27; agent 1 11-24: the RTL mishandles a nested FT ARM)
+  M_LC_FT_NEST_OFF  the nesting refusal off (branch_budget.FT_NEST_MUT): the planted images are not
+                    refused for it
+  (each must-fire also needs the refusal: with branch_budget.FT_PREM_MUT the planted images
+   are not refused for that reason -> red)
 Static, < 2 s. Usage: python model/gate_lane_cert.py [dir holding usbdev.py]
 """
 from __future__ import annotations
@@ -462,6 +535,484 @@ def check_r_rules(BB, LC):
                 % (rw, re_, " (owed)" if owed_ok else "", DISARM_IMAGE, rl, missing or "none"))
 
 
+def check_hfree(BB, LC, I, scheme="window", slack=3, owed=None, covered=frozenset()):
+    """check 22 (L4 hfree, 11-21): HfreeB.hrel_of_gap's premise -- gap >= Rr + 3 on every non-ARM
+    writeback (lane_cert.hfree_short) of every lane of every image the WINDOW scheme certifies
+    (the composition's response bound, RespWinB.wb_bound_winBK_fl), the image universe slot off
+    and at slot 2, read from each lane's certified fixpoint. `scheme="edf"` (must-fire
+    M_LC_HFREE_EDF): the same check over the EDF-certified images, where pair_busy and
+    uart_tx_busy are short (their EDF hfree is owed separately, rtl_contracts.COMPOSITION)."""
+    import gen_branch_budget as GB
+    orig = LC.certificate
+    per = {}
+
+    def spy(g, preds, gaps, k, B, tail, *a, **kw):
+        r = orig(g, preds, gaps, k, B, tail, *a, **kw)
+        if r is not None:
+            per[min(g)] = (g, gaps, r[2])
+        return r
+    saved = BB.SLOT
+    rows, nimg, nwb = [], 0, 0
+    shorts = set()
+    LC.certificate = spy
+    try:
+        for slot in (None, 2):
+            BB.SLOT = slot
+            for name, img in GB.corpus():
+                per.clear()
+                if BB._image_budget(img, scheme=scheme)["B"] is None:
+                    continue
+                nimg += 1
+                for base, (g, gaps, Rr) in sorted(per.items()):
+                    nwb += sum(len(gaps[w]) for w in g if g[w][0]["op"] != I.OP_ARM)
+                    for w, i, gp, rr in LC.hfree_short(g, gaps, Rr, I, slack):
+                        rows.append("%s (slot %s) w%d wb %d gap %d < Rr %d + %d"
+                                    % (name, slot, w, i, gp, rr, slack))
+                        if (name, base) not in covered:
+                            shorts.add((name, base, w))
+    finally:
+        LC.certificate = orig
+        BB.SLOT = saved
+    if nimg == 0:
+        return False, "no %s-certified image: the check is vacuous" % scheme
+    if owed is not None:
+        new, gone = sorted(shorts - owed), sorted(owed - shorts)
+        if new or gone:
+            return False, ("EDF gap >= Rr + %d: short and not owed %s; owed but no longer short "
+                           "(remove it) %s" % (slack, new[:3], gone))
+        return True, ("EDF gap >= Rr + %d (RespEdfLe.wb_close_edf_le) on %d writebacks of %d "
+                      "EDF-certified image runs; short exactly the owed %s"
+                      % (slack, nwb, nimg, sorted(owed)))
+    if rows:
+        return False, "%d writeback(s) short of hrel_of_gap: %s" % (len(rows), "; ".join(rows[:3]))
+    return True, ("gap >= Rr + 3 on all %d non-ARM writebacks of %d %s-certified image runs "
+                  "(slot off and 2): HfreeB.hrel_of_gap's premise" % (nwb, nimg, scheme))
+
+
+def _ft_prem_image(I, case):
+    """check 26's planted images (check 10's shape, _ft_slot_image): "hnpf" -- the ARM beyond the
+    primed prefix with its PC+2 a BRANCH_BIT (no-prefetch); "hsrn" -- the ARM at offset 1;
+    "hsurv" -- the ARM beyond the prefix with timeout 4 (< P1B2_FILL_SCAN 9)"""
+    T, d1 = TIMEOUT_E2E
+    if case == "hsrn":
+        return _ft_slot_image(I, T, d1=d1, lead=1)
+    if case == "hsurv":
+        return _ft_slot_image(I, 4, d1=d1, lead=3)
+    lead = 3
+    l0 = I.ACT_BASE
+    prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(lead)]
+    prog += [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
+             I.act_branch_bit(1, 0, lead + 3, min(max(I.BR_W_MIN, d1), I.BR_W_MAX)),
+             I.act(I.OP_LEVEL, I.UO0, 0, d1), I.act(I.OP_REARM, 0, 1, d1)]
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers = [I.hdr(I.UO0, I.UO0, 1, d1, 0, *I.d_fields(d1), l0)]
+    for j in range(1, I.N_LANES):
+        headers.append(I.hdr(j + 1, j + 1, 0, 500, 0, 200, 240, lp))
+    return I.join_image(headers, prog)
+
+
+def _ft_nest_image(I, gap):
+    """check 27's planted image: _ft_slot_image's lane 0 (lead 3, beyond the primed prefix) with a
+    second FT ARM at the first one's PC+`gap` (1 or 2)"""
+    T, d1 = TIMEOUT_E2E
+    l0 = I.ACT_BASE
+    prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(3)]
+    prog.append(I.act_arm(1, 0, T, ft=True))
+    if gap == 2:
+        prog.append(I.act(I.OP_REARM, 0, 1, d1))
+    prog += [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
+             I.act(I.OP_LEVEL, I.UO0, 1, d1), I.act(I.OP_LEVEL, I.UO0, 0, d1),
+             I.act(I.OP_REARM, 0, 1, d1)]
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers = [I.hdr(I.UO0, I.UO0, 1, d1, 0, *I.d_fields(d1), l0)]
+    for j in range(1, I.N_LANES):
+        headers.append(I.hdr(j + 1, j + 1, 0, 500, 0, 200, 240, lp))
+    return I.join_image(headers, prog)
+
+
+def check_ft_nested(BB, LC, I, mut=False):
+    """check 27 (agent 1 / Wilson 11-24): no certified image has an FT ARM at another FT ARM's
+    PC+1 or PC+2, and the planted nested images (PC+1, PC+2) are refused citing it.
+    -> (ok, message, {gap: (refused, reason)}). `mut`: branch_budget.FT_NEST_MUT."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    k = PC.load()
+    saved = (BB.SLOT, BB.FT_NEST_MUT)
+    nft, bad, planted = 0, [], {}
+    try:
+        BB.SLOT, BB.FT_NEST_MUT = None, mut
+        for name, img in GB.corpus():
+            lanes = sorted(I.lane_programs(img))
+            graphs = BB._graphs(img, lanes, {}, LC.premises(k), I)
+            for l in lanes:
+                g = graphs[l][0]
+                if not g:
+                    continue
+                nft += len(LC.ft_paths(g, I))
+                pairs = BB.ft_nested(g, I)
+                if pairs and BB.image_budget(img)["B"] is not None:
+                    bad.append("%s lane %d %s" % (name, l, pairs))
+        for gap in (1, 2):
+            r = BB.image_budget(_ft_nest_image(I, gap))
+            planted[gap] = (r["B"] is None and "a nested FT ARM" in (r["reason"] or ""),
+                            r["reason"])
+    finally:
+        BB.SLOT, BB.FT_NEST_MUT = saved
+    miss = [g for g, (ok, _r) in planted.items() if not ok]
+    if bad or miss:
+        return False, ("certified images with a nested FT ARM %s; planted nested images not "
+                       "refused for it: PC+%s" % (bad[:3], miss)), planted
+    return True, ("%d FT ARMs in the corpus, none nested in a certified image; the planted nested "
+                  "images (PC+1, PC+2) refused" % nft), planted
+
+
+def check_ft_premises(BB, LC, I, mut=False):
+    """check 26 (Wilson 11-24, option 3 ENFORCED): the renaming's premises hnpf / hsrn / hsurv per
+    image. -> (ok, message, table rows, {case: (refused, reason)})."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    k = PC.load()
+    saved = (BB.SLOT, BB.FT_PREM_MUT)
+    table, bad, planted = [], [], {}
+    try:
+        BB.SLOT, BB.FT_PREM_MUT = None, mut
+        for name, img in GB.corpus():
+            r = BB.image_budget(img)
+            rows = r.get("ft_premises")
+            cert = r["B"] is not None
+            if rows is None:
+                lanes = sorted(I.lane_programs(img))
+                rows = BB.ft_premise_rows(BB._graphs(img, lanes, {}, LC.premises(k), I), I, k)
+            for row in rows:
+                table.append(dict(row, image=name, certified=cert))
+                if cert and not (row["hnpf"] and row["hsrn"] and row["hsurv"]):
+                    bad.append("%s lane %d w%d" % (name, row["lane"], row["arm"]))
+        for case in ("hnpf", "hsrn", "hsurv"):
+            r = BB.image_budget(_ft_prem_image(I, case))
+            planted[case] = (r["B"] is None and ("contract premise %s" % case) in (r["reason"] or ""),
+                             r["reason"])
+    finally:
+        BB.SLOT, BB.FT_PREM_MUT = saved
+    if not table:
+        return False, "no FT arming in the corpus: the check is vacuous", table, planted
+    miss = [c for c, (ok, _r) in planted.items() if not ok]
+    if bad or miss:
+        return False, ("certified armings failing a premise %s; planted images not refused "
+                       "for their premise %s" % (bad[:3], miss)), table, planted
+    return True, ("%d FT armings: every certified one passes hnpf / hsrn / hsurv; planted "
+                  "images refused (%s)" % (len(table), ", ".join(sorted(planted)))), table, planted
+
+
+def check_ft_edge_order(BB, LC, I, startup_mut=False):
+    """check 25 (Wilson 11-24): no FT arming in a lane's primed prefix has its edge word counted
+    ready. -> (ok, message). `startup_mut` (must-fire M_LC_FT_STARTUP_READY): the start-up order
+    not told apart (branch_budget.FT_STARTUP_MUT)."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    k = PC.load()
+    depth = k["slot_depth"]
+    saved = (BB.SLOT, BB.FT_STARTUP_MUT)
+    rows, bad = [], []
+    try:
+        BB.SLOT, BB.FT_STARTUP_MUT = 2, startup_mut
+        for name, img in GB.corpus():
+            lanes = sorted(I.lane_programs(img))
+            graphs = BB._graphs(img, lanes, {}, LC.premises(k), I)
+            fi = BB.ft_edge_inputs(img)
+            for l in lanes:
+                g = graphs[l][0]
+                for a, v in sorted(fi.get(l, {}).items()):
+                    off = a - min(g)
+                    rows.append((name, l, a, off, v["edge_ready"]))
+                    if v["edge_ready"] and off < depth:
+                        bad.append("%s lane %d w%d (offset %d < %d)" % (name, l, a, off, depth))
+    finally:
+        BB.SLOT, BB.FT_STARTUP_MUT = saved
+    if not rows:
+        return False, "no FT arming in the corpus: the check is vacuous"
+    if bad:
+        return False, ("edge word counted ready for an ARM captured at start-up (the timeout "
+                       "word primed first): %s" % "; ".join(bad[:3]))
+    nr = sum(1 for r in rows if r[4])
+    ns = sum(1 for r in rows if r[3] < depth)
+    return True, ("%d FT armings at slot 2: %d with the edge word ready, all beyond the primed "
+                  "prefix (offset >= %d); %d at start-up, not ready (ft_edge_startup owed, "
+                  "refetch charged)" % (len(rows), nr, depth, ns))
+
+
+def check_tmo_reset(BB, LC, I, chain_mut=False):
+    """check 24 (ArmW, 11-23): the lag a FALLTHROUGH timeout carries is reset before the next
+    timeout can add to it. From each timed FALLTHROUGH ARM's PC+1, every path to its next ARM ends
+    at a no-timeout ARM (edge only: the rebase resets the lag), a timed plain ARM (its timeout
+    halts), or a timed FALLTHROUGH ARM reached with gap surplus sum(gap - (Rr + 3)) >= K + 1
+    (K = the lane's max Rr + 1). `chain_mut` (must-fire M_LC_TMO_CHAIN): every no-timeout ARM
+    read as a timed FALLTHROUGH ARM."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    orig = LC.certificate
+    per = {}
+
+    def spy(g, preds, gaps, k, B, tail, *a, **kw):
+        r = orig(g, preds, gaps, k, B, tail, *a, **kw)
+        if r is not None:
+            per[min(g)] = (g, gaps, r[2])
+        return r
+
+    def timed_ft(x):
+        if chain_mut and x["op"] == I.OP_ARM and x["delay"] == 0:
+            return True
+        return PC.arm_is_ft(x, I) and x["delay"] != 0
+
+    saved = BB.SLOT
+    rows, n = [], {"timed_ft": 0, "edge_reset": 0, "halts": 0, "surplus": 0, "loop": 0}
+    LC.certificate = spy
+    try:
+        for slot in (None, 2):
+            BB.SLOT = slot
+            for name, img in GB.corpus():
+                per.clear()
+                if BB._image_budget(img, scheme="window")["B"] is None:
+                    continue
+                for base, (g, gaps, Rr) in sorted(per.items()):
+                    K = max(Rr.values()) + 1
+                    for a in sorted(g):
+                        if not timed_ft(g[a][0]):
+                            continue
+                        n["timed_ft"] += 1
+                        stack = [(a + 1, 0, frozenset())]
+                        while stack:
+                            w, sur, seen = stack.pop()
+                            if w not in g:
+                                continue
+                            xw, succ = g[w]
+                            if xw["op"] == I.OP_ARM:
+                                if timed_ft(xw):
+                                    if sur >= K + 1:
+                                        n["surplus"] += 1
+                                    else:
+                                        rows.append("%s (slot %s) lane %d: timeout of w%d reaches "
+                                                    "timed FALLTHROUGH ARM w%d, surplus %d < K + 1 = %d"
+                                                    % (name, slot, base, a, w, sur, K + 1))
+                                elif xw["delay"] == 0:
+                                    n["edge_reset"] += 1
+                                else:
+                                    n["halts"] += 1
+                                continue
+                            if w in seen:
+                                n["loop"] += 1
+                                continue
+                            s2 = sur + sum(gp - (Rr[w] + 3) for gp in gaps[w])
+                            for s_ in succ:
+                                stack.append((s_, s2, seen | {w}))
+    finally:
+        LC.certificate = orig
+        BB.SLOT = saved
+    if n["timed_ft"] == 0:
+        return False, "no timed FALLTHROUGH ARM in the window-certified images: the check is vacuous"
+    if rows:
+        return False, "%d timeout path(s) chain without reset: %s" % (len(rows), "; ".join(rows[:3]))
+    return True, ("%d timed FALLTHROUGH ARM(s): every timeout path reset -- %d at a no-timeout "
+                  "ARM's edge, %d at a halting ARM, %d by gap surplus, %d loops with no ARM"
+                  % (n["timed_ft"], n["edge_reset"], n["halts"], n["surplus"], n["loop"]))
+
+
+#: ⛔ OWED, NOT AN EXEMPTION (check 22e, rtl_contracts.COMPOSITION edf_hfree): EDF writebacks
+#: short of gap >= Rr + 2 and not covered by the grid route (check 22g), (image, lane base word,
+#: word). Exact both ways. Empty since 11-23: uart_tx_busy lane 0 moved to GRID_ROUTE.
+EDF_HFREE_OWED = set()
+
+#: the grid route (check 22g, MixedClose.wb_close_mixed): image -> the lane y0 bounded by the
+#: window argument with hM from the other lanes' release grid
+GRID_ROUTE = {"uart_tx_busy_image.hex": 0}
+
+
+def _pack_max(K, jobs, r):
+    """PackBound evaluated exactly: the most placements at cycles of [r, r + K), 3 apart, each a
+    distinct job (lo, hi) with lo <= t <= hi (search)"""
+    from functools import lru_cache
+    jobs = [j for j in jobs if j[1] >= r and j[0] < r + K]
+
+    @lru_cache(maxsize=None)
+    def best(t, used):
+        if t >= r + K:
+            return 0
+        b = best(t + 1, used)
+        for i, (lo, hi) in enumerate(jobs):
+            if not (used >> i) & 1 and lo <= t <= hi:
+                b = max(b, 1 + best(t + 3, used | (1 << i)))
+        return b
+    return best(r, 0)
+
+
+def check_grid_route(BB, LC, I, jitter_mut=False):
+    """check 22g: MixedClose.wb_close_mixed's premises for each GRID_ROUTE lane, from the image and
+    the EDF certificate. -> (ok, message, {(image, y0 base word)} covered). `jitter_mut` (must-fire
+    M_LC_GRID_JITTER): the window count with independent jitter (no grid)."""
+    import math
+    import gen_branch_budget as GB
+    orig = LC.certificate
+    per = {}
+
+    def spy(g, preds, gaps, k, B, tail, *a, **kw):
+        r = orig(g, preds, gaps, k, B, tail, *a, **kw)
+        if r is not None:
+            per[min(g)] = (g, gaps, r[0], r[2])
+        return r
+    saved = BB.SLOT
+    rows, covered, notes, nrun = [], set(), [], 0
+    LC.certificate = spy
+    try:
+        for slot in (None, 2):
+            BB.SLOT = slot
+            for name, img in GB.corpus():
+                if name not in GRID_ROUTE:
+                    continue
+                per.clear()
+                if BB._image_budget(img, scheme="edf")["B"] is None:
+                    rows.append("%s (slot %s): not EDF-certified" % (name, slot))
+                    continue
+                nrun += 1
+                lanes = sorted(I.lane_programs(img))
+                y0 = GRID_ROUTE[name]
+                bw = {l: I.read_header(img, l)["base_word"] for l in lanes}
+                if any(bw[l] not in per for l in lanes):
+                    rows.append("%s (slot %s): a lane without a certificate" % (name, slot))
+                    continue
+                g0g, g0gaps, lat0, rr0 = per[bw[y0]]
+                if max(lat0.values()) != 0:
+                    rows.append("%s (slot %s): y0 lateness %d != 0" % (name, slot, max(lat0.values())))
+                    continue
+                if any(LC.PC.arm_is_ft(x, I) for x, _s in g0g.values()) or any(
+                        x["op"] == I.OP_ARM for l in lanes for x, _s in per[bw[l]][0].values()):
+                    rows.append("%s (slot %s): an ARM (S and the grid need none)" % (name, slot))
+                    continue
+                grid = {}
+                for z in lanes:
+                    if z == y0:
+                        continue
+                    g, gaps, _lat, rr = per[bw[z]]
+                    prices = [LC._price(x, I) for x, _s in g.values()]
+                    if min(prices) <= 0:
+                        rows.append("%s (slot %s) lane %d: a zero price" % (name, slot, z))
+                        break
+                    pd = 0
+                    for pr in prices:
+                        pd = math.gcd(pd, pr)
+                    grid[z] = (pd, max(rr.values()), g, gaps)
+                else:
+                    H = 1
+                    for pd, _q, _g, _gp in grid.values():
+                        H = H * pd // math.gcd(H, pd)
+                    K = 3
+                    for _ in range(50):
+                        if jitter_mut:
+                            M = sum(BB._decisions(g, gp, K, q) or 99 for _pd, q, g, gp in grid.values())
+                        else:
+                            M = 0
+                            for r in range(H):
+                                jobs = [(pd * k, pd * k + q) for pd, q, _g, _gp in grid.values()
+                                        for k in range((r - q) // pd - 1, (r + K) // pd + 2)]
+                                M = max(M, _pack_max(K, jobs, r))
+                        Kn = 3 * M + 0 + 3
+                        if Kn == K:
+                            break
+                        K = Kn
+                    else:
+                        rows.append("%s (slot %s): K does not settle" % (name, slot))
+                        continue
+                    R0 = K - 1
+                    short = [(w, gp) for w, (x, _s) in g0g.items() if x["op"] != I.OP_ARM
+                             for gp in g0gaps[w] if gp < R0 + 3]
+                    if short:
+                        rows.append("%s (slot %s) lane %d: R0 %d (M %d, K %d), gap %d < R0 + 3"
+                                    % (name, slot, y0, R0, M, K, min(gp for _w, gp in short)))
+                        continue
+                    covered.add((name, bw[y0]))
+                    notes.append("%s (slot %s) lane %d: M %d, K %d, R0 %d <= min gap %d - 3"
+                                 % (name, slot, y0, M, K, R0,
+                                    min(gp for w, (x, _s) in g0g.items() for gp in g0gaps[w])))
+    finally:
+        LC.certificate = orig
+        BB.SLOT = saved
+    if nrun == 0:
+        return False, "no GRID_ROUTE image run: the check is vacuous", covered
+    if rows:
+        return False, "; ".join(rows[:3]), covered
+    return True, "; ".join(notes), covered
+
+
+#: ⛔ TRACKED DEBT, NOT AN EXEMPTION (check 23): pricing disagreements known and owed, each
+#: (path, image, lane, opcode name) -> who owes it. Exact both ways: an unlisted disagreement is
+#: red, and an entry whose disagreement is gone is red (remove it in the commit that fixes it).
+PRICE_DEBT = {
+    # program_a2.lanes_of reads SHIFTI's whole field (296 / 552 / 808: the immediate's bits + 40);
+    # the RTL's a_dly is the low 8 bits (40). Agent 1 routes lanes_of through dispatch_delay
+    # after the a2/q16a merge (11-22), with every consumer's before / after figures.
+    **{("program_a2", n, 0, "OP_SHIFTI"): "agent 1: route lanes_of (11-22)"
+       for n in ("pair_busy.hex", "pair_tx.hex", "usbbuf_usb.hex", "usbdev_dev.hex",
+                 "usbdev_fpga.hex")},
+}
+
+
+def check_pricing(LC, I):
+    """check 23 (Wilson 11-22): every pricing path equals pe_isa.dispatch_delay on every word of
+    every image (the record's corpus). -> (ok, message)."""
+    import gen_branch_budget as GB
+    import proof_constants as PC
+    import cert_stamp as CS
+    import gate_degenerate_fields as dgf
+    a2dir = os.path.join(HERE, "a2")
+    if a2dir not in sys.path:
+        sys.path.append(a2dir)
+    import program_a2 as A2
+    name = {v: k for k, v in vars(I).items() if k.startswith("OP_") and isinstance(v, int)}
+    seen, nwords, nimg = {}, 0, 0
+    for img_name, img in GB.corpus():
+        nimg += 1
+        hdrs = {ln: I.read_header(img, ln) for ln in range(I.N_LANES)}
+        for ln in range(I.N_LANES):
+            ws = list(PC.lane_words(img, ln, I))
+            if not ws:
+                continue
+            g = LC.lane_graph(img, ln, I)
+            for w, x in ws:
+                nwords += 1
+                want = I.dispatch_delay(x, hdrs[ln])
+                got = {"cert_stamp": CS._tuple(x, hdrs[ln]["t"])[3],
+                       "spacing_of": PC.spacing_of(x, I, hdrs[ln]),
+                       "lane_cert": LC._price(g[w][0], I) if w in g else want}
+                for path, v in got.items():
+                    if v != want:
+                        seen.setdefault((path, img_name, ln, name.get(x["op"], x["op"])), (w, v, want))
+        # A2 prices the walk's actions, in the walk's order (dgf.walk), each lane's header in hand
+        raw = {}
+        for ln, h, a in dgf.walk(img):
+            raw.setdefault(ln, []).append((h, a))
+        # no handler (ruling E): lanes_of raises nothing of its own -- it is dgf.walk, run
+        # unguarded just above on the same image, plus BRANCH_OPS' branch_wait; measured 11-23,
+        # nothing raised on any of the 89 corpus images. A raise here fails the gate loudly.
+        for ln, _h, acts in A2.lanes_of(img):
+            for (h, a), b in zip(raw.get(ln, []), acts):
+                want = I.dispatch_delay(a, h)
+                if b["delay"] != want:
+                    seen.setdefault(("program_a2", img_name, ln, name.get(a["op"], a["op"])),
+                                    (None, b["delay"], want))
+    new = sorted(k for k in seen if k not in PRICE_DEBT)
+    gone = sorted(k for k in PRICE_DEBT if k not in seen)
+    if new or gone:
+        return False, ("%s%s" % ("; ".join("%s prices %s lane %d %s at %s, dispatch_delay %s"
+                                            % (k[0], k[1], k[2], k[3], seen[k][1], seen[k][2])
+                                            for k in new[:3]),
+                                 ("; PRICE_DEBT entry no longer seen (remove it): %s" % gone)
+                                 if gone else ""))
+    return True, ("4 pricing paths equal dispatch_delay on all %d words of %d images; tracked "
+                  "debt %d: %s" % (nwords, nimg, len(PRICE_DEBT),
+                                   "; ".join("%s %s lane %d %s (%s)" % (k + (v,))
+                                             for k, v in sorted(PRICE_DEBT.items()))))
+
+
 def check_restart(BB, LC, I, late_edge=0):
     """check 20 (step 3d, 11-18): the restart's start conditions hold at every FALLTHROUGH ARM of
     every certified image (lane_cert.restart_margins: hZS0, hHS0 >= 0) -- the record's image
@@ -473,12 +1024,13 @@ def check_restart(BB, LC, I, late_edge=0):
     orig = LC.certificate
     rows = []
 
-    def spy(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None):
+    def spy(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
+            ready_entry=None):
         if late_edge:
             fts = LC.ft_paths(g, I)
             gaps = {w: (v[:-1] + [v[-1] + late_edge] if w in fts else v) for w, v in gaps.items()}
         r = orig(g, preds, gaps, k, B, tail, iters=iters, floor=floor, xr=xr, rbase=rbase,
-                 ready=ready)
+                 ready=ready, ready_entry=ready_entry)
         if r is not None:
             for a, c2, mz, mh in LC.restart_margins(g, preds, gaps, k, B, r):
                 rows.append({"ctx": CTX[0], "rbase": rbase, "a": a, "ready": bool(ready and c2 in
@@ -491,7 +1043,10 @@ def check_restart(BB, LC, I, late_edge=0):
     try:
         T, d1 = TIMEOUT_E2E
         cases = [("%s (slot %s)" % (n, s), s, img) for s in (None, 2) for n, img in GB.corpus()]
-        cases.append(("check 10's image (slot 2)", 2, _ft_slot_image(I, T, d1=d1)))
+        # the ARM beyond the primed prefix (Wilson 11-24): at word 0 it is captured at start-up
+        # and its edge word is not ready (ft_edge_startup), so no generic row would exist
+        cases.append(("check 10's image, edge-first (slot 2)", 2, _ft_slot_image(I, T, d1=d1,
+                                                                                 lead=3)))
         for name, slot, img in cases:
             BB.SLOT = slot
             CTX[0] = name
@@ -587,10 +1142,13 @@ def check_registry(BB, PC, I, rules=None, run=None):
              (_slot_graph(I, dmin), 3),
              (({0: (ft, [1, 2]), 1: (plain, [3]), 2: (plain, [3]), 3: (plain, [0])},
                {0: [1], 1: [5], 2: [5], 3: [5]}), 2),
+             # the FT ARM beyond the primed prefix: ft_edge (the one above is ft_edge_startup)
+             (_cond_case(BB, I, k, "ft_edge", None)[:2], 2),
              (({0: (arm, [1]), 1: (ft, [2, 3]), 2: (plain, [4]), 3: (plain, [4]),
                 4: (plain, [0])}, {0: [1], 1: [dmin], 2: [5], 3: [5], 4: [5]}), 2),
-             # a spare-possible ARM (w3 plain): its words go to spare_capture (owed)
-             (_cond_case(BB, I, k, "pc2_plain", "arm_capture_empty")[:2], 2)]
+             # a spare-possible ARM (w3 plain): its words go to the spare-capture rules (SpareB)
+             (_cond_case(BB, I, k, "pc2_plain", "arm_capture_empty")[:2], 2),
+             (_cond_case(BB, I, k, "pc2_arm", "arm_capture_empty")[:2], 2)]
     seen = set()
     for (g, gaps), depth in cases:
         tagged = BB.slot_ready_tagged(g, I, depth, gaps, k)
@@ -617,11 +1175,37 @@ def check_registry(BB, PC, I, rules=None, run=None):
 
 def _cond_case(BB, I, k, rule, cond):
     """(g, gaps, contend, word): `rule`'s word on _slot_graph with every condition met except
-    `cond` (None: all met)"""
+    `cond` (None: all met). A spare-capture rule (BB.SPARE_BASE) is its base rule's case with the
+    ARM spare-possible (w3 plain)."""
     dmin = k["p1b2_plain_min_d"]
+    if rule == "ft_edge":
+        # the FT ARM beyond the lane's primed prefix (offset 3 > slot_depth, Wilson 11-24: an ARM
+        # captured at start-up is ft_edge_startup, owed): plain 0 -> 1 -> 2 -> ARM 3 -> PC+1 4
+        # (timeout) / PC+2 5 (edge) -> 6 -> 0
+        ft = {"op": I.OP_ARM, "mod": I.ARM_MOD_FT, "delay": 40}
+        plain = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+        return ({0: (plain, [1]), 1: (plain, [2]), 2: (plain, [3]), 3: (ft, [4, 5]),
+                 4: (plain, [6]), 5: (plain, [6]), 6: (plain, [0])},
+                {0: [5], 1: [5], 2: [5], 3: [1], 4: [5], 5: [5], 6: [5]}, 0, 5)
+    if rule == "ft_timeout_rr":
+        # S3 (Wilson 11-29): the FT ARM past the primed prefix (offset slot_depth), T 40
+        gR, wR = _ft_late_case(I, k)
+        return gR, {j: ([1] if j == k["slot_depth"] else [5]) for j in gR}, 0, wR
+    if rule in ("ft_edge", "ft_timeout"):
+        # check 13's FALLTHROUGH case: ARM (FT, T 40) -> PC+1 (timeout, word 1) / PC+2 (edge,
+        # word 2). ft_edge (OrderH.ready_ft_edge_head) has no per-image condition; ft_timeout's
+        # one (timeout_room) is tested in _run_thm_problems through slot_timeout_drop
+        ft = {"op": I.OP_ARM, "mod": I.ARM_MOD_FT, "delay": 40}
+        plain = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+        return ({0: (ft, [1, 2]), 1: (plain, [3]), 2: (plain, [3]), 3: (plain, [0])},
+                {0: [1], 1: [5], 2: [5], 3: [5]}, 0, 2 if rule == "ft_edge" else 1)
+    spare = rule in BB.SPARE_BASE
+    rule = BB.SPARE_BASE.get(rule, rule)
     g, gaps = _slot_graph(I, dmin - 1 if rule == "pc2_arm" else dmin, pc1_arm=rule == "pc2_arm")
     w = 1 if rule == "pc1_plain" else 2
     contend = 0
+    if spare:
+        g[3] = ({"op": I.OP_LEVEL, "mod": 0, "delay": 0}, g[3][1])
     if cond == "arm_capture_empty":
         g[3] = ({"op": I.OP_LEVEL, "mod": 0, "delay": 0}, g[3][1])
     elif cond == "plain_edge_arm":
@@ -635,6 +1219,20 @@ def _cond_case(BB, I, k, rule, cond):
     elif cond == "wait_in_margin":
         contend = max(1, BB.slot_margin(g, I, gaps, 0, w, rule, k) + 1)
     return g, gaps, contend, w
+
+
+def _ft_late_case(I, k):
+    """(g, PC+1): an FT ARM (T 40) at lane offset slot_depth, past the primed prefix: plain 0 ->
+    1 -> ARM 2 -> PC+1 3 (timeout) / PC+2 4 (edge) -> 5 -> 0 (S3, Wilson 11-25)"""
+    d = k["slot_depth"]
+    ft = {"op": I.OP_ARM, "mod": I.ARM_MOD_FT, "delay": 40}
+    plain = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+    g = {j: (plain, [j + 1]) for j in range(d)}
+    g[d] = (ft, [d + 1, d + 2])
+    g[d + 1] = (plain, [d + 3])
+    g[d + 2] = (plain, [d + 3])
+    g[d + 3] = (plain, [0])
+    return g, d + 1
 
 
 def _run_thm_problems(BB, PC, I, rules, run):
@@ -665,19 +1263,87 @@ def _run_thm_problems(BB, PC, I, rules, run):
         saved = set(BB.COND_OFF)
         try:
             g, gaps, cw, w = _cond_case(BB, I, k, rid, None)
-            if (0, w, rid) not in BB.slot_ready_tagged(g, I, 2, gaps, k) or \
+            # the word under this rule from its ARM (word 0, or word 3 for ft_edge: beyond the
+            # primed prefix, Wilson 11-24)
+            if not any(ww == w and rr == rid
+                       for _a, ww, rr in BB.slot_ready_tagged(g, I, 2, gaps, k)) or \
                     w not in BB.slot_ready(g, I, 2, gaps, k, contend=cw):
                 probs.append("%s: word %d not ready with every condition met" % (rid, w))
             for c in sorted(mine):
                 n += 1
+                if c == "timeout_room":
+                    # the timeout's room is checked in the certificate loop (slot_timeout_drop),
+                    # not slot_ready: at T = FILL - 1 (L 0, free port) the word is dropped; with
+                    # the condition's switch set it is kept
+                    gT, _gp, _cw, wT = _cond_case(BB, I, k, rid, None)
+                    gT = dict(gT)
+                    gT[0] = (dict(gT[0][0], delay=k["p1b2_fill_scan"] - 1), gT[0][1])
+                    broken = wT not in BB.slot_timeout_drop(gT, I, {wT}, {0: 0}, k)
+                    BB.COND_OFF = saved | {c}
+                    off = wT not in BB.slot_timeout_drop(gT, I, {wT}, {0: 0}, k)
+                    BB.COND_OFF = set(saved)
+                    if broken or not off:
+                        probs.append("%s: condition %s not enforced (broken %s, switch off %s)"
+                                     % (rid, c, "KEPT" if broken else "dropped",
+                                        "kept" if off else "DROPPED"))
+                    continue
+                if c == "req_before_wb":
+                    # S3 (Wilson 11-25): the FT ARM past the primed prefix (offset slot_depth):
+                    # its PC+1 is never under ft_timeout (hq2 / hold2 can fail there: the no-swap
+                    # writeback may land before PC+1's request) -- it is ft_timeout_rr's; with the
+                    # condition's switch set it falls back under ft_timeout. The all-met case
+                    # above (ARM at offset 0) keeps it under ft_timeout
+                    gR, wR = _ft_late_case(I, k)
+                    gpR = {j: [5] for j in gR}
+
+                    def _under_tmo():
+                        return any(ww == wR and r2 == "ft_timeout"
+                                   for _a, ww, r2 in BB.slot_ready_tagged(gR, I, 2, gpR, k))
+                    broken = _under_tmo()
+                    BB.COND_OFF = saved | {c}
+                    off = _under_tmo()
+                    BB.COND_OFF = set(saved)
+                    if broken or not off:
+                        probs.append("%s: condition %s not enforced (broken %s, switch off %s)"
+                                     % (rid, c, "UNDER ft_timeout" if broken else "split",
+                                        "under ft_timeout" if off else "NOT"))
+                    continue
+                if c == "rr_room":
+                    # S3 (Wilson 11-29): T >= Rr + RR_ROOM + B. The planted FT ARM past the
+                    # primed prefix (Rr 0, B 0): kept at T 40 and at the bound T = RR_ROOM,
+                    # dropped one below; with the condition's switch set it is kept there too
+                    gR, wR = _ft_late_case(I, k)
+                    aR = k["slot_depth"]
+
+                    def _kept(T):
+                        gT = dict(gR)
+                        gT[aR] = (dict(gT[aR][0], delay=T), gT[aR][1])
+                        return wR not in BB.slot_timeout_drop(gT, I, {wR}, {}, k, rr={aR: 0},
+                                                               charge=0)
+                    good = _kept(40) and _kept(BB.RR_ROOM)
+                    broken = _kept(BB.RR_ROOM - 1)
+                    BB.COND_OFF = saved | {c}
+                    off = _kept(BB.RR_ROOM - 1)
+                    BB.COND_OFF = set(saved)
+                    if not good or broken or not off:
+                        probs.append("%s: condition %s not enforced (at the bound %s, one below "
+                                     "%s, switch off %s)" % (rid, c, "kept" if good else "DROPPED",
+                                                             "KEPT" if broken else "dropped",
+                                                             "kept" if off else "DROPPED"))
+                    continue
                 if (rid, c) in BB.IMPLIED:
                     if I.OP_ARM in I.BRANCH_OPS:
                         probs.append("%s: %s not implied (OP_ARM is no-prefetch)" % (rid, c))
                     continue
                 g, gaps, cw, w = _cond_case(BB, I, k, rid, c)
-                broken = w in BB.slot_ready(g, I, 2, gaps, k, contend=cw)
+                # ready UNDER THIS RULE: a spare-possible word may be ready through its
+                # spare-capture rule, which is not this rule's condition holding
+                def _ready_by(rule_id):
+                    return ((0, w, rule_id) in BB.slot_ready_tagged(g, I, 2, gaps, k)
+                            and w in BB.slot_ready(g, I, 2, gaps, k, contend=cw))
+                broken = _ready_by(rid)
                 BB.COND_OFF = saved | {c}
-                off = w in BB.slot_ready(g, I, 2, gaps, k, contend=cw)
+                off = _ready_by(rid)
                 BB.COND_OFF = set(saved)
                 if broken or not off:
                     probs.append("%s: condition %s not enforced (broken %s, switch off %s)"
@@ -691,13 +1357,16 @@ def _run_thm_problems(BB, PC, I, rules, run):
     return probs, n
 
 
-def _ft_slot_image(I, T, d1=80):
+def _ft_slot_image(I, T, d1=80, lead=0):
     """lane 0: ARM(fall, timeout T, FALLTHROUGH) -> REARM (timeout path, PC+1) -> LEVEL 1 (edge
     path, PC+2) -> LEVEL 0 -> REARM; the other lanes idle (run_arm2.ft_race_image's shape at
     spacing d1). The header goes through pe_isa.d_fields, the encoder the real images use
-    (Wilson 11-17: a check never tests a packing the images do not have)"""
+    (Wilson 11-17: a check never tests a packing the images do not have). `lead` LEVEL words
+    before the ARM: lead >= slot_depth puts it beyond the primed prefix (the edge-first order,
+    Wilson 11-24; at lead 0 the ARM is captured at start-up, ft_edge_startup)"""
     l0 = I.ACT_BASE
-    prog = [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
+    prog = [I.act(I.OP_LEVEL, I.UO0, 0, d1) for _ in range(lead)]
+    prog += [I.act_arm(1, 0, T, ft=True), I.act(I.OP_REARM, 0, 1, d1),
             I.act(I.OP_LEVEL, I.UO0, 1, d1), I.act(I.OP_LEVEL, I.UO0, 0, d1),
             I.act(I.OP_REARM, 0, 1, d1)]
     lp = l0 + len(prog) * I.ACT_BYTES
@@ -709,7 +1378,9 @@ def _ft_slot_image(I, T, d1=80):
 
 
 #: check 10's end-to-end image (Wilson 11-17): certifies under proved rules only (sweep 11-17:
-#: spacing 60 / 80, T >= 35 at B 4 before ft_edge was proved; B 0 since)
+#: spacing 60 / 80, T >= 35 at B 4 before ft_edge was proved; B 0 after; B 4 again since 11-24:
+#: its ARM is word 0, captured at start-up, so its edge word is ft_edge_startup -- owed -- and the
+#: refetch is charged; the same image with the ARM beyond the primed prefix (lead 3) is B 0)
 TIMEOUT_E2E = (35, 60)
 
 
@@ -775,13 +1446,18 @@ def check_contracts():
     premise -> RTL contract -> must-fire, with no link missing"""
     import gate_lean_build as GL
     import rtl_contracts as RC
-    probs = RC.problems(GL.PREMISES)
+    probs = RC.problems(GL.PREMISES) + RC.composition_problems(GL.KEY)
     used, n, present, owed, unused = RC.summary(GL.PREMISES)
     if probs:
         return False, "; ".join(probs[:3])
-    return True, ("%d contract premises (%s) -> %d RTL contracts; must-fires %d present, %d %s%s"
+    comp = ["%s %s (%d/%d steps proved)"
+            % (m, v["status"], sum(s["status"] == "proved" for s in v["steps"]), len(v["steps"]))
+            for m, v in sorted(RC.COMPOSITION.items())]
+    return True, ("%d contract premises (%s) -> %d RTL contracts; must-fires %d present, %d %s%s; "
+                  "%s"
                   % (len(used), ", ".join(used), n, present, owed, RC.OWED,
-                     ("; used by no listed theorem yet: %s" % ", ".join(unused)) if unused else ""))
+                     ("; used by no listed theorem yet: %s" % ", ".join(unused)) if unused else "",
+                     "; ".join(comp)))
 
 
 def check_budget():
@@ -1038,7 +1714,26 @@ def main():
     finally:
         BB.COND_OFF = set()
     kills.append(("M_LC_SPARE_READY", not kr,
-                  "a spare-possible ARM's words ready (hempty not tested): check 13 red"))
+                  "hempty not tested: a spare-possible ARM's words under the hempty rules: "
+                  "check 13 red"))
+    # S3 (Wilson 11-25, option 1): the narrowing off -> the planted late FT ARM's PC+1 counted
+    BB.FT_TMO_NSWAP_MUT = True
+    try:
+        kr, _m = check_registry(BB, PC, I)
+    finally:
+        BB.FT_TMO_NSWAP_MUT = False
+    kills.append(("M_LC_FT_TMO_NSWAP", not kr,
+                  "S3 split off: PC+1 of an FT ARM past the primed prefix under ft_timeout "
+                  "(hq2 / hold2 can fail after the no-swap writeback): check 13 red"))
+    # S3 lift (Wilson 11-29): ft_timeout_rr's room unchecked -> the plant one below the bound kept
+    BB.FT_TMO_RR_MUT = True
+    try:
+        kr, _m = check_registry(BB, PC, I)
+    finally:
+        BB.FT_TMO_RR_MUT = False
+    kills.append(("M_LC_FT_TMO_RR", not kr,
+                  "ft_timeout_rr's room off: the planted FT ARM at T = Rr + 25 + B keeps PC+1: "
+                  "check 13 red"))
     # check 14: the slot under contention (ContendB, Wilson 11-17)
     ok14, msg14 = check_slot_contend(BB, PC, I)
     print("  check 14 %s  %s" % ("GREEN" if ok14 else "RED  ", msg14))
@@ -1111,13 +1806,107 @@ def main():
     for name, attr, what in (("M_RC_PREMISE_ORPHAN", "ORPHAN_MUT",
                               "a contract premise with no RTL contract: check 21 red"),
                              ("M_RC_CONTRACT_NO_MF", "NO_MF_MUT",
-                              "an RTL contract with no must-fire entry: check 21 red")):
+                              "an RTL contract with no must-fire entry: check 21 red"),
+                             ("M_RC_COMP_EARLY", "COMP_EARLY_MUT",
+                              "slot_on_composition marked proved with steps owed: check 21 red")):
         setattr(RC, attr, True)
         try:
             k21, _m = check_contracts()
         finally:
             setattr(RC, attr, False)
         kills.append((name, not k21, what))
+    # check 22: L4 hfree's gap premise (HfreeB.hrel_of_gap) on every window-certified image
+    ok22, msg22 = check_hfree(BB, LC, I)
+    print("  check 22 %s  %s" % ("GREEN" if ok22 else "RED  ", msg22))
+    k22, m22 = check_hfree(BB, LC, I, scheme="edf")
+    kills.append(("M_LC_HFREE_EDF", not k22,
+                  "the gap check over the EDF-certified images (pair_busy, uart_tx_busy short): "
+                  "check 22 red"))
+    # check 24: the FALLTHROUGH timeout's carried lag is reset (ArmW, 11-23)
+    ok24, msg24 = check_tmo_reset(BB, LC, I)
+    print("  check 24 %s  %s" % ("GREEN" if ok24 else "RED  ", msg24))
+    k24, _m = check_tmo_reset(BB, LC, I, chain_mut=True)
+    kills.append(("M_LC_TMO_CHAIN", not k24,
+                  "every no-timeout ARM read as a timed FALLTHROUGH ARM: check 24 red"))
+    # check 26: the renaming's premises enforced per image (Wilson 11-24, option 3)
+    ok26, msg26, tab26, pl26 = check_ft_premises(BB, LC, I)
+    print("  check 26 %s  %s" % ("GREEN" if ok26 else "RED  ", msg26))
+    for r in tab26:
+        print("           %-22s lane %d w%-3d off %-3d wait %d T %-4s PC+2 op %-3s  hnpf %s  hsrn %s  "
+              "hsurv %s  %s" % (r["image"], r["lane"], r["arm"], r["off"], r["cw"], r["T"],
+                                r["edge_op"], r["hnpf"], r["hsrn"],
+                                "n/a" if r["hsurv"] is None else r["hsurv"],
+                                "certified" if r["certified"] else "not certified"))
+    for case, (refused, why) in sorted(pl26.items()):
+        kills.append(("M_LC_FT_%s" % case.upper(), refused,
+                      "a planted image reaching the %s case is refused citing it: %s"
+                      % (case, (why or "")[:70])))
+    _ok, _m, _t, plm = check_ft_premises(BB, LC, I, mut=True)
+    kills.append(("M_LC_FT_PREM_OFF", any(not v[0] for v in plm.values()),
+                  "the three refusals off: the planted images are not refused for their premise"))
+    # check 27: no nested FT ARM certified (agent 1 / Wilson 11-24)
+    ok27, msg27, pl27 = check_ft_nested(BB, LC, I)
+    print("  check 27 %s  %s" % ("GREEN" if ok27 else "RED  ", msg27))
+    for gap, (refused, why) in sorted(pl27.items()):
+        kills.append(("M_LC_FT_NESTED_PC%d" % gap, refused,
+                      "a planted FT ARM at another's PC+%d is refused citing the nesting: %s"
+                      % (gap, (why or "")[:70])))
+    _ok, _m, pln = check_ft_nested(BB, LC, I, mut=True)
+    kills.append(("M_LC_FT_NEST_OFF", any(not v[0] for v in pln.values()),
+                  "the nesting refusal off: the planted nested images are not refused for it"))
+    # check 25: FT edge readiness only in the edge-first order (Wilson 11-24)
+    ok25, msg25 = check_ft_edge_order(BB, LC, I)
+    print("  check 25 %s  %s" % ("GREEN" if ok25 else "RED  ", msg25))
+    k25, _m = check_ft_edge_order(BB, LC, I, startup_mut=True)
+    kills.append(("M_LC_FT_STARTUP_READY", not k25,
+                  "an FT ARM captured at start-up given ft_edge readiness: check 25 red"))
+    # check 22g: the grid route (MixedClose.wb_close_mixed) for GRID_ROUTE lanes
+    ok22g, msg22g, cov22g = check_grid_route(BB, LC, I)
+    print("  check 22g %s  %s" % ("GREEN" if ok22g else "RED  ", msg22g))
+    k22g, _m, _c = check_grid_route(BB, LC, I, jitter_mut=True)
+    kills.append(("M_LC_GRID_JITTER", not k22g,
+                  "the window count with independent jitter (no grid): check 22g red"))
+    # check 22e: the EDF images at gap >= Rr + 2 (RespEdfLe), short exactly the owed, the grid
+    # route's lanes excluded
+    ok22e, msg22e = check_hfree(BB, LC, I, scheme="edf", slack=2, owed=EDF_HFREE_OWED,
+                                covered=cov22g)
+    print("  check 22e %s  %s" % ("GREEN" if ok22e else "RED  ", msg22e))
+    k22e, _m = check_hfree(BB, LC, I, scheme="edf", slack=3, owed=EDF_HFREE_OWED,
+                           covered=cov22g)
+    kills.append(("M_LC_EDF_LE_STRICT", not k22e,
+                  "the EDF check at the strict gap (Rr + 3): pair_busy short, not owed: check 22e red"))
+    # check 23: one price per word (Wilson 11-22)
+    ok23, msg23 = check_pricing(LC, I)
+    print("  check 23 %s  %s" % ("GREEN" if ok23 else "RED  ", msg23))
+    raw_price = LC._price
+    LC._price = lambda x, I: x["delay"]
+    try:
+        k23, _m = check_pricing(LC, I)
+    finally:
+        LC._price = raw_price
+    kills.append(("M_LC_PRICE_BYPASS", not k23,
+                  "lane_cert prices from the raw delay field: check 23 red"))
+    planted = ("lane_cert", "planted_by_gate.hex", 0, "OP_LEVEL")
+    PRICE_DEBT[planted] = "must-fire: a debt entry nothing disagrees with"
+    try:
+        k23s, _m = check_pricing(LC, I)
+    finally:
+        del PRICE_DEBT[planted]
+    kills.append(("M_LC_PRICE_DEBT_STALE", not k23s,
+                  "a PRICE_DEBT entry no longer seen: check 23 red"))
+    # M_LC_SYMDEF_PAYLOAD (Wilson 11-22): SYMDEF's payload read as its delay turns check 22 red
+    # on the symbol-generator images. Only on an ISA that has SYMDEF; there, fail-closed (no
+    # SYMDEF image in the universe -> the mutant survives -> red)
+    if hasattr(I, "OP_SYMDEF"):
+        LC.SYMDEF_MUT = True
+        try:
+            ks, _m = check_hfree(BB, LC, I)
+        finally:
+            LC.SYMDEF_MUT = False
+        kills.append(("M_LC_SYMDEF_PAYLOAD", not ks,
+                      "SYMDEF's payload read as its delay: check 22 red"))
+    else:
+        print("  must-fire M_LC_SYMDEF_PAYLOAD n/a  (this ISA has no OP_SYMDEF)")
     # M_LC_FT_UNSEEN / M_LC_FT_NOFLOOR
     orig_ft = PC.arm_is_ft
     PC.arm_is_ft = lambda x, I=None: False
@@ -1192,7 +1981,8 @@ def main():
     teeth = all(k for _n, k, _w in kills)
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
-             and ok20 and ok21)
+             and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25 and ok26
+             and ok27)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)

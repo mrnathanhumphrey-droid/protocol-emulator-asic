@@ -2,6 +2,9 @@
 """gate_lean_build -- the Lean proofs, built and audited in CI (Wilson 11-12, approved).
 
   1. `lake build` in lean/JLane exits 0
+  1b. `lake build replay` exits 0 -- the replay executable (Replay.lean, CI ln1's `lake exe
+     replay`), which the default target does not build: from 015df45 (11-13) to c9cef14 it did not
+     compile (Engine.npf unset) while this gate stayed green (found by ln1, 11-23)
   2. no `sorry` token in lean/JLane/JLane/*.lean outside comments
   3. no `axiom` declaration in those sources
   4. `#print axioms` for every theorem in KEY (the published results) -- run through
@@ -16,7 +19,8 @@
      theorem in PREMISES, the Prop binders of its REAL signature (read in the same generated
      file by a MetaM walk of the constant's type, no parsing of source text) must be exactly
      the binders PREMISES lists for it -- an unlisted premise and a listed binder the signature
-     lacks both turn this red. gate_lane_cert check 13 compares each READY_RULES rule's
+     lacks both turn this red. A Pi-shaped conclusion's unnamed arrows are counted, not named:
+     each spec declares `anon` and the count must match exactly (11-22). gate_lane_cert check 13 compares each READY_RULES rule's
      `applies` against its theorem's "applies" names here; the "contract" names form the
      run-level contract list, each to be mapped to its RTL contract and must-fire (next step).
 ALLOWED = {propext, Quot.sound}. Classical.choice is NOT allowed: the build does not depend on
@@ -26,11 +30,27 @@ MUST-FIRES, on a temporary copy of the tree:
   M_LEAN_SORRY   a theorem proved by `sorry` appended to SelfTimed.lean   -> check 2 red
   M_LEAN_AXIOM   an axiom, and a KEY-listed theorem that uses it           -> checks 3 and 4 red
   M_LEAN_CONST   proof_constants.json's pending_slack moved by one          -> check 5 red
-  M_LEAN_PREMISE_UNLISTED  an extra hypothesis `hplant` planted in ready_pc1_plain_T's
+  M_LEAN_PREMISE_UNLISTED  an extra hypothesis `hplant` planted in ready_pc1_plain_BK's
                  signature (the proof still builds)                         -> check 6 red
-All four are judged by the same `judge` as the clean arm (gate_meta's stub on it turns the gate
+  M_LEAN_EDGE_BUFFERED  BufEng's buffered word never loads and the buffer never clears: the edge
+                 word left in the buffer (Wilson 11-22, K3's buffer clause; EdgeBuf rests on
+                 WfB.bh and OrdB.o3, which no longer build)                 -> check 1 red
+  M_LEAN_SWAP_ALWAYS  SwapRen's RTL step flips the select at every retiring writeback (the
+                 no-swap ignored): sim_step no longer builds              -> check 1 red
+  M_LEAN_K6_UNTAGGED  EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the
+                 spare): K6Wf.hf6_step no longer builds                    -> check 1 red
+  M_LEAN_K6_SURV_INDEX  stepBK6 without K5's survive relabel (the surviving fetch keeps its
+                 old index): K6Ord no longer builds (z_psq, the relabel o4_step's survive case
+                 uses; checked 11-24)                                         -> check 1 red
+  M_LEAN_K6_NOARM  the armed run on K6's placement never arms (stepBT6's arming dropped): a
+                 no-swap window lane unarmed: K6Spec.stepBT6_quiet breaks first; with it stubbed,
+                 K6Arm (stepBT6_armed, under armB_step) -- checked 11-24   -> check 1 red
+  M_LEAN_REPLAY  Replay.lean's toEngine without its `npf` field (the 015df45 break)
+                                                                            -> check 1b red
+All six are judged by the same `judge` as the clean arm (gate_meta's stub on it turns the gate
 red). The other direction (a listed binder the signature lacks) is shown red on the clean
-build's binders with a stale name added to a copy of PREMISES (no rebuild).
+build's binders with a stale name added to a copy of PREMISES (no rebuild); likewise every
+declared `anon` count moved by one must be caught (11-22).
 
 POSITIVE TOKEN: `GATE lean-build: PASSED`.
 """
@@ -78,6 +98,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "first_stable", "arm_release_bus", "arm_release_T_bus",
        "ord_wbDly", "ord_release", "ord_late_free",
        "cnt_mono_run", "wb_bound_edf", "cnt_le_sum5", "wb_close_edf",
+       # RespEdfLe (edf_hfree, 11-23): hfree at or before the release (gap >= L + R + 2)
+       "lemA_run_n0", "lemmaA_n0", "wb_bound_edf_le", "wb_close_edf_le",
+       # GridPack (edf_hfree, uart_tx_busy piece 1): hM from the release grid
+       "decListR_len", "mem_decListR", "dec_spacing", "grid_inj", "pair_decListR", "grid_run",
+       "hM_grid",
+       # MixedClose (uart_tx_busy piece 2): the closure with one lane on the grid bound
+       "wb_close_mixed",
        "arm_release_ge", "arm_rd", "cap_zc", "cap_hn",
        # Slot.lean (Wilson 11-16): the guaranteed slot below USB receive
        "struct_stepS", "chargeS_le", "chargeS_own", "port_wait_boundS", "slot_waitS",
@@ -114,6 +141,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # RespWinB.lean (Wilson 11-18, slot_on_composition part A): the window bound on the
        # buffered engine with flushes and kill; A2 for a lane flushed at its own edges
        "stepBKK_ts_y", "ts_ge_startBK", "lemmaA_nBK", "wb_bound_winBK", "wb_bound_winBK_fl",
+       # RespWinB.lean (K4, agent 1 11-22): ts = the edge cycle at a flush; the release EngBK.rel
+       # (ts + 1 while the ghost reb is set, sticky through zero-delay writebacks) and its laws
+       "stepBKK_reb_y", "rel_flush_stepBK", "rel_step_leBK", "rel_wb_stepBK", "rel_flat_stepBK",
+       "rel_mono_winBK", "reb_lt_stepBK", "reb_lt_runBK", "rel_le_now",
        # NpfB.lean (Wilson 11-18, slot_on_composition step 1): the no-prefetch hold on runB
        "held_le_one", "want_frozenB", "npf_holdB", "npf_unlockB",
        # GapRunB.lean (Wilson 11-18, slot_on_composition step 2): GapRun on runB, hZC charging
@@ -130,7 +161,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # RestartB.lean (Wilson 11-18, step 3c): runBK between y's flushes is a trajectory
        "agree_stepBKK", "trajY_runBK", "wfB_runBK",
        # RestartB.lean (step 3c part 2): at f + 3 the flushed lane holds exactly its edge word
-       "frozen_stepBKK", "restart_three", "restart_runBK",
+       "frozen_stepBKK", "restart_three", "restart_runBK", "restart_rel_runBK",
        # RestartB.lean: a killed capture for y needs a flush of y one or two cycles before, so a
        # stretch with y unflushed (from two cycles back) is a trajectory
        "kill_prov", "kill_prov_runBK", "trajY_runBK_noflush",
@@ -145,7 +176,278 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "head_of_counts_T", "cnt_three_hits", "slot_two_fetch_T", "ready_pc2_plain_T",
        "disp_pick_T", "ready_pc2_arm_T",
        # SlotReadyB.lean (Wilson 11-19): the no-prefetch bridge behind READY_RULES pc1_not_npf
-       "npf_no_slot", "npf_no_issue_T")
+       "npf_no_slot", "npf_no_issue_T",
+       # ComposeB.lean (Wilson 11-19, composition L1): the run cut at y's last flush -- the
+       # restart window f+1 / f+2, and the stretch from f+3 as a well-formed trajectory
+       "last_true", "flush_cut", "restart_head_12", "restart_head_runBK", "stretch_after_flush",
+       # ComposeB.lean (composition L2): the first stretch, from a start with no kill pending
+       "no_kill_one", "stretch_first",
+       # ComposeB.lean (composition L3): the head over a whole run with flushes
+       "head_of_cert", "head_valid_runBK",
+       # ComposeB.lean (composition L4): hR on a stretch from wb_bound_winBK_fl
+       "hR_stretch", "hstart_after_flush",
+       # ComposeB.lean (K8 proof (b) on the armed engine runBA): no re-flush at f+1 / f+2
+       "no_rehit_two", "armInvB_runBA", "flush_spacing_runBA",
+       # ComposeB.lean (the bridge): the armed run IS runBK with winS / flS; FlushOk and K8 on it
+       "step_win_eq", "stepB_win_congr", "stepBKK_win_congr", "flushOk_win_congr", "now_runBA",
+       "runBA_proj", "flushOk_runBA", "flush_spacing_runBK",
+       # ComposeB.lean: hedge (the edge word at every flush) on the bridged run
+       "runBA_add", "wfBK_runBA", "armed_origin", "hedge_runBK", "hedge_runBK_armed",
+       # ComposeB.lean (ready_ft_edge_T step 2): the slot's capture for y on a stretch, unkilled
+       "slot_cap_stretch",
+       # ComposeB.lean (ready_ft_edge_T step 3): the first slot capture's fetch index
+       "least_or", "least_le", "base_psq", "psqB_keep", "psq_runBK", "slot_cap_index",
+       # ComposeB.lean (ready_ft_edge_T step 4): persistence to the edge, the run theorem
+       "held_persist_runBK", "ready_ft_edge_T",
+       # Count.lean (Wilson 11-19 flag ruling): at most one writeback (so one POST) per cycle
+       "wb_unique",
+       # OrderK.lean (K6 step 1): fetch order on the flushed run, under the keep premise KeepOk
+       "ordBK_init", "ordBK_step", "ordBK_run",
+       # OrderK.lean (K6 step 2): the edge word at the edge from the order (no hidx), hord derived
+       "hasEdge_of_head", "nr_le_runBK", "hord_runBK", "ready_ft_edge_K",
+       # OrderK.lean (K6 option 1): the keep premise from the arming chain, per-arming hidxA left
+       "nrB_armed", "nrB_arms", "nr_frozen", "keep_at_hit", "keepOk_runBK", "hkeep_runBK",
+       "ready_ft_edge_armed",
+       # SpareB.lean (Wilson 11-20, spare_capture): ready_*_T with hempty replaced by the held
+       # words retiring first
+       "wb_after_wb_T", "arm_wb_spare_T", "cnt_two_hits", "ready_pc1_spare_T",
+       "ready_pc2_plain_spare_T", "ready_pc2_arm_spare_T",
+       # OrderH.lean (Nate 11-20 option 1): hidxA from the head premise hidxH, order and keep
+       # proved together by strong induction on the arming time
+       "keep_at_hit_lt", "keepOk_runBK_lt", "hidxA_of_head", "hidxA_runBA",
+       "ready_ft_edge_head", "keep_at_hit_edge", "hidxA_at",
+       # OrderT.lean (Wilson 11-20 rulings 1a / 1b): the K6 timeout swap as the keep-flush that
+       # keeps PC+1; PC+1 captured by the deadline proved, not assumed
+       "ft_timeout_captured_T", "ready_ft_timeout_T",
+       # HfreeB.lean (composition L4 hfree, 11-21): hfree discharged on a stretch by strong
+       # induction -- the gap condition inside, the restart's release before
+       "hpre_after_flush", "hrel_of_gap", "hR_stretch_gap", "hR_stretch_nofree",
+       # HfreeB.lean (L4 hfree step 3b): an ARM writeback is its stretch's last on the bridged run
+       "runBA_succ", "stepBA_armed", "armed_after_arm", "arm_no_dec", "flS_runBK", "hrel_bridged",
+       # HfreeB.lean (composition part 2, Wilson 11-21): decision spacing on the bridged run
+       "ts_wb_bridged", "ts_mono_bridged", "hsep_bridged",
+       # SchedK11.lean (composition L4 hS, Wilson 11-21 ruling (b)): under K11 the masked
+       # dispatcher chooses as win while an unarmed lane is ready
+       "winA_eq_of_K11", "winA_ne_none_of_K11", "winA_unarmed", "winA_some", "winA_bprime",
+       "winA_released", "winS_eq_of_K11",
+       # CountBK.lean (closure step 2): the counting lemmas along runBK
+       "cntBK_succ_back", "cntBK_add", "cntBK_mono", "cntBK_reach", "cntBK_le_one_sep",
+       "cntBK_sparse_g", "cntBK_decOther_split",
+       # HfreeR.lean (closure step 3): hnf on every runBK; hfree in run coordinates
+       "ts_flush_stepBK", "rel_flush_runBK", "rel_after_flushBK", "hnf_runBK", "flush_or_clearBK",
+       "hfree_runBK",
+       "hrelR_bridged",
+       # CloseBK.lean (closure step 4b): wb_closeBK; hS = 0 under K11 + (b′) on the bridged run
+       "cntBK_decAny_split", "cntBK_zero_of", "wb_closeBK", "armed_persist", "unarmed_in_window",
+       "noDec_zero_K11", "wb_closeBK_K11",
+       # CloseBKSpan.lean (Wilson 11-21 span ruling): the closure in the certificate's span form
+       "dec_sepBK", "wb_iff_decBK", "cntBK_wb_shift", "wb_closeBK_span", "wb_closeBK_span_K11",
+       # CloseFSpan.lean (Wilson 11-21 usbdev ruling): the span closure on the flush run (usbdev stamps)
+       "cntF_add", "cntF_mono", "cntF_reach", "cntF_zero_of", "cntF_decOther_split", "cntF_decAny_split",
+       "dec_sepF", "wb_iff_decF", "cntF_wb_shift", "wb_close_spanF", "wb_close_spanT",
+       # PrioRespF.lean (Wilson 11-21 usbdev ruling): the USB lane's own bound on the flush run (hRz)
+       "relT_le_fl", "ts_monoF_fl", "ts_flushF", "ts_constF", "idle3F", "prio_respF", "prio_respT",
+       # EdfBF.lean (usbdev hpri): the USB lane's priority derived on the flush run
+       "dec_tsF1", "hpri_bF", "prio_resp_edfF", "prio_resp_edfT",
+       # FlushChain.lean (hspan flush lemma, runF half): the release chain across flushes
+       "ts_chainF_ge", "ts_chainT_ge",
+       # ChainBK.lean (hspan flush lemma, runBK half): the chain with an ARM's gap counted as the checker's
+       "gsumBA_skip", "tsBA_hit", "tsBA_nohit", "relBA_hit", "relBA_le", "relBA_wb", "relBA_flat",
+       "rel_chainBA_ge", "rel_chainBK_ge",
+       # UsbOn.lean (K13, Wilson 11-22): the slot yields to lane 0 only once usb_on is set
+       "usbFirst_off", "runBU_on", "runBU_off", "wfBU_run", "ordBU_run", "heldBU_step",
+       # ReadyBK.lean (hRdy, 11-22): the ready theorems on the flush run, stretch by stretch
+       "stretch_lift", "ready_pc1_plain_BK", "ready_pc2_plain_BK", "ready_pc2_arm_BK", "ready_pc1_spare_BK", "ready_pc2_plain_spare_BK", "ready_pc2_arm_spare_BK",
+       # RestartZS.lean (hZS, 11-22): the restart's start conditions derived from check 20's margins
+       "start_rel_runBK", "hZS0_runBK", "hHS0_runBK",
+       # EdgeBuf.lean (K3's buffer clause, Wilson 11-22): the edge word never in the buffer
+       "oldest_not_buffered", "edge_word_not_buffered_runBK", "edge_word_held_runBK",
+       # SecondB.lean (K12 model premise 5, 11-22): a second fetch never lands on an empty lane
+       "secB_step", "secB_run", "second_head_valid", "capSlot_second",
+       # SwapRen.lean (K12 Part A, 11-22): the RTL no-swap writeback is BufEng up to a renaming
+       "ren_portNextB", "ren_capTo", "ren_capBuf", "ren_loadToR", "sim_step",
+       # SwapRenK.lean (Part A lift L1 + L2, 11-22): through the flush and the armed step
+       "renK_base", "ren_keepSlot", "simK_step", "winA_not_armed", "renA_arms", "simA_step",
+       # ArmRel.lean (K11 derived, Wilson 11-22): an armed lane is not released before its edge
+       "K11At_of_unreleased", "edgeFirst_step", "edgeFirst_runBA", "armed_unreleased_runBA",
+       "K11At_runBA",
+       # ArmT.lean (Wilson 11-22: one armed run for both FT paths)
+       "hit_tmo_excl", "picked_armed_ends", "K11At_unless_ending", "stepBT_eq_stepBA",
+       "armInvT_step", "armInvT_runBT", "arming_cover", "ends_at_edge",
+       "keepTs_none", "stepBT_tmo_ts", "stepBT_tmo_reb",
+       # RtlRun.lean (piece 5's reference, 11-22): the RTL-side armed run, both FT paths
+       "renA_tmo", "renA_ends", "renK_keepTs", "simT_step",
+       # ArmP.lean (agent 1's replay 11-23): the plain ARM end, HALF, the plain timeout's halt
+       "rebase_none", "haltP_none", "pe_not_fl", "stepBPR_nt_no_tmo", "winA_halt",
+       "stepBPR_A_eq", "stepBPR_pe_ts", "stepBPR_pe_reb", "stepBPR_pe_rel", "stepBPR_ph_halt",
+       "stepBPR_halt_mono", "stepBPR_now",
+       # ArmP.lean, the clocked park (Wilson's ruling 11-23: it clears FALLTHROUGH) + watchdog
+       "fl_of_not_ft", "stepBPR_park", "stepBPR_wd_halt",
+       # the half-range bound, ahead side (11-23, agent 1's time-wrap question)
+       "stepBPR_ts", "stepBPR_disp", "stepBPR_halfAhead", "runBPR_halfAhead", "runBPR_ts_ahead",
+       # ... behind side item 1: ts / reb / release flat between writebacks
+       "stepBPR_ts_quiet", "stepBPR_reb_quiet", "runBPR_now", "runBPR_rel_flat",
+       "runBPR_behind_back", "runBPR_behind_back_ts",
+       # ... behind side item 2: the response bound re-proved on runBPR (per-cycle masked winner)
+       "stepBPR_st_step", "runR_st", "runR_now", "runR_ts_step", "runR_ts_mono", "runR_dec_wb",
+       "runR_wb_back", "runR_lemA", "wb_bound_winBPR", "isRun_runBPR", "runR_ts_flat",
+       "behind_winBPR",
+       # ... item 3: the closure, progress, both sides on runBPR
+       "runR_ts_mono2", "runR_wb_prev", "runR_wb_dec", "runR_noWB", "runR_ts_wb", "least_or_none",
+       "wb_close_BPR", "behind_all_BPR", "halfRange_BPR",
+       # ... item 4: the restart at every arming end, anchored at the release
+       "stepBPR_reb", "rel_eq", "runR_rel_step", "runR_rel_mono2", "runR_rel_flat2", "runR_wb_back2",
+       "wb_bound_rel", "wb_close_rel", "behind_rel", "winA_mask", "restart_at_edge", "isRun_shift",
+       "halfRange_episode",
+       # ... item 5: the late-start envelope and the FALLTHROUGH timeout
+       "progress_W", "from_anchor", "envelope_rel", "tmo_late", "restart_at_tmo",
+       "halfRange_after_tmo",
+       # ... item 6: the slack that pays the timeout's lag back
+       "cntW_shift", "notMid_after_wb", "reset_at_wb", "halfRange_after_tmo_reset",
+       # ... item 7: every included cycle is in a proved case
+       "runBPR_halt_mono", "episode_cover",
+       # ArmQ.lean (11-24): QUAL -- the latch (the park clears it, Wilson 11-23) and the qualifier
+       "stepBPQ_B", "runBPQ_B", "stepBPQ_park_qual", "stepBPQ_arm_qual", "stepBPQ_qual_keep",
+       "qual_no_edge", "qual_nt_no_end", "qual_nt_stays_armed",
+       # ArmQInv.lean (11-24): an armed lane is not in its own dispatch, kept by stepBPR; the
+       # no-timeout QUAL lane off USB stays armed for good
+       "armNC_of_unarmed", "disp_ne_masked", "no_arm_park", "armNC_step", "armNC_runBPR",
+       "qual_nt_step", "qual_nt_armed_forever",
+       # FtDrop.lean (11-24): lemma (b) restated on stepBKKR -- what an FT timeout leaves
+       # (probe points 4141 / 4142 / 4143, V2E1)
+       "ft_tmo_one_word", "ft_tmo_buf_empty", "ft_tmo_kill", "kill_files_nothingR", "ft_tmo_drop",
+       # ... K5 per path (Wilson 11-24): the timeout spares PC+1, the edge kills whatever is in
+       # flight
+       "pkillR", "ft_tmo_spare", "ft_edge_kill",
+       # ArmA.lean (11-24, Wilson's lemma (a) on K6's placement): while FT-armed the edge word is
+       # never in the head slot, on the RTL-side run (runBTR) with rule 1 in the engine
+       # (SwapRenK.rule1: the edge-tagged fetch / capture / load never into the head; Nate 11-24
+       # route 1); the tag's correctness (pett = the RTL's pedge) premised, checked by the replay
+       "armNCA_of_unarmed", "disp_ne_armed", "stepBTR_disp", "arms_wb", "armNCA_step",
+       "armNCA_run", "not_wb_armed", "stepBTR_sel", "sel_armed", "head_after_arm", "not_self",
+       "rule1_quiet", "tag_step", "tagInv_run", "tgtHead_of_cap", "head_step_tag", "port_cap",
+       "port_mid", "psq_mid", "baseA_psq", "baseA_bsq", "baseA_sq", "baseA_nokill",
+       "lemma_a_tag",
+       # ArmL2.lean (11-24, Wilson: every arming kind in the model; the park clears l_arm2): the
+       # two-pin level ARM latch over the QUAL run, and its hit condition (QUAL ignored on it)
+       "stepBQ2_Q", "runBQ2_Q", "runBQ2_B", "stepBQ2_park_arm2", "stepBQ2_arm_arm2",
+       "stepBQ2_arm2_keep", "armOK_arm2", "armOK_plain", "armEdges_qual", "armEdges_level",
+       # K6Spec.lean (11-24, Wilson option 2, stage S0): the spec engine's step on K6's placement
+       # (the RTL's flush / armed step with the no-swap computed on the state, ft_k6) and its quiet
+       # lemma -- off K6's cases it is BufEng's step; the empty renaming is the identity
+       "renE_of_false", "ren_of_false", "renK_of_false", "renA_of_false", "nwK_false",
+       "stepBK6_quiet", "stepBT6_quiet",
+       # K6Wf.lean (11-24, option 2, stage S1a): well-formedness on K6's placement (Wf6) kept by
+       # the new step -- HeadFirst / the buffer / SpareFill weakened exactly where the no-swap
+       # writeback leaves the head empty (a tagged spare, a tagged fetch into it); premises Ok6
+       "fill6_empty", "zact_new", "zact_old", "zact_ret", "issue6", "zsel_cases", "hf6_step",
+       "disp6_step", "fe6_step", "fnb6_step", "bh6_step", "sf6_step", "ki6_step", "wf6_step",
+       "wf6_of_wfBK", "wf6_run",
+       # K6Ord.lean (11-24, option 2, stage S1b): fetch order on K6's placement (Ord6: shape A,
+       # or the edge-first window B), kept with Wf6; K5's survive discharged (surv_of_ord)
+       "fill_one", "zsq_keep", "zsq_fill", "zcount_nofill", "ol_step", "nofill_bufcap",
+       "nofill_kept", "o3_step", "o4_step", "o5_step", "ord6_step", "slot_ne_next",
+       "surv_of_ord", "inv6_step", "inv6_run",
+       # K6Arm.lean (11-24, option 2, stage S2): the armed run on K6's placement (stepBT6 over
+       # stepBK6); Wf6 / Ord6 through the timeout's ts keep; ArmB (window lanes armed) discharges
+       # the order's dispatch premise; K3 at the edge = the select flips to the spare-held edge word
+       "keepTs_untag", "wf6_keepTs", "ord6_keepTs", "okOrd_disp_of_armB", "edge_flip",
+       "edge_flip_ord", "armB_step", "invA_step", "invA_run", "armB_init",
+       # K6Wait.lean (option 2, S3a, Wilson 11-25): PC+1 by the round robin after the no-swap
+       # writeback -- the charge split into its named terms (K13 USB receive first, slot fetches
+       # for other lanes, other lanes' branch 1), the rank on K6's step, the empty head
+       # persisting, the wait bound 22 + charges on the armed run
+       "chargeB_split", "phi_step6", "fill6_noHit", "empty_step6", "bounded_dec",
+       "port_waitT6", "pc1_wait_boundT6", "pc1_capturedT6",
+       # K6Ready.lean (option 2, S3b): the capture is PC+1 into the head (an in-flight edge-word or
+       # killed fetch spent first), held while armed, the valid head after the timeout's keep
+       "good_hit6", "buf_load6", "head_keep6", "buf_bad6", "clean_step6", "edge_survives6",
+       "hasEdge_of_head6", "armNCA_step6", "armNCA_run6", "bounded_least", "chargeSumT6_add",
+       "pc1_headT6", "pc1_readyT6", "pc1_heldT6",
+       # K6Resp.lean (S3 anchor, Wilson 11-29): the response bound on K6's armed run and the
+       # FT ARM's writeback-to-deadline margin the lift prices
+       "stepBT6_ts_reb", "runA_rel_step", "runA_lemA", "runA_wb_back2", "wb_bound_relA",
+       "ft_window_margin",
+       # WfY.lean / TrajB (S4a, option 1, Nate 11-29): the trajectory layer on lane-local
+       # well-formedness (WfY: disp / fe / fnb global, HeadFirst and buffer-behind-head of y) and
+       # the port as y reads it (PortY: the latched slot only when the port serves y)
+       "fill_emptyY", "cap_load_exclY", "slot_balanceY", "buf_balanceY", "held_stepY",
+       "head_of_heldY", "want_stepY", "held_le_oneY", "agree_prr", "phi_portY",
+       # K6Traj.lean (S4b): K6's armed run as lane y's trajectory -- one cycle agrees with stepB
+       # for a quiet y, WfY from Wf6 outside y's no-swap window, the stretch and the lift
+       "agree_base", "rule1_quiet_y", "loadToR_eq", "agree_stepBT6", "wfY_of_wf6",
+       "trajY_runBT6", "k6_stretch_lift",
+       # K6Rdy.lean (S4c item 1): the six slot readiness rules on K6's armed run
+       "k6_lift", "ready_pc1_plain_K6", "ready_pc2_plain_K6", "ready_pc2_arm_K6",
+       "ready_pc1_spare_K6", "ready_pc2_plain_spare_K6", "ready_pc2_arm_spare_K6",
+       # K6TrajW.lean (S6 L1/L2 step 1, 11-29): the stretch's conditions weakened (QuietW: no
+       # ld; a tagged capture / issue of y off its head), the lift and the readiness rules on it
+       "tc_y_false", "rule1_quiet_yW", "agree_stepBT6W", "quietW_of_quietY", "trajY_runBT6W",
+       "k6_stretch_liftW", "k6StretchW_of", "k6_liftW", "ready_pc1_plain_K6W",
+       "ready_pc2_plain_K6W", "ready_pc2_arm_K6W", "ready_pc1_spare_K6W",
+       "ready_pc2_plain_spare_K6W", "ready_pc2_arm_spare_K6W",
+       # K6QInv.lean (S6 L1/L2 step 2, 11-29): QuietW's run-invariant fields -- sedge only on a
+       # valid slot, bh from ns, ns for an unarmed lane, the kill's provenance (kc)
+       "sedge_actv_step6", "bh_of_nef", "nef_of_unarmed", "sedge_actvT6", "pkill_srcT6",
+       "sedge_actv_run6", "kill_prov6", "kc_stretch6",
+       # K6Tag.lean (step 3): cap / iss from the tag's provenance (TagProv, the converse of
+       # edge_tag, a premise until ruled) and K6StretchW assembled from the run
+       "portNextB_req_from", "issue_slot", "issW_of_head", "flight_stepT6", "pkill_prevT6",
+       "issue_stepT6", "head_flightT6", "cap_backT6", "wait_backT6", "req_backT6", "capW_run",
+       "k6StretchW_run",
+       # K6StretchRun.lean (step 4): L1 / L2 on K6's armed run -- ns kept along the stretch
+       # (nef_flushT6 / nef_stepT6), no tagged capture the two cycles after a flush, the stretches
+       "head_stayT6", "nef_flushT6", "nef_stepT6", "flush_tagT6", "cap_after_flush1",
+       "cap_after_flush2", "stretch_firstA", "stretch_after_flushA",
+       # K6Head.lean (step 5): L3 on K6's armed run -- cut at the last end / FT writeback; the
+       # restart window (head, empty buffer, held 1 or 2 at f + 3); headValid or armed at t
+       "held12_of_head", "ends_armed", "buf_flushT6", "spare_flushT6", "head_flushT6",
+       "buf_stayT6", "spare_stayT6", "no_disp_flush1", "no_wb_flush2", "head_valid_runBT6",
+       # K6Spacing.lean (B1): K8 on K6's armed run -- no end of y's arming the two cycles after one
+       "no_arms_flush1", "spacing_runBT6", "hit_spacing_runBT6",
+       # K6Restart.lean (B2): hZS on K6 -- the release at the restart, with a lag on a timeout
+       # (0 after an edge; check 20's margins unchanged at lag 0)
+       "start_relT6", "hZS0_runBT6", "hHS0_runBT6", "hlag_hitT6",
+       # K6Edge.lean (S4c item 2): ft_edge on K6's placement -- a held word keeps its slot and
+       # index while armed, the edge rebases ts, the edge word heads y at f + 1, released
+       "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6",
+       # K6Count.lean (S4c item 3, piece 1a): the closure's counting lemmas for cntA along any
+       # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
+       "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",
+       "cntA_le_of", "cntA_le_one_sep", "cntA_sparse_g", "ite_decA", "cntA_decOther_split",
+       "cntA_decAny_split",
+       # K6Tmo.lean (S4c item 3, piece 1b): the response bound across an FT timeout -- the pick
+       # keeps the release and is one undecided cycle; PC+1 within K + 2 (the certificate's
+       # xr = 1) under the same K-window budget, the pick left out of S
+       "cntA_or_le", "stepBT6_ts_reb_q", "stepBT6_rel_tmo", "runA_rel_step_q", "runA_rel_tmo",
+       "wb_bound_tmoA",
+       # K6Free.lean (S4c item 3, piece 1c): hnf / hfree with two kinds of flush -- the edge
+       # releases at now + 1, the timeout keeps the release; HrelA per writeback by its gap or
+       # vacuously for an ARM not timed out before its edge
+       "tmo_of_wb", "armed_stepBT6", "stepBT6_rel_hit", "stepBT6_rel_wb", "runA_rel_hit",
+       "runA_rel_nohit", "runA_rel_mono_nohit", "rel_after_hitA", "hnf_runA", "hit_or_clearA",
+       "hfree_runA", "hrelA_of_gap",
+       # K6Close.lean (S4c item 3, piece 1d): the per-lane bounds closed on K6's armed run in
+       # span form -- every writeback within K + 2 of its release (relA after an edge or from the
+       # start, tmoA after its own timeout); hM by the span rule (hG: K y + K z <= G z); S = 0
+       # while y is unarmed (K11, b', hws); the armed stretch's other-lane picks = hD (the
+       # _disarm_S charge; discharge is 1d'); the release chain with the timeout's kept release
+       "stA_wb_idle", "arms_wbA", "arms_false_of_st", "cntA_le_of_lt", "noDec_pickO",
+       "isRunA_shift", "last_armedA", "last_unarmedA", "runA_armed_succ", "runA_armE_succ",
+       "runA_armed_succ_false", "runA_ends_false", "runA_reb_lt", "runA_rel_le_dec",
+       "runA_dec_sep", "cntA_wb_shiftA", "runA_armed_wb", "runA_notmid", "armed_originA",
+       "dec_spanA", "wb_stepA", "wb_closeA", "gsumA_skip", "runA_rel_wb2", "rel_chainA_ge",
+       # K6Disarm.lean (S4c item 3, piece 1d'): hD discharged -- each armed-stretch pick is one
+       # other lane's (cntA_pickO_le), a pick ends the arming (pickZ_ends); a timeout pick within
+       # K z - 1 of its deadline (pick_boundA, Lemma A on the armed stretch); one lane's picks at
+       # most nD z per W-window by the pick-anchored span hspanD (hGD: K y + K z <= GD z + 1);
+       # writebacks and picks in one strong induction (closeA_joint)
+       "ite_pickO_le", "cntA_pickO_le", "pickZ_ends", "runA_ts_armed", "decOther_spanA",
+       "pick_boundA", "pickZ_spaceA", "disarmA", "closeA_joint", "wb_closeA_D",
+       # K6Pc2.lean (S4c item 3, piece 1e): PC+2's head after an edge flush on K6 -- released at
+       # f + 1, valid within 23 + B of it (S3b's pc1_headT6 from the empty head; unarmed until
+       # then, runA_unarmed_after_hit), under ft_flush_late's 25 + B
+       "runA_unarmed_after_hit", "pc2_edge_headT6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -188,6 +490,8 @@ CONSTS = {
 #: discharged.
 _TRAJ_CONTRACT = {"engine_model": ("hT",), "engine_wf": ("hWf",)}
 _PC2_SHAPE = ("ht", "hcap", "hcw", "hw12", "hw2t", "hw1", "hw2", "hfirst", "hmid", "hnr", "hrel")
+_PC2_SPARE_SHAPE = ("ht", "hcap", "hk", "hcw0", "hw01", "hw12", "hw2t", "hw0", "hw1", "hw2",
+                    "hfirst", "hmid", "hnr", "hrel")
 PREMISES = {
     "ready_pc1_plain_T": {
         "applies": {"arm_capture_empty": ("hempty",), "plain_edge_arm": ("hgap",),
@@ -210,18 +514,255 @@ PREMISES = {
                          disp_released_only=("hwin",)),
         "shape": _PC2_SHAPE,
     },
+    # SpareB (Wilson 11-20): hempty replaced by k held words retiring first -- shape, not a
+    # condition (the lane retires in order: the held words, then the ARM)
+    "ready_pc1_spare_T": {
+        "applies": {"plain_edge_arm": ("hgap",), "wait_in_margin": ("hC", "hcm")},
+        "contract": dict(_TRAJ_CONTRACT, slot_requester=("hq", "hold")),
+        "shape": ("ht", "hcap", "hk", "hcw0", "hw02", "hw2t", "hw0", "hw2", "hfirst", "hnr",
+                  "hrel"),
+    },
+    "ready_pc2_plain_spare_T": {
+        "applies": {"plain_edge_arm": ("hgap",), "pc1_not_npf": ("hq2", "hold2"),
+                    "d_ge_min": ("hd", "hd4"),
+                    "wait_in_margin": ("hC1", "hW1", "hC2", "hW2", "hcm")},
+        "contract": dict(_TRAJ_CONTRACT, slot_requester=("hq1", "hold1", "hq2", "hold2")),
+        "shape": _PC2_SPARE_SHAPE,
+    },
+    "ready_pc2_arm_spare_T": {
+        "applies": {"plain_edge_arm": ("hgap1",), "pc1_plain_edge_arm": ("hgap2",),
+                    "pc1_not_npf": ("hq2", "hold2"),
+                    "wait_in_margin": ("hC1", "hW1", "hC2", "hW2", "hcm")},
+        "contract": dict(_TRAJ_CONTRACT, slot_requester=("hq1", "hold1", "hq2", "hold2"),
+                         disp_released_only=("hwin",)),
+        "shape": _PC2_SPARE_SHAPE,
+    },
+    # OrderH (Wilson 11-20, K9 / K10): the FT edge word on the armed run. Every premise is a
+    # contract or the run's shape (its start from reset -- order, nothing armed -- the flush at
+    # f, and L3's valid head there, ComposeB.head_valid_runBK); no per-image condition
+    # ArmA (Wilson 11-24, lemma (a)): K6's placement on the RTL-side run with rule 1 in the
+    # engine; the no-swap writeback (ft_k6) and the edge tag (pett = the RTL's pedge) premised
+    "lemma_a_tag": {
+        "applies": {},
+        "contract": {"ft_placement": ("hnwk",), "edge_tag": ("htag",),
+                     "ft_startup_order": ("hk6",)},
+        "shape": ("h0", "harm", "hT0"),
+        # the conclusion's antecedent: y armed through cycle t0 + 1 + i
+        "anon": 1,
+    },
+    # K6Wf (11-24, option 2 S1a): Wf6 kept by the spec step on K6's placement. hO bundles Ok6; each
+    # field is a contract premise (Ok6's header names the RTL fact behind each)
+    "wf6_step": {
+        "applies": {},
+        "contract": {"slot_requester": ("hO",), "scan_ok": ("hO",), "ft_writeback": ("hO",),
+                     "branch1_unbuffered": ("hO",), "edge_tag": ("hO",),
+                     "k6_same_cycle_capture": ("hO",), "k6_same_cycle_issue": ("hO",),
+                     "k5_survive_landing": ("hO",)},
+        "shape": ("hW",),
+    },
+    # K6Ord (11-24, option 2 S1b): Wf6 + Ord6 together, K5's survive discharged. hB bundles Ok6B
+    # (Ok6 less surv), hD the order's two premises (OkOrd: disp, keepT)
+    "inv6_step": {
+        "applies": {},
+        "contract": {"slot_requester": ("hB",), "scan_ok": ("hB",), "ft_writeback": ("hB",),
+                     "branch1_unbuffered": ("hB",), "edge_tag": ("hB",),
+                     "k6_same_cycle_capture": ("hB",), "k6_same_cycle_issue": ("hB",),
+                     "armed_not_dispatched": ("hD",), "k6_timeout_keep": ("hD",)},
+        "shape": ("hW", "hR"),
+    },
+    # K6Arm (11-24, option 2 S2): the armed run; hO bundles OkA (Ok6B under the armed mask, K6's
+    # timeout keep, an FT writeback arms, the spare filed behind an empty head only when armed)
+    "invA_step": {
+        "applies": {},
+        "contract": {"slot_requester": ("hO",), "scan_ok": ("hO",), "ft_writeback": ("hO",),
+                     "branch1_unbuffered": ("hO",), "edge_tag": ("hO",),
+                     "k6_same_cycle_capture": ("hO",), "k6_same_cycle_issue": ("hO",),
+                     "k6_timeout_keep": ("hO",), "ft_arming": ("hO",),
+                     "k6_spare_after_arm": ("hO",)},
+        "shape": ("hW", "hR", "hA"),
+    },
+    "ready_ft_edge_head": {
+        "applies": {},
+        "contract": {"engine_wf": ("hI",), "slot_requester": ("hok",),
+                     "edge_timing": ("hedge",), "scan_ok": ("hscan",),
+                     "fetch_order": ("hidxH",)},
+        "shape": ("hO", "hA", "h0", "hfl", "hv"),
+    },
+    # OrderT (Wilson 11-20, K6 rulings 1a / 1b): the timeout word on the timeout path. Its one
+    # per-image condition is the timeout's room (the waits and the fill under T)
+    "ready_ft_timeout_T": {
+        "applies": {"timeout_room": ("hn", "hC1", "hW1", "hC2", "hW2"),
+                    # S3 (Wilson 11-25): hq2 / hold2 also a condition -- the requester stops
+                    # behind the empty head after the no-swap writeback (sq_ok), so they hold
+                    # only where both requests precede it (lane offset 0)
+                    "req_before_wb": ("hq2", "hold2")},
+        "contract": {"engine_wf": ("hI",), "engine_model": ("hT",),
+                     "slot_requester": ("hok", "hq1", "hold1", "hq2", "hold2"),
+                     "scan_ok": ("hF",), "timeout_order": ("hidx2", "hord")},
+        "shape": ("hτ", "hnf", "hfl"),
+    },
+    # K6Ready (Wilson 11-29, S3 lift): ft_timeout_rr's run theorem. rr_room: hd (23 + B < d, from
+    # T >= Rr + 26 + B by K6Resp.ft_window_margin) and hB (the window's charges, the certificate's
+    # B); hW is Wf6 along the armed run (K6Arm.invA_run under OkA's contracts)
+    "pc1_readyT6": {
+        "applies": {"rr_room": ("hd", "hB")},
+        "contract": {"slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "edge_tag": ("hW", "hsp", "hb0"),
+                     "k6_timeout_keep": ("hW", "hkeep"), "k6_pc1_first": ("hpet",)},
+        "shape": ("hy", "hnc", "harm", "hfl", "hend", "hh"),
+    },
+    # CloseBKSpan (Wilson 11-21, span ruling; PREMISES widening): the per-lane bound closed on
+    # the bridged run in span form -- the composition's L4 closure. Per-image: the non-arming
+    # writebacks' R + 3 gap (lane-cert check 22), the span checker's premise and the
+    # certificate's fixpoint (branch_budget._decisions, lane_cert.span_min); hS = 0 rests on
+    # the three scheduler contracts
+    "wb_closeBK_span_K11": {
+        "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                    "span_fixpoint": ("hG", "hK")},
+        "contract": {"edge_timing": ("hedge",), "disp_released_only": ("hwin",),
+                     "sched_bprime": ("hb",), "sched_names_ready": ("hws",),
+                     "sched_k11": ("hK11",)},
+        "shape": ("hA", "h0", "h0ts", "h0reb"),
+        # the conclusion's antecedents: t < T, P.live y, IsWB y (unnamed arrows)
+        "anon": 3,
+    },
+    # ReadyBK (hRdy, 11-22): the six ready_*_T on the flush run. Their per-image premises are the
+    # _T theorem's own (inside Rdy*, listed under the _T entry above); here the lift's: the
+    # requester, the start's well-formedness, the flushes' FlushOk, and the stretch t lies in
+    "ready_pc1_plain_BK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hstr",),
+    },
+    "ready_pc2_plain_BK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hstr",),
+    },
+    "ready_pc2_arm_BK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hstr",),
+    },
+    "ready_pc1_spare_BK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hstr",),
+    },
+    "ready_pc2_plain_spare_BK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hstr",),
+    },
+    "ready_pc2_arm_spare_BK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hstr",),
+    },
+    # ChainBK (11-22, the runBK flush lemma; on EngBK.rel since K4): the release chain with an
+    # arming writeback counted as the checker's ARM gap gA. hgw (gA <= dly + ext, less the rebase's
+    # cycle; the timeout path) and hge (release + gA <= edge + 1, the edge path) are the ARM gap's
+    # per-image facts -- the earliest edge after a
+    # release is the peer premise lane_cert prices (premises: arm_floor / arm_j), NOT contract
+    # K10 (edge_timing is hedge: the edge after the ARM's writeback)
+    "rel_chainBK_ge": {
+        "applies": {"arm_gap": ("hgw", "hge")},
+        "contract": {"edge_timing": ("hedge",)},
+        "shape": ("hA", "h0a", "hwa"),
+    },
 }
+#: RestartZS (hZS, 11-22): the stretch after y's last flush (hft, hfl, hedge, hlast: shape) and
+#: check 20's margins at its first retirement (applies restart_margin); conclusions Pi-shaped
+PREMISES.update({
+    "start_rel_runBK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hft", "hfl", "hedge", "hlast"),
+        "anon": 1,
+    },
+    "hZS0_runBK": {
+        "applies": {"restart_margin": ("hzm",)},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hft", "hfl", "hedge", "hlast"),
+        "anon": 4,
+    },
+    "hHS0_runBK": {
+        "applies": {"restart_margin": ("hhm",)},
+        "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
+        "shape": ("hft", "hfl", "hedge", "hlast"),
+        "anon": 4,
+    },
+})
+#: EdgeBuf (K3's buffer clause, 11-22): the run from a primed start (hI, hO: shape), the flushes'
+#: FlushOk (scan_ok), K3(a)'s keep (hkeep: fetch_order, as OrderK's) and the edge word present (hE)
+PREMISES.update({
+    "edge_word_not_buffered_runBK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "scan_ok": ("hF",), "fetch_order": ("hkeep",)},
+        "shape": ("hI", "hO"),
+    },
+    "edge_word_held_runBK": {
+        "applies": {},
+        "contract": {"slot_requester": ("hok",), "scan_ok": ("hF",), "fetch_order": ("hkeep",)},
+        "shape": ("hI", "hO", "hE"),
+    },
+})
+#: the M_LEAN_EDGE_BUFFERED plant (Wilson 11-22): BufEng's buffered word never loads and the buffer
+#: never clears -- the edge word stays in the buffer. (file, [(text, replacement)])
+EDGEBUF_PLANT = ("BufEng.lean", [
+    ("def loadTo (x : EngB) (l : Lane) (s : Slot) : Bool :=\n  x.buf l && decide (s = !x.e.sel l) && !x.e.actv l s",
+     "def loadTo (x : EngB) (l : Lane) (s : Slot) : Bool :=\n  false && (x.buf l && decide (s = !x.e.sel l) && !x.e.actv l s)"),
+    ("  else if (x.buf l && !x.e.spareValid l) = true then false\n",
+     "  else if (x.buf l && !x.e.spareValid l) = true then x.buf l\n"),
+])
+#: the M_LEAN_SWAP_ALWAYS plant (K12 Part A): the RTL step flips the select at every retiring
+#: writeback, the no-swap ignored. (file, [(text, replacement)])
+SWAP_PLANT = ("RtlStep.lean", [
+    ("  if nw l = true then x.e.sel l else selNext P x.e l\n",
+     "  selNext P x.e l\n"),
+])
+#: the M_LEAN_K6_UNTAGGED plant (option 2, S1a): ft_k6 no longer reads the spare's tag -- the
+#: no-swap writeback may leave an untagged word behind the empty head. (file, [(text, replacement)])
+K6_PLANT = ("RtlStepK.lean", [
+    ("  !((X.x.e.actv l (!X.x.e.sel l) && !X.sedge l (!X.x.e.sel l)) ||\n",
+     "  !((X.x.e.actv l (!X.x.e.sel l) && false) ||\n"),
+])
+#: the M_LEAN_K6_SURV_INDEX plant (option 2, S1b): the survive relabel removed -- the in-flight
+#: index after a survive is no longer the lane's next. (file, [(text, replacement)])
+K6S_PLANT = ("K6Spec.lean", [
+    ("      psq := if X.survK fl tm k = true then Z.x.nr X.x.e.pl else Z.x.psq } }\n",
+     "      psq := if X.survK fl tm k = true then Z.x.psq else Z.x.psq } }\n"),
+])
+#: the M_LEAN_K6_NOARM plant (option 2, S2): stepBT6 without the arming. (file, [(text, repl)])
+K6A_PLANT = ("K6Spec.lean", [
+    ("      else if A.arms P isArm l = true then true else A.armed l\n",
+     "      else A.armed l\n"),
+])
 #: the M_LEAN_PREMISE_UNLISTED plant: (file, theorem, the signature text it extends, the binder)
-PREMISE_PLANT = ("SlotReadyB.lean", "ready_pc1_plain_T",
-                 "theorem ready_pc1_plain_T (T : Nat)", "(hplant : (0 : Nat) = 0)")
+#: ⚠ planted in a theorem NOTHING calls: a planted premise in a theorem with a caller breaks the
+#: caller's build, so check 6 never runs (moved 11-22 from ready_pc1_plain_T, which ReadyBK now
+#: calls)
+PREMISE_PLANT = ("ReadyBK.lean", "ready_pc1_plain_BK",
+                 "theorem ready_pc1_plain_BK (hok : SReqB P sreq)", "(hplant : (0 : Nat) = 0)")
 PLANT_THM = "planted_by_gate"
 #: gate_mutant_kills' scratch-mutant registry (ruling AC2): this gate is the killer
 SCRATCH_MUTANTS = {
     "M_LEAN_SORRY": "a theorem proved by `sorry`, planted in a temp copy of the tree",
     "M_LEAN_AXIOM": "an axiom and a theorem using it, planted in a temp copy of the tree",
     "M_LEAN_CONST": "proof_constants.json's pending_slack moved by one, in a temp copy of the tree",
-    "M_LEAN_PREMISE_UNLISTED": "an extra hypothesis planted in ready_pc1_plain_T's signature, "
+    "M_LEAN_PREMISE_UNLISTED": "an extra hypothesis planted in ready_pc1_plain_BK's signature, "
                                "in a temp copy of the tree",
+    "M_LEAN_SWAP_ALWAYS": "SwapRen's RTL step flips the select at every retiring writeback (the "
+                          "no-swap ignored), in a temp copy of the tree",
+    "M_LEAN_EDGE_BUFFERED": "BufEng's buffered word never loads and the buffer never clears (the "
+                            "edge word left in the buffer), in a temp copy of the tree",
+    "M_LEAN_K6_UNTAGGED": "EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the "
+                          "spare), in a temp copy of the tree",
+    "M_LEAN_K6_SURV_INDEX": "stepBK6 without K5's survive relabel, in a temp copy of the tree",
+    "M_LEAN_K6_NOARM": "stepBT6 (the armed run on K6's placement) without the arming, in a temp "
+                       "copy of the tree",
 }
 
 
@@ -279,7 +820,14 @@ def premise_problems(binders, done, premises=None):
         for kind in ("applies", "contract"):
             for bs in spec[kind].values():
                 listed |= set(bs)
-        real = binders[thm]
+        # ⚠ the walk's telescope runs on into a Pi-shaped CONCLUSION (`∀ t, t < T → ...`): those
+        # arrows are unnamed (hygienic). Each spec declares how many it has (`anon`) and the
+        # count must match exactly -- an unnamed premise added to a signature changes it (red)
+        real = [b for b in binders[thm] if "_hyg" not in b]
+        anon = len(binders[thm]) - len(real)
+        if anon != spec.get("anon", 0):
+            probs.append("%s has %d unnamed binder(s), its premise list declares %d"
+                         % (thm, anon, spec.get("anon", 0)))
         for b in real:
             if b not in listed:
                 probs.append("premise %s of %s is unlisted (not applies / contract / shape)"
@@ -341,6 +889,10 @@ def judge(tree, names=KEY):
                        encoding="utf-8", errors="replace")
     if r.returncode != 0:
         return ["lake build failed: %s" % (r.stdout + r.stderr)[-300:]], {}
+    r = subprocess.run(["lake", "build", "replay"], cwd=tree, capture_output=True, text=True,
+                       encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        probs.append("lake build replay failed: %s" % (r.stdout + r.stderr)[-300:])
     s, a = scan(tree)
     if s:
         probs.append("`sorry` in %s" % ", ".join(s))
@@ -360,6 +912,9 @@ def judge(tree, names=KEY):
     return probs, got
 
 
+CRLF, LF = chr(13) + chr(10), chr(10)
+
+
 def _mutant_tree(kind):
     tmp = tempfile.mkdtemp(prefix="gate_lean_%s_" % kind)
     dst = os.path.join(tmp, "JLane")
@@ -371,6 +926,27 @@ def _mutant_tree(kind):
         k["pending_slack"] += 1
         with open(jp, "w", encoding="utf-8") as fh:
             json.dump(k, fh, indent=2)
+        return tmp, dst
+    if kind in ("edgebuf", "swap", "k6", "k6s", "k6a"):
+        f, reps = {"edgebuf": EDGEBUF_PLANT, "swap": SWAP_PLANT, "k6": K6_PLANT,
+                   "k6s": K6S_PLANT, "k6a": K6A_PLANT}[kind]
+        p = os.path.join(dst, "JLane", f)
+        src = open(p, encoding="utf-8").read().replace("\r\n", "\n")
+        for a, b in reps:
+            assert src.count(a) == 1, a
+            src = src.replace(a, b)
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(src)
+        return tmp, dst
+    if kind == "replay":
+        p = os.path.join(dst, "Replay.lean")
+        src = open(p, encoding="utf-8").read().replace(CRLF, LF)
+        a = "    cur := toLane r.cur" + LF
+        i = src.index(a) + len(a)
+        j = src.index("    npf := fun _ _ => false }", i) + len("    npf := fun _ _ => false }")
+        src = src[:i - 1] + " }" + src[j:]
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(src)
         return tmp, dst
     if kind == "premise":
         f, _thm, sig, plant = PREMISE_PLANT
@@ -393,6 +969,12 @@ def _mutant_tree(kind):
 
 
 def main() -> int:
+    # Lean's build output carries non-cp1252 characters (✔): a survived must-fire prints one, and
+    # under a cp1252 console that print crashed the gate instead of reporting it (found 11-22)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")
+    except Exception:                                   # noqa: BLE001
+        pass
     print("Lean build audit: lean/JLane, %d published theorems, axioms within {%s}"
           % (len(KEY), ", ".join(sorted(ALLOWED))))
     probs, got = judge(LEAN)
@@ -408,7 +990,8 @@ def main() -> int:
                  ", ".join(sorted(spec["contract"])), len(spec["shape"])))
     for p in probs:
         print("  ***", p)
-    for kind in ("sorry", "axiom", "const", "premise"):
+    for kind in ("sorry", "axiom", "const", "premise", "edgebuf", "swap", "k6", "k6s", "k6a",
+                 "replay"):
         tmp, tree = _mutant_tree(kind)
         try:
             mp, _ = judge(tree, KEY + ((PLANT_THM,) if kind in ("sorry", "axiom") else ()))
@@ -418,8 +1001,23 @@ def main() -> int:
         # (not merely by the source grep for `axiom`), the constants comparison, and the
         # premise list (the planted binder named as unlisted)
         want = {"sorry": "`sorry` in", "axiom": "outside {", "const": "in proof_constants",
-                "premise": "premise hplant of %s is unlisted" % PREMISE_PLANT[1]}[kind]
-        name = "PREMISE_UNLISTED" if kind == "premise" else kind.upper()
+                "premise": "premise hplant of %s is unlisted" % PREMISE_PLANT[1],
+                # the planted step breaks the invariants the lemma rests on: the tree no longer
+                # builds (BufEng's WfB / OrdB proofs, EdgeBuf downstream)
+                "edgebuf": "lake build failed",
+                # sim_step's select no longer matches: the tree does not build
+                "swap": "lake build failed",
+                # Wf6's HeadFirst exception needs the tag ft_k6 reads: the tree does not build
+                "k6": "lake build failed",
+                # Ord6's flight clause needs the survive relabel: the tree does not build
+                "k6s": "lake build failed",
+                # ArmB's window lanes are armed by the no-swap writeback's arming
+                "k6a": "lake build failed",
+                # the replay executable no longer compiles; the library still builds
+                "replay": "lake build replay failed"}[kind]
+        name = {"premise": "PREMISE_UNLISTED", "edgebuf": "EDGE_BUFFERED",
+                "swap": "SWAP_ALWAYS", "k6": "K6_UNTAGGED", "k6s": "K6_SURV_INDEX",
+                "k6a": "K6_NOARM", "replay": "REPLAY"}.get(kind, kind.upper())
         hit = [p for p in mp if want in p]
         red = bool(hit)
         print("  must-fire M_LEAN_%-6s %s  %s" % (name, "RED (killed)" if red else "*** SURVIVED",
@@ -435,6 +1033,18 @@ def main() -> int:
           % ("RED (caught)" if red else "*** NOT CAUGHT", (sp[0] if sp else "")[:100]))
     if not red:
         probs.append("a stale premise-list name was not caught")
+    # the unnamed-binder count (11-22), on the clean build's binders: every theorem with an
+    # `anon` count declared one too many -- each must be caught
+    anon_thms = sorted(t for t, v in PREMISES.items() if v.get("anon"))
+    off = {t: dict(v, anon=v.get("anon", 0) + 1) if t in anon_thms else v
+           for t, v in PREMISES.items()}
+    sp = premise_problems(binders, True, off)
+    red = bool(anon_thms) and all(any(p.startswith("%s has " % t) and "unnamed binder" in p
+                                      for p in sp) for t in anon_thms)
+    print("  premise list, unnamed-binder count off by one: %s  %s"
+          % ("RED (caught)" if red else "*** NOT CAUGHT", ", ".join(anon_thms) or "no anon spec"))
+    if not red:
+        probs.append("a wrong unnamed-binder count was not caught")
     if probs:
         print("GATE lean-build: FAILED (%d)" % len(probs))
         return 1

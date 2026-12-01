@@ -41,7 +41,11 @@
      the closed form on every window; the default certifies; `nodrain` stamps UNCERTIFIED; a
      next action bounded tighter than the drain is refused; no `within` -> byte-identical
      (must-fire M_PC_DRAIN_OFFBY1: the drain one past the search -> the closed form disagrees).
-     The agreement is checked on the DEFAULT path (arm late) only: early arming is withdrawn
+     The agreement is checked on the DEFAULT path (arm late) only: early arming is withdrawn.
+     Wilson 11-20: also on every `else abort` / `else continue` window of the SPI-master and
+     UART-TX lowerings, slot off and on (drain_closed_form_ft: the timeout path's refetched PC+2);
+     `else continue` slot on: the default certifies J 1, `nodrain` stamps UNCERTIFIED, a tighter
+     next action is refused (must-fire M_PC_FT_EDGEONLY: the drain on the edge path only)
   C14 arm='early' refused as withdrawn (the drain table alone uses it, counterfactual=True); more
      than MAX_PLAIN_ARM_RUN = 2 plain edge ARMs in a row refused (item 1b two deep; an FT ARM
      is outside the run) (must-fire M_PC_ARM3_PASS)
@@ -88,6 +92,7 @@ SCRATCH_MUTANTS = {
     "M_PC_ARM3_PASS": "killed in-process by this gate (C14)",
     "M_PC_FTPC1_PASS": "killed in-process by this gate (C15)",
     "M_PC_A2_NOPREM": "killed in-process by this gate (C11: A2 and the window certificate disagree)",
+    "M_PC_FT_EDGEONLY": "killed in-process by this gate (C13: else continue does not certify)",
     "M_ASM_MOD_ANY_OP": "pe_asm.MODS_MUT, killed in-process by this gate (C10)",
     "M_ASM_MOD_ANY_VALUE": "pe_asm.MODS_MUT, killed in-process by this gate (C10)",
 }
@@ -480,6 +485,109 @@ def c13():
     p0 = C.S.parse(body())
     if plain["image"] != C.lower(p0["v1"], 7)[0]:
         probs.append("C13 an image with no `within` is not byte-identical to the plain lowering")
+    return probs + c13_agree() + c13_continue()
+
+
+#: the mutant passes that re-run c13_continue (the rest skip it; the main pass runs it in full)
+CONTINUE_MUTANTS = ("M_PC_FT_EDGEONLY",)
+
+
+def c13_continue():
+    """Wilson 11-20 step 3: `else continue` on the same rules as `else abort`, slot on (SLOT = 2:
+    PC+2 ready on its edge entry -- slot off nothing certifies, c13_agree): the default drains
+    PC+1 and PC+2 and certifies J 1 at the closed form's drain; `nodrain` stamps UNCERTIFIED; a
+    next action bounded tighter than the drain is refused. Must-fire M_PC_FT_EDGEONLY: the
+    drain on the edge path only (PC+1 at D*) -> the timeout path's refetched PC+2 stays late."""
+    import branch_budget as BB
+    if C.MUT and C.MUT not in CONTINUE_MUTANTS:
+        return []
+    probs = []
+    saved = BB.SLOT
+    BB.SLOT = 2
+    try:
+        r = C.compile_spec(body(WIN % "continue"), seed=7)
+        wb = r["within_budget"]
+        lanes = sorted({x["lane"] for x in r["windows"]})
+        if not r["windows"]:
+            probs.append("C13 continue: no window compiled")
+        if wb is None or wb["B"] is None or any(wb["lanes"][ln]["max_late"] for ln in lanes):
+            probs.append("C13 continue: the default drain does not certify J 1 (%s)"
+                         % ((wb or {}).get("reason", "no budget")[:100]))
+        if r["stamp"]["status"] != "certified":
+            probs.append("C13 continue: stamp %s" % r["stamp"])
+        for x in r["windows"]:
+            if x["drain_found"] is None or x["drain"] != x["drain_cf"]:
+                probs.append("C13 continue lane %d ARM %d: drain %s (found %s), closed form %s"
+                             % (x["lane"], x["ARM_word"], x["drain"], x["drain_found"],
+                                x["drain_cf"]))
+        say("  C13 continue (slot 2): %d windows, drain %s, stamp %s"
+            % (len(r["windows"]), sorted({x["drain"] for x in r["windows"]}),
+               r["stamp"]["status"]))
+        nd = C.compile_spec(body(WIN % "continue nodrain"), seed=7)
+        if nd["stamp"]["status"] != "uncertified" or "nodrain" not in nd["stamp"]["reason"]:
+            probs.append("C13 continue nodrain: stamp %s" % nd["stamp"])
+        if any(x.get("drain") for x in nd["windows"]):
+            probs.append("C13 continue nodrain: a drain was added")
+        tight = body(WIN % "continue",
+                     "pattern Fall(uio5) -> Rise(uio1) during (0 ns, 50 ns) observed 3;")
+        ok, msg = refused_with(tight, "would push the next action past")
+        if not ok:
+            probs.append("C13 continue: a next action bounded tighter than the drain: %s"
+                         % msg[:120])
+    finally:
+        BB.SLOT = saved
+    return probs
+
+
+def uart_window_text(kind):
+    """the UART-TX lowering (uart_crc) with one window from its TX pin to a free wire"""
+    import pit_emit as PE
+    import run_pit_emit as V1
+    base = PE.emit(bytes(V1.IMAGES["uart_crc"]()), HZ).rstrip("\n").splitlines()
+    _i, _low0, route = C.lower(C.S.parse("\n".join(base) + "\n")["v1"], 7)
+    tx = [w for w in range(8) if C._route_pin(route, w) is not None][0]
+    free = [w for w in range(8) if C._route_pin(route, w) is None][0]
+    st = ("pattern Fall(uio%d) -> Fall(uio%d) within (2000 ns, 10000 ns) else %s "
+          "source datasheet \"X\";" % (tx, free, kind))
+    return "\n".join(base[:-1] + ["  " + st] + [base[-1]]) + "\n"
+
+
+#: the mutant passes that re-run c13_agree (the ones that move the drain or its terms); every
+#: other pass skips it -- the main pass runs it in full (Nate 11-21, gate time)
+AGREE_MUTANTS = ("M_PC_DRAIN_OFFBY1", "M_PC_ARMRETIRE_OFF")
+
+
+def c13_agree():
+    """Wilson 11-20 step 2: the search and the closed form agree on EVERY window -- `else
+    abort` (drain_closed_form) and `else continue` (drain_closed_form_ft) -- on the SPI-master
+    and UART-TX lowerings, slot off and slot on (SLOT = 2, where a FALLTHROUGH PC+2 is ready on
+    its edge entry). None on both sides where nothing certifies (PC+2 not edge-ready: the flush's
+    refill floor; or the plain lowering's lane not J 1). Red on any disagreement."""
+    import branch_budget as BB
+    if C.MUT and C.MUT not in AGREE_MUTANTS:
+        return []
+    probs = []
+    saved = BB.SLOT
+    try:
+        for slot in (None, 2):
+            BB.SLOT = slot
+            for name, mk in (("SPI", lambda kd: body(WIN % kd)), ("UART-TX", uart_window_text)):
+                for kind in ("abort", "continue"):
+                    parsed = C.S.parse(mk(kind))
+                    _i, low, route = C.lower(parsed["v1"], 7)
+                    _l, _r, w = C.windows(parsed["poset"], low, route, HZ)
+                    # the drain the compiler chose (None where the search found none)
+                    got = sorted({(x["drain"] if x["drain_found"] is not None else None,
+                                   x["drain_cf"]) for x in w["windows"]}, key=repr)
+                    tag = "C13 agree slot %s %s else %s" % (slot, name, kind)
+                    for x in w["windows"]:
+                        d = x["drain"] if x["drain_found"] is not None else None
+                        if d != x["drain_cf"]:
+                            probs.append("%s: lane %d ARM %d search %s, closed form %s"
+                                         % (tag, x["lane"], x["ARM_word"], d, x["drain_cf"]))
+                    say("  %s: %d windows, (search, closed form) %s" % (tag, len(w["windows"]), got))
+    finally:
+        BB.SLOT = saved
     return probs
 
 
@@ -528,125 +636,178 @@ def c15():
     return probs
 
 
-def judge():
-    probs = []
-    # C1
-    b, leads = RG.spi(1)
-    ev = G.extract(*b.trace())
-    recs = G.infer(ev, [(key("Fall", 3), "|>", key("Rise", 1))], HZ)
-    res = bytes(V1T.IMAGES["spi"]())
-    text = E2.emit2(res, recs, HZ)
-    try:
-        r = C.compile_spec(text, seed=7)
-    except C.Refused as e:
-        probs.append("C1 refused: %s" % e)
-        r = None
-    if r:
-        import run_pit_rt as RT
-        ref = bytes(RT.emulation(pit_emit.parse(pit_emit.emit(res, HZ)), random.Random(7))[0])
-        if r["image"] != ref:
-            probs.append("C1 image differs from run_pit_rt.emulation's (a second lowering?)")
-        if r["width"] != 1:
-            probs.append("C1 width %d, expected 1" % r["width"])
-        if not 0 < r["words"] <= C.N_WORDS:
-            probs.append("C1 words used %d, outside 1..%d" % (r["words"], C.N_WORDS))
-        win = [p for p in r["checkset"] if p["pred"] == "WINDOW"]
-        if len(win) != 1 or (win[0]["lo_cycles"], win[0]["hi_cycles"]) != (min(leads), max(leads)):
-            probs.append("C1 window %s, the golden bus drew %d..%d cycles"
-                         % ([(p["lo_cycles"], p["hi_cycles"]) for p in win], min(leads), max(leads)))
-        # the certified fields must BE the certificate (recomputed here from model/branch_budget);
-        # every other field claims nothing (OWED / UNCERTIFIED / not applicable)
-        import compile as CC
-        if r["cert"].get("A2") != CC.a2_line(r["image"]):
-            probs.append("C1 cert A2 is not the certificate's: %r" % r["cert"].get("A2"))
-        if r["cert"].get("branch_budget") != CC.branch_budget_line(r["image"]):
-            probs.append("C1 cert branch_budget is not the certificate's: %r"
-                         % r["cert"].get("branch_budget"))
-        # J floor: the recorded lanes must re-assemble to the image, and J_floor must be
-        # compute_j on ALL of them (recomputed here, unmutated)
-        import pe_asm
-        lanes, hdr, a, kw = r["lowered"]
-        if bytes(pe_asm.assemble(lanes, hdr, *a, **kw)) != r["image"]:
-            probs.append("C1 the recorded lowered lanes do not re-assemble to the image")
-        import cert_stamp as CS
-        st_img, st_lanes = CS.stamp(r["image"]), CS.stamp_lanes(lanes)
-        if st_img != st_lanes:
-            probs.append("C1 the image's stamp %s differs from compute_j on the lowered lanes %s"
-                         % (st_img, st_lanes))
-        if r["stamp"] != st_img or r["cert"].get("J_floor") != CS.line(st_img):
-            probs.append("C1 cert J_floor %r / stamp %s, the image's stamp is %s"
-                         % (r["cert"].get("J_floor"), r["stamp"], st_img))
-        rest = {a: v for a, v in r["cert"].items()
-                if a not in ("usb_coresident", "A2", "branch_budget", "J_floor")}
-        if not all(v.startswith(("OWED", "UNCERTIFIED", "not applicable")) for v in rest.values()):
-            probs.append("C1 cert claims more than the skeleton does: %s" % r["cert"])
-        if r["cert"].get("usb_coresident") != "not applicable (no USB receive)":
-            probs.append("C1 SPI image: usb_coresident %r" % r["cert"].get("usb_coresident"))
-    probs += c10()
-    probs += c11()
-    probs += c12()
-    probs += c13()
-    probs += c14()
-    probs += c15()
-    # C8: POSET_SPEC.md's generated passages match the constants file
-    import gen_spec_doc
-    probs += ["C8 %s" % p for p in gen_spec_doc.stale()]
-    # C7: the USB co-resident threshold (Wilson 11-12, option (i)), on images built by pe_isa
-    k = C.PC.load()
-    lim = k["coresident_usb"]
-    if k["coresident_min_d"] > lim:
-        probs.append("C7 coresident_usb %d no longer implies coresident_min_d %d"
-                     % (lim, k["coresident_min_d"]))
-    for usb, d, want in ((True, lim - 1, "refused"), (True, lim, "checked"), (False, lim - 1, "n/a")):
+#: the must-fire runs' section order (judge(first_red=True)): the static checks first, the
+#: slot-off/on C13 windows last (11-22: ~140 s of each ~150 s judge)
+FAST_FIRST = ("C2", "C3", "C4", "C5", "C6", "C8", "C7", "C9", "C1", "C12", "C14", "C15",
+              "C10", "C11", "C13")
+
+
+def judge(first_red=False):
+    """(problems, C1's compile result). `first_red` (the must-fire runs, 11-22): the
+    sections cheapest first, stopping at the first red one -- a mutant is killed by any red
+    section, and one that survives still runs every section. The gate's own run
+    (first_red=False) runs every section in the order it always has."""
+    c1_out = {"r": None}
+
+    def s_c1():
+        probs = []
+        # C1
+        b, leads = RG.spi(1)
+        ev = G.extract(*b.trace())
+        recs = G.infer(ev, [(key("Fall", 3), "|>", key("Rise", 1))], HZ)
+        res = bytes(V1T.IMAGES["spi"]())
+        text = E2.emit2(res, recs, HZ)
         try:
-            _u, line = C.target_check(usb_image(d, usb))
-            got = "checked" if line.startswith("checked") and str(lim) in line else \
-                  "n/a" if line.startswith("not applicable") else line
+            r = C.compile_spec(text, seed=7)
         except C.Refused as e:
-            m = str(e)
-            got = "refused" if (re.search(r"lane 1 word \d+: spacing %d < %d" % (d, lim), m)
-                                and "cannot share an image" in m) else "refused otherwise: %s" % m
-        if got != want:
-            probs.append("C7 %s image, co-resident lane at d=%d: %s, expected %s"
-                         % ("USB" if usb else "non-USB", d, got, want))
-    # C9: a co-resident lane whose fast section is reached only by a branch, past its first REARM
-    img, fast_word = multisection_image(lim)
-    first_rearm = [i for i, x in enumerate(C.I.lane_programs(img)[1][1])][-1]
-    if fast_word <= C.I.read_header(img, 1)["base_word"] + first_rearm:
-        probs.append("C9 the fast word is not past lane 1's first REARM (the case is void)")
-    try:
-        C.target_check(img)
-        probs.append("C9 multi-section image accepted: lane 1 word %d (spacing %d) not checked"
-                     % (fast_word, lim - 1))
-    except C.Refused as e:
-        if ("lane 1 word %d: spacing %d < %d" % (fast_word, lim - 1, lim)) not in str(e):
-            probs.append("C9 multi-section image refused, but not for lane 1 word %d: %s"
-                         % (fast_word, e))
-    # C2
-    ok, msg = refused_with(body("pattern Rise(uio1) -> Rise(uio2);", "pattern Rise(uio2) -> Rise(uio1);"),
-                           "cycle")
-    if not ok:
-        probs.append("C2 cycle not refused by name: %s" % msg)
-    # C3
-    six = ["pattern Rise(uio%d) -> Fall(uio%d);" % (w, w) for w in range(6)]
-    ok, msg = refused_with(body(*six), "Dilworth width 6 > 5")
-    if not ok:
-        probs.append("C3 width 6 not refused by name: %s" % msg)
-    # C4
-    nodes, edges = ["A", "B", "C", "D", "E"], {("A", "B"), ("D", "B"), ("B", "C"), ("B", "E")}
-    w = C.dilworth_width(nodes, edges)
-    if w != 2:
-        probs.append("C4 Dilworth width %d on A,D < B < C,E; expected 2" % w)
-    # C5
-    ok, msg = refused_with(body("pattern Rise(uio1) or Fall(uio1);"), "not in the compiler skeleton")
-    if not ok:
-        probs.append("C5 compound pattern not refused by name: %s" % msg)
-    # C6
-    t = pit_emit.emit(bytes(V1T.IMAGES["refused"]()), HZ)
-    ok, msg = refused_with(t, "lowering (run_pit_rt.emulation)")
-    if not ok:
-        probs.append("C6 non-emulable v1 spec not refused through the lowering: %s" % msg)
-    return probs, r
+            probs.append("C1 refused: %s" % e)
+            r = None
+        if r:
+            import run_pit_rt as RT
+            ref = bytes(RT.emulation(pit_emit.parse(pit_emit.emit(res, HZ)), random.Random(7))[0])
+            if r["image"] != ref:
+                probs.append("C1 image differs from run_pit_rt.emulation's (a second lowering?)")
+            if r["width"] != 1:
+                probs.append("C1 width %d, expected 1" % r["width"])
+            if not 0 < r["words"] <= C.N_WORDS:
+                probs.append("C1 words used %d, outside 1..%d" % (r["words"], C.N_WORDS))
+            win = [p for p in r["checkset"] if p["pred"] == "WINDOW"]
+            if len(win) != 1 or (win[0]["lo_cycles"], win[0]["hi_cycles"]) != (min(leads), max(leads)):
+                probs.append("C1 window %s, the golden bus drew %d..%d cycles"
+                             % ([(p["lo_cycles"], p["hi_cycles"]) for p in win], min(leads), max(leads)))
+            # the certified fields must BE the certificate (recomputed here from model/branch_budget);
+            # every other field claims nothing (OWED / UNCERTIFIED / not applicable)
+            import compile as CC
+            if r["cert"].get("A2") != CC.a2_line(r["image"]):
+                probs.append("C1 cert A2 is not the certificate's: %r" % r["cert"].get("A2"))
+            if r["cert"].get("branch_budget") != CC.branch_budget_line(r["image"]):
+                probs.append("C1 cert branch_budget is not the certificate's: %r"
+                             % r["cert"].get("branch_budget"))
+            # J floor: the recorded lanes must re-assemble to the image, and J_floor must be
+            # compute_j on ALL of them (recomputed here, unmutated)
+            import pe_asm
+            lanes, hdr, a, kw = r["lowered"]
+            if bytes(pe_asm.assemble(lanes, hdr, *a, **kw)) != r["image"]:
+                probs.append("C1 the recorded lowered lanes do not re-assemble to the image")
+            import cert_stamp as CS
+            st_img, st_lanes = CS.stamp(r["image"]), CS.stamp_lanes(lanes)
+            if st_img != st_lanes:
+                probs.append("C1 the image's stamp %s differs from compute_j on the lowered lanes %s"
+                             % (st_img, st_lanes))
+            if r["stamp"] != st_img or r["cert"].get("J_floor") != CS.line(st_img):
+                probs.append("C1 cert J_floor %r / stamp %s, the image's stamp is %s"
+                             % (r["cert"].get("J_floor"), r["stamp"], st_img))
+            rest = {a: v for a, v in r["cert"].items()
+                    if a not in ("usb_coresident", "A2", "branch_budget", "J_floor")}
+            if not all(v.startswith(("OWED", "UNCERTIFIED", "not applicable")) for v in rest.values()):
+                probs.append("C1 cert claims more than the skeleton does: %s" % r["cert"])
+            if r["cert"].get("usb_coresident") != "not applicable (no USB receive)":
+                probs.append("C1 SPI image: usb_coresident %r" % r["cert"].get("usb_coresident"))
+        c1_out["r"] = r
+        return probs
+
+    def s_c8():
+        probs = []
+        # C8: POSET_SPEC.md's generated passages match the constants file
+        import gen_spec_doc
+        probs += ["C8 %s" % p for p in gen_spec_doc.stale()]
+        return probs
+
+    def s_c7():
+        probs = []
+        k = C.PC.load()
+        lim = k["coresident_usb"]
+        # C7: the USB co-resident threshold (Wilson 11-12, option (i)), on images built by pe_isa
+        if k["coresident_min_d"] > lim:
+            probs.append("C7 coresident_usb %d no longer implies coresident_min_d %d"
+                         % (lim, k["coresident_min_d"]))
+        for usb, d, want in ((True, lim - 1, "refused"), (True, lim, "checked"), (False, lim - 1, "n/a")):
+            try:
+                _u, line = C.target_check(usb_image(d, usb))
+                got = "checked" if line.startswith("checked") and str(lim) in line else \
+                      "n/a" if line.startswith("not applicable") else line
+            except C.Refused as e:
+                m = str(e)
+                got = "refused" if (re.search(r"lane 1 word \d+: spacing %d < %d" % (d, lim), m)
+                                    and "cannot share an image" in m) else "refused otherwise: %s" % m
+            if got != want:
+                probs.append("C7 %s image, co-resident lane at d=%d: %s, expected %s"
+                             % ("USB" if usb else "non-USB", d, got, want))
+        return probs
+
+    def s_c9():
+        probs = []
+        lim = C.PC.load()["coresident_usb"]
+        # C9: a co-resident lane whose fast section is reached only by a branch, past its first REARM
+        img, fast_word = multisection_image(lim)
+        first_rearm = [i for i, x in enumerate(C.I.lane_programs(img)[1][1])][-1]
+        if fast_word <= C.I.read_header(img, 1)["base_word"] + first_rearm:
+            probs.append("C9 the fast word is not past lane 1's first REARM (the case is void)")
+        try:
+            C.target_check(img)
+            probs.append("C9 multi-section image accepted: lane 1 word %d (spacing %d) not checked"
+                         % (fast_word, lim - 1))
+        except C.Refused as e:
+            if ("lane 1 word %d: spacing %d < %d" % (fast_word, lim - 1, lim)) not in str(e):
+                probs.append("C9 multi-section image refused, but not for lane 1 word %d: %s"
+                             % (fast_word, e))
+        return probs
+
+    def s_c2():
+        probs = []
+        # C2
+        ok, msg = refused_with(body("pattern Rise(uio1) -> Rise(uio2);", "pattern Rise(uio2) -> Rise(uio1);"),
+                               "cycle")
+        if not ok:
+            probs.append("C2 cycle not refused by name: %s" % msg)
+        return probs
+
+    def s_c3():
+        probs = []
+        # C3
+        six = ["pattern Rise(uio%d) -> Fall(uio%d);" % (w, w) for w in range(6)]
+        ok, msg = refused_with(body(*six), "Dilworth width 6 > 5")
+        if not ok:
+            probs.append("C3 width 6 not refused by name: %s" % msg)
+        return probs
+
+    def s_c4():
+        probs = []
+        # C4
+        nodes, edges = ["A", "B", "C", "D", "E"], {("A", "B"), ("D", "B"), ("B", "C"), ("B", "E")}
+        w = C.dilworth_width(nodes, edges)
+        if w != 2:
+            probs.append("C4 Dilworth width %d on A,D < B < C,E; expected 2" % w)
+        return probs
+
+    def s_c5():
+        probs = []
+        # C5
+        ok, msg = refused_with(body("pattern Rise(uio1) or Fall(uio1);"), "not in the compiler skeleton")
+        if not ok:
+            probs.append("C5 compound pattern not refused by name: %s" % msg)
+        return probs
+
+    def s_c6():
+        probs = []
+        # C6
+        t = pit_emit.emit(bytes(V1T.IMAGES["refused"]()), HZ)
+        ok, msg = refused_with(t, "lowering (run_pit_rt.emulation)")
+        if not ok:
+            probs.append("C6 non-emulable v1 spec not refused through the lowering: %s" % msg)
+        return probs
+
+    sections = [("C1", s_c1), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
+                ("C14", c14), ("C15", c15), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
+                ("C2", s_c2), ("C3", s_c3), ("C4", s_c4), ("C5", s_c5), ("C6", s_c6)]
+    if first_red:
+        sections.sort(key=lambda s: FAST_FIRST.index(s[0]))
+    probs = []
+    for _name, f in sections:
+        probs += f()
+        if first_red and probs:
+            break
+    return probs, c1_out["r"]
 
 
 def main() -> int:
@@ -673,7 +834,7 @@ def main() -> int:
         # IN-PROCESS, through the same `judge` (gate_meta's stub hides the mutants too)
         C.MUT = m
         try:
-            mp, _ = judge()
+            mp, _ = judge(first_red=True)
         except Exception as e:
             mp = ["crash: %r" % e]
         finally:

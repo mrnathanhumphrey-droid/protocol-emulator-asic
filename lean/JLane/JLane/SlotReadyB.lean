@@ -29,7 +29,7 @@ theorem held_of_head (x : EngB) (y : Lane) (h : x.e.headValid y = true) : 1 ≤ 
     exact Nat.le_add_right_of_le (Nat.le_add_left _ _)
 
 /-- A retiring lane holds its head (the dispatcher reads only a valid head, `WfB.disp`). -/
-theorem held_of_ret (P : Program) (x : EngB) (hW : WfB x) (y : Lane) (h : IsRet P y x.e) :
+theorem held_of_ret (P : Program) (x : EngB) (y : Lane) (hW : WfY y x) (h : IsRet P y x.e) :
     1 ≤ x.held y := by
   have hd := hW.disp (by rw [h.1]; decide)
   rw [h.2.1] at hd
@@ -43,7 +43,7 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
 `y` in `(w2, t)`; `q < t`: a capture for `y`. If `q ≥ w2`, or `q < w2` with `y` holding a word at
 `q` and no retirement of `y` in `[q, w2)`, then `y`'s head is valid at `t`. -/
 theorem ready_of_capture_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (w2 q t : Nat) (ht : t ≤ T) (hw2t : w2 < t) (hqt : q < t)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (w2 q t : Nat) (ht : t ≤ T) (hw2t : w2 < t) (hqt : q < t)
     (hw2 : IsRet P y (τ w2).e)
     (hnr : cntT τ (fun z => IsRet P y z.e) (w2 + 1) = cntT τ (fun z => IsRet P y z.e) t)
     (hq : Hit y (τ q).e)
@@ -60,7 +60,7 @@ theorem ready_of_capture_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
   have hRw : cntT τ (fun z => IsRet P y z.e) (w2 + 1) =
       cntT τ (fun z => IsRet P y z.e) w2 + 1 := by
     rw [cntT_succ, if_pos hw2]
-  apply head_of_held _ (hWf t ht) y
+  apply head_of_heldY _ y (hWf t ht)
   rcases Nat.lt_or_ge q w2 with hlt | hge
   · obtain ⟨h1, hc⟩ := hbefore hlt
     omega
@@ -72,7 +72,7 @@ theorem ready_of_capture_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
     · -- q = w2: the retiring word was held
       have hqw : q = w2 := by omega
       subst hqw
-      have h1 := held_of_ret P (τ q) (hWf q (by omega)) y hw2
+      have h1 := held_of_ret P (τ q) y (hWf q (by omega)) hw2
       omega
 
 /-- **The port**: a slot issue for `y` at a scan of the trajectory is `y`'s capture three cycles
@@ -197,7 +197,7 @@ the wait `W = rem + L_REFILL · C` (`rem`: the port's cycles to its next scan at
 capture three cycles after the issue, valid the cycle after); `w2` the retirement before `t` with
 none of `y`'s in `(w2, t)`; and before `w2`, from the raise on, `y` holding a word and retiring
 only at `w2`. Then `y`'s head is valid at `t`. -/
-theorem slot_ready_T (T : Nat) (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfB (τ n))
+theorem slot_ready_T (T : Nat) (hT : TrajY P win usb sreq y τ T) (hWf : ∀ n, n ≤ T → WfY y (τ n))
     (old : Lane → Bool) (a W C w2 t : Nat) (ht : t ≤ T) (hat : a + W + 4 ≤ t) (hw2t : w2 < t)
     (hq : ∀ j, a ≤ j → j ≤ a + W → (∀ i, a ≤ i → i < j → ¬SlotForB P usb sreq y (τ i)) →
       (sreq (τ j)).isSome = true)
@@ -271,7 +271,7 @@ theorem disp_drive_T (T : Nat) (hT : TrajY P win usb sreq y τ T) (n : Nat) (hn 
 /-- **A writeback reads a head valid for the two cycles before it**: if `y` writes back at `w`
 and its head is empty at `c < w`, then `c + 3 ≤ w`. -/
 theorem wb_after_empty_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (c w : Nat) (hw : w ≤ T) (hcw : c < w)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (c w : Nat) (hw : w ≤ T) (hcw : c < w)
     (hwb : IsWB y (τ w).e) (hc : (τ c).e.headValid y = false) : c + 3 ≤ w := by
   -- the head is valid at w (the dispatcher reads only a valid head)
   have hvw : (τ w).e.headValid y = true := by
@@ -298,13 +298,13 @@ theorem wb_after_empty_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
     rw [hc] at hv1; cases hv1
 
 /-- An empty head holds nothing (HeadFirst; a buffered word sits behind a valid head). -/
-theorem held_zero_of_empty (x : EngB) (hW : WfB x) (h : x.e.headValid y = false) :
+theorem held_zero_of_empty (x : EngB) (hW : WfY y x) (h : x.e.headValid y = false) :
     x.held y = 0 := by
-  have hs := hW.hf y h
+  have hs := hW.hf h
   have hb : x.buf y = false := by
     cases hb : x.buf y
     · rfl
-    · have := hW.bh y hb
+    · have := hW.bh hb
       rw [h] at this; cases this
   unfold EngB.held nslots
   unfold Engine.headValid at h
@@ -319,7 +319,7 @@ retirement `w2`, `y`'s first after `c`; `t` with `y` released (`ts ≤ now`) and
 `y` in `(w2, t)`; ArmRetire's gap at `w2`; the requester's contract from `c + 1` with `C`
 charged scans and `L_REFILL · C ≤ P1B_MARGIN_SCAN`. Then `y`'s head is valid at `t`. -/
 theorem ready_pc1_plain_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (old : Lane → Bool) (c w2 t C : Nat) (ht : t ≤ T)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (old : Lane → Bool) (c w2 t C : Nat) (ht : t ≤ T)
     (hcap : Hit y (τ c).e) (hempty : (τ c).e.headValid y = false) (hcw : c < w2) (hw2t : w2 < t)
     (hw2 : IsRet P y (τ w2).e)
     (hfirst : cntT τ (fun z => IsRet P y z.e) c = cntT τ (fun z => IsRet P y z.e) w2)
@@ -381,13 +381,13 @@ far enough out by the margins: `p1b2_margin_plain_scan` (PC+1 plain, spacing `d`
 /-- **Head from counts.** If at `t` the retirements of `y` since `c` are fewer than `y`'s holding
 at `c` plus its captures since `c`, `y`'s head is valid at `t`. -/
 theorem head_of_counts_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (c t : Nat) (hct : c ≤ t) (ht : t ≤ T)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (c t : Nat) (hct : c ≤ t) (ht : t ≤ T)
     (h : cntT τ (fun z => IsRet P y z.e) t + 1 + cntT τ (fun z => Hit y z.e) c ≤
       cntT τ (fun z => IsRet P y z.e) c + (τ c).held y + cntT τ (fun z => Hit y z.e) t) :
     (τ t).e.headValid y = true := by
   have hrt := held_runT P win usb sreq y τ T hT hWf t ht
   have hrc := held_runT P win usb sreq y τ T hT hWf c (by omega)
-  apply head_of_held _ (hWf t ht) y
+  apply head_of_heldY _ y (hWf t ht)
   omega
 
 /-- Three captures for `y` at `c < q1 < q2 < t`. -/
@@ -447,7 +447,7 @@ retirements of `y` in `[c, t)`; PC+2 released at `t` (`ts ≤ now`), `d` past PC
 (`hd`: the certificate's spacing, `d ≥ p1b2_plain_min_d` = 4); the two waits inside the margin
 `d - 4`. Then `y`'s head is valid at `t`. -/
 theorem ready_pc2_plain_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n)) (old : Lane → Bool) (c w1 w2 t d W1 W2 C1 C2 : Nat)
+    (hWf : ∀ n, n ≤ T → WfY y (τ n)) (old : Lane → Bool) (c w1 w2 t d W1 W2 C1 C2 : Nat)
     (ht : t ≤ T) (hcap : Hit y (τ c).e) (hempty : (τ c).e.headValid y = false)
     (hcw : c < w1) (hw12 : w1 < w2) (hw2t : w2 < t)
     (hw1 : IsRet P y (τ w1).e) (hw2 : IsRet P y (τ w2).e)
@@ -525,7 +525,7 @@ picked only once released (`hwin`, the shipped dispatcher's rule), so it writes 
 ArmRetire's gap after that (`hgap2`): `P1B2_REL_ARM` = 9 past `c`. The two waits inside the
 margin `P1B2_MARGIN_ARM_SCAN` (= 0). Then `y`'s head is valid at `t`. -/
 theorem ready_pc2_arm_T (T : Nat) (hT : TrajY P win usb sreq y τ T)
-    (hWf : ∀ n, n ≤ T → WfB (τ n))
+    (hWf : ∀ n, n ≤ T → WfY y (τ n))
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (old : Lane → Bool) (c w1 w2 t W1 W2 C1 C2 : Nat)
     (ht : t ≤ T) (hcap : Hit y (τ c).e) (hempty : (τ c).e.headValid y = false)
