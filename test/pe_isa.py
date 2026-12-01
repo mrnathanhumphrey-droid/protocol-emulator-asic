@@ -343,6 +343,9 @@ def act_observe(flag, delay) -> bytes:
 
 
 def act_win(lo, prescale, delay, pin=0, level=0) -> bytes:
+    # PLACEMENT (agent 2 / Wilson 12-01): WIN, then A's LEVEL, then the windowed ARM covers the
+    # whole blind interval from A to the arming; WIN directly before the ARM leaves [A, WIN] (about
+    # D* + L) unseen. pe_isa accepts both: at most one LEVEL between WIN and its windowed ARM.
     """WIN: open the lane's window at this word's writeback. `lo` (0..1023) is in ticks of
     `prescale` cycles (1, 16, 256 or 4096); `delay` is this word's own release delay, i.e. the
     time to the windowed ARM that must follow it. lo rides in {count, q, pinb} (bits 11:2).
@@ -849,8 +852,16 @@ def arm_problems(img):
             break
         x = _unpack(ACT_FIELDS, img[a:a + ACT_BYTES], ACT_BYTES)
         if x["op"] == OP_WIN:
-            nxt = (_unpack(ACT_FIELDS, img[a + ACT_BYTES:a + 2 * ACT_BYTES], ACT_BYTES)
-                   if a + 2 * ACT_BYTES <= len(img) else None)
+            # the windowed ARM is the NEXT word, or the one after A's LEVEL: WIN, A, ARM -- the
+            # placement that opens the window and B's snapshot before A moves its pin, so the whole
+            # blind interval from A to the arming is covered (agent 2 / Wilson 12-01)
+            def _w(k):
+                o = a + k * ACT_BYTES
+                return (_unpack(ACT_FIELDS, img[o:o + ACT_BYTES], ACT_BYTES)
+                        if o + ACT_BYTES <= len(img) else None)
+            nxt = _w(1)
+            if nxt is not None and nxt["op"] == OP_LEVEL:
+                nxt = _w(2)
             if nxt is None or nxt["op"] != OP_ARM or not nxt["count"] & ARM_CNT_WIN:
                 out.append("word %d: WIN not followed by a WINDOWED ARM -- a window "
                            "nothing judges" % w)
@@ -879,6 +890,8 @@ def arm_problems(img):
             # the windowed ARM (12-01): its window is the WIN word just before it
             prev = (_unpack(ACT_FIELDS, img[a - ACT_BYTES:a], ACT_BYTES)
                     if w > 0 else None)
+            if prev is not None and prev["op"] == OP_LEVEL and w > 1:      # WIN, A's LEVEL, ARM
+                prev = _unpack(ACT_FIELDS, img[a - 2 * ACT_BYTES:a - ACT_BYTES], ACT_BYTES)
             if x["mod"] & ARM_MOD_LEVEL2:
                 out.append("word %d: WINDOWED two-pin LEVEL ARM -- a level already true "
                            "would be EARLY at once" % w)

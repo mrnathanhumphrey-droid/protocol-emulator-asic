@@ -27,7 +27,8 @@ pulls B low DLY cycles after each CS fall. Every other lane is parked.
   BLIND INTERVAL (Wilson 12-01): WIN names B and snapshots it; a B edge between WIN's writeback and
     the ARM being armed fires EARLY at the arming (arm "blind"); a B RESTING at the target level
     never fires (arm "rest", bench +BLOW). A B that toggles out and back inside the interval, or
-    moves before WIN's writeback, is invisible -- documented, not detected.
+    moves before WIN's writeback, is invisible -- documented, not detected. Arm "blind_a": WIN placed
+    BEFORE A's LEVEL (WIN, A, ARM -- agent 2 / Wilson 12-01), B falls 5 cycles after A: EARLY.
   NOTICE: every fired window frames RX kind 6 = {early, 0000, lane} to the host (Wilson 12-01:
     early and late distinguishable without a status bit); a hit or a refusal frames none.
   STATIC: pe_isa refuses a windowed ARM with no WIN before it, a WIN with no windowed ARM after
@@ -66,7 +67,7 @@ MUTANTS = ("M_WIN_NO_EARLY", "M_WIN_LATE_PASS", "M_WIN_PRESCALE_X1", "M_WIN_STAL
            "M_WIN_NOTE_SIDE", "M_WIN_NO_BLIND")
 
 
-def image(ps, ft=False, second_arm=False, control=False):
+def image(ps, ft=False, second_arm=False, control=False, win_first=False):
     """`control`: the same program with NO window -- WIN replaced by a non-driving LEVEL of the
     same delay, the ARM unwindowed with a long timeout -- the edge path's reference timing."""
     lo, hi = WIN[ps]
@@ -82,7 +83,7 @@ def image(ps, ft=False, second_arm=False, control=False):
     if second_arm:     # a windowed ARM with no WIN of its own (the no-window arm)
         body += [I.act(I.OP_ARM, B, 1, hi, count=I.ARM_CNT_WIN)]
     body += [I.act(I.OP_LEVEL, I.UO0 + CS, 1, 400), I.act(I.OP_REARM, 0, 1, 12)]
-    prog = [cs0, win, arm] + ([I.act(I.OP_LEVEL, I.UO0 + 2, 1, MARK)] if ft else []) + body
+    prog = ([win, cs0, arm] if win_first else [cs0, win, arm]) + ([I.act(I.OP_LEVEL, I.UO0 + 2, 1, MARK)] if ft else []) + body
     lp = l0 + len(prog) * I.ACT_BYTES
     prog.append(I.act(I.OP_REARM, 0, 0, 500))
     headers = [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, l0)]
@@ -138,7 +139,7 @@ def judge(case, ps, ev, st):
     w0 = a + GAP
     # the window verdict notice (RX kind 6, Wilson 12-01): {early, 0000, lane}; lane 0 here
     want = {"early": 0x80, "ft_early": 0x80, "late": 0x00, "never": 0x00, "ft_late": 0x00,
-            "blind": 0x80, "rest": 0x00}
+            "blind": 0x80, "rest": 0x00, "blind_a": 0x80}
     notes = [d for _c, d in ev["N"]]
     if case in want:
         if not notes or notes[0] != want[case]:
@@ -152,7 +153,7 @@ def judge(case, ps, ev, st):
             return "timeout %s / live %s on an in-window B" % (t, st["live0"])
         if b is None or k is None or k - b != REF[False]:
             return "first SCK %s - B %s != the control's edge-path gap %s" % (k, b, REF[False])
-    elif case == "blind":
+    elif case in ("blind", "blind_a"):
         # B fell between WIN's snapshot and the ARM being armed: EARLY at the arming, lane halted
         if t is None or st["live0"] != 0 or not t <= a + 4 * GAP:
             return "blind-interval B: verdict %s, live %s (want EARLY by ~A + %d)" % (t, st["live0"], 4 * GAP)
@@ -190,7 +191,8 @@ def judge(case, ps, ev, st):
 def dly_of(case, ps):
     e, n, l = DLY[ps]
     span = {"early": e, "inside": n, "late": l, "never": 0,
-            "blind": GAP + 5, "rest": 0}     # blind: after WIN's snapshot (~A + GAP + 2), before arming
+            "blind": GAP + 5, "rest": 0,
+            "blind_a": 5}                    # WIN placed BEFORE A: B falls 5 cycles after A     # blind: after WIN's snapshot (~A + GAP + 2), before arming
     if case.startswith("ft_"):
         return span[case[3:]]
     if case == "nowin":
@@ -204,12 +206,13 @@ def cases():
         for c in ("inside", "early", "late"):
             out.append((c, ps))
     out += [("never", 1), ("ft_inside", 1), ("ft_early", 1), ("ft_late", 1), ("nowin", 1),
-            ("blind", 1), ("rest", 1)]
+            ("blind", 1), ("rest", 1), ("blind_a", 1)]
     return out
 
 
 def img_for(case, ps):
-    return image(ps, ft=case.startswith("ft_"), second_arm=(case == "nowin"))
+    return image(ps, ft=case.startswith("ft_"), second_arm=(case == "nowin"),
+                 win_first=(case == "blind_a"))
 
 
 def static_checks():
