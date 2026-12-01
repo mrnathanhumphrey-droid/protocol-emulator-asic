@@ -235,10 +235,17 @@
         l_armhalf[i]   <= 1'b0; \
         l_armqual[i]   <= 1'b0; \
         l_armft[i]     <= 1'b0; \
+        l_armwin[i]    <= 1'b0; \
+        w_on[i]        <= 1'b0; \
+        w_cnt[i]       <= {WCW{1'b0}}; \
+        w_lo[i]        <= {WCW{1'b0}}; \
+        w_hi[i]        <= {WCW{1'b0}}; \
+        w_ps[i]        <= 2'd0; \
         l_buf[i]       <= {ACT_W{1'b0}}; \
         sq_n[i]        <= 2'd0; \
       end \
       l_bufv     <= {N_LANES{1'b0}}; \
+      win_pre    <= 12'd0; \
       sq_old     <= {(N_LANES*N_LANES){1'b0}}; \
       tg_s       <= {NSLOT{1'b0}}; \
       tg_b       <= {N_LANES{1'b0}}; \
@@ -502,7 +509,9 @@ module pe_engine #(
     parameter integer EN_SLOTBUF = 1,
     parameter integer EN_SYMGEN  = 1,
     parameter integer EN_FLAGS   = 1,
-    parameter integer EN_DS      = 1
+    parameter integer EN_DS      = 1,
+    // EN_WIN = 0: no window counter; WIN (24) and a windowed ARM (count[2]) are refused
+    parameter integer EN_WIN     = 1
 ) (
     input  wire                 clk,
     // ⭐ CANARY (reset-network halt, Wilson): `rst_n` is now POWER-ON OR HALT
@@ -627,6 +636,12 @@ module pe_engine #(
     output reg                  usb_brst,
     output reg                  usb_acmt,
 
+    // the window counter's verdict, per lane (see OP_WIN): `win_fire_o` pulses when a windowed
+    // ARM's window FIRES, `win_early_o` says it was EARLY (else LATE). The top frames it to the
+    // host as RX kind 6 (Wilson 12-01: early and late distinguishable, no new status bit).
+    output wire [N_LANES-1:0]   win_fire_o,
+    output wire [N_LANES-1:0]   win_early_o,
+
     output wire                 busy
 );
 
@@ -730,6 +745,15 @@ module pe_engine #(
   // into the lane's RX register for CMP_BRANCH; consumes NOTHING (WAIT's job).
   localparam [OP_W-1:0] OP_OBSERVE    = 23;
   localparam integer    N_FLAGS = 8, FLW = 3, FCW = 3;
+  // ⭐ THE WINDOW COUNTER (v2 step 2, design draft 1 12-01; Wilson's §6 rulings owed before
+  // merge). WIN (24) is an ordinary timed word with no pin effect: at its writeback it OPENS the
+  // lane's window -- a 10-bit up-counter from 0, in prescaled ticks (mod: 0 x1, 1 x16, 2 x256,
+  // 3 x4096) -- with lo = the word's {count, q, pinb} (bits 11:2, the fields WIN has no use for).
+  // A WINDOWED ARM (count[2], reserved before) then judges its edge against the window: an edge
+  // while the counter < lo is EARLY, at counter >= hi (the ARM's delay, same ticks) it is LATE;
+  // both take the ARM's existing timeout path (FALLTHROUGH: PC+1; plain: halt, l_timeout).
+  localparam [OP_W-1:0] OP_WIN        = 24;
+  localparam integer    WCW = 10;            // window counter width (lo / hi fields are 10 bits)
 
   // ---- image layout, all derived -------------------------------------
   // ⛔⛔ `base` IS A THIRD FIELD THE S2 FREEZE DID NOT HAVE. Without it every
@@ -1232,6 +1256,16 @@ module pe_engine #(
   reg             l_armhalf[0:N_LANES-1];
   reg             l_armqual[0:N_LANES-1];
   reg             l_armft  [0:N_LANES-1];
+  // the window counter (see OP_WIN): per lane an open flag, the count, lo, hi, the prescale,
+  // and the armed ARM's "windowed" bit; one shared free-running 12-bit prescaler
+  reg             l_armwin [0:N_LANES-1];
+  reg             w_on     [0:N_LANES-1];
+  reg [WCW-1:0]   w_cnt    [0:N_LANES-1];
+  reg [WCW-1:0]   w_lo     [0:N_LANES-1];
+  reg [WCW-1:0]   w_hi     [0:N_LANES-1];
+  reg [1:0]       w_ps     [0:N_LANES-1];
+  reg [11:0]      win_pre;
+  wire [N_LANES-1:0] win_early, win_late, win_fire, arm_raw;
   localparam integer USB_LANE = 0;          // the USB lane (declared before its first use)
   wire            usb_qual_ok;              // assigned beside the SE0 counter
   // FT's timeout falls through; `M_FT_HALTS` halts the lane as a plain ARM does
@@ -1639,11 +1673,31 @@ module pe_engine #(
 `else
       wire arm_on = l_armed[gi];
 `endif
-      assign arm_hit[gi] = arm_on &
+      assign arm_raw[gi] = arm_on &
                            (l_arm2[gi] ? (arm2_a & arm2_b)
                                        : arm_real ? (l_armedge[gi] ? pin_rise[l_armpin[gi]]
                                                                    : pin_fall[l_armpin[gi]]) & arm_q_ok
                                                   : 1'b0);
+      // ⭐ THE WINDOW'S VERDICT on a windowed ARM (see OP_WIN). EARLY: the edge comes while the
+      // counter is still below lo. LATE: the counter has reached hi (with or without an edge in
+      // that cycle -- at hi the window is closed). Either one FIRES the window: the lane's
+      // timestamp is set to `now` and its no-timeout bit cleared, so the next pick finds it armed
+      // and takes the ARM's own timeout path. Only an edge inside [lo, hi) is an `arm_hit`.
+      // `M_WIN_NO_EARLY` drops the early check; `M_WIN_LATE_PASS` drops the hi compare.
+`ifdef M_WIN_NO_EARLY
+      assign win_early[gi] = 1'b0;
+`else
+      assign win_early[gi] = l_armwin[gi] & w_on[gi] & (w_cnt[gi] < w_lo[gi]);
+`endif
+`ifdef M_WIN_LATE_PASS
+      assign win_late[gi]  = 1'b0;
+`else
+      assign win_late[gi]  = arm_on & l_armwin[gi] & w_on[gi] & (w_cnt[gi] >= w_hi[gi]);
+`endif
+      assign win_fire[gi]  = win_late[gi] | (arm_raw[gi] & win_early[gi]);
+      assign win_fire_o[gi]  = win_fire[gi];
+      assign win_early_o[gi] = ~win_late[gi];     // lo < hi: a fire is late or early, never both
+      assign arm_hit[gi]   = arm_raw[gi] & ~win_early[gi] & ~win_late[gi];
 
       // ⭐⭐ THE CLOCKED SHIFTIN'S SAMPLE, TAKEN ON THE OBSERVED CLOCK RISE.
       // Same shape as `arm_hit` above and for the same reason: a peer that
@@ -2952,6 +3006,7 @@ module pe_engine #(
 `ifndef M_NO_REBASE
         : arm_hit[gi] ? ck_rebase[gi]
 `endif
+        : win_fire[gi] ? now                   // the window's verdict (see `win_fire`)
         : (gi == USB_LANE && rean_hit) ? rean_ts
         : (st == ST_WB && cur_rel == gi)
             ? l_timestamp[gi] + {{(TS_W-DLY_W){1'b0}}, wb_dly}
@@ -4663,6 +4718,8 @@ module pe_engine #(
             OP_SER, OP_SYMDEF: ;
             // the event flags move no pin (POST counts at writeback, WAIT at its pick)
             OP_FLAG_SET, OP_FLAG_WAIT, OP_OBSERVE: ;
+            // WIN moves no pin (it opens the window at writeback)
+            OP_WIN: ;
             // BRANCH_BIT moves no pin; a target outside the store is refused
             OP_BRANCH_BIT, OP_CMP_BRANCH, OP_LOOP: if (br_bad) begin
               config_err_m <= 1'b1;
@@ -4707,6 +4764,19 @@ module pe_engine #(
             l_armqual[cur] <= a_cnt[1];          // QUAL: count[1]
             l_armft[cur]   <= a_mod[1] && (EN_SLOTBUF != 0);   // FALLTHROUGH: mod[1]
             notmo_n[cur]   = (a_dly == {DLY_W{1'b0}});
+            // WINDOWED (count[2]): the deadline is the window's hi, not the timestamp, so the
+            // lane is never released by time -- the window fires it. With no window open, or
+            // the counter switched off, the word is refused at dispatch (config_err, halt).
+            l_armwin[cur]  <= a_cnt[2] && (EN_WIN != 0);
+            if (a_cnt[2]) begin
+              if ((EN_WIN == 0) || !w_on[cur]) begin
+                config_err_m <= 1'b1;
+                live_n[cur]  = 1'b0;
+              end else begin
+                w_hi[cur]    <= a_dly;
+                notmo_n[cur] = 1'b1;
+              end
+            end
           end
 
           // ⭐⭐ THE PHASE, ADVANCED OR RESET, ahead of the opcode case so it
@@ -5054,6 +5124,11 @@ module pe_engine #(
 `ifdef M_OBSERVE_CONSUMES
               fl_cons[a_pinb[FLW-1:0]] <= fl_cons[a_pinb[FLW-1:0]] + {{(FCW-1){1'b0}}, 1'b1};
 `endif
+            end
+            // WIN: the window opens in the lane block below (`win_ld`); switched off, refused
+            OP_WIN: if (EN_WIN == 0) begin
+              config_err_m <= 1'b1;
+              live_n[cur]  = 1'b0;
             end
             // SYMDEF's payload (`sg_payload`): every field between the opcode and `mod`
             OP_SYMDEF: if (!sg_mine || sg_busy) begin
@@ -5440,6 +5515,8 @@ module pe_engine #(
       if (!ck_any_park)  ck_pre <= 14'd0;
       else if (ck_tick)  ck_pre <= 14'd0;
       else               ck_pre <= ck_pre + 14'd1;
+      // the window counter's shared prescaler: free-running while the engine runs
+      if (EN_WIN != 0) win_pre <= win_pre + 12'd1;
       // ⭐ CI1: load the push-pull capture slot at a push-pull clocked
       // SHIFTIN's HIGH-phase writeback; it fires when it reaches 0 (CI2's
       // instant: 1 more cycle for a `uio` clock pad, 2 for a `uo_out` one)
@@ -5585,6 +5662,42 @@ module pe_engine #(
             // packet's first bit (`usb_new`), so a later ARM keeps the verdicts
             usb_new  <= 1'b1;
           end
+        end
+        // ⭐ THE WINDOW COUNTER (see OP_WIN). WIN's writeback opens the window (count 0); a
+        // windowed ARM's verdict closes it: FIRED (early / late) -> timestamp = now and the
+        // no-timeout bit cleared, so the lane is released next cycle still ARMED and its pick
+        // takes the ARM's timeout path; HIT -> the edge path above, the window simply closes.
+        // The count saturates at its top (a window never wraps into a second one).
+        // `M_WIN_PRESCALE_X1` ticks every cycle whatever the prescale; `M_WIN_STALE` never
+        // closes the window, so a second windowed ARM is judged against the old one.
+        if ((EN_WIN != 0) && (st == ST_WB) && (cur == i[LW-1:0]) && (a_op == OP_WIN)) begin
+          w_on[i]  <= 1'b1;
+          w_cnt[i] <= {WCW{1'b0}};
+          w_lo[i]  <= cur_act[MOD_W +: WCW];      // {count, q, pinb}
+          w_ps[i]  <= a_mod;
+        end else if (win_fire[i]) begin
+          l_timestamp[i] <= now;
+          notmo_n[i]     = 1'b0;
+`ifndef M_WIN_STALE
+          w_on[i]        <= 1'b0;
+`endif
+          l_armwin[i]    <= 1'b0;
+        end else if (arm_hit[i] && l_armwin[i]) begin
+`ifndef M_WIN_STALE
+          w_on[i]        <= 1'b0;
+`endif
+          l_armwin[i]    <= 1'b0;
+        end else if (w_on[i] && (w_cnt[i] != {WCW{1'b1}}) &&
+`ifdef M_WIN_PRESCALE_X1
+                     1'b1
+`else
+                     ((w_ps[i] == 2'd0) ||
+                      ((w_ps[i] == 2'd1) && (win_pre[3:0]  == 4'd0)) ||
+                      ((w_ps[i] == 2'd2) && (win_pre[7:0]  == 8'd0)) ||
+                      ((w_ps[i] == 2'd3) && (win_pre[11:0] == 12'd0)))
+`endif
+                     ) begin
+          w_cnt[i] <= w_cnt[i] + {{(WCW-1){1'b0}}, 1'b1};
         end
         // bundle 3: the re-anchor (exclusive with `arm_hit`: it needs ~l_armed)
         if (i == USB_LANE && rean_hit) l_timestamp[i] <= rean_ts;

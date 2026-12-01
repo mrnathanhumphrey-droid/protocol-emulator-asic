@@ -127,7 +127,7 @@ OPCODES = {
 #: limit would un-refuse those; the loader now tests membership.
 #: 0..11 (SHIFTI, 11, was the last built in order); SER 13 and SYMDEF 22, the
 #: symbol generator (Wilson 11-17)
-BUILT_OPS = frozenset(range(12)) | {12, 13, 16, 17, 22, 23}   # + DRIVE_SAMPLE 12, POST 16, WAIT 17, OBSERVE 23
+BUILT_OPS = frozenset(range(12)) | {12, 13, 16, 17, 22, 23, 24}   # + DRIVE_SAMPLE 12, POST 16, WAIT 17, OBSERVE 23, WIN 24
 BUILT_MASK = sum(1 << _o for _o in BUILT_OPS)
 #: the opcode the refusal must-fires inject: the LOWEST one not built
 OP_UNBUILT = min(set(range(1 << OP_W)) - BUILT_OPS)
@@ -145,7 +145,17 @@ RESERVED_OPCODES = {
 #: register, for CMP_BRANCH; consumes nothing. Built; `observe_rx_problems` refuses
 #: one that would clobber a received byte the program still reads.
 OP_OBSERVE = 23
-N_OPCODES = 1 << OP_W                     # 32; 24..31 unassigned (22 SYMDEF, 23 OBSERVE)
+#: WIN (the window counter, design draft 1 12-01; Wilson's §6 rulings owed before merge):
+#: an ordinary timed word with no pin effect that OPENS the lane's window at its writeback --
+#: a 10-bit up-counter from 0 in prescaled ticks. lo = {count, q, pinb} (word bits 11:2, the
+#: fields WIN has no other use for), mod = prescale (0 x1, 1 x16, 2 x256, 3 x4096), pin and
+#: level zero (reserved). The WINDOWED ARM after it (count[2]) carries hi in its delay field,
+#: in the same ticks: an edge below lo is EARLY, the count reaching hi is LATE, and both take
+#: the ARM's timeout path. See `act_win` / `win_problems`.
+OP_WIN = 24
+WIN_PRESCALE = (1, 16, 256, 4096)
+WIN_W = 10
+N_OPCODES = 1 << OP_W                     # 32; 25..31 unassigned (22 SYMDEF, 23 OBSERVE, 24 WIN)
 MOD_TIMEOUT_FALLTHROUGH, MOD_UNDERRUN_FILL1 = 0x1, 0x2   # reserved modifiers
 
 # pin indices: 0..7 = uio, 8..11 = uo_out[0..3]
@@ -330,6 +340,25 @@ def act_observe(flag, delay) -> bytes:
     if not 0 <= int(flag) < N_FLAGS:
         raise ValueError("OBSERVE flag %d: 0..%d" % (int(flag), N_FLAGS - 1))
     return act(OP_OBSERVE, 0, 0, delay, pinb=int(flag))
+
+
+def act_win(lo, prescale, delay) -> bytes:
+    """WIN: open the lane's window at this word's writeback. `lo` (0..1023) is in ticks of
+    `prescale` cycles (1, 16, 256 or 4096); `delay` is this word's own release delay, i.e. the
+    time to the windowed ARM that must follow it. lo rides in {count, q, pinb} (bits 11:2)."""
+    lo, delay = int(lo), int(delay)
+    if not 0 <= lo < (1 << WIN_W):
+        raise ValueError("WIN lo %d: 0..%d ticks" % (lo, (1 << WIN_W) - 1))
+    if prescale not in WIN_PRESCALE:
+        raise ValueError("WIN prescale %r: one of %s" % (prescale, WIN_PRESCALE))
+    return act(OP_WIN, 0, 0, delay, count=lo >> (BQW + PINB_W),
+               q=(lo >> PINB_W) & ((1 << BQW) - 1), pinb=lo & ((1 << PINB_W) - 1),
+               mod=WIN_PRESCALE.index(prescale))
+
+
+def win_lo(x):
+    """A WIN word's lo (ticks), from its unpacked fields."""
+    return (x["count"] << (BQW + PINB_W)) | (x["q"] << PINB_W) | x["pinb"]
 
 
 def act_drive_sample(pin, pinb, delay, level=0, tx=False, nbits=8, q=0) -> bytes:
@@ -746,13 +775,16 @@ ARM_MOD_LEVEL2 = 1
 #:   mod[1]   FALLTHROUGH: a timeout retires to PC+1, an edge goes to PC+2
 #:   count[0] HALF: rebase to the edge + l_t/2 (the lane's period, its header t)
 #:   count[1] QUAL: (USB lane) an edge fires only after an SE0 run >= USB_N_J
-#: count[2] and q[1:0] are RESERVED and refused. ⚠ count[3] is NOT refused yet:
+#:   count[2] WINDOWED (12-01, the window counter): the ARM is judged against the window the
+#:            WIN word just before it opened; its delay is hi, in that window's ticks
+#: q[1:0] is RESERVED and refused. ⚠ count[3] is NOT refused yet:
 #: pe_asm.split_counts writes count = 8 on every action it assembles, ARM
 #: included (157 ARM words in 15 universe images, 11-14 scan); whether that bit
 #: is a legacy don't-care or the images are regenerated is Wilson's call.
 #: TODO(count[3]): refuse once ruled.
 ARM_MOD_FT = 2
-ARM_CNT_HALF, ARM_CNT_QUAL, ARM_CNT_RESERVED = 1, 2, 4
+ARM_CNT_HALF, ARM_CNT_QUAL, ARM_CNT_WIN = 1, 2, 4
+ARM_CNT_RESERVED = ARM_CNT_WIN     # was reserved; kept as a name for the old must-fire images
 
 
 def act_arm(pin, edge, timeout, half=False, qual=False, ft=False):
@@ -787,6 +819,15 @@ def arm_problems(img):
         if a + ACT_BYTES > len(img):
             break
         x = _unpack(ACT_FIELDS, img[a:a + ACT_BYTES], ACT_BYTES)
+        if x["op"] == OP_WIN:
+            if x["pin"] or x["level"]:
+                out.append("word %d: WIN pin / level must be zero (reserved)" % w)
+            nxt = (_unpack(ACT_FIELDS, img[a + ACT_BYTES:a + 2 * ACT_BYTES], ACT_BYTES)
+                   if a + 2 * ACT_BYTES <= len(img) else None)
+            if nxt is None or nxt["op"] != OP_ARM or not nxt["count"] & ARM_CNT_WIN:
+                out.append("word %d: WIN not followed by a WINDOWED ARM -- a window "
+                           "nothing judges" % w)
+            continue
         if x["op"] != OP_ARM:
             continue
         # the 11-14 modifiers (Wilson): each combination the chip cannot honour
@@ -801,8 +842,21 @@ def arm_problems(img):
                        "(Wilson 11-14 correction B)" % w)
         if x["q"]:
             out.append("word %d: ARM q = %d must be zero (reserved)" % (w, x["q"]))
-        if x["count"] & ARM_CNT_RESERVED:
-            out.append("word %d: ARM count[2] must be zero (reserved)" % w)
+        if x["count"] & ARM_CNT_WIN:
+            # the windowed ARM (12-01): its window is the WIN word just before it
+            prev = (_unpack(ACT_FIELDS, img[a - ACT_BYTES:a], ACT_BYTES)
+                    if w > 0 else None)
+            if x["mod"] & ARM_MOD_LEVEL2:
+                out.append("word %d: WINDOWED two-pin LEVEL ARM -- a level already true "
+                           "would be EARLY at once" % w)
+            if x["delay"] == 0:
+                out.append("word %d: WINDOWED ARM with delay 0 -- the window needs hi" % w)
+            if prev is None or prev["op"] != OP_WIN:
+                out.append("word %d: WINDOWED ARM not preceded by a WIN word -- no window "
+                           "to judge it against" % w)
+            elif win_lo(prev) >= x["delay"]:
+                out.append("word %d: WINDOWED ARM hi %d <= the WIN's lo %d -- an empty window"
+                           % (w, x["delay"], win_lo(prev)))
         if (half or qual) and x["mod"] & ARM_MOD_LEVEL2:
             out.append("word %d: ARM HALF / QUAL are EDGE modifiers; a two-pin LEVEL "
                        "ARM cannot take them" % w)
@@ -1496,7 +1550,18 @@ def arm_lane_problems(img):
     ARM whose edge path's first word (PC+2) is a SHIFT / SHIFTIN / SHIFTI --
     PC+2 is fetched only after the edge, so a timing-critical first word would
     start late (Wilson 11-14 correction B; "prefetch PC+2 for a FALLTHROUGH
-    ARM" is a poset-fabric requirement), or that has no PC+2 at all."""
+    ARM" is a poset-fabric requirement), or that has no PC+2 at all.
+
+    ⭐ RE-CHECKED AFTER THE SLOT BUFFER (12-01, Wilson's to-do): KEPT, with a narrower
+    reason. Piece 3 fetches the edge word FIRST at the FT ARM's capture and the flush
+    KEEPS it (K1-K3), so "fetched only after the edge" no longer holds when the word
+    has arrived. But it need not have: the flush's no-edge-word arm (refetch PC+2,
+    agent 2's `flush_empty_of_absent`) IS REACHED in the coverage sweep -- it is not
+    classified unreachable -- so an edge can beat the edge word under port contention,
+    and a SHIFT / SHIFTIN / SHIFTI (or a HALF sample, `arm_problems`) there would start
+    late. Lift both refusals, with their must-fires flipped, only when a ready-by-the-
+    edge bound is proved (the S3 option-2 shape: round-robin wait, port contention, K13
+    USB priority) -- certification work, after piece 5."""
     out = []
     # ⚠ EVERY word of a lane's REGION, base to the next lane's base -- not
     # `lane_programs`' walk, which stops at the first REARM: an FT ARM's timeout

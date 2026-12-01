@@ -289,6 +289,8 @@ for _g, _s, _p, _w in (
         ("run_within_mf", "test/run_within_mf.py",
          ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex"),
          "the poset compiler's WITHIN arms, judged by their frames and the lane's final status"),
+        ("run_window", "test/run_window.py", "win_*.hex",
+         "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
         ("gate_sda_hold", "model/gate_sda_hold.py", "i2cframe_d*.hex",
          "build_i2cframe(d) at each SDA-hold delay, judged by the hold gate"),
         # ⭐ 11-30 (Wilson: register them -- one provenance rule, each generator named): four more

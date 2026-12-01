@@ -281,6 +281,12 @@ GATES=(
   # agent 2's `within` / `else` simulation must-fires (Wilson 11-15): ran in no suite until 11-26
   # (runner registry, CI run 45752936005) -- ~12 s
   test/run_within_mf.py
+  # the window counter (12-01, design draft 1): WIN + windowed ARM at every prescale, the FT and
+  # halt fail paths, the no-window refusal, 4 RTL must-fires -- ~120 s, < 50 MB
+  test/run_window.py
+  # the canonical plan (Nathan 12-01): docs/V2_PLAN.md -- unique IDs, done rows carry a commit,
+  # blocked rows name what they wait on (< 1 s)
+  model/gate_v2_plan.py
   # agent 2 (1953127, Wilson 11-15 item 5): programs assembled at run time priced live
   model/gate_live_price.py
   # agent 2 (8994ced / ac9547d, Wilson 11-15 calls 1 and 4): the UART pre-ARM spacing, least and

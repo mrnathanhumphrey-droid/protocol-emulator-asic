@@ -35,9 +35,9 @@ Pre-submission, for the March 2027 `sg13cmos5l` shuttle.
 |---|---|---|
 | **Die** | 6×4 tiles, 50 MHz | 8×4 tiles, 60 MHz |
 | **Program store** | flops | IHP SRAM macro (256 × 32) |
-| **Instruction set** | 8 opcodes | 18 opcodes, 32-bit action word |
+| **Instruction set** | 8 opcodes | 19 opcodes, 32-bit action word |
 | **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + protocol inference (PIT) |
-| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open**: last signed-off reading −1.882 ns slow-corner setup at 60 MHz, the worst path in PIT's GCD step; the fixes are in the RTL and the routed result is being measured; the bar is +2.4 ns; the v2 harden of record follows |
+| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open**: today's RTL has not been routed (the slot buffer and the final batch went in after the last route); the bar is +2.4 ns slow-corner setup; the harden of record runs once the RTL is finished ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-1 to PHY-6) |
 | **Verification** | every gate green at the tag | the same suite, grown to 138 gates; records that depend on the final layout are declared stale until the v2 lock |
 
 **v2, by how far each piece is verified.** The evidence behind every line is in
@@ -52,9 +52,11 @@ Pre-submission, for the March 2027 `sg13cmos5l` shuttle.
    flags; the symbol generator; `DRIVE_SAMPLE`.
 2. **Built and simulated, hardware pending:** USB low-speed device reflexes,
    never yet run against a real host; 60 MHz, with timing not yet closed.
-3. **In progress:** the cycle-by-cycle replay of the RTL against the Lean
-   engine model; the poset language and its compiler; the validator; the USB
-   keyboard demo.
+3. **In progress:** the window counter, clock recovery and CAN-compatible
+   receive with ACK (the last RTL blocks); the cycle-by-cycle replay of the RTL
+   against the Lean engine model; the poset language beyond `within` / `else`;
+   the host-side validator; the USB keyboard demo. What is left, with owners,
+   is in [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
 
 v1 is the fallback and stays locked. v2 replaces it only when it closes to the
 same bar: a harden of record, the full gate suite, and bench witnesses.
@@ -388,12 +390,14 @@ The documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## Open items
 
-- **60 MHz timing closure and the v2 harden of record.** Last signed-off
-  reading −1.882 ns against a bar of +2.4 ns, the worst path in PIT's GCD
-  step. Its fixes are in the RTL — registered step decode, a registered
-  divisor mask, per-register-group select copies, a log-depth compare — all
-  bit-exact on 3,696 sets with zero added cycles; the routed result is being
-  measured.
+- **Finish the v2 RTL**: the window counter, clock recovery, CAN-compatible
+  receive with ACK, and the fix batch. The full list, with owners and state, is
+  [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
+- **60 MHz timing closure and the v2 harden of record**, on the finished RTL.
+  The last signed-off v2 reading was −1.882 ns against a bar of +2.4 ns (PIT's
+  GCD step); its fixes are in the RTL, bit-exact on 3,696 sets with zero added
+  cycles, and the RTL has grown since, so the next number comes from the
+  harden of record.
 - **Re-certify the timing analysis at 60 MHz**, including USB's data-dependent
   receive length.
 - **USB enumeration end to end** — as a keyboard, on a laptop.

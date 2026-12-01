@@ -154,6 +154,7 @@ module tt_um_protocol_emulator #(
     parameter integer EN_SYMGEN  = 1,
     parameter integer EN_FLAGS   = 1,
     parameter integer EN_DS      = 1,
+    parameter integer EN_WIN     = 1,           // the window counter: WIN (24) + the windowed ARM
     // EN_PIT (Wilson 11-27): the PIT's fallback rung. 0 = no PIT: a SNIFF image is refused at load (bad_magic,
     // the same status bit as any refused image) and the PIT's store writes are tied off, so synthesis removes
     // it. Default 1 = the design as committed. USING 0 IS NATHAN'S CALL ONLY (the PIT is a flagship feature).
@@ -475,10 +476,11 @@ module tt_um_protocol_emulator #(
   // It was `N_BUILT_OPS = 12` ("below this is built"); the batch builds 13 and 22
   // with 12, 14 and 18..21 still reserved, so the refusal tests membership.
   localparam integer OP_W_T      = 5;
-  localparam [(1 << OP_W_T)-1:0] BUILT_OPS = 32'h00c3_3fff   // 0..11, DRIVE_SAMPLE 12, SER 13, POST 16, WAIT 17, SYMDEF 22, OBSERVE 23
+  localparam [(1 << OP_W_T)-1:0] BUILT_OPS = 32'h01c3_3fff   // 0..11, DRIVE_SAMPLE 12, SER 13, POST 16, WAIT 17, SYMDEF 22, OBSERVE 23, WIN 24
       & ~((EN_DS     != 0) ? 32'h0 : 32'h0000_1000)           // the fallback ladder: DRIVE_SAMPLE
       & ~((EN_SYMGEN != 0) ? 32'h0 : 32'h0040_2000)           //   SER, SYMDEF
-      & ~((EN_FLAGS  != 0) ? 32'h0 : 32'h0083_0000);          //   POST, WAIT, OBSERVE
+      & ~((EN_FLAGS  != 0) ? 32'h0 : 32'h0083_0000)           //   POST, WAIT, OBSERVE
+      & ~((EN_WIN    != 0) ? 32'h0 : 32'h0100_0000);          //   WIN
   localparam integer ACT_BASE_T  = MAGIC_AT + 2;
   localparam [AW-1:0] ACT_BASE_A = ACT_BASE_T[AW-1:0];
   localparam [AW-1:0] ACT_MASK_A = ACT_BYTES_T[AW-1:0] - {{(AW-1){1'b0}}, 1'b1};
@@ -1017,6 +1019,7 @@ module tt_um_protocol_emulator #(
       .N_LANES(N_LANES), .AW(AW), .N_PINS(N_PINS), .N_UIO(8),
       .TS_W(TS_W), .DLY_W(DLY_W), .D_W(D_W), .SPL(SPL),
       .EN_SLOTBUF(EN_SLOTBUF), .EN_SYMGEN(EN_SYMGEN), .EN_FLAGS(EN_FLAGS), .EN_DS(EN_DS),
+      .EN_WIN(EN_WIN),
       // ⭐ PASSED THROUGH so a bench can shorten the prescaler and reach the
       // bus-fault bound in hundreds of cycles instead of 1.75 million.
       .CK_STRETCH_PRE(CK_STRETCH_PRE), .CK_STRETCH_TO(CK_STRETCH_TO),
@@ -1043,6 +1046,7 @@ module tt_um_protocol_emulator #(
       .usb_on(e_usb_on), .usb_sent(e_usb_sent), .usb_clr(e_usb_clr),
       .usb_addr(usb_addr), .usb_apend(usb_apend), .usb_apv(usb_apv), .usb_bep(ub_ep),
       .usb_brst(e_usb_brst), .usb_acmt(e_usb_acmt),
+      .win_fire_o(e_win_fire), .win_early_o(e_win_early),
       .busy(e_busy)
   );
 
@@ -1079,6 +1083,25 @@ module tt_um_protocol_emulator #(
   // (marker 0, data 0). Kinds 5 and 6 were free; 6 stays free.
   localparam [2:0] KIND_USBRST = 3'd5;
   reg       rn_pend;                    // a reset notice not yet framed
+  // ⭐ kind 6 = the WINDOW VERDICT notice (Wilson 12-01: a poset window that fails early and
+  // one that fails late are different bugs on the bus under test, so the host must tell them
+  // apart -- without a new status bit). Data = {early, 4'b0, lane}. One pending flop and one
+  // early flop per lane, so two lanes firing in one cycle both reach the host; the lowest
+  // lane frames first. Framed after any payload and after the reset notice. Only a WINDOWED
+  // ARM (WIN, 12-01) can raise it, so no earlier image ever sees a kind-6 frame.
+  // `M_WIN_NOTE_SIDE` frames every verdict as LATE (run_window's must-fire).
+  localparam [2:0] KIND_WIN = 3'd6;
+  wire [N_LANES-1:0] e_win_fire, e_win_early;
+  reg  [N_LANES-1:0] wn_pend, wn_early;
+  wire               wn_any = |wn_pend;
+  reg  [LW-1:0]      wn_sel;
+  wire [2:0]         wn_sel3 = wn_sel;     // the frame's 3-bit lane field (kind is 3 bits too)
+  integer            wn_k;
+  always @* begin
+    wn_sel = {LW{1'b0}};
+    for (wn_k = N_LANES - 1; wn_k >= 0; wn_k = wn_k - 1)
+      if (wn_pend[wn_k]) wn_sel = wn_k[LW-1:0];
+  end
   // THE EXPLICIT WIDTH ABOVE MUST EQUAL `LW`, AND THE CHECK IS IN THE
   // TOOLCHAIN, NOT HERE. `e_rx_lane` is declared [2:0] because `LW` is not in
   // scope that early; if `N_LANES` grew past 8 then `LW` would become 4 and
@@ -1126,6 +1149,7 @@ module tt_um_protocol_emulator #(
       rx_pend_lane <= {LW{1'b0}};
       rx_drop_sticky <= 1'b0;
       rn_pend <= 1'b0;
+      wn_pend <= {N_LANES{1'b0}}; wn_early <= {N_LANES{1'b0}};
       ser_sh <= 12'h000; ser_cnt <= 4'd0; ser_phase <= 1'b0;
       status_byte <= 8'h00; status_turn <= 1'b0;
       rb_ptr <= {AW{1'b0}}; rb_addr <= {AW{1'b0}}; rb_bit <= 3'd0; rb_re <= 1'b0;
@@ -1165,6 +1189,17 @@ module tt_um_protocol_emulator #(
       // any pending payload. Its own flop, so it is never dropped.
       if (e_usb_brst) rn_pend <= 1'b1;
       if (reload_flush) rn_pend <= 1'b0;
+      // the window verdicts: latched per lane the cycle they fire (framed below)
+      for (wn_k = 0; wn_k < N_LANES; wn_k = wn_k + 1)
+        if (e_win_fire[wn_k]) begin
+          wn_pend[wn_k]  <= 1'b1;
+`ifdef M_WIN_NOTE_SIDE
+          wn_early[wn_k] <= 1'b0;
+`else
+          wn_early[wn_k] <= e_win_early[wn_k];
+`endif
+        end
+      if (reload_flush) wn_pend <= {N_LANES{1'b0}};
       if (ser_cnt != 4'd0) begin
         // shifting a frame out: one bit per two cycles, strobe in the middle
         ser_phase <= ~ser_phase;
@@ -1252,6 +1287,12 @@ module tt_um_protocol_emulator #(
           ser_sh      <= {1'b0, KIND_USBRST, 8'h00};
           ser_cnt     <= FRAME_LEN;
           rn_pend     <= 1'b0;
+          status_turn <= 1'b1;
+        end else if (wn_any && !(|e_win_fire)) begin
+          // the window verdict notice (kind 6): {early, 0000, lane}
+          ser_sh      <= {1'b0, KIND_WIN, wn_early[wn_sel], 4'b0000, wn_sel3};
+          ser_cnt     <= FRAME_LEN;
+          wn_pend[wn_sel] <= 1'b0;
           status_turn <= 1'b1;
         end else if (status_pending) begin
           // ⛔⛔ A SILENT PART CANNOT REPORT WHY IT IS SILENT. In run mode the

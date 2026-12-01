@@ -1,0 +1,292 @@
+# v2 plan
+
+The single plan and to-do list for the v2 chip: what is done, what is left,
+who owns it, what was decided and what is still open. Items are referred to by
+their ID in reports. `docs/V2_STATUS.md` says what is verified and how;
+`docs/V2_DEFECTS.md` and `docs/V1_ERRATA.md` hold the defect records. This file
+is checked by `model/gate_v2_plan.py`.
+
+## Read this first (for any agent picking up the work)
+
+1. **This file is the plan. Nothing else is.** Not chat history, not briefs, not memory
+   notes, not older docs. If another document disagrees with this file, this file wins
+   and the other document is out of date -- say so, don't reconcile silently.
+2. **Check it is current before trusting it.** The header names the HEAD it was last
+   updated at. Run `git log --oneline <that hash>..HEAD`: any commit listed there may have
+   changed the state, and the plan must be updated in the commit that did. A gap means the
+   plan is stale -- fix the plan first.
+3. **States are literal.** `done` has a commit hash in Evidence; `blocked` names what it waits
+   on (another ID, or an OD-n decision and its owner); `in progress` means uncommitted or
+   unmerged work exists. "Done" in chat without a hash is not done.
+4. **Decisions are binding, newest first wins.** A later dated decision replaces an earlier
+   one on the same point (e.g. the 12-18 soft lock replaces the 11-24 12-11 freeze). Don't
+   re-argue a recorded decision; raise new evidence as an Open decision.
+5. **Open decisions are not yours to make.** Each names its owner (Nathan or Wilson). Build to
+   the recorded lean only where the row says so; never merge past an open decision that a row
+   is blocked on.
+6. **What is NOT in v2 silicon:** the on-chip validator and the handler form (see Decisions).
+   Don't build them, don't size them as if they were.
+7. **Before running anything,** read Working rules: one heavy local job at a time, never watch
+   CI, GitHub push runs only plus one full dispatch at the end, no harden until the RTL is finished.
+8. **Ownership:** only agent 1 edits this file. Agent 2's status reaches it through Nathan.
+
+Date: 2026-12-01 · HEAD at last update: 0a5df49 (+ uncommitted window counter)
+
+Owners: **a1** = agent 1 (RTL, timing, pushes) · **a2** = agent 2 (poset
+compiler, Lean, certificates) · **Nathan** · **Wilson** (rulings).
+States: `not started` · `in progress` · `blocked` · `done`.
+
+---
+
+## Done
+
+The v2 final batch and the work since mid-November, newest first. Every hash is on
+`work/v2-final`.
+
+- `0a5df49` 12-01 — the other four scratch-image writers registered in SCRATCH_GENERATORS (uarttx, reload, rxfast, rxbw); with `7bca6dc`, every CI writer green on the push run.
+- `7bca6dc` 11-30 — four scratch-image writers the 11-21 provenance rule refused, registered; ln1 writes under probe_ln1 (Wilson 11-30).
+- `4974402` 11-30 — PIT b2-i: stage 3's scratch moves off the divider (s3_q / s3_r / s3_d); coverage re-swept; toggle limit 1,827 by Wilson's ruling (lever (b), Wilson 11-27).
+- `6057615` 11-30 — gate_coverage a plain cov-shard row in the pre-push set; RED-AT-ORIGIN cleared.
+- `3018d61` 11-29 — gate_coverage: each EN_* must-fire needs its own planted problem.
+- `6fcc421` 11-29 — b6 slack record tied to the RTL it was measured on (STALE after the acc split); V2E3's reachable trace recorded.
+- `46e7a52` 11-29 — PIT acc split by pass group (b1) + V2E3 fix (walk_done pipe cleared on !run).
+- `0d12330` 11-29 — model/reanchor.py rewrites both quote styles and refuses a move that wrote nothing.
+- `12ece57` 11-27 — EN_PIT: the PIT's fallback rung as a build switch (default 1 = the design as committed).
+- `84d1be7` 11-27 — a1 (per-lane input sync copy, `0644c33`) reverted; nothing left of a1 in the RTL (Wilson 11-27 ruling 2).
+- `e8ebf33` 11-27 — the last two direct reset branches go through PE_RST_* macros (netlist unchanged).
+- `e896622` 11-27 — harden fixes on work/v2-final: J2 240 min, congestion runs stop at GRT, stages keep their evidence, OPENROAD_THREADS=3.
+- `42ac5c4` 11-26 — every gate runs under its own time cap in run_gates.sh (a hang is a named red).
+- `a574e39` 11-26 — run_fpga_usb and run_within_mf into CI (Nathan 11-26).
+- `1084fbe` 11-26 — gate_meta: every suite gate audited.
+- `bc96ce4` 11-25 — harden.yml variant inputs: cfg, en (fallback-ladder switches), stop_after j2.
+- `81e1088` 11-25 — fallback-ladder switches EN_SLOTBUF / EN_SYMGEN / EN_FLAGS / EN_DS, proven equal at defaults.
+- `03b8c4e` 11-25 — V2E2 refused at load (FT ARM at an FT ARM's PC+1 / PC+2); a plain ARM there stays legal (Wilson 11-25).
+- `3f18e0e` 11-25 — the push plan (each push runs only its diff's shards) and gate_ci_budget.
+- `86ec934` 11-25 — the GitHub hardening pipeline (harden.yml).
+- `e72e47f` 11-24 — the step-6 coverage re-sweep record; toggle limits re-recorded with their lists.
+- `f04d66b` 11-24 — the slot buffer's coverage points: arms, must-fires, classified.
+- `87e5d08` 11-24 — TMOPICK and PARKARM get their own planted mutants.
+- `9626e28` 11-24 — the edge tag is cleared at every invalidation.
+- `07a1150` 11-24 — V2E1 fixed: no buffer load for the timeout winner in the K6 drop's cycle (recorded `9df5157`).
+- `95bddaa` 11-24 — V2E2 recorded in V2_DEFECTS.
+- `dc3bbda` 11-23 — v1 erratum E2: a clocked write leaves its park set; a false clock-stretch fault ~35 ms later.
+- `8dbad16` 11-23 — the park fix: a clocked park clears FALLTHROUGH / QUAL and ends at its own rise (Wilson 11-23 items 1-2).
+- `074e477` 11-22 — slot buffer piece 4: the scheduler contracts K9, K10, K11.
+- `e15edaa` 11-22 — slot buffer piece 3: the FALLTHROUGH flush, K1-K6.
+- `bf2401a` 11-22 — slot buffer piece 2: the buffered fetch path in pe_engine.
+- `f9564f9` 11-21 — provenance reaches the ci-only runners.
+- `05cdec9` 11-20 — event flags: the compiler's lag bound (posted - consumed <= 7) proved or refused.
+- `af6d1be` 11-20 — DRIVE_SAMPLE (opcode 12).
+- `9dd3fa3` 11-19 — OBSERVE (opcode 23).
+- `93ddd43` 11-19 — the sticky-bit ruling: v1 erratum E1, one POST per cycle.
+- `6206743` 11-19 — a no-op hold no longer discards sticky faults set the same cycle.
+- `d644855` 11-19 — inter-lane event flags: POST / WAIT, 8 counted flags.
+- `150293b` 11-19 — the symbol generator: SER / SYMDEF / FLAG_SYMGEN (refusals and overrun `08fdf55`).
+- `4e3414d` 11-18 — PIT st_done cleared on !run.
+- `c23c6de` 11-15 — `within` / `else` in the spec language, lowered onto the existing ISA (agent 2).
+
+---
+
+## To-do
+
+### RTL to build
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| RTL-1 | Window counter RTL: WIN (opcode 24) opens a per-lane 10-bit window in prescaled ticks (x1 / x16 / x256 / x4096), lo in the word's {count, q, pinb}; ARM count[2] = windowed, hi in its delay; EARLY or LATE take the ARM's existing timeout path; EN_WIN switch; one shared free-running 12-bit prescaler. pe_isa encoder + refusals. New gate test/run_window.py PASSED (every prescale early / inside / late, FT and plain, no-window refusal = CONFIG_ERR halt, in-window edge timing equal to an unwindowed control, must-fires M_WIN_NO_EARLY / M_WIN_LATE_PASS / M_WIN_PRESCALE_X1 / M_WIN_STALE red) | a1 | in progress | OD-1 to OD-4 (before merge) | - |
+| RTL-2 | Window counter: pre-push (running), every image of record unchanged, then merge. Pricing does not gate the merge; POS-1 does not block it | a1 | in progress | RTL-1 | - |
+| RTL-3 | ISA table rows + outward wording, landing with each block: WIN; recovered receive; CAN mode ("CAN-compatible receive with ACK", no error frames, no error-confinement counters) | a1 | not started | RTL-2, RTL-4, RTL-5 | - |
+| RTL-4 | Clock recovery: recovered receive (NRZ) with a lane mask, re-anchor on every edge; `level` = 1 off USB_LANE; each new meaning leaves pe_isa's refusal set with its must-fire flipped (M_RECV_NO_REANCHOR) | a1 | not started | RTL-2 | - |
+| RTL-5 | CAN receive + ACK on one lane: hard sync on SOF from bus idle, then recessive->dominant resync clamped by SJW; destuff after 5, CRC15, ACK slot; CAN_LANE != USB_LANE enforced at load; VPIN 13/14 refused where meaningless; if USB and CAN can run at once, a both-active scenario shown clean. Must-fires M_CAN_STUFF6, M_CAN_CRC_STALE, M_CAN_NOACK_GATE, wrong-lane refusals | a1 | not started | RTL-4 | - |
+| RTL-6 | Slot buffer piece 5: the RTL replayed against the Lean engine model, cycle by cycle. a2's model side DONE 12-01 as dbb7c37 on a2/q16a (local, unpushed): step_bt6 = Lean stepBT6 on 1000 cases, 0 mismatches; 8 existing differentials green; field map docs/REPLAY_FIELD_MAP.md (8 state columns, input columns, row timing, timestamp-wrap limit). NEXT (a1): copy model/step_b.py, model/replay_k6.py, docs/REPLAY_FIELD_MAP.md from dbb7c37 (file copy, not cherry-pick: this branch has no step_b.py), then add the trace columns. TagProv.ret is unexercised on synthetic traces -- the replay reports it as not exercised, not passed | a1, a2 | in progress | - | - |
+| RTL-7 | V2E2 RTL backstop: a nested FT ARM that reaches dispatch halts the lane with CONFIG_ERR (the switched-off-opcode path); must-fire via a test-only bypass; the load refusal stays | a1 | not started | - | - |
+| RTL-8 | Park flag audit (Wilson 11-23 item 3) | a1 | not started | - | - |
+| RTL-9 | ARM count[3]: written by pe_asm on every ARM today; legacy don't-care, or regenerate the images | a1 | blocked | OD-5 | - |
+| RTL-10 | Timer audit: the timer list (12 timers: ARM timeout plain and FT, stretch watchdog, SE0 -> QUAL, SE0 -> bus reset, USB response window, USB handshake wait, window counter, symbol generator latency, timestamp wrap, WAIT, untimed ARM) | a1 | in progress | - | - |
+| RTL-11 | Timer T10, the timestamp wrap: a WAIT whose flag is posted more than 32,768 cycles after its release (the comparator reads a past timestamp as future; up to ~0.55 ms extra stall). First test of the audit | a1 | not started | RTL-10 | - |
+| RTL-12 | Timer T3: a gate arm that drives a real clock stretch past the watchdog bound (not only the false-halt case) | a1 | not started | RTL-10 | - |
+| RTL-13 | Timer T4: SE0 runs just under and just over USB_N_J | a1 | not started | RTL-10 | - |
+| RTL-14 | Timer T6: USB response window, a no-reply arm past the window | a1 | not started | RTL-10 | - |
+| RTL-15 | Timer T8: window counter top of range, hi = 1023 at x4096 | a1 | not started | RTL-2 | - |
+| RTL-16 | Window counter EARLY vs LATE made host-distinguishable IF CHEAP, through an existing readout path and no new status bit (e.g. a reason written on the timeout path the way OBSERVE writes RX, or the cheapest existing route). Report its area and confirm it adds no logic in the PIT's congested block. If there is no cheap route: ship as is, and the ISA table says EARLY and LATE share the timeout path and look the same to the host (Wilson 12-01). BUILT 12-01 as an RX kind-6 notice: every fired window frames {early, 0000, lane} through the serialiser's existing notice path (kind 6 was free; kind 5 is the USB reset notice); one pending + one early flop per lane; no new status bit; nothing in the PIT block (engine outputs + serialiser only). run_window checks side and lane on every fired case and no notice on a hit; must-fire M_WIN_NOTE_SIDE. OWED: its area from synthesis | a1 | in progress | RTL-1 | - |
+
+### Poset
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| POS-1 | Window counter lowering: compile.py emits WIN + windowed ARM; POSET_SPEC.md "The lower bound"; M_PC_WITHIN_LO_PASS flips (lo > 0 without a datasheet bound now compiles; the lowering with WIN dropped must be red); +-J = 2 band; bounds rounded outward by one tick | a2 | blocked | Nathan: a2 token room | - |
+| POS-2 | FT edge-path refusals (HALF+FT; SHIFT / SHIFTIN / SHIFTI as the FT edge path's first word): KEPT (desk, 12-01) with the narrower reason -- the slot buffer fetches the edge word first, but the flush branch for "edge word absent" is reached in coverage. Write the narrower reason into pe_isa's refusal text | a1 | not started | - | - |
+| POS-3 | Lift the POS-2 refusals only with a proven ready-by-edge bound, must-fires flipped (certification) | a1, a2 | blocked | RTL-6, LATER (certification) | - |
+| POS-4 | USB token swallow (timer T7): the handshake wait after our DATA is a plain ARM with no window, so the next SETUP can be swallowed. Fix = image change to usbdev_dev and usbdev_fpga (allowed, Wilson 12-01); flip run_usbaddr A10c. BLOCKED: the natural fix (an FT ARM on the host's SOP inside the response window, edge path receiving the ACK) puts a SHIFTIN as the FT edge path's first word -- the refusal kept 12-01 (POS-2). Route is OD-12. Conditions: the two images stay byte-identical to each other; all 19 run_usbaddr scenarios re-run with the host-timing shifts; an FT ARM must not create an FT-at-FT placement (check 27 and the loader would refuse it); the change and its reason recorded in this file. The board witness on real hardware comes later with the FPGA build (HW-3) | a1 | blocked | OD-12 (Wilson) | - |
+
+### Defects and CI reds
+
+One fix batch, pushed as soon as it passes pre-push, independent of the window counter.
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| DEF-1 | Every scratch-image writer registered in SCRATCH_GENERATORS (CI writers green on the push run) | a1 | done | - | 7bca6dc, 0a5df49 |
+| DEF-2 | corpus_trace monitor asserts (FLAG1 / SLOTRAISE / TAGSTALE) all fire at time 8000 naming a nonexistent "lane 5" and "24 POSTs": monitors reading unreset / X state, not engine behaviour. Confirming sim pending | a1 | in progress | - | - |
+| DEF-3 | branch_check red, undiagnosed | a1 | not started | - | - |
+| DEF-4 | lockstep red, undiagnosed | a1 | not started | - | - |
+| DEF-5 | usbaddr red, undiagnosed | a1 | not started | - | - |
+| DEF-6 | u_eng.fix unreset bits: "2 unreset bits under fix, expected 1" | a1 | not started | - | - |
+| DEF-7 | slang_lint: FIRST verify the cause (Nathan 12-01) -- the gate is already declared STALE for WidthTruncate / ConstantConversion in pe_pit_s12, yet CI is red; the suspect is SignCompare x3, a class the declaration does not cover. Then explicit widths / signedness in pe_pit_s12, proven unchanged by formal equivalence | a1 | not started | - | - |
+| DEF-8 | select_copies: diagnose the "nokeep" arm (10 nets reach groups A / B / D) | a1 | not started | - | - |
+| DEF-9 | b6_slack: declare DEFERRED in stale_records.DECLARED (owner a1, green by the harden of record) | a1 | not started | - | - |
+| DEF-10 | ln1_record red: read the reason | a1 | not started | - | - |
+| DEF-11 | part1_param_contract red: read the reason | a1 | not started | - | - |
+| DEF-12 | gate_macro_inputs: 1200 s timeout | a1 | not started | - | - |
+| DEF-13 | fpga_loader xsim timeout (seen once): read the queued full dispatch for a repeat | a1 | blocked | the queued full dispatch | - |
+| DEF-14 | M_PFETCH_NOWAIT is killed for the wrong reason | a1 | not started | - | - |
+| DEF-15 | An "after lock" class in stale_records that PE_TAG=1 lets through, with its own must-fire (pass_token.py reds every STALE at the tag today) | a1 | not started | - | - |
+| DEF-16 | Gates that would block a merge over missing pricing (lane-cert): marked deferred, not failed | a1 | not started | - | - |
+| DEF-18 | tr_mon.v decodes the opcode with 3 bits (v2 opcodes are 5): hkind and oos bit 2 mislabel ops 8 and up; LN1's replay reads hkind (found by a2, 12-01) | a1 | not started | - | - |
+| DEF-17 | Push the fix batch (DEF-2 to DEF-16 as they land) once pre-push passes | a1 | not started | - | - |
+
+### Verification once on the final RTL
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| VER-1 | v1-era generators ported and registered now (desk): run_param_points, run_csat, run_spl_compare | a1 | not started | - | - |
+| VER-2 | Run the VER-1 generators once with the re-sweep; retire run_spl_compare with the reason if it only compares the replaced single / double buffer | a1 | not started | VER-1, VER-3 | - |
+| VER-3 | One coverage re-sweep: + the 32-point long-gap arm, + the 46 divider-bit points (a reaching test or a written proof each), + the new blocks' points | a1 | not started | RTL finished (RTL-1 to RTL-15) | - |
+| VER-4 | One full dispatch | a1 | not started | VER-3 | - |
+| VER-5 | ft_k6 probe, in a gap | a1 | not started | - | - |
+| VER-6 | run_i2c and run_recert ported to Verilator when next touched (Wilson 11-12b) | a1 | not started | - | - |
+
+### Physical
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| PHY-1 | Congestion gate on the finished RTL; if it fails: density, then a switch-off rung (EN_PIT is Nathan's call, OD-8) | a1 | not started | RTL finished | - |
+| PHY-2 | Clock-recovery lanes decided by the ONE congestion gate on the finished RTL (Nathan 12-01: finish the RTL first): two configs (lanes 1-4; CAN lane only) vs the V0 control; default lanes 1-4 if it passes with room for CAN, the window counter and the hot-strip fixes. Window-counter lane mask sized the same way | a1 | not started | PHY-1 | - |
+| PHY-3 | PIT placement constraints, only if PHY-1 needs them | a1 | not started | PHY-1 | - |
+| PHY-4 | Soft lock of the RTL: 2026-12-18 (Nathan 12-01; replaces the 12-11 freeze in Wilson's 11-24 ruling) | a1 | not started | PHY-1 | - |
+| PHY-5 | Harden of record on GitHub harden.yml: coefficient, full route, sign-off (setup / hold all corners, DRC 0, LVS, precheck, gate-level sim) | a1 | not started | PHY-4 | - |
+| PHY-6 | Timing re-measured on the harden of record: clears b6_slack and the flow-config / timing records | a1 | not started | PHY-5 | - |
+| PHY-7 | Measured headroom recorded | a1 | not started | PHY-5 | - |
+| PHY-8 | Structural checks (CDC-Q, macro inputs) also on the LibreLane netlist; any difference from the generic netlist is a stop-and-report (Wilson 11-12) | a1 | not started | PHY-5 | - |
+| PHY-9 | Tiny Tapeout GDS action + submission | a1, Nathan | not started | PHY-6 | - |
+
+### Hardware / bench
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| HW-1 | v2 FPGA build | a1 | not started | RTL finished | - |
+| HW-2 | Board re-witness on the v2 bitstream: I2C FRAM, 1-Wire (regenerated images) | a1, Nathan | not started | HW-1 | - |
+| HW-3 | USB enumeration on a real host | a1, Nathan | not started | HW-1, POS-4 | - |
+| HW-4 | TT board clock accuracy for USB (+-1.25 %; the chip's ppm is provisional) | Nathan, a1 | not started | - | - |
+| HW-5 | PA100T oscillator accuracy at the bench (the FPGA's ppm is provisional) | Nathan | not started | OD-7 | - |
+| HW-6 | Pico SPI rig, if it stays in the v2 bench | Nathan, a1 | not started | OD-11 | - |
+| HW-7 | A window bench peer that drives B | a1 | not started | RTL-2 | - |
+
+### Deferred until after the lock
+
+Certificates, Lean, pricing and host tooling. Their gates are DEFERRED at the
+lock tag, not failed.
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| LATER-1 | A2 re-certified at 60 MHz, incl. USB's data-dependent receive length | a2 | not started | PHY-4 | - |
+| LATER-2 | Each image's certified J (incl. the branch-image lift) | a2 | not started | PHY-4 | - |
+| LATER-3 | Lean `hold`: the self-timed case | a2 | not started | - | - |
+| LATER-4 | portNextB anchors (J proof P3 / P4, Step.lean) | a2 | not started | RTL-6 | - |
+| LATER-5 | LN1 record re-run + LN1 replay rework | a1, a2 | not started | PHY-4 | - |
+| LATER-6 | W sweep (run_w_sweep --full) | a1 | not started | PHY-4 | - |
+| LATER-7 | CE5 re-certified, freeze re-pinned | a1 | not started | PHY-4 | - |
+| LATER-8 | Phase coverage re-recorded | a1 | not started | PHY-4 | - |
+| LATER-9 | Harden / timing records re-bound | a1 | not started | PHY-5 | - |
+| LATER-10 | Pricing for the window counter, clock recovery and CAN (release bounds both fail sides, band, WIN dispatch kind; recovered-receive lane-cert terms; CAN ACK reflex deadline; can_rx dispatch kind) | a2 | not started | RTL-2, RTL-4, RTL-5 | - |
+| LATER-11 | run_jlane (pricing) | a1, a2 | not started | PHY-4 | - |
+| LATER-12 | price_j_sweep (pricing) | a2 | not started | PHY-4 | - |
+| LATER-13 | run_cktx v1 arm: rebuilt on a v1 builder + bench, or retired to the v1 record | a1 | not started | - | - |
+| LATER-14 | Window J cost on D*-spaced lanes + the C10 `continue` re-run | a2 | not started | RTL-6 | - |
+| LATER-15 | The validator, host-side, through the golden checker | a2 | not started | - | - |
+| LATER-16 | Track 0: the 13 protocols as images on unchanged RTL | Nathan | blocked | OD-6 | - |
+| LATER-17 | RPL | a2 | not started | - | - |
+| LATER-18 | Host encoder library | a2 | not started | - | - |
+| LATER-19 | k-tails | a2 | not started | - | - |
+| LATER-20 | sigrok export / host-side protocol ID | a2 | not started | - | - |
+| LATER-21 | README / V2_STATUS refresh | a1 | not started | - | - |
+| LATER-22 | Jane Street write-up | Nathan | not started | - | - |
+| LATER-23 | run_poset_compile: 1800 s watchdog; whether a2/proofs-host has poset work this branch lacks (a2's P15, read-only git, awaiting Nathan's go to a2) | a2 | not started | - | - |
+
+---
+
+## Decisions
+
+One line each, dated. Newest first.
+
+- 2026-12-01 Nathan: pricing no longer gates a merge; a block merges on verified RTL (its tests, equivalence checks, contract must-fires firing). Lean, certificates and pricing come after the lock; a lane-cert gate that would block a merge over missing pricing is marked deferred, not failed.
+- 2026-12-01 Nathan: soft lock of the RTL on 2026-12-18. This REPLACES the 12-11 RTL freeze in Wilson's 11-24 scope ruling.
+- 2026-12-01 Nathan: finish the RTL first. No recovery-alone synthesis or gate before CAN; clock recovery and CAN are both built, then ONE congestion gate runs on the finished RTL (replaces the order in Wilson's 11-26 ruling; was OD-10).
+- 2026-12-01: deferred gates stay deferred at the PE_TAG=1 lock tag (under Nathan's rule above).
+- 2026-12-01 Wilson: one numbering, one to-do file (this one); items referred to by ID in reports.
+- 2026-12-01 Wilson: V2E2 RTL backstop -- a nested FT ARM that reaches dispatch halts the lane with CONFIG_ERR (the switched-off-opcode path); must-fire via a test-only bypass; the load refusal stays.
+- 2026-12-01 Wilson: the on-chip validator and the handler form (`else` to user code) are NOT in v2 silicon; the validator stays host-side via the golden checker; the handler form waits for a real program. Nathan can overturn.
+- 2026-12-01 Wilson: v1-era generators ported and registered now, run once with the coverage re-sweep; run_spl_compare retired with its reason if it only compares the replaced single / double buffer. run_jlane and price_j_sweep are pricing: deferred with the certificates.
+- 2026-12-01 Wilson: the window's J cost on D*-spaced lanes and the C10 `continue` re-run are certification, after piece 5.
+- 2026-12-01 Wilson: b6_slack declared deferred in stale_records.DECLARED (owner a1, green by the harden of record); slang_lint is RTL work; select_copies is diagnosed.
+- 2026-12-01 Wilson: an "after lock" class in stale_records that PE_TAG=1 lets through, with its own must-fire.
+- 2026-12-01 Wilson: timer audit -- every timer (ARM timeout, stretch watchdog, SE0 counter, handshake wait, window counter) gets a test that runs past its timeout; the timer list first.
+- 2026-12-01 Wilson: compile.py split -- a1 does the RTL and pe_isa; a2 does the lowering and POSET_SPEC.md.
+- 2026-12-01 Wilson: the fix batch pushes as soon as it passes pre-push, independent of the window counter.
+- 2026-12-01 Wilson: window counter EARLY and LATE stay on the ARM's one timeout path; make them host-distinguishable only if cheap, through an existing readout path with no new status bit, area reported and no logic added in the PIT's congested block; otherwise ship as is and say in the ISA table that the host sees them the same (RTL-16).
+- 2026-12-01 Wilson: the USB handshake-wait fix may change usbdev_dev and usbdev_fpga, provided they stay byte-identical to each other, all 19 run_usbaddr scenarios are re-run with the host-timing shifts, no FT-at-FT placement is created, and the change and reason are recorded here; the hardware witness comes later with the FPGA build (POS-4).
+- 2026-12-01 desk: the FT edge-path refusals stay, with the narrower reason (POS-2); lift only with a proven ready-by-edge bound.
+- 2026-11-30 Wilson: toggle limit 1,827 after PIT b2-i; every scratch-image writer registered.
+- 2026-11-29 Wilson: b6's slack record is tied to the RTL it was measured on (STALE after the acc split); V2E3 fixed by clearing the walk_done pipe on !run.
+- 2026-11-27 Wilson: PIT lever (b) (acc split b1, then b2-i); a1 reverted (ruling 2); EN_PIT as the PIT's fallback rung.
+- 2026-11-26 Nathan: finish the RTL before any congestion sweep.
+- 2026-11-26 Wilson: clock recovery re-anchors by mode -- recovered receive (NRZ) on every edge; CAN mode hard sync on SOF from idle, then recessive->dominant resync only, clamped by SJW (ISO 11898-1).
+- 2026-11-26 Wilson: recovery built with a lane mask; two configs (lanes 1-4, CAN lane only) gated vs the V0 control; CAN destuff / CRC15 on one lane only; CAN on all lanes out.
+- 2026-11-26 Wilson: encodings accepted -- each new meaning leaves pe_isa's refusal set with its must-fire flipped and gets its ISA-table row; CAN_LANE != USB_LANE at load.
+- 2026-11-26 Wilson: CAN scope is receive, destuffing, CRC15 and the ACK slot; no error frames, no error-confinement counters; outward wording "CAN-compatible receive with ACK".
+- 2026-11-25 Wilson: V2E2 refused at load for an FT ARM at an FT ARM's PC+1 / PC+2 only; a plain ARM there stays legal.
+- 2026-11-25 Wilson + Nathan: the GitHub hardening pipeline (harden.yml); each push runs only the shards its diff calls for.
+- 2026-11-23 Wilson: the park fix (items 1-2) and v1 erratum E2 (item 4); the park flag audit (item 3) stays open (RTL-8).
+- 2026-11-22 Wilson: the J-proof and Lean port anchors are excused until piece 5 re-anchors them to portNextB.
+- 2026-11-20 Wilson: the slot buffer holds one word per lane; issue at capture.
+- 2026-11-19 Wilson: the v2 final batch scope -- slot buffer, symbol generator, event flags, drive + sample, clock recovery, CAN ACK slot, window counter, st_done fix.
+- 2026-11-19 Wilson: fractional TX (FRAC_TX, opcode 14) is out of v2; every target rate lands on whole cycles at 60 MHz.
+- 2026-11-16 Wilson: the global Metal2 reservation is a rejected lever; the configuration of record is baseline; the spread lock item moves to the final RTL, and a hotspot there gets a local lever.
+- 2026-11-16 Wilson: a "fetch two" ARM bit is declined; reopen only if an image fails on charge headroom alone.
+- 2026-11-15 Wilson: `within` / `else` are separate keywords; `else` is closed at {abort, continue} on today's ISA.
+- 2026-11-12 Wilson: structural checks run on CI's generic yosys netlist, and also on the LibreLane netlist once that job is green.
+
+## Open decisions
+
+| ID | Decision | Owner | Lean / notes |
+|---|---|---|---|
+| OD-1 | Window counter encoding: WIN (opcode 24) + ARM count[2] windowed | Wilson | a1's lean: as built |
+| OD-2 | Window lo checked at the edge (an early edge is a violation, taken at once) | Wilson | a1's lean: at the edge |
+| OD-3 | One shared prescaler with outward rounding (band of one tick), vs a per-lane prescaler reset at WIN | Wilson | a1's lean: shared |
+| OD-4 | Window-counter lane mask: default all 5, cut by the gate if needed | Wilson | a1's lean: all 5 |
+| OD-5 | ARM count[3]: legacy don't-care, or regenerate the images | Wilson | - |
+| OD-6 | Track 0 (13 protocols as images): a third agent, or after the RTL | Nathan | - |
+| OD-7 | PA100T oscillator accuracy: how it is measured at the bench | Nathan | - |
+| OD-8 | EN_PIT use (switching the PIT off) | Nathan | last resort only |
+| OD-9 | Data-phase option on the self-clocked shifter (a Wilson 11-17 candidate, not built): adopt or drop for v2 | Wilson | not adopted; no RTL work until ruled |
+| OD-11 | Pico SPI rig: in the v2 bench or not | Nathan | - |
+| OD-12 | USB handshake-wait fix route (POS-4): (a) FT edge path skips the packet and treats it as the ACK (the only legal host packet in that window; a corrupted ACK would be taken as good); (b) lift the SHIFTIN-first refusal for the USB lane only, with a per-placement ready-by-edge bound (K13 USB fetch priority; the ARM follows our own DATA tail); (c) ship as is and document A10c's lost SETUP (the host's retry recovers it) | Wilson | a1's lean: (b) |
+
+## Working rules
+
+(Nathan, 2026-12-01)
+
+- One heavy local job at a time.
+- Never watch CI: push, then the next local item; check results at a stopping point.
+- Batch pushes.
+- GitHub: push runs only, plus one full dispatch at the end.
+- No harden until the RTL is finished.
+- Report at milestones.
+
+## Upkeep
+
+This file is updated in the same commit as the work it records. A ruling is
+recorded here before anyone acts on it. Every report starts with this file's
+commit hash and the IDs of the items that changed. Only agent 1 edits it.
+`model/gate_v2_plan.py` checks it: IDs unique, every `done` row carries a
+commit hash, every `blocked` row names what blocks it, and every State is one
+of the four.

@@ -145,6 +145,8 @@ model/gate_cert_stamp.py            ^\s*GATE cert_stamp: PASSED\s*$
 host/poset/run_poset_compile.py     ^\s*GATE poset_compile: PASSED\b
 model/gate_lane_cert.py             ^\s*GATE lane-cert: PASSED\s*$
 test/run_within_mf.py               ^\s*GATE within_mf: PASSED\s*$
+test/run_window.py                  ^\s*GATE window: PASSED\s*$
+model/gate_v2_plan.py               ^\s*GATE v2_plan: PASSED\s*$
 model/gate_live_price.py            ^\s*GATE live_price: PASSED\s*$
 model/gate_uart_spacing.py          ^\s*GATE uart_spacing: PASSED\s*$
 model/gate_spi_premise.py           ^\s*GATE spi_premise: PASSED\s*$

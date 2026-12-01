@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""run_window -- the WINDOW COUNTER gate (v2 step 2; design draft 1, 12-01; Wilson's §6 rulings
+owed before merge).
+
+One chip, test/tb_within.v: lane 0 drops CS (A), opens a window (WIN lo, prescale), arms a
+WINDOWED ARM on B (uio3 fall, hi in the ARM's delay), then toggles SCK and raises CS. The peer
+pulls B low DLY cycles after each CS fall. Every other lane is parked.
+
+  PASS ARMS (plain ARM -- a fired window HALTS the lane, l_timeout, ovr):
+    x1 / x16 / x256 / x4096:  inside [lo, hi) -> no timeout, live, the first SCK after B
+                               early (< lo)    -> timeout AT B (early), lane halted
+                               late  (> hi)    -> timeout at the window's hi, lane halted
+    x1 never (no B)                            -> timeout at hi
+  PASS ARMS (FALLTHROUGH ARM -- a fired window RETIRES to PC+1, a marker word with a long delay):
+    x1 inside -> SCK right after B (the edge path, PC+2)
+    x1 early  -> live, no timeout, SCK only after the marker's delay (the timeout path)
+    x1 late   -> live, no timeout, SCK after hi
+  NO-WINDOW ARM: a windowed ARM with no WIN before it (past pe_isa, a test-only image) is
+    refused at dispatch: config_err, the lane halts, no timeout.
+  MUST-FIRES (each a planted RTL mutant; its arm must go RED):
+    M_WIN_NO_EARLY      x1 early is accepted as a hit
+    M_WIN_LATE_PASS     x1 late never times out at hi
+    M_WIN_PRESCALE_X1   x16 inside times out (the window ran 16x fast)
+    M_WIN_STALE         the no-window ARM is judged against the old window instead of refused
+    M_WIN_NOTE_SIDE     the host notice says LATE for an early verdict
+  NOTICE: every fired window frames RX kind 6 = {early, 0000, lane} to the host (Wilson 12-01:
+    early and late distinguishable without a status bit); a hit or a refusal frames none.
+  STATIC: pe_isa refuses a windowed ARM with no WIN before it, a WIN with no windowed ARM after
+    it, hi <= lo, delay 0, and a windowed two-pin LEVEL ARM; accepts the gate's own images.
+
+iverilog on Windows. Every run under a psutil watchdog. POSITIVE TOKEN: `GATE window: PASSED`.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+for _p in (HERE, os.path.join(ROOT, "model")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import pe_isa as I            # noqa: E402
+import run_within_mf as W     # noqa: E402  (its watchdog runner, build and log reader)
+from toolchain import banner, tool   # noqa: E402
+
+CS, SCK, B = 0, 1, 3          # uo_out[0] = A's wire, uo_out[1] = SCK, uio3 = B
+GAP = 20                      # every LEVEL / WIN delay (D*)
+MARK = 60                     # the FT timeout word's delay: SCK on that path comes >= MARK after it
+NCYC = 40000
+#: prescale -> (lo, hi) in ticks. The prescaler is shared and free-running, so a window's first
+#: tick comes up to (ps - 1) cycles early: lo ends in [w0 + (lo-1)*ps + 1, w0 + lo*ps] and hi
+#: in [w0 + (hi-1)*ps + 1, w0 + hi*ps] (w0 = the WIN's writeback, ~A + GAP). lo >= 2 ticks at
+#: x256 / x4096 so an early B is early whatever the prescaler's phase.
+WIN = {1: (100, 300), 16: (10, 30), 256: (2, 5), 4096: (2, 4)}
+#: prescale -> B's delay after A (cycles) for early / inside / late: each clear of the band
+DLY = {1: (70, 220, 420), 16: (100, 320, 600), 256: (170, 790, 1500),
+       4096: (2020, 10020, 16900)}
+MUTANTS = ("M_WIN_NO_EARLY", "M_WIN_LATE_PASS", "M_WIN_PRESCALE_X1", "M_WIN_STALE",
+           "M_WIN_NOTE_SIDE")
+
+
+def image(ps, ft=False, second_arm=False, control=False):
+    """`control`: the same program with NO window -- WIN replaced by a non-driving LEVEL of the
+    same delay, the ARM unwindowed with a long timeout -- the edge path's reference timing."""
+    lo, hi = WIN[ps]
+    l0 = I.ACT_BASE
+    cs0 = I.act(I.OP_LEVEL, I.UO0 + CS, 0, GAP)
+    if control:
+        win = I.act(I.OP_LEVEL, I.UO0 + 3, 0, GAP)
+        arm = I.act(I.OP_ARM, B, 0, (1 << I.DLY_W) - 1, mod=I.ARM_MOD_FT if ft else 0)
+    else:
+        win = I.act_win(lo, ps, GAP)
+        arm = I.act(I.OP_ARM, B, 0, hi, count=I.ARM_CNT_WIN, mod=I.ARM_MOD_FT if ft else 0)
+    body = [I.act(I.OP_LEVEL, I.UO0 + SCK, 1, GAP), I.act(I.OP_LEVEL, I.UO0 + SCK, 0, GAP)]
+    if second_arm:     # a windowed ARM with no WIN of its own (the no-window arm)
+        body += [I.act(I.OP_ARM, B, 1, hi, count=I.ARM_CNT_WIN)]
+    body += [I.act(I.OP_LEVEL, I.UO0 + CS, 1, 400), I.act(I.OP_REARM, 0, 1, 12)]
+    prog = [cs0, win, arm] + ([I.act(I.OP_LEVEL, I.UO0 + 2, 1, MARK)] if ft else []) + body
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers = [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, l0)]
+    for n in range(1, I.N_LANES):
+        headers.append(I.hdr(n + 3, n + 3, 0, 500, 0, 200, 240, lp))   # uio4..7, off B
+    return I.join_image(headers, prog)
+
+
+def run_case(vvp, tmp, tag, img, dly):
+    import sim_run
+    ip =os.path.join(tmp, "win_%s.hex" % tag)
+    I.write_image(ip, img)
+    sim_run.scratch_image("run_window", ip)
+    fp = os.path.join(tmp, "win_%s.feed" % tag)
+    with open(fp, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("5a\n" * 16)
+    op = os.path.join(tmp, "win_%s.log" % tag)
+    rc, out = W.run(sim_run.vvp(["-n", vvp, "+IMG=%s" % ip, "+NBYTES=%d" % I.STORE_BYTES,
+                                 "+OUT=%s" % op, "+FEED=%s" % fp, "+CS=%d" % CS, "+SCK=%d" % SCK,
+                                 "+B=%d" % B, "+DLY=%d" % dly, "+NCYC=%d" % NCYC], images=[ip]))
+    if not os.path.isfile(op):
+        raise RuntimeError("tb_within wrote no log (%s): %s" % (tag, out[-400:]))
+    ev = {"A": [], "B": [], "K": [], "T": [], "N": []}
+    st = {}
+    with open(op, encoding="ascii") as fh:
+        for ln in fh:
+            t = ln.split()
+            if t and t[0] == "N":
+                ev["N"].append((int(t[1]), int(t[2])))     # (cycle, notice data byte)
+            elif t and t[0] in ev:
+                ev[t[0]].append(int(t[1]))
+            elif t and t[0] == "S":
+                st = {k: int(v) for k, v in (kv.split("=") for kv in t[1:])}
+    return ev, st
+
+
+#: the edge path's reference gap (first SCK - B) from the unwindowed control, per FT kind
+REF = {}
+
+
+def judge(case, ps, ev, st):
+    """-> None if the arm behaved as the window says, else the reason. An in-window edge must
+    give EXACTLY the control's edge-path timing (REF): the window changes nothing on a hit."""
+    lo, hi = WIN[ps]
+    if not st or not ev["A"]:
+        return "no frame / no status"
+    a = ev["A"][0]
+    t = ev["T"][0] if ev["T"] else None
+    b = next((x for x in ev["B"] if x >= a), None)
+    k = next((x for x in ev["K"] if x > a), None)
+    # the window opens at the WIN's writeback, ~GAP after A; one tick of band each side
+    w0 = a + GAP
+    # the window verdict notice (RX kind 6, Wilson 12-01): {early, 0000, lane}; lane 0 here
+    want = {"early": 0x80, "ft_early": 0x80, "late": 0x00, "never": 0x00, "ft_late": 0x00}
+    notes = [d for _c, d in ev["N"]]
+    if case in want:
+        if not notes or notes[0] != want[case]:
+            return "notice %s, want kind-6 data 0x%02x (%s on lane 0)" \
+                % (["0x%02x" % d for d in notes[:3]] or "none", want[case],
+                   "EARLY" if want[case] & 0x80 else "LATE")
+    elif notes:
+        return "a window notice %s on a %s (no window fired)" % (["0x%02x" % d for d in notes[:3]], case)
+    if case == "inside":
+        if t is not None or st["live0"] != 1:
+            return "timeout %s / live %s on an in-window B" % (t, st["live0"])
+        if b is None or k is None or k - b != REF[False]:
+            return "first SCK %s - B %s != the control's edge-path gap %s" % (k, b, REF[False])
+    elif case in ("early", "late", "never"):
+        if t is None or st["live0"] != 0 or st["ovr"] != 1:
+            return "no halt: timeout %s, live %s, ovr %s" % (t, st["live0"], st["ovr"])
+        if k is not None and k < t:
+            return "SCK at %d before the verdict at %d" % (k, t)
+        if case == "early" and not (b is not None and b <= t <= b + 10):
+            return "early verdict at %s, B at %s" % (t, b)
+        if case in ("late", "never") and not (w0 + (hi - 1) * ps <= t <= w0 + hi * ps + 40):
+            return "late verdict at %d, window hi at %d" % (t, w0 + hi * ps)
+    elif case == "ft_inside":
+        if t is not None or st["live0"] != 1 or b is None or k is None or k - b != REF[True]:
+            return "FT inside: timeout %s live %s B %s SCK %s (control gap %s)" \
+                % (t, st["live0"], b, k, REF[True])
+    elif case == "ft_early":
+        if t is not None or st["live0"] != 1 or b is None or k is None or not k >= b + MARK:
+            return "FT early: timeout %s live %s B %s SCK %s (timeout path needs SCK >= B + %d)" \
+                % (t, st["live0"], b, k, MARK)
+    elif case == "ft_late":
+        if t is not None or st["live0"] != 1 or k is None or not k >= w0 + (hi - 1) * ps + MARK:
+            return "FT late: timeout %s live %s SCK %s (hi at %d)" % (t, st["live0"], k, w0 + hi * ps)
+    elif case == "nowin":
+        if t is not None or st["live0"] != 0:
+            return "no-window ARM: timeout %s live %s (expected the config_err halt)" \
+                % (t, st["live0"])
+    return None
+
+
+def dly_of(case, ps):
+    e, n, l = DLY[ps]
+    span = {"early": e, "inside": n, "late": l, "never": 0}
+    if case.startswith("ft_"):
+        return span[case[3:]]
+    if case == "nowin":
+        return span["inside"]
+    return span[case]
+
+
+def cases():
+    out = []
+    for ps in (1, 16, 256, 4096):
+        for c in ("inside", "early", "late"):
+            out.append((c, ps))
+    out += [("never", 1), ("ft_inside", 1), ("ft_early", 1), ("ft_late", 1), ("nowin", 1)]
+    return out
+
+
+def img_for(case, ps):
+    return image(ps, ft=case.startswith("ft_"), second_arm=(case == "nowin"))
+
+
+def static_checks():
+    probs = []
+    for c, ps in cases():
+        if c == "nowin":
+            continue
+        p = I.arm_problems(img_for(c, ps))
+        if p:
+            probs.append("pe_isa refuses the gate's own %s x%d image: %s" % (c, ps, p[:2]))
+    must = {
+        "windowed ARM with no WIN": image(1, second_arm=True),
+        "WIN with no windowed ARM": I.join_image(
+            [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, I.ACT_BASE)] * I.N_LANES,
+            [I.act_win(5, 1, GAP), I.act(I.OP_LEVEL, I.UO0, 1, GAP), I.act(I.OP_REARM, 0, 1, 12)]),
+        "hi <= lo": I.join_image(
+            [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, I.ACT_BASE)] * I.N_LANES,
+            [I.act_win(50, 1, GAP), I.act(I.OP_ARM, B, 0, 50, count=I.ARM_CNT_WIN),
+             I.act(I.OP_REARM, 0, 1, 12)]),
+        "windowed two-pin LEVEL ARM": I.join_image(
+            [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, I.ACT_BASE)] * I.N_LANES,
+            [I.act_win(5, 1, GAP), I.act(I.OP_ARM, B, 0, 50, pinb=2, count=I.ARM_CNT_WIN,
+                                         mod=I.ARM_MOD_LEVEL2), I.act(I.OP_REARM, 0, 1, 12)]),
+    }
+    for name, img in must.items():
+        if not I.arm_problems(img):
+            probs.append("pe_isa ACCEPTS a %s" % name)
+    print("  static: pe_isa refuses %d planted window images, accepts the gate's own: %s"
+          % (len(must), "ok" if not probs else "*** NO"))
+    return probs
+
+
+def main() -> int:
+    banner("iverilog", "vvp")
+    import run_pit_capture as RP
+    probs = static_checks()
+    with tempfile.TemporaryDirectory(prefix="pe_window_") as tmp:
+        vvp = os.path.join(tmp, "tb_win.vvp")
+        rc, out = W.run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", vvp, "-s", W.TOP, W.BENCH]
+                        + RP.RTL)
+        if rc != 0:
+            print("*** build failed: %s" % out[-600:])
+            return 1
+        for ft in (False, True):
+            ev, st = run_case(vvp, tmp, "control_%s" % ("ft" if ft else "plain"),
+                              image(1, ft=ft, control=True), DLY[1][1])
+            b = next((x for x in ev["B"] if ev["A"] and x >= ev["A"][0]), None)
+            k = next((x for x in ev["K"] if b is not None and x > b), None)
+            REF[ft] = (k - b) if (b is not None and k is not None) else None
+            print("  control %-5s (no window): B %s first SCK %s -> edge-path gap %s"
+                  % ("FT" if ft else "plain", b, k, REF[ft]))
+            if REF[ft] is None or ev["T"]:
+                probs.append("control %s: no edge path measured" % ("FT" if ft else "plain"))
+        for c, ps in cases():
+            ev, st = run_case(vvp, tmp, "%s_%d" % (c, ps), img_for(c, ps), dly_of(c, ps))
+            why = judge(c, ps, ev, st)
+            print("  pass  x%-5d %-10s DLY %6d  A %s B %s T %s first SCK %s live %s  %s"
+                  % (ps, c, dly_of(c, ps), ev["A"][:1], ev["B"][:1], ev["T"][:1],
+                     [x for x in ev["K"] if ev["A"] and x > ev["A"][0]][:1], st.get("live0"),
+                     "ok" if why is None else "*** " + why))
+            if why:
+                probs.append("%s x%d: %s" % (c, ps, why))
+        mf_arm = {"M_WIN_NO_EARLY": ("early", 1), "M_WIN_LATE_PASS": ("late", 1),
+                  "M_WIN_PRESCALE_X1": ("inside", 16), "M_WIN_STALE": ("nowin", 1),
+                  "M_WIN_NOTE_SIDE": ("early", 1)}
+        for m in MUTANTS:
+            mv = os.path.join(tmp, "tb_win_%s.vvp" % m)
+            rc, out = W.run([tool("iverilog"), "-g2012", "-I", ROOT, "-D%s" % m, "-o", mv, "-s",
+                             W.TOP, W.BENCH] + RP.RTL)
+            if rc != 0:
+                probs.append("%s: build failed" % m)
+                continue
+            c, ps = mf_arm[m]
+            ev, st = run_case(mv, tmp, "%s_%s_%d" % (m, c, ps), img_for(c, ps), dly_of(c, ps))
+            why = judge(c, ps, ev, st)
+            print("  must-fire %-18s on %s x%d: %s" % (m, c, ps, "red  ok -- " + why if why
+                                                      else "*** MUST-FIRE FAILED (the arm passed)"))
+            if not why:
+                probs.append("%s: its arm passed" % m)
+    mx =max((mb for _n, mb, _s, _w in W.PEAK), default=0)
+    print("  runs %d, peak RSS %.0f MB, wall %.1f s" % (len(W.PEAK), mx, sum(s for _n, _m, s, _w in W.PEAK)))
+    for p in probs:
+        print("  ***", p)
+    print()
+    print("GATE window: %s" % ("PASSED" if not probs else "FAILED (%d)" % len(probs)))
+    return 1 if probs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

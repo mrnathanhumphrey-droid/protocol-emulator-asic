@@ -30,6 +30,7 @@ module tb_within;
   reg [8*256-1:0] imgfile, outfile, feedfile;
   reg [7:0]  fb;
   reg        running = 1'b0, cs_q = 1'b1, sck_q = 1'b0, to_q = 1'b0;
+  reg [3:0]  ser_cnt_q = 4'd0;           // the serialiser's frame counter, last cycle (kind-6 log)
 
   `include "test/pe_clock.vh"
 
@@ -81,6 +82,10 @@ module tb_within;
     end
     if (uo_out[sck_k] !== sck_q) $fdisplay(fd, "K %0d", cyc);
     if (to0 && !to_q) $fdisplay(fd, "T %0d", cyc);
+    // the window verdict notice (RX kind 6, 12-01): logged as the serialiser loads the frame
+    if (dut.ser_cnt != 4'd0 && ser_cnt_q == 4'd0 && dut.ser_sh[11:8] == 4'b0110)
+      $fdisplay(fd, "N %0d %0d", cyc, dut.ser_sh[7:0]);
+    ser_cnt_q <= dut.ser_cnt;
     cs_q <= uo_out[cs_k];
     sck_q <= uo_out[sck_k];
     to_q <= to0;
