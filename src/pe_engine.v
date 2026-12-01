@@ -163,7 +163,7 @@
       usb_prev   <= 1'b1; \
       usb_ones   <= 3'd0; \
       usb_serr   <= 1'b0; \
-      usb_crc    <= 16'hFFFF; \
+      usb_crc    <= 16'hFFFF;       can_prev   <= 1'b1;       can_serr   <= 1'b0;       can_run    <= 3'd0;       can_crc    <= 15'd0; \
       usb_on     <= 1'b0; \
       usb_bcnt   <= 7'd0; \
       usb_sp     <= {PINW{1'b0}}; \
@@ -280,6 +280,8 @@
 `define PE_RST_PRIMED primed_q <= 1'b0;
 // v2 primitive 3 bundle 3: the registered re-anchor's capture and target
 `define PE_RST_REAN   rean_q <= 1'b0; rean_tq <= {TS_W{1'b0}};
+// clock recovery (Wilson 11-26): each REC_MASK lane's registered re-anchor, in its generate scope
+`define PE_RST_RREAN  rr_q <= 1'b0; rr_tq <= {TS_W{1'b0}};
 // v2 primitive 3 bundle 6: the bus-reset SE0 counter and its pulse
 `define PE_RST_USBRST usb_se0c <= 8'd0; usb_brst <= 1'b0;
 // 11-26 (gate_halt_reset, CI run 45752936005): the two reset branches that still assigned directly --
@@ -513,7 +515,22 @@ module pe_engine #(
     parameter integer EN_FLAGS   = 1,
     parameter integer EN_DS      = 1,
     // EN_WIN = 0: no window counter; WIN (24) and a windowed ARM (count[2]) are refused
-    parameter integer EN_WIN     = 1
+    parameter integer EN_WIN     = 1,
+    // ⭐ CLOCK RECOVERY (Wilson 11-26 ruling 2): the lanes, bit i = lane i, on which a USB-class
+    // receive (self-timed SHIFTIN with `level` set) is the RECOVERED RECEIVE -- NRZ, re-anchored
+    // at every edge of its pin to now + d/2 (bundle 3's rule). Lane USB_LANE keeps the USB meaning
+    // whatever its bit. Default lanes 1-4; the gate also builds the CAN-lane-only config.
+    // A lane outside the mask refuses the word (config_err), as every lane but USB's did before.
+    parameter integer REC_MASK   = 30,
+    // ⭐ CAN-COMPATIBLE RECEIVE WITH ACK (Wilson 11-26): ONE lane, CAN_LANE (never USB_LANE). On it a
+    // recovered receive with mod[0] set is CAN MODE: NRZ destuffing after 5 equal bits (a 6th is
+    // STUFF_ERR), CRC15 (0x4599, init 0) over the destuffed bits, and the re-anchor taken on
+    // recessive->dominant edges ONLY, its phase jump clamped to CAN_SJW cycles (ISO 11898-1).
+    // Verdicts: virtual pins 13 (CRC15_OK) / 14 (STUFF_ERR) read on CAN_LANE. The ACK is a program.
+    // No error frames, no error-confinement counters. EN_CAN = 0 refuses CAN mode (config_err).
+    parameter integer CAN_LANE   = 1,
+    parameter integer CAN_SJW    = 15,
+    parameter integer EN_CAN     = 1
 ) (
     input  wire                 clk,
     // ⭐ CANARY (reset-network halt, Wilson): `rst_n` is now POWER-ON OR HALT
@@ -1261,6 +1278,9 @@ module pe_engine #(
   // the window counter (see OP_WIN): per lane an open flag, the count, lo, hi, the prescale,
   // and the armed ARM's "windowed" bit; one shared free-running 12-bit prescaler
   reg             l_armwin [0:N_LANES-1];
+  // the V2E2 backstop: each lane's last FALLTHROUGH ARM address (see the ARM writeback)
+  reg [AW-1:0]    l_ftpc   [0:N_LANES-1];
+  reg             l_ftv    [0:N_LANES-1];
   reg             w_on     [0:N_LANES-1];
   reg [WCW-1:0]   w_cnt    [0:N_LANES-1];
   reg [WCW-1:0]   w_lo     [0:N_LANES-1];
@@ -1268,7 +1288,15 @@ module pe_engine #(
   reg [1:0]       w_ps     [0:N_LANES-1];
   reg [11:0]      win_pre;
   wire [N_LANES-1:0] win_early, win_late, win_fire, arm_raw;
+  // clock recovery: which lanes take the recovered receive, and each one's re-anchor (g_rec)
+  localparam [N_LANES-1:0] REC_LANES = REC_MASK;    // constant: generate-time
+  wire [N_LANES-1:0] rec_lane = REC_LANES;
+  wire [N_LANES-1:0] rr_hit;
+  wire [TS_W-1:0]    rr_ts [0:N_LANES-1];
   localparam integer USB_LANE = 0;          // the USB lane (declared before its first use)
+  // CAN (see CAN_LANE): the CAN lane, and whether CAN mode is built at all (never on USB's lane)
+  localparam [LW-1:0] CAN_L = CAN_LANE;
+  localparam          CAN_ON = (EN_CAN != 0) && (CAN_LANE != USB_LANE) && REC_LANES[CAN_LANE];
   wire            usb_qual_ok;              // assigned beside the SE0 counter
   // FT's timeout falls through; `M_FT_HALTS` halts the lane as a plain ARM does
 `ifdef M_FT_HALTS
@@ -1278,9 +1306,6 @@ module pe_engine #(
 `endif
   // FT's edge path (PC+2) taken at the edge; `M_FT_NOSKIP` leaves PC at PC+1
 `ifdef M_FT_NOSKIP
-  // the V2E2 backstop: each lane's last FALLTHROUGH ARM address (see the ARM writeback)
-  reg [AW-1:0]    l_ftpc   [0:N_LANES-1];
-  reg             l_ftv    [0:N_LANES-1];
   wire            ft_skip_on = 1'b0;
 `else
   wire            ft_skip_on = 1'b1;
@@ -1404,6 +1429,7 @@ module pe_engine #(
   wire [SIW-1:0] six [0:N_LANES-1];
   generate
     for (gs = 0; gs < N_LANES; gs = gs + 1) begin : g_slot
+      // sized (slang ArithOpMismatch / SignConversion): the lane's first slot as a SIW-bit constant
       assign hix[gs] = gs * SPL + (((SPL > 1) &&  l_sel[gs]) ? 1 : 0);
       assign six[gs] = gs * SPL + (((SPL > 1) && !l_sel[gs]) ? 1 : 0);
     end
@@ -2464,12 +2490,27 @@ module pe_engine #(
   wire usb_crc_ok = (usb_crc == USB_CRC_RESIDUAL);
 `endif
   wire usb_act   = st_act & cur_cls[C_USB] & (cur == USB_LANE[LW-1:0]);
-  wire usb_wrong = st_act & cur_cls[C_USB] & (cur != USB_LANE[LW-1:0]);
+  // a USB-class receive off the USB lane: the RECOVERED receive on a REC_MASK lane, else refused
+  wire usb_wrong = st_act & cur_cls[C_USB] & (cur != USB_LANE[LW-1:0]) &
+                   (~rec_lane[cur] | (a_mod[0] & ~((cur == CAN_LANE[LW-1:0]) & CAN_ON)));
 `ifdef M_UNSTUFF_KEEP
   wire usb_stuff = 1'b0;                     // the mutant: the stuffed bit kept as data
 `else
   wire usb_stuff = usb_act & (usb_ones == 3'd6);
 `endif
+  // ---- CAN mode (see CAN_LANE): destuff, STUFF_ERR, CRC15 ----
+  reg        can_prev, can_serr;
+  reg [2:0]  can_run;
+  reg [14:0] can_crc;
+  wire can_act   = st_act & cur_cls[C_USB] & a_mod[0] & (cur == CAN_L) & CAN_ON;
+`ifdef M_CAN_STUFF6
+  wire can_stuff = can_act & (can_run == 3'd6);   // the mutant: USB's count, one too many
+`else
+  wire can_stuff = can_act & (can_run == 3'd5);
+`endif
+  wire can_crc_ok = (can_crc == 15'd0);           // the residual: the 15 received CRC bits shifted through
+  // a stuffed bit is not data: the SHIFTIN neither counts nor shifts it (USB's or CAN's)
+  wire xs_stuff  = usb_stuff | can_stuff;
   // ⭐ BUNDLE 5: THE BUFFER SEND. A self-timed SHIFT with q = 3 on the USB
   // lane sends the WHOLE buffer as one held action: its bytes come through
   // the host-queue interface (project.v maps queue 3 to the buffer while the
@@ -2600,7 +2641,7 @@ module pe_engine #(
   // no buffer swap -- the same mechanism a chaining `OP_REARM` already uses.
   // This is also Amendment A1 in silicon: a held dispatch owes NO refill, so
   // the proof's "exactly one slot per lane" became "at most one".
-  wire ck_hold    = (ck_act & ~ck_retire) | (st_act & ~(st_last & ~usb_stuff));
+  wire ck_hold    = (ck_act & ~ck_retire) | (st_act & ~(st_last & ~xs_stuff));
   // A CONSUME POINT: where a captured bit is taken. The first LOW of an action
   // has nothing pending yet (`l_ckbit` is still 0), every later LOW takes the
   // previous bit, and the COLL takes the last one -- n consumes for n bits.
@@ -2748,8 +2789,8 @@ module pe_engine #(
   wire       usb_aok_v   = usb_l0 & usb_tok;
 `endif
   wire       rx_vpin    = (a_pin == VPIN_READY)     ? usb_ready_v :
-                          (a_pin == VPIN_CRC_OK)    ? usb_crc_ok :
-                          (a_pin == VPIN_STUFF_ERR) ? usb_serr   :
+                          (a_pin == VPIN_CRC_OK)    ? ((CAN_ON && cur == CAN_L) ? can_crc_ok : usb_crc_ok) :
+                          (a_pin == VPIN_STUFF_ERR) ? ((CAN_ON && cur == CAN_L) ? can_serr   : usb_serr)   :
                           (a_pin == VPIN_ADDR_OK)   ? usb_aok_v  : 1'b0;
   // ⭐ BUNDLE 5: READY CLEARS ON ACK, BY THE PROGRAM (Wilson 11-08). The clear
   // is a LEVEL writing 0 to virtual pin 12 on the USB lane -- no new opcode;
@@ -3013,6 +3054,7 @@ module pe_engine #(
 `endif
         : win_fire[gi] ? now                   // the window's verdict (see `win_fire`)
         : (gi == USB_LANE && rean_hit) ? rean_ts
+        : rr_hit[gi] ? rr_ts[gi]             // clock recovery: the lane's own re-anchor
         : (st == ST_WB && cur_rel == gi)
             ? l_timestamp[gi] + {{(TS_W-DLY_W){1'b0}}, wb_dly}
             : l_timestamp[gi];
@@ -3096,6 +3138,60 @@ module pe_engine #(
   end
   assign rean_hit = rean_q;
   assign rean_ts  = rean_tq;
+
+  // =====================================================================
+  // ⭐ CLOCK RECOVERY (Wilson 11-26, ruling 1 + 2): bundle 3's re-anchor on every REC_MASK lane
+  // other than USB's. While the lane's HEAD is a recovered receive (the USB-class word, NRZ off
+  // the USB lane), an edge on its pin rebases the lane timestamp to now + d/2 -- registered, with
+  // the same future-release guard and the same one-cycle compensation as the USB lane (rean_q /
+  // rean_tq above), so the edge-to-sample latency equals the USB lane's. 17 flops a lane.
+  // The data path needs nothing new: off the USB lane the word samples exactly as a plain
+  // self-timed SHIFTIN (`usb_act` -- NRZI, unstuff, CRC16 -- is the USB lane's only).
+  // `M_RECV_NO_REANCHOR` drops the recovered re-anchor (one anchor at the frame's start).
+  // =====================================================================
+  generate
+    for (gi = 0; gi < N_LANES; gi = gi + 1) begin : g_rec
+      if (REC_LANES[gi] && gi != USB_LANE) begin : on
+        wire [ACT_W-1:0] r_head  = l_act[hix[gi]];
+        wire [PINW-1:0]  r_pin   = r_head[ACT_W-1-OP_W -: PINW];
+        wire             r_real  = (r_pin < N_PINS[PINW-1:0]);
+        wire             r_watch = hv[gi] & l_cls[hix[gi]][C_USB] &
+                                   ~(l_clkpin[gi] < N_PINS[PINW-1:0]) & ~l_armed[gi] & r_real;
+        // CAN mode (mod[0] of the head, on CAN_LANE): recessive->dominant (falling) edges only
+        wire             r_can   = CAN_ON && (gi == CAN_LANE) && r_head[0];
+        wire             r_edge  = r_real ? (pin_fall[r_pin] | (~r_can & pin_rise[r_pin])) : 1'b0;
+`ifdef M_RECV_NO_REANCHOR
+        wire             r_cap   = 1'b0;
+`else
+        wire             r_cap   = run & r_watch & r_edge & tf_diff(now_n, l_timestamp[gi]);
+`endif
+        wire [TS_W-1:0]  r_half  = {{(TS_W-DLY_W+1){1'b0}}, r_head[LOWX+BQW+BPW+1 +: DLY_W-1]};
+        // the target, and in CAN mode its phase jump clamped to +-CAN_SJW (ISO 11898-1 resync)
+        wire [TS_W-1:0]  r_tgt   = now + r_half;
+        wire [TS_W-1:0]  r_err   = r_tgt - l_timestamp[gi];        // wrap-safe, signed in TS_W
+        wire [TS_W-1:0]  r_sjw   = CAN_SJW;
+        wire [TS_W-1:0]  r_nerr  = l_timestamp[gi] - r_tgt;
+        // (the SJW clamp's must-fire is OWED: it needs a noise / glitch stimulus -- docs/V2_PLAN.md)
+        wire [TS_W-1:0]  r_clamp = (!r_err[TS_W-1] && r_err > r_sjw) ? l_timestamp[gi] + r_sjw :
+                                   ( r_err[TS_W-1] && r_nerr > r_sjw) ? l_timestamp[gi] - r_sjw : r_tgt;
+        reg              rr_q;
+        reg  [TS_W-1:0]  rr_tq;
+        always @(posedge clk or negedge rst_n) begin
+          if (!rst_n) begin
+            `PE_RST_RREAN
+          end else begin
+            rr_q  <= r_cap;
+            rr_tq <= r_can ? r_clamp : r_tgt;
+          end
+        end
+        assign rr_hit[gi] = rr_q;
+        assign rr_ts[gi]  = rr_tq;
+      end else begin : off
+        assign rr_hit[gi] = 1'b0;
+        assign rr_ts[gi]  = {TS_W{1'b0}};
+      end
+    end
+  endgenerate
 
   // its own loop index: sharing `i` with the lane block would make two
   // always blocks write one variable on the same edge
@@ -4768,6 +4864,22 @@ module pe_engine #(
             l_armhalf[cur] <= a_cnt[0];          // HALF: count[0]
             l_armqual[cur] <= a_cnt[1];          // QUAL: count[1]
             l_armft[cur]   <= a_mod[1] && (EN_SLOTBUF != 0);   // FALLTHROUGH: mod[1]
+            // ⛔ V2E2 BACKSTOP (Wilson 12-01): an FT ARM at the lane's last FT ARM's PC+1 or PC+2
+            // breaks the slot buffer's word order (docs/V2_DEFECTS.md V2E2). pe_isa refuses the
+            // placement at load; an image that bypasses the loader still reaches dispatch, and
+            // there the lane HALTS with config_err -- the switched-off-opcode path, never a
+            // silent misorder. `M_V2E2_NO_BACKSTOP` removes the halt (its must-fire).
+            if (a_mod[1] && (EN_SLOTBUF != 0)) begin
+`ifndef M_V2E2_NO_BACKSTOP
+              if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||
+                                 (l_pc[cur] == l_ftpc[cur] + 2 * ACT_BYTES[AW-1:0]))) begin
+                config_err_m <= 1'b1;
+                live_n[cur]  = 1'b0;
+              end
+`endif
+              l_ftpc[cur] <= l_pc[cur];
+              l_ftv[cur]  <= 1'b1;
+            end
             notmo_n[cur]   = (a_dly == {DLY_W{1'b0}});
             // WINDOWED (count[2]): the deadline is the window's hi, not the timestamp, so the
             // lane is never released by time -- the window fires it. With no window open, or
@@ -4839,7 +4951,7 @@ module pe_engine #(
           // cleared at the retire on its last bit (no phases to wait on)
           if (st_act) begin
             if (act_retire)      l_ckbit[cur] <= {BPW{1'b0}};
-            else if (!usb_stuff) l_ckbit[cur] <= l_ckbit[cur] + {{(BPW-1){1'b0}}, 1'b1};
+            else if (!xs_stuff) l_ckbit[cur] <= l_ckbit[cur] + {{(BPW-1){1'b0}}, 1'b1};
           end
           // bundle 5: the send's bit counter; the USB lane is live once it receives
           if (usb_send) usb_bcnt <= act_retire ? 7'd0 : usb_bcnt + 7'd1;
@@ -4870,22 +4982,6 @@ module pe_engine #(
             // program checks a SETUP's or OUT's address after its DATA packet
             // (it must arm for that packet within the host's 2-bit gap)
             if (ut_nb == 6'd23 && ut_ptok) usb_tep <= usb_dec;
-            // ⛔ V2E2 BACKSTOP (Wilson 12-01): an FT ARM at the lane's last FT ARM's PC+1 or PC+2
-            // breaks the slot buffer's word order (docs/V2_DEFECTS.md V2E2). pe_isa refuses the
-            // placement at load; an image that bypasses the loader still reaches dispatch, and
-            // there the lane HALTS with config_err -- the switched-off-opcode path, never a
-            // silent misorder. `M_V2E2_NO_BACKSTOP` removes the halt (its must-fire).
-            if (a_mod[1] && (EN_SLOTBUF != 0)) begin
-`ifndef M_V2E2_NO_BACKSTOP
-              if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||
-                                 (l_pc[cur] == l_ftpc[cur] + 2 * ACT_BYTES[AW-1:0]))) begin
-                config_err_m <= 1'b1;
-                live_n[cur]  = 1'b0;
-              end
-`endif
-              l_ftpc[cur] <= l_pc[cur];
-              l_ftv[cur]  <= 1'b1;
-            end
             // `M_ADDR_OK_EARLY`: ADDR_OK latched after the address byte, before the CRC5
 `ifdef M_ADDR_OK_EARLY
             if (ut_nb == 6'd23 && ut_ptok) usb_tok <= ut_mcur | (usb_apv & ut_mpnd);
@@ -4903,6 +4999,19 @@ module pe_engine #(
             usb_crc <= a_mod[0] ? (((ut_crc16[0] ^ usb_dec) ? 16'hA001 : 16'h0000) ^ {1'b0, ut_crc16[15:1]})
                                 : ut_crc16;
           if (usb_act & ~usb_stuff & usb_new) usb_serr <= 1'b0;
+          // CAN mode: the run, the stuff check and the CRC15, one sample at a time
+          if (can_act) begin
+            if (can_stuff) begin
+`ifndef M_CAN_STUFF_NOFLAG
+              if (rx_bit == can_prev) can_serr <= 1'b1;   // a 6th equal bit: a stuffing error
+`endif
+              can_run <= 3'd1;                            // the stuff bit starts the next run
+            end else begin
+              can_run <= (rx_bit == can_prev) ? can_run + 3'd1 : 3'd1;
+              can_crc <= {can_crc[13:0], 1'b0} ^ ((rx_bit ^ can_crc[14]) ? 15'h4599 : 15'h0000);
+            end
+            can_prev <= rx_bit;
+          end
           if (usb_act) begin
             usb_prev <= rx_bit;
             if (usb_stuff) begin
@@ -5029,7 +5138,7 @@ module pe_engine #(
             // peer held the clock past this lane's next dispatch, so the bit
             // is not late, it is ABSENT. The substituted 0 reads as an ACK,
             // which is why this needs a status bit and not a comment.
-            OP_SHIFTIN: if ((!ck_shiftin || ck_consume) && !usb_stuff) begin
+            OP_SHIFTIN: if ((!ck_shiftin || ck_consume) && !xs_stuff) begin
               if (ck_consume & ~l_ckgot[cur]) begin
                 clk_stretch_err_m <= 1'b1;
                 sticky_ovr_m    <= 1'b1;
@@ -5675,6 +5784,16 @@ module pe_engine #(
 `ifdef M_FT_REL_LATE
           if (l_armft[i] && ft_skip_on) l_timestamp[i] <= ck_rebase[i] + {{(TS_W-1){1'b0}}, 1'b1};
 `endif
+          // CAN (Wilson 11-26): the edge ARM on CAN_LANE is the SOF -- run, STUFF_ERR and CRC15
+          // restart, with the bus idle (recessive) before it; the SOF itself is the first sample
+          if (CAN_ON && i == CAN_LANE && !l_arm2[i]) begin
+            can_prev <= 1'b1;
+            can_run  <= 3'd0;
+            can_serr <= 1'b0;
+`ifndef M_CAN_CRC_STALE
+            can_crc  <= 15'd0;
+`endif
+          end
           // bundle 3: an EDGE ARM on the USB lane starts a packet
           if (i == USB_LANE && !l_arm2[i]) begin
             usb_prev <= ~l_armedge[i];          // the level BEFORE the edge
@@ -5722,6 +5841,8 @@ module pe_engine #(
         end
         // bundle 3: the re-anchor (exclusive with `arm_hit`: it needs ~l_armed)
         if (i == USB_LANE && rean_hit) l_timestamp[i] <= rean_ts;
+        // clock recovery (Wilson 11-26): a REC_MASK lane's re-anchor (exclusive with `arm_hit`)
+        if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];
         // M_FT_REFLUSH, the planted second flush (see `flush_ev`): the FT edge's effects again
 `ifdef M_FT_REFLUSH
         if (reflush_q[i]) begin

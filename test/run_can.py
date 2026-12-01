@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""run_can -- CAN-COMPATIBLE RECEIVE gate (Wilson 11-26): CAN mode on CAN_LANE.
+
+test/tb_recv.v's PEER sends a CAN-shaped frame on uio3: SOF (dominant 0), P payload bits and
+the CRC15 (0x4599, init 0) of SOF + payload, the whole span bit-STUFFED (after 5 equal bits the
+opposite bit), then recessive. Lane CAN_LANE arms on the SOF (HALF: the first sample is the SOF
+itself) and takes CAN-MODE bytes (pe_isa.act_shiftin_can): stuff bits are dropped, every data bit
+feeds CRC15, the re-anchor follows recessive->dominant edges only (SJW-clamped). The engine's
+pushed bytes must equal the DESTUFFED frame bit-exact, and the verdicts (VPIN 13 CRC15_OK,
+VPIN 14 STUFF_ERR, read here from the engine) must be right.
+
+  PASS ARMS   good frame, ERR 0 / +15 / -15 per mille: bytes exact, CRC15_OK 1, STUFF_ERR 0
+              one payload bit flipped (stuffing kept legal): CRC15_OK 0
+              six equal bits on the wire (a stuffing violation): STUFF_ERR 1
+  MUST-FIRES  M_CAN_STUFF6 (destuff after 6, USB's count): the good frame misreads (red)
+              M_CAN_STUFF_NOFLAG: the stuffing violation leaves STUFF_ERR 0 (red)
+              M_CAN_CRC_STALE (CRC15 not restarted at SOF): a corrupt frame then a good one in
+              one run -- the second frame's CRC15_OK reads 0 (red)
+  STATIC      pe_isa refuses CAN mode off CAN_LANE (run_recv checks it too).
+  OWED        the SJW clamp's must-fire (a noise / glitch stimulus).
+
+POSITIVE TOKEN: `GATE can: PASSED`.
+"""
+from __future__ import annotations
+
+import os
+import random
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+for _p in (HERE, os.path.join(ROOT, "model")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+import pe_isa as I            # noqa: E402
+import run_recv as RR         # noqa: E402  (bench, build, sim helpers)
+import run_within_mf as W     # noqa: E402
+
+LANE, P_RX, BITP = I.CAN_LANE, 3, 120
+PAYLOAD = 48                  # SOF 1 + 48 + CRC 15 = 64 destuffed bits = 8 bytes
+
+
+def crc15(bits):
+    c = 0
+    for b in bits:
+        top = (c >> 14) & 1
+        c = ((c << 1) & 0x7FFF) ^ (0x4599 if (b ^ top) else 0)
+    return c
+
+
+def stuff(bits):
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+        if run == 5:
+            out.append(1 - b)
+            last, run = 1 - b, 1
+    return out
+
+
+def frame(seed=11, flip=None, sixrun=False):
+    rnd = random.Random(seed)
+    data = [0] + [rnd.getrandbits(1) for _ in range(PAYLOAD)]
+    c = crc15(data)
+    data += [(c >> (14 - k)) & 1 for k in range(15)]          # MSB first, as CAN sends it
+    wire = stuff(data)
+    if flip is not None:                                       # corrupt one payload bit, legally
+        for k in range(flip, len(wire)):
+            w2 = wire[:k] + [1 - wire[k]] + wire[k + 1:]
+            if not any(len(set(w2[j:j + 6])) == 1 for j in range(len(w2) - 5)):
+                wire = w2
+                break
+    if sixrun:                                                 # a 6th equal bit: a stuff error
+        k = 20
+        wire = wire[:k] + [0] * 6 + wire[k:]
+    return data, wire + [1] * 11                               # then recessive (delimiter, ACK, EOF)
+
+
+def expect(data):
+    return [sum(data[8 * k + j] << j for j in range(8)) for k in range(len(data) // 8)]
+
+
+def image(nframes=1):
+    l0 = I.ACT_BASE
+    nb = (1 + PAYLOAD + 15) // 8
+    prog = []
+    for _ in range(nframes):
+        prog += [I.act_arm(P_RX, 0, 0, half=True)] + [I.act_shiftin_can(P_RX, BITP, 8)] * nb
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers, park = [], 4
+    for n in range(I.N_LANES):
+        if n == LANE:
+            headers.append(I.hdr(P_RX, I.PIN_NONE, 1, BITP, 0, 24, 36, l0))
+        else:
+            headers.append(I.hdr(park, park, 0, 500, 0, 200, 240, lp))
+            park += 1
+    return I.join_image(headers, prog)
+
+
+def run(vvp, tmp, tag, img, wire, err=0):
+    import sim_run
+    ip = os.path.join(tmp, "can_%s.hex" % tag)
+    I.write_image(ip, img)
+    sim_run.scratch_image("run_can", ip)
+    bp = os.path.join(tmp, "can_%s.bits" % tag)
+    with open(bp, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("".join("%d\n" % b for b in wire))
+    op = os.path.join(tmp, "can_%s.log" % tag)
+    ncyc = RR.START + int(BITP * 1.05 * (len(wire) + 4)) + 2000
+    W.run(sim_run.vvp(["-n", vvp, "+IMG=%s" % ip, "+NBYTES=%d" % I.STORE_BYTES, "+OUT=%s" % op,
+                       "+BITS=%s" % bp, "+NBITS=%d" % len(wire), "+BITP=%d" % BITP,
+                       "+ERR=%d" % err, "+START=%d" % RR.START, "+NCYC=%d" % ncyc], images=[ip]))
+    got, st = [], {}
+    if os.path.isfile(op):
+        for ln in open(op, encoding="ascii"):
+            t = ln.split()
+            if t and t[0] == "R" and int(t[2]) == LANE:
+                got.append(int(t[3]))
+            elif t and t[0] == "S":
+                st = {k: int(v) for k, v in (kv.split("=") for kv in t[1:])}
+    return got, st
+
+
+def main() -> int:
+    RR.banner("iverilog", "vvp")
+    probs = []
+    good_data, good_wire = frame()
+    want = expect(good_data)
+    _bd, bad_wire = frame(flip=12)
+    _sd, six_wire = frame(sixrun=True)
+    with tempfile.TemporaryDirectory(prefix="pe_can_") as tmp:
+        vvp = RR.build(tmp, "clean")
+        for err in (0, 15, -15):
+            got, st = run(vvp, tmp, "good_e%d" % err, image(), good_wire, err)
+            ok = got == want and st.get("crc") == 1 and st.get("serr") == 0
+            print("  pass  good frame ERR %+3d: %d of %d bytes exact, CRC15_OK %s, STUFF_ERR %s  %s"
+                  % (err, sum(a == b for a, b in zip(got, want)), len(want), st.get("crc"),
+                     st.get("serr"), "ok" if ok else "*** got %s" % ["%02x" % g for g in got]))
+            if not ok:
+                probs.append("good frame ERR %+d" % err)
+        got, st = run(vvp, tmp, "flip", image(), bad_wire)
+        ok = st.get("crc") == 0
+        print("  pass  one payload bit flipped: CRC15_OK %s  %s" % (st.get("crc"), "ok" if ok else "***"))
+        if not ok:
+            probs.append("flipped bit: CRC15_OK %s" % st.get("crc"))
+        got, st = run(vvp, tmp, "six", image(), six_wire)
+        ok = st.get("serr") == 1
+        print("  pass  six equal bits: STUFF_ERR %s  %s" % (st.get("serr"), "ok" if ok else "***"))
+        if not ok:
+            probs.append("six equal bits: STUFF_ERR %s" % st.get("serr"))
+        # must-fires
+        two = bad_wire + [1] * 8 + good_wire                   # a corrupt frame, then a good one
+        for m, wire, img, red_if in (
+                ("M_CAN_STUFF6", good_wire, image(), lambda g, s: g != want),
+                ("M_CAN_STUFF_NOFLAG", six_wire, image(), lambda g, s: s.get("serr") != 1),
+                ("M_CAN_CRC_STALE", two, image(2), lambda g, s: s.get("crc") != 1)):
+            v = RR.build(tmp, m, (m,))
+            g, s = run(v, tmp, m, img, wire)
+            red = red_if(g, s)
+            print("  must-fire %-20s %s" % (m, "red  ok" if red else "*** MUST-FIRE FAILED"))
+            if not red:
+                probs.append("%s: passed" % m)
+        # the two-frame control on the CLEAN build: the second frame's CRC is good
+        g, s = run(vvp, tmp, "two", image(2), two)
+        ok = s.get("crc") == 1
+        print("  pass  corrupt frame then good frame (clean): CRC15_OK %s  %s"
+              % (s.get("crc"), "ok" if ok else "***"))
+        if not ok:
+            probs.append("two-frame control: CRC15_OK %s" % s.get("crc"))
+    mx = max((mb for _n, mb, _s, _w in W.PEAK), default=0)
+    print("  runs %d, peak RSS %.0f MB, wall %.1f s" % (len(W.PEAK), mx, sum(s for _n, _m, s, _w in W.PEAK)))
+    print("  owed: the SJW clamp's must-fire (a noise / glitch stimulus)")
+    for p in probs:
+        print("  ***", p)
+    print()
+    print("GATE can: %s" % ("PASSED" if not probs else "FAILED (%d)" % len(probs)))
+    return 1 if probs else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

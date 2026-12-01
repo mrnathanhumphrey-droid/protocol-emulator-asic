@@ -183,6 +183,8 @@ always @(posedge dut.clk) begin
 `ifndef PE_V1_RTL
       end else if (dut.u_eng.usb_act === 1'b1) begin
         pg_bnd = pg_max_usb_rx(dut.u_eng.a_cnt);           pg_kind = "usb_rx";
+      end else if (dut.u_eng.can_act === 1'b1) begin
+        pg_bnd = pg_max_can_rx(dut.u_eng.a_cnt);           pg_kind = "can_rx";
       end else if (dut.u_eng.st_act === 1'b1) begin
         // cur_cls[1] is C_SHIFT (a literal: see the ST_WB trap)
         if (dut.u_eng.cur_cls[1] === 1'b1) begin

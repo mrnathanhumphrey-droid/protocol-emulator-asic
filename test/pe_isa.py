@@ -961,16 +961,23 @@ USB_BUF_Q, USB_BUF_MAX_BITS = 3, 112
 #:   usb_rx      the USB receive (a self-timed SHIFTIN): its bits plus one
 #:               dispatch per stuffed bit -- n + floor((5 + n) / 6), the
 #:               worst-case stuffing A2's certificate uses
+#:   can_rx      CAN mode on CAN_LANE (Wilson 11-26): its bits plus one dispatch per stuffed
+#:               bit, one per 5 -- n + floor((4 + n) / 5)
 #:   usb_send    the buffer send: held for the packet's wire length, at most
 #:               USB_BUF_MAX_BITS (the host loads it already stuffed)
 #:   other       one dispatch
 DISPATCH_KINDS = ("ck_shift", "ck_shiftin", "st_shift", "st_shiftin", "usb_rx",
-                  "usb_send", "other")
+                  "can_rx", "usb_send", "other")
 
 
 def usb_stuffed_bits(n):
     """n data bits plus worst-case stuffing: n + floor((5 + n) / 6)."""
     return n + (5 + n) // 6
+
+
+def can_stuffed_bits(n):
+    """n data bits plus worst-case CAN stuffing (one per 5): n + floor((4 + n) / 5)."""
+    return n + (4 + n) // 5
 
 
 def dispatch_max(kind, count=0):
@@ -989,6 +996,8 @@ def dispatch_max(kind, count=0):
         return ((count - 1) & m) + 1
     if kind == "usb_rx":
         return usb_stuffed_bits(((count - 1) & m) + 1)
+    if kind == "can_rx":
+        return can_stuffed_bits(((count - 1) & m) + 1)
     if kind == "usb_send":
         return USB_BUF_MAX_BITS
     if kind == "other":
@@ -1047,6 +1056,35 @@ def act_shiftin_usb(pin, delay, nbits=8, crc=False):
                mod=MOD_SELF_TIMED | (MOD_PAIR if crc else 0))
 
 
+#: CLOCK RECOVERY (Wilson 11-26): the lanes on which the USB-class receive word (a self-timed
+#: SHIFTIN with `level` set) is the RECOVERED RECEIVE -- NRZ (no NRZI, no unstuffing, no CRC),
+#: every edge of its pin re-anchoring the next sample to edge + d/2. The RTL's REC_MASK default
+#: (src/pe_engine.v, bit i = lane i); lane USB_LANE keeps the USB meaning.
+REC_LANES = (1, 2, 3, 4)
+#: CAN-COMPATIBLE RECEIVE WITH ACK (Wilson 11-26): ONE lane, the RTL's CAN_LANE default. On it a
+#: recovered receive with mod[0] set is CAN MODE -- NRZ destuffing after 5 equal bits (a 6th sets
+#: STUFF_ERR), CRC15 (0x4599, init 0) over the destuffed bits, re-anchor on recessive->dominant
+#: edges only, clamped to the SJW. Verdicts: VPIN 13 = CRC15_OK, 14 = STUFF_ERR on this lane. The
+#: SOF is the lane's edge ARM (it restarts the run and the CRC). No error frames, no confinement.
+CAN_LANE = 1
+
+
+def act_shiftin_can(pin, delay, nbits=8):
+    """A CAN-MODE receive of `nbits` DESTUFFED bits on CAN_LANE (stuff bits are dropped, not
+    counted), each feeding CRC15; sampled at edge + d/2 after every recessive->dominant edge."""
+    if not 1 <= int(nbits) <= 8:
+        raise ValueError("nbits %r outside 1..8" % (nbits,))
+    return act(OP_SHIFTIN, pin, 1, delay, count=int(nbits), mod=MOD_SELF_TIMED | MOD_PAIR)
+
+
+def act_shiftin_rec(pin, delay, nbits=8):
+    """A RECOVERED receive of `nbits` NRZ bits in one action, on a REC_LANES lane: sampled at
+    edge + d/2 after every edge of `pin` (clock recovery). `delay` = the bit time d."""
+    if not 1 <= int(nbits) <= 8:
+        raise ValueError("nbits %r outside 1..8" % (nbits,))
+    return act(OP_SHIFTIN, pin, 1, delay, count=int(nbits), mod=MOD_SELF_TIMED)
+
+
 def usb_problems(img):
     """[problem] for a USB receive the chip refuses (config_err) or never
     meant: outside the USB lane, or with the pair bit (the receive watches one
@@ -1057,9 +1095,13 @@ def usb_problems(img):
         for i, x in enumerate(acts):
             if x["op"] == OP_SHIFTIN and x["mod"] & MOD_SELF_TIMED and x["level"]:
                 w = h["base_word"] + i
-                if ln != USB_LANE:
-                    out.append("word %d (lane %d): a USB receive outside the USB lane "
-                               "(lane %d) -- CONFIG_ERR in silicon" % (w, ln, USB_LANE))
+                if ln != USB_LANE and ln not in REC_LANES:
+                    out.append("word %d (lane %d): a USB-class receive outside the USB lane "
+                               "(lane %d) and the recovered-receive lanes %s -- CONFIG_ERR in "
+                               "silicon" % (w, ln, USB_LANE, list(REC_LANES)))
+                if ln != USB_LANE and x["mod"] & MOD_PAIR and ln != CAN_LANE:
+                    out.append("word %d (lane %d): CAN mode (a recovered receive with mod[0]) "
+                               "off the CAN lane (%d) -- CONFIG_ERR in silicon" % (w, ln, CAN_LANE))
                 if x["pinb"]:
                     out.append("word %d: a USB receive with pinb %d set -- mod[0] here is "
                                "the CRC enable, not the pair" % (w, x["pinb"]))

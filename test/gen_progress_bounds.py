@@ -36,7 +36,7 @@ import pe_isa as I  # noqa: E402
 
 OUT = os.path.join(HERE, "progress_bounds.vh")
 #: the table kinds indexed by count (usb_send / other are scalars)
-TABLES = ("ck_shift", "ck_shiftin", "st_shift", "st_shiftin", "usb_rx")
+TABLES = ("ck_shift", "ck_shiftin", "st_shift", "st_shiftin", "usb_rx", "can_rx")
 
 
 def render():

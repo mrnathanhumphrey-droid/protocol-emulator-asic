@@ -109,3 +109,24 @@ function integer pg_max_usb_rx(input [3:0] c);
     default: pg_max_usb_rx = 0;
   endcase
 endfunction
+function integer pg_max_can_rx(input [3:0] c);
+  case (c)
+    0: pg_max_can_rx = 20;
+    1: pg_max_can_rx = 2;
+    2: pg_max_can_rx = 3;
+    3: pg_max_can_rx = 4;
+    4: pg_max_can_rx = 5;
+    5: pg_max_can_rx = 6;
+    6: pg_max_can_rx = 8;
+    7: pg_max_can_rx = 9;
+    8: pg_max_can_rx = 10;
+    9: pg_max_can_rx = 11;
+    10: pg_max_can_rx = 12;
+    11: pg_max_can_rx = 14;
+    12: pg_max_can_rx = 15;
+    13: pg_max_can_rx = 16;
+    14: pg_max_can_rx = 17;
+    15: pg_max_can_rx = 18;
+    default: pg_max_can_rx = 0;
+  endcase
+endfunction

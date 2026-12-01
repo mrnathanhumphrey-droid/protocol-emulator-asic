@@ -155,6 +155,10 @@ module tt_um_protocol_emulator #(
     parameter integer EN_FLAGS   = 1,
     parameter integer EN_DS      = 1,
     parameter integer EN_WIN     = 1,           // the window counter: WIN (24) + the windowed ARM
+    parameter integer REC_MASK   = 30,          // clock recovery: the recovered-receive lanes (bit i = lane i)
+    parameter integer CAN_LANE   = 1,           // CAN mode's one lane (never the USB lane)
+    parameter integer CAN_SJW    = 15,          // CAN resync jump limit, cycles
+    parameter integer EN_CAN     = 1,           // 0 = CAN mode refused (config_err)
     // EN_PIT (Wilson 11-27): the PIT's fallback rung. 0 = no PIT: a SNIFF image is refused at load (bad_magic,
     // the same status bit as any refused image) and the PIT's store writes are tied off, so synthesis removes
     // it. Default 1 = the design as committed. USING 0 IS NATHAN'S CALL ONLY (the PIT is a flagship feature).
@@ -754,6 +758,7 @@ module tt_um_protocol_emulator #(
   // program without a USB receive, tag 3 is an ordinary TX queue.
   wire          e_usb_on, e_usb_sent, e_usb_clr;
   wire          e_usb_brst, e_usb_acmt;         // bundle 6: bus reset, hardware address commit
+  wire [N_LANES-1:0] e_win_fire, e_win_early;    // the window counter's verdict, per lane (RX kind 6)
   reg           ub_bv;                          // the next line byte is ready
   reg  [7:0]    ub_byte;
 `ifdef M_TAG3_ALWAYS_BUF
@@ -1019,7 +1024,7 @@ module tt_um_protocol_emulator #(
       .N_LANES(N_LANES), .AW(AW), .N_PINS(N_PINS), .N_UIO(8),
       .TS_W(TS_W), .DLY_W(DLY_W), .D_W(D_W), .SPL(SPL),
       .EN_SLOTBUF(EN_SLOTBUF), .EN_SYMGEN(EN_SYMGEN), .EN_FLAGS(EN_FLAGS), .EN_DS(EN_DS),
-      .EN_WIN(EN_WIN),
+      .EN_WIN(EN_WIN), .REC_MASK(REC_MASK), .CAN_LANE(CAN_LANE), .CAN_SJW(CAN_SJW), .EN_CAN(EN_CAN),
       // ⭐ PASSED THROUGH so a bench can shorten the prescaler and reach the
       // bus-fault bound in hundreds of cycles instead of 1.75 million.
       .CK_STRETCH_PRE(CK_STRETCH_PRE), .CK_STRETCH_TO(CK_STRETCH_TO),
@@ -1091,7 +1096,6 @@ module tt_um_protocol_emulator #(
   // ARM (WIN, 12-01) can raise it, so no earlier image ever sees a kind-6 frame.
   // `M_WIN_NOTE_SIDE` frames every verdict as LATE (run_window's must-fire).
   localparam [2:0] KIND_WIN = 3'd6;
-  wire [N_LANES-1:0] e_win_fire, e_win_early;
   reg  [N_LANES-1:0] wn_pend, wn_early;
   wire               wn_any = |wn_pend;
   reg  [LW-1:0]      wn_sel;
