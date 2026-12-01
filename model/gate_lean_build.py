@@ -403,6 +403,8 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # restart window (head, empty buffer, held 1 or 2 at f + 3); headValid or armed at t
        "held12_of_head", "ends_armed", "buf_flushT6", "spare_flushT6", "head_flushT6",
        "buf_stayT6", "spare_stayT6", "no_disp_flush1", "no_wb_flush2", "head_valid_runBT6",
+       # K6Spacing.lean (B1): K8 on K6's armed run -- no end of y's arming the two cycles after one
+       "no_arms_flush1", "spacing_runBT6", "hit_spacing_runBT6",
        # K6Edge.lean (S4c item 2): ft_edge on K6's placement -- a held word keeps its slot and
        # index while armed, the edge rebases ts, the edge word heads y at f + 1, released
        "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6",
