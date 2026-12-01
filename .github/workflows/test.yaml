@@ -106,12 +106,13 @@ jobs:
           path: lean/JLane/.lake
           key: lake-${{ runner.os }}-${{ hashFiles('lean/JLane/lean-toolchain', 'lean/JLane/lake-manifest.json') }}
 
+      # probe_ln1, not ln1_out: a scratch path (probe_*), so the images it writes carry provenance (11-30)
       - name: LN1 replay gate (ci/ln1_replay.py)
         shell: bash
         env:
           PE_VERILATOR: /opt/oss-cad-suite/bin/verilator
         run: |
-          python ci/ln1_replay.py --out ln1_out --record ln1_out/ln1_record.json \
+          python ci/ln1_replay.py --out probe_ln1 --record probe_ln1/ln1_record.json \
             --rows ${{ github.event_name == 'workflow_dispatch' && inputs.ln1_rows || '20000' }}
 
       # ⭐ WHAT THE RUN READ (Wilson R4): a 200k dispatch's record is committed
@@ -120,14 +121,14 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ln1-record-${{ github.sha }}
-          path: ln1_out/ln1_record.json
+          path: probe_ln1/ln1_record.json
 
       - name: Upload LN1 logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: ln1-logs
-          path: ln1_out/**/*.log
+          path: probe_ln1/**/*.log
 
 
   # ⛔⛔ THE META-TEST'S SLOW TIER (3b, 10-24): each slow gate re-run with ONE

@@ -96,6 +96,7 @@ def main():
         p = os.path.join(TMP, "uart_%s_%d.hex" % (var, t))
         with open(p, "w", encoding="ascii", newline="\n") as fh:
             fh.write("\n".join("%02x" % b for b in uart_rx.build(t, None, var)) + "\n")
+        sim_run.scratch_image("run_uartrx", p)
         imgs[(var, t)] = p
     print("  program: offset 1.5 T - %d (measured), stop + REARM at D*, "
           "pe_asm-assembled; arms at T = %d and T_MIN = %d"

@@ -60,6 +60,7 @@ def write(img, name):
     p = os.path.join(TMP, name)
     with open(p, "w", encoding="ascii", newline="\n") as fh:
         fh.write("\n".join("%02x" % b for b in img) + "\n")
+    sim_run.scratch_image("run_wirefeed_mf", p)
     return p
 
 

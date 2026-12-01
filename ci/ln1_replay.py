@@ -130,6 +130,7 @@ def five(out, name, delays):
     from pe_isa import write_image
     p = os.path.join(out, "%s.hex" % name)
     write_image(p, m.build_five(list(delays)))
+    sim_run.scratch_image("ln1_replay", p)
     return p
 
 
@@ -147,6 +148,7 @@ def image(out, name):
     from pe_isa import write_image
     p = os.path.join(out, name)
     write_image(p, GENERATED[name](m))
+    sim_run.scratch_image("ln1_replay", p)
     return p
 
 

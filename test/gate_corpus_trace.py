@@ -765,6 +765,7 @@ def main() -> int:
     dig4 = hashlib.sha256(store4).hexdigest()[:16]
     with open(d4, "w", encoding="ascii", newline="\n") as fh:
         fh.write("\n".join("%02x" % b for b in store4) + "\n")
+    sim_run.scratch_image("gate_corpus_trace", d4)
 
     def spim4(v, extra=()):
         cmd = sim_run.vvp([v, "+IMG=%s" % d4, "+NBYTES=%d" % _STORE_BYTES, "+PEER=spi",

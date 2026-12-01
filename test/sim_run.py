@@ -290,7 +290,22 @@ for _g, _s, _p, _w in (
          ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex"),
          "the poset compiler's WITHIN arms, judged by their frames and the lane's final status"),
         ("gate_sda_hold", "model/gate_sda_hold.py", "i2cframe_d*.hex",
-         "build_i2cframe(d) at each SDA-hold delay, judged by the hold gate")):
+         "build_i2cframe(d) at each SDA-hold delay, judged by the hold gate"),
+        # ⭐ 11-30 (Wilson: register them -- one provenance rule, each generator named): four more
+        # writers the 11-21 rule reached, refused in CI's meta-slow seams and the ln1 job since
+        ("gate_corpus_trace", "test/gate_corpus_trace.py", "spim_d4.hex",
+         "corpus.build_spi_master(d=4) written whole, judged by EX1's pinned census"),
+        ("run_uartrx", "test/run_uartrx.py", "uart_*_*.hex",
+         "uart_rx.build(T, variant) at T and T_MIN, judged by the runner's frames and its refusals"),
+        ("run_wirefeed_mf", "test/run_wirefeed_mf.py",
+         ("ws2812_sub3_rearm0.hex", "ws2812_sub3_rearm21_altered.hex"),
+         "the delay-0 and altered wire-feed images, judged by the refusal they must draw"),
+        ("ln1_replay", "ci/ln1_replay.py",
+         ("u[0-9]*.hex", "m[0-9]*.hex", "mb[0-9]*.hex", "mc[0-9]*.hex", "adv[0-9]*.hex",
+          "advk[0-9]*.hex", "drift[0-9]*.hex", "driftk[0-9]*.hex",
+          "stress_image.hex", "census_image.hex"),
+         "LN1's five-lane families and the two gitignored lockstep images, judged by the Lean "
+         "replay of JLane.step")):
     SCRATCH_GENERATORS[_g] = {"script": _s, "pattern": _p, "clocked": False,
                               "why": _w + " -- not by the A2 gap"}
 del _g, _s, _p, _w
