@@ -304,6 +304,7 @@ BAD = {
     "ft_no_timeout": I.act_arm(PIN_A, 0, 0, ft=True),
     "q_reserved": I.act(I.OP_ARM, PIN_A, 0, 0, q=1),
     "count2_reserved": I.act(I.OP_ARM, PIN_A, 0, 0, count=I.ARM_CNT_RESERVED),
+    "count3_reserved": I.act(I.OP_ARM, PIN_A, 0, 50, count=I.ARM_CNT_RESERVED3),   # Wilson 12-01 OD-5
 }
 
 

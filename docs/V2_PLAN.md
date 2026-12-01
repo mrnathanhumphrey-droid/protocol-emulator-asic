@@ -30,7 +30,7 @@ is checked by `model/gate_v2_plan.py`.
    CI, GitHub push runs only plus one full dispatch at the end, no harden until the RTL is finished.
 8. **Ownership:** only agent 1 edits this file. Agent 2's status reaches it through Nathan.
 
-Date: 2026-12-01 · HEAD at last update: 256a0aa (the 12-01 batch, pushed together)
+Date: 2026-12-01 · HEAD at last update: cd0fe18 (+ the 12-01 rulings)
 
 Owners: **a1** = agent 1 (RTL, timing, pushes) · **a2** = agent 2 (poset
 compiler, Lean, certificates) · **Nathan** · **Wilson** (rulings).
@@ -103,7 +103,7 @@ The v2 final batch and the work since mid-November, newest first. Every hash is 
 | RTL-6 | Slot buffer piece 5: the RTL replayed against the Lean engine model, cycle by cycle. a2's model side DONE 12-01 as dbb7c37 on a2/q16a (local, unpushed): step_bt6 = Lean stepBT6 on 1000 cases, 0 mismatches; 8 existing differentials green; field map docs/REPLAY_FIELD_MAP.md (8 state columns, input columns, row timing, timestamp-wrap limit). NEXT (a1): copy model/step_b.py, model/replay_k6.py, docs/REPLAY_FIELD_MAP.md from dbb7c37 (file copy, not cherry-pick: this branch has no step_b.py), then add the trace columns. TagProv.ret is unexercised on synthetic traces -- the replay reports it as not exercised, not passed | a1, a2 | in progress | - | - |
 | RTL-7 | V2E2 RTL backstop: a nested FT ARM that reaches dispatch halts the lane with CONFIG_ERR (the switched-off-opcode path); must-fire via a test-only bypass; the load refusal stays BUILT 12-01 (uncommitted, wt_e4): each lane keeps its last FT ARM's PC; an FT ARM writing back at that PC + 1 or + 2 halts the lane with config_err. Gate test/run_v2e2_backstop.py PASSED: PC+1 and PC+2 halt, the legal PC+3 control runs; M_V2E2_NO_BACKSTOP red (the misordered lane wedges the simulation; 120 s cap). | a1 | done | - | 186964b -- run_v2e2_backstop PASSED (PC+1 / PC+2 halt, PC+3 runs, must-fire red) |
 | RTL-8 | Park flag audit (Wilson 11-23 item 3) | a1 | not started | - | - |
-| RTL-9 | ARM count[3]: written by pe_asm on every ARM today; legacy don't-care, or regenerate the images | a1 | blocked | OD-5 | - |
+| RTL-9 | ARM count[3]: written by pe_asm on every ARM today; legacy don't-care, or regenerate the images RULED 12-01 (OD-5): reserved and refused at load (pe_isa arm_problems, must-fire run_arm2 count3_reserved); no image regenerates. | a1 | in progress | - | - |
 | RTL-10 | Timer audit: the timer list (12 timers: ARM timeout plain and FT, stretch watchdog, SE0 -> QUAL, SE0 -> bus reset, USB response window, USB handshake wait, window counter, symbol generator latency, timestamp wrap, WAIT, untimed ARM) | a1 | in progress | - | - |
 | RTL-11 | Timer T10, the timestamp wrap: a WAIT whose flag is posted more than 32,768 cycles after its release (the comparator reads a past timestamp as future; up to ~0.55 ms extra stall). First test of the audit | a1 | not started | RTL-10 | - |
 | RTL-12 | Timer T3: a gate arm that drives a real clock stretch past the watchdog bound (not only the false-halt case) | a1 | not started | RTL-10 | - |
@@ -117,10 +117,10 @@ The v2 final batch and the work since mid-November, newest first. Every hash is 
 
 | ID | Item | Owner | State | Blocked by | Evidence |
 |---|---|---|---|---|---|
-| POS-1 | Window counter lowering: compile.py emits WIN + windowed ARM; POSET_SPEC.md "The lower bound"; M_PC_WITHIN_LO_PASS flips (lo > 0 without a datasheet bound now compiles; the lowering with WIN dropped must be red); +-J = 2 band; bounds rounded outward by one tick | a2 | blocked | Nathan: a2 token room | - |
+| POS-1 | Window counter lowering: compile.py emits WIN + windowed ARM; POSET_SPEC.md "The lower bound"; M_PC_WITHIN_LO_PASS flips (lo > 0 without a datasheet bound now compiles; the lowering with WIN dropped must be red); +-J = 2 band; bounds rounded outward by one tick UNBLOCKED 12-01: OD-1 / OD-2 settled; agent 2 starts P1. P3 (the band refusal) follows OD-3. | a2 | in progress | - | - |
 | POS-2 | FT edge-path refusals (HALF+FT; SHIFT / SHIFTIN / SHIFTI as the FT edge path's first word): KEPT (desk, 12-01) with the narrower reason -- the slot buffer fetches the edge word first, but the flush branch for "edge word absent" is reached in coverage. Write the narrower reason into pe_isa's refusal text | a1 | not started | - | - |
 | POS-3 | Lift the POS-2 refusals only with a proven ready-by-edge bound, must-fires flipped (certification) | a1, a2 | blocked | RTL-6, LATER (certification) | - |
-| POS-4 | USB token swallow (timer T7): the handshake wait after our DATA is a plain ARM with no window, so the next SETUP can be swallowed. Fix = image change to usbdev_dev and usbdev_fpga (allowed, Wilson 12-01); flip run_usbaddr A10c. BLOCKED: the natural fix (an FT ARM on the host's SOP inside the response window, edge path receiving the ACK) puts a SHIFTIN as the FT edge path's first word -- the refusal kept 12-01 (POS-2). Route is OD-12. Conditions: the two images stay byte-identical to each other; all 19 run_usbaddr scenarios re-run with the host-timing shifts; an FT ARM must not create an FT-at-FT placement (check 27 and the loader would refuse it); the change and its reason recorded in this file. The board witness on real hardware comes later with the FPGA build (HW-3) | a1 | blocked | OD-12 (Wilson) | - |
+| POS-4 | USB token swallow (timer T7): the handshake wait after our DATA is a plain ARM with no window, so the next SETUP can be swallowed. Fix = image change to usbdev_dev and usbdev_fpga (allowed, Wilson 12-01); flip run_usbaddr A10c. BLOCKED: the natural fix (an FT ARM on the host's SOP inside the response window, edge path receiving the ACK) puts a SHIFTIN as the FT edge path's first word -- the refusal kept 12-01 (POS-2). Route is OD-12. Conditions: the two images stay byte-identical to each other; all 19 run_usbaddr scenarios re-run with the host-timing shifts; an FT ARM must not create an FT-at-FT placement (check 27 and the loader would refuse it); the change and its reason recorded in this file. The board witness on real hardware comes later with the FPGA build (HW-3) RULED 12-01 (OD-12): route (b) -- lift the refusal for the USB lane only with the ready-by-edge bound on the slot buffer, a must-fire, all 19 run_usbaddr scenarios; (c) only if the bound cannot be shown. | a1 | not started | - | - |
 
 ### Defects and CI reds
 
@@ -225,6 +225,12 @@ lock tag, not failed.
 
 One line each, dated. Newest first.
 
+- 2026-12-01 Wilson (OD-1): window encoding accepted as built -- WIN = opcode 24, ARM count[2] = windowed. Check run 12-01: no tracked image sets count[2] on an ARM (48 images, 180 ARM words); the loader refuses a windowed ARM without its WIN.
+- 2026-12-01 Wilson (OD-2): lo checked at the edge -- an early edge is a violation, taken at once, reported as EARLY (the RX kind-6 notice).
+- 2026-12-01 Wilson (OD-3): one shared prescaler with outward rounding. The one-tick band is documented in the ISA table, and the compiler refuses windows tighter than the band (P3, agent 2).
+- 2026-12-01 Wilson (OD-4): the window counter on all 5 lanes by default; the finished-RTL congestion gate cuts it only if needed, and that cut is Nathan's call.
+- 2026-12-01 Wilson (OD-5): ARM count[3] reserved and refused at load. pe_asm already writes 0 there (11-14); the 12-01 scan found it on no ARM word of any tracked image, so nothing regenerates.
+- 2026-12-01 Wilson (OD-12): USB handshake wait -- route (b): lift the SHIFTIN-first FT edge-path refusal for the USB lane only, with the ready-by-edge bound shown on the slot buffer, a must-fire, and all 19 run_usbaddr scenarios. (a) rejected (a NAK or STALL would read as success); (c) only if (b)'s bound cannot be shown.
 - 2026-12-01 Nathan: pricing no longer gates a merge; a block merges on verified RTL (its tests, equivalence checks, contract must-fires firing). Lean, certificates and pricing come after the lock; a lane-cert gate that would block a merge over missing pricing is marked deferred, not failed.
 - 2026-12-01 Nathan: soft lock of the RTL on 2026-12-18. This REPLACES the 12-11 RTL freeze in Wilson's 11-24 scope ruling.
 - 2026-12-01 Nathan: finish the RTL first. No recovery-alone synthesis or gate before CAN; clock recovery and CAN are both built, then ONE congestion gate runs on the finished RTL (replaces the order in Wilson's 11-26 ruling; was OD-10).
@@ -266,17 +272,11 @@ One line each, dated. Newest first.
 
 | ID | Decision | Owner | Lean / notes |
 |---|---|---|---|
-| OD-1 | Window counter encoding: WIN (opcode 24) + ARM count[2] windowed | Wilson | a1's lean: as built |
-| OD-2 | Window lo checked at the edge (an early edge is a violation, taken at once) | Wilson | a1's lean: at the edge |
-| OD-3 | One shared prescaler with outward rounding (band of one tick), vs a per-lane prescaler reset at WIN | Wilson | a1's lean: shared |
-| OD-4 | Window-counter lane mask: default all 5, cut by the gate if needed | Wilson | a1's lean: all 5 |
-| OD-5 | ARM count[3]: legacy don't-care, or regenerate the images | Wilson | - |
 | OD-6 | Track 0 (13 protocols as images): a third agent, or after the RTL | Nathan | - |
 | OD-7 | PA100T oscillator accuracy: how it is measured at the bench | Nathan | - |
 | OD-8 | EN_PIT use (switching the PIT off) | Nathan | last resort only |
 | OD-9 | Data-phase option on the self-clocked shifter (a Wilson 11-17 candidate, not built): adopt or drop for v2 | Wilson | not adopted; no RTL work until ruled |
 | OD-11 | Pico SPI rig: in the v2 bench or not | Nathan | - |
-| OD-12 | USB handshake-wait fix route (POS-4): (a) FT edge path skips the packet and treats it as the ACK (the only legal host packet in that window; a corrupted ACK would be taken as good); (b) lift the SHIFTIN-first refusal for the USB lane only, with a per-placement ready-by-edge bound (K13 USB fetch priority; the ARM follows our own DATA tail); (c) ship as is and document A10c's lost SETUP (the host's retry recovers it) | Wilson | a1's lean: (b) |
 
 ## Working rules
 

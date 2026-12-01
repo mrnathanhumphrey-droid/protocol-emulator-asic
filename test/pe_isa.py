@@ -801,14 +801,14 @@ ARM_MOD_LEVEL2 = 1
 #:   count[1] QUAL: (USB lane) an edge fires only after an SE0 run >= USB_N_J
 #:   count[2] WINDOWED (12-01, the window counter): the ARM is judged against the window the
 #:            WIN word just before it opened; its delay is hi, in that window's ticks
-#: q[1:0] is RESERVED and refused. ⚠ count[3] is NOT refused yet:
-#: pe_asm.split_counts writes count = 8 on every action it assembles, ARM
-#: included (157 ARM words in 15 universe images, 11-14 scan); whether that bit
-#: is a legacy don't-care or the images are regenerated is Wilson's call.
-#: TODO(count[3]): refuse once ruled.
+#: q[1:0] and count[3] are RESERVED and refused. count[3] (Wilson 12-01, OD-5): refused so a
+#: stray bit is caught, never ignored, and the bit stays clean for later. pe_asm writes 0 in
+#: every field an ARM does not read (11-14), and the 12-01 scan found count[3] on no ARM word
+#: of any tracked image (48 images, 180 ARM words) -- so the refusal regenerates nothing.
 ARM_MOD_FT = 2
 ARM_CNT_HALF, ARM_CNT_QUAL, ARM_CNT_WIN = 1, 2, 4
 ARM_CNT_RESERVED = ARM_CNT_WIN     # was reserved; kept as a name for the old must-fire images
+ARM_CNT_RESERVED3 = 8             # count[3]: reserved, refused (Wilson 12-01, OD-5)
 
 
 def act_arm(pin, edge, timeout, half=False, qual=False, ft=False):
@@ -866,6 +866,8 @@ def arm_problems(img):
                        "(Wilson 11-14 correction B)" % w)
         if x["q"]:
             out.append("word %d: ARM q = %d must be zero (reserved)" % (w, x["q"]))
+        if x["count"] & ARM_CNT_RESERVED3:
+            out.append("word %d: ARM count[3] must be zero (reserved, Wilson 12-01)" % w)
         if x["count"] & ARM_CNT_WIN:
             # the windowed ARM (12-01): its window is the WIN word just before it
             prev = (_unpack(ACT_FIELDS, img[a - ACT_BYTES:a], ACT_BYTES)
