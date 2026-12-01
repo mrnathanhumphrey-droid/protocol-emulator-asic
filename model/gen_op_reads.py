@@ -265,7 +265,7 @@ SITES = [
     # piece 4 (K10): the ARM word in its writeback -- the K10 check, and M_K10_EARLY's arm
     ("wire arm_on = l_armed[gi] | ((st == ST_WB) && (cur == gi) && (cur_act[ACT_W-1 -: OP_W] == OP_ARM));",
      "DEF", "mutant"),
-    ("if (arm_hit[ck_k] && st == ST_WB && cur == ck_k[LW-1:0] && cur_act[ACT_W-1 -: OP_W] == OP_ARM)", "DEF",
+    ("if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)", "DEF",
      "sim-only check: the ARM word's own writeback cycle (K10)"),
     # the park (Wilson 11-23, item 2): an ARM's writeback on a lane still marked parked
     ("if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])", "DEF",
