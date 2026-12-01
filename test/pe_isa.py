@@ -978,7 +978,7 @@ USB_BUF_Q, USB_BUF_MAX_BITS = 3, 112
 #: the ONE source for progress.vh's per-action liveness bound (generated into
 #: test/progress_bounds.vh by test/gen_progress_bounds.py) and for the
 #: admissibility gate's retire spacing. Read off the engine's hold rule,
-#: `ck_hold = (ck_act & ~ck_retire) | (st_act & ~(st_last & ~usb_stuff))`
+#: `ck_hold = (ck_act & ~ck_retire) | (st_act & ~(st_last & ~xs_stuff))` (xs_stuff: USB or CAN)
 #: (pe_engine.v): an action is re-dispatched on the same PC only while it holds.
 #:   ck_shift    clocked SHIFT: LOW + HIGH per bit, bits = count + 1 (4-bit)
 #:   ck_shiftin  clocked SHIFTIN: LOW + HIGH per bit plus the trailing COLL

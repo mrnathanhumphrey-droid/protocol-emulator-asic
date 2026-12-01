@@ -61,6 +61,13 @@ EXCLUDED = {
         "spec, judged by `test/run_pit_rt.py` in `ci/run_gates.sh`. Its arms "
         "are captured line traces a fixed arm list does not express "
         "(coverage: gate_coverage's waivers)."),
+    "tb_recv.v": (
+        "CLOCK RECOVERY + CAN (Wilson 11-26, 12-01). One chip; a peer drives ONE long NRZ frame on "
+        "uio3 at a real-time bit period with a per-mille offset (the recovered receive), or a "
+        "stuffed CAN-shaped frame with its CRC15 (CAN mode on CAN_LANE). Its arms are a bit "
+        "list plus an offset, which a fixed arm list does not express. Judged by "
+        "`test/run_recv.py` (token `GATE recv: PASSED`) and `test/run_can.py` (token "
+        "`GATE can: PASSED`), both in ci/run_gates.sh."),
     "tb_within.v": (
         "THE `within` / `else` SIMULATION MUST-FIRES (Wilson 11-15, agent 2). "
         "One chip runs an image the poset compiler lowered with a window; a "

@@ -161,7 +161,7 @@ always @(posedge dut.clk) begin
       // ---- LAYER A: per-action liveness, model-independent ----------------
       // The kind is read off the engine's OWN decode of the current action
       // (wires, never localparams -- see the ST_WB trap above): the hold rule
-      // `ck_hold = (ck_act & ~ck_retire) | (st_act & ~(st_last & ~usb_stuff))`.
+      // `ck_hold = (ck_act & ~ck_retire) | (st_act & ~(st_last & ~xs_stuff))` (xs_stuff: USB or CAN).
       // ⚠ every `ifdef branch below is begin/end BALANCED in the raw text:
       // gate_bench_races segments blocks by counting begin/end with both
       // branches present, and an unbalanced pair swallowed the next blocks
