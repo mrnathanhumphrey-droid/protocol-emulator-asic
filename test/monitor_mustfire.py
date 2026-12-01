@@ -88,6 +88,28 @@ MUST_FIRE: dict = {
         ('M_PARKARM_MARK', "PARKARM, the park mark set on a push-pull clocked phase that never parks (Wilson 11-24)"),
         ('M_FT_TMO_CAPKEEP', "K6, the timeout's own slot capture left filed (4142, Wilson 11-24)"),
         ('M_TMO_TAG_KEEP', "TAGSTALE's slot clause, the K6 drop emptying a slot that keeps its tag (11-24)"))},
+    # POS-4 (Wilson 12-01, OD-12 route (b)): run_usbaddr's FT must-fires on the device image.
+    # M_FT_USB_NORAISE: the USB lane's FT ARM raises no slot request, so the handshake wait's
+    # edge word is not ready (kept) at its edge -- FTUSB (and FTKEEP: an untagged copy held).
+    'run_usbaddr:usbaddr_M_FT_USB_NORAISE': {
+        'runner': 'test/run_usbaddr.py',
+        'build': 'usbaddr_M_FT_USB_NORAISE.vvp',
+        'define': 'M_FT_USB_NORAISE',
+        'image': 'usbdev_dev.hex',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTUSB|FTKEEP|FTDROP|SLOTORD):',
+        'why': "POS-4's planted case (Wilson 12-01, OD-12): the USB lane's FT edge word not fetched first must be reported at the edge",
+    },
+    # M_FT_NOSKIP (11-14): the FT edge leaves PC at PC+1 -- with the slot buffer's kept edge word
+    # (piece 3) the wire stays right, so the address checks are what report it (red in A13b
+    # through run_usbaddr's judge reading the engine's checks, POS-4 12-01)
+    'run_usbaddr:usbaddr_M_FT_NOSKIP': {
+        'runner': 'test/run_usbaddr.py',
+        'build': 'usbaddr_M_FT_NOSKIP.vvp',
+        'define': 'M_FT_NOSKIP',
+        'image': 'usbdev_dev.hex',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:SLOTORD|FTKEEP|FTDROP|FTTMO|FTUSB):',
+        'why': "the FT edge-path must-fire (Wilson 11-14): PC not moved to PC+2; the order checks report it",
+    },
     # the park witness (Wilson 11-23, item 2): M_PARK_STUCK at CK_PRE = 4 -- the false stretch halt
     'run_ftflush:ftflush_wit_M_PARK_STUCK': {
         'runner': 'test/run_ftflush.py',

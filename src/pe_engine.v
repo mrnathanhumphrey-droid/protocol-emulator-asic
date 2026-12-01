@@ -3447,7 +3447,13 @@ module pe_engine #(
   // the lane's FT ARM still owes words (an ARM at its PC+1 / PC+2: no nested raise)
   wire                  cap_isarm = (EN_SLOTBUF != 0) && (cap_word[ACT_W-1 -: OP_W] == OP_ARM) && !ft_ne[pl] && !ft_nt[pl];
   wire                  cap_arm   = cap_isarm && !cap_word[1];
+  // `M_FT_USB_NORAISE` (POS-4's must-fire, Wilson 12-01 OD-12): the USB lane's FT ARM raises
+  // no slot request, so its edge word is not fetched first -- not ready at the edge (FTUSB)
+`ifdef M_FT_USB_NORAISE
+  wire                  cap_armft = cap_isarm && cap_word[1] && (pl != USB_LANE[LW-1:0]);
+`else
   wire                  cap_armft = cap_isarm && cap_word[1];
+`endif
   wire                  cap_raise = cap_arm | cap_armft;
   // K6: the retiring word is an FT ARM, and its spare neither holds nor is being
   // filed with the timeout word (an untagged word, or a first fetch in flight into
@@ -3553,6 +3559,8 @@ module pe_engine #(
   // its FT ARM has retired), held in a slot or the buffer or arriving at CAP
   reg [N_LANES-1:0] ck_fe = {N_LANES{1'b0}}, ck_fh, ck_fpk;
   reg [N_LANES-1:0] ck_pe = {N_LANES{1'b0}};   // a park's rise, last cycle (PARKEND)
+  reg               ck_fu = 1'b0;   // the USB lane's HALF FT edge, last cycle (FTUSB, POS-4)
+  reg [N_LANES-1:0] ck_fhv = {N_LANES{1'b0}};   // each lane's ARM HALF, last cycle (FTREL)
   reg [TS_W-1:0]    ck_fnow;
   reg               ck_tv = 1'b0;
   reg [LW-1:0]      ck_tl;
@@ -3626,6 +3634,7 @@ module pe_engine #(
       ck_scan  <= 1'b0;
       ck_cyc   <= 0;
       ck_fe    <= {N_LANES{1'b0}};
+      ck_fu    <= 1'b0;
       ck_tv    <= 1'b0;
       ck_k9v   <= 1'b0;
     end else begin
@@ -3700,15 +3709,27 @@ module pe_engine #(
           if (l_actv[six[ck_k]] || l_bufv[ck_k])
             if (ck_live) $display("*** ASSERT pe_engine FTDROP: lane %0d holds a word besides its edge word after its FT flush, at %0t",
                      ck_k, $time);
-          if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow)
+          // (POS-4, 12-01: a HALF FALLTHROUGH edge -- the USB lane's lifted placement -- releases
+          // at the edge + l_t/2, HALF's own rebase; every other FT edge at the edge)
+          if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow +
+              (ck_fhv[ck_k] ? {{(TS_W-DLY_W+1){1'b0}}, l_t[ck_k][DLY_W-1:1]} : {TS_W{1'b0}}))
             if (ck_live) $display("*** ASSERT pe_engine FTREL: lane %0d not released the cycle after its FT edge (timestamp %0d, edge at %0d), at %0t",
                      ck_k, l_timestamp[ck_k], ck_fnow, $time);
         end
         ck_fpk[ck_k] <= l_ckpark[ck_k];
       end
       ck_fe   <= ft_edge_flush & {N_LANES{hdr_done}};
+      // ⭐ POS-4 (Wilson 12-01, OD-12 route (b)): the USB lane's HALF FALLTHROUGH edge -- the
+      // one placement pe_isa lifts, its edge word a USB receive -- must find that word READY:
+      // the cycle after the flush it is the head. An empty head is the refetch path
+      // (`flush_empty_of_absent`): the edge word was not ready by the edge, the bound broken.
+      if (ck_fu && !l_actv[hix[USB_LANE]])
+        if (ck_live) $display("*** ASSERT pe_engine FTUSB: the USB lane's HALF FALLTHROUGH edge left its head empty -- its edge word (a USB receive) was not ready at the edge (POS-4), at %0t",
+                 $time);
+      ck_fu   <= hdr_done && ft_edge_flush[USB_LANE] && l_armhalf[USB_LANE];
       ck_fh   <= ck_ehv;
       ck_fnow <= now;
+      for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1) ck_fhv[ck_k] <= l_armhalf[ck_k];
       // piece 3, K6: the cycle after an FT timeout, the lane holds no PC+2
       if (ck_tv && ((l_actv[hix[ck_tl]] && sh_a[hix[ck_tl]] == ck_ta) ||
                     (l_actv[six[ck_tl]] && sh_a[six[ck_tl]] == ck_ta) ||

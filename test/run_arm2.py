@@ -332,7 +332,36 @@ LANE_CASES = {
                             I.act(I.OP_SHIFTIN, PIN_A, 0, D1, count=8), _LOOP], True),
     "ft_edge_arm": (0, [I.act_arm(PIN_A, 0, 100, ft=True), _LOOP,
                         I.act(I.OP_ARM, PIN_A, 1, 0), _LOOP], False),
+    # ⭐ POS-4 (Wilson 12-01, OD-12 route (b)): the lift -- a HALF FALLTHROUGH ARM whose edge
+    # word is a USB receive, on the USB lane alone with no other ARM lane: accepted (the
+    # ready-by-edge bound, test/usbdev.py hs_edge_bound). Its must-fires: the same placement
+    # on a recovered-receive lane, a plain (clocked) SHIFTIN there on the USB lane, and the
+    # same FT without HALF off the USB lane -- each stays refused (ft_edge_shiftin above too)
+    "pos4_usb_lane": (I.USB_LANE, [I.act_arm(PIN_A, 1, 300, half=True, ft=True), _LOOP,
+                                   I.act_shiftin_usb(PIN_A, D1, 8), _LOOP], False),
+    "pos4_rec_lane": (1, [I.act_arm(PIN_A, 1, 300, half=True, ft=True), _LOOP,
+                          I.act_shiftin_usb(PIN_A, D1, 8), _LOOP], True),
+    "pos4_rec_lane_nohalf": (2, [I.act_arm(PIN_A, 1, 300, ft=True), _LOOP,
+                                 I.act_shiftin_usb(PIN_A, D1, 8), _LOOP], True),
+    "pos4_usb_plain_shiftin": (I.USB_LANE, [I.act_arm(PIN_A, 1, 300, half=True, ft=True), _LOOP,
+                                            I.act(I.OP_SHIFTIN, PIN_A, 0, D1, count=8), _LOOP], True),
 }
+
+
+def pos4_arm_lane_image():
+    """POS-4's premise must-fire: the lifted placement on the USB lane, with ANOTHER lane
+    holding an ARM (its slot requests are outside the bound) -- refused"""
+    prog = [I.act_arm(PIN_A, 1, 300, half=True, ft=True), _LOOP,
+            I.act_shiftin_usb(PIN_A, D1, 8), _LOOP]
+    other = [I.act_arm(PIN_B, 1, 0), I.act(I.OP_REARM, 0, 1, D1)]
+    l0 = I.ACT_BASE
+    l1 = l0 + len(prog) * I.ACT_BYTES
+    lp = l1 + len(other) * I.ACT_BYTES
+    body = list(prog) + other + [I.act(I.OP_REARM, 0, 0, 500)]
+    headers = [I.hdr(I.UO0, I.UO0, 1, D1, 0, 2 * D1, 3 * D1, l0),
+               I.hdr(I.UO1, I.UO1, 1, D1, 0, 2 * D1, 3 * D1, l1)]
+    headers += [I.hdr(n + 1, n + 1, 0, 500, 0, 200, 240, lp) for n in range(2, I.N_LANES)]
+    return I.join_image(headers, body)
 
 # ---------------------------------------------------------------------------
 # ⭐ A5 (11-18, Wilson's toggle ruling, E1-E4): THE ARM FEATURES ON EVERY LANE.
@@ -732,6 +761,11 @@ def main() -> int:
                                   "" if ok else "  *** WRONG"))
         if not ok:
             probs.append("lane case %s: %s" % (n, pr or "accepted"))
+    pi = pos4_arm_lane_image()
+    pr = I.arm_problems(pi) + I.arm_lane_problems(pi)
+    print("    %-18s %s" % ("pos4_other_arm_lane", "refused" if pr else "accepted  *** WRONG"))
+    if not pr:
+        probs.append("lane case pos4_other_arm_lane: accepted (another lane holds an ARM)")
     if not I.arm_problems(IMAGES["guard_noto"]()):
         probs.append("pe_isa accepted the guard image (pinb on the uo bank)")
 

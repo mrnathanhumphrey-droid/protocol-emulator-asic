@@ -37,6 +37,8 @@
  *   RN <c>                        a kind-5 (reset notice) frame starts on the RX link
  *   SV <c> <hex>                  every change of the USB state vector
  *   AF <c>                        an ARM firing on lane 0
+ *   FC / FW / FR / FX             lane 0's FALLTHROUGH ARM: captured / its edge word
+ *                                 captured / armed / its edge (POS-4, see below)
  *   N0 <n>                        lane-0 dispatches inside [W0, W1)
  *   END
  */
@@ -85,6 +87,28 @@ module tb_usbdev;
   integer dev_rel_n = 0, dev_drv_n = 0;       // device D- releases / drive starts seen
   integer dev_rel_cyc = 0;
   integer host_rel_cyc = 0;
+
+  // POS-4 (Wilson 12-01, OD-12): the USB lane's FALLTHROUGH ARM measured. Sampled at the
+  // NEGEDGE (state stable), each printed as the posedge it takes effect at (cyc + 1):
+  //   FC <c>             lane 0 captures an FT ARM (its slot request raised)
+  //   FW <c>             lane 0 captures an FT ARM's edge word (PC+2)
+  //   FX <c> <half> <h>  lane 0's FT edge flush; h = the edge word held or arriving
+  //                      (the engine's shadow-address reading, ck_ehv)
+  //   FR <c> <half>      lane 0 armed on an FT ARM (since the posedge of cycle c)
+  reg mon_on = 1'b0;
+  reg prev_fa = 1'b0;
+  always @(negedge clk) if (mon_on) begin
+    if (dut.u_eng.pst === 3'd3 && dut.u_eng.pl === 0 && dut.u_eng.pkill === 1'b0) begin
+      if (dut.u_eng.cap_armft === 1'b1) $display("FC %0d", cyc + 1);
+      if (dut.u_eng.pedge === 1'b1) $display("FW %0d", cyc + 1);
+    end
+    if (dut.u_eng.ft_edge_flush[0] === 1'b1)
+      $display("FX %0d %0d %0d", cyc + 1, dut.u_eng.l_armhalf[0], dut.u_eng.ck_ehv[0]);
+    // armed since this cycle's posedge
+    if (dut.u_eng.l_armed[0] === 1'b1 && dut.u_eng.l_armft[0] === 1'b1 && !prev_fa)
+      $display("FR %0d %0d", cyc, dut.u_eng.l_armhalf[0]);
+    prev_fa = (dut.u_eng.l_armed[0] === 1'b1 && dut.u_eng.l_armft[0] === 1'b1);
+  end
 
   wire [31:0] sv = {dut.usb_addr, dut.usb_apend, dut.usb_apv, dut.usb_fence,
                     dut.ub_ready, dut.ub_wp, dut.ub_len, dut.ub_ep};
@@ -136,6 +160,7 @@ module tb_usbdev;
     prev_rd = dut.ub_ready; prev_tf = dut.tx_full_sticky;
     prev_ad = dut.usb_addr; prev_pe = dut.usb_apend; prev_pv = dut.usb_apv;
     prev_fe = dut.usb_fence; prev_sv = sv;
+    mon_on = 1'b1;
     for (k = 0; k < ncyc; k = k + 1) begin
       @(posedge clk); cyc = cyc + 1;
       if ({uio_oe[3:2], uio_out[3:2]} !== prev_drv) begin

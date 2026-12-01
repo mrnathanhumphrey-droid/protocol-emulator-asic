@@ -509,7 +509,13 @@ def full_report(img, name="image"):
     # ArmFT: the edge flushes, so PC+2 is refilled from empty (flush_head_refill, B = 0 on the
     # USB lane's own certificate); the timeout's decision only disarms, so PC+1 waits one more
     # decision (disarm_noDec)
-    floor = {c2: ft_flush_late(0) for _c1, c2 in fts.values() if c2 in g}
+    # ⭐ POS-4 (Wilson 12-01, OD-12 route (b)): an FT ARM pe_isa's lift admits (USB lane alone,
+    # a USB receive at PC+2, no other ARM lane) has its edge word fetched FIRST at the ARM's
+    # capture and KEPT at the flush (slot buffer piece 3), ready before the host's earliest SOP
+    # by the ready-by-edge bound (test/usbdev.py hs_edge_bound; measured by run_usbaddr /
+    # run_usbrst, the engine's FTUSB check) -- so PC+2 is not refilled from empty: floor 0
+    lifted = I.pos4_lifted(img) if hasattr(I, "pos4_lifted") else set()
+    floor = {c2: (0 if a in lifted else ft_flush_late(0)) for a, (_c1, c2) in fts.items() if c2 in g}
     xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
     certs = {}
     half_t = max(I.read_header(img, u)["t"] // 2, 1) - 1    # HALF's extra (see build)
@@ -737,9 +743,12 @@ def full_report(img, name="image"):
             probs.append("no PC+1")
         if c2 not in g:
             probs.append("no PC+2")
-        elif g[c2][0]["op"] in (I.OP_SHIFT, I.OP_SHIFTIN):
+        elif g[c2][0]["op"] in (I.OP_SHIFT, I.OP_SHIFTIN) and a not in lifted:
             probs.append("PC+2 w%d is a SHIFT/SHIFTIN (refused: refilled after the flush)" % c2)
-        if arm_half(g[a][0], I):
+        if a in lifted:
+            print("  ARM w%d: POS-4 lift -- PC+2 w%d (a USB receive) ready at the edge (edge word "
+                  "fetched first and kept; hs_edge_bound)" % (a, c2))
+        elif arm_half(g[a][0], I):
             probs.append("HALF with FALLTHROUGH (never combined: PC+2 is not prefetched)")
         lt = cb[0].get(c2) if cb is not None and c2 in g else None
         # the edge path: PC+2 is released at edge + 1 and written back by release + L + 4; if it

@@ -22,8 +22,12 @@ THE GOLDEN: test/usbdev.py (USB 2.0 §7.1, §8). Bench: test/tb_usbdev.v.
   A9   after the commit: SETUP to 5 ACKed
   A10  lost ZLP (no ACK): the retry gets the ZLP again; no commit until the ACK
   A10b lost ACK (corrupted): the next SETUP to 5 commits in hardware, ACKed
-  A10c ACK absent: the next SETUP to 5 lands in the handshake wait and is lost;
-       the host's retry commits and is ACKed (the step 2 ARM timeout closes this)
+  A10c ACK absent: no handshake; the host's next SETUP to 5 at its earliest (18 bit
+       times after our EOP) commits and is ACKed -- the handshake wait's FT window timed
+       out first (POS-4, Wilson 12-01 OD-12; before it the SETUP was swallowed)
+  A10d late ACK: the host's ACK one bit inside the response window still commits
+  W2 / W3 (POS-4): the handshake window clears before the host's next token; the
+       ready-by-edge bound (formula, numbers) and the edge word MEASURED on every scenario
   A11  EP1 IN while the buffer holds EP0: NAK, buffer kept; EP0 IN: the data
   A12  CRC5 bit flipped (middle): ignored      A12b  the LAST CRC5 bit: ignored
   A13  bad SYNC on a long packet: no reply, next IN answered
@@ -32,8 +36,8 @@ THE GOLDEN: test/usbdev.py (USB 2.0 §7.1, §8). Bench: test/tb_usbdev.v.
   A13d a DATA0 shaped like a token to the pending address: no commit
   Q2   pe_isa refuses a USB image drawing queue 2 (and accepts the device's)
   must-fires: M_ADDR_EARLY M_ADDR_NOCHECK M_ADDR_ACK_ONLY M_EP_NOCHECK
-     M_CRC5_OK M_ADDR_OK_EARLY M_COMMIT_ON_DATA M_CTL_AS_QUEUE (RTL), and
-     M_SYNC_ABORT_REARM M_PID_ANY (program) -- each red in its target scenario
+     M_CRC5_OK M_ADDR_OK_EARLY M_COMMIT_ON_DATA M_CTL_AS_QUEUE M_FT_USB_NORAISE (RTL), and
+     M_SYNC_ABORT_REARM M_PID_ANY M_HS_PLAIN (program) -- each red in its target scenario
 
 POSITIVE TOKEN: `GATE usbaddr: PASSED`.
 """
@@ -131,15 +135,22 @@ SCEN = {
                                  ("H", 300, P(T(S, 5))), ("H", 0, D0(GETDESC)), ("H", 1500, IN0)],
                       SA_LOAD, dict(pk=[("ACK", 1), ("ZLP", 2), ("ACK", 5)], ad=[5], rd=[1, 0],
                                     pv=COMMIT5), 30000),
-    # ⚠ A DELIBERATE STRESS CASE, NOT HOST TIMING (11-13, agents 1 + 2): the retry IN is
-    # timed H 1500 from the host's own last packet, so it starts while our ZLP is still
-    # on the line (its SOP before our release). A real host retries only after its
-    # 16-18-bit timeout after our EOP; kept because it re-arms under a host SOP that
-    # lands before our release -- harder than the spec asks, and it passes (+60).
-    "A10c ACK absent": (SA_HOST + [("A", 11000, IN0), ("H", 1500, P(T(S, 5))), ("H", 0, D0(GETDESC)),
-                                   ("H", 1500, P(T(S, 5))), ("H", 0, D0(GETDESC))],
-                        SA_LOAD, dict(pk=[("ACK", 1), ("ZLP", 2), ("ACK", 6)], ad=[5], rd=[1, 0],
-                                      pv=COMMIT5), 34000),
+    # ⭐ POS-4 (Wilson 12-01, OD-12 route (b)): the host takes our ZLP as corrupt and sends NO
+    # handshake; its next token (a SETUP to the pending address) comes at the EARLIEST a host
+    # may start one after a transaction it did not handshake -- 18 bit times after our EOP's
+    # SE0 -> J at the fastest host rate ("R" counts from our release, the J bit after it).
+    # The handshake wait is now a FALLTHROUGH ARM inside the response window: it times out,
+    # TOP is armed, and that SETUP commits address 5 (trigger 2) and is ACKed. Before 12-01
+    # the windowless wait swallowed it and only the host's retry was answered (`M_HS_PLAIN`,
+    # the old program, is this scenario's must-fire).
+    "A10c ACK absent": (SA_HOST + [("A", 11000, IN0), ("R", clock.usb_host_next_min_cycles() - V.D, P(T(S, 5))),
+                                   ("H", 0, D0(GETDESC))],
+                        SA_LOAD, dict(pk=[("ACK", 1), ("ZLP", 2), ("ACK", 4)], ad=[5], rd=[1, 0],
+                                      pv=COMMIT5), 26000),
+    # POS-4's other edge: the host's ACK starting one bit inside the response window
+    # (window_end - 1 bit after our SE0 -> J) is still the handshake -- it commits, as A8
+    "A10d late ACK": (SA_HOST + [("A", 11000, IN0), ("R", V.resp_window() - 2 * V.D, ACKP), ("H", 1500, IN0)],
+                      SA_LOAD, dict(pk=[("ACK", 1), ("ZLP", 2)], ad=[5], rd=[1, 0], pv=COMMIT5), 22000),
     "A11 endpoint": ([("A", 800, IN0), ("A", 7000, P(T(IN, 0, 1))), ("R", 300, IN0), ("R", 120, ACKP)],
                      at(3000, V.load(V.DATA_LINE, 0)),
                      dict(pk=[("NAK", 0), ("NAK", 1), ("DATA", 2)], rd=[1, 0]), 22000),
@@ -203,6 +214,11 @@ MUTANTS = [
     ("M_FT_HALTS", "the window's timeout halts the lane", "A7 pending", False),
     ("M_FT_NOSKIP", "the window's edge does not skip PC+1", "A13b OUT to 7", False),
     ("M_QUAL_IGNORED", "arm_j's SE0 qualifier ignored", "Q1 glitch", False),
+    # POS-4 (Wilson 12-01, OD-12): the old windowless handshake wait swallows A10c's SETUP;
+    # and the USB lane's FT ARM raising no slot request (its edge word not fetched first,
+    # so not ready at the edge) is reported by the engine's FTUSB check / the measured margin
+    ("M_HS_PLAIN", "the handshake wait without its window", "A10c ACK absent", True),
+    ("M_FT_USB_NORAISE", "the USB lane's FT edge word not fetched first", "A8 commit", False),
 ]
 
 
@@ -403,9 +419,32 @@ def main() -> int:
     print("  W1m the host's 18-bit timeout as the window -> %s" % ("red  ok" if wm else "*** STAYED GREEN"))
     if not wm:
         probs.append("must-fire: the host-timeout window stayed green")
+    # POS-4 (Wilson 12-01, OD-12 route (b)): the handshake window clears before the host's
+    # next token, and the ready-by-edge bound, each with a must-fire
+    hp = V.hs_window_problems()
+    print("  W2  handshake window: walk %d + window %d + to TOP %d <= host %d: %s"
+          % (V.hs_walk_max(), V.resp_window(), V.rtop_to_top_max(),
+             clock.usb_host_next_min_cycles(), "ok" if not hp else "*** " + hp[0]))
+    probs += hp
+    hm = V.hs_window_problems(window=clock.USB_HOST_RESP_WAIT_BITS * V.D)
+    print("  W2m the host's 18-bit timeout as the handshake window -> %s" % ("red  ok" if hm else "*** STAYED GREEN"))
+    if not hm:
+        probs.append("must-fire: the host-timeout handshake window stayed green")
+    b = V.hs_edge_bound()
+    eb = V.hs_edge_problems()
+    print("  W3  ready-by-edge bound: FT ARM captured <= E + %d, edge word <= E + %d, host SOP >= E + %d "
+          "(TIPD): margin %d: %s" % (b["cap_ft"], b["edge_word"], b["tipd"], b["margin"],
+                                    "ok" if not eb else "*** " + eb[0]))
+    probs += eb
+    for kw, what in (({"n_other_arm_lanes": 3}, "three other ARM lanes (outside the lift)"),
+                     ({"tipd": 0}, "a host SOP at our EOP (no turnaround)")):
+        mb = V.hs_edge_problems(**kw)
+        print("  W3m %-44s -> %s" % (what, "red  ok" if mb else "*** STAYED GREEN"))
+        if not mb:
+            probs.append("must-fire: the bound stayed green with %s" % what)
     if not any("queue 2" in x for x in q2):
         probs.append("pe_isa accepted a USB image drawing queue 2")
-    for v in ("M_SYNC_ABORT_REARM", "M_PID_ANY"):
+    for v in ("M_SYNC_ABORT_REARM", "M_PID_ANY", "M_HS_PLAIN"):
         pv = I.branch_problems(V.image(v))
         if pv:
             probs.append("program mutant %s refused by pe_isa (it must assemble): %s" % (v, pv))
@@ -424,6 +463,15 @@ def main() -> int:
                                              max(sops)))
         print("    MEASURED: worst device edge lateness off the bit grid: %d cycle(s) (J = %d)"
               % (max(jits or [0]), V.J_MAX))
+        # POS-4 MEASURED: every handshake FT ARM's edge word against its arming / its edge
+        fm = list(V.FT_MARGINS)
+        ems = [e for _n, _a, e in fm if e is not None]
+        print("    W3 MEASURED: %d handshake FT ARM(s), %d edge(s): edge word before arming by "
+              "%s..%s cycles; before the edge by min %s"
+              % (len(fm), len(ems), min((a for _n, a, _e in fm), default="-"),
+                 max((a for _n, a, _e in fm), default="-"), min(ems, default="-")))
+        if not ems or min(ems) <= 0:
+            probs.append("POS-4: no positive measured edge margin (%s)" % (ems or "no edge"))
         print("\n  must-fires (each red in its target scenario)")
         for d, what, target, prog in MUTANTS:
             if prog:

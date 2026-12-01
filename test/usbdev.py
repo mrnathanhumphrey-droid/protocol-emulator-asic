@@ -162,7 +162,8 @@ def device_program(variant=None):
     """the USB lane's program. `variant`: a PROGRAM must-fire --
     'M_SYNC_ABORT_REARM' (the unexpected-PID abort re-arms at once, without
     waiting for the packet's SE0) or 'M_PID_ANY' (a PID that is not SETUP / OUT
-    / IN is taken as a SETUP)."""
+    / IN is taken as a SETUP), or 'M_HS_PLAIN' (POS-4's must-fire: the handshake wait after
+    our DATA as the plain, windowless ARM it was before 12-01)."""
     nak_s, nak_p = B.pack(NAK_LINE)
     ack_s, ack_p = B.pack(ACK_LINE)
     rx = lambda crc=False: (lambda L: I.act_shiftin_usb(DP, D, 8, crc=crc))
@@ -226,8 +227,15 @@ def device_program(variant=None):
          (None, send(nak_s)), (None, send(nak_p))] + eop + head() +
         [("DS", lambda L: I.act_send_buf(DM, DP, D))] + eop +
         # after our DATA: the host's handshake (2 bytes); ACK clears READY
-        [(None, arm_sop), (None, rx()), (None, rx()),
-         (None, cmp_pid(PID_ACK, "EAK")), (None, arm_se0), (None, arm_j), (None, top),
+        # ⭐ POS-4 (Wilson 12-01, OD-12 route (b)): the wait is a FALLTHROUGH ARM on the
+        # host's SOP inside the response window -- edge -> PC+2, the handshake received as
+        # before; timeout (no handshake: the host saw our DATA corrupt) -> PC+1, back to TOP,
+        # armed before the host's next token (hs_window_problems). The plain ARM it replaces
+        # had no window and swallowed that token (run_usbaddr A10c). Its edge word is a USB
+        # receive, which pe_isa refuses as an FT edge word except here: USB lane, no other
+        # ARM lane, the ready-by-edge bound (hs_edge_bound) shown and measured.
+        hs_wait(variant, rx, arm_sop, top) +
+        [(None, cmp_pid(PID_ACK, "EAK")), (None, arm_se0), (None, arm_j), (None, top),
          ("EAK", arm_se0), (None, arm_j), (None, lambda L: I.act_ready_clear(20)), (None, top),
          # ⛔ A TOKEN, BUT NOT FOR US (Wilson 11-14, gap 1, option 2): skip the
          # addressed device's reply ONLY if one starts within the response
@@ -239,6 +247,107 @@ def device_program(variant=None):
          ("RTOP", lambda L: I.act_arm(DP, 1, resp_window(), ft=True)), (None, top),
          (None, arm_se0), (None, arm_j), (None, top)])
     return _assemble(spec)
+
+
+def hs_wait(variant, rx, arm_sop, top):
+    """POS-4: the wait for the host's handshake after our DATA -- [FT HALF ARM on the host's
+    SOP, window resp_window()] then PC+1 (timeout: back to TOP) and PC+2.. (edge: the two
+    receives). 'M_HS_PLAIN': the pre-12-01 plain ARM, no window (A10c's must-fire)."""
+    if variant == "M_HS_PLAIN":
+        return [(None, arm_sop), (None, rx()), (None, rx())]
+    return [(None, lambda L: I.act_arm(DP, 1, resp_window(), half=True, ft=True)),
+            (None, top), (None, rx()), (None, rx())]
+
+
+#: ⭐ POS-4's READY-BY-EDGE BOUND (Wilson 12-01, OD-12 route (b)), for the handshake FT ARM
+#: above, all in cycles after E = our EOP's SE0 -> J (the J word's dispatch):
+#:   * the FT ARM is captured into the spare once the J word retires (READBIT then heads the
+#:     lane): cap_ft <= E + J + dispatch + (D* + B + slot contention) + l_refill;
+#:   * its slot request is raised IN that CAP cycle (issue_at_capture) and is issued within
+#:     slot_wait_base + contend_per_lane x (older ARM lanes) (Slot.lean slot_wait_bound,
+#:     ContendB slot_wait_fcfs_two; USB receive's branch 1 is this lane's own and its head is
+#:     valid), then lands l_refill later: edge word <= cap_ft + that + l_refill;
+#:   * the host's handshake SOP is no earlier than TIPD (2 bit times, fastest legal host rate,
+#:     rounded down) after E.
+#: margin = TIPD - (J + dispatch + D* + B + l_refill) - (slot_wait_base + l_refill)
+#:          - 2 x contend_per_lane x n,   n = the other lanes holding an ARM (0 in this image;
+#:          pe_isa lifts the refusal only at n = 0).
+def hs_edge_bound(n_other_arm_lanes=0, tipd=None):
+    """-> dict of the bound's terms and its margin (must be > 0)"""
+    import proof_constants as PC
+    k = PC.load()
+    if tipd is None:
+        from fractions import Fraction
+        c = clock.USB_TIPD_BITS * Fraction(clock.hz(), clock.USB_LS_RATE) / (1 + clock.USB_LS_RATE_TOL)
+        tipd = c.numerator // c.denominator
+    cont = k["contend_per_lane"] * n_other_arm_lanes
+    cap_ft = clock.USB_J_CYCLES + k["dispatch_cycles"] + k["dstar"] + k["br1_budget"] + cont + k["l_refill"]
+    edge_word = cap_ft + k["slot_wait_base"] + cont + k["l_refill"]
+    return {"cap_ft": cap_ft, "edge_word": edge_word, "tipd": tipd, "margin": tipd - edge_word,
+            "n": n_other_arm_lanes}
+
+
+def hs_edge_problems(**kw):
+    b = hs_edge_bound(**kw)
+    if b["margin"] > 0:
+        return []
+    return ["POS-4 bound: the handshake FT ARM's edge word lands by E + %d, not before the host's "
+            "earliest SOP at E + %d (n = %d other ARM lanes)" % (b["edge_word"], b["tipd"], b["n"])]
+
+
+#: the longest path from our EOP's SE0 -> J to the handshake FT ARM's release: the J word
+#: (D), the READBIT release (20), each with one service (2) and the dispatch jitter (J)
+HS_PATH = (D, 20)
+
+
+def hs_walk_max():
+    return sum(HS_PATH) + len(HS_PATH) * (2 + clock.USB_J_CYCLES)
+
+
+def hs_window_problems(walk=None, window=None, to_top=None, host=None):
+    """POS-4, correction A's rule for the handshake window: the FT ARM's latest expiry plus
+    the timeout path to TOP's arm_sop must land no later than the host's earliest next token
+    after a transaction it did not handshake (18 bit times after our EOP, fastest host)."""
+    walk = hs_walk_max() if walk is None else walk
+    window = resp_window() if window is None else window
+    to_top = rtop_to_top_max() if to_top is None else to_top
+    host = clock.usb_host_next_min_cycles() if host is None else host
+    if walk + window + to_top <= host:
+        return []
+    return ["the handshake window does not clear before the host's next token: walk %d + "
+            "window %d + to TOP %d = %d > %d" % (walk, window, to_top, walk + window + to_top, host)]
+
+
+def ft_margins(name, res):
+    """POS-4 MEASURED: for every HALF FALLTHROUGH ARM armed on the USB lane (the handshake
+    wait), the edge word's capture against its arming and, at an edge, against the edge (the
+    bench's FC / FW / FR / FX lines). -> (problems, [(name, arm - fw, edge - fw or None)])"""
+    probs, out = [], []
+    fc, fw = res["fc"], res["fw"]
+    fx = res["fx"]
+    frs = [c for c, h in res["fr"] if h]
+    for n, r in enumerate(frs):
+        nxt = frs[n + 1] if n + 1 < len(frs) else 1 << 60
+        cap = [c for c in fc if c <= r]
+        if not cap:
+            probs.append("%s: HALF FT ARM armed at %d with no FT capture before it" % (name, r))
+            continue
+        ws = [c for c in fw if c >= cap[-1]]
+        edges = [(c, held) for c, h, held in fx if h and r <= c < nxt]
+        if not ws or (edges and ws[0] >= edges[0][0]):
+            probs.append("%s: the USB lane's HALF FT ARM (armed %d) had no edge word before %s"
+                         % (name, r, ("its edge at %d" % edges[0][0]) if edges else "the run's end"))
+            continue
+        em = (edges[0][0] - ws[0]) if edges else None
+        if edges and not edges[0][1]:
+            probs.append("%s: the USB lane's HALF FT edge at %d found its edge word not held"
+                         % (name, edges[0][0]))
+        out.append((name, r - ws[0], em))
+    return probs, out
+
+
+#: the run's measured margins, appended by judge() (POS-4)
+FT_MARGINS = []
 
 
 def resp_window():
@@ -369,6 +478,12 @@ def sim(vvp, img, hf, lf, ncyc, w0=0, w1=0):
         "rn": [int(c) for c in g(r"^RN (\d+)$")],
         "sv": [(int(c), h) for c, h in g(r"^SV (\d+) ([0-9a-fx]+)$")],
         "af": [int(c) for c in g(r"^AF (\d+)$")],
+        # POS-4: the USB lane's FT capture / edge-word capture / arming / edge (tb_usbdev)
+        "fc": [int(c) for c in g(r"^FC (\d+)$")],
+        "fw": [int(c) for c in g(r"^FW (\d+)$")],
+        "fr": [(int(c), int(h)) for c, h in g(r"^FR (\d+) (\d)$")],
+        "fx": [(int(c), int(h), int(e)) for c, h, e in g(r"^FX (\d+) (\d) (\d)$")],
+        "asserts": g(r"^\s*\*\*\* ASSERT .*$"),
         "n0": int(n0[0]) if n0 else -1,
         "end": "END" in out, "tail": out[-300:]}
 
@@ -449,6 +564,13 @@ def judge(name, res, host, exp):
             probs.append("%s: %s changes %s, golden %s" % (name, key.upper(), res[key], exp[key]))
     if exp.get("tf") is not None and bool(res["tf"]) != exp["tf"]:
         probs.append("%s: TX-full refusal %s, golden %s" % (name, bool(res["tf"]), exp["tf"]))
+    # POS-4: the handshake FT ARM's edge word ready before its edge, on every scenario; and
+    # no engine check reported anything (FTUSB among them)
+    fp, fm = ft_margins(name, res)
+    probs += fp
+    FT_MARGINS.extend(fm)
+    if res["asserts"]:
+        probs.append("%s: %s" % (name, res["asserts"][0].strip()))
     for key in ("br", "rn"):
         if len(res[key]) != exp.get(key, 0):
             probs.append("%s: %d %s, golden %d" % (name, len(res[key]),

@@ -189,6 +189,14 @@ def main() -> int:
                 if not 0 <= lat - N_RST <= 4:
                     probs.append("%s: the reset fired %d cycles into the SE0, not N_RST + <=4" % (name, lat))
         print("    device SOP after the host's EOP: %s cycles" % sorted(set(sops)))
+        # POS-4 (Wilson 12-01, OD-12): the handshake FT ARM's edge word, measured here too
+        # (judge() already fails a scenario whose edge word is not ready by its edge)
+        fm = list(V.FT_MARGINS)
+        ems = [e for _n, _a, e in fm if e is not None]
+        print("    POS-4 MEASURED: %d handshake FT ARM(s), %d edge(s): edge word before arming by "
+              "%s..%s; before the edge by min %s"
+              % (len(fm), len(ems), min((a for _n, a, _e in fm), default="-"),
+                 max((a for _n, a, _e in fm), default="-"), min(ems, default="-")))
         print("\n  must-fires (each red in its target scenario)")
         for d, what, target in MUTANTS:
             mv = os.path.join(tmp, "usbrst_%s.vvp" % d)

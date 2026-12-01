@@ -292,6 +292,7 @@ EXPECT = {
     # the slot buffer, piece 3 (Wilson 11-22): the FALLTHROUGH flush's must-fires
     "M_FT_DROP_EDGE":     (2, None),   # K1: the edge word not kept (keep vector zero)
     "M_FT_CAP_LOST":      (2, None),   # K1: the edge cycle's own capture not kept
+    "M_FT_USB_NORAISE":   (2, None),   # POS-4 (12-01): the USB lane's FT ARM raises no slot request
     "M_FT_KEEP_TMO":      (1, None),   # K2: the other slot not cleared at the edge
     "M_FT_LOAD_LATE":     (4, "K3: two arms -- the buffer case left out of the keep, the buffer left to load next cycle"),
     "M_FT_REL_LATE":      (1, None),   # K4: the FT edge path released a cycle late

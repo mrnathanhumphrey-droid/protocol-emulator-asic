@@ -878,7 +878,13 @@ def arm_problems(img):
         if ft and x["delay"] == 0:
             out.append("word %d: ARM FALLTHROUGH with no timeout -- nothing to fall "
                        "through on" % w)
-        if half and ft:
+        # ⭐ POS-4 (Wilson 12-01, OD-12 route (b)): a HALF FALLTHROUGH ARM whose edge word
+        # (PC+2) is a USB receive is judged with the lane by `arm_lane_problems`, which lifts
+        # the refusal on the USB lane only (the ready-by-edge bound); every other HALF + FT
+        # stays refused here
+        pc2 = (_unpack(ACT_FIELDS, img[a + 2 * ACT_BYTES:a + 3 * ACT_BYTES], ACT_BYTES)
+               if a + 3 * ACT_BYTES <= len(img) else None)
+        if half and ft and not (pc2 is not None and is_usb_rx(pc2)):
             out.append("word %d: ARM HALF with FALLTHROUGH -- the edge path (PC+2) is "
                        "not prefetched, so a half-bit sample after it would be late "
                        "(Wilson 11-14 correction B)" % w)
@@ -1632,7 +1638,42 @@ def pin_none_problems(img):
     return out
 
 
-def arm_lane_problems(img):
+def is_usb_rx(x):
+    """the USB receive's encoding: a self-timed SHIFTIN with `level` set (act_shiftin_usb;
+    the RTL's pre-decode class C_USB). It IS a USB receive only on USB_LANE."""
+    return x["op"] == OP_SHIFTIN and bool(x["mod"] & MOD_SELF_TIMED) and bool(x["level"])
+
+
+def pos4_lift_problem(owners, edge_word, arm_lanes):
+    """'' when a FALLTHROUGH ARM's SHIFT-class edge word may stand (POS-4, Wilson 12-01 OD-12
+    route (b)), else why not. The lift holds ONLY where the ready-by-edge bound was shown
+    (docs/V2_PLAN.md POS-4; usbdev.hs_edge_bound): the region runs on USB_LANE alone, the edge
+    word is a USB receive, and no other lane's region holds an ARM -- the edge word is fetched
+    FIRST by the ARM's slot request (piece 3), which an older request from another ARM lane
+    would be served ahead of (FCFS by capture), and the bound counts none."""
+    if list(owners) != [USB_LANE]:
+        return "lifted only on the USB lane (%d) alone, POS-4" % USB_LANE
+    if not is_usb_rx(edge_word):
+        return "lifted only for a USB receive there, POS-4"
+    other = sorted(l for l in arm_lanes if l != USB_LANE)
+    if other:
+        return ("lifted only with no ARM on another lane (lanes %s hold one: their slot "
+                "requests are outside POS-4's ready-by-edge bound)" % other)
+    return ""
+
+
+_POS4_TAG = "POS-4 LIFTED"
+
+
+def pos4_lifted(img):
+    """{word index of every FALLTHROUGH ARM whose SHIFT-class edge word the POS-4 lift admits}
+    -- read by model/lane_cert.py, which certifies that edge word as ready at the edge (the
+    ready-by-edge bound) instead of refilled after the flush"""
+    return {int(p.split()[1]) for p in arm_lane_problems(img, report_lifted=True)
+            if p.endswith(_POS4_TAG)}
+
+
+def arm_lane_problems(img, report_lifted=False):
     """[problem] for the 11-14 ARM modifiers that need the LANE: QUAL off the
     USB lane (the SE0 counter watches the USB pair only), and a FALLTHROUGH
     ARM whose edge path's first word (PC+2) is a SHIFT / SHIFTIN / SHIFTI --
@@ -1649,7 +1690,16 @@ def arm_lane_problems(img):
     and a SHIFT / SHIFTIN / SHIFTI (or a HALF sample, `arm_problems`) there would start
     late. Lift both refusals, with their must-fires flipped, only when a ready-by-the-
     edge bound is proved (the S3 option-2 shape: round-robin wait, port contention, K13
-    USB priority) -- certification work, after piece 5."""
+    USB priority) -- certification work, after piece 5.
+
+    ⭐ LIFTED FOR ONE CASE (POS-4, Wilson 12-01 OD-12 route (b)): on USB_LANE alone, with a
+    USB receive as the edge word and no ARM on any other lane, both refusals (this one and
+    `arm_problems`' HALF + FT) are lifted -- the ready-by-edge bound is shown for it
+    (usbdev.hs_edge_bound: the edge word lands before the host's earliest SOP; measured on
+    every run_usbaddr / run_usbrst scenario; the engine's FTUSB check reports a USB-lane
+    HALF FT edge whose head is empty after the flush). The same placement on any other lane
+    (the recovered-receive lanes included), a non-USB edge word, or an image with another ARM
+    lane stays refused (`pos4_lift_problem`)."""
     out = []
     # ⚠ EVERY word of a lane's REGION, base to the next lane's base -- not
     # `lane_programs`' walk, which stops at the first REARM: an FT ARM's timeout
@@ -1663,6 +1713,15 @@ def arm_lane_problems(img):
     while a + ACT_BYTES <= end:
         words.append(_unpack(ACT_FIELDS, img[a:a + ACT_BYTES], ACT_BYTES))
         a += ACT_BYTES
+    # POS-4's premise: the lanes whose region holds an ARM (each raises slot requests that
+    # are served FCFS ahead of a younger one)
+    arm_lanes = set()
+    for ln, h in hs.items():
+        lo = h["base"]
+        hi = min([b for b in bases if b > lo] + [end])
+        if any(words[(b - ACT_BASE) // ACT_BYTES]["op"] == OP_ARM
+               for b in range(lo, hi, ACT_BYTES) if (b - ACT_BASE) // ACT_BYTES < len(words)):
+            arm_lanes.add(ln)
     for ln, h in hs.items():
         lo = h["base"]
         hi = min([b for b in bases if b > lo] + [end])
@@ -1684,8 +1743,13 @@ def arm_lane_problems(img):
                     out.append("word %d (lane %d): FALLTHROUGH ARM with no edge path "
                                "(PC+2)" % (i, ln))
                 elif words[i + 2]["op"] in (OP_SHIFT, OP_SHIFTIN, OP_SHIFTI):
-                    out.append("word %d (lane %d): FALLTHROUGH ARM's edge path starts "
-                               "with a SHIFT/SHIFTIN -- PC+2 is not prefetched" % (i, ln))
+                    why = pos4_lift_problem(owners, words[i + 2], arm_lanes)
+                    if why:
+                        out.append("word %d (lane %d): FALLTHROUGH ARM's edge path starts "
+                                   "with a SHIFT/SHIFTIN -- PC+2 is not prefetched (%s)"
+                                   % (i, ln, why))
+                    elif report_lifted:
+                        out.append("word %d (lane %d): %s" % (i, ln, _POS4_TAG))
                 # ⛔ V2E2 (docs/V2_DEFECTS.md, Wilson 11-25): a FALLTHROUGH ARM at another FT ARM's
                 # PC+1 or PC+2 raises no slot request (cap_isarm: no nested raise) yet its writeback
                 # still takes K6's no-swap (ft_k6 tests mod[1], not whether the ARM raised): a second
