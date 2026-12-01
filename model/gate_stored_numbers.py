@@ -370,6 +370,10 @@ SPEC_SYMBOLS = {
     # (dates and durations in prose -- "due 11-13", "~5 h"), declarations too
     ("model/stale_records.py", "DEBT"),
     ("test/pe_isa.py", "RESERVED_OPCODES"),
+    # A4 piece 5 (12-01): the replay's decode of the RTL trace's state columns -- the
+    # dispatcher / port state ENCODINGS, pe_engine.v's own localparams (ST_IDLE / ST_DRIVE /
+    # ST_WB = 0 / 1 / 2, P_SCAN..P_CAP = 0..3): an input to the decode, not an observation
+    ("model/replay_k6.py", "PST"),
     ("test/run_mutants.py", "MUTANTS"),
     # the bench set's EXCLUSIONS: written reasons a bench is not swept (their
     # numbers are prose -- "v1", "v2", "item 5"), declarations, not observations
