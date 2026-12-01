@@ -36,7 +36,7 @@ prepush model/gate_v2_plan.py
 prepush model/gate_live_price.py
 prepush model/gate_uart_spacing.py
 prepush model/gate_spi_premise.py
-debt model/b6_slack.py STALE by design (Wilson 11-29): b6's slack record predates the PIT acc split; held until the finished-RTL harden re-measures it (ci/prepush_debts.json)
+prepush model/b6_slack.py
 prepush model/gate_lean_anchors.py
 prepush model/gen_op_reads.py
 prepush model/gate_sim_runs.py

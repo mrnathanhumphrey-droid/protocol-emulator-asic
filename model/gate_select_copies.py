@@ -429,8 +429,15 @@ def main():
         print("  %-22s coef %-6s %s" % (name, r.get("coef"), "  ".join(
             "%s %s%+.3f" % (n.split(".")[-1], ">= " if v[1] == "ge" else "", v[0])
             for n, v in sorted((r.get("slack_ns") or {}).items()) if v and v[0] is not None)))
-    for p in B6.problems(rec):
-        print("  *** %s" % p)
+    b6p = B6.problems(rec)
+    # Wilson 12-01: b6's record is the DECLARED debt until the harden of record re-measures it on
+    # the finished RTL -- a STALE-only record is reported, not red; anything else stays red
+    b6_stale = B6.declared_stale(b6p)
+    for p in b6p:
+        print("  %s %s" % ("|  " if b6_stale else "***", p))
+    if b6_stale:
+        print("  b6 slack: STALE (declared: %s)" % b6_stale)
+    elif b6p:
         rc = 1
     text = open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8").read()
     n = strip_keep(text)[1]

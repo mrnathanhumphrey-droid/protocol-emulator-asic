@@ -120,6 +120,11 @@ DECLARED = {
         "port changing under the slot buffer; re-anchored to `portNextB` at piece 5",
     "model/gate_lean_anchors.py":
         "port changing under the slot buffer; re-anchored to `portNextB` at piece 5",
+    # Wilson 12-01: b6's slack record predates the PIT acc split (46e7a52) and b2-i (4974402);
+    # it is re-measured ONCE, by the harden of record on the finished RTL (Nathan 11-26)
+    "model/b6_slack.py":
+        "b6's slack record was measured before the PIT acc split and b2-i changed pe_pit_s12; "
+        "re-measured once, on the finished RTL, by the harden of record (Wilson 12-01)",
 }
 
 #: gate -> (the item that owns turning it green, the point it must be green
@@ -128,6 +133,7 @@ DECLARED = {
 _V2_LOCK = "the v2 lock (PE_TAG=1, where STALE blocks)"
 DEBT = {
     "model/gate_harden_record.py": ("the v2 harden of record (gds)", _V2_LOCK),
+    "model/b6_slack.py": ("the v2 harden of record (b6 re-measured on the finished RTL)", _V2_LOCK),
     "model/gate_ce5_freeze.py": ("CE5 re-certification at v2", _V2_LOCK),
     "model/gate_ln1_record.py": ("the LN1 --record re-run on v2", "before step 2 merges"),
     "model/gate_a2_record.py": ("the A2 re-certification", "before the entry is final"),
@@ -586,6 +592,15 @@ CHANGE_SET = frozenset([
     "test/hold_mon.v",                     # judged by sim_run (monitor judge on enforce)
     "test/rx_e2e.vh",                      # W1 statistic reads rdy_rel under (b')
     "test/progress_bounds.vh",             # NEW: generated per-action bound (gen_progress_bounds)
+    # ---- AMENDMENT 21 (12-01, Nathan go "amend go 21"). LN1 reads the Lean
+    # model; the branch brick and the slack rename moved five of its inputs after
+    # AMENDMENT 18, so gate_ln1_record read them as moved OUTSIDE the set (red since
+    # 11-30 at least). Its re-dispatch on v2 is already the declared debt. One by one:
+    "lean/JLane/JLane/Close.lean",         # branch brick stage 1 (015df45); HEAD_SLACK (0aed169)
+    "lean/JLane/JLane/DStar.lean",         # branch brick stage 1 (015df45); HEAD_SLACK (0aed169)
+    "lean/JLane/JLane/HoldRun.lean",       # branch brick stage 3 (00dd985)
+    "lean/JLane/JLane/Refine.lean",        # branch brick stages 1 and 3 (015df45, 00dd985)
+    "lean/JLane/Replay.lean",              # toEngine sets npf, the replay exe builds (ab4d2fc)
 ])
 
 

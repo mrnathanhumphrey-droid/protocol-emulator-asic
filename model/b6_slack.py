@@ -222,6 +222,24 @@ def self_test():
     ]
 
 
+def declared_stale(probs, argv=None):
+    """The declared-debt verdict text when EVERY problem is a STALE line and b6 is DECLARED stale
+    (model/stale_records.py, Wilson 12-01) and this is not the lock tag; else None. Shared by
+    this gate and gate_select_copies, which reads the same record."""
+    argv = sys.argv if argv is None else argv
+    if not probs or not all(p.startswith("STALE:") for p in probs):
+        return None
+    if os.environ.get("PE_TAG") == "1" or "--tag" in argv:
+        return None
+    sys.path.insert(0, HERE)
+    import stale_records as SR
+    g = "model/b6_slack.py"
+    if g not in SR.DECLARED:
+        return None
+    owner, by = SR.DEBT.get(g, ("NO OWNER", "-"))
+    return "%s [owner: %s; green by: %s]" % (SR.DECLARED[g], owner, by)
+
+
 def main(argv=None):
     argv = sys.argv if argv is None else argv
     if "--write" in argv:
@@ -236,9 +254,17 @@ def main(argv=None):
     for label, v in self_test():
         print("  must-fire %-36s %s" % (label, "ok" if v else "*** MISSED"))
         ok &= v
-    for p in problems():
+    probs = problems()
+    for p in probs:
         print("  *** %s" % p)
-        ok = False
+    # Wilson 12-01: a record that is ONLY stale (every problem a STALE line) is the declared debt
+    # (model/stale_records.py) -- non-blocking until the tag, where it blocks; anything else is red
+    why = declared_stale(probs, argv) if ok else None
+    if why:
+        print()
+        print("  GATE b6_slack: STALE (declared: %s)" % why)
+        return 0
+    ok = ok and not probs
     print()
     print("  GATE b6_slack: %s" % ("PASSED" if ok else "FAILED"))
     return 0 if ok else 1
