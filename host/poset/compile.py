@@ -66,7 +66,8 @@ MUTANTS = ("M_PC_NO_CYCLE",      # cycles not refused
            "M_PC_ARM3_PASS",       # three plain edge ARMs in a row not refused
            "M_PC_FTPC1_PASS",      # a FALLTHROUGH ARM at another ARM's PC+1 not refused
            "M_PC_A2_NOPREM",       # A2's line ignores the window's premise gaps (two verdicts)
-           "M_PC_FT_EDGEONLY")     # `else continue`: the drain on the edge path only (PC+1 left at D*)
+           "M_PC_FT_EDGEONLY",     # `else continue`: the drain on the edge path only (PC+1 left at D*)
+           "M_PC_WIN_INWARD")      # P1: the window's ticks rounded inward (a legal B can be flagged)
 MUT = os.environ.get("POSET_COMPILE_MUTANT", "")
 if MUT and MUT not in MUTANTS:
     raise SystemExit("poset compile: unknown mutant %r" % MUT)
@@ -255,6 +256,94 @@ WB_MIN = 2
 #: the ARM's timeout is the 10-bit delay field (pe_isa.DLY_W)
 T_MAX = (1 << I.DLY_W) - 1
 NEEDS_COUNTER = "unsupported: needs window counter (V2_MASTER_LIST)"
+
+
+# ---------------------------------------------------------------------------
+# P1 / P2 / P3 (12-01): `within (lo, hi)` on the window counter -- the ticks (docs/P1_WINDOW_LOWERING.md)
+# ---------------------------------------------------------------------------
+
+def win_ticks(lo, hi, dw, sync=None, prescales=None):
+    """-> {"P", "lo_t", "hi_t", "early_by", "late_from", "band_lo", "band_hi"} for a window
+    `lo`..`hi` cycles after A's pin move, or Refused by name.
+
+    `dw` = (dW_min, dW_max): WIN's writeback relative to A's (negative: WIN comes first,
+    Wilson 12-01's snapshot order), from the certified latenesses. `sync` = (SYNC_MIN, SYNC_MAX):
+    B at A + D is seen at D + SYNC. The RTL (pe_engine.v 27691ff): w_cnt counts prescaler ticks
+    from WIN's writeback, the first 1..P cycles after it (x1: every cycle), so at tau cycles
+    after the open the count is in [floor(tau / P), ceil(tau / P)]. EARLY: an edge while
+    count < lo_t; LATE: count >= hi_t (the windowed ARM's delay).
+
+    OUTWARD rounding (OD-3: a legal B is never flagged):
+      lo_t = floor((lo + SYNC_MIN - dW_max) / P)      (the least count a B at lo can show)
+      hi_t = ceil((hi + SYNC_MAX - dW_min) / P) + 1   (one past the most a B at hi can show)
+    P (P2) is the smallest prescale whose 10-bit field holds hi_t.
+    What the chip GUARANTEES to flag: EARLY for a B at or before `early_by` cycles, LATE from
+    `late_from` cycles on. The band at each end (band_lo = lo - early_by, band_hi = late_from - hi)
+    is what the chip may let through. P3: a window narrower than band_lo + band_hi is refused."""
+    s_min, s_max = sync if sync is not None else (1, 2)
+    dw_min, dw_max = dw
+    lim = (1 << getattr(I, "WIN_W", 10)) - 1
+    out = None
+    for p in prescales or getattr(I, "WIN_PRESCALE", (1, 16, 256, 4096)):
+        a = lo + s_min - dw_max
+        b = hi + s_max - dw_min
+        if MUT == "M_PC_WIN_INWARD":
+            lo_t, hi_t = -(-a // p), b // p              # rounded inward: the must-fire
+        else:
+            lo_t, hi_t = a // p, -(-b // p) + 1
+        if lo <= 0:
+            lo_t = 0                                     # no lower bound: nothing is early
+        if lo_t < 0 or hi_t > lim:
+            continue
+        early_by = (lo_t - 1) * p - s_max + dw_min if lo_t > 0 else None
+        late_from = hi_t * p - s_min + dw_max
+        out = {"P": p, "lo_t": lo_t, "hi_t": hi_t, "early_by": early_by, "late_from": late_from,
+               "band_lo": (lo - early_by) if early_by is not None else None,
+               "band_hi": late_from - hi}
+        break
+    if out is None:
+        raise Refused("within (%d, %d) cycles: hi needs more than %d ticks at every prescale"
+                      % (lo, hi, lim))
+    if out["lo_t"] >= out["hi_t"]:
+        raise Refused("within (%d, %d) cycles: empty window at prescale %d (lo_t %d, hi_t %d)"
+                      % (lo, hi, out["P"], out["lo_t"], out["hi_t"]))
+    band = (out["band_lo"] or 0) + out["band_hi"]
+    if hi - lo < band:
+        raise Refused("within (%d, %d) cycles: narrower than the window counter's band (P3): "
+                      "at prescale %d the chip guarantees EARLY only up to %s and LATE only "
+                      "from %d, %d cycles of band against a %d-cycle window"
+                      % (lo, hi, out["P"], out["early_by"], out["late_from"], band, hi - lo))
+    return out
+
+
+def win_verdicts(w, lo, hi, dw, sync=(1, 2)):
+    """[problem] -- every (B time, WIN open, sync, tick phase) against the counter as built:
+    a legal B (lo..hi) must read HIT, a B at or before early_by EARLY, a B from late_from LATE.
+    Exhaustive over the integer grid (the gate's check of win_ticks)."""
+    p, lo_t, hi_t = w["P"], w["lo_t"], w["hi_t"]
+    probs = []
+
+    def count(tau, t1):
+        return 0 if tau < t1 else (tau - t1) // p + 1
+
+    span = range(max(0, (w["early_by"] if w["early_by"] is not None else lo) - 2 * p),
+                 w["late_from"] + 2 * p + 1)
+    for d in span:
+        for dwv in range(dw[0], dw[1] + 1):
+            for sv in range(sync[0], sync[1] + 1):
+                for t1 in range(1, p + 1):
+                    c = count(d + sv - dwv, t1)
+                    v = "EARLY" if c < lo_t else ("LATE" if c >= hi_t else "HIT")
+                    if lo <= d <= hi and v != "HIT":
+                        probs.append("legal B at %d reads %s (dW %d, sync %d, phase %d)"
+                                     % (d, v, dwv, sv, t1))
+                    if w["early_by"] is not None and d <= w["early_by"] and v != "EARLY":
+                        probs.append("B at %d <= early_by %d reads %s" % (d, w["early_by"], v))
+                    if d >= w["late_from"] and v != "LATE":
+                        probs.append("B at %d >= late_from %d reads %s" % (d, w["late_from"], v))
+                    if len(probs) > 5:
+                        return probs
+    return probs
 
 
 def _route_pin(route, w):

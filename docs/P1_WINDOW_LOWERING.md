@@ -134,3 +134,34 @@ compare.
   `M_WIN_NO_BLIND` red.
 - What stays invisible, for the ISA table: only a B that toggles out and back between WIN's writeback
   and the ARM's arming. With WIN before A, nothing else in the blind interval is missed.
+
+## Built here (12-01, on top of v2-final 77faf8a)
+
+- `compile.win_ticks(lo, hi, dW)`: the prescale (P2: smallest that holds `hi_t` in 10 bits), the
+  outward-rounded `lo_t` / `hi_t`, what the chip guarantees to flag (`early_by`, `late_from`), the
+  band at each end, and P3's refusal by name when `hi - lo` < `band_lo + band_hi`. `lo <= 0` gives
+  `lo_t = 0` (nothing is early).
+- `compile.win_verdicts`: the counter as built (ticks from WIN's writeback, first tick 1..P after
+  it), run over every B time, WIN open, sync and tick phase on the integer grid.
+- Gate C16 in `run_poset_compile`: four windows (x1, x16, `lo = 0`, a 10 000-cycle window) checked
+  exhaustively; the P2 prescale; P3's refusal; the past-x4096 refusal. Must-fire
+  `M_PC_WIN_INWARD` (rounded inward): red, a legal B reads LATE / EARLY.
+- Example, dW in [-30, -20]: `within (100, 140)` -> x1, ticks 121..173, band 12 + 12;
+  `within (200, 1000)` -> x16, ticks 13..66, band 40 + 35; `within (100, 104)` refused (24 cycles
+  of band against a 4-cycle window).
+
+## Two findings that shape the emission
+
+1. **The arming check stays.** In `5a0ea44` the blind-interval fire (`w_pe`) does not look at the
+   count: a B that moved since WIN and sits at the target fires EARLY at arming even when it
+   arrived inside `[lo, hi)`. So a LEGAL B must not be able to arrive before the ARM is armed:
+   `lo >= D* + L_ARM + ARMED_BY + 1 - WB_MIN - SYNC_MIN` (today's "window too tight" check,
+   with the ARM at A + D\*). A tighter `lo` is refused by name, as now.
+2. **The certificate misprices a windowed FALLTHROUGH ARM.** `lane_cert` reads an ARM's delay
+   field as cycles from the ARM's release (`word_gaps`' `min(edge + 1, D)`, `upper_gaps`). A
+   windowed ARM's delay is `hi_t` in TICKS from WIN's writeback: its timeout-path release is the
+   late fire at about `hi_t * P` after WIN (earlier than `delay` after the ARM at x1, much later at
+   x16+), or the early fire at any time from arming. `else abort` is unaffected (the timeout path
+   halts the lane; the edge path is today's). `else continue` needs those bounds priced: that is
+   LATER-10's "release bounds both fail sides". **Until then the WIN form of `else continue` is
+   refused by name** (fail-closed), and `else abort` ships.

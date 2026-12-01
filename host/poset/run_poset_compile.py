@@ -52,6 +52,11 @@
   C15 a FALLTHROUGH ARM at another ARM's PC+1 refused (plain, two-pin or FALLTHROUGH A; Wilson
      11-17: BufFifo has no theorem for it); one word between them compiles (must-fire
      M_PC_FTPC1_PASS)
+  C16 P1 / P2 / P3 (12-01): win_ticks' outward rounding, checked exhaustively against the window
+     counter as built (pe_engine.v 27691ff: ticks from WIN's writeback, first tick 1..P after it)
+     over every B time, WIN open, sync and tick phase -- a legal B reads HIT, a B past the band
+     reads EARLY / LATE; the prescale is the smallest that holds hi (P2); a window narrower than
+     the band is refused by name (P3) (must-fire M_PC_WIN_INWARD: rounded inward -> red)
 Must-fires added 11-15: M_PC_WITHIN_LO_PASS (lo > 0 without a datasheet compiles), and pe_asm's
 M_ASM_MOD_ANY_OP / M_ASM_MOD_ANY_VALUE (the mod field's two refusals), each killed by C10
 Must-fires: every compile.MUTANTS entry, run IN-PROCESS through the same judge, turns this gate red.
@@ -93,6 +98,7 @@ SCRATCH_MUTANTS = {
     "M_PC_FTPC1_PASS": "killed in-process by this gate (C15)",
     "M_PC_A2_NOPREM": "killed in-process by this gate (C11: A2 and the window certificate disagree)",
     "M_PC_FT_EDGEONLY": "killed in-process by this gate (C13: else continue does not certify)",
+    "M_PC_WIN_INWARD": "killed in-process by this gate (C16: a legal B reads EARLY / LATE)",
     "M_ASM_MOD_ANY_OP": "pe_asm.MODS_MUT, killed in-process by this gate (C10)",
     "M_ASM_MOD_ANY_VALUE": "pe_asm.MODS_MUT, killed in-process by this gate (C10)",
 }
@@ -618,6 +624,40 @@ def c14():
     return probs
 
 
+#: C16's windows (cycles after A's pin move; dW = WIN's writeback before A's): x1, x16 and the
+#: no-lower-bound form, each through the exhaustive counter check
+C16_WINDOWS = ((100, 140, (-30, -20)), (200, 1000, (-30, -20)), (0, 500, (-30, -20)),
+               (2000, 10000, (-47, -20)))
+
+
+def c16():
+    """P1 / P2 / P3: the window counter's ticks (compile.win_ticks)"""
+    probs = []
+    for lo, hi, dw in C16_WINDOWS:
+        try:
+            w = C.win_ticks(lo, hi, dw)
+        except C.Refused as e:
+            probs.append("C16 within (%d, %d) refused: %s" % (lo, hi, e))
+            continue
+        for p in C.win_verdicts(w, lo, hi, dw)[:2]:
+            probs.append("C16 within (%d, %d) at x%d: %s" % (lo, hi, w["P"], p))
+    if C.win_ticks(200, 1000, (-30, -20))["P"] != 16:
+        probs.append("C16 a 1000-cycle window not on x16 (P2: the smallest prescale holding hi)")
+    if not refused_with_exc(lambda: C.win_ticks(100, 104, (-30, -20)), "band (P3)"):
+        probs.append("C16 a 4-cycle window not refused by the band (P3)")
+    if not refused_with_exc(lambda: C.win_ticks(0, 6000000, (-30, -20)), "every prescale"):
+        probs.append("C16 a window past x4096's range not refused")
+    return probs
+
+
+def refused_with_exc(f, needle):
+    try:
+        f()
+    except C.Refused as e:
+        return needle in str(e)
+    return False
+
+
 def c15():
     """Wilson 11-17: a FALLTHROUGH ARM at another ARM's PC+1 is refused (plain, two-pin or
     FALLTHROUGH A); one word between them compiles"""
@@ -638,7 +678,7 @@ def c15():
 
 #: the must-fire runs' section order (judge(first_red=True)): the static checks first, the
 #: slot-off/on C13 windows last (11-22: ~140 s of each ~150 s judge)
-FAST_FIRST = ("C2", "C3", "C4", "C5", "C6", "C8", "C7", "C9", "C1", "C12", "C14", "C15",
+FAST_FIRST = ("C16", "C2", "C3", "C4", "C5", "C6", "C8", "C7", "C9", "C1", "C12", "C14", "C15",
               "C10", "C11", "C13")
 
 
@@ -798,7 +838,7 @@ def judge(first_red=False):
         return probs
 
     sections = [("C1", s_c1), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
-                ("C14", c14), ("C15", c15), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
+                ("C14", c14), ("C15", c15), ("C16", c16), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
                 ("C2", s_c2), ("C3", s_c3), ("C4", s_c4), ("C5", s_c5), ("C6", s_c6)]
     if first_red:
         sections.sort(key=lambda s: FAST_FIRST.index(s[0]))
@@ -860,7 +900,7 @@ def main() -> int:
     if probs:
         print("GATE poset_compile: FAILED (%d)" % len(probs))
         return 1
-    print("GATE poset_compile: PASSED (C1-C15; %d / %d mutants killed)" % (len(C.MUTANTS) + len(ASM_MUTANTS), len(C.MUTANTS) + len(ASM_MUTANTS)))
+    print("GATE poset_compile: PASSED (C1-C16; %d / %d mutants killed)" % (len(C.MUTANTS) + len(ASM_MUTANTS), len(C.MUTANTS) + len(ASM_MUTANTS)))
     return 0
 
 
