@@ -141,10 +141,12 @@ def main():
 
     spim = hexfile(os.path.join(TMP, "spim_mode0.hex"),
                    corpus.build_spi_master(mode0=True)[0])
+    sim_run.scratch_image("run_reload_unclocked", spim)
     i2cw = hexfile(os.path.join(TMP, "i2c_write.hex"), i2c_write_image())
     sim_run.scratch_image("run_reload", i2cw)   # a CLOCKED scratch image
     owimg = os.path.join(TMP, "ow_img.hex")
     onewire.write_hex(owimg, onewire.build("tt"))
+    sim_run.scratch_image("run_reload_unclocked", owimg)
     lines, _rx = onewire.engine("tt").feed_file(OW_TXN)
     owfeed = os.path.join(TMP, "ow_feed.hex")
     with open(owfeed, "w", encoding="ascii", newline="\n") as fh:

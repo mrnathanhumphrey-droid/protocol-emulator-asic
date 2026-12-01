@@ -56,6 +56,7 @@ def main():
     msb = os.path.join(TMP, "uart_tx_msb.hex")
     with open(msb, "w", encoding="ascii", newline="\n") as fh:
         fh.write(hextext(uart_tx.build(uart_tx.T_NOMINAL, False, True)))
+    sim_run.scratch_image("run_uarttx", msb)
 
     vvp = os.path.join(TMP, "tb_uarttx.vvp")
     r = run([tool("iverilog"), "-g2012", "-I", "test", "-o", vvp, "-s",

@@ -160,6 +160,7 @@ def main() -> int:
             rc = 1
             continue
         path = os.path.join(HERE, "probe_rxfast.hex")
+        sim_run.scratch_image("run_rxbw", path)
         with open(path, encoding="ascii") as fh:
             nb = len([w for w in fh.read().split() if w])
         r, bad = one(vvp, "test/probe_rxfast.hex", nb)
@@ -230,6 +231,7 @@ def main() -> int:
     print("  --- forced over-rate, d = 24, every start alignment of one slot ---")
     g = run([sys.executable, os.path.join(HERE, "make_smoke_image.py"),
              "--rxfast", "24", "probe_rxfast"])
+    sim_run.scratch_image("run_rxbw", os.path.join(HERE, "probe_rxfast.hex"))
     with open(os.path.join(HERE, "probe_rxfast.hex"), encoding="ascii") as fh:
         nb = len([w for w in fh.read().split() if w])
     from concurrent.futures import ThreadPoolExecutor

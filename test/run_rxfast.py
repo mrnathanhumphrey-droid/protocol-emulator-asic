@@ -53,6 +53,7 @@ def main():
         if r.returncode != 0:
             print("*** generator failed: " + (r.stdout + r.stderr)[-300:])
             return 1
+        sim_run.scratch_image("run_rxfast", os.path.join(HERE, "probe_wf_rxfast%d.hex" % d))
     tracked = os.path.join(HERE, "rxfast_image.hex")
     built = os.path.join(HERE, "probe_wf_rxfast24.hex")
     with open(tracked, encoding="ascii") as a, open(built, encoding="ascii") as b:

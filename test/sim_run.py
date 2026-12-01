@@ -305,7 +305,21 @@ for _g, _s, _p, _w in (
           "advk[0-9]*.hex", "drift[0-9]*.hex", "driftk[0-9]*.hex",
           "stress_image.hex", "census_image.hex"),
          "LN1's five-lane families and the two gitignored lockstep images, judged by the Lean "
-         "replay of JLane.step")):
+         "replay of JLane.step"),
+        # ⭐ 12-01: the other four the same rule refused, in the push shards (uart / rxbw /
+        # sim1): each gate stopped at its FIRST refused image, so every image each one
+        # simulates is listed, not only the one CI named
+        ("run_uarttx", "test/run_uarttx.py", "uart_tx_msb.hex",
+         "uart_tx.build at T_NOMINAL with the MSB-first variant, judged by the runner's frames"),
+        ("run_reload_unclocked", "test/run_reload.py", ("spim_mode0.hex", "ow_img.hex"),
+         "tb_reload's SPI mode-0 and 1-Wire images (its I2C image is the clocked run_reload "
+         "entry), judged by the bytes across a reload"),
+        ("run_rxfast", "test/run_rxfast.py", "probe_wf_rxfast*.hex",
+         "make_smoke_image --rxfast d (24, 60), built by the runner's child and recorded by "
+         "the runner, judged by the drop count and the d = 60 must-fire"),
+        ("run_rxbw", "test/run_rxbw.py", "probe_rxfast.hex",
+         "make_smoke_image --rxfast d per sweep point, built by the runner's child and "
+         "recorded by the runner each time, judged by the bandwidth reading")):
     SCRATCH_GENERATORS[_g] = {"script": _s, "pattern": _p, "clocked": False,
                               "why": _w + " -- not by the A2 gap"}
 del _g, _s, _p, _w
