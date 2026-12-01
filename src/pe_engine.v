@@ -236,6 +236,8 @@
         l_armqual[i]   <= 1'b0; \
         l_armft[i]     <= 1'b0; \
         l_armwin[i]    <= 1'b0; \
+        l_ftpc[i]      <= {AW{1'b0}}; \
+        l_ftv[i]       <= 1'b0; \
         w_on[i]        <= 1'b0; \
         w_cnt[i]       <= {WCW{1'b0}}; \
         w_lo[i]        <= {WCW{1'b0}}; \
@@ -1276,6 +1278,9 @@ module pe_engine #(
 `endif
   // FT's edge path (PC+2) taken at the edge; `M_FT_NOSKIP` leaves PC at PC+1
 `ifdef M_FT_NOSKIP
+  // the V2E2 backstop: each lane's last FALLTHROUGH ARM address (see the ARM writeback)
+  reg [AW-1:0]    l_ftpc   [0:N_LANES-1];
+  reg             l_ftv    [0:N_LANES-1];
   wire            ft_skip_on = 1'b0;
 `else
   wire            ft_skip_on = 1'b1;
@@ -4865,6 +4870,22 @@ module pe_engine #(
             // program checks a SETUP's or OUT's address after its DATA packet
             // (it must arm for that packet within the host's 2-bit gap)
             if (ut_nb == 6'd23 && ut_ptok) usb_tep <= usb_dec;
+            // ⛔ V2E2 BACKSTOP (Wilson 12-01): an FT ARM at the lane's last FT ARM's PC+1 or PC+2
+            // breaks the slot buffer's word order (docs/V2_DEFECTS.md V2E2). pe_isa refuses the
+            // placement at load; an image that bypasses the loader still reaches dispatch, and
+            // there the lane HALTS with config_err -- the switched-off-opcode path, never a
+            // silent misorder. `M_V2E2_NO_BACKSTOP` removes the halt (its must-fire).
+            if (a_mod[1] && (EN_SLOTBUF != 0)) begin
+`ifndef M_V2E2_NO_BACKSTOP
+              if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||
+                                 (l_pc[cur] == l_ftpc[cur] + 2 * ACT_BYTES[AW-1:0]))) begin
+                config_err_m <= 1'b1;
+                live_n[cur]  = 1'b0;
+              end
+`endif
+              l_ftpc[cur] <= l_pc[cur];
+              l_ftv[cur]  <= 1'b1;
+            end
             // `M_ADDR_OK_EARLY`: ADDR_OK latched after the address byte, before the CRC5
 `ifdef M_ADDR_OK_EARLY
             if (ut_nb == 6'd23 && ut_ptok) usb_tok <= ut_mcur | (usb_apv & ut_mpnd);

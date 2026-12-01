@@ -291,6 +291,12 @@ for _g, _s, _p, _w in (
          "the poset compiler's WITHIN arms, judged by their frames and the lane's final status"),
         ("run_window", "test/run_window.py", "win_*.hex",
          "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
+        ("run_can", "test/run_can.py", "can_*.hex",
+         "CAN-shaped frames into CAN mode (destuff, CRC15, verdicts), judged by run_can"),
+        ("run_recv", "test/run_recv.py", "recv_*.hex",
+         "the recovered receive (clock recovery) against an off-nominal peer, judged by run_recv"),
+        ("run_v2e2_backstop", "test/run_v2e2_backstop.py", "v2e2_*.hex",
+         "raw images past pe_isa (FT ARM at an FT ARM's PC+1 / PC+2), judged by the V2E2 backstop gate"),
         ("gate_sda_hold", "model/gate_sda_hold.py", "i2cframe_d*.hex",
          "build_i2cframe(d) at each SDA-hold delay, judged by the hold gate"),
         # ⭐ 11-30 (Wilson: register them -- one provenance rule, each generator named): four more
