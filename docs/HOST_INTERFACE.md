@@ -345,7 +345,19 @@ The engine starts only on a program load: there is no start path at power-on.
   | `1` | 7 | **status** — the byte below |
   | `0` | `0..4` | **RX payload from that lane** |
   | `0` | 5 | **USB bus reset** notice (payload `0x00`) — v2 bundle 6 |
+  | `0` | 6 | **window verdict** notice — v2 window counter: payload `{early, 0000, lane}` (bit 7 = 1 EARLY, 0 LATE; bits 2:0 = the lane) |
   | `0` | 7 | **readback** byte (program store), not a lane |
+
+- ⭐ **v2 window counter: the kind-6 notice.** A windowed `ARM` (after `WIN`)
+  whose edge arrives below the window's lower bound (EARLY) or at or after its
+  upper bound (LATE) takes the `ARM`'s timeout path — a plain `ARM` halts the
+  lane, a FALLTHROUGH `ARM` continues at PC+1 — and the chip sends **one kind-6
+  frame** for every window that fires. An edge inside the window sends nothing.
+  No status bit is added. Each lane has its own pending notice, so two lanes
+  firing in the same cycle both reach the host, the lower lane first; notices
+  are framed after any pending RX payload and the USB reset notice. Only a
+  windowed `ARM` raises one, so an image that does not use `WIN` never sees a
+  kind-6 frame.
 
 - ⭐ **v2 bundle 6 (step 7a, Wilson 11-09): the USB device's host side.**
   While the USB lane is live (after its first USB receive):

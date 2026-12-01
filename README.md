@@ -29,16 +29,18 @@ every check has been shown to fail on a deliberately broken design.
 
 ## Status
 
-Pre-submission, for the March 2027 `sg13cmos5l` shuttle.
+Pre-submission, for the March 2027 `sg13cmos5l` shuttle. The v2 RTL soft lock
+is 2026-12-18; the v2 harden of record follows on the finished RTL. Nothing at
+v2 has been taped out.
 
 | | v1 — tagged `v1-lock` | v2 — in development |
 |---|---|---|
 | **Die** | 6×4 tiles, 50 MHz | 8×4 tiles, 60 MHz |
 | **Program store** | flops | IHP SRAM macro (256 × 32) |
 | **Instruction set** | 8 opcodes | 19 opcodes, 32-bit action word |
-| **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + protocol inference (PIT) |
+| **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT) |
 | **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open**: today's RTL has not been routed (the slot buffer and the final batch went in after the last route); the bar is +2.4 ns slow-corner setup; the harden of record runs once the RTL is finished ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-1 to PHY-6) |
-| **Verification** | every gate green at the tag | the same suite, grown to 138 gates; records that depend on the final layout are declared stale until the v2 lock |
+| **Verification** | every gate green at the tag | the same suite, grown to 146 gates; records that depend on the final layout are declared stale until the v2 lock |
 
 **v2, by how far each piece is verified.** The evidence behind every line is in
 [`docs/V2_STATUS.md`](docs/V2_STATUS.md).
@@ -49,14 +51,18 @@ Pre-submission, for the March 2027 `sg13cmos5l` shuttle.
    Lean scheduler proofs, now including the buffered fetch engine; the v2
    instruction set; the per-lane slot buffer and the FALLTHROUGH `ARM`, with
    the scheduler contracts checked on every simulation; inter-lane event
-   flags; the symbol generator; `DRIVE_SAMPLE`.
+   flags; the symbol generator; `DRIVE_SAMPLE`; the window counter, with
+   its EARLY / LATE notice to the host.
 2. **Built and simulated, hardware pending:** USB low-speed device reflexes,
-   never yet run against a real host; 60 MHz, with timing not yet closed.
-3. **In progress:** the window counter, clock recovery and CAN-compatible
-   receive with ACK (the last RTL blocks); the cycle-by-cycle replay of the RTL
-   against the Lean engine model; the poset language beyond `within` / `else`;
-   the host-side validator; the USB keyboard demo. What is left, with owners,
-   is in [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
+   never yet run against a real host; clock recovery on lanes 1–4, bit-exact
+   in simulation at ±5 % clock offset; CAN-compatible receive with ACK on one
+   lane, never yet run on a real bus; 60 MHz, with timing not yet closed.
+3. **In progress:** the last RTL items (the timer audit, the park-flag audit,
+   a planted fault for the CAN jump-width clamp, a batch of verification
+   fixes); the cycle-by-cycle replay of the RTL against the Lean engine model;
+   the poset language beyond `within` / `else`; the host-side validator; the
+   USB keyboard demo. What is left, with owners and state, is in the project's
+   plan and to-do list, [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
 
 v1 is the fallback and stays locked. v2 replaces it only when it closes to the
 same bar: a harden of record, the full gate suite, and bench witnesses.
@@ -97,7 +103,7 @@ pins, drive mode, bit spacing, scheduling deadline and program address.
 | | opcodes |
 |---|---|
 | drive and sample | `LEVEL` `SHIFT` `SHIFTI` `SHIFTIN` `READBIT` `START` `STOP` · `DRIVE_SAMPLE` (drive one pin, sample another, one action) |
-| time | `ARM` (wait for an edge, with timeout; FALLTHROUGH: on timeout, go on instead of halting) · `REARM` (periodic release) |
+| time | `ARM` (wait for an edge, with timeout; FALLTHROUGH: on timeout, go on instead of halting; windowed: judge the edge against a `WIN` window) · `REARM` (periodic release) · `WIN` (open a per-lane early / late window) |
 | decide | `BRANCH_BIT` · `CMP_BRANCH` (byte vs immediate, under a mask) · `LOOP` (per-lane counter) |
 | coordinate | `POST` · `WAIT` (eight counted inter-lane event flags) · `OBSERVE` (read a flag's count without taking it) |
 | generate | `SER` · `SYMDEF` (a shared symbol generator: hardware-timed line codes such as NRZI, Manchester, biphase) |
@@ -146,7 +152,33 @@ simulation — the edge's own fetch never races the flush, an edge acts only
 from the cycle after the arming, and an armed lane is never chosen before its
 deadline — each with a planted defect that must turn it red (13 in
 `test/run_ftflush.py`). The fetch engine with this buffer is modelled
-cycle-exact in Lean, and its window and restart bounds are proved there.
+cycle-exact in Lean, and its window and restart bounds are proved there. One
+placement the buffer cannot serve — a FALLTHROUGH `ARM` at another's PC+1 or
+PC+2 — is refused by the loader, and if a raw image bypasses the loader the
+lane halts with CONFIG_ERR in hardware (`test/run_v2e2_backstop.py`).
+
+**Early or late, told apart.** `WIN` opens a per-lane 10-bit window in
+prescaled ticks (×1, ×16, ×256 or ×4096 of one shared free-running
+prescaler). A windowed `ARM` judges its edge against it: below the lower bound
+is EARLY, at or after the upper bound is LATE, and either takes the `ARM`'s
+timeout path. Each bound is rounded outward by one tick, so a reported
+violation is certain and an arrival in that one-tick band is not flagged. The
+host receives a notice naming the side and the lane for every window that
+fires, with no new status bit ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md),
+kind 6). Gate: `test/run_window.py`.
+
+**Clock recovery.** On lanes 1–4 a self-timed `SHIFTIN` can be a recovered
+receive: NRZ, re-anchored at every edge of its pin to the edge plus half a bit
+— the USB lane's mechanism, generalised. In simulation it is bit-exact at 0,
+±3 % and ±5 % clock offset (`test/run_recv.py`).
+
+**CAN-compatible receive with ACK** on one lane: destuffing after five equal
+bits, a stuff error on a sixth, CRC15, restart on SOF, and resynchronisation
+on recessive-to-dominant edges only, limited by a jump width. The CRC and
+stuff verdicts are readable as virtual pins, and the program drives the ACK
+slot. It does not send error frames and keeps no error-confinement counters.
+In simulation, 8 / 8 bytes at 0 and ±1.5 % clock offset (`test/run_can.py`);
+not yet run on a real bus.
 
 **Lanes that coordinate.** Eight counted event flags: `POST` adds one, `WAIT`
 holds a lane until a count is available and takes it, `OBSERVE` reads the count
@@ -229,8 +261,9 @@ that argument is checked rather than trusted: 24 of 31 pin-feasible subsets, 54
 **Refill spacing.** `d_min ≥ D* = 20 → J = 1`: a lane whose actions are at least
 20 cycles apart never waits on the shared fetch port. D* = 20 is proven in Lean
 on a model of the engine ([`docs/J_LANE_PROOF.md`](docs/J_LANE_PROOF.md)). Zero
-refill stalls measured at d = 20–60 on v1, and at d = 20 on v2; the v2 sweep over
-d = 21–60 is pending.
+refill stalls measured at d = 20–60 on v1. On v2 the sweep reads
+zero at every point from d = 20 to 60, but its below-D* control reads zero too,
+so the v2 zeros are not yet counted as a measurement.
 
 **Why one shared engine, not a barrel.** A barrel gives each lane a fixed time
 slice: isolation comes free, but every idle slot is wasted and the slice sets
@@ -305,8 +338,8 @@ the duplication removed as the must-fire.
 
 | | |
 |---|---|
-| `ci/run_gates.sh` — CI on the integration branches, 11 parallel shards | **138 gates** |
-| `.githooks/pre-push` — before anything leaves the machine | **66** of them, locally; a red gate refuses the push |
+| `ci/run_gates.sh` — CI on the integration branches, 11 parallel shards | **146 gates** |
+| `.githooks/pre-push` — before anything leaves the machine | **73** of them, locally; a red gate refuses the push |
 | `model/gate_mutant_kills.py` — injected defects | **184** planted; **178** with a named killer; **6** declared survivors, each with the reason no check should see it |
 | `model/gate_meta.py` — every check stubbed to pass | the gate must still go red |
 | `model/gate_formal_miters.py` — SymbiYosys | **2** equivalence proofs; **4** mutants refuted |
@@ -390,8 +423,10 @@ The documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## Open items
 
-- **Finish the v2 RTL**: the window counter, clock recovery, CAN-compatible
-  receive with ACK, and the fix batch. The full list, with owners and state, is
+- **Finish the v2 RTL** by the 2026-12-18 soft lock: the timer audit, the
+  park-flag audit, a planted fault for the CAN jump-width clamp, and the
+  verification fix batch; then one coverage re-sweep on the finished RTL. The
+  full list, with owners and state, is the project's plan and to-do list,
   [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
 - **60 MHz timing closure and the v2 harden of record**, on the finished RTL.
   The last signed-off v2 reading was −1.882 ns against a bar of +2.4 ns (PIT's
