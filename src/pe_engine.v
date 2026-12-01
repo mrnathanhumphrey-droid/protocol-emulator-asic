@@ -1820,6 +1820,15 @@ module pe_engine #(
   // (run_flags). It replaces the withdrawn "two simultaneous POSTs" must-fire.
   reg  [FCW-1:0] fl_post_q [0:N_FLAGS-1];
   integer fl_k, fl_n;
+  // ⛔ EVERY `*** ASSERT pe_engine` MONITOR SPEAKS ONLY AFTER A RESET HAS BEEN SEEN (src/project.v's
+  // s12 rule, 11-12). Verilator has no X: under `--x-initial unique` the engine's rst_n and the
+  // state the monitors read start at arbitrary values, and before the first reset the `else`
+  // branch of `if (!rst_n)` runs on them -- FLAG1, SLOTRAISE ("lane 5": no such lane), TAGSTALE,
+  // SLOTORD, PARKFLAGS, STRETCHFALSE fired at the first edge (8000) on the corpus images.
+  reg  ck_rst_seen = 1'b0;
+  always @(posedge clk or negedge rst_n)
+    if (rst_n === 1'b0) ck_rst_seen <= 1'b1;
+  wire ck_live = ck_rst_seen && rst_n === 1'b1;
   always @(posedge clk) begin
     fl_n = 0;
     for (fl_k = 0; fl_k < N_FLAGS; fl_k = fl_k + 1) begin
@@ -1828,7 +1837,7 @@ module pe_engine #(
       fl_post_q[fl_k] <= fl_post[fl_k];
     end
     if (fl_n > 1)
-      $display("*** ASSERT pe_engine FLAG1: %0d POST counts in one cycle (at most 1), at %0t",
+      if (ck_live) $display("*** ASSERT pe_engine FLAG1: %0d POST counts in one cycle (at most 1), at %0t",
                fl_n, $time);
   end
 `endif
@@ -2159,7 +2168,7 @@ module pe_engine #(
     end else begin
       for (k8_i = 0; k8_i < N_LANES; k8_i = k8_i + 1)
         if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))
-          $display("*** ASSERT pe_engine K8: lane %0d flushed again %0d cycle(s) after its last flush, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine K8: lane %0d flushed again %0d cycle(s) after its last flush, at %0t",
                    k8_i, k8_f1[k8_i] ? 1 : 2, $time);
       k8_f1 <= flush_ev;
       k8_f2 <= k8_f1;
@@ -3615,7 +3624,7 @@ module pe_engine #(
       ck_cyc   <= ck_cyc + 1;
       // SLOTRAISE
       if (ck_arm_q && sq_n[ck_arm_l] != 2'd2)
-        $display("*** ASSERT pe_engine SLOTRAISE: lane %0d's ARM captured last cycle, its slot request not raised (owed %0d), at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine SLOTRAISE: lane %0d's ARM captured last cycle, its slot request not raised (owed %0d), at %0t",
                  ck_arm_l, sq_n[ck_arm_l], $time);
       ck_arm_q <= hdr_done && (pst == P_CAP) && !pkill && cap_raise && !ft_edge_flush[pl];
       ck_arm_l <= pl;
@@ -3625,24 +3634,24 @@ module pe_engine #(
       // the scan's decision, judged the cycle after it
       if (ck_scan && pst == P_REQ && pbr1 && ck_hv[pl]) begin
         if (!ck_ok[pl])
-          $display("*** ASSERT pe_engine SLOTNPF: slot issue for lane %0d past a no-prefetch word / full buffer / invalid head, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine SLOTNPF: slot issue for lane %0d past a no-prefetch word / full buffer / invalid head, at %0t",
                    pl, $time);
         if (!ck_pr)
-          $display("*** ASSERT pe_engine SLOTPRIME: slot issue for lane %0d before the engine is primed, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine SLOTPRIME: slot issue for lane %0d before the engine is primed, at %0t",
                    pl, $time);
         if (ck_usbp)
-          $display("*** ASSERT pe_engine SLOTUSB: slot issue for lane %0d ahead of USB receive's branch-1 refill, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: slot issue for lane %0d ahead of USB receive's branch-1 refill, at %0t",
                    pl, $time);
         for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1)
           if (ck_sq[ck_k] && ck_k != pl && ck_t[ck_k] < ck_t[pl])
-            $display("*** ASSERT pe_engine SLOTFCFS: slot served lane %0d (raised %0d) ahead of lane %0d (raised %0d), at %0t",
+            if (ck_live) $display("*** ASSERT pe_engine SLOTFCFS: slot served lane %0d (raised %0d) ahead of lane %0d (raised %0d), at %0t",
                      pl, ck_t[pl], ck_k, ck_t[ck_k], $time);
       end else if (ck_scan && |ck_sq && !(ck_usbp && pst == P_REQ && pl == USB_LANE[LW-1:0])) begin
-        $display("*** ASSERT pe_engine SLOTUSB: a slot request issuable at the scan, the port gave it to %0s, at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: a slot request issuable at the scan, the port gave it to %0s, at %0t",
                  (pst == P_REQ) ? "another fetch" : "nothing", $time);
       end
       if (ck_scan && pst == P_REQ && !pbr1 && ck_bv[pl])
-        $display("*** ASSERT pe_engine SLOTMASK: round-robin refill for lane %0d while its buffer holds a word, at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine SLOTMASK: round-robin refill for lane %0d while its buffer holds a word, at %0t",
                  pl, $time);
       ck_scan <= hdr_done && (pst == P_SCAN);
       ck_pr   <= primed;
@@ -3673,18 +3682,18 @@ module pe_engine #(
         if (ft_edge_flush[ck_k] && !ft_kv[ck_k][1] && !ft_kv[ck_k][0] && (ft_kv[ck_k][3] || ft_kv[ck_k][2]))
           sh_a[hix[ck_k]] <= ft_kv[ck_k][3] ? paddr : sh_b[ck_k];
         if (l_live[ck_k] && l_actv[hix[ck_k]] && sh_a[hix[ck_k]] !== l_pc[ck_k])
-          $display("*** ASSERT pe_engine SLOTORD: lane %0d's head holds the word of %0d, its PC is %0d, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine SLOTORD: lane %0d's head holds the word of %0d, its PC is %0d, at %0t",
                    ck_k, sh_a[hix[ck_k]], l_pc[ck_k], $time);
         // piece 3, the cycle after an FT edge (K1-K4)
         if (ck_fe[ck_k]) begin
           if (ck_fh[ck_k] && !l_actv[hix[ck_k]])
-            $display("*** ASSERT pe_engine FTKEEP: lane %0d's edge word was held or arriving at its FT edge and is not its head after the flush, at %0t",
+            if (ck_live) $display("*** ASSERT pe_engine FTKEEP: lane %0d's edge word was held or arriving at its FT edge and is not its head after the flush, at %0t",
                      ck_k, $time);
           if (l_actv[six[ck_k]] || l_bufv[ck_k])
-            $display("*** ASSERT pe_engine FTDROP: lane %0d holds a word besides its edge word after its FT flush, at %0t",
+            if (ck_live) $display("*** ASSERT pe_engine FTDROP: lane %0d holds a word besides its edge word after its FT flush, at %0t",
                      ck_k, $time);
           if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow)
-            $display("*** ASSERT pe_engine FTREL: lane %0d not released the cycle after its FT edge (timestamp %0d, edge at %0d), at %0t",
+            if (ck_live) $display("*** ASSERT pe_engine FTREL: lane %0d not released the cycle after its FT edge (timestamp %0d, edge at %0d), at %0t",
                      ck_k, l_timestamp[ck_k], ck_fnow, $time);
         end
         ck_fpk[ck_k] <= l_ckpark[ck_k];
@@ -3696,11 +3705,11 @@ module pe_engine #(
       if (ck_tv && ((l_actv[hix[ck_tl]] && sh_a[hix[ck_tl]] == ck_ta) ||
                     (l_actv[six[ck_tl]] && sh_a[six[ck_tl]] == ck_ta) ||
                     (l_bufv[ck_tl] && sh_b[ck_tl] == ck_ta)))
-        $display("*** ASSERT pe_engine FTTMO: lane %0d still holds its PC+2 (%0d) after its FALLTHROUGH timeout, at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine FTTMO: lane %0d still holds its PC+2 (%0d) after its FALLTHROUGH timeout, at %0t",
                  ck_tl, ck_ta, $time);
       // the FT timeout pick is ONE ST_IDLE cycle with no dispatch (agent 2's question, 11-22)
       if (ck_tv && st != ST_IDLE)
-        $display("*** ASSERT pe_engine TMOPICK: lane %0d's FT timeout pick dispatched (st %0d), at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine TMOPICK: lane %0d's FT timeout pick dispatched (st %0d), at %0t",
                  ck_tl, st, $time);
       ck_tv <= ck_tmo;
       ck_tl <= winner;
@@ -3708,56 +3717,56 @@ module pe_engine #(
       // ---- piece 4: the scheduler contracts ----
       // K9 (ScanOk): the scan of a cycle in which lane l is flushed issues no fetch for l
       if (ck_k9v && pst != P_SCAN && ck_k9f[pl])
-        $display("*** ASSERT pe_engine K9: the scan issued a fetch for lane %0d in the cycle its FT edge flushed it, at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine K9: the scan issued a fetch for lane %0d in the cycle its FT edge flushed it, at %0t",
                  pl, $time);
       ck_k9v <= hdr_done && (pst == P_SCAN);
       ck_k9f <= ft_edge_flush;
       for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1)
         // K10: an edge acts only from the arming writeback + 1
         if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)
-          $display("*** ASSERT pe_engine K10: lane %0d's edge acted in its arming writeback cycle, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine K10: lane %0d's edge acted in its arming writeback cycle, at %0t",
                    ck_k, $time);
       if (ck_dec && dec_v) begin
         // K11 (Wilson 11-22 (b)): never an armed lane before its deadline, never an untimed ARM
         if (l_armed[winner] && (l_notmo[winner] || tf_diff(now, l_timestamp[winner])))
-          $display("*** ASSERT pe_engine K11: armed lane %0d chosen before its deadline (ts %0d, now %0d), at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine K11: armed lane %0d chosen before its deadline (ts %0d, now %0d), at %0t",
                    winner, l_timestamp[winner], now, $time);
         // sched_bprime: the winner has a valid head
         if (!l_actv[hix[winner]])
-          $display("*** ASSERT pe_engine BPRIME: the dispatcher chose lane %0d with an empty head, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine BPRIME: the dispatcher chose lane %0d with an empty head, at %0t",
                    winner, $time);
       end
       // sched_names_ready: an idle decision cycle with a ready lane names one
       if (ck_dec && |ck_rdy && !dec_v)
-        $display("*** ASSERT pe_engine NAMES: a decision cycle with lane(s) %b ready named none, at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine NAMES: a decision cycle with lane(s) %b ready named none, at %0t",
                  ck_rdy, $time);
       // ---- what a clocked park leaves behind (Wilson 11-23) ----
       for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1) begin
         // item 1: a lane armed by its park carries no FALLTHROUGH / QUAL flag
         if (l_ckpark[ck_k] && l_armed[ck_k] && (l_armft[ck_k] || l_armqual[ck_k]))
-          $display("*** ASSERT pe_engine PARKFLAGS: lane %0d parked with ARM flags ft=%0d qual=%0d left set, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine PARKFLAGS: lane %0d parked with ARM flags ft=%0d qual=%0d left set, at %0t",
                    ck_k, l_armft[ck_k], l_armqual[ck_k], $time);
         // item 2: the cycle after a park's rise the lane is no longer parked
         if (ck_pe[ck_k] && l_ckpark[ck_k])
-          $display("*** ASSERT pe_engine PARKEND: lane %0d still parked the cycle after its park's rise, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine PARKEND: lane %0d still parked the cycle after its park's rise, at %0t",
                    ck_k, $time);
         // ... so the stretch watchdog never halts a lane whose rise already came
         if (l_ckpark[ck_k] && !l_armed[ck_k] && (l_ckwdog[ck_k] >= CK_STRETCH_TO[CKW-1:0]))
-          $display("*** ASSERT pe_engine STRETCHFALSE: the stretch watchdog halts lane %0d after its park's rise came, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine STRETCHFALSE: the stretch watchdog halts lane %0d after its park's rise came, at %0t",
                    ck_k, $time);
       end
       // ... and a plain ARM never arms a lane still marked parked (its edge would rebase to now + hdly)
       if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])
-        $display("*** ASSERT pe_engine PARKARM: lane %0d's ARM writes back while the lane is still marked parked, at %0t",
+        if (ck_live) $display("*** ASSERT pe_engine PARKARM: lane %0d's ARM writes back while the lane is still marked parked, at %0t",
                  cur, $time);
       // the edge tag lives only on a valid place (11-24): no tag on an empty slot or buffer
       for (ck_k = 0; ck_k < NSLOT; ck_k = ck_k + 1)
         if (tg_s[ck_k] && !l_actv[ck_k])
-          $display("*** ASSERT pe_engine TAGSTALE: slot %0d carries the edge tag and holds no word, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: slot %0d carries the edge tag and holds no word, at %0t",
                    ck_k, $time);
       for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1)
         if (tg_b[ck_k] && !l_bufv[ck_k])
-          $display("*** ASSERT pe_engine TAGSTALE: lane %0d's buffer carries the edge tag and holds no word, at %0t",
+          if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: lane %0d's buffer carries the edge tag and holds no word, at %0t",
                    ck_k, $time);
       ck_pe <= arm_hit & ck_parked;
     end
