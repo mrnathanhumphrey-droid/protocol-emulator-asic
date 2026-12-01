@@ -1,0 +1,601 @@
+"""replay_k6 -- slot buffer piece 5, the model side (A4; Wilson 12-01 rulings 1-3).
+
+Replays an RTL trace against K6's armed step (`step_b.step_bt6`, K6Spec.stepBT6, ruling 1) and
+stops at the first cycle where they differ.
+
+    python model/replay_k6.py TRACE.csv IMAGE.hex   # replay one trace
+    python model/replay_k6.py --self-test           # the driver's own tests (no RTL)
+
+WHAT COMES FROM WHERE (ruling 2):
+  * from the TRACE, only the scheduler's choices and pin timing: `win` (the UNMASKED pick,
+    `win_raw`), `sreq`, `pick`, `usb_rx`, and each lane's edge strobe `hit` (pin timing: the
+    arming's edge time is the cycle its hit is seen); plus the per-dispatch facts not yet decoded
+    here, `ret`, `xd`, `fnpf` (named in REPLAY_FIELD_MAP.md as the next to move image-side);
+  * from the IMAGE (`ImageFacts`), at the trace's head PCs: `is_arm` and `ftw` (the word at the
+    writing-back lane's PC is an ARM / an FT ARM) and the tag `pet` (the issue fetches the FT-armed
+    lane's PC+2, its edge word);
+  * from the MODEL: the kept index `k` (OrderH.hidxA: the word after the ARM, PC+1 -- index `nr`
+    just after its retirement -- or after an FT ARM's edge, PC+2).
+  A decoder bug in the RTL (a word taken for an ARM that is not one, a wrong FT bit, a tag on the
+  wrong fetch) therefore shows as a divergence, never as a green replay.
+
+EVERY CYCLE (ruling 3): K6Tag.TagProv's three clauses are checked on the model's state with
+the cycle's inputs, for every lane -- the converse of contract `edge_tag`, a Lean premise until
+ruled. A clause whose premise never fires is reported as not exercised (vacuity), not as passed.
+
+COMPARED: every architectural field the trace carries (REPLAY_FIELD_MAP.md); the ghost indices
+(sq bsq psq nr) never. Fields the trace lacks are listed as not compared, so a replay on
+today's `tr_mon.v` columns runs and says what it could not see.
+"""
+import copy
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import step_b as B  # noqa: E402
+
+K = B.K
+FAR = 10 ** 12          # an arming whose edge never comes in the trace
+
+ST = {0: "idle", 1: "drive", 2: "wb"}
+PST = {0: "scan", 1: "req", 2: "wait", 3: "cap"}
+
+#: every field the replay can compare: model getter, row key. A row without the key is not
+#: compared on that field (listed in the report).
+FIELDS = {
+    "now": (lambda A: A["X"]["x"]["now"], "now"),
+    "st": (lambda A: A["X"]["x"]["st"], "st"),
+    "cur": (lambda A: A["X"]["x"]["cur"], "cur"),
+    "pst": (lambda A: A["X"]["x"]["pst"], "pst"),
+    "pl": (lambda A: A["X"]["x"]["pl"], "pl"),
+    "prr": (lambda A: A["X"]["x"]["prr"], "prr"),
+    "pbr1": (lambda A: A["X"]["x"]["pbr1"], "pbr1"),
+    "pslot": (lambda A: A["X"]["x"]["pslot"], "pslot"),
+    "winq": (lambda A: A["X"]["x"]["winq"], "winq"),
+    "ts": (lambda A: list(A["X"]["x"]["ts"]), "ts"),
+    "sel": (lambda A: list(A["X"]["x"]["sel"]), "sel"),
+    "actv": (lambda A: [list(p) for p in A["X"]["x"]["actv"]], "actv"),
+    "armed": (lambda A: list(A["armed"]), "armed"),
+    "buf": (lambda A: list(A["X"]["x"]["buf"]), "buf"),
+    "bnpf": (lambda A: list(A["X"]["x"]["bnpf"]), "bnpf"),
+    "pb": (lambda A: A["X"]["x"]["pb"], "pb"),
+    "npf": (lambda A: [list(p) for p in A["X"]["x"]["npf"]], "npf"),
+    "pkill": (lambda A: A["X"]["pkill"], "pkill"),
+    "pedge": (lambda A: A["X"]["pedge"], "pedge"),
+    "bedge": (lambda A: list(A["X"]["bedge"]), "bedge"),
+    "sedge": (lambda A: [list(p) for p in A["X"]["sedge"]], "sedge"),
+}
+
+
+# ---------------------------------------------------------------- the trace
+
+def _bits(v, n):
+    return [bool((v >> i) & 1) for i in range(n)]
+
+
+def _pairs(v):
+    """bit 2*lane + slot -> [lane][slot] (tr_mon's actv packing)"""
+    return [[bool((v >> (2 * l)) & 1), bool((v >> (2 * l + 1)) & 1)] for l in range(K)]
+
+
+def parse_row(h, vals):
+    """One tr_mon CSV row (header `h`, string values) -> the replay's row dict. Today's columns
+    and every column REPLAY_FIELD_MAP.md adds; a column absent from the header is absent here."""
+    r = dict(zip(h, (int(v) for v in vals)))
+    o = {"cycle": r.get("cycle"), "now": r["now"], "st": ST[r["st"]], "cur": r["cur"],
+         "pst": PST[r["pst"]], "pl": r["pl"], "prr": r["prr"], "pbr1": bool(r["pbr1"]),
+         "pslot": bool(r["pslot"]),
+         "winq": r["winq"] if r.get("winq_v") else None,
+         "ts": [r["ts%d" % l] for l in range(K)], "sel": _bits(r["sel"], K),
+         "actv": _pairs(r["actv"]), "armed": _bits(r["armed"], K)}
+    if "win_raw_v" in r:
+        o["win"] = r["win_raw"] if r["win_raw_v"] else None
+    o["win_masked"] = r["win"] if r.get("win_v") else None
+    for key, n in (("buf", K), ("bnpf", K), ("bedge", K), ("hit", K)):
+        if key in r:
+            o[key] = _bits(r[key], n)
+    for key in ("npf", "sedge"):
+        if key in r:
+            o[key] = _pairs(r[key])
+    for key in ("pb", "pkill", "pedge", "usb_rx", "ret", "fnpf"):
+        if key in r:
+            o[key] = bool(r[key])
+    if "sreq_v" in r:
+        o["sreq"] = r["sreq"] if r["sreq_v"] else None
+    if "pick_v" in r:
+        o["pick"] = r["pick"] if r["pick_v"] else None
+    if "xd" in r:
+        o["xd"] = r["xd"]
+    if "pc0" in r:
+        o["pc"] = [r["pc%d" % l] for l in range(K)]
+    if "paddr" in r:
+        o["paddr"] = r["paddr"]
+    return o
+
+
+def read_trace(path):
+    """(meta line, [row dict]) from a tr_mon CSV."""
+    meta, h, rows = "", None, []
+    with open(path) as f:
+        for line in f:
+            line = line.strip()
+            if not line:
+                continue
+            if line.startswith("#"):
+                meta = line
+                continue
+            if h is None:
+                h = line.split(",")
+                continue
+            rows.append(parse_row(h, line.split(",")))
+    return meta, rows
+
+
+#: what one replay cycle needs from the trace (beyond the compared fields)
+REQUIRED = ("win", "sreq", "pick", "hit", "ret", "xd", "fnpf")
+
+
+# ---------------------------------------------------------------- the image (ruling 2)
+
+def _pe_isa():
+    t = os.path.join(os.path.dirname(HERE), "test")
+    if t not in sys.path:
+        sys.path.insert(0, t)
+    import pe_isa
+    return pe_isa
+
+
+class ImageFacts:
+    """`is_arm`, `ftw` and the tag `pet`, decoded from the image's words at the trace's PCs
+    (`pc` = each lane's head word, `paddr` = the in-flight fetch's word; both absolute word
+    indices into the action region, REPLAY_FIELD_MAP.md)."""
+
+    def __init__(self, words):
+        I = _pe_isa()
+        self.op_arm, self.mod_ft = I.OP_ARM, I.ARM_MOD_FT
+        self.words = words                       # {word index: action dict}
+
+    @classmethod
+    def from_image(cls, img):
+        I = _pe_isa()
+        words = {}
+        for _ln, (h, acts) in I.lane_programs(img).items():
+            for i, x in enumerate(acts):
+                words[h["base_word"] + i] = x
+        return cls(words)
+
+    def word(self, a):
+        if a not in self.words:
+            raise KeyError("no word at %r in the image" % (a,))
+        return self.words[a]
+
+    def facts(self, t, rows, A, gh, sreq):
+        r = rows[t]
+        x = A["X"]["x"]
+        ret = bool(r["ret"])
+        is_arm, ft = False, False
+        if x["st"] == "wb":
+            w = self.word(r["pc"][x["cur"]])
+            is_arm = w["op"] == self.op_arm
+            ft = is_arm and bool(w["mod"] & self.mod_ft)
+        ftw = [bool(ft and B.arms_a(A, l, ret, True)) for l in range(K)]
+        pet = False
+        tgt = B.issue_target(P_OF[0], A, sreq)
+        if tgt is not None and t + 1 < len(rows):
+            w_, _idx = tgt
+            pet = bool(A["armed"][w_] and gh["ft"][w_]
+                       and rows[t + 1]["paddr"] == gh["pc"][w_] + 2)
+        arm_pc = r["pc"][x["cur"]] if x["st"] == "wb" else None
+        return {"is_arm": is_arm, "ftw": ftw, "pet": pet, "arm_pc": arm_pc}
+
+
+P_OF = [None]           # the program the facts' issue_target reads (set by replay)
+
+
+class OracleFacts:
+    """For the driver's self-test only: the facts recorded by the generator."""
+
+    def facts(self, t, rows, A, gh, sreq):
+        return dict(rows[t]["_oracle"])
+
+
+# ---------------------------------------------------------------- TagProv (ruling 3)
+
+def _retl(x, y, ret):
+    return x["st"] == "wb" and y == x["cur"] and bool(ret)
+
+
+def tagprov(P, A, ext, y):
+    """K6Tag.TagProv's clauses for lane `y` at this cycle: ({clause: fired?}, [failed clause])."""
+    X = A["X"]
+    x = X["x"]
+    win, ret, k, ftw = ext["win"], ext["ret"], ext["k"], ext["ftw"]
+    fired, bad = {}, []
+    b = B.base_k(X)
+    np_ = B.port_next_b(P, B.usb_of(P, b), ext["sreq"], b)
+    # iss: a tagged issue to y finds y's head valid, not branch 1's, not retiring, not ending
+    if ext["pet"] and x["pst"] == "scan" and np_[0] != "scan" and np_[1] == y:
+        fired["iss"] = True
+        if not (B.head_valid(x, y) and B.br1(P, x) != y and not _retl(x, y, ret)
+                and not B.ends_a(A, y, win)):
+            bad.append("iss")
+    # ret: a tagged unkilled fetch of y in flight at y's retirement: a second fetch, the spare
+    # full, the swap taken
+    if (X["pedge"] and x["pst"] in ("req", "wait") and not X["pkill"] and x["pl"] == y
+            and _retl(x, y, ret)):
+        fired["ret"] = True
+        if not (x["pb"] and B.spare_valid(x, y) and not B.nw_k(ftw, X, y)):
+            bad.append("ret")
+    # surv: a fetch that survives y's timeout as the kept word is untagged
+    if (B.ends_a(A, y, win) and B.tmo_a(A, y, win) and x["pl"] == y
+            and x["pst"] in ("req", "wait") and x["psq"] == k[y]):
+        fired["surv"] = True
+        if X["pedge"]:
+            bad.append("surv")
+    return fired, bad
+
+
+# ---------------------------------------------------------------- the replay
+
+def start_state(r0, usb_on=False):
+    """The model's state at the trace's first row: its fields where the row has them, the ghost
+    indices in order (head 0, spare 1, buffer 2, the in-flight fetch next)."""
+    A = B.a0_k6(usb_on=usb_on, now=r0["now"])
+    x = A["X"]["x"]
+    for f in ("st", "cur", "pst", "pl", "prr", "pbr1", "pslot", "winq", "pb"):
+        if f in r0:
+            x[f] = r0[f]
+    for f in ("ts", "sel", "buf", "bnpf"):
+        if f in r0:
+            x[f] = list(r0[f])
+    for f in ("actv", "npf"):
+        if f in r0:
+            x[f] = [list(p) for p in r0[f]]
+    for f in ("pkill", "pedge"):
+        if f in r0:
+            A["X"][f] = r0[f]
+    for f in ("bedge",):
+        if f in r0:
+            A["X"][f] = list(r0[f])
+    if "sedge" in r0:
+        A["X"]["sedge"] = [list(p) for p in r0["sedge"]]
+    A["armed"] = list(r0["armed"])
+    for l in range(K):
+        h = x["sel"][l]
+        x["sq"][l][int(h)] = 0
+        x["sq"][l][int(not h)] = 1
+        x["bsq"][l] = B.nslots(x, l)
+    if x["pst"] != "scan":
+        x["psq"] = B.nslots(x, x["pl"])
+    return A
+
+
+def next_hits(rows):
+    """Pin timing (ruling 2): nh[l][u] = `now` of the first row >= u whose `hit` strobe for lane
+    l is set (FAR if none). An arming at row t has its edge at nh[l][t + 1]."""
+    n = len(rows)
+    nh = [[FAR] * (n + 1) for _ in range(K)]
+    for u in range(n - 1, -1, -1):
+        for l in range(K):
+            nh[l][u] = rows[u]["now"] if rows[u]["hit"][l] else nh[l][u + 1]
+    return nh
+
+
+def compare(A, r):
+    """[(field, model, rtl)] for the fields the row carries; and the fields it lacks."""
+    bad, missing = [], []
+    for f, (get, key) in FIELDS.items():
+        if key not in r:
+            missing.append(f)
+            continue
+        m = get(A)
+        if m != r[key]:
+            bad.append((f, m, r[key]))
+    return bad, missing
+
+
+def replay(P, rows, facts, usb_on=False, stop=True):
+    """Step the model along the trace. Returns a report dict: ok, first divergence, TagProv
+    failures, coverage counts, fields not compared."""
+    P_OF[0] = P
+    lack = [k for k in REQUIRED if any(k not in r for r in rows[:-1])]
+    if lack:
+        return {"ok": False, "refused": "the trace lacks %s (REPLAY_FIELD_MAP.md)" % ", ".join(lack)}
+    A = start_state(rows[0], usb_on)
+    nh = next_hits(rows)
+    gh = {"nr": [0] * K, "ft": [False] * K, "pc": [None] * K}
+    rep = {"ok": True, "rows": len(rows), "divergence": None, "tagprov_bad": [],
+           "fired": {"iss": 0, "ret": 0, "surv": 0},
+           "count": {"ftw": 0, "nwk": 0, "pet": 0, "flush": 0, "tmo": 0, "surv": 0},
+           "not_compared": None}
+    bad0, missing = compare(A, rows[0])
+    rep["not_compared"] = missing
+    if bad0:
+        rep["ok"] = False
+        rep["divergence"] = (0, bad0)
+        return rep
+    for t in range(len(rows) - 1):
+        r = rows[t]
+        f = facts.facts(t, rows, A, gh, r["sreq"])
+        ext = {"win": r["win"], "sreq": r["sreq"], "pick": r["pick"],
+               "usb_rx": bool(r.get("usb_rx", False)), "ret": r["ret"], "xd": r["xd"],
+               "fnpf": r["fnpf"], "is_arm": f["is_arm"], "ftw": f["ftw"], "pet": f["pet"],
+               "k": B.k_kept(gh, A), "edge": [nh[l][t + 1] for l in range(K)], "nw": [False] * K}
+        for y in range(K):
+            fired, badc = tagprov(P, A, ext, y)
+            for c in fired:
+                rep["fired"][c] += 1
+            for c in badc:
+                rep["tagprov_bad"].append((t, c, y))
+        win = ext["win"]
+        fl = [B.ends_a(A, l, win) for l in range(K)]
+        tm = [B.tmo_a(A, l, win) for l in range(K)]
+        rep["count"]["flush"] += any(fl)
+        rep["count"]["tmo"] += any(tm)
+        rep["count"]["surv"] += B.surv_k(A["X"], fl, tm, ext["k"])
+        rep["count"]["pet"] += ext["pet"]
+        for l in range(K):
+            if ext["ftw"][l]:
+                rep["count"]["ftw"] += 1
+                rep["count"]["nwk"] += B.nw_k(ext["ftw"], A["X"], l)
+        A2 = B.step_bt6(P, A, ext)
+        B.gh_track(gh, A, ext, A2)
+        for l in range(K):
+            if B.arms_a(A, l, ext["ret"], ext["is_arm"]):
+                gh["pc"][l] = f.get("arm_pc")
+        bad, _m = compare(A2, rows[t + 1])
+        if bad:
+            rep["ok"] = False
+            rep["divergence"] = (t + 1, bad)
+            if stop:
+                return rep
+        A = A2
+    if rep["tagprov_bad"]:
+        rep["ok"] = False
+    return rep
+
+
+def format_report(rep):
+    if rep.get("refused"):
+        return "REPLAY REFUSED: " + rep["refused"]
+    out = ["replay_k6: %d rows" % rep["rows"]]
+    if rep["divergence"]:
+        row, bad = rep["divergence"]
+        out.append("DIVERGES at row %d: " % row + "; ".join(
+            "%s model %r rtl %r" % b for b in bad))
+    if rep["tagprov_bad"]:
+        out.append("TagProv FAILS (%d): first %s" % (len(rep["tagprov_bad"]),
+                                                      rep["tagprov_bad"][:5]))
+    out.append("TagProv exercised: iss %(iss)d ret %(ret)d surv %(surv)d" % rep["fired"]
+               + ("  (NOT exercised: %s)" % ", ".join(c for c in ("iss", "ret", "surv")
+                                                       if rep["fired"][c] == 0)
+                  if 0 in rep["fired"].values() else ""))
+    out.append("seen: FT writebacks %(ftw)d (no-swap %(nwk)d), tagged issues %(pet)d, flushes "
+               "%(flush)d, timeouts %(tmo)d, survives %(surv)d" % rep["count"])
+    if rep["not_compared"]:
+        out.append("not compared (the trace lacks them): " + ", ".join(rep["not_compared"]))
+    out.append("REPLAY: %s" % ("GREEN" if rep["ok"] else "RED"))
+    return "\n".join(out)
+
+
+# ---------------------------------------------------------------- self-test (no RTL)
+
+def _row_of(A, ext, oracle):
+    x = A["X"]["x"]
+    r = {"now": x["now"], "st": x["st"], "cur": x["cur"], "pst": x["pst"], "pl": x["pl"],
+         "prr": x["prr"], "pbr1": x["pbr1"], "pslot": x["pslot"], "winq": x["winq"],
+         "ts": list(x["ts"]), "sel": list(x["sel"]), "actv": [list(p) for p in x["actv"]],
+         "armed": list(A["armed"]), "buf": list(x["buf"]), "bnpf": list(x["bnpf"]),
+         "pb": x["pb"], "npf": [list(p) for p in x["npf"]], "pkill": A["X"]["pkill"],
+         "pedge": A["X"]["pedge"], "bedge": list(A["X"]["bedge"]),
+         "sedge": [list(p) for p in A["X"]["sedge"]],
+         "hit": [B.hit_a(A, l) for l in range(K)]}
+    if ext is not None:
+        for k_ in ("win", "sreq", "pick", "usb_rx", "ret", "xd", "fnpf"):
+            r[k_] = ext[k_]
+        r["_oracle"] = oracle
+    return r
+
+
+def synth_trace(seed, cycles, ft_rate=0.6, mut=None, decoder_bug=False):
+    """A trace made by the model itself (optionally with a K6 mutant as the 'RTL'), with the
+    generator's facts recorded for OracleFacts. Edges are the generator's, so `hit` agrees."""
+    rng = random.Random(9000 + seed)
+    P = {"live": [rng.random() < 0.9 for _ in range(K)],
+         "dly": [rng.randint(3, 40) for _ in range(K)], "pick": seed % 2 == 1}
+    A = B.a0_k6(usb_on=False)
+    gh = {"nr": [0] * K, "ft": [False] * K}
+    rows = []
+    for _ in range(cycles):
+        ext = B._rand_ext_k6(P, A, rng, gh, 0.25, ft_rate)
+        rows.append(_row_of(A, ext, {"is_arm": ext["is_arm"], "ftw": ext["ftw"],
+                                     "pet": ext["pet"], "arm_pc": None}))
+        ext_rtl = ext
+        if decoder_bug and any(ext["ftw"]):         # the 'RTL' decodes an FT ARM as plain
+            ext_rtl = dict(ext)
+            ext_rtl["ftw"] = [False] * K
+        B.K6_MUT = mut
+        try:
+            A2 = B.step_bt6(P, A, ext_rtl)
+        finally:
+            B.K6_MUT = None
+        B.gh_track(gh, A, ext, A2)
+        A = A2
+    rows.append(_row_of(A, None, None))
+    # the generator's edges become the trace's hit strobes: re-derive edge from hit on replay
+    return P, rows
+
+
+def self_test(seeds=4, cycles=3000):
+    fails = []
+    # 1. a clean trace replays GREEN on every compared field (TagProv: reported, not judged --
+    #    random inputs need not meet it)
+    for s in range(seeds):
+        P, rows = synth_trace(s, cycles)
+        rep = replay(P, rows, OracleFacts())
+        if rep["divergence"]:
+            fails.append("clean trace seed %d diverges: %s" % (s, rep["divergence"]))
+    # 2. a corrupted field is found, at its row, by name
+    P, rows = synth_trace(0, cycles)
+    rows2 = copy.deepcopy(rows)
+    rows2[777]["sel"][2] = not rows2[777]["sel"][2]
+    rep = replay(P, rows2, OracleFacts())
+    if not rep["divergence"] or rep["divergence"][0] != 777 or \
+            [b[0] for b in rep["divergence"][1]] != ["sel"]:
+        fails.append("planted sel flip at row 777 not reported there: %s" % (rep["divergence"],))
+    # 3. an RTL that takes the no-swap raw (ft_k6 ignored) is RED against the right facts
+    red = 0
+    for s in range(seeds):
+        P, rows = synth_trace(s, cycles, mut="nw_raw")
+        red += bool(replay(P, rows, OracleFacts())["divergence"])
+    if red == 0:
+        fails.append("no-swap-raw RTL replayed green on every seed")
+    # 3b. an RTL whose decoder takes an FT ARM for a plain ARM is RED against the image's facts
+    red_dec = 0
+    for s in range(seeds):
+        P, rows = synth_trace(s, cycles, decoder_bug=True)
+        red_dec += bool(replay(P, rows, OracleFacts())["divergence"])
+    if red_dec == 0:
+        fails.append("FT-decoder-bug RTL replayed green on every seed")
+    # 4. TagProv: each clause catches its planted break and passes its planted hold
+    fails += _tagprov_units()
+    # 5. the image decode agrees with pe_isa's own encoder
+    fails += _image_units()
+    # 6. a trace without the scheduler columns is refused by name
+    rep = replay(P, [{k_: v for k_, v in r.items() if k_ != "sreq"} for r in rows], OracleFacts())
+    if not rep.get("refused") or "sreq" not in rep["refused"]:
+        fails.append("a trace without sreq was not refused: %s" % rep)
+    if fails:
+        for f in fails:
+            print("FAIL replay_k6: " + f)
+        return 1
+    print("replay_k6 self-test: %d clean traces x %d cycles GREEN; planted field flip found at its "
+          "row; no-swap-raw RTL RED on %d/%d seeds; FT-decoder-bug RTL RED on %d/%d; TagProv iss/ret/surv planted breaks caught "
+          "and holds passed; image decode == pe_isa encoder; missing columns refused"
+          % (seeds, cycles, red, seeds, red_dec, seeds))
+    P, rows = synth_trace(0, cycles)
+    print("  coverage, clean trace seed 0:\n    " +
+          format_report(replay(P, rows, OracleFacts(), stop=False)).replace("\n", "\n    "))
+    return 0
+
+
+def _unit_state():
+    A = B.a0_k6()
+    return A, {"win": None, "sreq": None, "ret": True, "k": [0] * K, "ftw": [False] * K,
+               "pet": False}
+
+
+def _tagprov_units():
+    fails = []
+    P = {"live": [True] * K, "dly": [10] * K, "pick": False}
+    # iss: a tagged issue to lane 1, whose head is EMPTY -> break; with the head valid -> holds
+    A, ext = _unit_state()
+    x = A["X"]["x"]
+    x["prr"] = 1
+    ext["pet"] = True
+    x["actv"][1] = [False, False]                     # head empty: wantFetch, br1 none
+    _f, bad = tagprov(P, A, ext, 1)
+    if "iss" not in bad:
+        fails.append("iss: tagged issue to an empty head not caught")
+    x["actv"][1] = [True, False]
+    x["npf"][1] = [False, False]                      # head valid, spare empty: wants a refill
+    f, bad = tagprov(P, A, ext, 1)
+    if "iss" not in f or bad:
+        fails.append("iss: a tagged issue behind a valid head flagged (%s, %s)" % (f, bad))
+    # ret: a tagged first fetch in flight at y's retirement -> break; second fetch, spare full,
+    # swap taken -> holds
+    A, ext = _unit_state()
+    X = A["X"]
+    x = X["x"]
+    X["pedge"], x["pst"], x["pl"], x["st"], x["cur"] = True, "wait", 2, "wb", 2
+    x["actv"][2] = [True, False]
+    x["pb"] = False
+    _f, bad = tagprov(P, A, ext, 2)
+    if "ret" not in bad:
+        fails.append("ret: a tagged first fetch at the retirement not caught")
+    x["pb"] = True
+    x["actv"][2] = [True, True]
+    f, bad = tagprov(P, A, ext, 2)
+    if "ret" not in f or bad:
+        fails.append("ret: a second fetch with the spare full flagged (%s, %s)" % (f, bad))
+    # surv: a timeout of armed lane 3 with its kept word in flight, tagged -> break; untagged ->
+    # holds
+    A, ext = _unit_state()
+    X = A["X"]
+    x = X["x"]
+    A["armed"][3] = True
+    A["armE"][3] = FAR
+    x["ts"][3] = 0
+    x["now"] = 5
+    x["pst"], x["pl"], x["psq"] = "req", 3, 4
+    ext["win"], ext["k"] = 3, [0, 0, 0, 4, 0]
+    X["pedge"] = True
+    _f, bad = tagprov(P, A, ext, 3)
+    if "surv" not in bad:
+        fails.append("surv: a tagged surviving fetch not caught")
+    X["pedge"] = False
+    f, bad = tagprov(P, A, ext, 3)
+    if "surv" not in f or bad:
+        fails.append("surv: an untagged surviving fetch flagged (%s, %s)" % (f, bad))
+    return fails
+
+
+def _image_units():
+    fails = []
+    I = _pe_isa()
+
+    def dec(b):
+        return I._unpack(I.ACT_FIELDS, b, I.ACT_BYTES)
+    words = {10: dec(I.act_arm(3, 1, 200, ft=True)), 11: dec(I.act_arm(3, 1, 200)),
+             12: dec(I.act(I.OP_LEVEL, 2, 1, 30))}
+    F = ImageFacts(words)
+    P_OF[0] = {"live": [True] * K, "dly": [10] * K, "pick": False}
+    for pc, want_arm, want_ft in ((10, True, True), (11, True, False), (12, False, False)):
+        A = B.a0_k6()
+        x = A["X"]["x"]
+        x["st"], x["cur"] = "wb", 1
+        rows = [{"ret": True, "pc": [0, pc, 0, 0, 0]}, {"paddr": 0}]
+        f = F.facts(0, rows, A, {"nr": [0] * K, "ft": [False] * K, "pc": [None] * K}, None)
+        if f["is_arm"] != want_arm or f["ftw"][1] != want_ft:
+            fails.append("image decode at word %d: is_arm %s ftw %s (want %s %s)"
+                         % (pc, f["is_arm"], f["ftw"][1], want_arm, want_ft))
+    # pet: lane 2 armed by an FT ARM at word 40; an issue to lane 2 fetching word 42 is tagged,
+    # word 41 is not
+    for paddr, want in ((42, True), (41, False)):
+        A = B.a0_k6()
+        x = A["X"]["x"]
+        A["armed"][2] = True
+        A["armE"][2] = FAR
+        x["prr"] = 2
+        x["actv"][2] = [True, False]
+        gh = {"nr": [0] * K, "ft": [False, False, True, False, False], "pc": [None, None, 40, None,
+                                                                             None]}
+        rows = [{"ret": True, "pc": [0] * K}, {"paddr": paddr}]
+        f = F.facts(0, rows, A, gh, None)
+        if f["pet"] != want:
+            fails.append("pet at paddr %d: %s (want %s)" % (paddr, f["pet"], want))
+    return fails
+
+
+def main(argv):
+    if argv[:1] == ["--self-test"]:
+        return self_test()
+    if len(argv) != 2:
+        print(__doc__)
+        return 2
+    _meta, rows = read_trace(argv[0])
+    with open(argv[1], "rb") as f:
+        raw = f.read()
+    img = bytes.fromhex(raw.decode()) if argv[1].endswith(".hex") else raw
+    I = _pe_isa()
+    P = {"live": [bool(I.read_header(img, l).get("live", 1)) for l in range(K)],
+         "dly": [I.read_header(img, l)["t"] for l in range(K)], "pick": False}
+    rep = replay(P, rows, ImageFacts.from_image(img))
+    print(format_report(rep))
+    return 0 if rep["ok"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
