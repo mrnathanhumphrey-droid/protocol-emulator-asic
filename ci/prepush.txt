@@ -32,6 +32,9 @@ prepush host/poset/run_poset_compile.py
 prepush model/gate_lane_cert.py
 prepush test/run_within_mf.py
 prepush test/run_window.py
+prepush test/run_v2e2_backstop.py
+prepush test/run_recv.py
+prepush test/run_can.py
 prepush model/gate_v2_plan.py
 prepush model/gate_live_price.py
 prepush model/gate_uart_spacing.py

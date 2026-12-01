@@ -284,6 +284,12 @@ GATES=(
   # the window counter (12-01, design draft 1): WIN + windowed ARM at every prescale, the FT and
   # halt fail paths, the no-window refusal, 4 RTL must-fires -- ~120 s, < 50 MB
   test/run_window.py
+  # the V2E2 backstop (Wilson 12-01): a nested FT ARM past the loader halts the lane -- ~2 min
+  test/run_v2e2_backstop.py
+  # clock recovery (Wilson 11-26): the recovered receive against an off-nominal peer -- ~20 s
+  test/run_recv.py
+  # CAN-compatible receive with ACK (Wilson 11-26): destuff, CRC15, verdicts -- ~25 s
+  test/run_can.py
   # the canonical plan (Nathan 12-01): docs/V2_PLAN.md -- unique IDs, done rows carry a commit,
   # blocked rows name what they wait on (< 1 s)
   model/gate_v2_plan.py
