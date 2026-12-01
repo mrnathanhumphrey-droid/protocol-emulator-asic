@@ -25,18 +25,25 @@ window counter (`act_win`, RTL `27691ff`) on `v2-final`.
 
 ## The lowering
 
-After each A word (a LEVEL on A's pin), the program becomes:
+Each A word (a LEVEL on A's pin) becomes, in this order (built by agent 1: `5a0ea44`, `6c29f3a` on
+`a1/next`):
 
-1. `WIN lo_t, P`, at A's release + D\* (the earliest legal spacing);
-2. the windowed ARM on B's pin and edge, `hi_t` in its delay, at WIN's release + D\*;
-3. abort or continue exactly as today (plain / FT ARM, drain, join no-op).
+1. `WIN lo_t, P`, with its pin / level = the windowed ARM's B pin and edge (`pe_isa` refuses a
+   mismatch); WIN's writeback opens the window and snapshots B's level;
+2. A's LEVEL, at WIN's release + D\*;
+3. the windowed ARM on B's pin and edge, `hi_t` in its delay, at A's release + D\*;
+4. abort or continue exactly as today (plain / FT ARM, drain, join no-op).
+
+`pe_isa.arm_problems` allows exactly one LEVEL between WIN and its windowed ARM (the adjacent form
+also passes; the compiler uses the one-LEVEL form).
 
 `P` is the smallest prescale whose 10-bit field holds `hi_t` (P2's long windows: x16 / x256 / x4096
 past 1023 cycles).
 
 **Times, all relative to A's pin move** (A's writeback):
 
-- WIN's writeback is at `δW ∈ [D*, D* + L_A + L_W]`, from the certified latenesses of A and WIN.
+- WIN's writeback comes **before** A's: `δW ∈ [−(D* + L_W + L_A), −D*]`, from the certified
+  latenesses of WIN and A. The rounding formulas below are unchanged; `−δW` now adds to the count.
 - B is seen at `Δ + SYNC`, with `SYNC ∈ [SYNC_MIN, SYNC_MAX]`.
 - The count at B is between `floor((Δ + SYNC − δW) / P)` and that value + 1 (the tick phase).
 
@@ -116,3 +123,14 @@ If the rule stays "WIN immediately before the ARM", the snapshot at WIN's writeb
 blind interval from A to WIN (about D\* + L), and that interval is what the ISA table states.
 **Agent 2's lean: 1 + 2.** It gives the full coverage Wilson's ruling asks for, still one flop and one
 compare.
+
+## Built (agent 1, `a1/next`, 12-01)
+
+- `5a0ea44`: WIN carries B's pin and level; snapshot at WIN's writeback; one flop + one compare per
+  lane; `pe_isa` refuses a WIN / ARM pin or level mismatch.
+- `6c29f3a`: the pairing check allows one LEVEL between WIN and the windowed ARM.
+- Must-fires PASSED: `blind` (B at A+25 → EARLY), `blind_a` (WIN before A, B at A+5 → EARLY),
+  `rest` (B held at target, no edge → LATE at hi, no early); prior run_window arms unchanged;
+  `M_WIN_NO_BLIND` red.
+- What stays invisible, for the ISA table: only a B that toggles out and back between WIN's writeback
+  and the ARM's arming. With WIN before A, nothing else in the blind interval is missed.
