@@ -1,5 +1,7 @@
 # S6 repoint map: the old armed run → K6's armed run
 
+> **STATUS 12-01 (agent 2): PAUSED for the chip to-do (Nathan).** The Lean arc stops at `f07968e` on `a2/q16a` (local). Proved on K6 since this map was written, and its rows not yet updated (they still read "none"): L1 / L2 (`K6StretchRun.stretch_firstA`, `stretch_after_flushA`, f040495), L3 + the restart window (`K6Head.head_valid_runBT6`, 4690466), K8 (`K6Spacing.spacing_runBT6`, be6301e), hZS (`K6Restart.start_relT6`, `hZS0_runBT6`, `hHS0_runBT6`, f07968e; a timeout restart carries a lag -- ruling point). On resume: B3 (L4 hR on a stretch), B4 (hidxA), B5 (this map's rows + the TagProv / timeout-restart spec for Wilson).
+
 Agent 2, S5a (2026-11-29). Input to S6, Wilson's ruling point. **Nothing here is repointed yet.**
 The registry (`model/rtl_contracts.py` COMPOSITION / RTL_CONTRACTS, `gate_lean_build.KEY` /
 PREMISES) still names the old run's theorems, and those still build.
