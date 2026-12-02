@@ -1089,6 +1089,10 @@ SPEC_SYMBOLS = {
     # the verdicts are judged live by run_window.judge every run (12-01, split for run_window_top).
     ("test/run_window.py", "MF_ARM"),
     ("test/run_window.py", "TOP_CASES"),
+    # run_symgen's LAT_CASES (RTL-10, timer T9): the single-SER latency arms' configs (LAT, slot
+    # lengths, codes) are STIMULUS -- the generator's input extremes; the first edge (SG + LAT + 2)
+    # and the waveform are judged live against symgen_model every run (12-02).
+    ("test/run_symgen.py", "LAT_CASES"),
     # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
     # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
     ("model/gate_v2_plan.py", "PLANTED"),

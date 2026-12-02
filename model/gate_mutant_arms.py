@@ -332,6 +332,7 @@ EXPECT = {
     # (the flush delayed one cycle), that flush ORed into `flush_ev`, and the flush's
     # four effects applied again (PC, fetch PC, both slots' valid bits)
     "M_SG_NOSPARE":       (3, None),   # the generator's spare codes 5-7 read as HOLD
+    "M_SG_LAT_LONG":      (2, None),   # RTL-10 (T9): the generator's start countdown loaded with LAT, not LAT - 1
     "M_FLAG_NOGATE":      (2, None),   # the event-flag WAIT does not hold its lane
     "M_FLAG_NOCONSUME":   (2, None),   # the event-flag WAIT never consumes its count
     "M_FLAG_POST2":       (1, None),   # a POST also counts its neighbour (the FLAG1 assertion)

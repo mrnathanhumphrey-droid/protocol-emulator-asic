@@ -10,11 +10,14 @@
  *   +FEED=<0|1>   feed TX queue 0 with the bytes A5 3C 96 0F (host_feed.vh)
  *   +RXB=<byte>   drive a UART-shaped byte on uio[2] (start 0, 8 bits LSB
  *   +RXT=<c>        first, stop 1) from cycle c, +RXD=<d> cycles a bit
+ *   +SGLD         also print the symbol generator's load strobes (run_symgen's
+ *                 T9 latency arms, RTL-10)
  *
  * Prints, cycles counted from run entry:
  *   EV <c> <oe1><oe0> <out1><out0>   every change of uio[1:0]'s drive
  *   CB <c> <l_ckbit[0]>              every change of lane 0's bit counter
  *   RX <c> <data> <lane>             every received byte
+ *   SG <c>                           every SER load strobe (+SGLD only)
  *   END
  */
 
@@ -50,7 +53,7 @@ module tb_pair;
   localparam integer PIN_PTR  = 5;
   localparam integer PIN_WR   = 6;
 
-  integer i, k, cyc, ncyc, feed, rxb, rxt, rxd;
+  integer i, k, cyc, ncyc, feed, rxb, rxt, rxd, sgld;
   reg [3:0] prev_drv;
   reg [3:0] prev_cb;
 
@@ -100,6 +103,7 @@ module tb_pair;
     if (!$value$plusargs("RXB=%d", rxb)) rxb = -1;
     if (!$value$plusargs("RXT=%d", rxt)) rxt = 200;
     if (!$value$plusargs("RXD=%d", rxd)) rxd = 40;
+    sgld = $test$plusargs("SGLD");
     $readmemh(imgfile, img);
     `PE_REQUIRE_IMG_LOADED(imgfile)
     `PE_APPLY_IMG_PATCHES(img)
@@ -123,6 +127,8 @@ module tb_pair;
       prev_cb = dut.u_eng.l_ckbit[0];
       if (dut.u_eng.rx_push === 1'b1)
         $display("RX %0d %0d %0d", cyc, dut.u_eng.rx_data, dut.u_eng.rx_lane);
+      if (sgld != 0 && dut.u_eng.sg_ld === 1'b1)
+        $display("SG %0d", cyc);
       // the RX peer: a start bit, 8 data bits LSB first, a stop bit
       @(negedge clk);
       if (rxb >= 0) begin

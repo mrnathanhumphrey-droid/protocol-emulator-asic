@@ -6180,9 +6180,16 @@ module pe_symgen (
           pb <= lvl(cb(2'd0), bitof(hb, 3'd0), pb);
         end else wcnt <= wcnt - 8'd1;
       end
+      // T9 (RTL-10): the start latency. A load seen at edge t starts the waveform at edge t + LAT
+      // (the count from LAT - 1 to 0); with the pin register the first edge is the load strobe
+      // + LAT + 2 (run_symgen lat_* arms, LAT 1 and 255). `M_SG_LAT_LONG` starts one cycle late.
       if (ld) begin
         hv <= 1'b1; hb <= ld_byte; nb_q <= ld_nbits_m1;
+`ifdef M_SG_LAT_LONG
+        if (!running && !waiting) begin waiting <= 1'b1; wcnt <= lat; end
+`else
         if (!running && !waiting) begin waiting <= 1'b1; wcnt <= lat - 8'd1; end
+`endif
       end
     end
   end
