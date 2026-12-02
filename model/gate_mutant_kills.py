@@ -175,6 +175,7 @@ KILLERS = {
     "M_SLOT_PAST_NPF": "test/run_slotbuf.py", "M_SLOT_NOMASK": "test/run_slotbuf.py",
     "M_SG_NOSPARE": "test/run_symgen.py",        # the spare codes read as HOLD: nrzi, biphase
     "M_SG_LAT_LONG": "test/run_symgen.py",       # lat_* arms, first edge SG + LAT + 3 (RTL-10, timer T9)
+    "M_FLAG_AV_LATE": "test/run_flags.py",       # t11 before / at / c0, the WAIT picked POST + 2 (RTL-10, timer T11)
     "M_FLAG_NOGATE": "test/run_flags.py",        # WAIT does not hold the lane
     "M_FLAG_NOCONSUME": "test/run_flags.py",     # WAIT never consumes its count
     "M_FLAG_POST2": "test/run_flags.py",         # a POST counts two flags: the FLAG1 assertion

@@ -12,12 +12,14 @@
  *   +RXT=<c>        first, stop 1) from cycle c, +RXD=<d> cycles a bit
  *   +SGLD         also print the symbol generator's load strobes (run_symgen's
  *                 T9 latency arms, RTL-10)
+ *   +FLMON        also print every flag count's move (run_flags' T11 arms, RTL-10)
  *
  * Prints, cycles counted from run entry:
  *   EV <c> <oe1><oe0> <out1><out0>   every change of uio[1:0]'s drive
  *   CB <c> <l_ckbit[0]>              every change of lane 0's bit counter
  *   RX <c> <data> <lane>             every received byte
  *   SG <c>                           every SER load strobe (+SGLD only)
+ *   FP <c> <f> / FC <c> <f>          flag f's posted / consumed count moved (+FLMON only)
  *   END
  */
 
@@ -53,7 +55,9 @@ module tb_pair;
   localparam integer PIN_PTR  = 5;
   localparam integer PIN_WR   = 6;
 
-  integer i, k, cyc, ncyc, feed, rxb, rxt, rxd, sgld;
+  integer i, k, cyc, ncyc, feed, rxb, rxt, rxd, sgld, flmon, fq;
+  reg [2:0] fl_pq [0:7];
+  reg [2:0] fl_cq [0:7];
   reg [3:0] prev_drv;
   reg [3:0] prev_cb;
 
@@ -104,6 +108,7 @@ module tb_pair;
     if (!$value$plusargs("RXT=%d", rxt)) rxt = 200;
     if (!$value$plusargs("RXD=%d", rxd)) rxd = 40;
     sgld = $test$plusargs("SGLD");
+    flmon = $test$plusargs("FLMON");
     $readmemh(imgfile, img);
     `PE_REQUIRE_IMG_LOADED(imgfile)
     `PE_APPLY_IMG_PATCHES(img)
@@ -129,6 +134,13 @@ module tb_pair;
         $display("RX %0d %0d %0d", cyc, dut.u_eng.rx_data, dut.u_eng.rx_lane);
       if (sgld != 0 && dut.u_eng.sg_ld === 1'b1)
         $display("SG %0d", cyc);
+      if (flmon != 0)
+        for (fq = 0; fq < 8; fq = fq + 1) begin
+          if (cyc > 1 && dut.u_eng.fl_post[fq] !== fl_pq[fq]) $display("FP %0d %0d", cyc, fq);
+          if (cyc > 1 && dut.u_eng.fl_cons[fq] !== fl_cq[fq]) $display("FC %0d %0d", cyc, fq);
+          fl_pq[fq] = dut.u_eng.fl_post[fq];
+          fl_cq[fq] = dut.u_eng.fl_cons[fq];
+        end
       // the RX peer: a start bit, 8 data bits LSB first, a stop bit
       @(negedge clk);
       if (rxb >= 0) begin

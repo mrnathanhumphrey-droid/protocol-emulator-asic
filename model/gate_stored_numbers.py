@@ -1093,6 +1093,10 @@ SPEC_SYMBOLS = {
     # lengths, codes) are STIMULUS -- the generator's input extremes; the first edge (SG + LAT + 2)
     # and the waveform are judged live against symgen_model every run (12-02).
     ("test/run_symgen.py", "LAT_CASES"),
+    # run_flags' T11_ARMS (RTL-10, timer T11): the POST's offset against the WAIT's release per
+    # arm is STIMULUS; the WAIT's consume (FC = max(release, FP + 1)) is judged live from the
+    # bench's FP / FC lines every run (12-02).
+    ("test/run_flags.py", "T11_ARMS"),
     # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
     # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
     ("model/gate_v2_plan.py", "PLANTED"),

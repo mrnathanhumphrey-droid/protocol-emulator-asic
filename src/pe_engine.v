@@ -1822,9 +1822,17 @@ module pe_engine #(
   reg  [FCW-1:0]     fl_cons [0:N_FLAGS-1];
   wire [N_FLAGS-1:0] fl_av;
   genvar gf;
+  // T11 (RTL-10): a POST's count is visible to the very next pick -- a blocked WAIT is consumed
+  // one cycle after the POST's writeback, an unblocked one at its own release (run_flags t11_*
+  // arms). `M_FLAG_AV_LATE` registers `fl_av`: every POST seen one cycle late.
   generate
     for (gf = 0; gf < N_FLAGS; gf = gf + 1) begin : g_flav
+`ifdef M_FLAG_AV_LATE
+      reg fl_av_q; always @(posedge clk) fl_av_q <= (fl_post[gf] != fl_cons[gf]);
+      assign fl_av[gf] = fl_av_q;
+`else
       assign fl_av[gf] = (fl_post[gf] != fl_cons[gf]);
+`endif
     end
   endgenerate
 `ifndef SYNTHESIS

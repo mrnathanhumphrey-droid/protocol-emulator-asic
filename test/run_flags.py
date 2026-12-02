@@ -23,6 +23,13 @@ WAIT's lateness is now capped at 2^14. Late arms at G = 32,741 / 32,841 / 40,001
 cap) must give the M_WAIT_NO_CAP build's (= the old RTL's) pin trace event for event, and
 one 16,400 late must not (the cap is live just past 2^14). Must-fire M_WAIT_NO_CAP: the
 old stall, 2^16 - (G mod 2^16) + D, back on the three arms with G mod 2^16 >= 2^15.
+T11 (RTL-10, the WAIT not late): tb_pair's +FLMON prints the flag counts' moves (FP: the
+POST's writeback, FC: the WAIT's consume at its pick). A WAIT is picked at
+max(its own release, the POST's writeback + 1): count 1 at its release (the POST 23 cycles
+ahead, or landing the cycle before) -> on schedule; the POST landing on the release cycle
+or later -> the very next pick. Arms t11 c1 / before / at / c0, judged exactly; the main
+image's two POSTs FC - FP = 1 and its lags inside POST_LAG..+SLACK. Must-fire
+M_FLAG_AV_LATE (the count seen one cycle late): before, at, c0 red.
 """
 from __future__ import annotations
 
@@ -240,6 +247,96 @@ def trace(vvp, img, ncyc):
     m = re.search(r"^FLT cfg=(\d) ovr=(\d)$", out, re.M)
     return (re.findall(r"^EV (\d+) (\d\d) (\d\d)$", out, re.M),
             (m.group(0) if m else "no FLT line"))
+
+
+#: T11 (RTL-10): (arm, gap for late_image, what). The WAIT's on-schedule pick is FC = r0 + D - 1
+#: (the LEVEL before it at stamp S shows its pin 2 cycles after its pick; the WAIT is picked at
+#: S + D and its consume shows 1 cycle after), measured 12-02 on tb_pair.
+T11_ARMS = (("c1", -79, "count 1 at the release: the POST 23 cycles ahead"),
+            ("before", -46, "the POST's count visible on the release cycle"),
+            ("at", -45, "the POST one cycle later: on the release edge"),
+            ("c0", 40, "count 0: the WAIT blocked ~85 cycles"))
+T11_PICK = 1                  # FC - FP when the WAIT waits on the POST: the next pick
+T11_NEXT = 4                  # the late next word's pin after the WAIT's consume
+
+
+def flag_moves(vvp, img, ncyc, f=F):
+    """(EV list, FP cycles, FC cycles on flag f, FLT line) under +FLMON"""
+    r = run(sim_run.vvp([vvp, "+IMG=%s" % img, "+FLMON", "+NCYC=%d" % ncyc], images=[img]))
+    out = r.stdout + r.stderr
+    fp = [int(c) for c, k in re.findall(r"^FP (\d+) (\d+)$", out, re.M) if int(k) == f]
+    fc = [int(c) for c, k in re.findall(r"^FC (\d+) (\d+)$", out, re.M) if int(k) == f]
+    m = re.search(r"^FLT cfg=(\d) ovr=(\d)$", out, re.M)
+    return out, fp, fc, (m.group(0) if m else "no FLT line")
+
+
+def t11_measure(vvp, tmp, gap):
+    """{r0, f0, fp, fc, flt} for one T11 arm (late_image(gap) under +FLMON)"""
+    p = os.path.join(tmp, "flags_t11_%d.hex" % (gap + 1000))
+    if not os.path.isfile(p):
+        I.write_image(p, late_image(gap))
+        sim_run.scratch_image(GEN, p)
+    out, fp, fc, flt = flag_moves(vvp, p, gap + 3000)
+    first = {}
+    for c, oe, o in re.findall(r"^EV (\d+) (\d\d) (\d\d)$", out, re.M):
+        if oe[1] == "1":
+            first.setdefault(int(o[1]), int(c))
+    return dict(r0=first.get(1), f0=first.get(0), fp=fp, fc=fc, flt=flt)
+
+
+def t11_problems(arm, m):
+    """[problem] for one T11 arm, exact"""
+    if m["flt"] != "FLT cfg=0 ovr=0" or None in (m["r0"], m["f0"]) or len(m["fp"]) != 1 \
+            or len(m["fc"]) != 1:
+        return ["T11 %s: edges / moves missing (%s, FP %s, FC %s)" % (arm, m["flt"], m["fp"], m["fc"])]
+    r0, f0, fp, fc = m["r0"], m["f0"], m["fp"][0], m["fc"][0]
+    sched = r0 + D - 1
+    want = max(sched, fp + T11_PICK)
+    p = []
+    if fc != want:
+        p.append("T11 %s: WAIT consumed at %d, want max(release %d, POST %d + %d) = %d"
+                 % (arm, fc, sched, fp, T11_PICK, want))
+    wf = r0 + 2 * D if fc <= sched + 2 else fc + T11_NEXT
+    if arm in ("c1", "before", "c0") and f0 != wf:
+        p.append("T11 %s: the next word's pin at %d, want %d" % (arm, f0, wf))
+    return p
+
+
+def t11_checks(vvp, tmp, p_main):
+    """[problem]: T11 -- the WAIT's release latency when it is NOT late (the V2E4 cap is the
+    >= 2^14 case, late_checks). Exact per arm (t11_problems); the shape c1 / before on
+    schedule, at one cycle late, c0 at the POST + 1. Then the main POST / WAIT image: both
+    flag-5 POSTs consumed one cycle after their writeback, its lags inside run_flags' bound."""
+    out = []
+    shape = {}
+    for arm, gap, what in T11_ARMS:
+        m = t11_measure(vvp, tmp, gap)
+        pr = t11_problems(arm, m)
+        ok = not pr
+        fc, fp = (m["fc"] or [None])[0], (m["fp"] or [None])[0]
+        rel = (fc - m["r0"] - (D - 1)) if None not in (fc, m["r0"]) else None
+        shape[arm] = rel
+        print("    %-6s %-48s POST %s, WAIT %s (FC - FP %s; %s the release)  %s"
+              % (arm, what, fp, fc, (fc - fp) if None not in (fc, fp) else "-",
+                 ("+%d after" % rel) if rel else "on", "ok" if ok else "*** " + pr[0]))
+        out += pr
+    if (shape.get("c1"), shape.get("before"), shape.get("at")) != (0, 0, 1):
+        out.append("T11 shape: c1 / before / at %s cycles past the release, want 0 / 0 / 1"
+                   % ((shape.get("c1"), shape.get("before"), shape.get("at")),))
+    o, fp, fc, flt = flag_moves(vvp, p_main, NCYC)
+    first, _f, _e = edges(vvp, p_main)
+    lags = [first.get((PA, v), 0) - first.get((PB, v), 0) for v in (1, 0)]
+    lag_ok = len(fp) == len(fc) == 2 and [c - q for c, q in zip(fc, fp)] == [T11_PICK] * 2
+    print("    main   the POST / WAIT image: POSTs %s, WAITs consumed %s; lags %s (bound %d..%d)  %s"
+          % (fp, fc, lags, POST_LAG, POST_LAG + SLACK, "ok" if lag_ok else "*** FC - FP"))
+    if not lag_ok:
+        out.append("T11 main image: POSTs %s, consumes %s, want each FC = FP + %d" % (fp, fc, T11_PICK))
+    if not all(POST_LAG <= x <= POST_LAG + SLACK for x in lags):
+        out.append("T11 main image lags %s outside %d..%d" % (lags, POST_LAG, POST_LAG + SLACK))
+    return out
+
+
+T11_MUTANTS = [("M_FLAG_AV_LATE", "the POST's count seen one cycle late", ("before", "at", "c0"))]
 
 
 def late_checks(vvp, tmp):
@@ -528,6 +625,17 @@ def main() -> int:
     print("\n  RTL-11, timer T10 -- V2E4 FIXED (Wilson 12-01, option 1: a blocked WAIT's "
           "lateness capped at 2^14)")
     probs += late_checks(vvp, tmp)
+
+    print("\n  RTL-10, timer T11 -- the WAIT not late: picked at max(release, POST + 1)")
+    probs += t11_checks(vvp, tmp, p)
+    for d, what, arms in T11_MUTANTS:
+        mv = os.path.join(tmp, "flags_%s.vvp" % d)
+        build(mv, [d])
+        red = [a for a, g, _w in T11_ARMS if a in arms and t11_problems(a, t11_measure(mv, tmp, g))]
+        print("    must-fire %-15s %-38s %s" % (d, what, ("RED on %s" % ", ".join(red))
+                                                 if red else "*** SURVIVED"))
+        if sorted(red) != sorted(arms):
+            probs.append("%s survived on %s" % (d, sorted(set(arms) - set(red))))
 
     print("\n  the one-POST-per-cycle assertion (Wilson 11-19)")
     av = os.path.join(tmp, "flags_M_FLAG_POST2.vvp")
