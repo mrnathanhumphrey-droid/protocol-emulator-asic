@@ -134,6 +134,15 @@ KILLERS = {
     "M_HALF_NOW": "test/run_usbrx.py",           # M14's phase walk without the nop
     "M_QUAL_IGNORED": "test/run_usbaddr.py",     # Q1 glitch
     "M_QUAL_GT": "test/run_usbaddr.py",          # Q3b EOP 26 (RTL-13, timer T4)
+    # -- 12-01 blocks: registered here 12-01 (the gate was red on them since they landed) --
+    "M_FT_USB_NORAISE": "test/run_usbaddr.py",   # POS-4: A8 via FTUSB
+    "M_CAN_CRC_STALE": "test/run_can.py", "M_CAN_STUFF6": "test/run_can.py",
+    "M_CAN_STUFF_NOFLAG": "test/run_can.py", "M_CAN_NO_SJW": "test/run_can.py",   # RTL-17 glitch
+    "M_RECV_NO_REANCHOR": "test/run_recv.py",
+    "M_V2E2_NO_BACKSTOP": "test/run_v2e2_backstop.py",
+    "M_WIN_LATE_PASS": "test/run_window.py", "M_WIN_NOTE_SIDE": "test/run_window.py",
+    "M_WIN_NO_BLIND": "test/run_window.py", "M_WIN_NO_EARLY": "test/run_window.py",
+    "M_WIN_PRESCALE_X1": "test/run_window.py", "M_WIN_STALE": "test/run_window.py",
     "M_FT_HALTS": "test/run_usbaddr.py",         # A7 pending
     "M_FT_NOSKIP": "test/run_usbaddr.py",        # A13b OUT to 7
     # (moved from run_arm2 A4 with slot buffer piece 3, 11-22: the kept edge word left
