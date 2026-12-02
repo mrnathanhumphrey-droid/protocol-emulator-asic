@@ -165,7 +165,13 @@ timeout path. Each bound is rounded outward by one tick, so a reported
 violation is certain and an arrival in that one-tick band is not flagged. The
 host receives a notice naming the side and the lane for every window that
 fires, with no new status bit ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md),
-kind 6). Gate: `test/run_window.py`.
+kind 6). An edge that lands before the windowed `ARM` is armed is not missed:
+`WIN` snapshots the measured pin, and if the pin has moved to the `ARM`'s level
+by the time it arms, the window reads EARLY on its first armed cycle. A pulse
+that leaves and returns inside that interval is not seen. The loader accepts
+`WIN` directly before the windowed `ARM`, or with one `LEVEL` (the start pin's
+own edge) between them, so the window covers the whole interval. Gate:
+`test/run_window.py`, with a planted fault that drops the check.
 
 **Clock recovery.** On lanes 1–4 a self-timed `SHIFTIN` can be a recovered
 receive: NRZ, re-anchored at every edge of its pin to the edge plus half a bit
@@ -199,7 +205,10 @@ timed path.
 re-anchoring on edges, CRC16 checked on chip and exposed as a virtual pin, a
 response buffer in the SRAM's spare half, bus reset, device address and token
 check. The host microcontroller builds the packets; the chip meets the
-turnaround. Enumerating as a keyboard on a laptop is the goal and is not yet
+turnaround. After the device sends DATA, its wait for the host's handshake is
+windowed: if no handshake comes, the wait times out back to the token wait, so
+the host's next token is answered rather than swallowed (`test/run_usbaddr.py`,
+19 scenarios including a missing and a late ACK). Enumerating as a keyboard on a laptop is the goal and is not yet
 done.
 
 **PIT — the Protocol Inference Tile.** Point it at an unknown bus and it records

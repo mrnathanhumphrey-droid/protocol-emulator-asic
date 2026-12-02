@@ -357,7 +357,9 @@ The engine starts only on a program load: there is no start path at power-on.
   firing in the same cycle both reach the host, the lower lane first; notices
   are framed after any pending RX payload and the USB reset notice. Only a
   windowed `ARM` raises one, so an image that does not use `WIN` never sees a
-  kind-6 frame.
+  kind-6 frame. An edge that arrives between `WIN` and the windowed `ARM`'s
+  arming is reported EARLY on the first armed cycle (`WIN` snapshots the pin),
+  so a notice can follow the `ARM` immediately.
 
 - ⭐ **v2 bundle 6 (step 7a, Wilson 11-09): the USB device's host side.**
   While the USB lane is live (after its first USB receive):
