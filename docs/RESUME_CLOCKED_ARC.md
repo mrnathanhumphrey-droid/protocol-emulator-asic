@@ -96,14 +96,7 @@ the two port widths (`host_lane`, `rx_lane`) as `s_wrdata` already inlines PINW.
   planted use-before-declare, `LW` changed with the ports untouched, one more
   sign conversion — all red. Vivado elaboration is the second check whenever
   the FPGA build runs.
-- **The four pinned slang warnings, classified (all benign by arithmetic):**
-
-| line (pe_engine.v) | warning | what it does | why benign |
-| --- | --- | --- | --- |
-| `hdr_byte_addr`: `base = ln * HDR_BYTES[AW-1:0]` | ArithOpMismatch (3-bit × 8-bit) | header byte address of lane `ln` | the context widens `ln` to 8 bits; max 4 × 7 = 28 < 256 |
-| `assign hix[gs] = gs * SPL + (… l_sel[gs] ? 1 : 0)` | SignConversion (integer → 4 bits) | head slot index of lane `gs` | never negative; max 4 × 2 + 1 = 9 < 16 |
-| `assign six[gs] = gs * SPL + (… !l_sel[gs] ? 1 : 0)` | SignConversion | spare slot index of lane `gs` | same bound, 9 < 16 |
-| `wire fix = pl * SPL + (… pslot ? 1 : 0)` | ArithOpMismatch (3-bit × integer) | the slot a refill fills | `pl` unsigned makes the expression unsigned; max 9 < 16 |
+- **The four pinned slang warnings -- retired by DEF-7 (12-01).** `hdr_byte_addr`'s `ln * HDR_BYTES`, `hix`/`six`'s `gs * SPL`, and `fix`'s `pl * SPL` (ArithOpMismatch x2, SignConversion x2, all benign by arithmetic: max 28 < 256 and 9 < 16) are now sized explicitly, proven unchanged by the split equivalence (`model/eqsplit`, whole top, `equiv_status -assert`). Both pins are 0; the only remaining warnings are inside `pe_pit_s12`, the declared W1 debt.
 
 ### HC1 — W1 eligibility is HS + 2 after the decision, not HS + 1
 

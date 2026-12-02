@@ -29,7 +29,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["src/pe_store.v", "src/pe_engine.v", "src/project.v"]
-PINNED = {"ArithOpMismatch": 2, "SignConversion": 2}
+PINNED = {"ArithOpMismatch": 0, "SignConversion": 0}   # DEF-7 (12-01): the four pinned lines sized explicitly; 0 outside pe_pit_s12
 LW_PORTS = ("host_lane", "rx_lane")
 
 try:
@@ -184,12 +184,12 @@ def main():
             anchor, anchor + "  wire mf_ubd = winner_v_q;   // PLANTED\n", 1),
         "LW changed, ports untouched": eng.replace(
             lw_def, lw_def.replace("? 3 : 4", "? 3 : 5"), 1),
-        # the existing warning's OWN pattern (a genvar x SPL into 4 bits),
+        # the retired warning's OWN pattern (genvar x SPL into 4 bits: hix/six before DEF-7),
         # planted once more inside the same generate: a constant would not warn
         "one more sign conversion": eng.replace(
-            "      assign hix[gs] = gs * SPL",
+            "      assign hix[gs] = GS0",
             "      wire [3:0] mf_sc = gs * SPL + (l_sel[gs] ? 1 : 0);   // PLANTED\n"
-            "      assign hix[gs] = gs * SPL", 1),
+            "      assign hix[gs] = GS0", 1),
     }
     for name, text in plants.items():
         if text == eng:

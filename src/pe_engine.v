@@ -843,7 +843,7 @@ module pe_engine #(
   function [AW-1:0] hdr_byte_addr(input [LW-1:0] ln, input [HBW-1:0] by);
     reg [AW-1:0] base;
     begin
-      base          = ln * HDR_BYTES[AW-1:0];
+      base          = {{(AW-LW){1'b0}}, ln} * HDR_BYTES[AW-1:0];
       hdr_byte_addr = base + {{(AW-HBW){1'b0}}, by};
     end
   endfunction
@@ -1434,8 +1434,9 @@ module pe_engine #(
   generate
     for (gs = 0; gs < N_LANES; gs = gs + 1) begin : g_slot
       // sized (slang ArithOpMismatch / SignConversion): the lane's first slot as a SIW-bit constant
-      assign hix[gs] = gs * SPL + (((SPL > 1) &&  l_sel[gs]) ? 1 : 0);
-      assign six[gs] = gs * SPL + (((SPL > 1) && !l_sel[gs]) ? 1 : 0);
+      localparam [SIW-1:0] GS0 = gs * SPL;
+      assign hix[gs] = GS0 + {{(SIW-1){1'b0}}, ((SPL > 1) &&  l_sel[gs])};
+      assign six[gs] = GS0 + {{(SIW-1){1'b0}}, ((SPL > 1) && !l_sel[gs])};
     end
   endgenerate
 
@@ -1832,7 +1833,8 @@ module pe_engine #(
   // this; `M_FLAG_POST2` (a POST that also counts its neighbour) is its planted case
   // (run_flags). It replaces the withdrawn "two simultaneous POSTs" must-fire.
   reg  [FCW-1:0] fl_post_q [0:N_FLAGS-1];
-  integer fl_k, fl_n;
+  integer fl_k;
+  reg [7:0] fl_n;
   // ⛔ EVERY `*** ASSERT pe_engine` MONITOR SPEAKS ONLY AFTER A RESET HAS BEEN SEEN (src/project.v's
   // s12 rule, 11-12). Verilator has no X: under `--x-initial unique` the engine's rst_n and the
   // state the monitors read start at arbitrary values, and before the first reset the `else`
@@ -1843,10 +1845,10 @@ module pe_engine #(
     if (rst_n === 1'b0) ck_rst_seen <= 1'b1;
   wire ck_live = ck_rst_seen && rst_n === 1'b1;
   always @(posedge clk) begin
-    fl_n = 0;
+    fl_n = 8'd0;
     for (fl_k = 0; fl_k < N_FLAGS; fl_k = fl_k + 1) begin
       if (rst_n && fl_post[fl_k] !== fl_post_q[fl_k] && ^fl_post_q[fl_k] !== 1'bx)
-        fl_n = fl_n + ((fl_post[fl_k] - fl_post_q[fl_k]) & {FCW{1'b1}});
+        fl_n = fl_n + {{(8-FCW){1'b0}}, ((fl_post[fl_k] - fl_post_q[fl_k]) & {FCW{1'b1}})};
       fl_post_q[fl_k] <= fl_post[fl_k];
     end
     if (fl_n > 1)
@@ -3338,7 +3340,8 @@ module pe_engine #(
   // `hix`/`six`, but keyed on the LATCHED `pl`/`pslot` rather than on a lane's
   // current select -- a refill must land in the slot that was chosen when it
   // was issued, not in whatever is the head by the time it completes.
-  wire [SIW-1:0]        fix = pl * SPL + (((SPL > 1) && pslot) ? 1 : 0);
+  localparam [SIW-1:0] SPL_S = SPL;
+  wire [SIW-1:0]        fix = {{(SIW-LW){1'b0}}, pl} * SPL_S + {{(SIW-1){1'b0}}, ((SPL > 1) && pslot)};
 
   // =====================================================================
   // ⭐⭐ THE SLOT AND THE BUFFER (Wilson 11-21, piece 2): agent 2's
@@ -3699,7 +3702,7 @@ module pe_engine #(
           if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: slot issue for lane %0d ahead of USB receive's branch-1 refill, at %0t",
                    pl, $time);
         for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1)
-          if (ck_sq[ck_k] && ck_k != pl && ck_t[ck_k] < ck_t[pl])
+          if (ck_sq[ck_k] && ck_k[LW-1:0] != pl && ck_t[ck_k] < ck_t[pl])
             if (ck_live) $display("*** ASSERT pe_engine SLOTFCFS: slot served lane %0d (raised %0d) ahead of lane %0d (raised %0d), at %0t",
                      pl, ck_t[pl], ck_k, ck_t[ck_k], $time);
       end else if (ck_scan && |ck_sq && !(ck_usbp && pst == P_REQ && pl == USB_LANE[LW-1:0])) begin
@@ -3791,7 +3794,7 @@ module pe_engine #(
       ck_k9f <= ft_edge_flush;
       for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1)
         // K10: an edge acts only from the arming writeback + 1
-        if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)
+        if (arm_hit[ck_k] && st == ST_WB && cur == ck_k[LW-1:0] && cur_act[ACT_W-1 -: OP_W] == OP_ARM)
           if (ck_live) $display("*** ASSERT pe_engine K10: lane %0d's edge acted in its arming writeback cycle, at %0t",
                    ck_k, $time);
       if (ck_dec && dec_v) begin
@@ -3842,6 +3845,7 @@ module pe_engine #(
 `endif
 
   integer i;
+  integer pl_i;
 
   // =====================================================================
   // THE FETCH ADDRESS -- loop-aware, so a looping re-arm never flushes
@@ -4364,11 +4368,13 @@ module pe_engine #(
             if (cap_raise) sq_n[pl] <= 2'd2;
 `endif
             else if (sq_n[pl] != 2'd0) sq_n[pl] <= sq_n[pl] - 2'd1;
-            if (cap_raise)
+            if (cap_raise) begin
+              pl_i = $signed({{(32-LW){1'b0}}, pl});
               for (i = 0; i < N_LANES; i = i + 1) begin
-                sq_old[i*N_LANES + pl] <= (sq_n[i] != 2'd0) && (i != pl);
-                sq_old[pl*N_LANES + i] <= 1'b0;
+                sq_old[i*N_LANES + pl_i] <= (sq_n[i] != 2'd0) && (i != pl_i);
+                sq_old[pl_i*N_LANES + i] <= 1'b0;
               end
+            end
             end
             pkill     <= 1'b0;
             pst       <= P_SCAN;
@@ -6110,7 +6116,7 @@ module pe_symgen (
   // the first slot of the first byte lasted 1 cycle (run_symgen, measured: every
   // configuration). The engine's priming comment records the same trap. The
   // functions are fine inside the clocked block, where they are called at the edge.
-  wire [5:0] len_cur = lens[slot*6 +: 6];
+  wire [5:0] len_cur = lens[({3'd0, slot} * 5'd6) +: 6];
   wire last_cyc  = (cnt == len_cur - 6'd1);
   wire last_slot = (slot == k_m1);
   wire last_bit  = (bit_i == nb_q);
