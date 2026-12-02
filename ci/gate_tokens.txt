@@ -67,6 +67,7 @@ model/gen_op_reads.py               ^\s*GATE op-reads: PASSED\s*$
 model/gate_sim_runs.py              ^\s*GATE sim-runs: PASSED\s*$
 model/gate_formal_miters.py         ^\s*GATE formal-miters: PASSED\s*$
 model/gate_rowmux_equiv.py          ^\s*GATE rowmux-equiv: PASSED\s*$
+model/gate_yosys_check.py          ^\s*GATE yosys-check: PASSED\s*$
 model/gate_i2c_hw_witness.py        ^\s*GATE i2c-hw-witness: PASSED\s*$
 model/gate_onewire_hw_witness.py    ^\s*GATE onewire-hw-witness: PASSED\s*$
 model/gate_flow_config.py           ^\s*GATE flow-config: PASSED\s*$

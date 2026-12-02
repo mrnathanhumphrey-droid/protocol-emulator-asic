@@ -46,6 +46,7 @@ prepush model/gen_op_reads.py
 prepush model/gate_sim_runs.py
 prepush model/gate_formal_miters.py
 prepush model/gate_rowmux_equiv.py
+prepush model/gate_yosys_check.py
 prepush model/gate_clock_consistency.py
 prepush model/gate_clock_literals.py
 ci-only model/gate_clock_cross.py shard sim2: simulations + kill audit, ~610 s in CI

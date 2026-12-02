@@ -324,6 +324,11 @@ GATES=(
   # pe_rowmux, simulation the unpacked one (~6.7x faster); Yosys proves them
   # equal at SW 7/4/3 every push, and M_ROWMUX_NODE must be NOT PROVEN. Seconds.
   model/gate_rowmux_equiv.py
+  # ⛔⛔ THE HARDEN'S PRE-SYNTHESIS CHECK, LOCALLY (harden 46847969781 J1): an
+  # integer shared by a comb and a clocked block is a two-driver reg that only
+  # yosys `check` sees -- LibreLane quit on it. info.yaml's sources + config.json's
+  # defines, proc, check -assert; the 12-01 defect re-planted must be red. Seconds.
+  model/gate_yosys_check.py
   # ⛔⛔ THE CLOCK (Wilson 11-03): every copy of it agrees with its board config
   # (info.yaml / fpga/board.yaml) and every derived real-time count meets its
   # spec at that clock; and no typed clock returns outside model/clock.py.

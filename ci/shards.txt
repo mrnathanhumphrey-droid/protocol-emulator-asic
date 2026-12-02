@@ -99,6 +99,7 @@ fast model/gen_op_reads.py
 fast model/gate_sim_runs.py
 fast model/gate_formal_miters.py
 fast model/gate_rowmux_equiv.py
+fast model/gate_yosys_check.py
 fast model/gate_clock_consistency.py
 fast model/gate_clock_literals.py
 sim2 model/gate_clock_cross.py
