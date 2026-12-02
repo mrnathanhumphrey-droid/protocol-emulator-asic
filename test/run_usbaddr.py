@@ -35,8 +35,10 @@ THE GOLDEN: test/usbdev.py (USB 2.0 §7.1, §8). Bench: test/tb_usbdev.v.
   A13c a DATA0 with no token: no reply; next SETUP ACKed
   A13d a DATA0 shaped like a token to the pending address: no commit
   Q2   pe_isa refuses a USB image drawing queue 2 (and accepts the device's)
+  Q3a/b/c (RTL-13, timer T4) the skipped reply's EOP SE0 at USB_N_J - 1 / USB_N_J / + 1
+       cycles: under, the IN after it is lost and the next answered; at and over, both answered
   must-fires: M_ADDR_EARLY M_ADDR_NOCHECK M_ADDR_ACK_ONLY M_EP_NOCHECK
-     M_CRC5_OK M_ADDR_OK_EARLY M_COMMIT_ON_DATA M_CTL_AS_QUEUE M_FT_USB_NORAISE (RTL), and
+     M_CRC5_OK M_ADDR_OK_EARLY M_COMMIT_ON_DATA M_CTL_AS_QUEUE M_FT_USB_NORAISE M_QUAL_GT (RTL), and
      M_SYNC_ABORT_REARM M_PID_ANY M_HS_PLAIN (program) -- each red in its target scenario
 
 POSITIVE TOKEN: `GATE usbaddr: PASSED`.
@@ -189,6 +191,17 @@ SCEN = {
     "Q2 short EOP": ([("A", 800, P(T(IN, 7))), ("H", 0, short_eop(D0(GETDESC), 39)),
                       ("H", 0, IN0)], [],
                      dict(pk=[("NAK", 2)]), 16000),
+    # ⭐ RTL-13 (timer T4, the SE0 -> QUAL bound): the skipped reply's EOP SE0 cut to
+    # USB_N_J - 1, USB_N_J, USB_N_J + 1 cycles (pe_engine: `usb_qual_ok = usb_se0c >= USB_N_J`,
+    # read in the J-rise cycle, so a run of exactly USB_N_J qualifies). Under: arm_j does
+    # NOT fire on the reply's EOP, the IN at T_IPD is lost, the lane re-arms on that IN's own
+    # EOP and the next IN is NAKed. At and over: the reply's EOP is the EOP, both INs NAKed.
+    # No bus reset in any (N_RST is far above). `M_QUAL_GT` (> for >=) turns Q3b red.
+    **{"Q3%s EOP %d" % (s, clock.usb_se0q_n() + d): (
+        [("A", 800, P(T(IN, 7))), ("H", 0, short_eop(D0(GETDESC), clock.usb_se0q_n() + d)),
+         ("H", 0, IN0), ("H", 1500, IN0)], [],
+        dict(pk=[("NAK", 3)] if d < 0 else [("NAK", 2), ("NAK", 3)]), 20000)
+       for s, d in (("a", -1), ("b", 0), ("c", 1))},
     "A13c stray DATA": ([("A", 800, D0(GETDESC)), ("H", 300, P(T(S, 0))), ("H", 0, D0(GETDESC))], [],
                         dict(pk=[("ACK", 2)]), 18000),
     "A13d data commit": ([("A", 800, IN0), ("A", 4000, D0(T(S, 5)[2:] + [0] * 6)), ("H", 1500, IN0)],
@@ -214,6 +227,7 @@ MUTANTS = [
     ("M_FT_HALTS", "the window's timeout halts the lane", "A7 pending", False),
     ("M_FT_NOSKIP", "the window's edge does not skip PC+1", "A13b OUT to 7", False),
     ("M_QUAL_IGNORED", "arm_j's SE0 qualifier ignored", "Q1 glitch", False),
+    ("M_QUAL_GT", "arm_j's SE0 qualifier as > USB_N_J (T4 by one)", "Q3b EOP %d" % clock.usb_se0q_n(), False),
     # POS-4 (Wilson 12-01, OD-12): the old windowless handshake wait swallows A10c's SETUP;
     # and the USB lane's FT ARM raising no slot request (its edge word not fetched first,
     # so not ready at the edge) is reported by the engine's FTUSB check / the measured margin

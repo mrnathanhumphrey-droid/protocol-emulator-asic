@@ -133,6 +133,7 @@ KILLERS = {
     "M_GLOBAL_STALL": "test/run_mutants.py",     # progress.vh layer S, corpus_all5
     "M_HALF_NOW": "test/run_usbrx.py",           # M14's phase walk without the nop
     "M_QUAL_IGNORED": "test/run_usbaddr.py",     # Q1 glitch
+    "M_QUAL_GT": "test/run_usbaddr.py",          # Q3b EOP 26 (RTL-13, timer T4)
     "M_FT_HALTS": "test/run_usbaddr.py",         # A7 pending
     "M_FT_NOSKIP": "test/run_usbaddr.py",        # A13b OUT to 7
     # (moved from run_arm2 A4 with slot buffer piece 3, 11-22: the kept edge word left

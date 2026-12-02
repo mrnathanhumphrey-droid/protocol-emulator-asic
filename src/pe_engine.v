@@ -2576,7 +2576,13 @@ module pe_engine #(
   // latency. USB_N_J is clock.usb_se0q_n() -- the midpoint of (TLST, TLEOPR]
   // across the band and every target -- held equal by gate_clock_consistency.
   localparam integer USB_N_J = 26;
+  // `M_QUAL_GT` (RTL-13, timer T4): the comparison moved by one -- a run of exactly USB_N_J
+  // no longer qualifies (run_usbaddr Q3b must turn red).
+`ifdef M_QUAL_GT
+  assign usb_qual_ok = (usb_se0c > USB_N_J[7:0]);
+`else
   assign usb_qual_ok = (usb_se0c >= USB_N_J[7:0]);
+`endif
   wire              usb_se0 = usb_sv & ~pin_in[usb_sp] & ~pin_in[usb_sn];
 `ifdef M_RST_ANY
   wire              usb_rst_en = usb_sv;       // the mutant: not gated on the USB lane being live

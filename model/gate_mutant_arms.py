@@ -284,6 +284,7 @@ EXPECT = {
     "M_GLOBAL_STALL":     (2, None),   # readiness without the head-valid term
     "M_HALF_NOW":         (2, None),   # the HALF request ignored at the rebase
     "M_QUAL_IGNORED":     (2, None),   # arm_j's SE0 qualifier ignored
+    "M_QUAL_GT":          (2, None),   # RTL-13 (T4): the SE0 qualifier as > USB_N_J
     "M_FT_HALTS":         (2, None),   # FT's timeout halts the lane
     "M_FT_SCAN_RACE":     (2, None),   # the scan may select a lane its FT edge flushes
     "M_PRIME_NEWPRIO":    (2, None),   # the (b') prefetch target during priming too
