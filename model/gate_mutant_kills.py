@@ -134,6 +134,7 @@ KILLERS = {
     "M_HALF_NOW": "test/run_usbrx.py",           # M14's phase walk without the nop
     "M_QUAL_IGNORED": "test/run_usbaddr.py",     # Q1 glitch
     "M_QUAL_GT": "test/run_usbaddr.py",          # Q3b EOP 26 (RTL-13, timer T4)
+    "M_FT_TMO_LATE": "test/run_usbaddr.py",      # T6c reply +1 (RTL-14, timer T6)
     # -- 12-01 blocks: registered here 12-01 (the gate was red on them since they landed) --
     "M_FT_USB_NORAISE": "test/run_usbaddr.py",   # POS-4: A8 via FTUSB
     "M_CAN_CRC_STALE": "test/run_can.py", "M_CAN_STUFF6": "test/run_can.py",

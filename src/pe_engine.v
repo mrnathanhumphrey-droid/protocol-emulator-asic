@@ -2420,7 +2420,13 @@ module pe_engine #(
   // ⭐ SYMDEF (the symbol generator's config word) is TIMED by the lane's header
   // period `t`: its delay field is config payload, so like a branch it adds a
   // defined value instead -- never config bits read as a delay.
+  // `M_FT_TMO_LATE` (RTL-14, timer T6): a FALLTHROUGH ARM's deadline one cycle late -- an
+  // edge one cycle past the response window is taken as the reply (run_usbaddr T6c red).
+`ifdef M_FT_TMO_LATE
+  wire [DLY_W-1:0] a_dly_sg = (a_op == OP_SYMDEF) ? l_t[cur_rel] : a_dly_wb + {{(DLY_W-1){1'b0}}, (a_op == OP_ARM) & a_mod[1]};
+`else
   wire [DLY_W-1:0] a_dly_sg = (a_op == OP_SYMDEF) ? l_t[cur_rel] : a_dly_wb;
+`endif
   wire [DLY_W-1:0] wb_dly = (ck_act & (l_ckph[cur_rel] == CK_HIGH) & half_v[cur_rel])
                             ? (a_dly >> 1) : a_dly_sg;
   // ⚠ THE TWO OPCODES COUNT BITS DIFFERENTLY, and this is pre-existing ISA

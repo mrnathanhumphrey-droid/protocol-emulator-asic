@@ -37,8 +37,11 @@ THE GOLDEN: test/usbdev.py (USB 2.0 §7.1, §8). Bench: test/tb_usbdev.v.
   Q2   pe_isa refuses a USB image drawing queue 2 (and accepts the device's)
   Q3a/b/c (RTL-13, timer T4) the skipped reply's EOP SE0 at USB_N_J - 1 / USB_N_J / + 1
        cycles: under, the IN after it is lost and the next answered; at and over, both answered
+  T6a/b/c (RTL-14, timer T6) the foreign reply's SOP edge at the RTOP FT ARM's deadline - 1 /
+       deadline / + 1 (release + resp_window): inside, skipped as the reply (FT edge); past, the
+       timeout to TOP, the next IN answered; no bus reset, no engine check. No reply at all is A13g
   must-fires: M_ADDR_EARLY M_ADDR_NOCHECK M_ADDR_ACK_ONLY M_EP_NOCHECK
-     M_CRC5_OK M_ADDR_OK_EARLY M_COMMIT_ON_DATA M_CTL_AS_QUEUE M_FT_USB_NORAISE M_QUAL_GT (RTL), and
+     M_CRC5_OK M_ADDR_OK_EARLY M_COMMIT_ON_DATA M_CTL_AS_QUEUE M_FT_USB_NORAISE M_QUAL_GT M_FT_TMO_LATE (RTL), and
      M_SYNC_ABORT_REARM M_PID_ANY M_HS_PLAIN (program) -- each red in its target scenario
 
 POSITIVE TOKEN: `GATE usbaddr: PASSED`.
@@ -114,6 +117,55 @@ def short_eop(pk, n):
 SA_LOAD = at(7000, V.ctl(I.ctl_pending_addr(5)) + V.load(V.ZLP_LINE))
 IN0 = P(T(IN, 0))
 PEND5 = [(1, 5)]
+
+#: ⭐ RTL-14 (timer T6, the USB response window): the RTOP FT ARM after a token to another
+#: address -- act_arm(DP, rise, resp_window(), ft) -- is released at R and its deadline is
+#: R + resp_window() (the ARM writeback adds the delay to the release timestamp). The timeout
+#: pick and an edge in the SAME cycle: the edge wins (ArmFT), so the last reply taken is the
+#: one whose arm_hit lands ON the deadline; one cycle later the lane has fallen through to PC+1
+#: (REARM -> TOP). MEASURED on the bench (IN to 7, then the reply): the ARM armed (`FR`) at
+#: E + T6_ARMED (E = the token's SE0 -> J; released 3 cycles before: pick, drive, writeback),
+#: an SOP driven at c is the FT edge printed (`FX`) at c + T6_SYNC. So the edge printed at
+#: FR + resp_window() - 2 is the last inside. t6_problems re-derives both on every run.
+T6_ARMED, T6_SYNC = 137, 3
+
+
+def t6_x(d):
+    """the 'H' offset (from the token's release, E + D) that puts the reply's edge d cycles
+    past the deadline (its SOP K is the packet's second bit: + D)"""
+    return T6_ARMED + V.resp_window() - 2 - T6_SYNC - 2 * V.D + d
+
+
+def t6_problems(name, res, host, d):
+    """T6's exact judge: the RTOP FT ARM armed at E + T6_ARMED, the reply's SOP d cycles from
+    the deadline's edge; d <= 0 -> the FT edge on that SOP (+ T6_SYNC), d > 0 -> no FT edge.
+    -> (problems, (armed - E, edge - armed or None))"""
+    probs = []
+    e = res["hp"][0][0] + host[0][2][1]
+    fr = [c for c, h in res["fr"] if h == 0]
+    if len(res["hp"]) < 2 or not fr:
+        return ["%s: T6: no reply sent or no RTOP FT ARM (%s, %s)" % (name, res["hp"], res["fr"])], None
+    fr = fr[0]
+    sop = res["hp"][1][0] + V.D
+    last = fr + V.resp_window() - 2
+    if fr - e != T6_ARMED:
+        probs.append("%s: T6: the RTOP ARM armed at E + %d, not E + %d (re-derive t6_x)"
+                     % (name, fr - e, T6_ARMED))
+    if sop + T6_SYNC - last != d:
+        probs.append("%s: T6: the reply's edge sits %d from the deadline, not %d"
+                     % (name, sop + T6_SYNC - last, d))
+    fx = [c for c, h, _k in res["fx"] if h == 0 and c >= fr]
+    if d <= 0 and fx != [sop + T6_SYNC]:
+        probs.append("%s: T6: reply inside the window (deadline %+d) not taken as the FT edge at %d: %s"
+                     % (name, d, sop + T6_SYNC, fx))
+    if d > 0 and fx:
+        probs.append("%s: T6: reply past the window (deadline %+d) taken as the FT edge at %s"
+                     % (name, d, fx))
+    return probs, (fr - e, (fx[0] - fr) if fx else None)
+
+
+#: the base run's T6 measurements: [(name, d, armed - E, edge - armed or None)]
+T6_MEAS = []
 COMMIT5 = [(1, 5), (0, 5)]
 
 SCEN = {
@@ -202,6 +254,16 @@ SCEN = {
          ("H", 0, IN0), ("H", 1500, IN0)], [],
         dict(pk=[("NAK", 3)] if d < 0 else [("NAK", 2), ("NAK", 3)]), 20000)
        for s, d in (("a", -1), ("b", 0), ("c", 1))},
+    # ⭐ RTL-14 (timer T6, the response window's bound): the foreign reply's SOP edge one cycle
+    # inside, ON, and one cycle past the RTOP FT ARM's deadline (t6_x, t6_problems). Inside and
+    # on: skipped as the reply (FT edge -> its EOP -> TOP); past: the timeout (REARM -> TOP),
+    # TOP armed only after that SOP, so it catches a later edge of the reply and drops it; the
+    # IN after it is answered either way. A legal reply starts by E + resp_window (TRSPIPD2);
+    # this one starts ~130 cycles later. `M_FT_TMO_LATE` (deadline + 1) turns T6c red.
+    **{"T6%s reply %+d" % (s, d): (
+        [("A", 800, P(T(IN, 7))), ("H", t6_x(d), D0(GETDESC)), ("H", 300, IN0)], [],
+        dict(pk=[("NAK", 2)], t6=d), 16000)
+       for s, d in (("a", -1), ("b", 0), ("c", 1))},
     "A13c stray DATA": ([("A", 800, D0(GETDESC)), ("H", 300, P(T(S, 0))), ("H", 0, D0(GETDESC))], [],
                         dict(pk=[("ACK", 2)]), 18000),
     "A13d data commit": ([("A", 800, IN0), ("A", 4000, D0(T(S, 5)[2:] + [0] * 6)), ("H", 1500, IN0)],
@@ -228,6 +290,7 @@ MUTANTS = [
     ("M_FT_NOSKIP", "the window's edge does not skip PC+1", "A13b OUT to 7", False),
     ("M_QUAL_IGNORED", "arm_j's SE0 qualifier ignored", "Q1 glitch", False),
     ("M_QUAL_GT", "arm_j's SE0 qualifier as > USB_N_J (T4 by one)", "Q3b EOP %d" % clock.usb_se0q_n(), False),
+    ("M_FT_TMO_LATE", "the FT ARM's deadline one cycle late (T6 by one)", "T6c reply +1", False),
     # POS-4 (Wilson 12-01, OD-12): the old windowless handshake wait swallows A10c's SETUP;
     # and the USB lane's FT ARM raising no slot request (its edge word not fetched first,
     # so not ready at the edge) is reported by the engine's FTUSB check / the measured margin
@@ -277,7 +340,13 @@ def run_all(vvp, tmp, tag, pool, img, names=None):
         jobs[name] = (host, exp, pool.submit(V.sim, vvp, img, hf, lf, ncyc))
     res, sops, jits = {}, [], []
     for name, (host, exp, fut) in jobs.items():
-        p, s, j = V.judge(name, fut.result(), host, exp)
+        r = fut.result()
+        p, s, j = V.judge(name, r, host, exp)
+        if "t6" in exp and r["end"]:
+            tp, tm = t6_problems(name, r, host, exp["t6"])
+            p = p + tp
+            if tag == "base" and tm:
+                T6_MEAS.append((name, exp["t6"]) + tm)
         res[name] = p
         sops += s
         jits += j
@@ -486,6 +555,13 @@ def main() -> int:
                  max((a for _n, a, _e in fm), default="-"), min(ems, default="-")))
         if not ems or min(ems) <= 0:
             probs.append("POS-4: no positive measured edge margin (%s)" % (ems or "no edge"))
+        # RTL-14 MEASURED: the RTOP FT ARM's deadline (T6)
+        for n, d, a, ed in T6_MEAS:
+            print("    T6 MEASURED: %-14s RTOP ARM armed E + %d; reply edge at deadline %+d -> %s"
+                  % (n, a, d, ("FT edge, armed + %d (window %d)" % (ed, V.resp_window()))
+                     if ed is not None else "timeout to TOP"))
+        if len(T6_MEAS) != 3:
+            probs.append("T6: %d of 3 measurements" % len(T6_MEAS))
         print("\n  must-fires (each red in its target scenario)")
         for d, what, target, prog in MUTANTS:
             if prog:

@@ -190,6 +190,8 @@ SITES = [
     ("wire [DLY_W-1:0] a_dly_wb = a_is_br ? {{(DLY_W-BPW-PINB_W){1'b0}}, br_wait} : a_dly;", "DEF", "writeback delay"),
     ("wire [DLY_W-1:0] a_dly_sg = (a_op == OP_SYMDEF) ? l_t[cur_rel] : a_dly_wb;", "DEF",
      "writeback delay (SYMDEF: the lane's header period, its delay bits are payload)"),
+    ("wire [DLY_W-1:0] a_dly_sg = (a_op == OP_SYMDEF) ? l_t[cur_rel] : a_dly_wb + {{(DLY_W-1){1'b0}}, (a_op == OP_ARM) & a_mod[1]};",
+     "DEF", "mutant arm (M_FT_TMO_LATE, RTL-14)"),
     ("? (a_dly >> 1) : a_dly_sg;", ALL, "the writeback timestamp advance: every op's delay (branch: its wait)"),
     ("wire [BPW-1:0] ck_nbits = ck_shift ? (a_cnt", "DEF", "clocked bit count"),
     (": a_cnt;", ("SHIFT", "SHIFTI", "SHIFTIN"), "ck_nbits, read by the clocked shift path"),

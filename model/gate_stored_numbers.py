@@ -357,7 +357,7 @@ SITES = [
          "(the Lean restart theorem extended to lifted words), then removed"),
     Site("model/lane_cert.py", "ROUTE_B_MEASURED_MIN", RECORD,
          "POS-4 route (b): the least cycles the handshake FT ARM's edge word landed before "
-         "the host's SOP edge, over all 19 run_usbaddr scenarios and run_usbrst",
+         "the host's SOP edge, over all 25 run_usbaddr scenarios and run_usbrst",
          "test/run_usbaddr.py", "0d2e886 (W3 MEASURED lines; run_usbrst likewise)",
          "reported beside the route (b) bound in check 20's exemption lines; it never "
          "exempts anything (the bound does). Re-run run_usbaddr / run_usbrst after any change "
