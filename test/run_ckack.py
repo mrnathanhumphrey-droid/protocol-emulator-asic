@@ -35,6 +35,20 @@ MUST-FIRES:
   * `M_TX_LOAD_ANYPHASE` (the pre-fix silicon, fix #2): the address bytes go
     out misaligned, so no well-formed read appears and the intended bytes
     are never read.
+  * `M_CK_WDOG_GT` (RTL-12, timer T3): the watchdog compare as `>` -- the
+    wd_p1 park (bound + 1) completes instead of halting.
+
+TIMER T3, THE STRETCH WATCHDOG (RTL-12, the timer audit). A REAL stretch past
+the bound -- the peer holds SCL, not a stuck park (the false halt, erratum E2,
+is run_ftflush's park witness / M_PARK_STUCK). The bound is CK_STRETCH_TO
+ticks of CK_STRETCH_PRE cycles of park; at CK_PRE = 4 (the tick count is
+fixed from the shipped prescaler, so the SAME TO) it is 4 x TO cycles. The
+peer stretches read bit 16 once; the park is LATE - WD_OFS cycles (measured).
+  wd_m1 / wd_0   park bound - 1 / bound: the read completes, 5B E2 every loop
+  wd_p1 / wd_far park would be bound + 1 / ~4,800: lane 0 halts EXACTLY
+                 bound + 1 cycles after the park's first cycle, the stretch
+                 sticky the same cycle, status bits 7 (CLOCK-STRETCH) and 3
+                 (ovr) set (HOST_INTERFACE.md, the status byte)
 
 ⚠ LOCAL ONLY, like `run_i2c.py`: sigrok-cli runs in WSL and CI does not
 install it, so this runs under `model/a2/run_a2.py`.
@@ -114,6 +128,12 @@ def commanded_rise_subs():
              "// S_CK_COMMANDED_RISE")]
 
 
+#: TIMER T3 (RTL-12): the watchdog arms' prescaler (the tick COUNT stays the
+#: shipped CK_STRETCH_TO); WD_OFS = LATE minus the park it gives (measured
+#: 12-01: LATE 400 -> park 229, 686 -> 515), and the far arm's LATE
+WD_PRE, WD_OFS, WD_FAR = 4, 171, 5000
+
+
 def stretch_timeout():
     """CK_STRETCH_PRE * CK_STRETCH_TO at the chip's clock, from model/clock.py
     -- the ONE source (Wilson 11-12). This read a literal out of pe_engine.v
@@ -184,12 +204,17 @@ def engine(kind):
     return out
 
 
-def build(kind, late, skip, once):
+def build(kind, late, skip, once, pre=None):
     os.makedirs(SCRATCH, exist_ok=True)
-    out = os.path.join(SCRATCH, "ck_%s_%d_%d_%d.vvp" % (kind, late, skip, once))
+    out = os.path.join(SCRATCH, "ck_%s_%d_%d_%d%s.vvp"
+                       % (kind, late, skip, once, "_p%d" % pre if pre else ""))
     cmd = [tool("iverilog"), "-g2012", "-o", out, "-s", "tb_ckack",
            "-Ptb_ckack.LATE=%d" % late, "-Ptb_ckack.LATE_SKIP=%d" % skip,
            "-Ptb_ckack.LATE_ONCE=%d" % once]
+    if pre:
+        cmd.append("-Ptb_ckack.CK_PRE=%d" % pre)
+    if kind == "wdgt":
+        cmd.append("-DM_CK_WDOG_GT")
     if kind == "noalt":
         cmd.append("-DM_CK_NO_ALTERNATE")
     if kind == "oldtx":
@@ -211,9 +236,9 @@ def build(kind, late, skip, once):
 
 
 def run_arm(name, kind, late, skip, once, ncyc, devw="A0", devr="A1",
-            img_name="ckack.hex"):
+            img_name="ckack.hex", pre=None):
     img = os.path.join(SCRATCH, img_name)
-    vvp = build(kind, late, skip, once)
+    vvp = build(kind, late, skip, once, pre)
     dump = os.path.join(ROOT, "probe_ckack_%s.bin" % name)
     with open(img, encoding="ascii") as fh:
         nb = len(fh.read().split())
@@ -231,6 +256,9 @@ def run_arm(name, kind, late, skip, once, ncyc, devw="A0", devr="A1",
     st = dict(re.findall(r"(\w+)=(\d+)", next(
         l for l in txt.splitlines() if l.startswith("STICKY"))))
     park = int(re.search(r"PARK max=(\d+)", txt).group(1))
+    wd = dict((k, int(v, 16) if k == "status" else int(v)) for k, v in re.findall(
+        r"(park_t0|halt|err|status)=(-?[0-9a-fx]+)", next(
+            l for l in txt.splitlines() if l.startswith("WDOG"))))
     fails = [l for l in txt.splitlines() if "*** FAIL" in l]
     # ⛔ ONE DECODE AT A TIME: `sigrok_i2c` writes ONE fixed wrapper script,
     # so two arms decoding at once can each run the other's dump. MEASURED:
@@ -238,7 +266,7 @@ def run_arm(name, kind, late, skip, once, ncyc, devw="A0", devr="A1",
     with _DECODE:
         dec = sigrok_i2c(os.path.relpath(dump, ROOT).replace(os.sep, "/"))
     return {"name": name, "kind": kind, "late": late, "rx": rx,
-            "sticky": {k: int(v) for k, v in st.items()}, "park": park,
+            "sticky": {k: int(v) for k, v in st.items()}, "park": park, "wdog": wd,
             "fails": fails, "sigrok": dec, "scl": scl_stats(dump)}
 
 
@@ -416,6 +444,57 @@ def main() -> int:
         % bits[:8])
     say(bool(good) and all(b == 0 for b in good),
         "... where an answered address records ACK (0): %s" % good[:8])
+
+    # ---- TIMER T3 (RTL-12): a real stretch at the watchdog bound -----------
+    bound = WD_PRE * clock.ck_stretch_to()
+    print("  --- T3 (RTL-12): the stretch watchdog, CK_PRE %d: bound %d x %d = %d "
+          "cycles of park ---" % (WD_PRE, WD_PRE, clock.ck_stretch_to(), bound))
+    # (name, kind, LATE, LATE_SKIP, LATE_ONCE, ncyc): the park is LATE - WD_OFS
+    warms = [("wd_m1", "good", bound - 1 + WD_OFS, 16, 1, 60000),
+             ("wd_0", "good", bound + WD_OFS, 16, 1, 60000),
+             ("wd_p1", "good", bound + 1 + WD_OFS, 16, 1, 60000),
+             ("wd_far", "good", WD_FAR, 16, 1, 60000),
+             ("mut_wd_p1", "wdgt", bound + 1 + WD_OFS, 16, 1, 60000)]
+    with ThreadPoolExecutor(2) as ex:
+        wres = dict((a[0], r) for a, r in zip(warms, ex.map(
+            lambda a: run_arm(*a, pre=WD_PRE), warms)))
+
+    def wd_halts(a):
+        w = a["wdog"]
+        return (w["halt"] >= 0 and w["halt"] - w["park_t0"] == bound + 1
+                and w["err"] == w["halt"] and a["park"] == bound + 1
+                and w["status"] & 0x88 == 0x88)
+
+    for n in ("wd_m1", "wd_0", "wd_p1", "wd_far"):
+        a = wres[n]
+        w, rr = a["wdog"], random_reads(a)
+        cd, sd = chip_data_reads(a), sigrok_data_reads(a)
+        print("      %s: LATE %d, park max %d (from %d), halt %d, sticky %d, "
+              "status %02X; chip %s; sigrok reads %s"
+              % (n, a["late"], a["park"], w["park_t0"], w["halt"], w["err"],
+                 w["status"], " ".join(cd[:6]), ["%02X %02X" % p for p in rr[:4]]))
+        say(a["sigrok"]["rc"] == 0 and not a["fails"]
+            and a["sticky"].get("config_err") == 0,
+            "%s: sigrok ran, no bench FAIL line, no config error" % n)
+        say([int(v, 16) if "x" not in v else -1 for v in cd] == sd,
+            "%s: AC1, the chip's received bytes == sigrok's Data read" % n)
+        if n in ("wd_m1", "wd_0"):
+            want = bound - 1 if n == "wd_m1" else bound
+            say(a["park"] == want, "%s: the lane parked exactly %d cycles"
+                % (n, want))
+            say(len(rr) >= 3 and all(p == WANT for p in rr),
+                "%s: the stretched read completes -- every read 5B E2 (%d)"
+                % (n, len(rr)))
+            say(w["halt"] < 0 and w["err"] < 0 and w["status"] & 0x88 == 0,
+                "%s: no halt, no stretch sticky, status bits 7 / 3 clear" % n)
+        else:
+            say(wd_halts(a), "%s: halted exactly %d cycles into the park, sticky "
+                "the same cycle, status bits 7 + 3 set" % (n, bound + 1))
+            say(rr == [WANT], "%s: only the unstretched first read completed" % n)
+    print("  --- MUST-FIRE: M_CK_WDOG_GT (the compare as >) on wd_p1 ---")
+    say(not wd_halts(wres["mut_wd_p1"]),
+        "M_CK_WDOG_GT: wd_p1 no longer halts at bound + 1 (halt %d)"
+        % wres["mut_wd_p1"]["wdog"]["halt"])
 
     # ---- RULING CE1 -- HALF_HIGH: I2C Fm up to ~397 kHz ---------------------
     # ⭐ THE SAME RANDOM READ, the HIGH phase d/2, at the DERIVED shippable d.

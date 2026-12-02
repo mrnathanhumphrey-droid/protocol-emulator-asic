@@ -259,6 +259,9 @@ KILLERS = {
     # ⚠ LOCAL ONLY: judged by sigrok's foreign I2C decoder, which CI does not
     # install -- so it runs under `run_a2.py` with the other sigrok gates.
     "M_IGNORE_ORDER": "test/run_i2c.py",
+    # RTL-12 (timer T3): the stretch watchdog compare as >, a real stretch of bound + 1
+    # completes (run_ckack wd_p1; local, sigrok, like the rest of run_ckack)
+    "M_CK_WDOG_GT": "test/run_ckack.py",
     # -- rulings CE1 / CE2 -------------------------------------------------------
     # HALF_HIGH ignored: CI's phase measurement (`half_mutant` arm) runs a
     # full-d HIGH where the lane is HALF_HIGH; `run_ckack` (local) also kills

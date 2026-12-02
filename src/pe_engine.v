@@ -5733,8 +5733,14 @@ module pe_engine #(
         // already gives: a program that proceeded could not tell "the peer
         // answered" from "the peer never answered", and would read a frame
         // out of an idle line.
+        // `M_CK_WDOG_GT` (RTL-12, timer T3): the comparison moved by one -- the lane halts
+        // one tick late (run_ckack's wd_p1 arm, a park of CK_STRETCH_PRE * TO + 1, must turn red).
         if (l_ckpark[i]) begin
+`ifdef M_CK_WDOG_GT
+          if (l_ckwdog[i] > CK_STRETCH_TO[CKW-1:0]) begin
+`else
           if (l_ckwdog[i] >= CK_STRETCH_TO[CKW-1:0]) begin
+`endif
             live_n[i]       = 1'b0;         // HALT this lane
             armed_n[i]      = 1'b0;
             l_ckpark[i]     <= 1'b0;

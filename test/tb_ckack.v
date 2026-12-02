@@ -20,6 +20,12 @@
  *   PARK max=<cycles>                  the longest the lane sat parked on an
  *                                      observed rise (vs the stretch timeout)
  *   STICKY clk_stretch_err=<b> config_err=<b> underrun=<b>
+ *   WDOG park_t0=<c> halt=<c> err=<c> status=<hh>
+ *                                      timer T3 (RTL-12): the first cycle of
+ *                                      the longest park, the first cycle lane 0
+ *                                      reads halted, the first cycle the
+ *                                      stretch sticky reads set (-1 = never),
+ *                                      and the host's status byte at the end
  * and writes one byte per cycle to +DUMP: bit0 = SCL, bit1 = SDA.
  */
 
@@ -32,6 +38,9 @@ module tb_ckack;
   parameter integer LATE = 0;
   parameter integer LATE_SKIP = 0;
   parameter integer LATE_ONCE = 0;
+  // ⭐ TIMER T3 (RTL-12): the stretch watchdog's prescaler, shipped by default; the
+  // boundary arms shorten it so the SAME tick bound (CK_STRETCH_TO) is ~500 cycles
+  parameter integer CK_PRE = 16384;
 
   reg        clk = 0, rst_n = 0, ena = 1;
   reg  [7:0] ui_in = 8'h00;
@@ -44,6 +53,7 @@ module tb_ckack;
 
   reg  [7:0] img [0:IMG_MAX-1];
   integer    img_bytes, i, cyc, ncyc, fd, nwr, park_now, park_max, n_rx;
+  integer    park_t0, park_max_t0, t_halt, t_err, was_live;
   reg [8*256-1:0] imgfile, dumpfile;
 
   // ---- the resolved open-drain bus (as tb_i2c) --------------------------
@@ -65,7 +75,7 @@ module tb_ckack;
 
   always #(PE_CLK_HALF_NS) clk = ~clk;   // the target's clock, never typed
 
-  tt_um_protocol_emulator #(.SPL(2)) dut (
+  tt_um_protocol_emulator #(.SPL(2), .CK_STRETCH_PRE(CK_PRE)) dut (
       .ui_in(ui_in), .uo_out(uo_out),
       .uio_in(uio_in), .uio_out(uio_out), .uio_oe(uio_oe),
       .ena(ena), .clk(clk), .rst_n(rst_n)
@@ -132,6 +142,7 @@ module tb_ckack;
     hf_put(0, 5, 8'hC4);
 
     cyc = 0; nwr = 0; park_now = 0; park_max = 0; n_rx = 0;
+    park_t0 = -1; park_max_t0 = -1; t_halt = -1; t_err = -1; was_live = 0;
     fd = $fopen(dumpfile, "wb");
     if (fd == 0) begin
       $display("tb_ckack: FATAL -- cannot open %0s for writing", dumpfile);
@@ -165,11 +176,18 @@ module tb_ckack;
       $fwrite(fd, "%c", {6'b000000, sda, scl});
       nwr = nwr + 1;
       if (dut.u_eng.l_ckpark[0]) begin
+        if (park_now == 0) park_t0 = cyc;
         park_now = park_now + 1;
-        if (park_now > park_max) park_max = park_now;
+        if (park_now > park_max) begin
+          park_max = park_now;
+          park_max_t0 = park_t0;
+        end
       end else begin
         park_now = 0;
       end
+      if (dut.u_eng.l_live[0] === 1'b1) was_live = 1;
+      else if (was_live && t_halt < 0) t_halt = cyc;
+      if (dut.u_eng.clk_stretch_err === 1'b1 && t_err < 0) t_err = cyc;
       if (dut.u_eng.rx_push && dut.u_eng.cur == 3'd0) begin
         $display("RX cyc=%0d cnt=%0d data=%02h", cyc, dut.u_eng.a_cnt,
                  dut.u_eng.rx_data);
@@ -182,6 +200,8 @@ module tb_ckack;
     $display("STICKY clk_stretch_err=%0b config_err=%0b underrun=%0b hf_bad=%0d",
              dut.u_eng.clk_stretch_err, dut.u_eng.config_err,
              |dut.u_eng.lane_underrun, hf_bad);
+    $display("WDOG park_t0=%0d halt=%0d err=%0d status=%02h", park_max_t0, t_halt,
+             t_err, dut.status_byte);
     $display("END tb_ckack samples=%0d rx=%0d", nwr, n_rx);
     $finish;
   end
