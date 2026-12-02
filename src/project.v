@@ -1100,7 +1100,7 @@ module tt_um_protocol_emulator #(
   wire               wn_any = |wn_pend;
   reg  [LW-1:0]      wn_sel;
   wire [2:0]         wn_sel3 = wn_sel;     // the frame's 3-bit lane field (kind is 3 bits too)
-  integer            wn_k;
+  integer            wn_k, wn_j;   // one loop variable per always block: a shared one is a 2-driver reg in synthesis
   always @* begin
     wn_sel = {LW{1'b0}};
     for (wn_k = N_LANES - 1; wn_k >= 0; wn_k = wn_k - 1)
@@ -1194,13 +1194,13 @@ module tt_um_protocol_emulator #(
       if (e_usb_brst) rn_pend <= 1'b1;
       if (reload_flush) rn_pend <= 1'b0;
       // the window verdicts: latched per lane the cycle they fire (framed below)
-      for (wn_k = 0; wn_k < N_LANES; wn_k = wn_k + 1)
-        if (e_win_fire[wn_k]) begin
-          wn_pend[wn_k]  <= 1'b1;
+      for (wn_j = 0; wn_j < N_LANES; wn_j = wn_j + 1)
+        if (e_win_fire[wn_j]) begin
+          wn_pend[wn_j]  <= 1'b1;
 `ifdef M_WIN_NOTE_SIDE
-          wn_early[wn_k] <= 1'b0;
+          wn_early[wn_j] <= 1'b0;
 `else
-          wn_early[wn_k] <= e_win_early[wn_k];
+          wn_early[wn_j] <= e_win_early[wn_j];
 `endif
         end
       if (reload_flush) wn_pend <= {N_LANES{1'b0}};

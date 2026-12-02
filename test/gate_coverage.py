@@ -1135,7 +1135,7 @@ CLASSIFIED[('src/pe_engine.v', 5938, 'v_branch', 'if')] = (
 CLASSIFIED[('src/project.v', 1107, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `wn_sel`'s pick of the lowest lane with a pending window notice (src/project.v host framing).")
 CLASSIFIED[('src/project.v', 1198, 'v_branch', 'if')] = (
-    OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `e_win_fire[wn_k]`: the host side latches a window verdict to frame (src/project.v).")
+    OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `e_win_fire[wn_j]`: the host side latches a window verdict to frame (src/project.v).")
 CLASSIFIED[('src/project.v', 1295, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the window verdict notice (kind 6) framed to the host (src/project.v).")
 CLASSIFIED[('src/pe_engine.v', 3108, 'v_branch', 'cond_then')] = (
@@ -1214,7 +1214,7 @@ ANCHOR_TEXT.update({
     ('src/pe_engine.v', 5938): "end else if (w_on[i] && (w_cnt[i] != {WCW{1'b1}}) &&",
     ('src/pe_engine.v', 5953): 'if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];',
     ('src/project.v', 1107): 'if (wn_pend[wn_k]) wn_sel = wn_k[LW-1:0];',
-    ('src/project.v', 1198): 'if (e_win_fire[wn_k]) begin',
+    ('src/project.v', 1198): 'if (e_win_fire[wn_j]) begin',
     ('src/project.v', 1295): 'end else if (wn_any && !(|e_win_fire)) begin',
 })
 
