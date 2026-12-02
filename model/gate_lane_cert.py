@@ -125,8 +125,17 @@ every must-fire must turn its check red, or the gate is not testing what it says
            lat[c3] + gp[c2] >= HEAD_SLACK + B - 1 (lane_cert.restart_margins: the word after the
            edge word covers a refill timed from the flush); at least one USB-lane row and one
            generic row with the edge word ready. The certificate does not enforce this itself:
-           an edge late after its release certifies with hZS0 short (11-18: +100 -> -5)
+           an edge late after its release certifies with hZS0 short (11-18: +100 -> -5).
+           ⛔ DECLARED EXEMPTION (Wilson 12-01, option 1; RESTART_EXEMPT, owner agent 1, clears
+           after lock with option 3: the Lean restart theorem extended to lifted words, then the
+           exemption removed): ONLY a USB-lane FALLTHROUGH ARM lifted under POS-4 route (b)
+           (pe_isa.pos4_lifted), named, whose route (b) bound (lane_cert.route_b_margin, from
+           constants: 44 vs TIPD 78 today) has margin >= 0 is reported EXEMPT by name with the
+           measured minimum (lane_cert.ROUTE_B_MEASURED_MIN) beside it, and not counted red.
+           Exempt rows do not count toward the non-vacuity rows. Everything else fail-closed
   M_LC_RESTART_LATE_EDGE  every FALLTHROUGH edge 100 cycles after its release (check 20 red)
+  M_LC_RB_BOUND_FAIL      a lifted word's route (b) bound raised past TIPD (check 20 red, for
+                          that reason: the exemption cannot excuse a bad case)
   check 21 the run-level contract list (model/rtl_contracts.py, Wilson 11-19): every contract
            premise of a run-level theorem (gate_lean_build.PREMISES) maps to an RTL contract,
            every RTL contract it names is defined, and every RTL contract has a must-fire --
@@ -1053,13 +1062,37 @@ def check_pricing(LC, I):
                                              for k, v in sorted(PRICE_DEBT.items()))))
 
 
-def check_restart(BB, LC, I, late_edge=0):
+#: ⛔ DECLARED EXEMPTION, SCOPED TIGHT (check 20; Wilson 12-01, option 1 -- option 2 rejected):
+#: the FALLTHROUGH ARMs lifted under POS-4 route (b) on the USB lane, each named (image, word) ->
+#: (owner, ruling, clears by). Such an ARM's edge word is fetched FIRST at its capture and kept
+#: at the flush, so the restart theorem's refill-after-flush start conditions (hZS0 / hHS0) do not
+#: describe it; its argument is instead route (b)'s ready-by-edge bound (lane_cert.route_b_margin,
+#: recomputed every run, margin >= 0 required -- a lifted word whose bound fails stays RED, the
+#: exemption cannot excuse it; must-fire M_LC_RB_BOUND_FAIL) with the measured minimum
+#: (lane_cert.ROUTE_B_MEASURED_MIN) beside it. Every other FALLTHROUGH ARM stays under check 20,
+#: fail-closed. Exact both ways: an exempted row not listed here is red, and an entry no row used
+#: is red (remove it with the exemption).
+RESTART_EXEMPT = {
+    (n, 90): ("agent 1", "Wilson 12-01 (check 20 option 1; POS-4 route (b), 0d2e886)",
+              "after lock: Lean restart theorem extended to lifted words (option 3), then the "
+              "exemption removed (docs/V2_PLAN.md LATER-25)")
+    for n in ("usbdev_dev.hex", "usbdev_fpga.hex")
+}
+
+
+def check_restart(BB, LC, I, late_edge=0, rb_mut=False):
     """check 20 (step 3d, 11-18): the restart's start conditions hold at every FALLTHROUGH ARM of
     every certified image (lane_cert.restart_margins: hZS0, hHS0 >= 0) -- the record's image
     universe with the slot off and at slot 2, and check 10's generic-lane image at slot 2 (its
     edge word ready). Non-vacuous: at least one USB-lane row (rbase 2) and one generic-lane row
-    with the edge word ready. `late_edge` (the must-fire): every FALLTHROUGH ARM's edge that many
-    cycles after its release."""
+    with the edge word ready, both MEETING the conditions -- an exempt row does not count (it
+    shows the route (b) bound, not that the restart conditions were checked and hold). `late_edge`
+    (the must-fire): every FALLTHROUGH ARM's edge that many cycles after its release.
+    ⛔ THE ROUTE (b) EXEMPTION (Wilson 12-01, RESTART_EXEMPT): a short row is exempt only when its
+    ARM is in pe_isa.pos4_lifted(image), on the USB lane's certificate (rbase 2), named in
+    RESTART_EXEMPT, its route (b) bound (lane_cert.route_b_margin) has margin >= 0, and that
+    bound equals usbdev.hs_edge_bound's at the default constants (one bound, two encodings).
+    `rb_mut` (must-fire M_LC_RB_BOUND_FAIL): the bound's D* term raised by its margin + 1."""
     import gen_branch_budget as GB
     orig = LC.certificate
     rows = []
@@ -1073,23 +1106,24 @@ def check_restart(BB, LC, I, late_edge=0):
                  ready=ready, ready_entry=ready_entry)
         if r is not None:
             for a, c2, mz, mh in LC.restart_margins(g, preds, gaps, k, B, r):
-                rows.append({"ctx": CTX[0], "rbase": rbase, "a": a, "ready": bool(ready and c2 in
-                             ready), "mz": mz, "mh": mh})
+                rows.append({"ctx": CTX[0], "image": CTX[1], "img": CTX[2], "rbase": rbase,
+                             "a": a, "ready": bool(ready and c2 in ready), "mz": mz, "mh": mh})
         return r
-    CTX = [None]
+    CTX = [None, None, None]
     saved = BB.SLOT
     keep = []
     LC.certificate = spy
     try:
         T, d1 = TIMEOUT_E2E
-        cases = [("%s (slot %s)" % (n, s), s, img) for s in (None, 2) for n, img in GB.corpus()]
+        cases = [("%s (slot %s)" % (n, s), s, img, n) for s in (None, 2)
+                 for n, img in GB.corpus()]
         # the ARM beyond the primed prefix (Wilson 11-24): at word 0 it is captured at start-up
         # and its edge word is not ready (ft_edge_startup), so no generic row would exist
         cases.append(("check 10's image, edge-first (slot 2)", 2, _ft_slot_image(I, T, d1=d1,
-                                                                                 lead=3)))
-        for name, slot, img in cases:
+                                                                                 lead=3), None))
+        for name, slot, img, iname in cases:
             BB.SLOT = slot
-            CTX[0] = name
+            CTX[:] = [name, iname, img]
             n0 = len(rows)
             if BB._image_budget(img)["B"] is not None:
                 keep.extend(rows[n0:])
@@ -1101,16 +1135,58 @@ def check_restart(BB, LC, I, late_edge=0):
     for r in keep:
         last[(r["ctx"], r["rbase"], r["a"])] = r
     rs = list(last.values())
-    bad = ["%s a %d: hZS0 %+d hHS0 %s" % (r["ctx"], r["a"], r["mz"], r["mh"]) for r in rs
-           if r["mz"] < 0 or (r["mh"] is not None and r["mh"] < 0)]
-    usb = [r for r in rs if r["rbase"] == 2]
-    gen = [r for r in rs if r["rbase"] != 2 and r["ready"]]
-    mz = min([r["mz"] for r in rs] or [None])
-    mh = min([r["mh"] for r in rs if r["mh"] is not None] or [None])
+    import proof_constants as PCm
+    import usbdev as V
+    k0 = PCm.load()
+    hs = V.hs_edge_bound()
+    lifted, rb = {}, {}
+    bad, exempt, used = [], [], set()
+    for r in rs:
+        if not (r["mz"] < 0 or (r["mh"] is not None and r["mh"] < 0)):
+            continue
+        short = "%s a %d: hZS0 %+d hHS0 %s" % (r["ctx"], r["a"], r["mz"], r["mh"])
+        if r["image"] not in lifted:
+            lifted[r["image"]] = I.pos4_lifted(r["img"]) if r["image"] else set()
+        if r["rbase"] != 2 or r["a"] not in lifted[r["image"]]:
+            bad.append(short)                     # not a route (b) word: fail-closed as before
+            continue
+        key = (r["image"], r["a"])
+        if key not in rb:
+            b0 = LC.route_b_margin(r["img"], r["a"])
+            k = k0
+            if rb_mut and b0 is not None:     # M_LC_RB_BOUND_FAIL: D* raised by margin + 1
+                k = dict(k0, dstar=k0["dstar"] + max(b0[2], 0) + 1)
+            rb[key] = (b0, LC.route_b_margin(r["img"], r["a"], k=k))
+        b0, b = rb[key]
+        if b is None:
+            bad.append(short + " (lifted; route (b) bound not computable)")
+        elif b[2] < 0:
+            bad.append(short + " (lifted; route (b) bound fails: %d vs TIPD %d, margin %+d)" % b)
+        elif b0 is None or (b0[0], b0[1]) != (hs["edge_word"], hs["tipd"]):
+            bad.append(short + " (lifted; route (b) bound %s disagrees with usbdev.hs_edge_bound "
+                       "%d vs TIPD %d)" % (b0, hs["edge_word"], hs["tipd"]))
+        elif key not in RESTART_EXEMPT:
+            bad.append(short + " (lifted, bound holds, but not declared in RESTART_EXEMPT)")
+        else:
+            used.add(key)
+            exempt.append("%s a %d: EXEMPT route (b) bound %d vs TIPD %d, margin %+d; measured "
+                          "min %d (run_usbaddr / run_usbrst, 0d2e886)"
+                          % ((r["ctx"], r["a"]) + b + (LC.ROUTE_B_MEASURED_MIN,)))
+    stale = sorted(k for k in RESTART_EXEMPT if k not in used)
+    bad += ["RESTART_EXEMPT entry %s a %d exempts no row (remove it)" % k for k in stale]
+    ex_ids = {(r["ctx"], r["rbase"], r["a"]) for r in rs
+              if (r["image"], r["a"]) in used and r["rbase"] == 2}
+    met = [r for r in rs if (r["ctx"], r["rbase"], r["a"]) not in ex_ids]
+    usb = [r for r in met if r["rbase"] == 2]
+    gen = [r for r in met if r["rbase"] != 2 and r["ready"]]
+    mz = min([r["mz"] for r in met] or [None])
+    mh = min([r["mh"] for r in met if r["mh"] is not None] or [None])
     ok = bool(usb) and bool(gen) and not bad
-    return ok, ("%d FALLTHROUGH ARM(s) on certified images (%d USB lane, %d generic with the edge "
-                "word ready): least margin hZS0 %s, hHS0 %s%s"
-                % (len(rs), len(usb), len(gen), mz, mh,
+    check_restart.exempt = exempt
+    return ok, ("%d FALLTHROUGH ARM(s) on certified images, %d exempt under route (b) (Wilson "
+                "12-01, RESTART_EXEMPT); of the rest %d USB lane, %d generic with the edge word "
+                "ready: least margin hZS0 %s, hHS0 %s%s"
+                % (len(rs), len(rs) - len(met), len(usb), len(gen), mz, mh,
                    "" if not bad else "; SHORT: " + "; ".join(bad[:3])))
 
 
@@ -1836,9 +1912,17 @@ def main():
     # check 20: the restart's start conditions at every certified FALLTHROUGH edge
     ok20, msg20 = check_restart(BB, LC, I)
     print("  check 20 %s  %s" % ("GREEN" if ok20 else "RED  ", msg20))
+    for line in check_restart.exempt:
+        print("           %s" % line)
     k20, _m = check_restart(BB, LC, I, late_edge=100)
     kills.append(("M_LC_RESTART_LATE_EDGE", not k20,
                   "every FALLTHROUGH edge 100 cycles after its release: check 20 red"))
+    # M_LC_RB_BOUND_FAIL (Wilson 12-01): a lifted word whose route (b) bound fails is red -- the
+    # exemption cannot excuse it (red for THAT reason, not another)
+    k20b, m20b = check_restart(BB, LC, I, rb_mut=True)
+    kills.append(("M_LC_RB_BOUND_FAIL", not k20b and "route (b) bound fails" in m20b,
+                  "a lifted word's route (b) bound raised past TIPD (D* + margin + 1): check 20 "
+                  "red"))
     # check 21: the run-level contract list (theorem -> premise -> RTL contract -> must-fire)
     ok21, msg21 = check_contracts()
     print("  check 21 %s  %s" % ("GREEN" if ok21 else "RED  ", msg21))

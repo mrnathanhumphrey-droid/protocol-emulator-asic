@@ -347,6 +347,21 @@ SITES = [
          "dispatch_delay, 11-22). Exact both ways -- an unlisted disagreement is red, and "
          "an entry no longer seen is red (must-fire M_LC_PRICE_DEBT_STALE), so the table "
          "empties in the commit that fixes lanes_of"),
+    Site("model/gate_lane_cert.py", "RESTART_EXEMPT", LIVE,
+         "check 20's declared route (b) exemption: (image, word) -> (owner, ruling, clears by)",
+         "model/gate_lane_cert.py", "n/a -- check 20 recomputes the restart margins and "
+         "lane_cert.route_b_margin every run",
+         "⛔ A DECLARED EXEMPTION (Wilson 12-01, option 1), scoped to the USB-lane words "
+         "pe_isa.pos4_lifted names; a row is exempt only while its route (b) bound holds "
+         "(must-fire M_LC_RB_BOUND_FAIL). Exact both ways. Cleared after lock by option 3 "
+         "(the Lean restart theorem extended to lifted words), then removed"),
+    Site("model/lane_cert.py", "ROUTE_B_MEASURED_MIN", RECORD,
+         "POS-4 route (b): the least cycles the handshake FT ARM's edge word landed before "
+         "the host's SOP edge, over all 19 run_usbaddr scenarios and run_usbrst",
+         "test/run_usbaddr.py", "0d2e886 (W3 MEASURED lines; run_usbrst likewise)",
+         "reported beside the route (b) bound in check 20's exemption lines; it never "
+         "exempts anything (the bound does). Re-run run_usbaddr / run_usbrst after any change "
+         "to the handshake wait or the slot buffer"),
 ]
 
 # ⛔ Collections that carry numbers but are SPECIFICATIONS, not measurements:

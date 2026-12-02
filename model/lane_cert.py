@@ -371,6 +371,55 @@ def restart_margins(g, preds, gaps, k, B, cert):
     return out
 
 
+#: ⭐ POS-4 route (b)'s MEASURED minimum (Wilson 12-01, check 20 exemption): the handshake FT
+#: ARM's edge word landed at least this many cycles before the host's SOP edge, over all 19
+#: run_usbaddr scenarios and run_usbrst (their W3 MEASURED lines; usbdev.judge checks it per
+#: run), at commit 0d2e886. A measurement, reported beside the bound -- never what exempts.
+ROUTE_B_MEASURED_MIN = 104
+
+
+def route_b_margin(img, word, k=None, B_img=None):
+    """POS-4 route (b)'s ready-by-edge bound for a lifted FALLTHROUGH ARM `word` of `img` ->
+    (bound, tipd, margin), all in cycles after E = our EOP's SE0 -> J; None when `word` is not
+    in pe_isa.pos4_lifted(img) or the image's branch-1 budget does not certify (fail closed).
+    The same bound as test/usbdev.py hs_edge_bound (gate_lane_cert check 20 asserts they agree),
+    every term read, none typed:
+      cap_ft = J + dispatch + D* + B + cont + l_refill     (the FT ARM captured into the spare)
+      bound  = cap_ft + slot_wait_base + cont + l_refill   (its slot request issued, then lands)
+      J               clock.USB_J_CYCLES (the J word's dispatch jitter; no proof constant)
+      dispatch        proof_constants dispatch_cycles
+      D*              proof_constants dstar (n_lanes x l_refill)
+      B               max(proof_constants br1_budget, the image's certified branch-1 budget,
+                      full_report.last["br1_B"]) -- the image's own B, never below the
+                      constant the bound was shown with
+      cont            contend_per_lane x the other lanes holding an ARM: 0 for a lifted word
+                      (pe_isa.pos4_lift_problem lifts only when no other lane holds one)
+      l_refill, slot_wait_base   proof_constants
+      tipd            premises(k)["tipd_fast"]: TIPD at the fastest legal host, the device
+                      clock's slow edge (the certificate's own host premise)
+    margin = tipd - bound; the exemption needs margin >= 0. `k`: proof constants (the
+    must-fire M_LC_RB_BOUND_FAIL passes one with a term raised); `B_img`: the image's br1_B
+    when the caller has it."""
+    I = _isa()
+    if word not in I.pos4_lifted(img):
+        return None
+    k = PC.load() if k is None else k
+    if B_img is None:
+        import contextlib
+        import io
+        with contextlib.redirect_stdout(io.StringIO()):
+            full_report(img, "route_b")
+        B_img = full_report.last.get("br1_B")
+    if B_img is None:
+        return None
+    B = max(k["br1_budget"], B_img)
+    cont = k["contend_per_lane"] * 0
+    cap_ft = clock.USB_J_CYCLES + k["dispatch_cycles"] + k["dstar"] + B + cont + k["l_refill"]
+    bound = cap_ft + k["slot_wait_base"] + cont + k["l_refill"]
+    tipd = premises(k)["tipd_fast"]
+    return bound, tipd, tipd - bound
+
+
 def br1_window_count(g, gaps, lat, W):
     """The most branch-1 refills the USB lane can take in any window of W cycles under (b'):
     one per late word (a refill goes only to a released lane with an empty head, and fills it),
