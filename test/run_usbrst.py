@@ -9,6 +9,12 @@ THE CLAIMS, on the device program (test/usbdev.py) against a host on D-/D+:
   * a 10 ms SE0 resets exactly once (M2), at cycle N_RST of the SE0 -- N_RST
     from model/clock.py, the RTL's own formula -- and an SE0 one cycle shorter
     does not (M4); our own EOPs never do (M3: every scenario counts resets);
+  * RTL-21 (timer T5, the SE0 -> bus reset bound): one SE0 on a quiet bus of N_RST - 1 /
+    N_RST / N_RST + 1 cycles (R4a/b/c): under, no reset and no notice; at and over, ONE
+    reset exactly RST_LAT cycles after the host's SE0 reaches N_RST cycles and its notice
+    exactly 2 after it. (R4's own N_RST - 1 SE0 at 3000 overlaps the device's NAK to the
+    IN at 800 -- TX 2390..3150, measured 12-02: there even N_RST + 10 resets nothing -- so
+    R4 shows only the positive half; R4a is the negative one.)
   * the reset returns the device to Default: address 0, READY clear, the token
     to the old address ignored; one reset notice (RX kind 5) (M5); a reset in
     the middle of a received DATA packet: no ACK, and the next SETUP is ACKed
@@ -21,7 +27,7 @@ THE CLAIMS, on the device program (test/usbdev.py) against a host on D-/D+:
 
 Bench: test/tb_usbdev.v. Golden: test/usbdev.py.
   must-fires: M_RST_NEVER M_RST_SHORT M_RST_KEEP_ADDR M_RST_KEEP_READY
-     M_RST_NO_FENCE M_RST_ANY -- each red in its target scenario. The 10 ms
+     M_RST_NO_FENCE M_RST_ANY M_RST_EARLY -- each red in its target scenario. The 10 ms
      scenarios (R1, R2, R20) run under their own target mutant only.
 
 POSITIVE TOKEN: `GATE usbrst: PASSED`.
@@ -75,6 +81,11 @@ KA0 = 10_000
 KAS = [("A", KA0 + k * MS, V.se0(80 if k % 2 == 0 else 90)) for k in range(10)]
 T_END_KA = KA0 + 10 * MS
 RST = V.se0(2000)
+#: RTL-21 (timer T5): the R4a/b/c SE0's start, and the reset's latency past the SE0's N_RST-th
+#: cycle at the host: 2 synchroniser cycles to `usb_se0`, the counter's registered pulse, and
+#: tb_usbdev's sample after the edge -- measured 3 (12-02), judged exactly; the notice 2 later
+R4_T0 = 6000
+RST_LAT, RN_LAT = 3, 2
 
 #: name -> (host, loads, expectation, ncyc, (w0, w1) or None, long?)
 SCEN = {
@@ -87,6 +98,12 @@ SCEN = {
     "R4 boundary": ([("A", 800, IN0), ("A", 3000, V.se0(N_RST - 1)), ("A", 6000, V.se0(N_RST)),
                      ("H", 1500, IN0)], [],
                     dict(pk=[("NAK", 0), ("NAK", 3)], fe=[1], br=1, rn=1), 12000, None, False),
+    # ⭐ RTL-21 (timer T5): one SE0 of N_RST - 1 / N_RST / N_RST + 1 cycles on a quiet bus (the
+    # NAK to the IN at 800 ends by 3150), then an IN; timed exactly in main (R4_EXACT)
+    **{"R4%s SE0 N_RST%+d" % (s, d): ([("A", 800, IN0), ("A", R4_T0, V.se0(N_RST + d)), ("H", 1500, IN0)], [],
+                                      dict(pk=[("NAK", 0), ("NAK", 2)], fe=[1] if d >= 0 else [],
+                                           br=int(d >= 0), rn=int(d >= 0)), 12000, None, False)
+       for s, d in (("a", -1), ("b", 0), ("c", 1))},
     "R5 default": (TO5_HOST + [("A", 11000, RST), ("H", 1500, IN0), ("H", 1500, IN5)],
                    TO5_LOAD + at(7000, V.load(V.DATA_LINE)),
                    dict(pk=[("NAK", 0), ("NAK", 1), ("NAK", 3)], ad=[5, 0], rd=[1, 0], fe=[1], br=1, rn=1),
@@ -107,6 +124,7 @@ SCEN = {
                    dict(pk=[], br=0, rn=0), 1000 + 10 * MS + 2000, None, True),
 }
 IMAGE_OF = {"R20 no USB": "nousb"}
+R4_EXACT = [n for n in SCEN if n.startswith(("R4a", "R4b", "R4c"))]
 
 #: (define, what, target scenario)
 MUTANTS = [
@@ -116,7 +134,22 @@ MUTANTS = [
     ("M_RST_KEEP_READY", "the reset keeps READY", "R5 default"),
     ("M_RST_NO_FENCE", "the fence never rises", "R18 fence"),
     ("M_RST_ANY", "counting without a live USB lane", "R20 no USB"),
+    ("M_RST_EARLY", "the reset one SE0 cycle early (T5 by one)", "R4a SE0 N_RST-1"),
 ]
+
+
+def r4_exact(name, r):
+    """[problem] for one R4a/b/c record: the reset and its notice exactly where the T5 bound
+    puts them (at and over: SE0 start + N_RST + RST_LAT, the notice RN_LAT later), none under"""
+    d = int(name.split("N_RST")[1])
+    hp = dict((k, c) for c, k in r["hp"])
+    want_br = [hp[1] + N_RST + RST_LAT] if d >= 0 else []
+    want_rn = [w + RN_LAT for w in want_br]
+    out = []
+    if r["br"] != want_br or r["rn"] != want_rn:
+        out.append("%s: reset at %s, notice at %s; golden %s / %s (SE0 at %d, %d cycles)"
+                   % (name, r["br"], r["rn"], want_br, want_rn, hp[1], N_RST + d))
+    return out
 
 
 def run_all(vvp, tmp, tag, pool, imgs, names):
@@ -173,6 +206,8 @@ def main() -> int:
     short = [n for n, s in SCEN.items() if not s[5]]
     with ThreadPoolExecutor(max_workers=8) as pool:
         res, sops, ex = run_all(vvp, tmp, "base", pool, imgs, list(SCEN))
+        for name in R4_EXACT:
+            res[name] = res[name] + r4_exact(name, ex[name])
         print("\n  R1-R20")
         for name, p in res.items():
             print("    %-16s %s" % (name, "exact" if not p else "*** " + p[0]))
@@ -189,6 +224,12 @@ def main() -> int:
                 if not 0 <= lat - N_RST <= 4:
                     probs.append("%s: the reset fired %d cycles into the SE0, not N_RST + <=4" % (name, lat))
         print("    device SOP after the host's EOP: %s cycles" % sorted(set(sops)))
+        # RTL-21 (timer T5): the bound, exactly (r4_exact judged it above)
+        for name in R4_EXACT:
+            r = ex[name]
+            hp = dict((k, c) for c, k in r["hp"])
+            print("    T5 %-17s SE0 at %d: reset %s (SE0 + %s), notice %s"
+                  % (name, hp[1], r["br"] or "none", [c - hp[1] for c in r["br"]] or "-", r["rn"] or "none"))
         # POS-4 (Wilson 12-01, OD-12): the handshake FT ARM's edge word, measured here too
         # (judge() already fails a scenario whose edge word is not ready by its edge)
         fm = list(V.FT_MARGINS)
@@ -207,6 +248,8 @@ def main() -> int:
                 continue
             names = sorted(set(short) | {target})
             r, _s, _x = run_all(mv, tmp, d, pool, imgs, names)
+            for name in R4_EXACT:
+                r[name] = r[name] + r4_exact(name, _x[name])
             red = [(n, p[0]) for n, p in r.items() if p]
             hit = target in dict(red)
             print("    %-18s %-36s %s" % (d, what, ("RED in %d of %d; target %s: %s" % (

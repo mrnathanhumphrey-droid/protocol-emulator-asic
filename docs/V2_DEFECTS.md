@@ -305,3 +305,65 @@ G 16,400 differs first at EV 258 (+20 cycles), so the cap is live just past 2^14
 
 **Timing.** The cap adds a source on the readiness path (`ts_n` -> `rel_q` / `key_q`): on the
 watch list of the harden of record (docs/V2_PLAN.md PHY-6).
+
+## V2E5 — a plain ARM whose edge is captured on its timeout pick halts with the timeout (found 2026-12-02)
+
+**What.** An ARM's writeback sets the lane's stamp to its deadline (release + delay). The lane is
+ready there, and the first ST_IDLE pick that names it while still armed is the timeout. In that
+pick cycle `src/pe_engine.v` does two things for a plain (not FALLTHROUGH) ARM: the ST_IDLE
+branch halts the lane (`live_n = 0`, `l_timeout_m` and `sticky_ovr_m` set), and the lane block's
+edge capture, which reads the same cycle's `arm_hit`, clears `armed_n` and rebases the stamp to
+the edge. The halt is not undone, so an edge captured on the pick cycle is reported as a timeout.
+
+The ST_IDLE comment states the premise as "its deadline passed, and no edge of the requested
+polarity ever came". In this cycle an edge did come. The FALLTHROUGH ARM resolves the same tie
+the other way: its pick only disarms, the edge's flush runs (`!ft_edge_flush[winner]` keeps the
+edge word) and the lane takes PC+2. That is the rule `ArmFT.lean` ("the edge on an armed lane
+wins until that decision, including its own cycle") and `ArmT.lean` (`hit_tmo_excl`) prove, and
+the rule RTL-14 (T6) measured. The plain ARM is outside that fragment, and no document states
+its tie rule.
+
+**Effect.** A peer that answers on the exact pick cycle of a plain ARM reads as silent: the lane
+halts, status bit 3 is set, and the program stops. The direction is the safe one (Ruling 2
+forbids a timeout read as an edge, and this is the reverse). The window is one cycle, and it
+moves with the scheduler: the pick is the first idle cycle at or after the deadline that the
+lane wins, so an edge after the deadline but before a late pick still releases the lane
+normally. The edge capture's side effects also run on the halting lane: the stamp is rebased,
+`l_ckpark` is cleared, and on the USB / CAN lane the packet state restarts. The lane is halted,
+so none of these is observable until a reload.
+
+**Seen on.** `test/run_arm2.py`, the T1 arms (RTL-19): A5's `edge` program on lane 1 (plain fall
+ARM, timeout 200), alone, so the pick is the deadline cycle. Armed 122, deadline 319 = armed +
+197:
+
+| arm | edge captured | disarmed | halted | uo_out[0] (edge path) | l_timeout |
+|---|---|---|---|---|---|
+| T1a deadline - 1 | 318 | 319 | 555 (the next arming's timeout) | 334 = capture + K (16) | from 555 only |
+| **T1b deadline** | **319** | **320** | **320** | **never** | **1** |
+| T1c deadline + 1 | not captured | 320 | 320 | never | 1 |
+| T2b (the FT twin) deadline | 319 | 320 | never | 335 = capture + K | 0 |
+
+**Introduced in.** The ARM's edge capture and timeout (`SPEC_V4_EDGE_CAPTURE.md`; the ST_IDLE halt's text dates to f028322).
+The ST_IDLE halt and the lane block's edge capture have run in this order since then.
+
+**v1.** Present: `v1-lock` has the same ST_IDLE halt (`if (w_armed)`, l.2490) ahead of the lane
+block's `if (arm_hit[i])` (l.3442).
+
+**Fix options** (RTL untouched until Wilson rules; the T1b arm judges the current behaviour and
+flips with a fix):
+1. **The edge wins its own cycle, as FALLTHROUGH.** Gate the plain halt with the winner's
+   `arm_hit` (`w_armed & ~|(winner_oh & arm_hit)`). The pick cycle then dispatches nothing (it
+   already cannot: `cur_ld` has `~w_armed`) and the edge releases the lane next cycle (rebase,
+   K4's timing). Cost: a 5-way AND-OR into one condition, outside the PIT block. One tie rule for
+   both ARM kinds, the one the Lean model already uses. T1b's golden becomes the edge path, and
+   a must-fire restoring the halt turns it red. Lean: no change (plain ARMs are outside the
+   FALLTHROUGH fragment); A2: none (no release moves earlier than an edge).
+2. **Declare the deadline exclusive for a plain ARM.** An edge must be captured before the
+   timeout pick. State it in HOST_INTERFACE / the ISA table beside FALLTHROUGH's opposite rule,
+   correct the ST_IDLE comment's premise, and say the edge side effects on the halting lane are
+   unobservable. No logic change; T1b stays as is.
+3. **Option 2 plus the side-effect cleanup.** Also gate the lane block's edge capture off a lane
+   halting this cycle, so a halted lane keeps its deadline stamp. A small change for a cosmetic
+   gain; listed for completeness.
+
+My lean: option 1. The cost is small, and it gives one rule for both ARM kinds.

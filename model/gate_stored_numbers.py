@@ -840,6 +840,11 @@ SPEC_SYMBOLS = {
     # cycles, judged live by A5 (symmetry with lane 0) and A5-FT (the K..K+1 bound).
     ("test/run_arm2.py", "LANE_PINS"),
     ("test/run_arm2.py", "LANE_SCEN"),
+    # RTL-19 / RTL-20 (timers T1 / T2): TMO_ARMS is the chosen program and edge offset (deadline
+    # -1 / 0 / +1) of each ARM-timeout arm, TMO_MUTANTS each must-fire and its target -- design.
+    # The RESULTS are tb_arm2's recorded cycles, judged live and exactly by tmo_problems.
+    ("test/run_arm2.py", "TMO_ARMS"),
+    ("test/run_arm2.py", "TMO_MUTANTS"),
     # the FT flush gate (V2E1, 11-24): RACE is the chosen start-up-order shape of each
     # race witness (lanes, deadline step, word length, timeout) and WINDOW each image's
     # chosen flip span around its first arming -- design. The RESULTS are tb_arm2's

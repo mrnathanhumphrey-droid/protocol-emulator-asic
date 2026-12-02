@@ -740,6 +740,9 @@ def main() -> int:
         if not red:
             probs.append("A5-FT plant %s on lane %d survived the judge" % (plant, lane))
 
+    # RTL-19 / RTL-20 (timers T1 / T2): the ARM timeout's boundary, plain and FALLTHROUGH
+    probs += tmo_section(vvp, tmp)
+
     print("\n  A2 pe_isa refusals")
     good = [n for n in IMAGES if n != "guard_noto"]
     for n in good:
@@ -856,6 +859,121 @@ LANE_CASES.update({
 })
 #: the cases refused for V2E2 specifically: their refusal must name it, not another rule
 V2E2_CASES = ("ft_at_ft_pc1", "ft_at_ft_pc2")
+
+
+
+# ---------------------------------------------------------------------------
+# ⭐ RTL-19 / RTL-20 (the RTL-10 audit, timers T1 and T2): THE ARM TIMEOUT'S BOUNDARY, kept at
+# the END of the file so no line cited elsewhere moves. An ARM's writeback adds its delay to
+# the lane's timestamp, so its DEADLINE is its release + D; the lane is ready there (rel_q),
+# and the first ST_IDLE pick that names it while still armed is the timeout: a PLAIN ARM halts
+# the lane (l_timeout, sticky); a FALLTHROUGH ARM disarms and goes on at PC+1. Here the lane
+# runs alone, so the pick IS the deadline cycle. The edge's capture (`arm_hit`) is put at
+# deadline - 1 / deadline / deadline + 1 on lane T_LANE (not the USB lane; T6 covers the USB
+# lane's FT ARM, run_usbaddr T6a-c), with A5's programs (`edge`: plain fall ARM, timeout
+# T_DLY; `ft`: the same FT, PC+1 loops back to it, PC+2 the LEVELs). Measured 12-02:
+#   plain: -1 -> the edge path (out = fire + K); ON THE DEADLINE the TIMEOUT wins -- the lane
+#          halts with l_timeout although the edge was captured that cycle (V2E5,
+#          docs/V2_DEFECTS.md: FT's edge wins the same tie, ArmFT / ArmT `hit_tmo_excl`);
+#          +1 -> the halt, the edge never seen;
+#   FT:    -1 and the deadline -> the edge path (PC+2, out = fire + K); +1 -> the fall
+#          through at the deadline + 1, the edge lost, the lane live.
+# Must-fires: M_ARM_TMO_LATE (a plain ARM's deadline + 1) turns T1b red; M_FT_TMO_LATE (an FT
+# ARM's deadline + 1, RTL-14's) turns T2c red here too.
+# ---------------------------------------------------------------------------
+T_LANE = 1
+T_DLY = 200          # A5's `edge` / `ft` timeout
+#: the deadline past the first cycle the bench sees the lane armed: released r, written back
+#: r + 2 (C = 3), armed (registered) from r + 3; deadline r + T_DLY
+TMO_DL = T_DLY - 3
+#: name -> (A5 program, d): the edge captured at deadline + d
+TMO_ARMS = {"T1a plain -1": ("edge", -1), "T1b plain 0": ("edge", 0), "T1c plain +1": ("edge", 1),
+            "T2a ft -1": ("ft", -1), "T2b ft 0": ("ft", 0), "T2c ft +1": ("ft", 1)}
+TMO_MUTANTS = [("M_ARM_TMO_LATE", "a plain ARM's deadline + 1 (T1 by one)", "T1b plain 0"),
+               ("M_FT_TMO_LATE", "an FT ARM's deadline + 1 (T2 by one)", "T2c ft +1")]
+
+
+def tmo_records(vvp, tmp, tag=""):
+    """-> {name: record or None} for the T1 / T2 arms and the lane's edge control ("ctl")"""
+    recs = {}
+    for name, (pn, d) in [("ctl", ("edge", None))] + list(TMO_ARMS.items()):
+        p = os.path.join(tmp, "arm2_T%s_%s_%d.hex" % (tag, pn, T_LANE))
+        if not os.path.isfile(p):
+            I.write_image(p, lane_scen_image(pn, T_LANE))
+            sim_run.scratch_image(GEN, p)
+        # the drive at armed + PHA is seen (arm_hit) at + L
+        pha = 50 if d is None else TMO_DL + d - L
+        r = run(sim_run.vvp([vvp, "+IMG=%s" % p]
+                            + lane_plusargs(T_LANE, 1, pha, -1, -1, 700, "timeout"), images=[p]))
+        m = re.search(r"^ARM2 (.*)$", r.stdout + r.stderr, re.M)
+        recs[name] = ({k: int(v) for k, v in (kv.split("=") for kv in m.group(1).split())}
+                      if m else None)
+    return recs
+
+
+def tmo_problems(recs):
+    """[problem]: each T1 / T2 arm judged exactly (the deadline, the capture, the disarm, the
+    halt, the edge path's pin) -- THE judge, baseline clean and each mutant red"""
+    c = recs.get("ctl")
+    if not c or c["fire"] < 0 or c["out"] < 0:
+        return ["T ctl: the edge control did not fire"]
+    k = c["out"] - c["fire"]
+    out = []
+    for name, (pn, d) in TMO_ARMS.items():
+        r = recs.get(name)
+        if r is None:
+            out.append("%s: no ARM2 line" % name)
+            continue
+        dl = r["armed"] + TMO_DL
+        if pn == "edge" and d >= 0:      # the timeout halts the lane (d = 0: V2E5, the tie)
+            want = dict(dl=dl, fire=dl if d == 0 else -1, dis=dl + 1, halt=dl + 1, out=-1, live=0, to=1)
+        elif d < 0 or (pn == "ft" and d == 0):      # the edge path
+            want = dict(dl=dl, fire=dl + d, dis=dl + d + 1, out=dl + d + k)
+        else:                            # FT past the deadline: fell through, the edge lost
+            want = dict(dl=dl, fire=-1, dis=dl + 1, halt=-1, out=-1, live=1, to=0)
+        bad = ["%s %d (golden %d)" % (f, r[f], v) for f, v in want.items() if r[f] != v]
+        if pn == "edge" and d < 0 and not (r["halt"] < 0 or r["halt"] > r["out"]):
+            bad.append("halt %d before the edge path's pin %d" % (r["halt"], r["out"]))
+        if pn == "ft" and r["halt"] >= 0:
+            bad.append("halt %d (an FT ARM never halts)" % r["halt"])
+        if r["oe"] or r["x"]:
+            bad.append("uio driven %d / X %d" % (r["oe"], r["x"]))
+        if bad:
+            out.append("%s: %s" % (name, ", ".join(bad)))
+    return out
+
+
+def tmo_section(vvp, tmp):
+    """the T1 / T2 arms on the clean build, then their must-fires; -> [problem]"""
+    print("\n  T1 / T2 the ARM timeout at deadline -1 / 0 / +1 (lane %d, timeout %d: deadline = armed + %d)"
+          % (T_LANE, T_DLY, TMO_DL))
+    recs = tmo_records(vvp, tmp)
+    print("    %-14s %6s %6s %6s %6s %6s %6s %5s %3s" % ("arm", "armed", "dl", "fire", "dis", "halt", "out",
+                                                         "live", "to"))
+    for name in ["ctl"] + list(TMO_ARMS):
+        r = recs.get(name) or {}
+        print("    %-14s %6s %6s %6s %6s %6s %6s %5s %3s" % (name, r.get("armed"), r.get("dl"), r.get("fire"),
+              r.get("dis"), r.get("halt"), r.get("out"), r.get("live"), r.get("to")))
+    probs = tmo_problems(recs)
+    for x in probs:
+        print("    *** %s" % x)
+    print("    T1 / T2: %s" % ("every arm exact (plain: the timeout wins the deadline cycle, V2E5; FT: the edge)"
+                               if not probs else "%d problem(s)" % len(probs)))
+    for d, what, target in TMO_MUTANTS:
+        mv = os.path.join(tmp, "arm2_%s.vvp" % d)
+        try:
+            build(mv, [d])
+        except RuntimeError as exc:
+            probs.append("%s: %s" % (d, exc))
+            continue
+        mp = tmo_problems(tmo_records(mv, tmp, d))
+        hit = [x for x in mp if x.startswith(target + ":")]
+        print("    must-fire %-15s %-40s %s" % (d, what, ("RED on %s (%d of %d red): %s" % (
+            target, len(mp), len(TMO_ARMS), hit[0][len(target) + 2:][:70])) if hit
+            else "*** SURVIVED on %s" % target))
+        if not hit:
+            probs.append("%s survived (%s)" % (d, target))
+    return probs
 
 
 if __name__ == "__main__":

@@ -57,7 +57,7 @@ module tb_arm2;
   localparam integer PIN_WR   = 6;
 
   integer i, cyc, idle, pha, phb, ncyc, lane, pina, pinb, pha2;
-  integer t_armed, t_a, t_b, t_fire, t_out, oe_viol, x_viol, pha_abs;
+  integer t_armed, t_a, t_b, t_fire, t_out, oe_viol, x_viol, pha_abs, t_dl, t_dis, t_halt;
   reg     prev_uo0;
 
   // the load sequence is tb_edge's, every input write on a falling edge
@@ -109,7 +109,7 @@ module tb_arm2;
     for (i = 0; i < IMG_MAX; i = i + 1)
       if (^img[i] !== 1'bx) img_bytes = i + 1;
 
-    t_armed = -1; t_a = -1; t_b = -1; t_fire = -1; t_out = -1;
+    t_armed = -1; t_a = -1; t_b = -1; t_fire = -1; t_out = -1; t_dl = -1; t_dis = -1; t_halt = -1;
     oe_viol = 0; x_viol = 0; cyc = 0;
     load_and_run;
     prev_uo0 = uo_out[0];
@@ -142,10 +142,19 @@ module tb_arm2;
       if (t_armed >= 0 && phb >= 0 && cyc == t_armed + phb) begin
         uio_drv[pinb] = ~uio_drv[pinb]; t_b = cyc;
       end
+      // RTL-10 (timers T1 / T2, the ARM timeout): the FIRST arming's deadline -- the cycle
+      // `now` reaches the armed lane's timestamp (its ARM's writeback added the delay; read
+      // before any edge rebases it) -- the first cycle it is seen disarmed, and the first
+      // cycle it is seen halted
+      if (t_dl < 0 && t_dis < 0 && dut.u_eng.l_armed[lane] === 1'b1 && t_fire < 0)
+        t_dl = cyc + $signed({1'b0, dut.u_eng.l_timestamp[lane]} - {1'b0, dut.u_eng.now});
+      if (t_dis < 0 && dut.u_eng.l_armed[lane] === 1'b0) t_dis = cyc;
+      if (t_halt < 0 && dut.u_eng.l_live[lane] === 1'b0) t_halt = cyc;
     end
-    $display("ARM2 armed=%0d ta=%0d tb=%0d fire=%0d out=%0d oe=%0d x=%0d live=%0d to=%0d",
+    $display("ARM2 armed=%0d ta=%0d tb=%0d fire=%0d out=%0d oe=%0d x=%0d live=%0d to=%0d dl=%0d dis=%0d halt=%0d",
              t_armed, t_a, t_b, t_fire, t_out, oe_viol, x_viol,
-             dut.u_eng.l_live[lane], dut.u_eng.l_timeout_m[lane] | dut.u_eng.l_timeout_k[lane]);
+             dut.u_eng.l_live[lane], dut.u_eng.l_timeout_m[lane] | dut.u_eng.l_timeout_k[lane],
+             t_dl, t_dis, t_halt);
     $finish;
   end
 

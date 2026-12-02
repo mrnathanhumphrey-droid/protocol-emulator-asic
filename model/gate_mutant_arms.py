@@ -137,6 +137,7 @@ EXPECT = {
     "M_RST_NEVER":        (1, None),
     "M_RST_NO_FENCE":     (1, None),
     "M_RST_SHORT":        (2, None),
+    "M_RST_EARLY":        (2, None),   # RTL-21 (T5): the bus reset one SE0 cycle early
     "M_S12_NO_BODYCHK":   (2, None),
     "M_S12_NO_IRREG":     (2, None),
     "M_S12_NO_R2":        (2, None),
@@ -286,6 +287,7 @@ EXPECT = {
     "M_QUAL_IGNORED":     (2, None),   # arm_j's SE0 qualifier ignored
     "M_QUAL_GT":          (2, None),   # RTL-13 (T4): the SE0 qualifier as > USB_N_J
     "M_FT_TMO_LATE":      (2, None),   # RTL-14 (T6): an FT ARM's deadline one cycle late
+    "M_ARM_TMO_LATE":     (2, None),   # RTL-19 (T1): a plain ARM's deadline one cycle late
     "M_FT_HALTS":         (2, None),   # FT's timeout halts the lane
     "M_FT_SCAN_RACE":     (2, None),   # the scan may select a lane its FT edge flushes
     "M_PRIME_NEWPRIO":    (2, None),   # the (b') prefetch target during priming too
