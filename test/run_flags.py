@@ -15,6 +15,10 @@ uio[0] falls before uio[1]). pe_isa refuses a flag word with pinb[3] set.
 The lag bound (pe_isa.flag_lag_problems): the compiler proves posted - consumed <= 7
 on every flag or refuses the image -- ping-pong and a burst of 7 accepted, a burst of
 8 and a free-running poster refused; must-fire LAG_NO_CYCLE_MUT.
+DECLARED DEFECT V2E4 (RTL-11, timer T10, docs/V2_DEFECTS.md): a POST more than 2^15
+cycles after the WAIT's release stalls the waiter to release + 2^16 (the signed 16-bit
+release compare reads the stale timestamp as future). Three arms, judged exactly as
+declared: G just under 2^15 (no stall), just over (~2^15 extra), 40,000 (2^16 - G extra).
 """
 from __future__ import annotations
 
@@ -155,6 +159,87 @@ def wrap_image():
     return I.join_image(hdrs, p0 + p1 + [I.act(I.OP_REARM, 0, 0, 500)])
 
 
+TS_HALF = 1 << 15             # pe_engine TS_W = 16: the signed window of the release compare
+LATE_CHUNK = 1000             # one no-op word's delay (DLY_W = 10: at most 1023)
+
+
+def late_image(gap):
+    """RTL-11 (timer T10, the timestamp wrap): a WAIT whose POST lands `gap` cycles after
+    the WAIT's own release.
+      lane 0  uio[0] high (D); WAIT flag F (D); uio[0] low (D); park
+      lane 1  uio[1] high, then no-op words totalling ~gap + 2D; POST F (D); uio[1] low (D)
+    The WAIT is released at rise0 + D; the POST writes back at fall1 - D. The waiter's
+    fall should follow the POSTer's by the pick alone."""
+    l0 = I.ACT_BASE
+    p0 = [I.act(I.OP_LEVEL, PA, 1, D), I.act_wait(F, D), I.act(I.OP_LEVEL, PA, 0, D),
+          I.act(I.OP_REARM, 0, 0, 500)]
+    l1 = l0 + len(p0) * I.ACT_BYTES
+    tot = gap + 2 * D
+    dl = [LATE_CHUNK] * (tot // LATE_CHUNK) + ([tot % LATE_CHUNK] if tot % LATE_CHUNK else [])
+    p1 = [I.act(I.OP_LEVEL, PB, 1, dl[0])]
+    p1 += [I.act(I.OP_LEVEL, I.PIN_NONE, 0, x) for x in dl[1:]]
+    if len(dl) == 1:
+        p1.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, 1))
+    p1 += [I.act_post(F, D), I.act(I.OP_LEVEL, PB, 0, D), I.act(I.OP_REARM, 0, 0, 500)]
+    park = l1 + len(p1) * I.ACT_BYTES
+    hdrs = [I.hdr(PA, I.PIN_NONE, 1, D, 0, 2 * D, 3 * D, l0),
+            I.hdr(PB, I.PIN_NONE, 1, D, 0, 2 * D, 3 * D, l1)]
+    for n in range(2, I.N_LANES):
+        hdrs.append(I.hdr(n + 2, n + 2, 0, 500, 0, 200, 240, park))
+    return I.join_image(hdrs, p0 + p1 + [I.act(I.OP_REARM, 0, 0, 500)])
+
+
+def late_measure(vvp, tmp, gap):
+    """(G, lat, faults) for one late arm: G = the POST's writeback minus the WAIT's release
+    (measured), lat = the waiter's next edge minus the POST's writeback"""
+    p = os.path.join(tmp, "flags_late_%d.hex" % gap)
+    I.write_image(p, late_image(gap))
+    sim_run.scratch_image(GEN, p)
+    first, flt, _e = edges(vvp, p, ncyc=2 * TS_HALF + 3000)
+    r0, f0, f1 = first.get((PA, 1)), first.get((PA, 0)), first.get((PB, 0))
+    if None in (r0, f0, f1):
+        return None, None, flt
+    return (f1 - D) - (r0 + D), f0 - (f1 - D), flt
+
+
+def late_checks(vvp, tmp):
+    """[problem]: RTL-11, DECLARED DEFECT V2E4 (docs/V2_DEFECTS.md). The release compare
+    reads `now - l_timestamp` as a signed 16-bit difference, and a head WAIT keeps its
+    timestamp while it waits. A POST more than 2^15 cycles after the WAIT's release finds
+    the release reading as FUTURE: the lane resumes at release + 2^16 (and its next word,
+    timed from the same stale stamp, waits its D again). Judged EXACTLY as declared:
+      (a) G just under 2^15  lat <= SLACK (the pick alone)
+      (b) G just over 2^15   lat == 2^16 - G + D  (+- 3): the stall, ~2^15 cycles
+      (c) G = 40,000         lat == 2^16 - G + D  (+- 3)
+    A fix turns (b) and (c) red ("V2E4 no longer reproduces"): update the declaration with it."""
+    out, base = [], None
+    for arm, gap in (("a", TS_HALF - 68), ("b", TS_HALF + 32), ("c", 40000 - 40)):
+        g, lat, flt = late_measure(vvp, tmp, gap)
+        if g is None:
+            print("    (%s) *** an edge is missing (%s)" % (arm, flt))
+            out.append("V2E4 arm %s: an edge is missing" % arm)
+            continue
+        base = lat if base is None else base
+        extra = lat - base                 # over arm (a)'s pick latency
+        print("    (%s) POST %6d cycles after release (%s 2^15): waiter %6d cycles after the "
+              "POST; extra %6d = %.1f us at 60 MHz  %s"
+              % (arm, g, "<" if g < TS_HALF else ">=", lat, extra, extra / 60.0, flt))
+        if flt != "FLT cfg=0 ovr=0":
+            out.append("V2E4 arm %s faults: %s" % (arm, flt))
+        if (arm == "a") != (g < TS_HALF):
+            out.append("V2E4 arm %s: G = %d is on the wrong side of 2^15" % (arm, g))
+        elif g < TS_HALF:
+            if not 0 <= lat <= SLACK:
+                out.append("V2E4 arm a: lat %d, want 0..%d (no stall under 2^15)" % (lat, SLACK))
+        else:
+            want = 2 * TS_HALF - g + D
+            if abs(lat - want) > 3:
+                out.append("V2E4 arm %s: lat %d, the declared stall is %d -- %s"
+                           % (arm, lat, want, "V2E4 no longer reproduces (fixed? update "
+                              "docs/V2_DEFECTS.md and this arm)" if lat <= SLACK else "changed"))
+    return out
+
+
 def wrap_checks(vvp, tmp):
     """[problem]: the flag arm proved and run. pe_isa accepts it with every flag's bound
     <= FLAG_LAG_MAX (data flags exactly 7: the arm is AT the bound); on the RTL both lanes
@@ -261,9 +346,9 @@ def build(out, defines=()):
         raise RuntimeError("build %s failed: %s" % (out, (r.stdout + r.stderr)[-400:]))
 
 
-def edges(vvp, img):
+def edges(vvp, img, ncyc=NCYC):
     """{(pin, level): first cycle uio[pin] went to level while driven}, and the faults"""
-    r = run(sim_run.vvp([vvp, "+IMG=%s" % img, "+NCYC=%d" % NCYC], images=[img]))
+    r = run(sim_run.vvp([vvp, "+IMG=%s" % img, "+NCYC=%d" % ncyc], images=[img]))
     out = r.stdout + r.stderr
     ev = [(int(c), oe, o) for c, oe, o in re.findall(r"^EV (\d+) (\d\d) (\d\d)$", out, re.M)]
     first, prev = {}, {0: None, 1: None}
@@ -360,6 +445,10 @@ def main() -> int:
     print("\n  the flag arm (Wilson 11-20): every flag's counts 0 -> 7 and the mod-8 wrap, "
           "at the lag bound")
     probs += wrap_checks(vvp, tmp)
+
+    print("\n  RTL-11, timer T10 -- DECLARED DEFECT V2E4 (docs/V2_DEFECTS.md): a POST more than "
+          "2^15 cycles after the WAIT's release")
+    probs += late_checks(vvp, tmp)
 
     print("\n  the one-POST-per-cycle assertion (Wilson 11-19)")
     av = os.path.join(tmp, "flags_M_FLAG_POST2.vvp")

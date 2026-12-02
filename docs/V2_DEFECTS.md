@@ -201,3 +201,58 @@ repo ignores `*.vcd`): the counterexample `wd_pre/engine_0/trace.vcd`, the faili
 `wd_pre.run.log` (smtbmc yices, FAIL at step 5, 4 s) and the passing run `wd_fix.run.log` (PASS
 to depth 40, 117 s). The coverage re-sweep after the fix measured the same toggle points as before
 it.
+
+## V2E4 — a WAIT whose POST comes more than 2^15 cycles after its release stalls to release + 2^16 (found 2026-12-01)
+
+**What.** A lane's release term in `src/pe_engine.v` is the sign of a 16-bit difference
+(`TS_W = 16`):
+
+```verilog
+rel_q[i] <= live_n[i] & ~tf_diff(now_n, ts_n[i]) & ~(armed_n[i] & notmo_n[i]);
+// tf_diff(a, t) = (a - t)[TS_W-1]
+```
+
+That compare is wrap-safe only while `now - l_timestamp < 2^15`. Condition 1.6b keeps it there
+by bounding the live-deadline spread plus the response time `r`; it does not bound the time a
+lane is held by the flag ENABLE. A head WAIT keeps its timestamp (its release) for as long as
+its flag has no count, and nothing rebases it. The untimed ARM, the other indefinite wait, is
+rebased to `now` by its edge. Once the wait passes 2^15 cycles, `now - ts` reads negative:
+`rel_q` drops to 0, and when the POST lands the lane is not released again until `now` comes
+round to `ts + 2^16`. The next word is timed from the same stale stamp (`ts + D`), so it
+waits again, to `ts + 2^16 + D`.
+
+**Effect.** The waiter resumes at its release + 2^16 + D instead of a few cycles after the
+POST. No fault is raised and no pin takes a wrong value; the lane's next action is late by
+`2^16 - G + D` cycles, for a POST `G` cycles after the release with `G mod 2^16` in
+[2^15, 2^16). The worst case is G just over 2^15: ~2^15 cycles, **546 us at 60 MHz** (655 us
+at the FPGA's 50 MHz).
+
+**Seen on.** `test/run_flags.py`, the V2E4 arms (RTL-11, timer T10): lane 0 WAITs on flag 5,
+lane 1 POSTs it `G` cycles after the WAIT's release (`G` measured from the pins).
+
+| arm | G (POST after release) | waiter's next edge after the POST | extra over arm (a) |
+|---|---|---|---|
+| (a) | 32,741 (< 2^15) | 5 | 0 |
+| (b) | 32,840 (>= 2^15) | 32,736 = 2^16 - G + D | 32,731 cycles = 545.5 us |
+| (c) | 40,000 | 25,576 = 2^16 - G + D | 25,571 cycles = 426.2 us |
+
+The gate judges these exactly as declared (`2^16 - G + D`, +- 3 cycles) and turns red if the
+stall stops reproducing, so a fix must update this entry and the arms.
+
+**Introduced in.** d644855 (inter-lane event flags: POST / WAIT).
+
+**v1.** Not present: `v1-lock` has no event flags.
+
+**Fix.** Not decided (Wilson / Nathan). Candidates:
+
+1. Hold the stamp inside the window while blocked: a head WAIT that is released but has no
+   count and is 2^14 or more late takes `ts <= now - 2^14` (in `ts_n`, so TF1's `rel_q` /
+   `key_q` stay exact). Behaviour under 2^14 cycles of waiting is unchanged; beyond it the
+   lane's catch-up is capped at 2^14. About one more source in each lane's existing
+   timestamp mux plus a one-bit condition, on the readiness path.
+2. Rebase at the release: the same, with `ts <= now` every blocked cycle. Smaller condition;
+   changes WAIT timing for every late POST (the next word is timed from the pick, not the
+   original schedule), so the flag images' judged lags move.
+3. No RTL change: a program rule that every WAIT's POST lands within 2^15 cycles of its
+   release, declared per image. No area, but not provable when the poster itself waits on an
+   external edge, and a host rule is the trap class V2E3's ruling avoided.
