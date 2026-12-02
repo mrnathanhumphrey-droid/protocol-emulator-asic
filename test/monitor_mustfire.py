@@ -110,6 +110,18 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:SLOTORD|FTKEEP|FTDROP|FTTMO|FTUSB):',
         'why': "the FT edge-path must-fire (Wilson 11-14): PC not moved to PC+2; the order checks report it",
     },
+    # M_TF1_LATE (TF1's naive retiming): the release term reads the CURRENT stamp, so in the
+    # cycle after an ARM's writeback the lane still reads its old (passed) stamp as released
+    # while its new stamp is the ARM's deadline -- the dispatcher picks an armed lane before
+    # its deadline, which is K11. run_lockstep judges the streams; K11 is the engine's own
+    # report of the same early release (CI 46741389478, a1/cifix). Fires on 5 of the 12 images.
+    'run_lockstep:lock_m_tf1_late': {
+        'runner': 'test/run_lockstep.py',
+        'build': 'lock_m_tf1_late.vvp',
+        'define': 'M_TF1_LATE',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine K11:',
+        'why': "TF1's must-fire (registered readiness from CURRENT values): an armed lane released before its deadline, K11 reports it",
+    },
     # the park witness (Wilson 11-23, item 2): M_PARK_STUCK at CK_PRE = 4 -- the false stretch halt
     'run_ftflush:ftflush_wit_M_PARK_STUCK': {
         'runner': 'test/run_ftflush.py',
@@ -391,13 +403,17 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* (?:FAIL\\ branch_check)',
         'why': 'the M_CMP_IMM_OFF1 build: red on purpose',
     },
+    # M_BR_FETCH_PAST fills the spare behind a branch head, so after a taken branch the head
+    # holds a word that is not the one at the lane's PC: branch_check (2) reports it on the
+    # bench side, and the engine's SLOTORD (every valid head holds the word at its lane's PC)
+    # reports the same broken invariant from inside (CI 46741389478, a1/cifix)
     'run_branch_check:brchk_m_br_fetch_past:brchk_mf_braw33_contend4': {
         'runner': 'test/run_branch_check.py',
         'build': 'brchk_m_br_fetch_past.vvp',
         'define': 'M_BR_FETCH_PAST',
         'image': 'brchk_mf_braw33_contend4.hex',
-        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ branch_check)',
-        'why': 'the M_BR_FETCH_PAST build: red on purpose',
+        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ branch_check|ASSERT\\ pe_engine\\ SLOTORD:)',
+        'why': 'the M_BR_FETCH_PAST build: red on purpose (a word fetched past a branch head: branch_check and SLOTORD)',
     },
     'run_branch_check:brchk:brchk_tgt_past_store:BRCHECK=1,BRDBG=1': {
         'runner': 'test/run_branch_check.py',
@@ -447,13 +463,17 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* (?:FAIL\\ branch_check)',
         'why': 'the M_BR_ALWAYS build: red on purpose',
     },
+    # M_PREDECODE_STALE never writes a slot's opcode classes, so a branch head is not seen as
+    # C_BR: the spare is filled behind it (want_fetch's OPTION A rule reads l_cls) and the head
+    # after the branch is not the word at the lane's PC -- SLOTORD, the same invariant as
+    # M_BR_FETCH_PAST, beside branch_check's own report (CI 46741389478, a1/cifix)
     'run_branch_check:brchk_m_predecode_stale:brchk_mf_braw33_contend4': {
         'runner': 'test/run_branch_check.py',
         'build': 'brchk_m_predecode_stale.vvp',
         'define': 'M_PREDECODE_STALE',
         'image': 'brchk_mf_braw33_contend4.hex',
-        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ branch_check)',
-        'why': 'the M_PREDECODE_STALE build: red on purpose',
+        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ branch_check|ASSERT\\ pe_engine\\ SLOTORD:)',
+        'why': 'the M_PREDECODE_STALE build: red on purpose (stale classes: a word fetched past a branch head, branch_check and SLOTORD)',
     },
     'run_cktx:cktx_txhdr:pindiv': {
         'runner': 'test/run_cktx.py',

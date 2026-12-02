@@ -22,8 +22,11 @@ Bench: test/tb_usbrx.v. Images built here from pe_isa.
   U1  each drift x E: four packets, every byte and the flag sequence exact
   U2  stuff error: a stuffed 0 replaced by 1 (seven ones) -> flag 1, the bytes
       still exact (the slot is dropped either way), flag 0 at the next packet
-  U3  the encoding off the USB lane: the chip refuses it (config_err), and
-      pe_isa refuses it statically
+  U3  the encoding off the USB lane (clock recovery, Wilson 11-26): on a lane
+      OUTSIDE the recovered-receive lanes it is refused by pe_isa statically and
+      by the chip (config_err) -- built with REC_MASK = lane 2 only, as run_recv's
+      mask arm, so lane 1 is outside; on a REC_MASK lane it is ACCEPTED as the
+      recovered receive (test/run_recv.py is the gate that judges its bytes)
   U4  must-fires: M_NO_REANCHOR (one anchor at SOP: ±1.5 % must lose bytes),
       M_UNSTUFF_KEEP (the stuffed bit kept as data), M_STUFF_NOFLAG (seven ones
       not flagged) each turn the gate red
@@ -371,24 +374,40 @@ def main() -> int:
         print("    MEASURED: receive-sample dispatch jitter (writeback - schedule spread): %d cycle(s)"
               % jit)
 
-        # U3: off the USB lane
+        # U3: off the USB lane. ⭐ CLOCK RECOVERY (Wilson 11-26, 47ab165) made a USB-class
+        # receive on a REC_MASK lane (default 30 = lanes 1-4, every non-USB lane) the RECOVERED
+        # receive -- legal by design, judged by test/run_recv.py. The refusal is unchanged OFF
+        # the REC_MASK lanes, so it is checked on a build whose mask excludes lane 1: REC_MASK =
+        # lane 2 only (TB_REC_MASK=4, run_recv's mask arm), with pe_isa's REC_LANES mirrored.
         print("\n  U3 the encoding off the USB lane")
         wimg = os.path.join(tmp, "usbrx_wrong.hex")
         I.write_image(wimg, image(lane=1))
         sim_run.scratch_image(GEN, wimg)
-        st = I.usb_problems(image(lane=1))
-        print("    pe_isa: %s" % ("refused" if st else "*** ACCEPTED"))
+        st_rec = I.usb_problems(image(lane=1))
+        print("    REC_MASK default, lane 1: pe_isa %s (the recovered receive; run_recv judges its bytes)"
+              % ("accepts" if not st_rec else "*** REFUSED: %s" % st_rec[:1]))
+        if st_rec:
+            probs.append("pe_isa refused the recovered receive on lane 1: %s" % st_rec[:1])
+        rec_saved = I.REC_LANES
+        I.REC_LANES = (2,)
+        try:
+            st = I.usb_problems(image(lane=1))
+        finally:
+            I.REC_LANES = rec_saved
+        print("    REC_MASK = lane 2, lane 1: pe_isa %s" % ("refused" if st else "*** ACCEPTED"))
         if not st:
-            probs.append("pe_isa accepted a USB receive on lane 1")
+            probs.append("pe_isa accepted a USB receive on lane 1 outside REC_MASK")
+        mvvp = os.path.join(tmp, "usbrx_mask_lane2.vvp")
+        build(mvvp, ("TB_REC_MASK=4",))
         tr, t_end = line([packet(*PAYLOADS[3])], 0.0, 0, 5)
         wwave = os.path.join(tmp, "wave_wrong.txt")
         write_wave(wwave, tr)
-        rx, _se, ce, _sa, end, tail = sim(vvp, wimg, wwave, t_end + 400)
+        rx, _se, ce, _sa, end, tail = sim(mvvp, wimg, wwave, t_end + 400)
         ok = end and ce and not rx
-        print("    chip:   %s" % ("config_err at cycle %d, no byte pushed" % ce[0] if ok
-                                  else "*** not refused (pushes %d, config_err %s)" % (len(rx), ce)))
+        print("    REC_MASK = lane 2, lane 1: chip %s" % ("config_err at cycle %d, no byte pushed" % ce[0] if ok
+              else "*** not refused (pushes %d, config_err %s)" % (len(rx), ce)))
         if not ok:
-            probs.append("the chip did not refuse a USB receive on lane 1")
+            probs.append("the chip did not refuse a USB receive on lane 1 outside REC_MASK")
 
         # U5: the deadline rule (Wilson 11-08) -- refused when broken, and
         # LOAD-BEARING: shown once by running the broken image anyway

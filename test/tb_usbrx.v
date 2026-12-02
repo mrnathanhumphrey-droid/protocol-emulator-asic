@@ -176,7 +176,13 @@ module tb_usbrx;
 
   parameter integer SPL_CFG = 2;
 
+  // TB_REC_MASK: run_usbrx U3's chip half -- a build whose clock-recovery lanes exclude the
+  // lane under test, so the USB-class receive there is refused (config_err)
+`ifdef TB_REC_MASK
+  tt_um_protocol_emulator #(.SPL(SPL_CFG), .REC_MASK(`TB_REC_MASK)) dut (
+`else
   tt_um_protocol_emulator #(.SPL(SPL_CFG)) dut (
+`endif
       .ui_in(ui_in), .uo_out(uo_out),
       .uio_in(uio_in), .uio_out(uio_out), .uio_oe(uio_oe),
       .ena(ena), .clk(clk), .rst_n(rst_n)
