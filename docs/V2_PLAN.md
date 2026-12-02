@@ -141,7 +141,7 @@ One fix batch, pushed as soon as it passes pre-push, independent of the window c
 | DEF-10 | ln1_record red: read the reason DIAGNOSED 12-01: five Lean files (Close, DStar, HoldRun, Refine, Replay) moved outside step 2's declared change set, so the stale check FAILs before it can say STALE. Fix = AMENDMENT 21 naming them (drafted, checked in Python). | a1 | done | - | 5e00ea4 -- AMENDMENT 21; GATE ln1_record STALE (declared), rc 0 |
 | DEF-11 | part1_param_contract red: read the reason FIXED 12-01 on a1/defects 876abc4 (to merge): 15 / 18 / 23 flagged by the literal scan are an opcode, a shift and field numbers -- count-ok markers; GATE part1-params PASSED. | a1 | done | - | f45f1cc -- count-ok markers; GATE part1-params PASSED |
 | DEF-12 | gate_macro_inputs: 1200 s timeout | a1 | not started | - | - |
-| DEF-13 | fpga_loader xsim timeout (seen once): read the queued full dispatch for a repeat | a1 | blocked | the queued full dispatch | - |
+| DEF-13 | fpga_loader xsim timeout (seen once): read the queued full dispatch for a repeat FOUND 12-02: a second timeout (CI 46741389478 fpga shard). Probe on 0d982ed with the limit raised: the whole gate 1232 s, all four transcripts identical -- slow, not hung (RTL growth since 11-16's 940 s). | a1 | done | - | 27410fa (IV_RUN_S 3600, measured) |
 | DEF-14 | M_PFETCH_NOWAIT is killed for the wrong reason | a1 | not started | - | - |
 | DEF-15 | An "after lock" class in stale_records that PE_TAG=1 lets through, with its own must-fire (pass_token.py reds every STALE at the tag today) | a1 | not started | - | - |
 | DEF-16 | Gates that would block a merge over missing pricing (lane-cert): marked deferred, not failed | a1 | not started | - | - |
