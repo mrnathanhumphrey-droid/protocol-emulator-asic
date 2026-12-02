@@ -35,7 +35,11 @@ all four on both and is red on any difference.
 TIMEOUTS, from the 11-16 measurement (four scenarios in parallel; R:/claude_scratch/s12c):
   Verilator  build <= 17.1 s (peak 330 MB), run <= 25.8 s  -> VL_BUILD_S 300, VL_RUN_S 300
                                                               (margin >= 11x on each)
-  iverilog   run <= 941 s (4 in parallel, 48 MB)           -> IV_RUN_S 1800 (margin 1.9x)
+  iverilog   run <= 941 s (4 in parallel, 48 MB)           -> IV_RUN_S 1800 (margin 1.9x)  [11-16]
+  DEF-13 (12-02): the RTL grew (slot buffer, window, CAN, recovery, monitors); CI's fpga shard
+  timed the iverilog leg out at 1800 s twice (46741389478, and the run before). Local on 0d982ed:
+  the whole xsim gate (4 + 4 legs, identical transcripts) 1232 s -- slow, not hung. CI's runner
+  is ~1.5-2x this box with the four legs sharing its cores  -> IV_RUN_S 3600
 A timeout raises and the gate is red. (Through WSL a killed wsl.exe may leave its Linux
 child running; the gate still goes red.)
 """
@@ -56,7 +60,7 @@ os.environ.setdefault("PE_SIM", "verilator")   # the engine of record (11-16); P
 import fpga_engine                           # noqa: E402  PE_SIM=verilator (Wilson 11-10)
 
 #: per-step timeouts, seconds, from the 11-16 measurement (see the docstring)
-VL_BUILD_S, VL_RUN_S, IV_RUN_S = 300, 300, 1800
+VL_BUILD_S, VL_RUN_S, IV_RUN_S = 300, 300, 3600
 #: this runner's scratch-image generator id (test/sim_run.py SCRATCH_GENERATORS)
 GEN = "run_fpga_loader"
 

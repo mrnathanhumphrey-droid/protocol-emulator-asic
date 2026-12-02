@@ -10,7 +10,9 @@ lines (Verilator's `- ...` report, `$finish` notes, VCD and sim_run lines) and c
 whitespace. The bench checks the received data itself and prints a FAIL on any mismatch, so the
 transcript carries every check it makes; a scenario missing on either side is red too.
 
-MEASURED (11-16): identical on all four (9 / 8 / 8 / 8 lines); iverilog ~940 s per scenario
+MEASURED (11-16): identical on all four (9 / 8 / 8 / 8 lines); iverilog ~940 s per scenario.
+MEASURED (12-02, DEF-13, 0d982ed): the whole gate 1232 s locally, identical on all four; CI timed
+the iverilog leg out at 1800 s twice, so IV_RUN_S is 3600 (run_fpga_loader.py)
 with the four in parallel, Verilator ~26 s. The iverilog leg's timeout is run_fpga_loader.IV_RUN_S.
 
 MUST-FIRES (run first, on planted transcripts): one changed line -> red; a line missing on one
