@@ -186,7 +186,7 @@ function integer v3_tab;
       32'h634eb400: case (field) 0: v3_tab = 0; 1: v3_tab = 16; 2: v3_tab = 15; 3: v3_tab = 15; 4: v3_tab = 15; 5: v3_tab = 15; 6: v3_tab = 255; 7: v3_tab = 240; 8: v3_tab = 240; 9: v3_tab = 240; 10: v3_tab = 240; endcase  // uart_tx_image.hex [WITNESS (sim)]
       32'h36f1384e: case (field) 0: v3_tab = 0; 1: v3_tab = 6; 2: v3_tab = 16; 3: v3_tab = 16; 4: v3_tab = 16; 5: v3_tab = 16; 6: v3_tab = 120; 7: v3_tab = 240; 8: v3_tab = 240; 9: v3_tab = 240; 10: v3_tab = 240; endcase  // usbbuf_queue.hex [WITNESS (sim)]
       32'h7e9fd71b: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbbuf_usb.hex [WITNESS (sim)]
-      32'h5de8c05c: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbdev_dev.hex [WITNESS (sim, independent decoder: sigrok usb_packet) + OWED (hw)]
+      32'hb24f66ae: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbdev_dev.hex [WITNESS (sim, independent decoder: sigrok usb_packet) + OWED (hw)]
       32'h59ea2c65: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbrx_busy.hex [WITNESS (sim)]
       32'hff4c3b86: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbrx_main.hex [WITNESS (sim)]
       32'h6ae7c4ae: case (field) 0: v3_tab = 0; 1: v3_tab = 16; 2: v3_tab = 15; 3: v3_tab = 15; 4: v3_tab = 15; 5: v3_tab = 15; 6: v3_tab = 42; 7: v3_tab = 40; 8: v3_tab = 40; 9: v3_tab = 40; 10: v3_tab = 40; endcase  // ws2812_sub3_rearm21.hex [WITNESS (sim)]
@@ -372,7 +372,7 @@ task v3_tab_name;
       32'h634eb400: $display("  clocked_conform[V3] image: uart_tx_image.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h36f1384e: $display("  clocked_conform[V3] image: usbbuf_queue.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h7e9fd71b: $display("  clocked_conform[V3] image: usbbuf_usb.hex [WITNESS (sim)] (by its loaded bytes)");
-      32'h5de8c05c: $display("  clocked_conform[V3] image: usbdev_dev.hex [WITNESS (sim, independent decoder: sigrok usb_packet) + OWED (hw)] (by its loaded bytes)");
+      32'hb24f66ae: $display("  clocked_conform[V3] image: usbdev_dev.hex [WITNESS (sim, independent decoder: sigrok usb_packet) + OWED (hw)] (by its loaded bytes)");
       32'h59ea2c65: $display("  clocked_conform[V3] image: usbrx_busy.hex [WITNESS (sim)] (by its loaded bytes)");
       32'hff4c3b86: $display("  clocked_conform[V3] image: usbrx_main.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h6ae7c4ae: $display("  clocked_conform[V3] image: ws2812_sub3_rearm21.hex [WITNESS (sim)] (by its loaded bytes)");

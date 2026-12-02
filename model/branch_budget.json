@@ -3302,7 +3302,7 @@
       "lanes": {}
     },
     "usbdev_dev.hex": {
-      "sha": "a5d54e4e4fd0f42a6af8fff17f5cff80d48fea1b5c4c5bd0335739383247ac55",
+      "sha": "cc83bc6149a3fdf910a95996257e0792990ca0d8fc19d151cd4f2cffd71997cd",
       "branch_lanes": [
         0
       ],
@@ -3344,7 +3344,7 @@
       }
     },
     "usbdev_fpga.hex": {
-      "sha": "a5d54e4e4fd0f42a6af8fff17f5cff80d48fea1b5c4c5bd0335739383247ac55",
+      "sha": "cc83bc6149a3fdf910a95996257e0792990ca0d8fc19d151cd4f2cffd71997cd",
       "branch_lanes": [
         0
       ],

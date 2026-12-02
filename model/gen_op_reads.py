@@ -284,7 +284,7 @@ SITES = [
     ("w_lo[i]  <= cur_act[MOD_W +: WCW];", ("WIN",), "WIN: lo = {count, q, pinb} (word bits 11:2)"),
     ("w_ps[i]  <= a_mod;", ("WIN",), "WIN: the prescale = mod"),
     ("w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;", ("WIN",), "WIN: B = pin, snapshotted for the blind interval (Wilson 12-01)"),
-    ("w_pe[cur]    <= pin_real && (pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl);", ("ARM",), "windowed ARM: B (pin) moved to the target (level) since WIN -- the blind-interval EARLY"),
+    ("w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;", ("ARM",), "windowed ARM: B (pin) moved to the target (level) since WIN -- the blind-interval EARLY"),
     ("l_armwin[cur]  <= a_cnt[2] && (EN_WIN != 0);", ("ARM",),
      "ARM latch: WINDOWED = count[2] (0 when the window counter is switched off)"),
     ("if (a_cnt[2]) begin", ("ARM",), "the WINDOWED ARM's dispatch: no window open -> refused"),

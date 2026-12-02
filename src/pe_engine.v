@@ -4936,7 +4936,7 @@ module pe_engine #(
                 // that toggled out and back inside the interval is invisible (documented).
                 // `M_WIN_NO_BLIND` drops the check (the early B then reads LATE at hi).
 `ifndef M_WIN_NO_BLIND
-                w_pe[cur]    <= pin_real && (pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl);
+                w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;
 `endif
               end
             end

@@ -9,11 +9,16 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_LATE_SOP     an extra 40-cycle nop before a handshake copy's arm_sop -> red (armed after
                     the earliest SOP: the certificate's own premise fails)
   M_LC_SHIFTI_FULL  spacing_of reads SHIFTI's whole delay field   -> check 1 red
-  M_LC_LAT_IGNORED  the certificate's lateness zeroed -> check 3 red (the flush refill's
-                    lateness on PC+2 vanishes: the gate notices it lost its teeth)
-  check 3  FALLTHROUGH (ArmFT, F4): usbdev with one handshake copy's (HALF) arm_sop made
-           FALLTHROUGH (ARM_MOD_FT) must be refused twice (a SHIFTIN at PC+2; HALF with
-           FALLTHROUGH), and the certificate must put flush_refill_late on its PC+2
+  M_LC_LAT_IGNORED  the certificate's lateness zeroed -> check 3 red (the control's flush
+                    refill lateness on PC+2 vanishes: the gate notices it lost its teeth)
+  check 3  FALLTHROUGH (ArmFT, F4) under POS-4 route (b) (Wilson 12-01 OD-12): usbdev with one
+           handshake copy's (HALF) arm_sop made FALLTHROUGH (ARM_MOD_FT), its PC+2 a USB receive.
+           (a) LIFTED: on the USB lane alone with no ARM on another lane it is accepted (no FT
+           refusal), pe_isa.pos4_lifted names it, and the certificate with that PC+2 floored at
+           0 (as lane_cert does for a lifted word) holds, PC+2 below flush_refill_late.
+           (b) CONTROL: the same program plus an ARM on the other lanes (image_other_arm) is not
+           lifted: refused twice (a SHIFTIN at PC+2; HALF with FALLTHROUGH), and the
+           certificate puts flush_refill_late on its PC+2 (the pre-POS-4 rule)
   check 4  CORESIDENT_USB (Wilson 11-14 ruling 2): proof_constants' certified usb_other_R is
            the current certificate's (gen_cert_constants), and the rule it derives refuses an
            image whose other lanes act every coresident_usb - 1 cycles and accepts one at
@@ -160,8 +165,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_SYMDEF_PAYLOAD SYMDEF's payload read as its delay (it is priced at the header period t,
                     Wilson 11-22, as cert_stamp and A2 price it) -> check 22 red on the
                     symbol-generator images; n/a on an ISA without OP_SYMDEF
-  M_LC_FT_UNSEEN    no ARM read as FALLTHROUGH                    -> check 3 red
-  M_LC_FT_NOFLOOR   no lateness floor after the flush             -> check 3 red
+  M_LC_FT_UNSEEN    no ARM read as FALLTHROUGH                    -> check 3 red (no FT path:
+                    (a) finds no lifted PC+2, (b) no refusal and no floor)
+  M_LC_FT_NOFLOOR   no lateness floor after the flush             -> check 3 red (the
+                    control's PC+2 is not late by the flush refill)
   check 24 THE TIMEOUT'S LAG IS RESET (ArmW.halfRange_after_tmo, 11-23): a FALLTHROUGH timeout
            keeps ts, so its lateness (up to K + 1) is carried, and check 22's gap pays back only
            each writeback's own. From every timed FALLTHROUGH ARM's timeout (PC+1) of every lane
@@ -253,29 +260,62 @@ def ft_program(LC, V, I):
     return None, None
 
 
-def check_ft(LC, V, I):
-    """the FALLTHROUGH paths on a handshake copy's arm_sop made FALLTHROUGH (it keeps its HALF bit):
-    the refusals fire (a SHIFTIN at PC+2; HALF with FALLTHROUGH) and the certificate puts the
-    flush refill's lateness (proof_constants flush_refill_late) on PC+2"""
-    p, w = ft_program(LC, V, I)
-    if p is None:
-        return False, "no handshake arm_sop with a SHIFTIN at PC+2 to test on"
-    img = V.image(prog=p)
+def image_other_arm(V, I, prog):
+    """`prog` as usbdev's lane 0 with the other lanes' shared region holding an ARM (a plain
+    edge ARM, then usbdev's REARM; image_others_at's layout): POS-4's lift does not apply"""
+    l0 = I.ACT_BASE
+    lp = l0 + len(prog) * I.ACT_BYTES
+    p = list(prog) + [I.act_arm(1, 0, 500), I.act(I.OP_REARM, 0, 0, 500)]
+    hs = [I.hdr(V.DM, I.PIN_NONE, 1, V.D, 0, 2 * V.D, 3 * V.D, l0)]
+    hs += [I.hdr(I.UO0 + n - 1, I.UO0 + n - 1, 1, 500, 0, 200, 240, lp)
+           for n in range(1, I.N_LANES)]
+    return I.join_image(hs, p)
+
+
+def _ft_case(LC, I, img, w):
+    """(PC+2 refused, HALF + FT refused, w in pos4_lifted, PC+2 lateness or None, k) for FT ARM w
+    of `img`; the certificate floors as lane_cert.full_report does (a lifted ARM's PC+2 at 0,
+    every other at ft_flush_late)"""
+    import proof_constants as PC
     fails, _o = run_cert(LC, img)
     refused = any(f[0] == "FT" and f[1].startswith("w%d PC+2" % w) for f in fails)
     halfed = any(f[0] == "FT" and f[1].startswith("w%d HALF" % w) for f in fails)
-    import proof_constants as PC
+    lifted = I.pos4_lifted(img) if hasattr(I, "pos4_lifted") else set()
     k = PC.load()
     g, preds, gaps = LC.build(img, I.USB_LANE, LC.premises(k), I)
     fts = LC.ft_paths(g, I)
-    floor = {c2: LC.ft_flush_late(0) for _c1, c2 in fts.values() if c2 in g}
+    floor = {c2: (0 if a in lifted else LC.ft_flush_late(0))
+             for a, (_c1, c2) in fts.items() if c2 in g}
     xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
     cert = LC.certificate(g, preds, gaps, k, 0, 2, floor=floor, xr=xr)
-    floored = (w in fts and cert is not None and
-               cert[0].get(fts[w][1], 0) >= k["flush_refill_late"])
-    ok = refused and floored and halfed
-    return ok, ("arm_sop w%d made FALLTHROUGH: PC+2 refused %s, PC+2 late by the flush refill %s, "
-                "HALF + FALLTHROUGH refused %s" % (w, refused, floored, halfed))
+    late = cert[0].get(fts[w][1], 0) if (w in fts and cert is not None) else None
+    return refused, halfed, w in lifted, late, k
+
+
+def check_ft(LC, V, I):
+    """POS-4 route (b) (Wilson 12-01 OD-12) on a handshake copy's arm_sop made FALLTHROUGH (it keeps
+    its HALF bit; its PC+2 is a USB receive):
+    (a) LIFTED -- usbdev's image (USB lane alone, no ARM on another lane): no FT refusal for it,
+        pe_isa.pos4_lifted names it, and the certificate with its PC+2 floored at 0 (as
+        lane_cert computes a lifted word) holds with that PC+2 below flush_refill_late;
+    (b) CONTROL -- the same program with an ARM on the other lanes (image_other_arm): the lift
+        does not apply, both refusals fire (a SHIFTIN at PC+2; HALF with FALLTHROUGH) and the
+        certificate puts the flush refill's lateness (flush_refill_late) on PC+2"""
+    p, w = ft_program(LC, V, I)
+    if p is None:
+        return False, "no handshake arm_sop with a SHIFTIN at PC+2 to test on"
+    r_a, h_a, l_a, late_a, k = _ft_case(LC, I, V.image(prog=p), w)
+    ok_a = (not r_a and not h_a and l_a and late_a is not None
+            and late_a < k["flush_refill_late"])
+    r_b, h_b, l_b, late_b, _k = _ft_case(LC, I, image_other_arm(V, I, p), w)
+    floored = late_b is not None and late_b >= k["flush_refill_late"]
+    ok_b = r_b and h_b and not l_b and floored
+    return ok_a and ok_b, (
+        "arm_sop w%d made FALLTHROUGH: (a) LIFTED (USB lane alone) %s -- refused %s, pos4_lifted "
+        "%s, PC+2 late %s < flush_refill_late %d; (b) CONTROL (+ an ARM on another lane) %s -- "
+        "PC+2 refused %s, HALF + FALLTHROUGH refused %s, PC+2 late by the flush refill %s"
+        % (w, "OK" if ok_a else "BAD", r_a or h_a, l_a, late_a, k["flush_refill_late"],
+           "OK" if ok_b else "BAD", r_b, h_b, floored))
 
 
 def image_others_at(V, I, d):
@@ -1974,7 +2014,8 @@ def main():
         k3, _m = check_ft(LC, V, I)
     finally:
         LC.certificate = orig_cert
-    kills.append(("M_LC_LAT_IGNORED", not k3, "lateness zeroed: check 3 loses the flush floor"))
+    kills.append(("M_LC_LAT_IGNORED", not k3,
+                  "lateness zeroed: check 3's control loses the flush floor"))
     for name, killed, what in kills:
         ok_txt = ("PASS (as required)" if name.endswith("_PASS") else "RED (killed)")
         print("  must-fire %-18s %s  %s" % (name, ok_txt if killed else "SURVIVED", what))
