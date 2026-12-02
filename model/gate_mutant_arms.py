@@ -334,6 +334,7 @@ EXPECT = {
     "M_SG_NOSPARE":       (3, None),   # the generator's spare codes 5-7 read as HOLD
     "M_SG_LAT_LONG":      (2, None),   # RTL-10 (T9): the generator's start countdown loaded with LAT, not LAT - 1
     "M_FLAG_AV_LATE":     (3, None),   # RTL-10 (T11): the flag count registered: every POST seen one cycle late
+    "M_NOTMO_WRAP":       (2, None),   # RTL-10 (T12): an untimed armed lane released once its stale stamp reads as future (a hidden 2^15 timeout)
     "M_FLAG_NOGATE":      (2, None),   # the event-flag WAIT does not hold its lane
     "M_FLAG_NOCONSUME":   (2, None),   # the event-flag WAIT never consumes its count
     "M_FLAG_POST2":       (1, None),   # a POST also counts its neighbour (the FLAG1 assertion)

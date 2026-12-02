@@ -6003,8 +6003,16 @@ module pe_engine #(
 `else
                      live_n[i]
 `endif
+`ifdef M_NOTMO_WRAP
+                     ) & (~tf_diff(now_n, ts_n[i]) ^ (armed_n[i] & notmo_n[i]));
+`else
                      ) & ~tf_diff(now_n, ts_n[i]) & ~(armed_n[i] & notmo_n[i]);
 `endif
+`endif
+        // T12 (RTL-10): an untimed ARM (`notmo`) is never released by its stamp, however long it
+        // is held -- its edge rebases the stamp to `now` (run_pair P7: held past 2^15, 2^16 and
+        // 3 x 2^15). `M_NOTMO_WRAP` plants the V2E4 class: the untimed lane released once its stale
+        // stamp reads as future, a hidden timeout 2^15 after the ARM.
         // K11 (Wilson 11-22 (b)): an armed lane is released only at its deadline -- its
         // timestamp, set by its ARM's writeback; an untimed ARM never. `M_K11_EARLY`
         // releases a timed armed lane at once, ignoring the deadline.

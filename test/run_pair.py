@@ -27,6 +27,12 @@ Bench: test/tb_pair.v. Images built here from pe_isa.
   P5  must-fires: M_PAIR_COPY, M_PAIR_SE0_SHIFT, M_ST_EARLY each turn P1 red.
   P6  progress.vh's per-action bound (Wilson 11-14): M_ST_NEVER_LAST and
       M_ST_LATE8 each trip layer A for their own kind; the clean runs do not.
+  P7  T12 (RTL-10, the untimed ARM): P2's ARM (delay 0: no timeout) held past 2^15,
+      2^16 and 3 x 2^15 cycles before the start bit -- the V2E4 class (a 16-bit stamp
+      read across its wrap). Each arm must take its edge exactly as P2 does: the same
+      bit-counter cycles relative to the start bit, the byte once, no fault.
+      Must-fire M_NOTMO_WRAP (an untimed armed lane released once its stale stamp reads
+      as future: a hidden timeout at 2^15): the three long arms red, P2 green.
 
 POSITIVE TOKEN: `GATE pair: PASSED`.
 """
@@ -62,6 +68,10 @@ D = 40                         # USB LS: 40 cycles a bit at 60 MHz
 SHI_BYTE = 0x2D
 FEED = (0xA5, 0x3C, 0x96, 0x0F)
 RX_BYTE, RX_T = 0x5A, 300
+#: T12 (RTL-10): the untimed ARM's hold before the start bit -- (arm, start-bit cycle)
+T12_ARMS = (("hold_2p15", RX_T + (1 << 15) + 64), ("hold_2p16", RX_T + (1 << 16) + 64),
+            ("hold_3p15", RX_T + 3 * (1 << 15) + 64))
+T12_MUTANTS = [("M_NOTMO_WRAP", "a hidden 2^15 timeout on the untimed ARM")]
 
 
 def _hdrs(lane0, busy=False):
@@ -245,6 +255,42 @@ def run_all(vvp, tmp):
     return res
 
 
+def rx_plus(rxt):
+    return ["+NCYC=%d" % (rxt + 600), "+RXB=%d" % RX_BYTE, "+RXT=%d" % rxt, "+RXD=%d" % D]
+
+
+def t12_run(vvp, img, rxt):
+    """(problems, the first 8 bit-counter cycles relative to the start bit) for the RX
+    image with the start bit at `rxt`: P2's checks plus a clean fault line"""
+    r = run(sim_run.vvp([vvp, "+IMG=%s" % img] + rx_plus(rxt), images=[img]))
+    out = r.stdout + r.stderr
+    cb = [(int(c), int(v)) for c, v in re.findall(r"^CB (\d+) (\d+)$", out, re.M)]
+    rx = [(int(c), int(v), int(ln)) for c, v, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M)]
+    m = re.search(r"^FLT cfg=(\d) ovr=(\d)$", out, re.M)
+    pr = rx_problems(cb, rx) if "END" in out else ["no END"]
+    if not m or m.group(0) != "FLT cfg=0 ovr=0":
+        pr.append("faults: %s" % (m.group(0) if m else "no FLT line"))
+    return pr, [c - rxt for c, _v in cb[:8]]
+
+
+def t12_checks(vvp, img):
+    """[problem]: T12 -- every long hold gives P2's control timing, cycle for cycle"""
+    out = []
+    pr0, rel0 = t12_run(vvp, img, RX_T)
+    print("    control    start bit at %6d: samples at start + %s  %s"
+          % (RX_T, rel0, "ok" if not pr0 else "*** " + pr0[0]))
+    out += ["T12 control: " + x for x in pr0]
+    for arm, rxt in T12_ARMS:
+        pr, rel = t12_run(vvp, img, rxt)
+        if not pr and rel != rel0:
+            pr.append("samples at start + %s, the control's %s" % (rel, rel0))
+        print("    %-10s start bit at %6d (held %d past the control): %s"
+              % (arm, rxt, rxt - RX_T, "byte 0x%02X once, the control's sample cycles"
+                 % RX_BYTE if not pr else "*** " + pr[0]))
+        out += ["T12 %s: %s" % (arm, x) for x in pr]
+    return out
+
+
 def jitter(ev, npass=2):
     """worst |edge - golden edge| over lane 0's drive changes, aligned at t0"""
     first = [e for e in ev if e[1] == "11"]
@@ -378,6 +424,19 @@ def main() -> int:
                                       else "*** SURVIVED"))
         if not red:
             probs.append("%s: progress.vh layer A did not fire for kind %s" % (d, kind))
+
+    print("\n  P7 T12 (RTL-10): the untimed ARM held past 2^15 / 2^16 / 3 x 2^15 cycles")
+    probs += t12_checks(vvp, hexes["rx"])
+    for d, what in T12_MUTANTS:
+        mv = os.path.join(tmp, "pair_%s.vvp" % d)
+        build(mv, [d])
+        red = [a for a, rxt in T12_ARMS if t12_run(mv, hexes["rx"], rxt)[0]]
+        ctl = t12_run(mv, hexes["rx"], RX_T)[0]
+        print("    must-fire %-14s %-42s %s" % (d, what, ("RED on %s" % ", ".join(red))
+                                                 if red else "*** SURVIVED"))
+        if len(red) != len(T12_ARMS) or ctl:
+            probs.append("%s: red on %s (want all %d long arms), control %s"
+                         % (d, red, len(T12_ARMS), ctl or "green"))
 
     print()
     if probs:
