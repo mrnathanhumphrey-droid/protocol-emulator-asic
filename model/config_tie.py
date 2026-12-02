@@ -1,7 +1,7 @@
 """CONFIG TIE -- a gate's EXPECTATION records the configuration it was established under
 (Wilson 11-15, the select-copies ruling, item 1).
 
-⛔⛔ WHY. gate_select_copies measures live on every run, but its pass condition (merged = 0)
+⛔⛔ WHY. gate_select_copies (retired 12-02 with pe_s3_opsel) measured live on every run, but its pass condition (merged = 0)
 was ESTABLISHED on SYNTH_STRATEGY "DELAY 4". The configuration of record moved to "AREA 0"
 (9c0df0c, 11-14) and nothing said the expectation now stood on a configuration it was never
 measured on -- it simply went red in CI, and the red read like a regression rather than a

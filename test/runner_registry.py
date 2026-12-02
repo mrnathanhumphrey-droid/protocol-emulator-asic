@@ -144,7 +144,6 @@ RESOURCES = {
     "model/gate_reset_audit.py": _W,
     "model/gate_rowmux_equiv.py": _W,
     "model/gate_rtl_lint.py": _W,
-    "model/gate_select_copies.py": _W,
     "model/gate_yosys_check.py": _W,
     "model/ta02/run_ta02.py": _W,
     "test/gate_corpus_trace.py": _W,

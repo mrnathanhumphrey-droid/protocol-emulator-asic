@@ -7,7 +7,7 @@ swap step surviving LibreLane's synthesis. That expectation was established on S
 copies existed to protect b6's slow-corner path, so the ruling judges the thing itself: b6's
 slack, measured in the post-route STA of the configuration of record, must be at least
 THRESHOLD_NS on every run of the spread that reached STA. The merged count stays a REPORTED
-number (gate_select_copies prints it), not the pass condition.
+number (gate_select_copies printed it; retired 12-02), not the pass condition.
 
 The record (model/b6_slack.json) is GENERATED from the runs' own reports:
 
@@ -225,7 +225,7 @@ def self_test():
 def declared_stale(probs, argv=None):
     """The declared-debt verdict text when EVERY problem is a STALE line and b6 is DECLARED stale
     (model/stale_records.py, Wilson 12-01) and this is not the lock tag; else None. Shared by
-    this gate and gate_select_copies, which reads the same record."""
+    this gate (and gate_select_copies, which read the same record until it was retired 12-02)."""
     argv = sys.argv if argv is None else argv
     if not probs or not all(p.startswith("STALE:") for p in probs):
         return None

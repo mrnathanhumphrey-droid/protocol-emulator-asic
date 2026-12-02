@@ -121,10 +121,6 @@ fast model/gate_cdc.py
 cdcq model/gate_cdc_qual.py
 cdcq model/gate_macro_inputs.py
 
-# select-copies (Wilson 11-12: fast) -- LibreLane's own synthesis, twice (clean +
-# keep stripped); test.yaml sets up the image + PDK for the fast shard. ~2.5 min
-# setup + 2-4 min synthesis
-fast model/gate_select_copies.py
 fast model/gate_slang_lint.py
 # F1 (11-09): ~82 s locally (3 x synth_xilinx ~27 s + 2 must-fails < 1 s)
 fast test/gate_fpga_synth.py

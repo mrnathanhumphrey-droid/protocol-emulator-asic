@@ -408,10 +408,6 @@ GATES=(
   # MACRO INPUTS (Wilson 11-10): no raw pin reaches the SRAM macro's inputs
   # combinationally -- the black box no property can see into.
   model/gate_macro_inputs.py
-  # SELECT COPIES (Wilson 11-12, option b): the s12 per-group select copies
-  # survive LIBRELANE's own synthesis (the generic netlist cannot see the
-  # merge); must-fire: the same synthesis with the five keeps stripped.
-  model/gate_select_copies.py
   # ckack (Wilson 11-12): the clocked I2C random read judged by sigrok's own
   # i2c decoder (sigrok-cli pinned in CI); no sigrok is NOT RUN, which is red.
   test/run_ckack.py

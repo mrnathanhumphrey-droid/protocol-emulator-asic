@@ -83,7 +83,6 @@ model/gate_f2_local.py              ^\s*GATE f2-local: PASSED\s*$
 model/gate_cdc.py                   ^\s*GATE cdc: PASSED\s*$
 model/gate_cdc_qual.py              ^\s*GATE cdc-qual: PASSED\s*$
 model/gate_macro_inputs.py          ^\s*GATE macro-inputs: PASSED\s*$
-model/gate_select_copies.py         ^\s*GATE select-copies: PASSED\s*$
 test/run_ckack.py                   ^\s*GATE ckack: PASSED\s*$
 test/run_i2c.py                     ^\s*GATE i2c-foreign: PASSED\s*$
 test/run_recert.py                  ^\s*GATE recert: PASSED\s*$

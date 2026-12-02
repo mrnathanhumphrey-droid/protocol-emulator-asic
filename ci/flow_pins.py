@@ -11,7 +11,7 @@ pins are READ from gds.yaml / ci/pdk.sha, never typed here.
 WHY: on 11-12 the s12 copy check read 0 merged on the local dev3 flow and 6 on
 CI's dev4 -- a decision (keep on nets, 0dd6777) was made on a flow that does
 not ship. The local dev3 flow is retired.
-MUST-FIRE (--self-test, and model/gate_select_copies.py): the retired dev3 flow
+MUST-FIRE (--self-test; gate_select_copies used it until retired 12-02): the retired dev3 flow
 (LibreLane 3.1.0.dev3, tt d66cf17, a manual PDK) is refused; the pins
 themselves pass; an unparseable gds.yaml is refused.
 """
