@@ -151,7 +151,8 @@ def must_fires():
     return rc
 
 
-def main(argv):
+def main(argv=None):
+    argv = sys.argv if argv is None else argv
     path = argv[1] if len(argv) > 1 else DEFAULT
     if not os.path.isabs(path):
         path = os.path.join(ROOT, path)

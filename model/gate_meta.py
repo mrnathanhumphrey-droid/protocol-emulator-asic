@@ -285,6 +285,17 @@ SEAMS = (
     ("test/run_flags.py", "run_flags.problems", "slow", "E"),
     ("test/run_drive_sample.py", "run_drive_sample.round_trip", "slow", "E"),
     ("test/run_symgen.py", "run_symgen.judge", "slow", "E"),
+    # 12-02 (found by CI push 46855738363, cov shard): the window counter's gate -- every pass arm
+    # and every M_WIN_* must-fire is judged by `judge`, so its always-pass stub (None = no problem)
+    # lets every mutant arm pass: "MUST-FIRE FAILED", red. ~28 iverilog runs of 40k cycles.
+    ("test/run_window.py", "run_window.judge", "slow", "NONE"),
+    # the V2 plan table: `problems` is what main() and every PLANTED table go through, so its
+    # always-empty stub leaves each planted bad table green ("DID NOT FIRE"), red
+    ("model/gate_v2_plan.py", "gate_v2_plan.problems", "fast", "E"),
+    # 5ded6c7 (12-02): the pre-synthesis yosys `check`. `judge` reads every arm's log and every
+    # planted log, so its always-PASS stub lets the WN / SYN plants and the planted logs pass,
+    # red. Slow tier: it runs yosys three times (WSL on the dev box).
+    ("model/gate_yosys_check.py", "gate_yosys_check.judge", "slow", "VPASS"),
 )
 
 #: Gates with NO stubbable check, each with why -- every gate in
@@ -341,6 +352,20 @@ NOT_STUBBABLE = {
     "test/run_slotbuf.py": "verdict made inline in main() from the bench's ASSERT tags and "
                            "clocked_conform's R4b line; priced by its MUTANTS arms and "
                            "M_SLOT_FILE_NONE",
+    # 12-02 (CI push 46855738363): the window-top, V2E2 backstop, clock recovery and CAN gates
+    "test/run_window_top.py": "its only check is run_window.judge, imported (this file only picks "
+                              "the top-of-range arms) -- the run_window.judge seam prices that "
+                              "function; a seam here would re-run its four multi-million-cycle "
+                              "arms, past the seam time limit. Its own must-fire is M_WIN_HI_GT",
+    "test/run_v2e2_backstop.py": "verdict made inline in main() from the bench's S line (live0 / "
+                                 "timeout0) and pe_isa's V2E2 refusal per image; priced by its "
+                                 "M_V2E2_NO_BACKSTOP arm (the pc1 lane runs on, or the run wedges)",
+    "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
+                        "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
+                        "refusal arm",
+    "test/run_can.py": "verdicts made inline in main() (bytes == the destuffed frame, CRC15_OK, "
+                       "STUFF_ERR, each must-fire's red_if lambda); priced by its four M_CAN_* "
+                       "arms (STUFF6, STUFF_NOFLAG, CRC_STALE, NO_SJW)",
     "fpga/sim/run_fpga_loader_xsim.py": "its one judge (compare) is priced inline by its own "
                                         "must-fires on planted transcripts (a changed, missing or "
                                         "reordered line, a missing scenario), run first; a "
