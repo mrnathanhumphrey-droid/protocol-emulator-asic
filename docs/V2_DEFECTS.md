@@ -202,7 +202,7 @@ repo ignores `*.vcd`): the counterexample `wd_pre/engine_0/trace.vcd`, the faili
 to depth 40, 117 s). The coverage re-sweep after the fix measured the same toggle points as before
 it.
 
-## V2E4 — a WAIT whose POST comes more than 2^15 cycles after its release stalls to release + 2^16 (found 2026-12-01)
+## V2E4 — a WAIT whose POST comes more than 2^15 cycles after its release stalls to release + 2^16 (found 2026-12-01) — FIXED (option 1, Wilson 12-01)
 
 **What.** A lane's release term in `src/pe_engine.v` is the sign of a 16-bit difference
 (`TS_W = 16`):
@@ -236,23 +236,72 @@ lane 1 POSTs it `G` cycles after the WAIT's release (`G` measured from the pins)
 | (b) | 32,840 (>= 2^15) | 32,736 = 2^16 - G + D | 32,731 cycles = 545.5 us |
 | (c) | 40,000 | 25,576 = 2^16 - G + D | 25,571 cycles = 426.2 us |
 
-The gate judges these exactly as declared (`2^16 - G + D`, +- 3 cycles) and turns red if the
-stall stops reproducing, so a fix must update this entry and the arms.
+These were the arms as declared (91c1ce3). Since the fix they judge correct behaviour; the
+old values are now `M_WAIT_NO_CAP`'s must-fire (below).
 
 **Introduced in.** d644855 (inter-lane event flags: POST / WAIT).
 
 **v1.** Not present: `v1-lock` has no event flags.
 
-**Fix.** Not decided (Wilson / Nathan). Candidates:
+**Fix.** b8f12e1 (Wilson 12-01: option 1, cap at 2^14). In `src/pe_engine.v`, `wblk[i]` = a
+live, unarmed lane whose valid head is a WAIT with no count on its flag; `wcap[i]` = `run &
+wblk[i]` and `now_n - l_timestamp[i]` in [2^14, 2^15). While `wcap` holds, the stamp is held at
+`now_n - 2^14` (`WCAP_LATE`): the lowest-priority arm of `ts_n` and a write in the lane block
+placed ahead of the dispatch case, so WB / rebase / window / re-anchor / clock-recovery writes
+still win, in the same order as `ts_n`, and `rel_q` / `key_q` stay exact. One more source on each
+lane's timestamp mux, a 16-bit subtract and a two-bit test. A WAIT never more than 2^14 late
+behaves exactly as before; past it, the lane resumes at the pick and its catch-up is capped at
+2^14 cycles. Rejected: option 2 (rebase to `now` -- moves every late POST's judged lag) and
+option 3 (a program rule -- not provable when the poster waits on an external edge).
 
-1. Hold the stamp inside the window while blocked: a head WAIT that is released but has no
-   count and is 2^14 or more late takes `ts <= now - 2^14` (in `ts_n`, so TF1's `rel_q` /
-   `key_q` stay exact). Behaviour under 2^14 cycles of waiting is unchanged; beyond it the
-   lane's catch-up is capped at 2^14. About one more source in each lane's existing
-   timestamp mux plus a one-bit condition, on the readiness path.
-2. Rebase at the release: the same, with `ts <= now` every blocked cycle. Smaller condition;
-   changes WAIT timing for every late POST (the next word is timed from the pick, not the
-   original schedule), so the flag images' judged lags move.
-3. No RTL change: a program rule that every WAIT's POST lands within 2^15 cycles of its
-   release, declared per image. No area, but not provable when the poster itself waits on an
-   external edge, and a host rule is the trap class V2E3's ruling avoided.
+**Consumers of a lane's stamp / lateness** (read from `src/pe_engine.v`, 12-01):
+
+| consumer | reads | ordering among waits > 2^14 late matters? |
+|---|---|---|
+| `rel_q` (release) | `tf_diff(now_n, ts_n)` | no: the defect site; a capped stamp is released |
+| `key_q` -> dispatch argmin (`winner`) | `ts_n + ld_n - now_n`, unsigned `<`, ties to the lower lane | see below |
+| `key_q` -> prefetch argmin (`pf_w`) | the same keys, released lanes with an EMPTY head | no: a capped lane has a valid head (the WAIT), so it is never a candidate while capped |
+| ST_WB `l_timestamp[cur] += wb_dly` | the stamp | the intended change: the words after the WAIT are timed from the capped stamp |
+| `rean_cap` / `rean_tq` (USB re-anchor) | `ts_n[USB_LANE]` | no: gated by `u_watch` (head is a USB receive), disjoint from a head WAIT |
+| `r_cap` / `r_err` / `r_clamp` (clock recovery) | `l_timestamp` | no: gated by `r_watch` (head is a receive), disjoint |
+| K11 assertion, FTREL assertion (sim) | `l_timestamp` of armed / FT lanes | no: the cap excludes armed lanes |
+| benches: `branch_check.vh` (bc_samp / bc_ctl), `clocked_conform.vh` (v3_dl, B-GAP), `tb_w.v` (ts_diff), `tr_mon.v`, `tb_usbrx.v` | lateness of the dispatched word | report only; none of their images holds a WAIT 2^14 late |
+
+**Ordering beyond the cap.** The key is `l_timestamp + l_d - now` mod 2^16, compared unsigned, so
+an overdue lane sits in the top half and the most overdue goes first. A capped waiter's key is
+`2^16 - 2^14 + l_d` (was `2^16 - L + l_d` for lateness L). Its order against another ready lane
+x changes only if x is itself overdue by more than `2^14 - l_d(waiter) + l_d(x)`. That is (i)
+another capped waiter: all capped waiters' keys differ only by `l_d`, so two waiters released by
+one POST are picked by `l_d`, then lane index, not by age; or (ii) a lane whose own lateness
+(A2's `r`) is near 2^14. Condition 1.6b bounds only `spread + max r < 2^15`, so (ii) is
+not excluded by a check; no gate prices r there (A2's r values are tens of cycles), and a lane
+held that long would itself be outside A2's model. **Nothing depends on the lost order:**
+the flag lag proof (`pe_isa.flag_lag_bound`) counts POSTs and consumes per flag, with no order
+between waiters; the Lean model (lean/JLane) has no flag ENABLE (Nat stamps, `ts` moves only at WB /
+rebase, the scheduler `win` an input), so a lane held by a WAIT is outside it; K9 / K10 are port
+and edge-timing premises and K11 is armed lanes only; A2 is an EDF response-time bound over
+releases, and a WAIT hold is not an A2 arrival. The cap moves the waiter's deadline later, so
+it takes priority from other lanes no more than before. Where it does show: the order between
+two waiters on one flag, both > 2^14 late, when one POST releases them both (which one consumes
+the count is by `l_d` / lane index). No contract or proof names that order.
+
+**Arms** (`test/run_flags.py`, b8f12e1):
+
+| arm | G (POST after release) | waiter after the POST (fixed) | `M_WAIT_NO_CAP` (the old RTL) |
+|---|---|---|---|
+| (a) | 32,741 | 5 | 5 (G mod 2^16 < 2^15) |
+| (b) | 32,841 (32,840 under the mutant) | 5 | 32,736 -- RED |
+| (c) | 40,001 (40,000) | 5 | 25,576 -- RED |
+| (d) | 105,001 (105,000; G mod 2^16 = 39,464) | 5 | 26,112 -- RED |
+| (e) | 70,001 (G mod 2^16 = 4,465) | 5 | 5 (the old RTL's lucky half) |
+
+5 is the pick alone, the same as a prompt POST: the capped stamp is still released, so the waiter
+is picked once its count shows. The mutant must give `2^16 - (G mod 2^16) + D` (+- 3) on every
+arm and RED on exactly (b) (c) (d). G moves by one cycle on (b) (c) (d) between the builds: past
+2^15 the old RTL's waiter is unreleased, which shifts the poster's POST by a cycle; (a), released
+in both, is 32,741 in both. **Cycle identity under the cap:** G 16,380 with a 255-pass toggle train
+after the WAIT gives 514 EV lines, identical to the `M_WAIT_NO_CAP` build's, event for event;
+G 16,400 differs first at EV 258 (+20 cycles), so the cap is live just past 2^14.
+
+**Timing.** The cap adds a source on the readiness path (`ts_n` -> `rel_q` / `key_q`): on the
+watch list of the harden of record (docs/V2_PLAN.md PHY-6).
