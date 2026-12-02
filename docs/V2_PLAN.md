@@ -149,6 +149,7 @@ One fix batch, pushed as soon as it passes pre-push, independent of the window c
 | DEF-19 | pe_asm called git twice per assemble for pyRTA provenance (agent 2): the verdict is now cached once per process in model/a2/pyrta_src.py (the self-test path untouched) | a1 | done | - | c9378ae -- pinned_pyrta verdict cached per process |
 | DEF-20 | 27691ff used e_win_fire before declaring it (src/project.v, slang UsedBeforeDeclared, blocked the push): declaration moved up | a1 | done | - | 47ab165 -- e_win_fire / e_win_early declared before use |
 | DEF-21 | Registry gates for today's RTL: gate_mutant_arms (10 new mutants), gen_op_reads (7 new field reads), gate_stored_numbers (6 new constant tables) -- the three reds that blocked the 27691ff push | a1 | done | - | a0394a6 -- mutant-arms, op-reads, stored-numbers PASSED |
+| DEF-22 | yosys CHECK before any harden (source: harden 46847969781 J1 -- a shared `integer wn_k` in a comb + a clocked block was a two-driver reg, LibreLane quit at Yosys.Synthesis' check; fixed 0d982ed): model/gate_yosys_check.py runs the flow's view (info.yaml sources, config.json + flow defines, -sv, hierarchy -check, proc, check -assert) as a pre-push gate; must-fires: the 12-01 defect re-planted and a synthetic shared integer, both red | a1 | done | - | 5ded6c7 -- GATE yosys-check PASSED, ~11 s; both plants red with the conflicting-driver warning |
 | DEF-17 | Push the fix batch (DEF-2 to DEF-16 as they land) once pre-push passes | a1 | not started | - | - |
 
 ### Verification once on the final RTL
