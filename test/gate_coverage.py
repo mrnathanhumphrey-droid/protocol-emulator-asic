@@ -156,7 +156,7 @@ CLASSIFIED = {
         "the arm of a condition that is true on every entry. ⭐ Checked "
         "structurally by `check_h_idle_clears` below rather than asserted, "
         "because the claim is about two specific lines and would rot."),
-    ("src/pe_engine.v", 4508, "v_branch", "else"): (
+    ("src/pe_engine.v", 4523, "v_branch", "else"): (
         UNREACHABLE,
         "ST_IDLE's `if (w_hv)` with no else: a dispatch winner whose HEAD is EMPTY. Since "
         "(b') (9c0df0c; agent 2 729111f) the dispatcher never picks a lane with an empty head: "
@@ -177,7 +177,7 @@ CLASSIFIED = {
         "⭐ Verified mechanically by `check_full_case` below, which reads the "
         "encodings out of the source -- a hand-counted enumeration is the sort "
         "of claim that survives the addition of a fifth state."),
-    ("src/pe_engine.v", 4939, "v_line", "case"): (
+    ("src/pe_engine.v", 4954, "v_line", "case"): (
         UNREACHABLE,
         "The opcode `case`'s `default`. ⭐ v2 (Wilson 10-26): the opcode is 5 "
         "bits and the EIGHT BUILT opcodes are named in arms (OP_LEVEL .. "
@@ -196,7 +196,7 @@ CLASSIFIED = {
     # other lane, with the lane still LIVE -- the flag must report, never
     # stall. The entry is removed rather than kept, because a stale OWED claim
     # says something is untested when it is tested.
-    ("src/pe_engine.v", 5622, "v_line", "case"): (
+    ("src/pe_engine.v", 5637, "v_line", "case"): (
         UNREACHABLE,
         "The dispatch FSM's defensive `default`. `st` is declared `[1:0]` with "
         "three encodings ST_IDLE/ST_DRIVE/ST_WB = 2'd0..2'd2 at line 666; "
@@ -281,7 +281,7 @@ CLASSIFIED = {
     # `case (st)`, so none of the dispatch arm's own guards dominate it --
     # which is why it carries its own, and why `gate_program_index` classifies
     # both writes as members of the program-indexed family.
-    ("src/pe_engine.v", 5723, "v_branch", "else"): (
+    ("src/pe_engine.v", 5738, "v_branch", "else"): (
         OWED,
         "The `l_pin[i] < N_PINS` guard on the hold expiry. Its `else` is "
         "REACHABLE, not unreachable: a lane may legally name the RESERVED data "
@@ -301,7 +301,7 @@ CLASSIFIED = {
     # no input path, so the observed rise never came), and THAT is what covered
     # this branch on every sweep. With the fix it went dark -- which is the fix
     # working, and also a branch nothing legitimate is known to reach.
-    ("src/pe_engine.v", 5260, "v_branch", "if"): (
+    ("src/pe_engine.v", 5275, "v_branch", "if"): (
         OWED,
         "`ck_consume & ~l_ckgot`: a clocked SHIFTIN consumes a bit that was "
         "never captured, and reports it (`clk_stretch_err`). Covered before "
@@ -319,7 +319,7 @@ CLASSIFIED = {
     # clocked twin IS covered -- every clocked open-drain image runs at d = 9,
     # so the clamp sends them all down the direct path -- and the asymmetry is
     # the whole reason this one is debt rather than a waiver.
-    ("src/pe_engine.v", 4751, "v_branch", "else"): (
+    ("src/pe_engine.v", 4766, "v_branch", "else"): (
         OWED,
         "The `if (l_mode[cur])` inside the UNCLOCKED SHIFT's direct-drive arm, "
         "open-drain side. Reaching it needs an unclocked open-drain SHIFT whose "
@@ -333,7 +333,7 @@ CLASSIFIED = {
         "⚠ NOT waived as unreachable: it is reachable, by exactly the class "
         "of program the clamp was written for, and leaving the clamp's own "
         "fallback untested is how a safety path rots."),
-    ("src/pe_engine.v", 4622, "v_branch", "else"): (
+    ("src/pe_engine.v", 4637, "v_branch", "else"): (
         UNREACHABLE,
         "The local `if (pin_real)` inside the SELF-CLOCKED SHIFT's LOW phase. "
         "Its `else` cannot be taken: the enclosing case label is "
@@ -343,7 +343,7 @@ CLASSIFIED = {
         "at the enclosing arm -- and widening that window is refused, since the "
         "gate's own docstring records a `clk_real` 30 lines away falsely "
         "guarding a deliberately unguarded mutant arm."),
-    ("src/pe_engine.v", 4655, "v_branch", "else"): (
+    ("src/pe_engine.v", 4670, "v_branch", "else"): (
         UNREACHABLE,
         "The `if (clk_real)` around the LOW phase's CLOCK write. Unreachable "
         "`else`: this block runs only under `ck_shift`, which is DEFINED as "
@@ -351,14 +351,14 @@ CLASSIFIED = {
         "conjunct of the condition that got us here. ⚠ It is still written, "
         "because the guard must be visible at the indexed write rather than "
         "inferred through a wire's definition."),
-    ("src/pe_engine.v", 4675, "v_branch", "else"): (
+    ("src/pe_engine.v", 4690, "v_branch", "else"): (
         UNREACHABLE,
         "The same `if (clk_real)` around the HIGH phase's clock write, "
         "unreachable for the identical reason -- `ck_shift` carries "
         "`clk_real`. Both phases guard separately because a guard shared "
         "across two write groups is how the 1.6x refusal first failed: it "
         "suppressed the data write and let the clock write run anyway."),
-    ("src/pe_engine.v", 4745, "v_branch", "else"): (
+    ("src/pe_engine.v", 4760, "v_branch", "else"): (
         UNREACHABLE,
         "The local `if (pin_real)` inside the UNCLOCKED SHIFT body. Same "
         "structure as the clocked one at 1621 and unreachable for the same "
@@ -366,7 +366,7 @@ CLASSIFIED = {
         "CODE: inserting the clocked arm pushed the case label's own guard "
         "more than 60 lines away from five writes that were fine the day "
         "before, which is exactly the drift that window exists to detect."),
-    ("src/pe_engine.v", 4885, "v_branch", "if"): (
+    ("src/pe_engine.v", 4900, "v_branch", "if"): (
         UNREACHABLE,
         "`if (ck_shiftin & ack_drv[1]) pin_out[a_pin] <= ack_drv[0];` -- the "
         "TRUE arm cannot be taken in a clean build, because `ack_drv` is "
@@ -558,7 +558,7 @@ CLASSIFIED[('src/pe_engine.v', 1862, 'v_branch', 'if')] = (
     UNREACHABLE, "the FLAG1 assertion's fire arm (Wilson 11-19: at most ONE flag's posted count moves per cycle). The engine has one writeback per cycle and OP_FLAG_SET is the only writer of `fl_post`, adding 1 to the one flag its word names, so `fl_n` (the summed posted-count deltas this cycle) is 0 or 1 and `fl_n > 1` is false in every shipped build. It fires only under `M_FLAG_POST2` (a POST that also counts its neighbour), its planted case, run by run_flags and monitor_mustfire, which the coverage sweep does not build. A tripwire, not a path; re-check if a second POST writer or a second writeback port is ever added. ⚠ SINCE 3a8f49d THE CLAIM IS POST-RESET ONLY (Nathan 12-02, Q1): before the first reset the condition can hold on an arbitrary power-up state (3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE at the first edge), and then this arm IS taken with its report suppressed by the `ck_live` print gate at line 1863, whose ELSE arm is OWED. The sweep's benches start in reset and leave both dark; a sweep that reaches the ELSE arm turns this entry red (THE REASON WAS FALSE) by design -- move it to OWED with the ELSE arm then.")
 CLASSIFIED[('src/pe_engine.v', 2196, 'v_branch', 'if')] = (
     UNREACHABLE, "the K8 assertion's fire arm (Wilson 11-19: a lane is never flushed again within 2 cycles of its last flush; Lean takes K8 as a premise). In the shipped build every flush path ORs into `flush_ev` and none re-fires inside the two quiet cycles, so `flush_ev[k] && (k8_f1[k] || k8_f2[k])` is false. It fires only under `M_FT_REFLUSH` (the FT edge's flush applied twice), K8's must-fire, run by run_arm2 A4-K8 and monitor_mustfire, which the coverage sweep does not build. A tripwire, not a path; a new flush path must OR into `flush_ev` or K8 is blind. ⚠ SINCE 3a8f49d THE CLAIM IS POST-RESET ONLY (Nathan 12-02, Q1): before the first reset the condition can hold on an arbitrary power-up state (3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE at the first edge), and then this arm IS taken with its report suppressed by the `ck_live` print gate at line 2197, whose ELSE arm is OWED. The sweep's benches start in reset and leave both dark; a sweep that reaches the ELSE arm turns this entry red (THE REASON WAS FALSE) by design -- move it to OWED with the ELSE arm then.")
-CLASSIFIED[('src/pe_engine.v', 4918, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 4933, 'v_branch', 'else')] = (
     UNREACHABLE, "DRIVE_SAMPLE's dispatch: `if (ds_refuse) ... else if (pin_real) ...` with no final else. `ds_refuse` (line 2831) is `~pin_real | ~pinb_real | (a_pin == a_pinb) | (clk_real & ...)`, so the `else if` is reached only with ds_refuse = 0, which forces pin_real = 1: the condition is true on every entry and its else arm is structurally empty. Under `M_NOOP_DRIVES` pin_real is the constant 1, so no build reaches it either. Re-check if `~pin_real` ever leaves `ds_refuse`.")
 
 # ---- the slot buffer's points (Wilson 11-24: every assertion gets a must-fire; a point a
@@ -614,15 +614,15 @@ CLASSIFIED[('src/pe_engine.v', 3855, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE assertion's fire arm (the edge tag only on a valid slot (its slot clause)). After the first reset a passing run never reaches it. It fires under `M_TMO_TAG_KEEP`, measured 11-24 on ftflush loop, no edge (41 hits); M_TAG_STALE never reaches this clause (780 edge runs, 0), killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path. ⚠ SINCE 3a8f49d THE CLAIM IS POST-RESET ONLY (Nathan 12-02, Q1): before the first reset the condition can hold on an arbitrary power-up state (3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE at the first edge), and then this arm IS taken with its report suppressed by the `ck_live` print gate at line 3856, whose ELSE arm is OWED. The sweep's benches start in reset and leave both dark; a sweep that reaches the ELSE arm turns this entry red (THE REASON WAS FALSE) by design -- move it to OWED with the ELSE arm then.")
 CLASSIFIED[('src/pe_engine.v', 3859, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE assertion's fire arm (the edge tag only on a full buffer (its buffer clause)). After the first reset a passing run never reaches it. It fires under `M_TAG_STALE`, measured 11-24 on ftflush spare / quick / dw1, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path. ⚠ SINCE 3a8f49d THE CLAIM IS POST-RESET ONLY (Nathan 12-02, Q1): before the first reset the condition can hold on an arbitrary power-up state (3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE at the first edge), and then this arm IS taken with its report suppressed by the `ck_live` print gate at line 3860, whose ELSE arm is OWED. The sweep's benches start in reset and leave both dark; a sweep that reaches the ELSE arm turns this entry red (THE REASON WAS FALSE) by design -- move it to OWED with the ELSE arm then.")
-CLASSIFIED[('src/pe_engine.v', 4472, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4473, 'v_branch', 'if')] = (
     OWED, "`tg_s[hix[winner]]` at an FT timeout: the edge word in the HEAD while the lane is FT-armed. Agent 2's lemma (a) (Wilson 11-24, the K6 placement ruling) says it never is: the RTL never files the edge word into the head while armed (`cix = pedge ? six : ...`). 0 hits over the 11-24 probes (740 images, ~10,360 runs) and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
-CLASSIFIED[('src/pe_engine.v', 5856, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/pe_engine.v', 5871, 'v_line', 'elsif')] = (
     OWED, "the FT edge's keep from the HEAD (`ft_kv[i][0]`): the edge word in the head at the edge. Same claim as the timeout's head clause -- agent 2's lemma (a) (Wilson 11-24). 0 hits over the 11-24 probes and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
-CLASSIFIED[('src/pe_engine.v', 5861, 'v_line', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5876, 'v_line', 'else')] = (
     OWED, 'the FT edge with NO edge word anywhere (`keepnone`, the refetch branch): 0 over the run_ftflush sweeps (3,253 runs at 11-22, 1,463 at 11-24) and the 11-24 probes. Agent 2\'s "never absent" lemma decides it (Wilson 11-22); run_ftflush reports it as PENDING. OWED until the lemma lands or a case reaches it.')
-CLASSIFIED[('src/pe_engine.v', 4476, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4477, 'v_branch', 'if')] = (
     OWED, "the K6 drop killing the winner's own in-flight edge-word fetch (P_REQ / P_WAIT with `pedge`) at its FT timeout. No image reaches it: the 11-24 probes (740 images, start-up order with timeouts 2..40) gave 0. ft_tmo_drop (agent 2, FtDrop.lean) proves the drop CORRECT if reached, not that it is unreachable. OWED to an image that times out with the edge word's fetch still in flight, or a lemma that it cannot be.")
-CLASSIFIED[('src/pe_engine.v', 4478, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4479, 'v_branch', 'if')] = (
     OWED, "the K6 drop of the winner's own capture when it lands in the BUFFER (`cap_tobuf`) in the timeout's cycle. The slot arm is reached (run_ftflush fall_b2_t1, killed by M_FT_TMO_CAPKEEP); the buffer arm is not -- 0 over the 11-24 probes. OWED to an image whose timeout lands on a buffered edge-word capture, or a lemma that it cannot.")
 
 #: ⭐ 11-18 (Wilson): EACH CEILING HAS ITS POINT LIST in test/coverage_points/ (see
@@ -860,36 +860,36 @@ ANCHOR_TEXT = {
     # SHARE THEIR TEXT (`if (pin_real) begin` at 1621/1694, `if (clk_real)
     # begin` at 1630/1641), which is exactly why the anchor is keyed on the
     # LINE and the text is the drift check rather than the identifier.
-    ("src/pe_engine.v", 4622):
+    ("src/pe_engine.v", 4637):
         "if (pin_real) begin",
     # ⛔ THE TWO RULING-H ENTRIES NEED ANCHORS LIKE EVERY OTHER, and the
     # first version of them did not have any -- so `reanchor.py` could not move
     # them when the hold's own edits shifted the file, and the gate failed on a
     # classification that had slid off its line. The gate already demands this
     # ("Add it to ANCHOR_TEXT"); I had simply not met it.
-    ("src/pe_engine.v", 4751):
+    ("src/pe_engine.v", 4766):
         "if (l_mode[cur]) begin",
-    ("src/pe_engine.v", 5723):
+    ("src/pe_engine.v", 5738):
         "if (l_pin[i] < N_PINS[PINW-1:0]) begin",
-    ("src/pe_engine.v", 4655):
+    ("src/pe_engine.v", 4670):
         "if (clk_real) begin",
-    ("src/pe_engine.v", 4675):
+    ("src/pe_engine.v", 4690):
         "if (clk_real) begin",
-    ("src/pe_engine.v", 4745):
+    ("src/pe_engine.v", 4760):
         "if (pin_real) begin",
-    ("src/pe_engine.v", 4885):
+    ("src/pe_engine.v", 4900):
         "if (ck_shiftin & ack_drv[1]) pin_out[a_pin] <= ack_drv[0];",
     ("src/pe_engine.v", 4111):
         "H_IDLE: if (!hdr_done) begin",
-    ("src/pe_engine.v", 4508):
+    ("src/pe_engine.v", 4523):
         "if (w_hv) begin",
-    ("src/pe_engine.v", 5260):
+    ("src/pe_engine.v", 5275):
         "if (ck_consume & ~l_ckgot[cur]) begin",
     ("src/pe_engine.v", 4405):
         "default: pst <= P_SCAN;",
-    ("src/pe_engine.v", 4939):
+    ("src/pe_engine.v", 4954):
         "default: ;",
-    ("src/pe_engine.v", 5622):
+    ("src/pe_engine.v", 5637):
         "default: st <= ST_IDLE;",
     # `src/project.v` 557 -- `if (RX_SERIAL != 0) begin` -- is gone with the
     # parameter. ⭐ THE ANCHOR IS WHAT MADE THAT SAFE TO DO: the source text
@@ -955,7 +955,7 @@ ANCHOR_TEXT.update({
     ('src/project.v', 4112): "if (ck_nmsg != 8'hFF) ck_nmsg <= ck_nmsg + 8'd1;",
     ('src/pe_engine.v', 1862): 'if (fl_n > 1)',
     ('src/pe_engine.v', 2196): 'if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))',
-    ('src/pe_engine.v', 4918): 'end else if (pin_real) begin',
+    ('src/pe_engine.v', 4933): 'end else if (pin_real) begin',
 })
 
 # the slot buffer's points (Wilson 11-24), keyed to this tree
@@ -984,11 +984,11 @@ ANCHOR_TEXT.update({
     ('src/pe_engine.v', 3850): 'if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])',
     ('src/pe_engine.v', 3855): 'if (tg_s[ck_k] && !l_actv[ck_k])',
     ('src/pe_engine.v', 3859): 'if (tg_b[ck_k] && !l_bufv[ck_k])',
-    ('src/pe_engine.v', 4472): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
-    ('src/pe_engine.v', 4476): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
-    ('src/pe_engine.v', 4478): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
-    ('src/pe_engine.v', 5856): 'end else if (ft_kv[i][0]) begin',
-    ('src/pe_engine.v', 5861): 'end else if (ft_kv[i][3] | ft_kv[i][2]) begin',
+    ('src/pe_engine.v', 4473): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
+    ('src/pe_engine.v', 4477): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
+    ('src/pe_engine.v', 4479): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
+    ('src/pe_engine.v', 5871): 'end else if (ft_kv[i][0]) begin',
+    ('src/pe_engine.v', 5876): 'end else if (ft_kv[i][3] | ft_kv[i][2]) begin',
 })
 
 # ---- 12-01: CI push 46741389478 (77faf8a), the 78 new uncovered points, keyed to a1/push2
@@ -1112,25 +1112,25 @@ CLASSIFIED[('src/pe_engine.v', 3860, 'v_branch', 'else')] = (
     OWED, "the TAGSTALE monitor's print gate, ELSE arm: line 3859's condition true BEFORE the first reset, the report suppressed (3a8f49d). OWED, REACHABLE (Nathan 12-02, Q1): under an arbitrary power-up state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's job. The swept benches start in reset and leave it dark (CI 46741389478 and 46855738363, Verilator 5.053). Owed to a swept arm that clocks the chip before its first reset (the start-up corpus_trace saw); reaching it also takes line 3859's fire arm, whose entry then moves from UNREACHABLE to OWED with it.")
 CLASSIFIED[('src/pe_engine.v', 3126, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `ts_n`'s `win_fire[gi] ? now` -- the window's verdict (early or late) restamps the lane. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 4933, 'v_line', 'case')] = (
+CLASSIFIED[('src/pe_engine.v', 4948, 'v_line', 'case')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `OP_WIN: ;` in the dispatch's pin case -- WIN moves no pin. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 4998, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5013, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `if (a_cnt[2])` -- a WINDOWED ARM (count bit 2) at dispatch. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 4999, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5014, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `(EN_WIN == 0) || !w_on[cur]` true -- a windowed ARM with no window open is refused (config_err, halt): run_window's `nowin` arm (the `EN_WIN == 0` half is dead configuration in the swept build). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 4999, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5014, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM with its window open -- hi loaded, no timeout, the blind-interval check. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5377, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5392, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `OP_WIN: if (EN_WIN == 0)` false -- WIN accepted at writeback (the window opens in the lane block). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5377, 'v_line', 'case')] = (
+CLASSIFIED[('src/pe_engine.v', 5392, 'v_line', 'case')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the `OP_WIN` arm of the writeback case. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5937, 'v_line', 'elsif')] = (
-    OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's writeback opens the window (count 0, lo / prescale / B snapshot loaded). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5944, 'v_line', 'elsif')] = (
-    OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `win_fire[i]`: the verdict closes the window and releases the lane on its timeout path. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
 CLASSIFIED[('src/pe_engine.v', 5952, 'v_line', 'elsif')] = (
+    OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's writeback opens the window (count 0, lo / prescale / B snapshot loaded). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
+CLASSIFIED[('src/pe_engine.v', 5959, 'v_line', 'elsif')] = (
+    OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `win_fire[i]`: the verdict closes the window and releases the lane on its timeout path. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
+CLASSIFIED[('src/pe_engine.v', 5967, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `arm_hit[i] && l_armwin[i]`: a HIT inside the window closes it. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5958, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5973, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the window count's prescaled increment (saturating at its top). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
 CLASSIFIED[('src/project.v', 1107, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `wn_sel`'s pick of the lowest lane with a pending window notice (src/project.v host framing). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
@@ -1140,31 +1140,31 @@ CLASSIFIED[('src/project.v', 1295, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the window verdict notice (kind 6) framed to the host (src/project.v). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
 CLASSIFIED[('src/pe_engine.v', 3128, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_recv.py (`GATE recv`) on test/tb_recv.v, which test/benchset.py EXCLUDES (its arms are a bit list plus an offset); no swept image puts a REC_MASK lane in recovered receive, so `rr_hit` is never 1 in the sweep. => OWED: a swept tb_recv arm retires it. `ts_n`'s `rr_hit[gi] ? rr_ts[gi]` -- clock recovery's per-edge re-anchor. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv recv_* (run_recv.coverage_arms: ERR 0 / +-30 / +-50) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5973, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5988, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_recv.py (`GATE recv`) on test/tb_recv.v, which test/benchset.py EXCLUDES (its arms are a bit list plus an offset); no swept image puts a REC_MASK lane in recovered receive, so `rr_hit` is never 1 in the sweep. => OWED: a swept tb_recv arm retires it. `if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];` -- the re-anchor's write. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv recv_* (run_recv.coverage_arms: ERR 0 / +-30 / +-50) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5121, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5136, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `if (can_act)` -- a CAN-mode sample. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5122, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5137, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `if (can_stuff)` true -- a stuff bit (dropped, starts the next run). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5122, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5137, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `if (can_stuff)` false -- a data bit (run, CRC15). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5124, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5139, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. a 6th equal bit sets `can_serr` (the stuffing violation: run_can's six-equal-bits frame). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5124, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5139, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. a stuff bit of the opposite level (the legal case). ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5128, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 5143, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `can_run` extends on an equal bit. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5128, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 5143, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `can_run` restarts on a change. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_recv can_* (run_can.coverage_arms: good e0 / +-15, flip, six, glitch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 4984, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4999, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_v2e2_backstop.py on test/tb_within.v, which test/benchset.py EXCLUDES; pe_isa refuses the placement at load, so no swept (loader-built) image can reach it -- only an image that bypasses the loader, which is what that gate plants. => OWED: a swept arm running run_v2e2_backstop's image retires it. The V2E2 BACKSTOP: an FT ARM at the lane's last FT ARM's PC+1 / PC+2 halts the lane with config_err. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within v2e2_pc2 (run_v2e2_backstop.coverage_arms; pc2 takes the one PC+1 / PC+2 branch) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5011, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 5026, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM's blind-interval check `w_pe <= pin_real ? (B moved since WIN's snapshot and sits at the target) : 0`, pin real: run_window's images name a real B. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5011, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 5026, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM's blind-interval check `w_pe <= pin_real ? (B moved since WIN's snapshot and sits at the target) : 0`, pin NOT real (PIN_NONE as B): no test is known to reach it, in or out of the sweep -- owed to a run_window arm naming PIN_NONE, if pe_isa admits one. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5941, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 5956, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's snapshot of B, `w_snap <= pin_real ? pin_in[a_pin] : 0`, pin real: run_window's images name a real B. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5941, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 5956, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's snapshot of B, `w_snap <= pin_real ? pin_in[a_pin] : 0`, pin NOT real (PIN_NONE as B): no test is known to reach it, in or out of the sweep -- owed to a run_window arm naming PIN_NONE, if pe_isa admits one. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
 ANCHOR_TEXT.update({
     ('src/pe_engine.v', 1863): 'if (ck_live) $display("*** ASSERT pe_engine FLAG1: %0d POST counts in one cycle (at most 1), at %0t",',
@@ -1197,22 +1197,22 @@ ANCHOR_TEXT.update({
     ('src/pe_engine.v', 3851): 'if (ck_live) $display("*** ASSERT pe_engine PARKARM: lane %0d\'s ARM writes back while the lane is still marked parked, at %0t",',
     ('src/pe_engine.v', 3856): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: slot %0d carries the edge tag and holds no word, at %0t",',
     ('src/pe_engine.v', 3860): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: lane %0d\'s buffer carries the edge tag and holds no word, at %0t",',
-    ('src/pe_engine.v', 4933): 'OP_WIN: ;',
-    ('src/pe_engine.v', 4984): 'if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||',
-    ('src/pe_engine.v', 4998): 'if (a_cnt[2]) begin',
-    ('src/pe_engine.v', 4999): 'if ((EN_WIN == 0) || !w_on[cur]) begin',
-    ('src/pe_engine.v', 5011): "w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;",
-    ('src/pe_engine.v', 5121): 'if (can_act) begin',
-    ('src/pe_engine.v', 5122): 'if (can_stuff) begin',
-    ('src/pe_engine.v', 5124): "if (rx_bit == can_prev) can_serr <= 1'b1;   // a 6th equal bit: a stuffing error",
-    ('src/pe_engine.v', 5128): "can_run <= (rx_bit == can_prev) ? can_run + 3'd1 : 3'd1;",
-    ('src/pe_engine.v', 5377): 'OP_WIN: if (EN_WIN == 0) begin',
-    ('src/pe_engine.v', 5937): 'if ((EN_WIN != 0) && (st == ST_WB) && (cur == i[LW-1:0]) && (a_op == OP_WIN)) begin',
-    ('src/pe_engine.v', 5941): "w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start",
-    ('src/pe_engine.v', 5944): 'end else if (win_fire[i]) begin',
-    ('src/pe_engine.v', 5952): 'end else if (arm_hit[i] && l_armwin[i]) begin',
-    ('src/pe_engine.v', 5958): "end else if (w_on[i] && (w_cnt[i] != {WCW{1'b1}}) &&",
-    ('src/pe_engine.v', 5973): 'if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];',
+    ('src/pe_engine.v', 4948): 'OP_WIN: ;',
+    ('src/pe_engine.v', 4999): 'if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||',
+    ('src/pe_engine.v', 5013): 'if (a_cnt[2]) begin',
+    ('src/pe_engine.v', 5014): 'if ((EN_WIN == 0) || !w_on[cur]) begin',
+    ('src/pe_engine.v', 5026): "w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;",
+    ('src/pe_engine.v', 5136): 'if (can_act) begin',
+    ('src/pe_engine.v', 5137): 'if (can_stuff) begin',
+    ('src/pe_engine.v', 5139): "if (rx_bit == can_prev) can_serr <= 1'b1;   // a 6th equal bit: a stuffing error",
+    ('src/pe_engine.v', 5143): "can_run <= (rx_bit == can_prev) ? can_run + 3'd1 : 3'd1;",
+    ('src/pe_engine.v', 5392): 'OP_WIN: if (EN_WIN == 0) begin',
+    ('src/pe_engine.v', 5952): 'if ((EN_WIN != 0) && (st == ST_WB) && (cur == i[LW-1:0]) && (a_op == OP_WIN)) begin',
+    ('src/pe_engine.v', 5956): "w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start",
+    ('src/pe_engine.v', 5959): 'end else if (win_fire[i]) begin',
+    ('src/pe_engine.v', 5967): 'end else if (arm_hit[i] && l_armwin[i]) begin',
+    ('src/pe_engine.v', 5973): "end else if (w_on[i] && (w_cnt[i] != {WCW{1'b1}}) &&",
+    ('src/pe_engine.v', 5988): 'if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];',
     ('src/project.v', 1107): 'if (wn_pend[wn_k]) wn_sel = wn_k[LW-1:0];',
     ('src/project.v', 1198): 'if (e_win_fire[wn_j]) begin',
     ('src/project.v', 1295): 'end else if (wn_any && !(|e_win_fire)) begin',
@@ -2047,7 +2047,7 @@ def check_full_case() -> int:
     # 11-24 (the stale-tag clears): 4082 -> 4097, 4598 -> 4613, 5195 -> 5219, HEAD -> tree map
     # 11-24 (V2E1, 07a1150): 4097 -> 4122, 4613 -> 4638, 5219 -> 5244; then 87e5d08 + the
     # 11-24 CAPKEEP / TMO_TAG_KEEP arms (9df5157 -> tree map)
-    for line in (4405, 4939, 5622):
+    for line in (4405, 4954, 5637):
         sel, arms = _case_arms(lines, line)
         if sel is None:
             print("    line %-5d *** no enclosing `case` found -- the waiver's"
@@ -2230,29 +2230,29 @@ _FB_WHY = ("DEAD_CONFIG, not UNREACHABLE: %s defaults to 1 in src/project.v and 
 FALLBACK_POINTS = {
     ('src/pe_engine.v', 3352, 'v_branch', 'cond_else'): ("EN_SYMGEN",
         "the symbol generator's outputs tied to 0 (SER / SYMDEF are also refused at load)"),
-    ('src/pe_engine.v', 5377, 'v_branch', 'if'): ("EN_WIN",
+    ('src/pe_engine.v', 5392, 'v_branch', 'if'): ("EN_WIN",
         'a WIN raises config_err and the lane stops (the loader also refuses WIN -- opcode 24 leaves BUILT_OPS -- so it is the second guard)'),
-    ('src/pe_engine.v', 5767, 'v_branch', 'else'): ("EN_WIN",
+    ('src/pe_engine.v', 5782, 'v_branch', 'else'): ("EN_WIN",
         "the window counter's shared prescaler `win_pre` holds still (nothing reads it: every WIN is refused)"),
-    ('src/pe_engine.v', 4944, 'v_branch', 'if'): ("EN_SLOTBUF",
+    ('src/pe_engine.v', 4959, 'v_branch', 'if'): ("EN_SLOTBUF",
         "an ARM with FALLTHROUGH (mod bit 1) raises config_err and the lane stops"),
-    ('src/pe_engine.v', 5350, 'v_branch', 'if'): ("EN_FLAGS",
+    ('src/pe_engine.v', 5365, 'v_branch', 'if'): ("EN_FLAGS",
         "a POST raises config_err and the lane stops (the loader also refuses POST, so it is the second guard)"),
-    ('src/pe_engine.v', 5359, 'v_branch', 'if'): ("EN_FLAGS",
+    ('src/pe_engine.v', 5374, 'v_branch', 'if'): ("EN_FLAGS",
         "a WAIT raises config_err and the lane stops (the loader also refuses WAIT, so it is the second guard)"),
-    ('src/pe_engine.v', 5367, 'v_branch', 'if'): ("EN_FLAGS",
+    ('src/pe_engine.v', 5382, 'v_branch', 'if'): ("EN_FLAGS",
         "an OBSERVE raises config_err and the lane stops (the loader also refuses OBSERVE, so it is the second guard)"),
 }
 for _k, (_sw, _what) in FALLBACK_POINTS.items():
     CLASSIFIED[_k] = (DEAD_CONFIG, _FB_WHY % (_sw, _sw, _what, _sw))
 ANCHOR_TEXT.update({
-    ('src/pe_engine.v', 5377): 'OP_WIN: if (EN_WIN == 0) begin',
-    ('src/pe_engine.v', 5767): "if (EN_WIN != 0) win_pre <= win_pre + 12'd1;",
+    ('src/pe_engine.v', 5392): 'OP_WIN: if (EN_WIN == 0) begin',
+    ('src/pe_engine.v', 5782): "if (EN_WIN != 0) win_pre <= win_pre + 12'd1;",
     ('src/pe_engine.v', 3352): "assign {sg_pa, sg_pb, sg_busy, sg_ovr} = (EN_SYMGEN != 0) ? {sg_pa_g, sg_pb_g, sg_busy_g, sg_ovr_g}",
-    ('src/pe_engine.v', 4944): "if ((EN_SLOTBUF == 0) && (a_op == OP_ARM) && a_mod[1]) begin",
-    ('src/pe_engine.v', 5350): "OP_FLAG_SET: if (EN_FLAGS == 0) begin",
-    ('src/pe_engine.v', 5359): "OP_FLAG_WAIT: if (EN_FLAGS == 0) begin   // consumed at its pick (ST_IDLE)",
-    ('src/pe_engine.v', 5367): "OP_OBSERVE: if (EN_FLAGS == 0) begin",
+    ('src/pe_engine.v', 4959): "if ((EN_SLOTBUF == 0) && (a_op == OP_ARM) && a_mod[1]) begin",
+    ('src/pe_engine.v', 5365): "OP_FLAG_SET: if (EN_FLAGS == 0) begin",
+    ('src/pe_engine.v', 5374): "OP_FLAG_WAIT: if (EN_FLAGS == 0) begin   // consumed at its pick (ST_IDLE)",
+    ('src/pe_engine.v', 5382): "OP_OBSERVE: if (EN_FLAGS == 0) begin",
 })
 FALLBACK_SWITCHES = ("EN_SLOTBUF", "EN_SYMGEN", "EN_FLAGS", "EN_DS", "EN_WIN")
 #: the top-only rung (Wilson 11-27, joined to the classification 11-29): declared in

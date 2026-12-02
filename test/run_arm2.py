@@ -143,6 +143,12 @@ def coverage_arms():
         for name, pn, idle, pha, phb, pha2, ncyc, kind in LANE_SCEN:
             arms.append(("%s_l%d" % (name, lane), ["+IMG=%s/L%d_%s.hex" % (COV_DIR, lane, pn)]
                          + lane_plusargs(lane, idle, pha, phb, pha2, ncyc, kind)))
+    # ⭐ 12-02 (V2E5, 6eec010): T1b -- a plain ARM's edge captured ON its deadline cycle, the
+    # only arm that takes the tie side of the timeout halt's `if (!arm_hit[winner])` (the edge
+    # wins: no halt). tmo_records' own plusargs on A5's `edge` image (L<T_LANE>_edge.hex, above).
+    # Reach only -- T1 is the judge.
+    arms.append(("tmo_tie_l%d" % T_LANE, ["+IMG=%s/L%d_edge.hex" % (COV_DIR, T_LANE)]
+                 + lane_plusargs(T_LANE, 1, TMO_DL - L, -1, -1, 700, "timeout")))
     return arms
 
 
