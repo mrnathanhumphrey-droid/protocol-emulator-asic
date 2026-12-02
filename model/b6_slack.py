@@ -56,8 +56,10 @@ THRESHOLD_NS = 1.5
 NETS = ("u_s0.u_s12.op_anz", "u_s0.u_s12.p_lt_s0")
 #: the spread variable: each run sets it; it is not part of the configuration of record
 SPREAD_KEY = "PL_WIRE_LENGTH_COEF"
-#: the modules b6's path runs through: the s12 swap step and the per-group select copies
-B6_MODULES = (("src/project.v", "pe_pit_s12"), ("src/project.v", "pe_s3_opsel"))
+#: the modules b6's path runs through: the s12 swap step. (pe_s3_opsel, the per-group select copies,
+#: was removed by the stage-3 store build, 12-02; a record still naming it reads STALE, not red --
+#: the record is re-baselined at the harden of record, Wilson 12-02.)
+B6_MODULES = (("src/project.v", "pe_pit_s12"),)
 MAX_RPT = os.path.join("runs", "wokwi", "58-openroad-stapostpnr", "nom_slow_1p08V_125C", "max.rpt")
 
 
@@ -161,7 +163,10 @@ def problems(record=None, config=None, rtl=None):
     if not tied:
         out.append("STALE: the record carries no RTL tie -- re-measure b6 and regenerate the record")
     for key in sorted(set(tied) | set(cur)):
-        if cur.get(key) is None:
+        if key not in cur:
+            out.append("STALE: %s was removed from the RTL after b6 was measured at %s -- the record is "
+                       "re-baselined at the harden of record (Wilson 12-02)" % (key, rec.get("commit")))
+        elif cur.get(key) is None:
             out.append("%s: not found exactly once in the tree -- the RTL tie cannot be checked" % key)
         elif tied and tied.get(key) != cur[key]:
             out.append("STALE: %s changed after b6 was measured at %s -- re-measure b6 on this RTL "
@@ -214,6 +219,9 @@ def self_test():
         ("an added key is STALE", bool(problems(good, dict(cfg, GRT_LAYER_ADJUSTMENTS=[0, 0.5]), rt))),
         ("a changed b6 module is STALE", bool(problems(good, cfg, {"src/project.v:pe_pit_s12": "h2"}))),
         ("a record with no RTL tie is STALE", bool(problems(norec, cfg, rt))),
+        ("a record key for a module no longer tracked is STALE (declared), never silent",
+         (lambda ps: bool(ps) and all(x.startswith("STALE:") for x in ps))(
+             problems(dict(good, rtl={"src/project.v:pe_pit_s12": "h", "src/project.v:gone": "g"}), cfg, rt))),
         ("a b6 module missing from the tree is red",
          bool(problems(good, cfg, {"src/project.v:pe_pit_s12": None}))),
         ("the module reader: LF, CRLF, no prefix match",
