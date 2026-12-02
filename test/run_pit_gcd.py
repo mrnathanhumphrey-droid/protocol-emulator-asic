@@ -349,7 +349,7 @@ def record_problems(got, want, done, intact, asrt):
 #: 12-02 (store go): piece 3's datapath is the BYTE ENGINE (a, b, u, v in the
 #: store's spare half); the 11-09 note's three mutants went with the datapath
 #: they planted faults in (the step flags, the divisor mask, the swap tree).
-MUTANTS = [("M_BX_LOW", "the byte engine's writes into 160..191 (no spare-half bit)"),
+MUTANTS = [("M_BX_LOW", "the byte engine's writes into 256..383 (no spare-half bit)"),
            ("M_BX_K4", "an upward byte-engine pass a byte short (bit 32)")]
 #: PE_GCD_RTL_DIR: build the RTL from another tree (the before/after cycle
 #: comparison); PE_GCD_CYCLES: write each set's cycle count there.

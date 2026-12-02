@@ -54,9 +54,9 @@ module pe_store #(
     // ⭐ THE SPARE HALF (Wilson 12-02, "store go"): the narrow port's 10th address
     // bit. rhi with a narrow read, whi with a write: store byte {1, addr} -- PIT
     // stage 3's working fields only. In the SRAM arm it is the macro's row
-    // 128 + addr[AW-1:2] (byte = 4 x row + lane); stage 3 uses offsets 32..63 =
-    // rows 136..143, clear of the USB buffer's rows 128..131. The flop and latch
-    // arms (fallbacks) hold those 32 bytes in a small array of their own.
+    // 128 + addr[AW-1:2] (byte = 4 x row + lane); stage 3 uses offsets 128..255 =
+    // rows 160..191, clear of the USB buffer's rows 128..131. The flop and latch
+    // arms (fallbacks) hold those 128 bytes in an array of their own.
     input  wire            rhi,
     input  wire            whi,
     // ⭐⭐ WIDE READ PORT: WIDE_B consecutive bytes in ONE registered cycle.
@@ -279,12 +279,12 @@ module pe_store #(
         end
 `endif
       end
-      // the spare half's 32 bytes (stage 3's working fields), offsets 32..63
-      reg [7:0] xs [0:31];
+      // the spare half's 128 bytes (stage 3's working fields), offsets 128..255
+      reg [7:0] xs [0:127];
       always @(posedge clk)
-        if (|we && whi) xs[waddr[4:0]] <= wdata;
+        if (|we && whi) xs[waddr[6:0]] <= wdata;
       always @(posedge clk)
-        if (re) rdata <= rhi ? xs[raddr[4:0]] : rbyte[rsel];
+        if (re) rdata <= rhi ? xs[raddr[6:0]] : rbyte[rsel];
 `ifndef SYNTHESIS
       // the shared tree's precondition: never both reads in one cycle
       always @(posedge clk) if (chk_armed && rst_n === 1'b1 && re === 1'b1 && wre === 1'b1) begin
@@ -502,10 +502,10 @@ module pe_store #(
         $finish;
       end
       // ⭐ 12-02: THE SPARE HALF IS STAGE 3'S ALONE. Its narrow accesses land only at
-      // offsets 32..63 (rows 136..143, clear of the USB buffer's rows 128..131) and never
+      // offsets 128..255 (rows 160..191, clear of the USB buffer's rows 128..131) and never
       // in a cycle with a wide (engine) read.
       always @(posedge clk) if (rst_seen && rst_n === 1'b1 && ((re === 1'b1 && rhi === 1'b1) || (wr === 1'b1 && whi === 1'b1))
-                               && ((((re === 1'b1 && rhi === 1'b1) ? raddr[AW-1:5] : waddr[AW-1:5]) != 4'b0001) || wre === 1'b1)) begin
+                               && ((((re === 1'b1 && rhi === 1'b1) ? raddr[AW-1:7] : waddr[AW-1:7]) != 2'b01) || wre === 1'b1)) begin
         $display("pe_store: *** SPARE HALF at %0t: %s offset %0d%s", $time, (re && rhi) ? "read" : "write",
                  (re && rhi) ? raddr : waddr, wre ? " with a wide read" : "");
         $finish;
@@ -566,12 +566,12 @@ module pe_store #(
         end
         assign rbyte[gb] = mem[rrow];
       end
-      // the spare half's 32 bytes (stage 3's working fields), offsets 32..63
-      reg [7:0] xs [0:31];
+      // the spare half's 128 bytes (stage 3's working fields), offsets 128..255
+      reg [7:0] xs [0:127];
       always @(posedge clk)
-        if (|we && whi) xs[waddr[4:0]] <= wdata;
+        if (|we && whi) xs[waddr[6:0]] <= wdata;
       always @(posedge clk) begin
-        if (re) rdata <= rhi ? xs[raddr[4:0]] : rbyte[rsel];
+        if (re) rdata <= rhi ? xs[raddr[6:0]] : rbyte[rsel];
       end
       // ⛔ LN1's must-fire (M_PFETCH_NOWAIT) skips P_WAIT, so P_CAP takes `wrdata`
       // before any read lands. Unreset, its value is the simulator's random init

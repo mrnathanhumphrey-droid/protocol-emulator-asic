@@ -1550,7 +1550,13 @@ module pe_pit_s0 #(parameter integer AW = 9) (
       // ⭐ HOLD (Wilson 10-31): stages 1-2 freeze the walk while an interval divides
       // (29 cycles; records are >= 8 apart). Never raised during stage 0, which
       // stays bit-exact (gate pit-s0).
-      if (!s12_hold)
+      // ⭐ 12-02 (pieces go): a hold that lands while a read is in flight (D_LAT) sends the
+      // decoder back to D_REQ for the SAME byte -- stage 3's byte engine reads the store
+      // through this port during a hold, so rdata is not the decoder's any more. Never
+      // raised during stage 0 (gate pit-s0); stages 1-2 re-read the same byte.
+      if (s12_hold) begin
+        if (ds == D_LAT) begin ds <= D_REQ; ba <= ba - {{(AW-1){1'b0}}, 1'b1}; end
+      end else
       case (ds)
         D_IDLE: if (walk_go | s12_walk_go) begin
           t <= {TW{1'b0}}; lv <= lv0; r <= 14'd0; fs <= F_RAW; fc <= 5'd0; ba <= CAP_BASE;
@@ -2249,9 +2255,9 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // scratch fields in the divider's 76 bits, which made dv_q / dv_r / dv_d a hub read and written across the block.
   // Stage 3's fields now live in their own registers, loaded from the divider on the edge into S_S3 (S_NEXT), so
   // stage 3 starts from the same values and runs the same writes: bit-exact by construction.
-  reg  [28:0] s3_q;                 // stage 3's scratch (was dv_q): S3_E / S3_TOT / G_J..G_S / P_B / P_Q..P_TWO
-  reg  [23:0] s3_r;                 // (was dv_r): S3_TOT / G_HP / G_Q / P_B / P_U / P_LP / P_LC
-  reg  [22:0] s3_d;                 // (was dv_d): S3_FL / S3_CLEN / G_A / G_BB / P_U / P_V / P_PZ
+  reg  [28:0] s3_q;                 // stage 3's scratch (was dv_q): G_J..G_S / P_Q..P_TWO
+  reg  [23:0] s3_r;                 // (was dv_r): G_HP / G_Q / P_LP / P_LC
+  reg  [22:0] s3_d;                 // (was dv_d): G_A / G_BB / P_PZ
   reg         dv_busy;
   wire [23:0] dv_try = {dv_r[22:0], dv_q[28]} - {1'b0, dv_d};
   // round(dividend / divisor) and its distance, from the quotient and remainder
@@ -2352,17 +2358,12 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // (its borrow is every compare), a few cycles a step, and every wide value in
   // a register stages 1-2 are done with (their records are written):
   // ===========================================================================
-`define S3_X     acc_s3[24:0]                  // the scan point; the byte's start s while sampling
-`define S3_LQ    acc_s3[49:25]                 // le + p16 + p16/4 (the gap test); the sample point while sampling
-`define S3_P30   acc_s3[29:0]                  // the fl product {LQ[4:0], X}, before the decode
-`define S3_SA    acc_s3[72:50]                 // (2b + 3) p16 (< 17 x 2^18)
-`define S3_FB    acc_s3[62:50]                 // frame_bits, before the multiply
-`define S3_OPEN  acc_s3[73]                    // a message is open
-`define S3_MBYTE acc_s3[74]                    // sampling a byte (else scanning)
-`define S3_E     s3_q[24:0]                 // the current interval's end
-`define S3_TOT   {s3_q[25], s3_r[23:0]}     // the total time (< 341 x 0xFFFF < 2^25)
-`define S3_FL    {s3_q[28:26], s3_d[21:0]}  // (fb p16) >> 4, all ones if >= 2^25
-`define S3_CLEN  {s3_d[22], bp}             // the current interval's length; the pre-pass maximum
+// 12-02 ("pieces go"): the scan point x, the gap test / sample point lq, the sample
+// step sa, the interval's end e, the total tot, fl = (fb p16) >> 4 (all ones if
+// >= 2^25), its product p30, frame_bits fb and the interval's length clen live in
+// the store's spare half (the byte engine's slots, below); these two flags do not
+`define S3_OPEN  s3_open                    // a message is open
+`define S3_MBYTE s3_mbyte                   // sampling a byte (else scanning)
 `define S3_BY    bh[7:0]
 `define S3_MLEN  n[7:0]
 `define S3_WP    p[8:0]
@@ -2379,7 +2380,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                    T_DONE = 7'd21, T_CK = 7'd115;
   localparam [12:0] S3_MIN_FB = 13'd9;      // start + 8 data bits (Wilson 11-05)
   localparam [AW-1:0] S3_CAP = 9'd128;
-  reg  [6:0]  t3;
+  reg  [7:0]  t3;
+  reg         s3_wk, s3_open, s3_mbyte;   // stage 0's decode walk is stage 3's (piece 1); its two flags
   // THE REASON CODE (Wilson 11-06; golden WHY3): why the record has no
   // polynomial or no init, written in byte 128's low nibble when init is not.
   // g_try / g_skip: a group of >= 2 frames fit the store / was too big for it
@@ -2390,7 +2392,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // (option (a): the messages are checked from a dump taken here)
   wire        s3_rec_wr = (st == S_S3) && (t3 == 7'd112);
   assign      ck_req = (st == S_S3) && (t3 == T_CK);
-  wire        t3_walk = (st == S_S3) && (t3 >= T_PRE) && (t3 <= T_DRAIN);
+  wire        t3_walk = (st == S_S3) && s3_wk;      // piece 1's walk, from its first walk_go to T_DRAIN's end
   wire        exh = wend & ~x_v & ~walk_go;      // no interval will come (not the last walk's wend)
   // ===========================================================================
   // STAGE 3, PIECE 2 (Wilson 11-05): the GCD -- golden crc_poly_gcd_s3_fit,
@@ -2491,7 +2493,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // of 128..511 (the golden's capacity rule) and the store is only read there;
   // the record's last 8 bytes (128..135) are written LAST (option (a)): init,
   // xorout little-endian, zeros when there is none. a, b, u, v -- the working
-  // fields -- live in the store's SPARE HALF (bytes 512 + 32..63, above the
+  // fields -- live in the store's SPARE HALF (bytes 512 + 128..255, above the
   // program store entirely), worked a byte at a time by the byte engine below.
   // The 11-05 rule protected store capacity and message integrity, not timing
   // or the port: the engine is halted in SNIFF, so no fetch is ever displaced.
@@ -2533,39 +2535,63 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                    P_V6 = 7'd105, P_X1 = 7'd106, P_X2 = 7'd107, P_X3 = 7'd108, P_X4 = 7'd109,
                    P_X5 = 7'd110, P_F = 7'd111, P_W0 = 7'd112, P_W1 = 7'd113, P_W2 = 7'd114;
   // ===========================================================================
-  // ⭐ THE BYTE ENGINE (Wilson 12-02, "store go"). Piece 3's a, b, u, v live in
-  // the store's SPARE HALF, not in registers: field f (0 a, 1 b, 2 u, 3 v), byte
-  // k (bits 8k..8k+7, k = 0..4) at spare offset 32 + 8 f + k, i.e. store byte
-  // 512 + 32 + 8 f + k, macro row 136 + 2 f + k / 4 (row = byte / 4, lane =
-  // byte % 4): rows 136..143, outside bytes 0..511 entirely (and clear of the
-  // USB buffer's rows 128..131). a, b, u are 33 bits (byte 4 = bit 32), v 32.
-  // Every operation of the old one-cycle datapath is a PASS over the five bytes
-  // through the narrow port -- read x (and y), write the result, a carry from
-  // byte to byte -- so each result is the old one bit for bit, by construction:
+  // ⭐ THE BYTE ENGINE (Wilson 12-02, "store go"; pieces 1-2 "pieces go").
+  // Stage 3's working fields live in the store's SPARE HALF, not in registers:
+  // slot s (4 bits), byte k (bits 8k..8k+7) at spare offset {01, s, k} =
+  // 128 + 8 s + k, i.e. store byte 512 + 128 + 8 s + k, macro row 160 + 2 s +
+  // k / 4 (row = byte / 4, lane = byte % 4): rows 160..191, outside bytes
+  // 0..511 entirely and clear of the USB buffer's rows 128..131.
+  //   piece 3: a, b, u (33 bits, byte 4 = bit 32), v (32)
+  //   piece 1: x, lq, e, tot, fl (25 bits), sa (23), the product p30 (30),
+  //            fb (13: byte 0 = bits 7..0, byte 1 bit 0 = bit 8, byte 2 = 12..9),
+  //            clen (16)
+  // Every operation of the old one-cycle datapath is a PASS over a field's
+  // bytes through the narrow port -- read x (and y), write the result, a carry
+  // from byte to byte -- so each result is the old one bit for bit, by
+  // construction (the same arithmetic, a byte at a time):
   //   LF    a = (a << 1 within w) ^ (top ^ bit ? K : 0)  (golden _crc_reg; K = g,
   //         or 1 for xorout's CRC bytes), the top read first
   //   DIV   r = {a[31:0], q}; t = r[top(d)]; a = r ^ (t ? d : 0); then the
   //         dividend shifts t in (v, or u) -- top(d) found by a TOP scan before
   //   SHR / HALF   a >> 1; (u ^ (u0 ? gf : 0)) >> 1, MSB first, u0 read first
   //   CMP   a < b, a != 0 (MSB first, one pass); NZ, TOP scans; copies, xors,
-  //         swaps, constants (0, 1, gf)
-  // A write to byte 4 keeps bit 0 only (the 33-bit fields); v's byte 4 is
-  // always 0. A read is the store's: requested in B_LX / B_GO / B_RV, on rdata
-  // two cycles later (B_RV); a write never shares a cycle with a read.
-  // A piece-3 step CALLS a pass (`BX_CALL(op, return step)); a pass may chain
-  // the next (u_nx) or loop (the division's J steps, the register's 8 bits).
+  //         swaps, constants (0, 1, gf, all ones)
+  //   ADD / SUB   x + y, x - y (its borrow = x < y); an operand is a field or
+  //         a register (the interval, p16 and its shifts); a field shifted right
+  //         by 4 or 5 is read a byte AHEAD (the lag register holds the last)
+  //   MUL   p30 = 2 p30 + (fb's bit ? p16 : 0), the bit read first; its
+  //         overflow (old bit 29, a carry into bit 30) sets the sticky HLE
+  // A write keeps its field's width (the top byte masked: 33-bit fields keep
+  // byte 4's bit 0, v's byte 4 is 0, 25-bit fields keep byte 3's bit 0, ...).
+  // A read is the store's: requested in B_GO / B_LX / B_RV, on rdata two cycles
+  // later (B_RV); a write never shares a cycle with a read.
+  // A step CALLS a pass (`BX_CALL(op, return step)); a pass may chain the next
+  // (u_nx) or loop (the division's J steps, the register's 8 bits, the
+  // multiply's 13). During stage 0's decode walk a call HOLDS the decoder
+  // (`BX_CALLH): the engine's reads share its port and its rdata.
   // ===========================================================================
 `define T3(x) t3 <= (x)
 `define BX_CALL(op, ret) begin bx_op <= (op); bx_ret <= (ret); t3 <= B_GO; end
-  localparam [6:0] B_GO = 7'd116, B_LX = 7'd117, B_RW = 7'd118, B_RV = 7'd119, B_W = 7'd120,
-                   B_W2 = 7'd121, B_END = 7'd122,
-                   P_D7 = 7'd123, P_S0D = 7'd124, P_V0D = 7'd125, P_V2D = 7'd126, P_W2A = 7'd127;
-  localparam [1:0] X_A = 2'd0, X_B = 2'd1, X_U = 2'd2, X_V = 2'd3;
+`define BX_RET begin t3 <= bx_ret; if (bx_hr) begin hold <= x_v; bx_hr <= 1'b0; end end
+`define BX_CALLH(op, ret) begin bx_op <= (op); bx_ret <= (ret); t3 <= B_GO; hold <= 1'b1; bx_hr <= 1'b1; end
+  localparam [7:0] B_GO = 8'd116, B_LX = 8'd117, B_RW = 8'd118, B_RV = 8'd119, B_W = 8'd120,
+                   B_W2 = 8'd121, B_END = 8'd122,
+                   P_D7 = 8'd123, P_S0D = 8'd124, P_V0D = 8'd125, P_V2D = 8'd126, P_W2A = 8'd127,
+                   T_MULE = 8'd128, T_MULF = 8'd129, T_PRE0 = 8'd130, T_PRE1B = 8'd131, T_CHK2 = 8'd132,
+                   T_LOCW = 8'd133, T_ADV2 = 8'd134, T_SPL2 = 8'd135, T_SA0B = 8'd136, T_MLOCW = 8'd137,
+                   T_SAI2 = 8'd138, T_XE2 = 8'd139, T_XE3 = 8'd140, T_LQ2B = 8'd141;
+  // the slots
+  localparam [3:0] X_A = 4'd0, X_B = 4'd1, X_U = 4'd2, X_V = 4'd3, X_X = 4'd4, X_LQ = 4'd5, X_SA = 4'd6,
+                   X_E = 4'd7, X_TOT = 4'd8, X_FL = 4'd9, X_P30 = 4'd10, X_FB = 4'd11, X_CL = 4'd12;
+  // a register operand (0: the field)
+  localparam [2:0] R_FLD = 3'd0, R_XIV = 3'd1, R_P16 = 3'd2, R_P16X2 = 3'd3, R_P16S6 = 3'd4,
+                   R_P16S2 = 3'd5, R_ZERO = 3'd6;
   localparam [3:0] FN_ZERO = 4'd0, FN_ONE = 4'd1, FN_GF = 4'd2, FN_X = 4'd3, FN_Y = 4'd4, FN_XY = 4'd5,
-                   FN_LF = 4'd6, FN_DIV = 4'd7, FN_SHL = 4'd8, FN_SHR = 4'd9, FN_HALF = 4'd10;
+                   FN_LF = 4'd6, FN_DIV = 4'd7, FN_SHL = 4'd8, FN_SHR = 4'd9, FN_HALF = 4'd10,
+                   FN_ADD = 4'd11, FN_SUB = 4'd12, FN_MUL = 4'd13, FN_ONES = 4'd14;
   localparam [1:0] SC_NONE = 2'd0, SC_NZ = 2'd1, SC_CMP = 2'd2, SC_TOP = 2'd3;
-  localparam [1:0] PR_NONE = 2'd0, PR_LF = 2'd1, PR_HALF = 2'd2, PR_DIV = 2'd3;
-  localparam [1:0] LP_RET = 2'd0, LP_DIVJ = 2'd1, LP_BIT = 2'd2, LP_BITJ = 2'd3;
+  localparam [2:0] PR_NONE = 3'd0, PR_LF = 3'd1, PR_HALF = 3'd2, PR_DIV = 3'd3, PR_FB = 3'd4, PR_LAG = 3'd5;
+  localparam [2:0] LP_RET = 3'd0, LP_DIVJ = 3'd1, LP_BIT = 3'd2, LP_BITJ = 3'd3, LP_MUL = 3'd4;
   localparam [1:0] PH_P1 = 2'd0, PH_P2 = 2'd1, PH_X = 2'd2, PH_Y = 2'd3;
   // the passes (a chain runs in this order; a division's shift is its op + 1)
   localparam [5:0] U_ZA = 6'd1, U_ZA0 = 6'd2, U_ZA2 = 6'd3, U_ZA4 = 6'd4, U_ONE = 6'd5, U_CAB = 6'd6,
@@ -2574,21 +2600,31 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                    U_XABA = 6'd18, U_XUVU = 6'd19, U_NZU = 6'd20, U_NZA = 6'd21, U_TB0 = 6'd22,
                    U_TB2 = 6'd23, U_TU = 6'd24, U_GFU = 6'd25, U_DBV = 6'd26, U_SV1 = 6'd27,
                    U_DBU = 6'd28, U_SU = 6'd29, U_DUV = 6'd30, U_SV2 = 6'd31, U_LF8 = 6'd32,
-                   U_LFJ = 6'd33, U_LFX = 6'd34;
+                   U_LFJ = 6'd33, U_LFX = 6'd34,
+                   // piece 1 (the decode)
+                   U_ZP30 = 6'd35, U_MUL = 6'd36, U_FLX = 6'd37, U_ONFL = 6'd38, U_ZTOT = 6'd39,
+                   U_ZCL = 6'd40, U_ATOT = 6'd41, U_CCL = 6'd42, U_PCL = 6'd43, U_ZX = 6'd44,
+                   U_ZE = 6'd45, U_CXT = 6'd46, U_CXE = 6'd47, U_AE = 6'd48, U_STP = 6'd49,
+                   U_FND = 6'd50, U_CQX = 6'd51, U_SA0 = 6'd52, U_MID = 6'd53, U_CQE = 6'd54,
+                   U_SAI = 6'd55, U_XE = 6'd56, U_ONX = 6'd57, U_LQ1 = 6'd58, U_LQ2 = 6'd59;
   reg  [5:0]  bx_op;                // the pass running
-  reg  [6:0]  bx_ret;               // the piece-3 step it returns to
+  reg  [7:0]  bx_ret;               // the step it returns to
   reg  [2:0]  bx_k;                 // the byte
   reg  [1:0]  bx_ph;                // what the read in flight is for
   reg  [7:0]  bx_x;                 // x's byte (y stays on rdata until the write)
+  reg  [7:0]  bx_yp;                // a lagged operand's previous byte
   reg         bx_cy;                // the carry from byte to byte
-  reg         bx_bl;                // LF: top ^ bit; HALF: u0; DIV: r[top(d)]; CMP: a < b
-  reg         bx_nz, bx_dec;        // a scan saw a nonzero byte; CMP has decided
+  reg         bx_cs;                // MUL: the shift's carry (the add's is bx_cy)
+  reg         bx_bl;                // LF: top ^ bit; HALF: u0; DIV: r[top(d)]; CMP / SUB: x < y; MUL: fb's bit; XE: bit 25
+  reg         bx_nz, bx_dec;        // a scan saw a nonzero byte; CMP has decided (MUL: the product's bit 29)
   reg         bx_tf;                // TOP: the divisor is nonzero ...
   reg  [5:0]  bx_t;                 // ... and its top set bit
+  reg         bx_hr;                // the call held the decoder: the return restores hold = x_v
   // the pass's shape, from its op
-  reg         u_rx, u_ry, u_w1, u_w2, u_dn, u_ck;
-  reg  [1:0]  u_xs, u_ys, u_ws, u_ps, u_sc, u_pr, u_lp;
-  reg  [2:0]  u_pk;
+  reg         u_rx, u_ry, u_w1, u_w2, u_dn, u_ck, u_ov;
+  reg  [3:0]  u_xs, u_ys, u_ws, u_ps;
+  reg  [2:0]  u_xr, u_yr, u_pr, u_lp, u_pk, u_k1;
+  reg  [1:0]  u_sc, u_yl;
   reg  [3:0]  u_fn;
   reg  [5:0]  u_nx;
   // the width: w = 8 / 16 / 32 (code 1 / 2 / 3), w / 8 CRC bytes
@@ -2598,9 +2634,9 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   wire [7:0]  p_cb  = `G_CB;
   wire        p_bit = `P_LSB ? p_cb[`P_BI] : p_cb[3'd7 - `P_BI];
   always @(*) begin
-    u_rx = 1'b0; u_ry = 1'b0; u_w1 = 1'b0; u_w2 = 1'b0; u_dn = 1'b0; u_ck = 1'b0;
-    u_xs = X_A; u_ys = X_B; u_ws = X_A; u_ps = X_A; u_pk = p_tb; u_sc = SC_NONE; u_pr = PR_NONE;
-    u_lp = LP_RET; u_fn = FN_ZERO; u_nx = 6'd0;
+    u_rx = 1'b0; u_ry = 1'b0; u_w1 = 1'b0; u_w2 = 1'b0; u_dn = 1'b0; u_ck = 1'b0; u_ov = 1'b0;
+    u_xs = X_A; u_ys = X_B; u_ws = X_A; u_ps = X_A; u_xr = R_FLD; u_yr = R_FLD; u_yl = 2'd0;
+    u_pk = p_tb; u_k1 = 3'd4; u_sc = SC_NONE; u_pr = PR_NONE; u_lp = LP_RET; u_fn = FN_ZERO; u_nx = 6'd0;
     case (bx_op)
       U_ZA:   u_w1 = 1'b1;
       U_ZA0:  begin u_w1 = 1'b1; u_nx = U_TB0; end
@@ -2643,6 +2679,41 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       U_LF8:  begin u_pr = PR_LF; u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_LF; u_lp = LP_BIT; end
       U_LFJ:  begin u_pr = PR_LF; u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_LF; u_lp = LP_BITJ; end
       U_LFX:  begin u_pr = PR_LF; u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_LF; u_lp = LP_BIT; end
+      // ---- piece 1: fl = (fb p16) >> 4, 13 shift-adds of the product, fb's bit read first ----
+      U_ZP30: begin u_w1 = 1'b1; u_ws = X_P30; u_k1 = 3'd3; end
+      U_MUL:  begin u_pr = PR_FB; u_ps = X_FB; u_rx = 1'b1; u_xs = X_P30; u_yr = R_P16; u_w1 = 1'b1;
+                    u_ws = X_P30; u_fn = FN_MUL; u_k1 = 3'd3; u_lp = LP_MUL; end
+      U_FLX:  begin u_pr = PR_LAG; u_ps = X_P30; u_pk = 3'd0; u_xr = R_ZERO; u_ry = 1'b1; u_ys = X_P30;
+                    u_yl = 2'd2; u_w1 = 1'b1; u_ws = X_FL; u_fn = FN_ADD; u_k1 = 3'd3; u_nx = U_ZTOT; end
+      U_ONFL: begin u_w1 = 1'b1; u_ws = X_FL; u_fn = FN_ONES; u_k1 = 3'd3; u_nx = U_ZTOT; end
+      U_ZTOT: begin u_w1 = 1'b1; u_ws = X_TOT; u_k1 = 3'd3; u_nx = U_ZCL; end
+      U_ZCL:  begin u_w1 = 1'b1; u_ws = X_CL; u_k1 = 3'd1; end
+      // the pre-pass: tot += the interval; clen < the interval (the longest so far)
+      U_ATOT: begin u_rx = 1'b1; u_xs = X_TOT; u_yr = R_XIV; u_w1 = 1'b1; u_ws = X_TOT; u_fn = FN_ADD;
+                    u_k1 = 3'd3; u_nx = U_CCL; end
+      U_CCL:  begin u_rx = 1'b1; u_xs = X_CL; u_yr = R_XIV; u_fn = FN_SUB; u_k1 = 3'd1; end
+      U_PCL:  begin u_xr = R_XIV; u_yr = R_ZERO; u_w1 = 1'b1; u_ws = X_CL; u_fn = FN_ADD; u_k1 = 3'd1; end
+      U_ZX:   begin u_w1 = 1'b1; u_ws = X_X; u_k1 = 3'd3; u_nx = U_ZE; end
+      U_ZE:   begin u_w1 = 1'b1; u_ws = X_E; u_k1 = 3'd3; end
+      // the decode: compares (their borrow), steps, the byte's sampling
+      U_CXT:  begin u_rx = 1'b1; u_xs = X_X; u_ry = 1'b1; u_ys = X_TOT; u_fn = FN_SUB; u_k1 = 3'd3; end
+      U_CXE:  begin u_rx = 1'b1; u_xs = X_X; u_ry = 1'b1; u_ys = X_E; u_fn = FN_SUB; u_k1 = 3'd3; end
+      U_AE:   begin u_rx = 1'b1; u_xs = X_E; u_yr = R_XIV; u_w1 = 1'b1; u_ws = X_E; u_fn = FN_ADD;
+                    u_k1 = 3'd3; u_nx = U_PCL; end
+      U_STP:  begin u_rx = 1'b1; u_xs = X_X; u_yr = R_P16S6; u_w1 = 1'b1; u_ws = X_X; u_fn = FN_ADD; u_k1 = 3'd3; end
+      U_FND:  begin u_rx = 1'b1; u_xs = X_E; u_ry = 1'b1; u_ys = X_CL; u_w1 = 1'b1; u_ws = X_X; u_fn = FN_SUB;
+                    u_k1 = 3'd3; end
+      U_CQX:  begin u_rx = 1'b1; u_xs = X_LQ; u_ry = 1'b1; u_ys = X_X; u_fn = FN_SUB; u_k1 = 3'd3; end
+      U_SA0:  begin u_xr = R_P16; u_yr = R_P16X2; u_w1 = 1'b1; u_ws = X_SA; u_fn = FN_ADD; u_k1 = 3'd3; end
+      U_MID:  begin u_pr = PR_LAG; u_ps = X_SA; u_pk = 3'd0; u_rx = 1'b1; u_xs = X_X; u_ry = 1'b1; u_ys = X_SA;
+                    u_yl = 2'd1; u_w1 = 1'b1; u_ws = X_LQ; u_fn = FN_ADD; u_k1 = 3'd3; end
+      U_CQE:  begin u_rx = 1'b1; u_xs = X_LQ; u_ry = 1'b1; u_ys = X_E; u_fn = FN_SUB; u_k1 = 3'd3; end
+      U_SAI:  begin u_rx = 1'b1; u_xs = X_SA; u_yr = R_P16X2; u_w1 = 1'b1; u_ws = X_SA; u_fn = FN_ADD; u_k1 = 3'd3; end
+      U_XE:   begin u_rx = 1'b1; u_xs = X_X; u_ry = 1'b1; u_ys = X_FL; u_w1 = 1'b1; u_ws = X_X; u_fn = FN_ADD;
+                    u_k1 = 3'd3; u_ov = 1'b1; end
+      U_ONX:  begin u_w1 = 1'b1; u_ws = X_X; u_fn = FN_ONES; u_k1 = 3'd3; end
+      U_LQ1:  begin u_rx = 1'b1; u_xs = X_X; u_yr = R_P16; u_w1 = 1'b1; u_ws = X_LQ; u_fn = FN_ADD; u_k1 = 3'd3; end
+      U_LQ2:  begin u_rx = 1'b1; u_xs = X_LQ; u_yr = R_P16S2; u_w1 = 1'b1; u_ws = X_LQ; u_fn = FN_ADD; u_k1 = 3'd3; end
       default: ;
     endcase
   end
@@ -2652,42 +2723,87 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                       (bx_k == 3'd2) ? p_g[23:16] : (bx_k == 3'd3) ? p_g[31:24] : 8'd0;
   wire [7:0]  gf_k  = g_k | {7'd0, ({5'd0, bx_k} == p_nb)};
   wire [7:0]  k_lf  = ((bx_op == U_LFX) && `P_YF) ? {7'd0, (bx_k == 3'd0)} : g_k;
-  wire [7:0]  bx_hx = bx_x ^ (bx_bl ? gf_k : 8'd0);       // HALF: u ^ (u0 ? gf : 0)
+  // a register operand's byte k
+  function [7:0] bx_rop(input [2:0] c, input [2:0] k);
+    reg [31:0] v;
+    begin
+      case (c)
+        R_XIV:   v = {16'd0, x_iv};
+        R_P16:   v = {13'd0, p16};
+        R_P16X2: v = {12'd0, p16, 1'b0};
+        R_P16S6: v = {19'd0, p16[18:6]};
+        R_P16S2: v = {15'd0, p16[18:2]};
+        default: v = 32'd0;
+      endcase
+      bx_rop = (k == 3'd4) ? 8'd0 : v[{k[1:0], 3'b000} +: 8];
+    end
+  endfunction
+  // y: the byte on rdata, or a lagged field's (a byte AHEAD read; 0 past its top), or a register
+  // (y is 0 past its field: a lagged operand's top byte, clen's bytes 2.. -- no read)
+  wire        bx_yz  = ((u_yl != 2'd0) && (bx_k == u_k1)) || ((u_ys == X_CL) && bx_k[2:1] != 2'b00);
+  wire [7:0]  bx_yr  = bx_yz ? 8'd0 : rdata;
+  wire [7:0]  bx_xv  = u_rx ? bx_x : bx_rop(u_xr, bx_k);
+  wire [7:0]  bx_yv  = !u_ry ? bx_rop(u_yr, bx_k) :
+                       (u_yl == 2'd1) ? {bx_yr[4:0], bx_yp[7:5]} :
+                       (u_yl == 2'd2) ? {bx_yr[3:0], bx_yp[7:4]} : bx_yr;
+  wire [7:0]  bx_hx  = bx_xv ^ (bx_bl ? gf_k : 8'd0);      // HALF: u ^ (u0 ? gf : 0)
+  wire [8:0]  bx_sum = {1'b0, bx_xv} + {1'b0, (u_fn == FN_SUB) ? ~bx_yv : bx_yv} + {8'd0, bx_cy};
+  // MUL: {x, shift carry} + (fb's bit ? p16 : 0); byte 3 holds bits 24..29, so its
+  // shift leaves old bit 29 out (it is the overflow) and bit 6 of the sum is a carry into bit 30
+  wire [7:0]  bx_ms  = (bx_k == 3'd3) ? {2'b00, bx_xv[4:0], bx_cs} : {bx_xv[6:0], bx_cs};
+  wire [8:0]  bx_mul = {1'b0, bx_ms} + {1'b0, bx_bl ? bx_yv : 8'd0} + {8'd0, bx_cy};
   reg  [7:0]  bx_r;
   reg         bx_co;
   always @(*) begin
-    bx_co = bx_x[7];
+    bx_co = bx_xv[7];
     case (u_fn)
       FN_ONE:  bx_r = {7'd0, (bx_k == 3'd0)};
       FN_GF:   bx_r = gf_k;
-      FN_X:    bx_r = bx_x;
-      FN_Y:    bx_r = rdata;
-      FN_XY:   bx_r = bx_x ^ rdata;
-      FN_LF:   bx_r = (({5'd0, bx_k} < p_nb) ? {bx_x[6:0], bx_cy} : 8'd0) ^ (bx_bl ? k_lf : 8'd0);
-      FN_DIV:  bx_r = {bx_x[6:0], bx_cy} ^ (bx_bl ? rdata : 8'd0);
-      FN_SHL:  bx_r = {bx_x[6:0], bx_cy};
-      FN_SHR:  begin bx_r = {bx_cy, bx_x[7:1]}; bx_co = bx_x[0]; end
+      FN_X:    bx_r = bx_xv;
+      FN_Y:    bx_r = bx_yv;
+      FN_XY:   bx_r = bx_xv ^ bx_yv;
+      FN_LF:   bx_r = (({5'd0, bx_k} < p_nb) ? {bx_xv[6:0], bx_cy} : 8'd0) ^ (bx_bl ? k_lf : 8'd0);
+      FN_DIV:  bx_r = {bx_xv[6:0], bx_cy} ^ (bx_bl ? bx_yv : 8'd0);
+      FN_SHL:  bx_r = {bx_xv[6:0], bx_cy};
+      FN_SHR:  begin bx_r = {bx_cy, bx_xv[7:1]}; bx_co = bx_xv[0]; end
       FN_HALF: begin bx_r = {bx_cy, bx_hx[7:1]}; bx_co = bx_hx[0]; end
+      FN_ADD, FN_SUB: begin bx_r = bx_sum[7:0]; bx_co = bx_sum[8]; end
+      FN_MUL:  begin bx_r = bx_mul[7:0]; bx_co = bx_mul[8]; end
+      FN_ONES: bx_r = 8'hFF;
       default: bx_r = 8'd0;
     endcase
   end
-  // a write to byte 4 keeps bit 0 (the 33-bit fields); v's byte 4 is always 0
-  wire [7:0]  bx_wd  = (bx_k == 3'd4) ? {7'd0, bx_r[0] & (u_ws != X_V)} : bx_r;
-  wire [7:0]  bx_wd2 = (bx_k == 3'd4) ? {7'd0, bx_x[0] & (u_ys != X_V)} : bx_x;   // a swap's second write
+  // a write keeps its field's width
+  function [7:0] bx_m(input [3:0] f, input [2:0] k, input [7:0] v);
+    case (f)
+      X_A, X_B, X_U: bx_m = (k == 3'd4) ? {7'd0, v[0]} : v;
+      X_V:           bx_m = (k == 3'd4) ? 8'd0 : v;
+      X_SA:          bx_m = (k == 3'd3) ? 8'd0 : (k == 3'd2) ? {1'b0, v[6:0]} : v;
+      X_P30:         bx_m = (k == 3'd3) ? {2'b00, v[5:0]} : v;
+      X_FB, X_CL:    bx_m = v;
+      default:       bx_m = (k == 3'd3) ? {7'd0, v[0]} : v;   // x, lq, e, tot, fl: 25 bits
+    endcase
+  endfunction
+  wire [7:0]  bx_wd  = bx_m(u_ws, bx_k, bx_r);
+  wire [7:0]  bx_wd2 = bx_m(u_ys, bx_k, bx_x);             // a swap's second write
   wire [5:0]  bx_t1  = bx_t - 6'd1;                       // r's bit top(d) = a's bit top(d) - 1
+  // fb's bit wb: bits 7..0 in byte 0, bit 8 in byte 1, bits 12..9 in byte 2
+  wire [2:0]  fb_k   = (wb < 4'd8) ? 3'd0 : (wb == 4'd8) ? 3'd1 : 3'd2;
+  wire [2:0]  fb_b   = (wb < 4'd8) ? wb[2:0] : (wb == 4'd8) ? 3'd0 : wb[2:0] - 3'd1;   // 9..12 -> 0..3
   // the read in flight (raddr while t3 = B_RW); P_W2A reads the record's init (b), then xorout (a)
-  wire [1:0]  bx_rs  = (bx_ph == PH_P1) ? u_ps : (bx_ph == PH_P2) ? X_A : (bx_ph == PH_X) ? u_xs : u_ys;
-  wire [2:0]  bx_rk  = (bx_ph == PH_P1) ? u_pk : (bx_ph == PH_P2) ? bx_t1[5:3] : bx_k;
-  wire [AW-1:0] bx_ra = {3'b000, 1'b1, bx_rs, bx_rk};
-  wire [AW-1:0] w2_ra = {3'b000, 1'b1, 1'b0, ~cls[2], 1'b0, cls[1:0]};   // P_J = 0..7: b's byte J, a's byte J - 4
+  wire [3:0]  bx_rs  = (bx_ph == PH_P1) ? u_ps : (bx_ph == PH_P2) ? X_A : (bx_ph == PH_X) ? u_xs : u_ys;
+  wire [2:0]  bx_rk  = (bx_ph == PH_P1) ? ((u_pr == PR_FB) ? fb_k : u_pk) : (bx_ph == PH_P2) ? bx_t1[5:3] :
+                       ((bx_ph == PH_Y) && (u_yl != 2'd0)) ? bx_k + 3'd1 : bx_k;
+  wire [AW-1:0] bx_ra = {2'b01, bx_rs, bx_rk};
+  wire [AW-1:0] w2_ra = {2'b01, 1'b0, 2'b00, ~cls[2], 1'b0, cls[1:0]};   // P_J = 0..7: b's byte J, a's byte J - 4
   // the store read address: the engine's, the record's init / xorout, piece 2-3's G_RA, else stage 2's record
   assign      raddr = (t3 == B_RW) ? bx_ra : (t3 == P_W2A) ? w2_ra : (t3 >= G_INI) ? `G_RA : 9'd40 + {3'd0, w, 3'b000} + {5'd0, w, 1'b0} + {5'd0, wb};
   assign      rhi    = (t3 == B_RW) || (t3 == P_W2A);
-  // M_BX_K4, the must-fire (s12-7): an upward pass stops a byte short (bit 32 never written)
+  // M_BX_K4, the must-fire (s12-7): an upward pass stops a byte short (its top byte never written)
 `ifdef M_BX_K4
-  wire        bx_last = u_dn ? (bx_k == 3'd0) : (bx_k == 3'd3);
+  wire        bx_last = u_dn ? (bx_k == 3'd0) : (bx_k == u_k1 - 3'd1);
 `else
-  wire        bx_last = u_dn ? (bx_k == 3'd0) : (bx_k == 3'd4);
+  wire        bx_last = u_dn ? (bx_k == 3'd0) : (bx_k == u_k1);
 `endif
   // MESSAGE POINTERS as 10 bits (Wilson 11-06, found by the reason code):
   // messages that fill the store end at 512, which a 9-bit pointer holds as 0
@@ -2709,10 +2825,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   reg  [26:0] al;                   // the ALU result, a cycle late
   reg         al_lt;                // on a subtract, (a < b), a cycle late
   reg         a_ph;                 // 1: this step's result is in al
-  wire [4:0]  hi5   = {1'b0, acc_s3[28:25]} + {4'd0, al[26]};      // the product's top, doubled + carry
-  wire [25:0] w_p16 = {7'd0, p16};
   always @(*) begin
-    al_sub = 1'b0; al_ci = 1'b0; al_a = {1'b0, `S3_X}; al_b = 26'd0;
+    al_sub = 1'b0; al_ci = 1'b0; al_a = 26'd0; al_b = 26'd0;
     case (t3)
       // piece 2: addresses, scans and degrees (a + b + 1 steps over a [len] header)
       G_HDR:   begin al_a = {16'd0, e10(`G_HP)}; al_b = {16'd0, s3_end}; al_sub = 1'b1; end
@@ -2741,22 +2855,6 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                begin al_a = {16'd0, e10(`P_Q)};  al_b = {16'd0, s3_end}; al_sub = 1'b1; end
       P_E2, P_G2:
                begin al_a = {17'd0, `P_Q};  al_b = {18'd0, `G_GRD}; al_ci = 1'b1; end
-      T_MUL:   begin al_a = {acc_s3[24:0], 1'b0}; al_b = acc_s3[7'd50 + {3'd0, wb}] ? w_p16 : 26'd0; end
-      T_PRE:   begin al_a = {1'b0, `S3_TOT}; al_b = {10'd0, x_iv}; end
-      T_PRE1:  begin al_a = {10'd0, `S3_CLEN}; al_b = {10'd0, x_iv}; al_sub = 1'b1; end
-      T_CHK:   begin al_b = {1'b0, `S3_TOT}; al_sub = 1'b1; end
-      T_LOC:   begin al_b = {1'b0, `S3_E}; al_sub = 1'b1; end
-      T_ADV:   begin al_a = {1'b0, `S3_E}; al_b = {10'd0, x_iv}; end
-      T_STEP:  al_b = {13'd0, p16[18:6]};                  // p16 >= 64: stage 1's smallest P is 4
-      T_FOUND: begin al_a = {1'b0, `S3_E}; al_b = {10'd0, `S3_CLEN}; al_sub = 1'b1; end
-      T_SPL:   begin al_a = {1'b0, `S3_LQ}; al_b = {1'b0, `S3_X}; al_sub = 1'b1; end
-      T_SA0:   begin al_a = w_p16; al_b = {w_p16[24:0], 1'b0}; end
-      T_MID:   al_b = {8'd0, acc_s3[72:55]};
-      T_MLOC:  begin al_a = {1'b0, `S3_LQ}; al_b = {1'b0, `S3_E}; al_sub = 1'b1; end
-      T_SAI:   begin al_a = {3'd0, `S3_SA}; al_b = {w_p16[24:0], 1'b0}; end
-      T_XE:    al_b = {1'b0, `S3_FL};
-      T_LQ1:   al_b = w_p16;
-      T_LQ2:   begin al_a = {1'b0, `S3_LQ}; al_b = {9'd0, p16[18:2]}; end
       default: ;
     endcase
   end
@@ -2771,11 +2869,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               t3_walk;
   // !walk_go: the cycle a new walk is issued still sees the last walk's `wend`
   wire pass_end = wend && !x_v && !dv_busy && !walk_go;
-  // the stage 3 steps that read al / al_lt / hi5: each takes the pair
-  wire s3_alu = (t3 == T_MUL) || (t3 == T_PRE) || (t3 == T_PRE1) || (t3 == T_CHK) || (t3 == T_LOC) ||
-                (t3 == T_ADV) || (t3 == T_STEP) || (t3 == T_FOUND) || (t3 == T_SPL) || (t3 == T_SA0) ||
-                (t3 == T_MID) || (t3 == T_MLOC) || (t3 == T_SAI) || (t3 == T_XE) || (t3 == T_LQ1) ||
-                (t3 == T_LQ2) || (t3 == G_HDR) || (t3 == G_CS) || (t3 == G_CS1) || (t3 == G_CAP) ||
+  // the stage 3 steps that read al / al_lt: each takes the pair
+  wire s3_alu = (t3 == G_HDR) || (t3 == G_CS) || (t3 == G_CS1) || (t3 == G_CAP) ||
                 (t3 == G_CAP1) || (t3 == G_GRP) || (t3 == G_MS) || (t3 == G_MS1) || (t3 == G_D1) ||
                 (t3 == G_D2) || (t3 == G_D3) || (t3 == G_NXM) || (t3 == G_ST) || (t3 == G_X1) ||
                 (t3 == G_X2) || (t3 == G_X3) || (t3 == G_SH0) || (t3 == G_SH1) || (t3 == G_SH3B) ||
@@ -2798,11 +2893,12 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       t3 <= T_RD; re <= 1'b0; s3_found <= 1'b0; s3_fbs <= 1'b0; s3_nmsg <= 8'd0;
       s3_why <= 4'd0; g_try <= 1'b0; g_skip <= 1'b0;
       al <= 27'd0; al_lt <= 1'b0; a_ph <= 1'b0;
-      bx_op <= 6'd0; bx_ret <= 7'd0; bx_k <= 3'd0; bx_ph <= PH_P1; bx_x <= 8'd0;
-      bx_cy <= 1'b0; bx_bl <= 1'b0; bx_nz <= 1'b0; bx_dec <= 1'b0; bx_tf <= 1'b0; bx_t <= 6'd0;
+      bx_op <= 6'd0; bx_ret <= 8'd0; bx_k <= 3'd0; bx_ph <= PH_P1; bx_x <= 8'd0; bx_yp <= 8'd0;
+      bx_cy <= 1'b0; bx_cs <= 1'b0; bx_bl <= 1'b0; bx_nz <= 1'b0; bx_dec <= 1'b0; bx_tf <= 1'b0; bx_t <= 6'd0;
+      bx_hr <= 1'b0; s3_wk <= 1'b0; s3_open <= 1'b0; s3_mbyte <= 1'b0;
     end else if (!run) begin
       st <= S_IDLE; walk_go <= 1'b0; hold <= 1'b0; we <= 1'b0; whi <= 1'b0; done <= 1'b0; dv_busy <= 1'b0;
-      x_v <= 1'b0; wend <= 1'b0; re <= 1'b0; a_ph <= 1'b0;
+      x_v <= 1'b0; wend <= 1'b0; re <= 1'b0; a_ph <= 1'b0; bx_hr <= 1'b0; s3_wk <= 1'b0;
     end else begin
       walk_go <= 1'b0; we <= 1'b0; whi <= 1'b0; re <= 1'b0;
       // ---- the divider ----
@@ -3087,67 +3183,76 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                 4'd0: if (rdata[7:5] == C_ASYNC) begin s3_found <= 1'b1; wb <= 4'd1; end
                       else if (w == 3'd7) `T3((T_CK));         // no UART wire: a clocked bus?
                       else w <= w + 3'd1;
-                4'd1: begin p16[18:16] <= rdata[6:4]; acc_s3[62:59] <= rdata[3:0]; wb <= 4'd2; end
+                // fb (13 bits) into its slot as it is read: bits 12..9 (byte 2), 8 (byte 1), 7..0 (byte 0);
+                // bx_nz: fb >= 256 (the S3_MIN_FB test needs only that and the low byte)
+                4'd1: begin
+                  p16[18:16] <= rdata[6:4]; bx_nz <= (rdata[3:0] != 4'd0); wb <= 4'd2;
+                  we <= 1'b1; whi <= 1'b1; waddr <= {2'b01, X_FB, 3'd2}; wdata <= {4'd0, rdata[3:0]};
+                end
                 4'd2: begin p16[15:8] <= rdata; wb <= 4'd3; end
                 4'd3: begin p16[7:0] <= rdata; wb <= 4'd4; end
-                4'd4: begin acc_s3[58] <= rdata[7]; wb <= 4'd9; end
+                4'd4: begin
+                  if (rdata[7]) bx_nz <= 1'b1; wb <= 4'd9;
+                  we <= 1'b1; whi <= 1'b1; waddr <= {2'b01, X_FB, 3'd1}; wdata <= {7'd0, rdata[7]};
+                end
                 default: begin
-                  acc_s3[57:50] <= rdata;
-                  if ({acc_s3[62:58], rdata} < S3_MIN_FB) begin
+                  we <= 1'b1; whi <= 1'b1; waddr <= {2'b01, X_FB, 3'd0}; wdata <= rdata;
+                  if (!bx_nz && rdata < S3_MIN_FB[7:0]) begin
                     s3_fbs <= 1'b1; s3_why <= 4'd1; `T3((G_INI)); `G_K <= 8'd0;
                   end
-                  else begin `S3_P30 <= 30'd0; `S3_HLE <= 1'b0; wb <= 4'd12; `T3((T_MUL)); end
+                  else begin `S3_HLE <= 1'b0; wb <= 4'd12; `BX_CALL(U_ZP30, T_MUL) end
                 end
               endcase
             end
-            // ---- fl = (fb * p16) >> 4 into the product {LQ[4:0], X}: 13 shift-adds;
-            //      >= 2^29 (or a sticky overflow) saturates fl past any total ----
-            T_MUL: begin
-              `S3_P30 <= {hi5[3:0], al[25:0]};
-              if (acc_s3[29] | hi5[4]) `S3_HLE <= 1'b1;
-              wb <= wb - 4'd1;
-              if (wb == 4'd0) begin
-                `S3_FL <= (`S3_HLE | acc_s3[29] | hi5[4] | hi5[3]) ? {25{1'b1}} : {hi5[2:0], al[25:4]};
-                `S3_TOT <= 25'd0; `S3_CLEN <= 16'd0; `S3_IDLE <= 1'b0;
-                walk_go <= 1'b1; `T3((T_PRE));
-              end
-            end
+            // ---- fl = (fb * p16) >> 4 from the product p30: 13 shift-adds (the engine's MUL loop
+            //      counts wb down); >= 2^29 (or a sticky overflow) saturates fl past any total ----
+            T_MUL:  `BX_CALL(U_MUL, T_MULE)
+            T_MULE: if (`S3_HLE | bx_nz) `BX_CALL(U_ONFL, T_MULF)         // then tot = 0, clen = 0
+                    else `BX_CALL(U_FLX, T_MULF)
+            T_MULF: begin `S3_IDLE <= 1'b0; walk_go <= 1'b1; s3_wk <= 1'b1; `T3((T_PRE)); end
             // ---- the pre-pass: total, and the level of the FIRST longest interval ----
-            T_PRE: if (x_v) begin `S3_TOT <= al[24:0]; `T3((T_PRE1)); end
+            T_PRE: if (x_v) `BX_CALLH(U_ATOT, T_PRE1)                     // tot += iv; clen < iv
                    else if (pass_end) begin
-                     walk_go <= 1'b1; `T3((T_CHK));
-                     `S3_X <= 25'd0; `S3_E <= 25'd0; `S3_CUR <= 1'b0; `S3_HLE <= 1'b0;
+                     `S3_CUR <= 1'b0; `S3_HLE <= 1'b0;
                      `S3_OPEN <= 1'b0; `S3_MBYTE <= 1'b0; `S3_WP <= S3_CAP; s3_nmsg <= 8'd0;
+                     `BX_CALLH(U_ZX, T_PRE0)                                // x = 0, e = 0
                    end
-            T_PRE1: begin
-              if (al_lt) begin `S3_CLEN <= x_iv; `S3_IDLE <= x_lvl; end   // max < interval
-              x_v <= 1'b0; hold <= 1'b0; `T3((T_PRE));
-            end
+            T_PRE0: begin walk_go <= 1'b1; `T3((T_CHK)); end
+            T_PRE1: if (bx_bl) begin `S3_IDLE <= x_lvl; `BX_CALLH(U_PCL, T_PRE1B) end   // max < interval
+                    else `T3((T_PRE1B));
+            T_PRE1B: begin x_v <= 1'b0; hold <= 1'b0; `T3((T_PRE)); end
             // ---- the decode (golden async_bytes): scan, locate, step / find ----
-            T_CHK: `T3((al_lt ? T_LOC : T_END));                 // x < total
-            T_LOC: if (!`S3_CUR) begin
-                     if (x_v) `T3((T_ADV)); else if (exh) `T3((T_END));
-                   end else if (al_lt | exh) `T3(((`S3_L == `S3_IDLE) ? T_STEP : T_FOUND));
-                   else if (x_v) `T3((T_ADV));
-            T_ADV: begin                                        // the next interval [e, e + len)
-              `S3_E <= al[24:0]; `S3_CLEN <= x_iv; `S3_L <= x_lvl; `S3_CUR <= 1'b1;
+            T_CHK:  `BX_CALLH(U_CXT, T_CHK2)                               // x < total
+            T_CHK2: `T3((bx_bl ? T_LOC : T_END));
+            T_LOC:  `BX_CALLH(U_CXE, T_LOCW)                               // x < e
+            T_LOCW: if (!`S3_CUR) begin
+                      if (x_v) `T3((T_ADV)); else if (exh) `T3((T_END));
+                    end else if (bx_bl | exh) `T3(((`S3_L == `S3_IDLE) ? T_STEP : T_FOUND));
+                    else if (x_v) `T3((T_ADV));
+            T_ADV:  `BX_CALLH(U_AE, T_ADV2)                                // e += iv; clen = iv
+            T_ADV2: begin                                                  // the next interval [e, e + len)
+              `S3_L <= x_lvl; `S3_CUR <= 1'b1;
               x_v <= 1'b0; hold <= 1'b0; `T3((`S3_MBYTE ? T_MLOC : T_LOC));
             end
-            T_STEP:  begin `S3_X <= al[24:0]; `T3((T_CHK)); end  // x += step
-            T_FOUND: begin `S3_X <= al[24:0]; `T3((T_SPL)); end  // s = e - len: back up to the edge
-            T_SPL: begin                                        // s > le + 5 p16 / 4: a new message
-              if (`S3_HLE & `S3_OPEN & al_lt) begin
+            T_STEP:  `BX_CALLH(U_STP, T_CHK)                               // x += step
+            T_FOUND: `BX_CALLH(U_FND, T_SPL)                               // s = e - len: back up to the edge
+            T_SPL:   `BX_CALLH(U_CQX, T_SPL2)                              // lq < x
+            T_SPL2: begin                                                  // s > le + 5 p16 / 4: a new message
+              if (`S3_HLE & `S3_OPEN & bx_bl) begin
                 we <= 1'b1; waddr <= `S3_LA; wdata <= `S3_MLEN; `S3_OPEN <= 1'b0;
                 if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;
               end
               `T3((T_SA0));
             end
-            T_SA0: begin `S3_SA <= al[22:0]; `S3_BI <= 3'd0; `S3_MBYTE <= 1'b1; `T3((T_MID)); end
-            T_MID: begin `S3_LQ <= al[24:0]; `T3((T_MLOC)); end   // mid = s + (2b + 3) p16 / 32
-            T_MLOC: if (al_lt | exh) begin `S3_BY <= {`S3_L, bh[7:1]}; `T3((T_SAI)); end
-                    else if (x_v) `T3((T_ADV));
-            T_SAI: begin
-              `S3_SA <= al[22:0]; `S3_BI <= `S3_BI + 3'd1; `T3((T_MID));
+            T_SA0:  `BX_CALLH(U_SA0, T_SA0B)                               // sa = 3 p16
+            T_SA0B: begin `S3_BI <= 3'd0; `S3_MBYTE <= 1'b1; `T3((T_MID)); end
+            T_MID:  `BX_CALLH(U_MID, T_MLOC)                               // mid = s + (2b + 3) p16 / 32
+            T_MLOC: `BX_CALLH(U_CQE, T_MLOCW)                              // mid < e
+            T_MLOCW: if (bx_bl | exh) begin `S3_BY <= {`S3_L, bh[7:1]}; `T3((T_SAI)); end
+                     else if (x_v) `T3((T_ADV));
+            T_SAI:  `BX_CALLH(U_SAI, T_SAI2)                               // sa += 2 p16
+            T_SAI2: begin
+              `S3_BI <= `S3_BI + 3'd1; `T3((T_MID));
               if (`S3_BI == 3'd7) begin
                 we <= 1'b1; wdata <= `S3_BY; `T3((T_XE));
                 if (`S3_OPEN) begin waddr <= `S3_WP; `S3_WP <= `S3_WP + 9'd1; `S3_MLEN <= `S3_MLEN + 8'd1; end
@@ -3157,9 +3262,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                 end
               end
             end
-            T_XE:  begin `S3_X <= al[25] ? {25{1'b1}} : al[24:0]; `S3_MBYTE <= 1'b0; `T3((T_LQ1)); end
-            T_LQ1: begin `S3_LQ <= al[24:0]; `T3((T_LQ2)); end
-            T_LQ2: begin `S3_LQ <= al[24:0]; `S3_HLE <= 1'b1; `T3((T_CHK)); end
+            T_XE:   `BX_CALLH(U_XE, T_XE2)                                 // x += fl (bit 25 -> bx_bl)
+            T_XE2:  if (bx_bl) `BX_CALLH(U_ONX, T_XE3)                     // saturated: all ones
+                    else `T3((T_XE3));
+            T_XE3:  begin `S3_MBYTE <= 1'b0; `T3((T_LQ1)); end
+            T_LQ1:  `BX_CALLH(U_LQ1, T_LQ2)                                // lq = x + p16
+            T_LQ2:  `BX_CALLH(U_LQ2, T_LQ2B)                               // lq += p16 / 4
+            T_LQ2B: begin `S3_HLE <= 1'b1; `T3((T_CHK)); end
             T_END: begin
               if (`S3_OPEN) begin
                 we <= 1'b1; waddr <= `S3_LA; wdata <= `S3_MLEN; `S3_OPEN <= 1'b0;
@@ -3167,7 +3276,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               end
               x_v <= 1'b0; hold <= 1'b0; `T3((T_DRAIN));
             end
-            T_DRAIN: begin x_v <= 1'b0; hold <= 1'b0; if (pass_end) begin `T3((G_INI)); `G_K <= 8'd0; end end
+            T_DRAIN: begin x_v <= 1'b0; hold <= 1'b0; if (pass_end) begin `T3((G_INI)); `G_K <= 8'd0; s3_wk <= 1'b0; end end
             // ---- the clocked bus (Wilson 11-06): stage 0 picks it, pe_pit captures it
             //      again as messages; the solver below runs on them unchanged ----
             T_CK: if (ck_fin) begin
@@ -3286,7 +3395,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             G_SH4:  begin we <= 1'b1; waddr <= al[8:0]; wdata <= g_fn[7:0]; `G_CB <= g_nx; `T3((G_SH5)); end
             G_SH5:  if (`G_J == 8'd0) `T3((G_SHE));
                     else begin `G_J <= `G_J - 8'd1; `T3((G_SH3)); end
-            G_SHE:  begin `G_DX <= al[10:0]; `T3(({1'b0, `G_SRET})); end     // deg -= tz
+            G_SHE:  begin `G_DX <= al[10:0]; `T3(({2'b00, `G_SRET})); end     // deg -= tz
             // ---- the group's candidate against the record's best (the golden's order) ----
             G_GEND: if (g_cand) begin `G_RA <= 9'd120; `G_RRET <= G_C1; `T3((G_RD)); end
                     else `T3((G_GNX));
@@ -3447,42 +3556,51 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               we <= 1'b1; waddr <= 9'd128 + {1'b0, `P_J}; wdata <= rdata; `P_J_W((`P_J + 8'd1))
               `T3(((`P_J == 8'd7) ? T_DONE : P_W2));
             end
-            // ---- THE BYTE ENGINE (12-02): a pass over a field's five bytes ----
+            // ---- THE BYTE ENGINE (12-02): a pass over a field's bytes ----
             B_GO: begin
-              bx_k <= u_dn ? 3'd4 : 3'd0; bx_cy <= 1'b0;
+              bx_k <= u_dn ? u_k1 : 3'd0; bx_cy <= (u_fn == FN_SUB); bx_cs <= 1'b0;
               if (u_sc != SC_NONE) begin bx_nz <= 1'b0; bx_dec <= 1'b0; bx_bl <= 1'b0; end
               if (u_sc == SC_TOP) begin bx_tf <= 1'b0; bx_t <= 6'd0; end
-              if (u_pr != PR_NONE) begin re <= 1'b1; bx_ph <= PH_P1; `T3((B_RW)); end   // a bit first
+              if (u_pr != PR_NONE) begin re <= 1'b1; bx_ph <= PH_P1; `T3((B_RW)); end   // a bit / byte first
               else `T3((B_LX));
             end
             B_LX:   if (u_rx) begin re <= 1'b1; bx_ph <= PH_X; `T3((B_RW)); end
+                    else if (u_ry && !bx_yz) begin re <= 1'b1; bx_ph <= PH_Y; `T3((B_RW)); end
                     else `T3((B_W));
             B_RW:   `T3((B_RV));                                            // the store registers rdata
             B_RV:   case (bx_ph)
-                      PH_P1: if (u_pr == PR_LF) begin                      // top ^ bit (P' shifts zeros)
-                               bx_bl <= rdata[7] ^ ((bx_op != U_LFJ) & p_bit); `T3((B_LX));
-                             end else if (u_pr == PR_HALF) begin bx_bl <= rdata[0]; `T3((B_LX)); end
-                             else begin                                    // DIV: q in; r's bit top(d)
-                               bx_cy <= (u_pk == 3'd4) ? rdata[0] : rdata[7];
-                               if (bx_tf && bx_t != 6'd0) begin re <= 1'b1; bx_ph <= PH_P2; `T3((B_RW)); end
-                               else begin bx_bl <= bx_tf & ((u_pk == 3'd4) ? rdata[0] : rdata[7]); `T3((B_LX)); end
-                             end
+                      PH_P1: case (u_pr)
+                               PR_LF:   begin bx_bl <= rdata[7] ^ ((bx_op != U_LFJ) & p_bit); `T3((B_LX)); end   // top ^ bit
+                               PR_HALF: begin bx_bl <= rdata[0]; `T3((B_LX)); end
+                               PR_FB:   begin bx_bl <= rdata[fb_b]; `T3((B_LX)); end           // fb's bit wb
+                               PR_LAG:  begin bx_yp <= rdata; `T3((B_LX)); end                // the lagged field's byte 0
+                               default: begin                                                // DIV: q in; r's bit top(d)
+                                 bx_cy <= (u_pk == 3'd4) ? rdata[0] : rdata[7];
+                                 if (bx_tf && bx_t != 6'd0) begin re <= 1'b1; bx_ph <= PH_P2; `T3((B_RW)); end
+                                 else begin bx_bl <= bx_tf & ((u_pk == 3'd4) ? rdata[0] : rdata[7]); `T3((B_LX)); end
+                               end
+                             endcase
                       PH_P2: begin bx_bl <= rdata[bx_t1[2:0]]; `T3((B_LX)); end
                       PH_X:  begin
                                bx_x <= rdata;
-                               if (u_ry) begin re <= 1'b1; bx_ph <= PH_Y; `T3((B_RW)); end
+                               if (u_ry && !bx_yz) begin re <= 1'b1; bx_ph <= PH_Y; `T3((B_RW)); end
                                else `T3((B_W));
                              end
                       default: `T3((B_W));                                 // y is on rdata
                     endcase
             B_W: begin
-              // M_BX_LOW, the must-fire (s12-6): the engine's writes without the spare-half bit, into 160..191
+              // M_BX_LOW, the must-fire (s12-6): the engine's writes without the spare-half bit, into 256..383
 `ifdef M_BX_LOW
-              if (u_w1) begin we <= 1'b1; whi <= 1'b0; waddr <= {3'b010, 1'b1, u_ws, bx_k}; wdata <= bx_wd; end
+              if (u_w1) begin we <= 1'b1; whi <= 1'b0; waddr <= {2'b10, u_ws, bx_k}; wdata <= bx_wd; end
 `else
-              if (u_w1) begin we <= 1'b1; whi <= 1'b1; waddr <= {3'b000, 1'b1, u_ws, bx_k}; wdata <= bx_wd; end
+              if (u_w1) begin we <= 1'b1; whi <= 1'b1; waddr <= {2'b01, u_ws, bx_k}; wdata <= bx_wd; end
 `endif
-              bx_cy <= bx_co;
+              bx_cy <= bx_co; bx_cs <= bx_xv[7]; bx_yp <= bx_yr;
+              if (u_fn == FN_MUL && bx_k == 3'd3) begin
+                if (bx_xv[5] | bx_mul[6]) `S3_HLE <= 1'b1;               // the product passed 2^30 (sticky)
+                bx_nz <= bx_mul[5];                                       // its bit 29
+              end
+              if (u_ov && bx_k == u_k1) bx_bl <= bx_r[1];                 // XE: x + fl reached 2^25
               if (u_sc != SC_NONE && bx_x != 8'd0) bx_nz <= 1'b1;
               if (u_sc == SC_CMP && !bx_dec && bx_x != rdata) begin bx_dec <= 1'b1; bx_bl <= (bx_x < rdata); end
               if (u_sc == SC_TOP && !bx_tf && bx_x != 8'd0) begin bx_tf <= 1'b1; bx_t <= {bx_k, g_msb(bx_x)}; end
@@ -3491,30 +3609,34 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               else begin bx_k <= u_dn ? bx_k - 3'd1 : bx_k + 3'd1; `T3((B_LX)); end
             end
             B_W2: begin                                                     // a swap: y's field gets x
-              we <= 1'b1; whi <= 1'b1; waddr <= {3'b000, 1'b1, u_ys, bx_k}; wdata <= bx_wd2;
+              we <= 1'b1; whi <= 1'b1; waddr <= {2'b01, u_ys, bx_k}; wdata <= bx_wd2;
               if (bx_last) `T3((B_END));
               else begin bx_k <= u_dn ? bx_k - 3'd1 : bx_k + 3'd1; `T3((B_LX)); end
             end
-            B_END:  case (u_lp)
-                      LP_DIVJ: if (`P_J == 8'd1) `T3((bx_ret));
-                               else begin `P_J_W((`P_J - 8'd1)) bx_op <= bx_op - 6'd1; `T3((B_GO)); end
-                      LP_BIT, LP_BITJ: begin
-                               `P_BI_W((`P_BI + 3'd1))
-                               if (`P_BI != 3'd7) `T3((B_GO));
-                               else if (u_lp == LP_BIT || `P_J == 8'd1) `T3((bx_ret));
-                               else begin `P_J_W((`P_J - 8'd1)) `T3((B_GO)); end
-                             end
-                      default: if (u_nx == 6'd0) `T3((bx_ret));
-                               else begin
-                                 bx_op <= u_nx;
-                                 if (u_ck) begin bx_k <= 3'd0; bx_cy <= bx_bl; `T3((B_LX)); end   // the dividend's shift: t in
-                                 else `T3((B_GO));
-                               end
-                    endcase
+            B_END: begin
+              if (u_fn == FN_SUB) bx_bl <= ~bx_cy;                         // the borrow: x < y
+              case (u_lp)
+                LP_DIVJ: if (`P_J == 8'd1) `BX_RET
+                         else begin `P_J_W((`P_J - 8'd1)) bx_op <= bx_op - 6'd1; `T3((B_GO)); end
+                LP_BIT, LP_BITJ: begin
+                         `P_BI_W((`P_BI + 3'd1))
+                         if (`P_BI != 3'd7) `T3((B_GO));
+                         else if (u_lp == LP_BIT || `P_J == 8'd1) `BX_RET
+                         else begin `P_J_W((`P_J - 8'd1)) `T3((B_GO)); end
+                       end
+                LP_MUL: begin wb <= wb - 4'd1; if (wb == 4'd0) `BX_RET else `T3((B_GO)); end
+                default: if (u_nx == 6'd0) `BX_RET
+                         else begin
+                           bx_op <= u_nx;
+                           if (u_ck) begin bx_k <= 3'd0; bx_cy <= bx_bl; `T3((B_LX)); end   // the dividend's shift: t in
+                           else `T3((B_GO));
+                         end
+              endcase
+            end
             // a store read: data 2 cycles after the request
             G_RD:   begin re <= 1'b1; `T3((G_RW)); end
             G_RW:   `T3((G_RV));
-            G_RV:   begin `G_GRD <= rdata; `T3((`G_RRET)); end
+            G_RV:   begin `G_GRD <= rdata; `T3(({1'b0, `G_RRET})); end
             default: begin done <= 1'b1; st <= S_IDLE; end      // T_DONE
           endcase
         end
@@ -3544,17 +3666,18 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       $finish;
     end
   //  s12-6 (12-02, store go): THE SCRATCH STAYS IN THE SPARE HALF. Every byte-engine
-  //  write (the cycle after B_W / B_W2) is a spare-half write to offsets 32..63 --
-  //  never a byte of 0..511, so never the messages, the GCD's buffers or the
-  //  record -- and no other stage-3 write uses the spare half. M_BX_LOW (the
-  //  engine's writes without the spare-half bit, into 160..191) must fire it.
-  //  s12-7 (12-02): EVERY PASS IS FIVE BYTES -- counted here independently of the
-  //  engine's own byte index; M_BX_K4 (a pass a byte short) must fire it.
+  //  write (the cycle after B_W / B_W2) is a spare-half write, and every spare-half
+  //  write (the engine's, piece 1's fb) lands at offsets 128..255 -- never a byte of
+  //  0..511, so never the messages, the GCD's buffers or the record. M_BX_LOW (the
+  //  engine's writes without the spare-half bit, into 256..383) must fire it.
+  //  s12-7 (12-02): EVERY PASS IS ITS FIELD'S LENGTH (u_k1 + 1 bytes) -- counted here
+  //  independently of the engine's own byte index; M_BX_K4 (a pass a byte short)
+  //  must fire it.
   reg [3:0] s12_bxn = 4'd0;
   always @(posedge clk)
     if (!run || st != S_S3) s12_bxn <= 4'd0;
     else if (t3 == B_END) begin
-      if (s12_rst_seen && rst_n === 1'b1 && s12_bxn != 4'd5) begin
+      if (s12_rst_seen && rst_n === 1'b1 && s12_bxn != {1'b0, u_k1} + 4'd1) begin
         $display("*** ASSERT pe_pit_s12 s12-7: a byte-engine pass of %0d bytes (op %0d)", s12_bxn, bx_op);
         $finish;
       end
@@ -3564,24 +3687,15 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   always @(posedge clk) s12_bxw <= run && st == S_S3 && (t3 == B_W || t3 == B_W2);
   always @(posedge clk)
     if (s12_rst_seen && rst_n === 1'b1 && we === 1'b1 &&
-        (s12_bxw ? !(whi === 1'b1 && waddr[AW-1:5] == 4'b0001) : (whi !== 1'b0))) begin
+        ((whi === 1'b1 && waddr[AW-1:7] != 2'b01) || (s12_bxw && whi !== 1'b1))) begin
       $display("*** ASSERT pe_pit_s12 s12-6: a stage-3 write at %s byte %0d (a byte-engine write: %0d)",
                whi ? "spare" : "store", waddr, s12_bxw);
       $finish;
     end
 `endif
 `endif
-`undef S3_X
-`undef S3_LQ
-`undef S3_P30
-`undef S3_SA
-`undef S3_FB
 `undef S3_OPEN
 `undef S3_MBYTE
-`undef S3_E
-`undef S3_TOT
-`undef S3_FL
-`undef S3_CLEN
 `undef S3_BY
 `undef S3_MLEN
 `undef S3_WP
@@ -3648,6 +3762,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `undef P_NV_W
 `undef T3
 `undef BX_CALL
+`undef BX_CALLH
+`undef BX_RET
 endmodule
 
 // ---------------------------------------------------------------------------
