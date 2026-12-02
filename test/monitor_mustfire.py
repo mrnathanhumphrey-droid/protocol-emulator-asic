@@ -862,26 +862,19 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* (?:FAIL\\ clocked_conform|FAIL\\ progress\\.vh)',
         'why': 'a wire-feed must-fire runner: every arm is red on purpose',
     },
-    'run_pit_gcd:m_decode_stale_assert': {
+    'run_pit_gcd:m_bx_low_assert': {
         'runner': 'test/run_pit_gcd.py',
-        'build': 'gcd_m_decode_stale_assert.vvp',
-        'define': 'M_DECODE_STALE',
+        'build': 'gcd_m_bx_low_assert.vvp',
+        'define': 'M_BX_LOW',
         'expect': '^\\s*\\*\\*\\* ASSERT pe_pit_s12 s12-[0-9]+:',
-        'why': "the M_DECODE_STALE assert arm: the s12 assertions must fire on the mutant (PE_S12_NOASSERT off); identity from run_pit_capture.simcmd's arm name -- confirmed by the WSL gates' record run",
+        'why': "the M_BX_LOW assert arm (12-02, the byte engine): s12-6, the scratch-in-the-spare-half check must fire on the mutant (PE_S12_NOASSERT off); identity from run_pit_capture.simcmd's arm name",
     },
-    'run_pit_gcd:m_divmask_late_assert': {
+    'run_pit_gcd:m_bx_k4_assert': {
         'runner': 'test/run_pit_gcd.py',
-        'build': 'gcd_m_divmask_late_assert.vvp',
-        'define': 'M_DIVMASK_LATE',
+        'build': 'gcd_m_bx_k4_assert.vvp',
+        'define': 'M_BX_K4',
         'expect': '^\\s*\\*\\*\\* ASSERT pe_pit_s12 s12-[0-9]+:',
-        'why': "the M_DIVMASK_LATE assert arm: the s12 assertions must fire on the mutant (PE_S12_NOASSERT off); identity from run_pit_capture.simcmd's arm name -- confirmed by the WSL gates' record run",
-    },
-    'run_pit_gcd:m_lttree_noeq_assert': {
-        'runner': 'test/run_pit_gcd.py',
-        'build': 'gcd_m_lttree_noeq_assert.vvp',
-        'define': 'M_LTTREE_NOEQ',
-        'expect': '^\\s*\\*\\*\\* ASSERT pe_pit_s12 s12-[0-9]+:',
-        'why': "the M_LTTREE_NOEQ assert arm: the s12 assertions must fire on the mutant (PE_S12_NOASSERT off); identity from run_pit_capture.simcmd's arm name -- confirmed by the WSL gates' record run",
+        'why': "the M_BX_K4 assert arm (12-02, the byte engine): s12-7, the five-byte-pass check must fire on the mutant (PE_S12_NOASSERT off); identity from run_pit_capture.simcmd's arm name",
     },
     'gate_corpus_trace:tr_rxnocap:corpus_all5': {
         'runner': 'test/gate_corpus_trace.py',

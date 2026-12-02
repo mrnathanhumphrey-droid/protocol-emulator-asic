@@ -232,6 +232,7 @@ lock tag, not failed.
 
 One line each, dated. Newest first.
 
+- 2026-12-02 Wilson ("store go"): the 11-05 stage-3 SPACE RULE ("every value in a register") is REVERSED for stage 3's WORKING FIELDS ONLY -- a, b, u, v move to the store's spare half (bytes 512 + 32..63, macro rows 136..143), worked by a byte engine. Reason: the 11-05 rule protected store capacity (the golden's GCD capacity rule over 128..511) and message integrity (option (a)), not timing or the port; the engine and the PIT cannot overlap (the engine is halted in SNIFF: eng_run has ~sniff), so no fetch is ever displaced. Bytes 0..511 keep the old rule.
 - 2026-12-01 Wilson: an early B in the windowed ARM's BLIND INTERVAL (between the window opening and the ARM being armed) reports EARLY -- WIN names B and snapshots its level; the ARM's writeback fires EARLY only if B moved since AND sits at the edge's target (a B resting at the target never fires). A B that toggles out and back inside the interval stays invisible: documented, its length in the ISA table now and the certificate later.
 - 2026-12-01 Wilson (OD-1): window encoding accepted as built -- WIN = opcode 24, ARM count[2] = windowed. Check run 12-01: no tracked image sets count[2] on an ARM (48 images, 180 ARM words); the loader refuses a windowed ARM without its WIN.
 - 2026-12-01 Wilson (OD-2): lo checked at the edge -- an early edge is a violation, taken at once, reported as EARLY (the RX kind-6 notice).

@@ -110,7 +110,10 @@ MUTANTS = [("M_S3_LAST_KEEP", "the last message kept as evidence", "s3_cut_full"
            # the SRAM store's write buffer (Wilson 11-07): every write treated as
            # meeting a read -- stage 0's back-to-back table writes overflow it,
            # and the store's check stops the run (no record: red)
-           ("M_SRAM_WBUF_OVF", "the SRAM write buffer overflowed", "s3_crc32_full")]
+           ("M_SRAM_WBUF_OVF", "the SRAM write buffer overflowed", "s3_crc32_full"),
+           # the store's spare half (Wilson 12-02): the narrow read's row bit dropped -- stage 3's
+           # byte engine reads its a / b / u / v from rows 8..15 (the table and records) instead
+           ("M_SPARE_ROW_LOW", "the spare half's read row bit dropped", "s3_modbus")]
 MODBUS = (16, 0x8005, 0xFFFF, 0x0000, True)
 CRC32 = (32, 0x04C11DB7, 0xFFFFFFFF, 0xFFFFFFFF, True)
 S3_WAVES = {

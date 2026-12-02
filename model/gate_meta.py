@@ -240,8 +240,8 @@ SEAMS = (
     # 11-12 the re-anchor floor: `judge` always clean -> the clean arm reads green
     # whatever the RTL does, and the mutant arm equals it (red: changed nothing)
     ("test/run_rean_floor.py", "run_rean_floor.judge", "slow", "E0"),
-    # s12 note (11-11): `record_problems` always empty -> M_DECODE_STALE /
-    # M_DIVMASK_LATE's record arms survive on the CI subset
+    # s12 (11-11; 12-02 the byte engine): `record_problems` always empty ->
+    # M_BX_LOW / M_BX_K4's record arms survive on the CI subset
     ("test/run_pit_gcd.py", "run_pit_gcd.record_problems", "slow", "E"),
     # the clock bundle: `agree` always True -> the typed-delay I2C must-fire
     # must MISS; the pre-decode: `judge` always clean -> the planted decode

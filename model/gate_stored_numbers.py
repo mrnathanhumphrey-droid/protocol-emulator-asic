@@ -164,20 +164,20 @@ SITES = [
          "(a FAIL arm must fail ON THE BUS); a hold change that breaks the "
          "rule goes red instead of re-recording"),
     # ---- s12 (Wilson 11-11 / 11-12) ---------------------------------------
-    Site("test/run_pit_gcd.py", "DIVMASK_KILLS", RECORD,
-         "the CI subset's must-kill sets: ALL 27 full-set indices whose record "
-         "M_DIVMASK_LATE breaks",
+    Site("test/run_pit_gcd.py", "BXLOW_KILLS", RECORD,
+         "the CI subset's must-kill sample: 40 of the 580 solver-set indices whose "
+         "record M_BX_LOW breaks (random.Random(20261202).sample)",
          "test/run_pit_gcd.py",
-         "`--find-kills` on iverilog, 11-11, e14cbe2",
-         "the subset proves itself every run: M_DIVMASK_LATE must die ON it in "
+         "the record arm (PE_S12_NOASSERT) on the 656 solver sets, Verilator, 12-02 (store go)",
+         "the subset proves itself every run: M_BX_LOW must die ON it in "
          "both arms, so a set-generator drift that moves the kills out goes red; "
-         "re-run --find-kills after any change to the set generator"),
-    Site("test/run_pit_gcd.py", "STALE_KILLS", RECORD,
-         "the CI subset's must-kill sample: 40 of the 526 full-set indices whose "
-         "record M_DECODE_STALE breaks (random.Random(20261111).sample)",
+         "re-measure after any change to the set generator"),
+    Site("test/run_pit_gcd.py", "BXK4_KILLS", RECORD,
+         "the CI subset's must-kill sample: 40 of the 78 solver-set indices whose "
+         "record M_BX_K4 breaks (random.Random(20261202).sample)",
          "test/run_pit_gcd.py",
-         "`--find-kills` on iverilog, 11-11, e14cbe2",
-         "same self-proof as DIVMASK_KILLS: M_DECODE_STALE must die on the subset "
+         "the record arm (PE_S12_NOASSERT) on the 656 solver sets, Verilator, 12-02 (store go)",
+         "same self-proof as BXLOW_KILLS: M_BX_K4 must die on the subset "
          "in both arms every run"),
     Site("model/gate_select_copies.py", "FLOORS", RECORD,
          "minimum flops per register group (acc_s3 / s3_r+s3_q / s3_d) for the "

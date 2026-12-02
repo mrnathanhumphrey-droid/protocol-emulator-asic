@@ -51,6 +51,14 @@ module pe_store #(
     input  wire            re,
     input  wire [AW-1:0]   raddr,
     output reg  [7:0]      rdata,
+    // ⭐ THE SPARE HALF (Wilson 12-02, "store go"): the narrow port's 10th address
+    // bit. rhi with a narrow read, whi with a write: store byte {1, addr} -- PIT
+    // stage 3's working fields only. In the SRAM arm it is the macro's row
+    // 128 + addr[AW-1:2] (byte = 4 x row + lane); stage 3 uses offsets 32..63 =
+    // rows 136..143, clear of the USB buffer's rows 128..131. The flop and latch
+    // arms (fallbacks) hold those 32 bytes in a small array of their own.
+    input  wire            rhi,
+    input  wire            whi,
     // ⭐⭐ WIDE READ PORT: WIDE_B consecutive bytes in ONE registered cycle.
     // ⛔ THIS EXISTS BECAUSE THE MEASURED JITTER WAS 20 CYCLES AGAINST A2's
     // BUDGET OF 1. A 3-byte action fetched a byte at a time through a shared
@@ -177,7 +185,7 @@ module pe_store #(
       reg  [NPB-1:0]      wpb_q;                     // row[6:2]
       always @(posedge clk or negedge rst_n)
         if (!rst_n) wpa_q <= {NPA{1'b0}};
-        else        wpa_q <= (|we) ? ({{(NPA-1){1'b0}}, 1'b1} << pka) : {NPA{1'b0}};
+        else        wpa_q <= (|we && !whi) ? ({{(NPA-1){1'b0}}, 1'b1} << pka) : {NPA{1'b0}};
       always @(posedge clk) wpb_q <= {{(NPB-1){1'b0}}, 1'b1} << pkb;
 `ifndef SYNTHESIS
       // ⭐ THE BINARY STAGING, KEPT FOR ITS ONLY READERS -- the contract
@@ -189,7 +197,7 @@ module pe_store #(
       reg                 wv_q;
       always @(posedge clk or negedge rst_n)
         if (!rst_n) wv_q <= 1'b0;
-        else        wv_q <= |we;
+        else        wv_q <= |we && !whi;
       always @(posedge clk) begin
         wsel_q <= wsel;
         wrow_q <= wrow;
@@ -271,8 +279,12 @@ module pe_store #(
         end
 `endif
       end
+      // the spare half's 32 bytes (stage 3's working fields), offsets 32..63
+      reg [7:0] xs [0:31];
       always @(posedge clk)
-        if (re) rdata <= rbyte[rsel];
+        if (|we && whi) xs[waddr[4:0]] <= wdata;
+      always @(posedge clk)
+        if (re) rdata <= rhi ? xs[raddr[4:0]] : rbyte[rsel];
 `ifndef SYNTHESIS
       // the shared tree's precondition: never both reads in one cycle
       always @(posedge clk) if (chk_armed && rst_n === 1'b1 && re === 1'b1 && wre === 1'b1) begin
@@ -316,6 +328,9 @@ module pe_store #(
       // dout holds until the next read -- so L_REFILL and the Lean core are
       // untouched, and only the read data's arrival time moves (~5.4 ns slow).
       localparam integer AWW = 8;                 // 256 words (the macro); AW = 9 uses 128
+      if (AWW != AW - WB_W + 1) begin : g_hi_one_bit   // the spare half is ONE row bit above the store
+        STORE_SPARE_HALF_NEEDS_AW_9 _static_assert ();
+      end
       wire              wr  = |we;
 `ifdef M_STORE_ROW_OFF1
       wire [AW-WB_W-1:0] xrow = wraddr_bk[WB_W +: AW-WB_W] + {{(AW-WB_W-1){1'b0}}, 1'b1};
@@ -371,8 +386,15 @@ module pe_store #(
 `endif
       // bundle 5: a buffer write takes the same path, to rows 128-131
       wire [WB_W-1:0]   wlane_e = bwe ? bwi[WB_W-1:0] : wlane;
+      // the spare half (12-02): whi / rhi set the row's top bit (AW - WB_W = AWW - 1)
       wire [AWW-1:0]    wrow_e  = bwe ? {1'b1, {(AWW-3){1'b0}}, bwi[3:2]}
-                                      : {{(AWW-(AW-WB_W)){1'b0}}, wrow};
+                                      : {whi, wrow};
+      // M_SPARE_ROW_LOW, the must-fire: the read's spare-half bit dropped (stage 3 reads rows 8..15)
+`ifdef M_SPARE_ROW_LOW
+      wire [AWW-1:0]    rrow_e  = {1'b0, rd_addr[AW-1:WB_W]};
+`else
+      wire [AWW-1:0]    rrow_e  = {rhi, rd_addr[AW-1:WB_W]};
+`endif
       wire [WIDE_B*8-1:0] bm  = {{(WIDE_B-1)*8{1'b0}}, 8'hFF} << {~wlane_e, 3'b000};   // lane WIDE_B-1-k = ~k (WIDE_B a power of 2)
       wire [WIDE_B*8-1:0] din = {WIDE_B{bwe ? bwd : wdata}};
       wire              w_now = ~rd_now & (pw | wr | bwe);    // the port writes this cycle
@@ -384,7 +406,7 @@ module pe_store #(
       wire [AWW-1:0]    ram_a = w_now   ? w_row
                               : wre     ? {{(AWW-(AW-WB_W)){1'b0}}, xrow}
                               : bre_now ? {1'b1, {(AWW-3){1'b0}}, bri[3:2]}
-                              :           {{(AWW-(AW-WB_W)){1'b0}}, rd_addr[AW-1:WB_W]};
+                              :           rrow_e;
       // ---- the RAM: the macro in the canary flow, its exact behaviour here ----
       // (inline, not a submodule: the bench's peek below reads the array, and
       // a design function cannot reach into a child instance under Verilator)
@@ -447,7 +469,7 @@ module pe_store #(
           if (bre_now) bsel_q <= bri[1:0];                     // bundle 5: the byte to take
           if (re) begin
             rsel_q <= rd_addr[WB_W-1:0];
-            fw_q   <= pw && (pa == {{(AWW-(AW-WB_W)){1'b0}}, rd_addr[AW-1:WB_W]});
+            fw_q   <= pw && (pa == rrow_e);
             fd_q   <= pd; fbm_q <= pbm;
           end
         end
@@ -477,6 +499,15 @@ module pe_store #(
       always @(posedge clk) if (rst_seen && rst_n === 1'b1 && wre === 1'b1 && (wr === 1'b1 || re === 1'b1 || (pw === 1'b1 && pa[AWW-1] !== 1'b1))) begin
         $display("pe_store: *** ONE-PORT CONTRACT BROKEN at %0t: wre with %s", $time,
                  wr ? "a write" : re ? "a narrow read" : "a buffered write");
+        $finish;
+      end
+      // ⭐ 12-02: THE SPARE HALF IS STAGE 3'S ALONE. Its narrow accesses land only at
+      // offsets 32..63 (rows 136..143, clear of the USB buffer's rows 128..131) and never
+      // in a cycle with a wide (engine) read.
+      always @(posedge clk) if (rst_seen && rst_n === 1'b1 && ((re === 1'b1 && rhi === 1'b1) || (wr === 1'b1 && whi === 1'b1))
+                               && ((((re === 1'b1 && rhi === 1'b1) ? raddr[AW-1:5] : waddr[AW-1:5]) != 4'b0001) || wre === 1'b1)) begin
+        $display("pe_store: *** SPARE HALF at %0t: %s offset %0d%s", $time, (re && rhi) ? "read" : "write",
+                 (re && rhi) ? raddr : waddr, wre ? " with a wide read" : "");
         $finish;
       end
       // the buffer holds ONE write: a second while it is full and the port is
@@ -525,9 +556,9 @@ module pe_store #(
         wire _unused_lo = &{1'b0, wraddr_bk[gb*AW +: WB_W]};
         always @(posedge clk) begin
 `ifdef M_STORE_WRONG_BANK
-          if (we[gb] && ((wsel == gb && gb != WIDE_B-1) || (gb == 0 && wsel == WIDE_B-1))) mem[wrow] <= wdata;
+          if (we[gb] && !whi && ((wsel == gb && gb != WIDE_B-1) || (gb == 0 && wsel == WIDE_B-1))) mem[wrow] <= wdata;
 `else
-          if (we[gb] && wsel == gb) mem[wrow] <= wdata;
+          if (we[gb] && !whi && wsel == gb) mem[wrow] <= wdata;
 `endif
           // byte gb of the word is the gb-th LOWEST address = the MSB-first
           // byte position WIDE_B-1-gb, as the v1 byte read put it
@@ -535,8 +566,12 @@ module pe_store #(
         end
         assign rbyte[gb] = mem[rrow];
       end
+      // the spare half's 32 bytes (stage 3's working fields), offsets 32..63
+      reg [7:0] xs [0:31];
+      always @(posedge clk)
+        if (|we && whi) xs[waddr[4:0]] <= wdata;
       always @(posedge clk) begin
-        if (re) rdata <= rbyte[rsel];
+        if (re) rdata <= rhi ? xs[raddr[4:0]] : rbyte[rsel];
       end
       // ⛔ LN1's must-fire (M_PFETCH_NOWAIT) skips P_WAIT, so P_CAP takes `wrdata`
       // before any read lands. Unreset, its value is the simulator's random init

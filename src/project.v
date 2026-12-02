@@ -593,13 +593,13 @@ module tt_um_protocol_emulator #(
   // ⭐ v2 PIT chunk 2: STAGE 0, run once the capture has stopped. It READS the
   // store through the narrow port (the engine is halted in SNIFF, so the
   // select never contends with refill) and writes the role table, 32..38.
-  wire           s0_re, s0_we, s0_done;
+  wire           s0_re, s0_we, s0_done, s0_rhi, s0_whi;
   wire [AW-1:0]  s0_raddr, s0_waddr;
   wire [7:0]     s0_wdata;
   pe_pit_s0 #(.AW(AW)) u_s0 (
       .clk(clk), .rst_n(rst_n_s), .run(pit_run), .start(pit_cap_done), .n_rec(pit_cap_n),
-      .lv0(pit_cap_lv0), .re(s0_re), .raddr(s0_raddr), .rdata(s_rdata),
-      .we(s0_we), .waddr(s0_waddr), .wdata(s0_wdata), .done(s0_done),
+      .lv0(pit_cap_lv0), .re(s0_re), .raddr(s0_raddr), .rhi(s0_rhi), .rdata(s_rdata),
+      .we(s0_we), .waddr(s0_waddr), .whi(s0_whi), .wdata(s0_wdata), .done(s0_done),
       .ck_arm(ck_arm), .ck_i2c(ck_i2c), .ck_c(ck_c), .ck_d(ck_d), .ck_f(ck_f), .ck_act(ck_act),
       .ck_edge(ck_edge), .ck_done(ck_done), .ck_wp(ck_wp), .ck_nmsg(ck_nmsg));
   wire _unused_s0 = &{1'b0, s0_done};
@@ -628,6 +628,10 @@ module tt_um_protocol_emulator #(
       // own level is unchanged (sniff is a static mode bit)
       .re(pm_rd ? rb_re : (sniff ? s0_re : e_re)),
       .raddr(pm_rd ? rb_addr : (sniff ? s0_raddr : e_raddr)),
+      // the spare half (Wilson 12-02): ONLY stage 3's own accesses, in SNIFF, never
+      // a load-mode readback, never the capture's write (it wins the write mux)
+      .rhi(~pm_rd & sniff & s0_rhi),
+      .whi(~pit_we_e & s0_we_e & s0_whi),
       .rdata(s_rdata),
       .wre(e_wre & run), .wraddr_bk(e_wraddr_bk),
       .wrdata(s_wrdata),
@@ -1466,9 +1470,11 @@ module pe_pit_s0 #(parameter integer AW = 9) (
     input  wire [7:0]    lv0,          // the starting levels (byte 39)
     output wire          re,           // the decoder's reads, or stage 3's (after every walk)
     output wire [AW-1:0] raddr,
+    output wire          rhi,          // stage 3's read is in the store's spare half (12-02)
     input  wire [7:0]    rdata,
     output wire          we,
     output wire [AW-1:0] waddr,
+    output wire          whi,          // stage 3's write is in the spare half (12-02)
     output wire [7:0]    wdata,
     output reg           done,
     // the clocked bus's second capture (Wilson 11-06): its configuration to pe_pit
@@ -1513,7 +1519,7 @@ module pe_pit_s0 #(parameter integer AW = 9) (
   reg  [7:0]     lv;                    // every wire's level just after it
   reg  [7:0]     rm;                    // its change mask
   reg            rec_v, walk_done, walk_go;
-  wire           s12_walk_go, s12_hold, s12_we, s12_done, s12_re;
+  wire           s12_walk_go, s12_hold, s12_we, s12_done, s12_re, s12_rhi, s12_whi;
   wire [AW-1:0]  s12_raddr;
   reg            dre;                   // the decoder's own read (stage 3 reads only after every walk)
   reg  [AW-1:0]  draddr;
@@ -1525,6 +1531,7 @@ module pe_pit_s0 #(parameter integer AW = 9) (
   reg            k_seen;                // P_KSEL met a SYNC_DATA wire (6 vs 7)
   assign re    = dre | s12_re;
   assign raddr = s12_re ? s12_raddr : draddr;
+  assign rhi   = s12_re & s12_rhi;
   wire [2:0]     s12_w;
   wire [AW-1:0]  s12_waddr;
   wire [7:0]     s12_wdata;
@@ -1869,8 +1876,8 @@ module pe_pit_s0 #(parameter integer AW = 9) (
       .act(act), .roled(roled), .refused(refused), .cnt_flat(cnt_flat),
       .walk_go(s12_walk_go), .hold(s12_hold), .w(s12_w),
       .p1_v(p1_v), .p1_rm(p1_rm), .p1_lv(p1_lv), .p1_civ(p1_civ), .wdone_p1(wdone_p1),
-      .we(s12_we), .waddr(s12_waddr), .wdata(s12_wdata), .done(s12_done),
-      .re(s12_re), .raddr(s12_raddr), .rdata(rdata),
+      .we(s12_we), .waddr(s12_waddr), .whi(s12_whi), .wdata(s12_wdata), .done(s12_done),
+      .re(s12_re), .raddr(s12_raddr), .rhi(s12_rhi), .rdata(rdata),
       .s3_found(s3_found), .s3_fbs(s3_fbs), .s3_nmsg(s3_nmsg),
       .ck_req(ck_req), .ck_fin(ck_fin), .ck_ok(ck_ok), .ck_w(ck_d), .ck_wp(ck_wp), .ck_nmsg(ck_nmsg),
       .ck_why(ck_why));
@@ -1894,6 +1901,7 @@ module pe_pit_s0 #(parameter integer AW = 9) (
   assign s12_go = (ph == P_S12);
   assign we    = we0 | s12_we;
   assign waddr = s12_we ? s12_waddr : waddr0;
+  assign whi   = s12_we & s12_whi;
   assign wdata = s12_we ? s12_wdata : wdata0;
   reg  [3:0] ci, di;
   reg  [2:0] wbyte;
@@ -2204,12 +2212,14 @@ module pe_pit_s12 #(parameter integer AW = 9) (
     input  wire          wdone_p1,     // the walk's last record is in P1
     output reg           we,
     output reg  [AW-1:0] waddr,
+    output reg           whi,          // the write is in the store's spare half (12-02: the byte engine)
     output reg  [7:0]    wdata,
     output reg           done,
     // stage 3 (Wilson 11-05): its reads of stage 2's records and of the decoded
     // messages, through stage 0's read port (idle once its walks are done)
     output reg           re,
     output wire [AW-1:0] raddr,
+    output wire          rhi,          // the read is in the spare half (12-02)
     input  wire [7:0]    rdata,
     output reg           s3_found,     // an NRZ_ASYNC wire exists
     output reg           s3_fbs,       // ... with frame_bits < 9: UNKNOWN, not decoded
@@ -2457,7 +2467,6 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                          ((`G_USED == `G_BU) && ((!`G_LSB && `G_BL) || ((`G_LSB == `G_BL) && (`G_CNT > `G_GRD))));
   // the poly bytes: the low w bits of g are its last w / 8 bytes
   wire        g_pb  = (`G_K == 8'd4) || ((`G_K == 8'd5) && (g_wc != 2'd1)) || (s3_q[15:9] == 7'd3 && g_wc == 2'd3);
-  assign      raddr = (t3 >= G_INI) ? `G_RA : 9'd40 + {3'd0, w, 3'b000} + {5'd0, w, 1'b0} + {5'd0, wb};
   // ===========================================================================
   // STAGE 3, PIECE 3 (Wilson 11-05): init and xorout -- golden io_evidence +
   // crc_init_xorout + canonical_member, bit for bit, WITHOUT the golden's
@@ -2477,16 +2486,18 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   //     init -- is (v / h) mod (g / h); a kernel exactly when h != 1
   //   * xorout = c1 ^ reg(d1, init): the register over m1's data, then its last
   //     w / 8 bytes rotated in (the register's top out, XORed with the CRC bit)
-  // Every degree test is ONE 33-bit compare: a < b for the swap; in a division
-  // step, (r ^ d) < r <=> deg r = deg d. SPACE RULE (Wilson 11-05): NONE --
-  // every value is in a register stages 1-2 or piece 2 are done with; the store
-  // is only read. The record's last 8 bytes (128..135) are written LAST
-  // (option (a)): init, xorout little-endian, zeros when there is none.
+  // SPACE RULE (Wilson 11-05, NARROWED 12-02 "store go"): nothing of piece 3
+  // goes in bytes 0..511 -- the messages and the GCD's buffers keep the whole
+  // of 128..511 (the golden's capacity rule) and the store is only read there;
+  // the record's last 8 bytes (128..135) are written LAST (option (a)): init,
+  // xorout little-endian, zeros when there is none. a, b, u, v -- the working
+  // fields -- live in the store's SPARE HALF (bytes 512 + 32..63, above the
+  // program store entirely), worked a byte at a time by the byte engine below.
+  // The 11-05 rule protected store capacity and message integrity, not timing
+  // or the port: the engine is halted in SNIFF, so no fetch is ever displaced.
   // ===========================================================================
-`define P_A      acc_s3[41:9]                  // a: the register passes, the gcd's a, the remainder
-`define P_V      {s3_d[22:13], p16[18:7], acc_s3[51:42]}   // v (32)
-`define P_B      {s3_r[3:0], s3_q[28:0]}    // b (33): P', then the gcd's b = h, then init
-`define P_U      {s3_d[12:0], s3_r[23:4]}   // u (33)
+// a (33): the register passes, the gcd's a, the remainder; b (33): P', then the
+// gcd's b = h, then init; u (33); v (32) -- in the spare half (the byte engine)
 `define P_G      {n[7:0], bh[8:0], bp[14:0]}             // g without its top bit (32)
 `define P_A1     n1[8:0]                    // m1's header
 `define P_A2     {acc_s3[74:69], wb[2:0]}      // m2's header
@@ -2508,9 +2519,6 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define P_TWO    s3_q[28]                   // ... a second frame was seen
 `define P_PZ     s3_d[8:0]                  // ... m_0's byte
 // writes: one per register (yosys refuses some multi-register LHS concatenations)
-`define P_V_W(x) begin s3_d[22:13] <= (x) >> 22; p16[18:7] <= (x) >> 10; acc_s3[51:42] <= (x); end
-`define P_B_W(x) begin s3_r[3:0] <= (x) >> 29; s3_q[28:0] <= (x); end
-`define P_U_W(x) begin s3_d[12:0] <= (x) >> 20; s3_r[23:4] <= (x); end
 `define P_G_W(x) begin n[7:0] <= (x) >> 24; bh[8:0] <= (x) >> 15; bp[14:0] <= (x); end  // count-ok: shift amounts of a packed word
 `define P_A2_W(x) begin acc_s3[74:69] <= (x) >> 3; wb[2:0] <= (x); end
 `define P_J_W(x) begin x_ph <= (x) >> 6; why <= (x) >> 3; cls <= (x); end
@@ -2521,119 +2529,166 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                    P_D3 = 7'd80, P_D4 = 7'd81, P_D5 = 7'd82, P_D6 = 7'd83, P_G5 = 7'd84, P_P0 = 7'd85,
                    P_P1 = 7'd86, P_P2 = 7'd87, P_P3 = 7'd88, P_P4 = 7'd89, P_P5 = 7'd90, P_P6 = 7'd91,
                    P_Y1 = 7'd92, P_Y2 = 7'd93, P_Y3 = 7'd94, P_Y4 = 7'd95, P_Y5 = 7'd96, P_Y6 = 7'd97,
-                   P_S0 = 7'd98, P_V0 = 7'd99, P_V1 = 7'd100, P_V2 = 7'd101, P_V3 = 7'd102, P_V4 = 7'd103,
-                   P_V5 = 7'd104, P_V6 = 7'd105, P_X1 = 7'd106, P_X2 = 7'd107, P_X3 = 7'd108, P_X4 = 7'd109,
+                   P_S0 = 7'd98, P_V0 = 7'd99, P_W2B = 7'd100, P_V2 = 7'd101, P_V4 = 7'd103,
+                   P_V6 = 7'd105, P_X1 = 7'd106, P_X2 = 7'd107, P_X3 = 7'd108, P_X4 = 7'd109,
                    P_X5 = 7'd110, P_F = 7'd111, P_W0 = 7'd112, P_W1 = 7'd113, P_W2 = 7'd114;
   // ===========================================================================
-  // ⭐ s12 NOTE §1 (Wilson 11-09 correction): THE STEP DECODES, REGISTERED FROM
-  // THE VALUE t3 IS ABOUT TO TAKE. Every ``T3((X` is `T3(X), which writes t3
-  // and f3 = t3fl(X) in the same statement, so f3 is ALWAYS the decode of the
-  // current t3: the datapath sees exactly the decode it saw before, from a flop
-  // instead of a 7-bit compare (the slow corner's worst path started with that
-  // compare and its buffer). Zero cycles. Conditions on DATA stay combinational.
-  // Proved every cycle in simulation (the assertion at the end of the module)));
-  // M_DECODE_STALE decodes the OLD t3 and must make it fire.
+  // ⭐ THE BYTE ENGINE (Wilson 12-02, "store go"). Piece 3's a, b, u, v live in
+  // the store's SPARE HALF, not in registers: field f (0 a, 1 b, 2 u, 3 v), byte
+  // k (bits 8k..8k+7, k = 0..4) at spare offset 32 + 8 f + k, i.e. store byte
+  // 512 + 32 + 8 f + k, macro row 136 + 2 f + k / 4 (row = byte / 4, lane =
+  // byte % 4): rows 136..143, outside bytes 0..511 entirely (and clear of the
+  // USB buffer's rows 128..131). a, b, u are 33 bits (byte 4 = bit 32), v 32.
+  // Every operation of the old one-cycle datapath is a PASS over the five bytes
+  // through the narrow port -- read x (and y), write the result, a carry from
+  // byte to byte -- so each result is the old one bit for bit, by construction:
+  //   LF    a = (a << 1 within w) ^ (top ^ bit ? K : 0)  (golden _crc_reg; K = g,
+  //         or 1 for xorout's CRC bytes), the top read first
+  //   DIV   r = {a[31:0], q}; t = r[top(d)]; a = r ^ (t ? d : 0); then the
+  //         dividend shifts t in (v, or u) -- top(d) found by a TOP scan before
+  //   SHR / HALF   a >> 1; (u ^ (u0 ? gf : 0)) >> 1, MSB first, u0 read first
+  //   CMP   a < b, a != 0 (MSB first, one pass); NZ, TOP scans; copies, xors,
+  //         swaps, constants (0, 1, gf)
+  // A write to byte 4 keeps bit 0 only (the 33-bit fields); v's byte 4 is
+  // always 0. A read is the store's: requested in B_LX / B_GO / B_RV, on rdata
+  // two cycles later (B_RV); a write never shares a cycle with a read.
+  // A piece-3 step CALLS a pass (`BX_CALL(op, return step)); a pass may chain
+  // the next (u_nx) or loop (the division's J steps, the register's 8 bits).
   // ===========================================================================
-  localparam integer NF3 = 19;
-  localparam integer F_S0 = 0, F_V0 = 1, F_V1 = 2, F_V2 = 3, F_V3 = 4, F_V4 = 5, F_V5 = 6, F_DV = 7, F_P25 = 8, F_X4 = 9, F_Y6 = 10, F_G2 = 11, F_SHX = 12, F_ONE = 13, F_ZERO = 14, F_PBA = 15, F_P6 = 16, F_F = 17, F_W2 = 18;  // count-ok: field indices (enum codes)
-  function [NF3-1:0] t3fl(input [6:0] v);
-    begin
-      t3fl = {NF3{1'b0}};
-      t3fl[F_S0] = (v == P_S0);
-      t3fl[F_V0] = (v == P_V0);
-      t3fl[F_V1] = (v == P_V1);
-      t3fl[F_V2] = (v == P_V2);
-      t3fl[F_V3] = (v == P_V3);
-      t3fl[F_V4] = (v == P_V4);
-      t3fl[F_V5] = (v == P_V5);
-      t3fl[F_DV] = (v == P_V1 || v == P_V3 || v == P_V5);
-      t3fl[F_P25] = (v == P_P2 || v == P_P5);
-      t3fl[F_X4] = (v == P_X4);
-      t3fl[F_Y6] = (v == P_Y6);
-      t3fl[F_G2] = (v == P_G2);
-      t3fl[F_SHX] = (v == P_D4 || v == P_P2 || v == P_P5 || v == P_Y4 || v == P_X4);
-      t3fl[F_ONE] = (v == P_P1 || v == P_P4);
-      t3fl[F_ZERO] = (v == P_Y1 || v == P_V0 || v == P_V4);
-      t3fl[F_PBA] = (v == P_P3 || v == P_V6);
-      t3fl[F_P6] = (v == P_P6);
-      t3fl[F_F] = (v == P_F);
-      t3fl[F_W2] = (v == P_W2);
-    end
-  endfunction
-  reg  [NF3-1:0] f3;
-`ifdef M_DECODE_STALE
-`define T3(x) {t3, f3} <= {(x), t3fl(t3)}
-`else
-`define T3(x) {t3, f3} <= {(x), t3fl(x)}
-`endif
-  // the width: w = 8 / 16 / 32 (code 1 / 2 / 3), w / 8 CRC bytes, g with its top bit
+`define T3(x) t3 <= (x)
+`define BX_CALL(op, ret) begin bx_op <= (op); bx_ret <= (ret); t3 <= B_GO; end
+  localparam [6:0] B_GO = 7'd116, B_LX = 7'd117, B_RW = 7'd118, B_RV = 7'd119, B_W = 7'd120,
+                   B_W2 = 7'd121, B_END = 7'd122,
+                   P_D7 = 7'd123, P_S0D = 7'd124, P_V0D = 7'd125, P_V2D = 7'd126, P_W2A = 7'd127;
+  localparam [1:0] X_A = 2'd0, X_B = 2'd1, X_U = 2'd2, X_V = 2'd3;
+  localparam [3:0] FN_ZERO = 4'd0, FN_ONE = 4'd1, FN_GF = 4'd2, FN_X = 4'd3, FN_Y = 4'd4, FN_XY = 4'd5,
+                   FN_LF = 4'd6, FN_DIV = 4'd7, FN_SHL = 4'd8, FN_SHR = 4'd9, FN_HALF = 4'd10;
+  localparam [1:0] SC_NONE = 2'd0, SC_NZ = 2'd1, SC_CMP = 2'd2, SC_TOP = 2'd3;
+  localparam [1:0] PR_NONE = 2'd0, PR_LF = 2'd1, PR_HALF = 2'd2, PR_DIV = 2'd3;
+  localparam [1:0] LP_RET = 2'd0, LP_DIVJ = 2'd1, LP_BIT = 2'd2, LP_BITJ = 2'd3;
+  localparam [1:0] PH_P1 = 2'd0, PH_P2 = 2'd1, PH_X = 2'd2, PH_Y = 2'd3;
+  // the passes (a chain runs in this order; a division's shift is its op + 1)
+  localparam [5:0] U_ZA = 6'd1, U_ZA0 = 6'd2, U_ZA2 = 6'd3, U_ZA4 = 6'd4, U_ONE = 6'd5, U_CAB = 6'd6,
+                   U_CAV = 6'd7, U_XABB = 6'd8, U_XAVU = 6'd9, U_CBA = 6'd10, U_GFB = 6'd11, U_ZV = 6'd12,
+                   U_CMP = 6'd13, U_SHRA = 6'd14, U_HU = 6'd15, U_SWAB = 6'd16, U_SWUV = 6'd17,
+                   U_XABA = 6'd18, U_XUVU = 6'd19, U_NZU = 6'd20, U_NZA = 6'd21, U_TB0 = 6'd22,
+                   U_TB2 = 6'd23, U_TU = 6'd24, U_GFU = 6'd25, U_DBV = 6'd26, U_SV1 = 6'd27,
+                   U_DBU = 6'd28, U_SU = 6'd29, U_DUV = 6'd30, U_SV2 = 6'd31, U_LF8 = 6'd32,
+                   U_LFJ = 6'd33, U_LFX = 6'd34;
+  reg  [5:0]  bx_op;                // the pass running
+  reg  [6:0]  bx_ret;               // the piece-3 step it returns to
+  reg  [2:0]  bx_k;                 // the byte
+  reg  [1:0]  bx_ph;                // what the read in flight is for
+  reg  [7:0]  bx_x;                 // x's byte (y stays on rdata until the write)
+  reg         bx_cy;                // the carry from byte to byte
+  reg         bx_bl;                // LF: top ^ bit; HALF: u0; DIV: r[top(d)]; CMP: a < b
+  reg         bx_nz, bx_dec;        // a scan saw a nonzero byte; CMP has decided
+  reg         bx_tf;                // TOP: the divisor is nonzero ...
+  reg  [5:0]  bx_t;                 // ... and its top set bit
+  // the pass's shape, from its op
+  reg         u_rx, u_ry, u_w1, u_w2, u_dn, u_ck;
+  reg  [1:0]  u_xs, u_ys, u_ws, u_ps, u_sc, u_pr, u_lp;
+  reg  [2:0]  u_pk;
+  reg  [3:0]  u_fn;
+  reg  [5:0]  u_nx;
+  // the width: w = 8 / 16 / 32 (code 1 / 2 / 3), w / 8 CRC bytes
   wire [7:0]  p_nb  = (`P_WC == 2'd1) ? 8'd1 : (`P_WC == 2'd2) ? 8'd2 : 8'd4;
-  wire [32:0] p_gf  = {1'b0, `P_G} | ((`P_WC == 2'd1) ? 33'h100 : (`P_WC == 2'd2) ? 33'h10000 : 33'h100000000);
-  // one shift of the register (golden _crc_reg): fb = top ^ bit; and the rotate
-  // that takes the CRC bytes for xorout (no feedback: top ^ bit shifts in)
+  wire [2:0]  p_tb  = (`P_WC == 2'd1) ? 3'd0 : (`P_WC == 2'd2) ? 3'd1 : 3'd3;   // the register's top byte
+  // the register's input bit (golden _crc_reg): bit P_BI of the byte in G_CB
   wire [7:0]  p_cb  = `G_CB;
   wire        p_bit = `P_LSB ? p_cb[`P_BI] : p_cb[3'd7 - `P_BI];
-  wire [31:0] p_ar  = acc_s3[40:9];
-  wire        p_top = (`P_WC == 2'd1) ? p_ar[7] : (`P_WC == 2'd2) ? p_ar[15] : p_ar[31];
-  wire [31:0] p_sh  = (`P_WC == 2'd1) ? {24'd0, p_ar[6:0], 1'b0} :
-                      (`P_WC == 2'd2) ? {16'd0, p_ar[14:0], 1'b0} : {p_ar[30:0], 1'b0};
-  wire        p_in  = f3[F_P25] ? 1'b0 : p_bit;       // P': zeros
-  wire [31:0] p_lf  = p_sh ^ ((p_top ^ p_in) ? `P_G : 32'd0);
-  wire [31:0] p_rot = p_sh | {31'd0, p_top ^ p_in};
-  // the division step: {r, Q} <<= 1, subtract when deg r = deg d. Q shifts
-  // left, its top bit into r, the quotient bit in at the bottom: 32 steps for
-  // a 32-bit dividend (v), 33 for g with its top (u) -- leading zeros do nothing
-  wire [32:0] p_uu  = `P_U;
-  wire [31:0] p_vv  = `P_V;
-  wire        p_qv  = f3[F_V3] ? p_uu[32] : p_vv[31];
-  wire [32:0] p_ri  = {acc_s3[40:9], p_qv};
-  wire [32:0] p_d   = f3[F_V5] ? `P_U : `P_B;
-  // ⭐ s12 NOTE §2: THE compare (one 33-bit magnitude compare behind a t3 select)
-  // is SPLIT BY USE. The gcd swap (P_S0) compares two flop groups directly, no
-  // select in front. A division step's degree test (r ^ d) < r is r[top(d)]: r and
-  // r ^ d differ only where d has ones, the highest at top(d) (both 0 when d = 0).
-  // d is FIXED for a whole loop (P_B across V1 and V3, P_U across V5; nothing in
-  // the loops writes them), so its one-hot top is loaded the step BEFORE each loop
-  // (V0, V2, V4) into p_dm, and the test is an AND-OR tree with no ripple.
-  // Bit-exact by the identity, 0 cycles; the assertion at the end of the module
-  // checks it against the old compare on every division step, and
-  // M_DIVMASK_LATE (the mask loaded a step late) must break it.
-  // ⭐ §4 (Wilson 11-12): THE SWAP TEST AS A TREE. `P_A < `P_B written as `<`
-  // was mapped as a ~25-gate ripple behind a weak driver, and acc -> dv_q swung
-  // 2.7 ns across placements whenever it was exposed. lt33 is a balanced
-  // prefix tree (6 levels of lt = lt_hi | eq_hi & lt_lo, eq = eq_hi & eq_lo),
-  // zero cycles; assertion s12-4 holds it to `<` every S3 cycle, and
-  // M_LTTREE_NOEQ (the combine without its eq term) must break the record.
-  function lt33(input [32:0] a, input [32:0] b);    // a < b, unsigned
-    reg [63:0] l, e;
-    integer s, i;
-    begin
-      l = 64'd0;
-      e = {64{1'b1}};
-      l[32:0] = ~a & b;                              // a bit where a < b
-      e[32:0] = ~(a ^ b);                            // a bit where a == b
-      for (s = 1; s < 64; s = s * 2)
-        for (i = 0; i < 64; i = i + 2 * s) begin     // [i, i+s) lo, [i+s, i+2s) hi
-`ifdef M_LTTREE_NOEQ
-          l[i] = l[i + s] | l[i];
+  always @(*) begin
+    u_rx = 1'b0; u_ry = 1'b0; u_w1 = 1'b0; u_w2 = 1'b0; u_dn = 1'b0; u_ck = 1'b0;
+    u_xs = X_A; u_ys = X_B; u_ws = X_A; u_ps = X_A; u_pk = p_tb; u_sc = SC_NONE; u_pr = PR_NONE;
+    u_lp = LP_RET; u_fn = FN_ZERO; u_nx = 6'd0;
+    case (bx_op)
+      U_ZA:   u_w1 = 1'b1;
+      U_ZA0:  begin u_w1 = 1'b1; u_nx = U_TB0; end
+      U_ZA2:  begin u_w1 = 1'b1; u_nx = U_GFU; end
+      U_ZA4:  begin u_w1 = 1'b1; u_nx = U_TU; end
+      U_ONE:  begin u_w1 = 1'b1; u_fn = FN_ONE; end
+      U_CAB:  begin u_rx = 1'b1; u_w1 = 1'b1; u_ws = X_B; u_fn = FN_X; end
+      U_CAV:  begin u_rx = 1'b1; u_w1 = 1'b1; u_ws = X_V; u_fn = FN_X; end
+      U_XABB: begin u_rx = 1'b1; u_ry = 1'b1; u_w1 = 1'b1; u_ws = X_B; u_fn = FN_XY; end
+      U_XAVU: begin u_rx = 1'b1; u_ry = 1'b1; u_ys = X_V; u_w1 = 1'b1; u_ws = X_U; u_fn = FN_XY; u_nx = U_CBA; end
+      U_CBA:  begin u_rx = 1'b1; u_xs = X_B; u_w1 = 1'b1; u_fn = FN_X; u_nx = U_GFB; end
+      U_GFB:  begin u_w1 = 1'b1; u_ws = X_B; u_fn = FN_GF; u_nx = U_ZV; end
+      U_ZV:   begin u_w1 = 1'b1; u_ws = X_V; end
+      U_CMP:  begin u_rx = 1'b1; u_ry = 1'b1; u_dn = 1'b1; u_sc = SC_CMP; end
+      U_SHRA: begin u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_SHR; u_dn = 1'b1; u_nx = U_HU; end
+      U_HU:   begin u_pr = PR_HALF; u_ps = X_U; u_pk = 3'd0; u_rx = 1'b1; u_xs = X_U; u_w1 = 1'b1;
+                    u_ws = X_U; u_fn = FN_HALF; u_dn = 1'b1; end
+      U_SWAB: begin u_rx = 1'b1; u_ry = 1'b1; u_w1 = 1'b1; u_w2 = 1'b1; u_fn = FN_Y; u_nx = U_SWUV; end
+      U_SWUV: begin u_rx = 1'b1; u_xs = X_U; u_ry = 1'b1; u_ys = X_V; u_w1 = 1'b1; u_ws = X_U; u_w2 = 1'b1;
+                    u_fn = FN_Y; end
+      U_XABA: begin u_rx = 1'b1; u_ry = 1'b1; u_w1 = 1'b1; u_fn = FN_XY; u_nx = U_XUVU; end
+      U_XUVU: begin u_rx = 1'b1; u_xs = X_U; u_ry = 1'b1; u_ys = X_V; u_w1 = 1'b1; u_ws = X_U; u_fn = FN_XY; end
+      U_NZU:  begin u_rx = 1'b1; u_xs = X_U; u_sc = SC_NZ; end
+      U_NZA:  begin u_rx = 1'b1; u_sc = SC_NZ; end
+      U_TB0:  begin u_rx = 1'b1; u_xs = X_B; u_dn = 1'b1; u_sc = SC_TOP; u_nx = U_DBV; end
+      U_TB2:  begin u_rx = 1'b1; u_xs = X_B; u_dn = 1'b1; u_sc = SC_TOP; u_nx = U_DBU; end
+      U_TU:   begin u_rx = 1'b1; u_xs = X_U; u_dn = 1'b1; u_sc = SC_TOP; u_nx = U_DUV; end
+      U_GFU:  begin u_w1 = 1'b1; u_ws = X_U; u_fn = FN_GF; u_nx = U_TB2; end
+      // the division: q from v's bit 31 (byte 3 bit 7) or u's bit 32 (byte 4 bit 0)
+      U_DBV:  begin u_pr = PR_DIV; u_ps = X_V; u_pk = 3'd3; u_rx = 1'b1; u_ry = 1'b1; u_w1 = 1'b1;
+                    u_fn = FN_DIV; u_nx = U_SV1; u_ck = 1'b1; end
+      U_SV1:  begin u_rx = 1'b1; u_xs = X_V; u_w1 = 1'b1; u_ws = X_V; u_fn = FN_SHL; u_lp = LP_DIVJ; end
+      U_DBU:  begin u_pr = PR_DIV; u_ps = X_U; u_pk = 3'd4; u_rx = 1'b1; u_ry = 1'b1; u_w1 = 1'b1;
+                    u_fn = FN_DIV; u_nx = U_SU; u_ck = 1'b1; end
+      U_SU:   begin u_rx = 1'b1; u_xs = X_U; u_w1 = 1'b1; u_ws = X_U; u_fn = FN_SHL; u_lp = LP_DIVJ; end
+      U_DUV:  begin u_pr = PR_DIV; u_ps = X_V; u_pk = 3'd3; u_rx = 1'b1; u_ry = 1'b1; u_ys = X_U; u_w1 = 1'b1;
+                    u_fn = FN_DIV; u_nx = U_SV2; u_ck = 1'b1; end
+      U_SV2:  begin u_rx = 1'b1; u_xs = X_V; u_w1 = 1'b1; u_ws = X_V; u_fn = FN_SHL; u_lp = LP_DIVJ; end
+      // the register: the top byte first (its top bit), then the pass
+      U_LF8:  begin u_pr = PR_LF; u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_LF; u_lp = LP_BIT; end
+      U_LFJ:  begin u_pr = PR_LF; u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_LF; u_lp = LP_BITJ; end
+      U_LFX:  begin u_pr = PR_LF; u_rx = 1'b1; u_w1 = 1'b1; u_fn = FN_LF; u_lp = LP_BIT; end
+      default: ;
+    endcase
+  end
+  // the byte datapath: g's byte k (g has no byte 4), gf = g with its top bit at w
+  wire [31:0] p_g   = `P_G;
+  wire [7:0]  g_k   = (bx_k == 3'd0) ? p_g[7:0] : (bx_k == 3'd1) ? p_g[15:8] :
+                      (bx_k == 3'd2) ? p_g[23:16] : (bx_k == 3'd3) ? p_g[31:24] : 8'd0;
+  wire [7:0]  gf_k  = g_k | {7'd0, ({5'd0, bx_k} == p_nb)};
+  wire [7:0]  k_lf  = ((bx_op == U_LFX) && `P_YF) ? {7'd0, (bx_k == 3'd0)} : g_k;
+  wire [7:0]  bx_hx = bx_x ^ (bx_bl ? gf_k : 8'd0);       // HALF: u ^ (u0 ? gf : 0)
+  reg  [7:0]  bx_r;
+  reg         bx_co;
+  always @(*) begin
+    bx_co = bx_x[7];
+    case (u_fn)
+      FN_ONE:  bx_r = {7'd0, (bx_k == 3'd0)};
+      FN_GF:   bx_r = gf_k;
+      FN_X:    bx_r = bx_x;
+      FN_Y:    bx_r = rdata;
+      FN_XY:   bx_r = bx_x ^ rdata;
+      FN_LF:   bx_r = (({5'd0, bx_k} < p_nb) ? {bx_x[6:0], bx_cy} : 8'd0) ^ (bx_bl ? k_lf : 8'd0);
+      FN_DIV:  bx_r = {bx_x[6:0], bx_cy} ^ (bx_bl ? rdata : 8'd0);
+      FN_SHL:  bx_r = {bx_x[6:0], bx_cy};
+      FN_SHR:  begin bx_r = {bx_cy, bx_x[7:1]}; bx_co = bx_x[0]; end
+      FN_HALF: begin bx_r = {bx_cy, bx_hx[7:1]}; bx_co = bx_hx[0]; end
+      default: bx_r = 8'd0;
+    endcase
+  end
+  // a write to byte 4 keeps bit 0 (the 33-bit fields); v's byte 4 is always 0
+  wire [7:0]  bx_wd  = (bx_k == 3'd4) ? {7'd0, bx_r[0] & (u_ws != X_V)} : bx_r;
+  wire [7:0]  bx_wd2 = (bx_k == 3'd4) ? {7'd0, bx_x[0] & (u_ys != X_V)} : bx_x;   // a swap's second write
+  wire [5:0]  bx_t1  = bx_t - 6'd1;                       // r's bit top(d) = a's bit top(d) - 1
+  // the read in flight (raddr while t3 = B_RW); P_W2A reads the record's init (b), then xorout (a)
+  wire [1:0]  bx_rs  = (bx_ph == PH_P1) ? u_ps : (bx_ph == PH_P2) ? X_A : (bx_ph == PH_X) ? u_xs : u_ys;
+  wire [2:0]  bx_rk  = (bx_ph == PH_P1) ? u_pk : (bx_ph == PH_P2) ? bx_t1[5:3] : bx_k;
+  wire [AW-1:0] bx_ra = {3'b000, 1'b1, bx_rs, bx_rk};
+  wire [AW-1:0] w2_ra = {3'b000, 1'b1, 1'b0, ~cls[2], 1'b0, cls[1:0]};   // P_J = 0..7: b's byte J, a's byte J - 4
+  // the store read address: the engine's, the record's init / xorout, piece 2-3's G_RA, else stage 2's record
+  assign      raddr = (t3 == B_RW) ? bx_ra : (t3 == P_W2A) ? w2_ra : (t3 >= G_INI) ? `G_RA : 9'd40 + {3'd0, w, 3'b000} + {5'd0, w, 1'b0} + {5'd0, wb};
+  assign      rhi    = (t3 == B_RW) || (t3 == P_W2A);
+  // M_BX_K4, the must-fire (s12-7): an upward pass stops a byte short (bit 32 never written)
+`ifdef M_BX_K4
+  wire        bx_last = u_dn ? (bx_k == 3'd0) : (bx_k == 3'd3);
 `else
-          l[i] = l[i + s] | (e[i + s] & l[i]);
+  wire        bx_last = u_dn ? (bx_k == 3'd0) : (bx_k == 3'd4);
 `endif
-          e[i] = e[i + s] & e[i];
-        end
-      lt33 = l[0];
-    end
-  endfunction
-  wire        p_lt_s0  = lt33(`P_A, `P_B);           // the gcd swap test
-  reg  [32:0] p_dm;                                  // one-hot top(d)
-  wire        p_lt_div = |(p_ri & p_dm);             // (r ^ d) < r
-  function [32:0] top1(input [32:0] v);              // v's highest set bit, one-hot
-    integer k;
-    begin
-      top1 = 33'd0;
-      for (k = 0; k < 33; k = k + 1) if (v[k]) top1 = 33'd1 << k;
-    end
-  endfunction
   // MESSAGE POINTERS as 10 bits (Wilson 11-06, found by the reason code):
   // messages that fill the store end at 512, which a 9-bit pointer holds as 0
   // -- the end then read as an empty store (the capacity rule saw a free one)
@@ -2705,103 +2760,6 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       default: ;
     endcase
   end
-  // ⭐ AREA (Wilson 11-05): a, b, u, v are written by a FEW OPERATIONS, chosen
-  // per state, through ONE write each -- a write per state put a mux input on
-  // every reused bit per state (measured: +25.9k; this is the first cut)
-  localparam [3:0] PA_HOLD = 4'd0, PA_ZERO = 4'd1, PA_ONE = 4'd2, PA_SHX = 4'd3,
-                   PA_B = 4'd5, PA_XB = 4'd6, PA_SH = 4'd7, PA_S8 = 4'd9;
-  localparam [2:0] PB_HOLD = 3'd0, PB_A = 3'd1, PB_XA = 3'd2, PB_GF = 3'd3, PB_ZERO = 3'd4, PB_S8 = 3'd5;
-  localparam [2:0] PU_HOLD = 3'd0, PU_HALF = 3'd2, PU_V = 3'd3, PU_XV = 3'd4, PU_GF = 3'd5,
-                   PU_DIV = 3'd6;
-  localparam [2:0] PV_HOLD = 3'd0, PV_A = 3'd1, PV_ZERO = 3'd2, PV_U = 3'd3, PV_DIV = 3'd4;
-  // ⭐ s12 NOTE §3: THE OP SELECT, ONE KEPT COPY PER REGISTER GROUP. The swap test
-  // chose every group's operation through ONE driver (b6: `_24011_`, a 7-buffer chain
-  // across the die; the new pin: `_72831_`, one weak cell on a 0.30 pF net). Each
-  // copy drives only its own group: A = acc (`P_A`), B = s3_r/s3_q (`P_B`, the low
-  // `P_U`), D = s3_d (the high `P_U`, `P_V`). Their inputs are the §1 flags,
-  // never t3.
-  // ⭐ THE COPIES ARE KEPT BY (* keep_hierarchy *) ON pe_s3_opsel (Wilson 11-12,
-  // the copy-mechanism ruling). (* keep *) on these select nets was tried
-  // (0dd6777) and does NOT hold on the shipping flow: LibreLane 3.1.0.dev4's
-  // synthesis merged 6 nets past the compare into all three groups (CI
-  // 43329075711; local dev4 mirror identical) against 7 with no keep at all,
-  // while keep_hierarchy merged 0. (On dev3 both read 0.) Held by
-  // model/gate_select_copies.py, whose must-fire strips the keep_hierarchy.
-  // ⚠ keep_hierarchy WITH the log-depth compare (71a0668) has never been
-  // placed: the dev4 routed runs are its first measurement.
-  wire [3:0] pa_op;
-  wire [3:0] pa_op_b, pa_op_d;
-  wire [2:0] pb_op;
-  wire [2:0] pb_op_a, pb_op_d;
-  wire [2:0] pu_op_lo;
-  wire [2:0] pu_op_hi;
-  wire [2:0] pu_op_a;
-  wire [2:0] pv_op;
-  wire [2:0] pv_op_a, pv_op_b;
-  wire       op_s3  = (st == S_S3);
-  wire       op_g2  = (`G_GRD == `P_LC) && (al[8:0] != `S3_WP) && `P_M0F && `P_OK;
-  wire       op_anz = (`P_A != 33'd0);
-  wire       op_j4  = (`P_J < 8'd4);
-  wire [9:0] op_f   = {f3[F_G2], f3[F_SHX], f3[F_ONE], f3[F_ZERO], f3[F_PBA], f3[F_P6],
-                       f3[F_Y6], f3[F_S0], f3[F_V2], f3[F_F]};
-  wire [2:0] op_fx  = {f3[F_V1] | f3[F_V5], f3[F_V3], f3[F_W2]};
-  pe_s3_opsel u_ops_a (.s3(op_s3), .f(op_f), .fx(op_fx), .g2(op_g2), .yf(`P_YF), .anz(op_anz),
-                       .aodd(acc_s3[9]), .lt(p_lt_s0), .j4(op_j4),
-                       .pa_op(pa_op), .pb_op(pb_op_a), .pu_op(pu_op_a), .pv_op(pv_op_a));
-  pe_s3_opsel u_ops_b (.s3(op_s3), .f(op_f), .fx(op_fx), .g2(op_g2), .yf(`P_YF), .anz(op_anz),
-                       .aodd(acc_s3[9]), .lt(p_lt_s0), .j4(op_j4),
-                       .pa_op(pa_op_b), .pb_op(pb_op), .pu_op(pu_op_lo), .pv_op(pv_op_b));
-  pe_s3_opsel u_ops_d (.s3(op_s3), .f(op_f), .fx(op_fx), .g2(op_g2), .yf(`P_YF), .anz(op_anz),
-                       .aodd(acc_s3[9]), .lt(p_lt_s0), .j4(op_j4),
-                       .pa_op(pa_op_d), .pb_op(pb_op_d), .pu_op(pu_op_hi), .pv_op(pv_op));
-  wire _unused_ops = &{1'b0, pa_op_b, pa_op_d, pb_op_a, pb_op_d, pu_op_a, pv_op_a, pv_op_b};
-  reg [32:0] pa_nx, pb_nx, pu_nx_lo, pu_nx_hi;
-  // a's shift-left step, (a << 1 | bit) ^ (c ? K : 0): the register (fb, g), the
-  // rotate (top ^ bit, 1: sh | x = sh ^ x as sh[0] = 0), the division (lt, d)
-  wire        p_dv  = f3[F_DV];
-  wire [32:0] p_sx  = p_dv ? p_ri : {1'b0, p_sh};
-  wire        p_sc  = p_dv ? p_lt_div : (p_top ^ p_in);
-  wire [32:0] p_sk  = p_dv ? p_d : (f3[F_X4] && `P_YF) ? 33'd1 : {1'b0, `P_G};
-  reg [31:0] pv_nx;
-  always @(*) begin
-    case (pa_op)
-      PA_ONE:  pa_nx = 33'd1;
-      PA_SHX:  pa_nx = p_sx ^ (p_sc ? p_sk : 33'd0);
-      PA_B:    pa_nx = `P_B;
-      PA_XB:   pa_nx = `P_A ^ `P_B;
-      PA_SH:   pa_nx = `P_A >> 1;
-      PA_S8:   pa_nx = `P_A >> 8;
-      default: pa_nx = 33'd0;
-    endcase
-    case (pb_op)
-      PB_A:    pb_nx = `P_A;
-      PB_XA:   pb_nx = `P_A ^ `P_B;
-      PB_GF:   pb_nx = p_gf;
-      PB_S8:   pb_nx = `P_B >> 8;
-      default: pb_nx = 33'd0;
-    endcase
-    // u twice: its s3_r part on group B's op, its s3_d part on group D's (§3)
-    case (pu_op_lo)
-      PU_HALF: pu_nx_lo = p_uu[0] ? ((p_uu ^ p_gf) >> 1) : (p_uu >> 1);   // u / x mod g
-      PU_V:    pu_nx_lo = {1'b0, p_vv};
-      PU_XV:   pu_nx_lo = (f3[F_Y6] ? `P_A : p_uu) ^ {1'b0, p_vv};   // y' = a ^ v; the gcd's u ^= v
-      PU_GF:   pu_nx_lo = p_gf;
-      default: pu_nx_lo = {p_uu[31:0], p_lt_div};                       // PU_DIV
-    endcase
-    case (pu_op_hi)
-      PU_HALF: pu_nx_hi = p_uu[0] ? ((p_uu ^ p_gf) >> 1) : (p_uu >> 1);   // u / x mod g
-      PU_V:    pu_nx_hi = {1'b0, p_vv};
-      PU_XV:   pu_nx_hi = (f3[F_Y6] ? `P_A : p_uu) ^ {1'b0, p_vv};   // y' = a ^ v; the gcd's u ^= v
-      PU_GF:   pu_nx_hi = p_gf;
-      default: pu_nx_hi = {p_uu[31:0], p_lt_div};                       // PU_DIV
-    endcase
-    case (pv_op)
-      PV_A:    pv_nx = acc_s3[40:9];
-      PV_U:    pv_nx = p_uu[31:0];
-      PV_DIV:  pv_nx = {p_vv[30:0], p_lt_div};
-      default: pv_nx = 32'd0;
-    endcase
-  end
   // the pass that consumes a divided interval
   wire div_ip  = (st == S_BANK) || (st == S_RIVAL) || (st == S_RB);   // I / P
   wire div_i16 = (st == S_REF2) || (st == S_ST2) || (st == S_ASYNC) || (st == S_SPAN) || (st == S_PHASE);  // 16 I / P_hat
@@ -2813,7 +2771,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               t3_walk;
   // !walk_go: the cycle a new walk is issued still sees the last walk's `wend`
   wire pass_end = wend && !x_v && !dv_busy && !walk_go;
-  // the stage 3 steps that read al / al_lt / hi5 (in the step or in piece 3's pa_op): each takes the pair
+  // the stage 3 steps that read al / al_lt / hi5: each takes the pair
   wire s3_alu = (t3 == T_MUL) || (t3 == T_PRE) || (t3 == T_PRE1) || (t3 == T_CHK) || (t3 == T_LOC) ||
                 (t3 == T_ADV) || (t3 == T_STEP) || (t3 == T_FOUND) || (t3 == T_SPL) || (t3 == T_SA0) ||
                 (t3 == T_MID) || (t3 == T_MLOC) || (t3 == T_SAI) || (t3 == T_XE) || (t3 == T_LQ1) ||
@@ -2829,7 +2787,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       dv_q <= 29'd0; dv_r <= 24'd0; dv_d <= 23'd0; dv_n <= 5'd0; dv_busy <= 1'b0;
       s3_q <= 29'd0; s3_r <= 24'd0; s3_d <= 23'd0;
       st <= S_IDLE; w <= 3'd0; p <= P_FIRST; walk_go <= 1'b0; hold <= 1'b0; done <= 1'b0;
-      we <= 1'b0; waddr <= {AW{1'b0}}; wdata <= 8'h00;
+      we <= 1'b0; waddr <= {AW{1'b0}}; whi <= 1'b0; wdata <= 8'h00;
       has_prev <= 1'b0; last_l <= 1'b0; wend <= 1'b0;
       x_v <= 1'b0; x_lvl <= 1'b0; x_ph <= 2'd0;
       n <= 9'd0; n1 <= 9'd0; idle_lvl <= 1'b0;
@@ -2837,14 +2795,16 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; f_clock <= 1'b0; f_manch <= 1'b0; f_nrzi <= 1'b0; f_irreg <= 1'b0; f_atry <= 1'b0;
       f_body <= 1'b0; a_idle <= 1'b0; L <= 4'd7; a_L <= 4'd0;
       cls <= C_NONE; why <= 3'd0; cond <= 1'b0; wh <= 1'b0; f_span <= 1'b0; wb <= 4'd0;
-      t3 <= T_RD; f3 <= t3fl(T_RD); re <= 1'b0; s3_found <= 1'b0; s3_fbs <= 1'b0; s3_nmsg <= 8'd0;
+      t3 <= T_RD; re <= 1'b0; s3_found <= 1'b0; s3_fbs <= 1'b0; s3_nmsg <= 8'd0;
       s3_why <= 4'd0; g_try <= 1'b0; g_skip <= 1'b0;
-      al <= 27'd0; al_lt <= 1'b0; a_ph <= 1'b0; p_dm <= 33'd0;
+      al <= 27'd0; al_lt <= 1'b0; a_ph <= 1'b0;
+      bx_op <= 6'd0; bx_ret <= 7'd0; bx_k <= 3'd0; bx_ph <= PH_P1; bx_x <= 8'd0;
+      bx_cy <= 1'b0; bx_bl <= 1'b0; bx_nz <= 1'b0; bx_dec <= 1'b0; bx_tf <= 1'b0; bx_t <= 6'd0;
     end else if (!run) begin
-      st <= S_IDLE; walk_go <= 1'b0; hold <= 1'b0; we <= 1'b0; done <= 1'b0; dv_busy <= 1'b0;
+      st <= S_IDLE; walk_go <= 1'b0; hold <= 1'b0; we <= 1'b0; whi <= 1'b0; done <= 1'b0; dv_busy <= 1'b0;
       x_v <= 1'b0; wend <= 1'b0; re <= 1'b0; a_ph <= 1'b0;
     end else begin
-      walk_go <= 1'b0; we <= 1'b0; re <= 1'b0;
+      walk_go <= 1'b0; we <= 1'b0; whi <= 1'b0; re <= 1'b0;
       // ---- the divider ----
       if (dv_busy) begin
         if (dv_n == 5'd0) dv_busy <= 1'b0;          // the tail: err / m_r / hit / m16 register this cycle
@@ -3400,8 +3360,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
                 if (!`P_M0F) begin `P_M0 <= `P_Q; `P_M0F <= 1'b1; end
                 else begin
                   `P_TWO <= 1'b1;
-                  if (`P_OK) begin
-                    `P_PM <= `P_Q + 9'd1; `P_PZ <= `P_M0 + 9'd1; `P_J_W((`P_LC)) `T3((P_D1));
+                  if (`P_OK) begin                                          // a = 0, then the difference
+                    `P_PM <= `P_Q + 9'd1; `P_PZ <= `P_M0 + 9'd1; `P_J_W((`P_LC)) `BX_CALL(U_ZA, P_D1)
                   end
                 end
               end
@@ -3409,69 +3369,65 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             P_D1:   begin `G_RA <= `P_PM; `G_RRET <= P_D2; `T3((G_RD)); end
             P_D2:   begin `G_CB <= `G_GRD; `G_RA <= `P_PZ; `G_RRET <= P_D3; `T3((G_RD)); end
             P_D3:   begin `G_CB <= `G_CB ^ `G_GRD; `P_BI_W((3'd0)) `T3((P_D4)); end
-            P_D4:   begin `P_BI_W((`P_BI + 3'd1)) if (`P_BI == 3'd7) `T3((P_D5)); end
+            P_D4:   `BX_CALL(U_LF8, P_D5)                                   // the byte's 8 bits
             P_D5: begin
               `P_PM <= `P_PM + 9'd1; `P_PZ <= `P_PZ + 9'd1;
               if (`P_J == 8'd1) `T3((P_D6)); else begin `P_J_W((`P_J - 8'd1)) `T3((P_D1)); end
             end
-            P_D6:   begin if (`P_A != 33'd0) `P_OK <= 1'b0; `T3((P_G1)); end
+            P_D6:   `BX_CALL(U_NZA, P_D7)
+            P_D7:   begin if (bx_nz) `P_OK <= 1'b0; `T3((P_G1)); end
             P_G5:   if (`P_TWO && `P_OK) begin
                       if (`P_NV == 2'd0) begin `P_A1 <= `P_M0; `P_NV_W((2'd1)) `T3((P_E0)); end
                       else begin `P_A2_W((`P_M0)) `T3((P_P0)); end
                     end else `T3((P_E0));
             // ---- P' = x^(8 L1) + x^(8 L2) mod g: a register shifting zeros from 1 ----
             P_P0:   begin `G_RA <= `P_A1; `G_RRET <= P_P1; `T3((G_RD)); end
-            P_P1:   begin `P_J_W((`G_GRD)) `P_BI_W((3'd0)) `T3((P_P2)); end
-            P_P2: begin
-              `P_BI_W((`P_BI + 3'd1))
-              if (`P_BI == 3'd7) begin if (`P_J == 8'd1) `T3((P_P3)); else `P_J_W((`P_J - 8'd1)) end
-            end
-            P_P3:   begin `G_RA <= `P_A2; `G_RRET <= P_P4; `T3((G_RD)); end
-            P_P4:   begin `P_J_W((`G_GRD)) `P_BI_W((3'd0)) `T3((P_P5)); end
-            P_P5: begin
-              `P_BI_W((`P_BI + 3'd1))
-              if (`P_BI == 3'd7) begin if (`P_J == 8'd1) `T3((P_P6)); else `P_J_W((`P_J - 8'd1)) end
-            end
-            P_P6:   begin `P_YF <= 1'b0; `G_RA <= `P_A1; `G_RRET <= P_Y1; `T3((G_RD)); end
+            P_P1:   begin `P_J_W((`G_GRD)) `P_BI_W((3'd0)) `BX_CALL(U_ONE, P_P2) end
+            P_P2:   `BX_CALL(U_LFJ, P_P3)                                   // 8 L1 zeros
+            P_P3:   begin `G_RA <= `P_A2; `G_RRET <= P_P4; `BX_CALL(U_CAB, G_RD) end
+            P_P4:   begin `P_J_W((`G_GRD)) `P_BI_W((3'd0)) `BX_CALL(U_ONE, P_P5) end
+            P_P5:   `BX_CALL(U_LFJ, P_P6)
+            P_P6:   begin `P_YF <= 1'b0; `G_RA <= `P_A1; `G_RRET <= P_Y1; `BX_CALL(U_XABB, G_RD) end
             // ---- y' = reg(m1) ^ reg(m2), whole frames ----
-            P_Y1:   begin `P_J_W((`G_GRD)) `G_RA <= `G_RA + 9'd1; `T3((P_Y2)); end
+            P_Y1:   begin `P_J_W((`G_GRD)) `G_RA <= `G_RA + 9'd1; `BX_CALL(U_ZA, P_Y2) end
             P_Y2:   begin `G_RRET <= P_Y3; `T3((G_RD)); end
             P_Y3:   begin `G_CB <= `G_GRD; `P_BI_W((3'd0)) `T3((P_Y4)); end
-            P_Y4:   begin `P_BI_W((`P_BI + 3'd1)) if (`P_BI == 3'd7) `T3((P_Y5)); end
+            P_Y4:   `BX_CALL(U_LF8, P_Y5)
             P_Y5: begin
               `G_RA <= `G_RA + 9'd1;
               if (`P_J == 8'd1) `T3((P_Y6)); else begin `P_J_W((`P_J - 8'd1)) `T3((P_Y2)); end
             end
-            P_Y6:   if (!`P_YF) begin `P_YF <= 1'b1; `G_RA <= `P_A2; `G_RRET <= P_Y1; `T3((G_RD)); end
-                    else begin
-                      `T3((P_S0));
-                    end
-            // ---- the binary gcd as a modular division (one step a cycle) ----
-            // (a even: halve a, u / x mod g; else swap so a >= b; then a ^= b, u ^= v --
-            //  the operations, pa_op .. pv_op)
-            P_S0:   if (`P_A == 33'd0) `T3((P_V0));
+            // v = reg(m1); then u = y' = a ^ v, a = P', b = gf, v = 0
+            P_Y6:   if (!`P_YF) begin `P_YF <= 1'b1; `G_RA <= `P_A2; `G_RRET <= P_Y1; `BX_CALL(U_CAV, G_RD) end
+                    else `BX_CALL(U_XAVU, P_S0)
+            // ---- the binary gcd as a modular division (one step a CMP pass + its operation) ----
+            // (a even: halve a, u / x mod g; else swap so a >= b; then a ^= b, u ^= v)
+            P_S0:   `BX_CALL(U_CMP, P_S0D)
+            P_S0D:  if (!bx_nz) `T3((P_V0));                                // a = 0
+                    else if (!bx_x[0]) `BX_CALL(U_SHRA, P_S0)                // a even (bx_x = a's byte 0)
+                    else if (bx_bl) `BX_CALL(U_SWAB, P_S0)                   // a < b: swap
+                    else `BX_CALL(U_XABA, P_S0)
             // u = 0, or no init solves; q = v / h (h | v, or none); f = g / h; init = q mod f
-            P_V0:   if (p_uu != 33'd0) begin `T3((P_F)); s3_why <= 4'd5; end
-                    else begin `P_KER <= (`P_B != 33'd1); `P_J_W((8'd32)) `T3((P_V1)); end
-            P_V1, P_V3, P_V5:                                              // the steps: the operations
-                    if (`P_J == 8'd1) `T3((t3 + 7'd1)); else `P_J_W((`P_J - 8'd1))
-            P_V2:   if (`P_A != 33'd0) begin `T3((P_F)); s3_why <= 4'd5; end
-                    else begin `P_J_W((8'd33)) `T3((P_V3)); end
-            P_V4:   begin `P_J_W((8'd32)) `T3((P_V5)); end
+            P_V0:   `BX_CALL(U_NZU, P_V0D)
+            P_V0D:  if (bx_nz) begin `T3((P_F)); s3_why <= 4'd5; end
+                    else begin `P_J_W((8'd32)) `BX_CALL(U_ZA0, P_V2) end     // a = 0, top(b), 32 steps of v / b
+            P_V2:   begin `P_KER <= !(bx_tf && bx_t == 6'd0); `BX_CALL(U_NZA, P_V2D) end   // b != 1 (TOP of b)
+            P_V2D:  if (bx_nz) begin `T3((P_F)); s3_why <= 4'd5; end
+                    else begin `P_J_W((8'd33)) `BX_CALL(U_ZA2, P_V4) end     // a = 0, u = gf, top(b), 33 of u / b
+            P_V4:   begin `P_J_W((8'd32)) `BX_CALL(U_ZA4, P_V6) end          // a = 0, top(u), 32 of v / u
             // ---- init is a; xorout = c1 ^ reg(d1, init) ----
-            P_V6:   begin `P_IO <= 1'b1; `P_YF <= 1'b0; `G_RA <= `P_A1; `G_RRET <= P_X1; `T3((G_RD)); end
+            P_V6:   begin `P_IO <= 1'b1; `P_YF <= 1'b0; `G_RA <= `P_A1; `G_RRET <= P_X1; `BX_CALL(U_CAB, G_RD) end
             P_X1:   begin `P_J_W((`G_GRD - p_nb)) `G_RA <= `G_RA + 9'd1; `T3((P_X2)); end
             P_X2:   begin `G_RRET <= P_X3; `T3((G_RD)); end
             P_X3:   begin `G_CB <= `G_GRD; `P_BI_W((3'd0)) `T3((P_X4)); end
-            P_X4:   begin
-              `P_BI_W((`P_BI + 3'd1)) if (`P_BI == 3'd7) `T3((P_X5));
-            end
+            P_X4:   `BX_CALL(U_LFX, P_X5)
             P_X5: begin
               `G_RA <= `G_RA + 9'd1;
               if (`P_J != 8'd1) begin `P_J_W((`P_J - 8'd1)) `T3((P_X2)); end
               else if (!`P_YF) begin `P_YF <= 1'b1; `P_J_W((p_nb)) `T3((P_X2)); end
               else `T3((P_W0));
             end
+            // (a and b are not cleared: with no init the record's 128..135 never read them)
             P_F:    begin `P_IO <= 1'b0; `P_KER <= 1'b0; `T3((P_W0)); end
             // ---- the record, LAST (option (a)): byte 0's io / kernel bits; 128..135 ----
             P_W0:   begin `G_RA <= 9'd120; `G_RRET <= P_W1; `T3((G_RD)); end
@@ -3479,33 +3435,88 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               we <= 1'b1; waddr <= 9'd120; wdata <= `G_GRD | {`P_IO & `P_KER, 1'b0, `P_IO, 5'd0};
               `P_J_W((8'd0)) `T3((P_W2));
             end
-            P_W2: begin
-              we <= 1'b1; waddr <= 9'd128 + {1'b0, `P_J}; `P_J_W((`P_J + 8'd1))
-              // init unsolved: 128..135 are zero but for the reason code (128, bits 3..0)
-              wdata <= !`P_IO ? ((`P_J == 8'd0) ? {4'd0, s3_why} : 8'd0)
-                       : (`P_J < 8'd4) ? s3_q[7:0] : acc_s3[16:9];
-              if (`P_J == 8'd7) `T3((T_DONE));
+            // init unsolved: 128..135 are zero but for the reason code (128, bits 3..0);
+            // else init (b's bytes 0..3), then xorout (a's), read from the spare half
+            P_W2:   if (!`P_IO) begin
+                      we <= 1'b1; waddr <= 9'd128 + {1'b0, `P_J}; `P_J_W((`P_J + 8'd1))
+                      wdata <= (`P_J == 8'd0) ? {4'd0, s3_why} : 8'd0;
+                      if (`P_J == 8'd7) `T3((T_DONE));
+                    end else begin re <= 1'b1; `T3((P_W2A)); end
+            P_W2A:  `T3((P_W2B));
+            P_W2B: begin
+              we <= 1'b1; waddr <= 9'd128 + {1'b0, `P_J}; wdata <= rdata; `P_J_W((`P_J + 8'd1))
+              `T3(((`P_J == 8'd7) ? T_DONE : P_W2));
             end
+            // ---- THE BYTE ENGINE (12-02): a pass over a field's five bytes ----
+            B_GO: begin
+              bx_k <= u_dn ? 3'd4 : 3'd0; bx_cy <= 1'b0;
+              if (u_sc != SC_NONE) begin bx_nz <= 1'b0; bx_dec <= 1'b0; bx_bl <= 1'b0; end
+              if (u_sc == SC_TOP) begin bx_tf <= 1'b0; bx_t <= 6'd0; end
+              if (u_pr != PR_NONE) begin re <= 1'b1; bx_ph <= PH_P1; `T3((B_RW)); end   // a bit first
+              else `T3((B_LX));
+            end
+            B_LX:   if (u_rx) begin re <= 1'b1; bx_ph <= PH_X; `T3((B_RW)); end
+                    else `T3((B_W));
+            B_RW:   `T3((B_RV));                                            // the store registers rdata
+            B_RV:   case (bx_ph)
+                      PH_P1: if (u_pr == PR_LF) begin                      // top ^ bit (P' shifts zeros)
+                               bx_bl <= rdata[7] ^ ((bx_op != U_LFJ) & p_bit); `T3((B_LX));
+                             end else if (u_pr == PR_HALF) begin bx_bl <= rdata[0]; `T3((B_LX)); end
+                             else begin                                    // DIV: q in; r's bit top(d)
+                               bx_cy <= (u_pk == 3'd4) ? rdata[0] : rdata[7];
+                               if (bx_tf && bx_t != 6'd0) begin re <= 1'b1; bx_ph <= PH_P2; `T3((B_RW)); end
+                               else begin bx_bl <= bx_tf & ((u_pk == 3'd4) ? rdata[0] : rdata[7]); `T3((B_LX)); end
+                             end
+                      PH_P2: begin bx_bl <= rdata[bx_t1[2:0]]; `T3((B_LX)); end
+                      PH_X:  begin
+                               bx_x <= rdata;
+                               if (u_ry) begin re <= 1'b1; bx_ph <= PH_Y; `T3((B_RW)); end
+                               else `T3((B_W));
+                             end
+                      default: `T3((B_W));                                 // y is on rdata
+                    endcase
+            B_W: begin
+              // M_BX_LOW, the must-fire (s12-6): the engine's writes without the spare-half bit, into 160..191
+`ifdef M_BX_LOW
+              if (u_w1) begin we <= 1'b1; whi <= 1'b0; waddr <= {3'b010, 1'b1, u_ws, bx_k}; wdata <= bx_wd; end
+`else
+              if (u_w1) begin we <= 1'b1; whi <= 1'b1; waddr <= {3'b000, 1'b1, u_ws, bx_k}; wdata <= bx_wd; end
+`endif
+              bx_cy <= bx_co;
+              if (u_sc != SC_NONE && bx_x != 8'd0) bx_nz <= 1'b1;
+              if (u_sc == SC_CMP && !bx_dec && bx_x != rdata) begin bx_dec <= 1'b1; bx_bl <= (bx_x < rdata); end
+              if (u_sc == SC_TOP && !bx_tf && bx_x != 8'd0) begin bx_tf <= 1'b1; bx_t <= {bx_k, g_msb(bx_x)}; end
+              if (u_w2) `T3((B_W2));
+              else if (bx_last) `T3((B_END));
+              else begin bx_k <= u_dn ? bx_k - 3'd1 : bx_k + 3'd1; `T3((B_LX)); end
+            end
+            B_W2: begin                                                     // a swap: y's field gets x
+              we <= 1'b1; whi <= 1'b1; waddr <= {3'b000, 1'b1, u_ys, bx_k}; wdata <= bx_wd2;
+              if (bx_last) `T3((B_END));
+              else begin bx_k <= u_dn ? bx_k - 3'd1 : bx_k + 3'd1; `T3((B_LX)); end
+            end
+            B_END:  case (u_lp)
+                      LP_DIVJ: if (`P_J == 8'd1) `T3((bx_ret));
+                               else begin `P_J_W((`P_J - 8'd1)) bx_op <= bx_op - 6'd1; `T3((B_GO)); end
+                      LP_BIT, LP_BITJ: begin
+                               `P_BI_W((`P_BI + 3'd1))
+                               if (`P_BI != 3'd7) `T3((B_GO));
+                               else if (u_lp == LP_BIT || `P_J == 8'd1) `T3((bx_ret));
+                               else begin `P_J_W((`P_J - 8'd1)) `T3((B_GO)); end
+                             end
+                      default: if (u_nx == 6'd0) `T3((bx_ret));
+                               else begin
+                                 bx_op <= u_nx;
+                                 if (u_ck) begin bx_k <= 3'd0; bx_cy <= bx_bl; `T3((B_LX)); end   // the dividend's shift: t in
+                                 else `T3((B_GO));
+                               end
+                    endcase
             // a store read: data 2 cycles after the request
             G_RD:   begin re <= 1'b1; `T3((G_RW)); end
             G_RW:   `T3((G_RV));
             G_RV:   begin `G_GRD <= rdata; `T3((`G_RRET)); end
             default: begin done <= 1'b1; st <= S_IDLE; end      // T_DONE
           endcase
-          // piece 3's a, b, u, v: one write each, its operation chosen above
-          if (pa_op != PA_HOLD) `P_A <= pa_nx;
-          if (pb_op != PB_HOLD) `P_B_W((pb_nx))
-          if (pu_op_hi != PU_HOLD) s3_d[12:0] <= pu_nx_hi >> 20;
-          if (pu_op_lo != PU_HOLD) s3_r[23:4] <= pu_nx_lo;
-          // §2: the divisor's top, the step before each loop (d is fixed through it)
-`ifdef M_DIVMASK_LATE
-          if (f3[F_V1] | f3[F_V3]) p_dm <= top1(`P_B);
-          else if (f3[F_V5]) p_dm <= top1(`P_U);
-`else
-          if (f3[F_V0] | f3[F_V2]) p_dm <= top1(`P_B);
-          else if (f3[F_V4]) p_dm <= top1(`P_U);
-`endif
-          if (pv_op != PV_HOLD) `P_V_W((pv_nx))
         end
         default: st <= S_IDLE;
       endcase
@@ -3518,47 +3529,44 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // failure STOPS the run, so no runner can read past it as a pass.
   // PE_S12_NOASSERT exists ONLY for run_pit_gcd's must-fire, which must show a
   // mutant breaks the RECORD itself, not merely trips the assertion.
-  //  §1: the flags are the decode of the CURRENT t3 (zero cycles, by construction).
-  //  §2: on a division step the mask test equals THE compare it replaced.
-  //  §3: pe_s3_opsel's codes are this module's.
+  //  12-02 (store go): the byte engine's writes are in the spare half, and only its.
   // ⛔ ONLY AFTER A RESET HAS BEEN SEEN (11-12). `rst_n === 1'b1` alone held
   // in iverilog (registers start X) but not in Verilator, which has no X:
-  // there rst_n reads 1 before the bench drives reset, t3 and f3 hold
+  // there rst_n reads 1 before the bench drives reset, t3 (and f3, then) held
   // arbitrary values, and s12-1 stopped the LN1 export at 8 ns (CI 43305666324).
   reg s12_rst_seen = 1'b0;
   always @(posedge clk or negedge rst_n)
     if (rst_n === 1'b0) s12_rst_seen <= 1'b1;
-  always @(posedge clk)
-    if (s12_rst_seen && rst_n === 1'b1 && f3 !== t3fl(t3)) begin
-      $display("*** ASSERT pe_pit_s12 s12-1: f3 %b is not the decode of t3 = %0d (%b)", f3, t3, t3fl(t3));
-      $finish;
-    end
-  always @(posedge clk)
-    if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && f3[F_DV] && p_lt_div !== ((p_ri ^ p_d) < p_ri)) begin
-      $display("*** ASSERT pe_pit_s12 s12-2: mask test %b != (r ^ d) < r at t3 = %0d", p_lt_div, t3);
-      $finish;
-    end
   //  b2-i (11-30): the entry copy is exact only if no divide is running when stage 3 starts
   always @(posedge clk)
     if (s12_rst_seen && rst_n === 1'b1 && run && st == S_NEXT && w == 3'd7 && dv_busy) begin
       $display("*** ASSERT pe_pit_s12 s12-5: stage 3 entered with a divide running (dv_n = %0d)", dv_n);
       $finish;
     end
-  //  §4: the tree compare equals `<` (11-12)
+  //  s12-6 (12-02, store go): THE SCRATCH STAYS IN THE SPARE HALF. Every byte-engine
+  //  write (the cycle after B_W / B_W2) is a spare-half write to offsets 32..63 --
+  //  never a byte of 0..511, so never the messages, the GCD's buffers or the
+  //  record -- and no other stage-3 write uses the spare half. M_BX_LOW (the
+  //  engine's writes without the spare-half bit, into 160..191) must fire it.
+  //  s12-7 (12-02): EVERY PASS IS FIVE BYTES -- counted here independently of the
+  //  engine's own byte index; M_BX_K4 (a pass a byte short) must fire it.
+  reg [3:0] s12_bxn = 4'd0;
   always @(posedge clk)
-    if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && p_lt_s0 !== (`P_A < `P_B)) begin
-      $display("*** ASSERT pe_pit_s12 s12-4: lt33 %b != (P_A < P_B) at t3 = %0d", p_lt_s0, t3);
-      $finish;
-    end
-  initial
-    if (u_ops_a.PA_SHX != PA_SHX || u_ops_a.PA_SH != PA_SH || u_ops_a.PA_XB != PA_XB ||
-        u_ops_a.PA_B != PA_B || u_ops_a.PA_S8 != PA_S8 || u_ops_a.PA_ONE != PA_ONE ||
-        u_ops_a.PA_ZERO != PA_ZERO || u_ops_a.PB_A != PB_A || u_ops_a.PB_XA != PB_XA ||
-        u_ops_a.PB_GF != PB_GF || u_ops_a.PB_ZERO != PB_ZERO || u_ops_a.PB_S8 != PB_S8 ||
-        u_ops_a.PU_HALF != PU_HALF || u_ops_a.PU_V != PU_V || u_ops_a.PU_XV != PU_XV ||
-        u_ops_a.PU_GF != PU_GF || u_ops_a.PU_DIV != PU_DIV || u_ops_a.PV_A != PV_A ||
-        u_ops_a.PV_ZERO != PV_ZERO || u_ops_a.PV_U != PV_U || u_ops_a.PV_DIV != PV_DIV) begin
-      $display("*** ASSERT pe_pit_s12 s12-3: pe_s3_opsel's op codes differ from pe_pit_s12's");
+    if (!run || st != S_S3) s12_bxn <= 4'd0;
+    else if (t3 == B_END) begin
+      if (s12_rst_seen && rst_n === 1'b1 && s12_bxn != 4'd5) begin
+        $display("*** ASSERT pe_pit_s12 s12-7: a byte-engine pass of %0d bytes (op %0d)", s12_bxn, bx_op);
+        $finish;
+      end
+      s12_bxn <= 4'd0;
+    end else if ((t3 == B_W && !u_w2) || t3 == B_W2) s12_bxn <= s12_bxn + 4'd1;
+  reg s12_bxw = 1'b0;
+  always @(posedge clk) s12_bxw <= run && st == S_S3 && (t3 == B_W || t3 == B_W2);
+  always @(posedge clk)
+    if (s12_rst_seen && rst_n === 1'b1 && we === 1'b1 &&
+        (s12_bxw ? !(whi === 1'b1 && waddr[AW-1:5] == 4'b0001) : (whi !== 1'b0))) begin
+      $display("*** ASSERT pe_pit_s12 s12-6: a stage-3 write at %s byte %0d (a byte-engine write: %0d)",
+               whi ? "spare" : "store", waddr, s12_bxw);
       $finish;
     end
 `endif
@@ -3613,10 +3621,6 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `undef G_NX0
 `undef G_BF
 `undef G_BL
-`undef P_A
-`undef P_V
-`undef P_B
-`undef P_U
 `undef P_G
 `undef P_A1
 `undef P_A2
@@ -3637,86 +3641,16 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `undef P_M0F
 `undef P_TWO
 `undef P_PZ
-`undef P_V_W
-`undef P_B_W
-`undef P_U_W
 `undef P_G_W
 `undef P_A2_W
 `undef P_J_W
 `undef P_BI_W
 `undef P_NV_W
 `undef T3
+`undef BX_CALL
 endmodule
 
 // ---------------------------------------------------------------------------
-// pe_s3_opsel -- pe_pit_s12 piece 3's operation select (s12 note §3, Wilson
-// 11-09): which of a / b / u / v each step writes, and how. (* keep_hierarchy *)
-// so the THREE instances (one per register group) survive opt_merge, as
-// pe_dup_ff does. Deliberately NOT parameterised (a kept `$paramod` reads as an
-// unmapped cell to LibreLane). Its inputs are pe_pit_s12's REGISTERED step
-// flags (§1), never t3. ⛔ THE CODES MUST EQUAL pe_pit_s12's PA_/PB_/PU_/PV_
-// localparams: pe_pit_s12 checks them at time 0 in simulation (s12-3).
-//   f  = {G2, SHX, ONE, ZERO, PBA, P6, Y6, S0, V2, F}   fx = {V1|V5, V3, W2}
-// ---------------------------------------------------------------------------
-// (Wilson 11-12, the copy-mechanism ruling) keep_hierarchy RESTORED: (* keep *)
-// on the select nets did not hold on LibreLane 3.1.0.dev4 (6 merged); this does
-// (0). model/gate_select_copies.py holds it; its must-fire strips this line.
-(* keep_hierarchy *)
-module pe_s3_opsel (
-    input  wire       s3,
-    input  wire [9:0] f,
-    input  wire [2:0] fx,
-    input  wire       g2,      // P_G2's data condition
-    input  wire       yf,      // P_YF
-    input  wire       anz,     // P_A != 0
-    input  wire       aodd,    // a's low bit (acc[9])
-    input  wire       lt,      // the swap test, P_A < P_B
-    input  wire       j4,      // P_J < 4
-    output reg  [3:0] pa_op,
-    output reg  [2:0] pb_op,
-    output reg  [2:0] pu_op,
-    output reg  [2:0] pv_op
-);
-  localparam [3:0] PA_HOLD = 4'd0, PA_ZERO = 4'd1, PA_ONE = 4'd2, PA_SHX = 4'd3,
-                   PA_B = 4'd5, PA_XB = 4'd6, PA_SH = 4'd7, PA_S8 = 4'd9;
-  localparam [2:0] PB_HOLD = 3'd0, PB_A = 3'd1, PB_XA = 3'd2, PB_GF = 3'd3, PB_ZERO = 3'd4, PB_S8 = 3'd5;
-  localparam [2:0] PU_HOLD = 3'd0, PU_HALF = 3'd2, PU_V = 3'd3, PU_XV = 3'd4, PU_GF = 3'd5,
-                   PU_DIV = 3'd6;
-  localparam [2:0] PV_HOLD = 3'd0, PV_A = 3'd1, PV_ZERO = 3'd2, PV_U = 3'd3, PV_DIV = 3'd4;
-  wire f_g2 = f[9], f_shx = f[8], f_one = f[7], f_zero = f[6], f_pba = f[5], f_p6 = f[4],
-       f_y6 = f[3], f_s0 = f[2], f_v2 = f[1], f_f = f[0];
-  wire f_v15 = fx[2], f_v3 = fx[1], f_w2 = fx[0];
-  // the old `case (t3)`: its items are distinct steps, so its flags are exclusive
-  always @(*) begin
-    pa_op = PA_HOLD; pb_op = PB_HOLD; pu_op = PU_HOLD; pv_op = PV_HOLD;
-    if (s3) begin
-      if (f_g2) begin if (g2) pa_op = PA_ZERO; end
-      else if (f_shx) pa_op = PA_SHX;
-      else if (f_one) pa_op = PA_ONE;
-      else if (f_zero) pa_op = PA_ZERO;
-      else if (f_pba) pb_op = PB_A;
-      else if (f_p6) pb_op = PB_XA;
-      else if (f_y6) begin
-        if (!yf) pv_op = PV_A;
-        else begin pu_op = PU_XV; pa_op = PA_B; pb_op = PB_GF; pv_op = PV_ZERO; end
-      end
-      else if (f_s0) begin
-        if (anz) begin
-          if (!aodd) begin pa_op = PA_SH; pu_op = PU_HALF; end                            // a even
-          else if (lt) begin pa_op = PA_B; pb_op = PB_A; pu_op = PU_V; pv_op = PV_U; end   // swap
-          else begin pa_op = PA_XB; pu_op = PU_XV; end
-        end
-      end
-      else if (f_v15) begin pa_op = PA_SHX; pv_op = PV_DIV; end
-      else if (f_v3) begin pa_op = PA_SHX; pu_op = PU_DIV; end
-      else if (f_v2) begin pa_op = PA_ZERO; pu_op = PU_GF; end
-      else if (f_f) begin pa_op = PA_ZERO; pb_op = PB_ZERO; end
-      else if (f_w2) begin if (j4) pb_op = PB_S8; else pa_op = PA_S8; end
-    end
-  end
-endmodule
-
-
 // pe_dup_ff -- ONE resettable flop that synthesis may NOT merge with its twins
 // (step 1b, 10-27). (* keep_hierarchy *) keeps each instance a module through
 // `flatten`, so yosys's opt_merge cannot fold identical copies back into one
@@ -3803,14 +3737,17 @@ endmodule
 //     edge, ck_pass, k_maybe
 //   -- pe_pit_s12 (stages 1-3) --
 //   st, done, dv_busy, x_v, hold,      cleared on !run         S_IDLE `go`; stage 0's decoder (hold)
-//     walk_go, we, re, wend, a_ph
+//     walk_go, we, whi, re, wend, a_ph
 //   cls, why, cond, wh, f_span, a_L,   S_WIRE (per wire)       that wire's passes
 //     bq, rival, s1ok, bh, p16, a_idle, n, n1, acc, wb
 //   has_prev, last_l                   walk_go                 the wire's next interval
 //   t3, s3_found, s3_fbs, s3_nmsg,     stage-3 entry (S_S3)    stage 3
 //     s3_why, g_try, g_skip
 //   err, m_r, hit, m16                 every cycle (divider)   readers wait on !dv_busy
-//   dv_q/r/d/n, al, al_lt, p_dm        written before use      the divide / the ALU step
+//   dv_q/r/d/n, al, al_lt              written before use      the divide / the ALU step
+//   bx_op/ret (a call), bx_k/cy (B_GO), written before use      the byte engine (12-02); its
+//     bx_ph/x (a read), bx_bl/nz/dec/tf/t (B_GO of a scan,             fields in the spare half are
+//     or the pass's first read)                                        written before read (piece 3)
 // =========================================================================
 module pe_pit #(parameter integer AW = 9) (
     input  wire          clk,

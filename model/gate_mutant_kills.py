@@ -66,8 +66,8 @@ KILLERS = {
     # -- v2 PIT chunk 1: the SNIFF capture, bit for bit vs the golden encoder
     # -- the s12 note (11-11): pe_pit_s12's registered step flags / divisor mask,
     # killed on run_pit_gcd's CI subset (assertion arm + record arm) --------
-    "M_DECODE_STALE": "test/run_pit_gcd.py", "M_DIVMASK_LATE": "test/run_pit_gcd.py",
-    "M_LTTREE_NOEQ": "test/run_pit_gcd.py",   # s12 §4, the swap tree (Wilson 11-12)
+    "M_BX_LOW": "test/run_pit_gcd.py", "M_BX_K4": "test/run_pit_gcd.py",   # the byte engine (Wilson 12-02)
+    "M_SPARE_ROW_LOW": "test/run_pit_s3.py",  # the store's spare half (Wilson 12-02)
     # run_pit_s3 is a CI gate since 11-12 (Wilson: GATE); both die there, each
     # red on its own case (Linux Verilator, 11-12)
     "M_S3_LAST_KEEP": "test/run_pit_s3.py", "M_SRAM_WBUF_OVF": "test/run_pit_s3.py",

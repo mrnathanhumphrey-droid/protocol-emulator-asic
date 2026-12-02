@@ -514,7 +514,7 @@ GATES=(
   # ⭐ v2 PIT stage 3 pieces 2-3 (Wilson 11-05; CI home 11-11): the GCD and the
   # init/xorout solver, the 16-byte record bit for bit vs pit_golden -- the CI
   # SUBSET on Verilator (the full 3,688 sets nightly, iverilog at the lock);
-  # the s12 note's M_DECODE_STALE / M_DIVMASK_LATE killer, both must die on it.
+  # the byte engine's M_BX_LOW / M_BX_K4 killer (12-02), both must die on it.
   test/run_pit_gcd.py
   # ⭐ v2 PIT stage 3 on the full chip (Wilson 11-12: GATE) -- the decode walk and
   # the CRC recovery after a real capture, bit for bit vs pit_golden; on

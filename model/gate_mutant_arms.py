@@ -102,9 +102,6 @@ EXPECT = {
     "M_CK_NO_REFUSE": (6, "the mutation IS the deleted refusal branch: `else if "
                           "(both clean edges) sample, else refuse (3 lines)` "
                           "becomes one unconditional `else ck_edge <= ck_sn0`"),
-    "M_DECODE_STALE": (308, "one line in source -- the `T3` macro's definition "
-                            "(t3fl(t3) for t3fl(x)) -- expanded at its 154 call "
-                            "sites, so the preprocessed diff counts 154 in, 154 out"),
     # ⭐ 11-13, the CI repair: the v2 USB / CK / PIT / S12 mutants added 11-04 ..
     # 11-12 that were never entered here (the gate red on CI since). Each was
     # reviewed as a single substitution (no comment inside the arm, <= the
@@ -124,8 +121,10 @@ EXPECT = {
     "M_CRC_ALWAYS_OK":    (2, None),
     "M_CRC_NO_PRIME":     (2, None),
     "M_CTL_AS_QUEUE":     (2, None),
-    "M_DIVMASK_LATE":     (4, None),
-    "M_LTTREE_NOEQ":      (2, None),
+    # 12-02 (store go): the byte engine's must-fires (the 11-09 note's three left with its datapath)
+    "M_BX_LOW":           (2, None),
+    "M_BX_K4":            (2, None),
+    "M_SPARE_ROW_LOW":    (2, None),
     "M_NO_REANCHOR":      (2, None),
     "M_PAIR_COPY":        (2, None),
     "M_PAIR_SE0_SHIFT":   (2, None),

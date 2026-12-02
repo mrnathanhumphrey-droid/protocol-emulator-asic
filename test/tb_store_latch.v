@@ -26,7 +26,8 @@ module tb_store_latch;
 
   pe_store #(.AW(AW), .MEM_TYPE("latch"), .WIDE_B(WB)) dut (
       .clk(clk), .rst_n(rst_n), .we(we), .waddr(waddr), .wdata(wdata),
-      .re(re), .raddr(raddr), .rdata(rdata), .wre(wre), .wraddr_bk(wraddr_bk), .wrdata(wrdata));
+      .re(re), .raddr(raddr), .rhi(1'b0), .whi(1'b0),   // the spare half (12-02): PIT stage 3 only
+      .rdata(rdata), .wre(wre), .wraddr_bk(wraddr_bk), .wrdata(wrdata));
 
   function [7:0] pat;               // a byte per address that no two neighbours share
     input [AW-1:0] a;

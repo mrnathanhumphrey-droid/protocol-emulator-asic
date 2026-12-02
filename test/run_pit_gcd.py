@@ -262,7 +262,7 @@ def write_store(path, mem):
 #: then what is left of the 791 is classified). pe_pit_s12 holds 583 of them
 #: and only this bench reaches it alone. The sweep measures REACH; bit-exactness
 #: stays judged here. The sets: every directed one (the solver's branches), the
-#: ties, every set a must-fire mutant is killed on (DIVMASK / STALE), and a
+#: ties, every set a must-fire mutant is killed on (BX_LOW / BX_K4), and a
 #: seeded few of the random and solve breadth.
 COV_DIR = "probe_cov_gcd"
 COV_BREADTH = 8
@@ -274,7 +274,7 @@ def coverage_arms():
     kinds = {}
     for i, (k, _m) in enumerate(sets):
         kinds.setdefault(k, []).append(i)
-    idx = set(DIVMASK_KILLS) | set(STALE_KILLS)
+    idx = set(BXLOW_KILLS) | set(BXK4_KILLS)
     for k, ii in kinds.items():
         idx |= set(ii if k not in ("random", "solve") else ii[:COV_BREADTH])
     os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
@@ -346,9 +346,11 @@ def record_problems(got, want, done, intact, asrt):
 #:   assert  -- built as is: pe_pit_s12's assertion must FIRE on some set;
 #:   record  -- built with PE_S12_NOASSERT: the record itself must stop being
 #:              bit-exact on some set (an assertion's stop is not a wrong answer).
-MUTANTS = [("M_DECODE_STALE", "the step flags decode the OLD t3 (one step late)"),
-           ("M_DIVMASK_LATE", "the divisor mask loaded a step late"),
-           ("M_LTTREE_NOEQ", "the swap tree's combine without its eq term")]
+#: 12-02 (store go): piece 3's datapath is the BYTE ENGINE (a, b, u, v in the
+#: store's spare half); the 11-09 note's three mutants went with the datapath
+#: they planted faults in (the step flags, the divisor mask, the swap tree).
+MUTANTS = [("M_BX_LOW", "the byte engine's writes into 160..191 (no spare-half bit)"),
+           ("M_BX_K4", "an upward byte-engine pass a byte short (bit 32)")]
 #: PE_GCD_RTL_DIR: build the RTL from another tree (the before/after cycle
 #: comparison); PE_GCD_CYCLES: write each set's cycle count there.
 RTL_DIR = os.environ.get("PE_GCD_RTL_DIR", ROOT)
@@ -365,20 +367,20 @@ def build(vbin, defines=()):
         raise RuntimeError("build failed: %s" % (r.stdout + r.stderr)[-400:])
 
 
-#: ⭐ THE CI SUBSET (Wilson 11-11): the full 3,688 sets take ~25 min on iverilog,
-#: so CI runs a FIXED subset on Verilator and the full set runs nightly
-#: (`--full`), and on iverilog at the lock. The subset is (indices into the
-#: full list, which is seeded and therefore fixed):
-#:   * every set that breaks M_DIVMASK_LATE's record (measured: `--find-kills`);
-#:   * a fixed sample of the sets that break M_DECODE_STALE's record;
+#: ⭐ THE CI SUBSET (Wilson 11-11): the full set runs nightly (`--full`) and
+#: on iverilog at the lock; CI runs a FIXED subset on Verilator. The subset is
+#: (indices into the full list, which is seeded and therefore fixed):
+#:   * a fixed sample of the sets whose record M_BX_LOW breaks;
+#:   * a fixed sample of the sets whose record M_BX_K4 breaks;
 #:   * a fixed random sample of the rest, for breadth.
 #: ⛔ THE SUBSET PROVES ITSELF: both mutants must die ON IT, in both arms, every
 #: run -- a drift in the set generator that moved the killing sets out of the
 #: subset makes the gate red, never quietly weaker.
-#: measured 11-11 (iverilog, --find-kills): all 27 sets that break M_DIVMASK_LATE
-DIVMASK_KILLS = [3055, 3081, 3103, 3163, 3175, 3210, 3214, 3223, 3231, 3234, 3244, 3249, 3274, 3278, 3336, 3358, 3402, 3428, 3432, 3523, 3526, 3538, 3542, 3566, 3590, 3612, 3626]
-#: ... and 40 of the 526 that break M_DECODE_STALE (random.Random(20261111).sample)
-STALE_KILLS = [3097, 3108, 3135, 3137, 3142, 3150, 3176, 3177, 3183, 3202, 3213, 3235, 3247, 3265, 3272, 3281, 3284, 3289, 3340, 3355, 3375, 3380, 3402, 3420, 3433, 3435, 3469, 3480, 3490, 3556, 3567, 3590, 3608, 3615, 3621, 3624, 3626, 3628, 3632, 3642]
+#: measured 12-02 (Verilator, the record arm on the 656 solver sets): M_BX_LOW
+#: breaks 580; 40 of them (random.Random(20261202).sample)
+BXLOW_KILLS = [3050, 3055, 3084, 3118, 3126, 3167, 3190, 3194, 3211, 3219, 3232, 3241, 3273, 3275, 3298, 3314, 3315, 3365, 3377, 3393, 3403, 3404, 3428, 3445, 3469, 3474, 3482, 3520, 3535, 3538, 3554, 3584, 3589, 3590, 3621, 3630, 3657, 3672, 3686, 3691]
+#: ... M_BX_K4 breaks 78; 40 of them (random.Random(20261202).sample)
+BXK4_KILLS = [3055, 3089, 3113, 3135, 3163, 3175, 3185, 3210, 3223, 3234, 3242, 3245, 3249, 3256, 3266, 3270, 3278, 3279, 3281, 3335, 3336, 3346, 3349, 3352, 3358, 3402, 3460, 3526, 3531, 3538, 3542, 3546, 3566, 3573, 3591, 3600, 3612, 3621, 3646, 3658]
 N_BREADTH_CI, CI_SEED = 150, 20261111
 
 
@@ -391,7 +393,7 @@ def all_sets():
 
 def ci_subset(n_sets):
     rng = random.Random(CI_SEED)
-    chosen = set(DIVMASK_KILLS) | set(STALE_KILLS)
+    chosen = set(BXLOW_KILLS) | set(BXK4_KILLS)
     rest = [i for i in range(n_sets) if i not in chosen]
     return sorted(chosen | set(rng.sample(rest, N_BREADTH_CI)))
 
@@ -428,7 +430,7 @@ def main() -> int:
         return 0
     idxs = list(range(len(sets))) if mode == "full" else ci_subset(len(sets))
     mf_idxs = solver if mode == "full" else idxs
-    if mode == "ci" and not (DIVMASK_KILLS and STALE_KILLS):
+    if mode == "ci" and not (BXLOW_KILLS and BXK4_KILLS):
         print("  *** the CI subset's kill lists are empty -- run --find-kills")
         print("GATE pit-gcd: FAILED")
         return 1
