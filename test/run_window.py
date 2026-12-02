@@ -19,7 +19,9 @@ pulls B low DLY cycles after each CS fall. Every other lane is parked.
     to the cycle against the derivation in `top_late`: top_inside (B reaches the ARM one cycle
     before count 1023) is a hit; top_at_hi (on the 1023 cycle) and top_never are LATE exactly
     there, once (one notice), the lane halted. Each top run is the real length (no bench
-    prescale override exists): NCYC_TOP cycles.
+    prescale override exists): NCYC_TOP cycles, ~10 min of vvp each -- so these arms (TOP_CASES)
+    and their must-fire M_WIN_HI_GT (TOP_MUTANTS) run in test/run_window_top.py, a CI-only gate,
+    not here; their judging, images and derivation live HERE and that runner imports them.
   NO-WINDOW ARM: a windowed ARM with no WIN before it (past pe_isa, a test-only image) is
     refused at dispatch: config_err, the lane halts, no timeout.
   MUST-FIRES (each a planted RTL mutant; its arm must go RED):
@@ -30,7 +32,8 @@ pulls B low DLY cycles after each CS fall. Every other lane is parked.
     M_WIN_NOTE_SIDE     the host notice says LATE for an early verdict
     M_WIN_NO_BLIND      an early B inside the blind interval reads LATE at hi (Wilson 12-01)
     M_WIN_HI_GT         the hi compare as > (RTL-15): at hi = 1023 the saturated count never
-                        passes it, so top_never never closes (the lane hangs armed)
+                        passes it, so top_never never closes (the lane hangs armed) --
+                        run by test/run_window_top.py (TOP_MUTANTS), not here
   BLIND INTERVAL (Wilson 12-01): WIN names B and snapshots it; a B edge between WIN's writeback and
     the ARM being armed fires EARLY at the arming (arm "blind"); a B RESTING at the target level
     never fires (arm "rest", bench +BLOW). A B that toggles out and back inside the interval, or
@@ -71,7 +74,14 @@ WIN = {1: (100, 300), 16: (10, 30), 256: (2, 5), 4096: (2, 4)}
 DLY = {1: (70, 220, 420), 16: (100, 320, 600), 256: (170, 790, 1500),
        4096: (2020, 10020, 16900)}
 MUTANTS = ("M_WIN_NO_EARLY", "M_WIN_LATE_PASS", "M_WIN_PRESCALE_X1", "M_WIN_STALE",
-           "M_WIN_NOTE_SIDE", "M_WIN_NO_BLIND", "M_WIN_HI_GT")
+           "M_WIN_NOTE_SIDE", "M_WIN_NO_BLIND")
+#: the top-of-range must-fire: run by test/run_window_top.py (a ~4.2 M-cycle arm)
+TOP_MUTANTS = ("M_WIN_HI_GT",)
+#: each must-fire's arm (case, prescale): the mutant must turn it RED
+MF_ARM = {"M_WIN_NO_EARLY": ("early", 1), "M_WIN_LATE_PASS": ("late", 1),
+          "M_WIN_PRESCALE_X1": ("inside", 16), "M_WIN_STALE": ("nowin", 1),
+          "M_WIN_NOTE_SIDE": ("early", 1), "M_WIN_NO_BLIND": ("blind", 1),
+          "M_WIN_HI_GT": ("top_never", 4096)}
 #: RTL-15 (timer T8): the TOP of the range, hi = 1023 ticks at x4096 (lo 2). The count is 10 bits
 #: and saturates at 1023, LATE = (count >= hi), the windowed ARM has no timeout of its own
 #: (notmo), so LATE is the only way out. Derived: WIN's writeback w0 = A + GAP - 1 opens the
@@ -87,6 +97,8 @@ PRE0, T_LAG, B_LAG = 3, 2, 3       # measured 12-01 (probe): verdict 4,190,212, 
 TOP_CAP_S = 1800
 TOP_A = 122                   # A (lane 0's CS fall) in the top image, measured; judged below
 NCYC_TOP = 4200000
+#: the sim_run scratch-image generator these images are recorded under (run_window_top sets its own)
+GENERATOR = "run_window"
 
 
 def top_late(a):
@@ -135,7 +147,7 @@ def run_case(vvp, tmp, tag, img, dly, blow=False, ncyc=NCYC):
 def _run_case(vvp, tmp, tag, img, dly, blow, ncyc, sim_run):
     ip =os.path.join(tmp, "win_%s.hex" % tag)
     I.write_image(ip, img)
-    sim_run.scratch_image("run_window", ip)
+    sim_run.scratch_image(GENERATOR, ip)
     fp = os.path.join(tmp, "win_%s.feed" % tag)
     with open(fp, "w", encoding="ascii", newline="\n") as fh:
         fh.write("5a\n" * 16)
@@ -273,9 +285,12 @@ def cases():
         for c in ("inside", "early", "late"):
             out.append((c, ps))
     out += [("never", 1), ("ft_inside", 1), ("ft_early", 1), ("ft_late", 1), ("nowin", 1),
-            ("blind", 1), ("rest", 1), ("blind_a", 1),
-            ("top_inside", 4096), ("top_at_hi", 4096), ("top_never", 4096)]
+            ("blind", 1), ("rest", 1), ("blind_a", 1)]
     return out
+
+
+#: the top-of-range arms (RTL-15): run by test/run_window_top.py, not by this gate's main()
+TOP_CASES = [("top_inside", 4096), ("top_at_hi", 4096), ("top_never", 4096)]
 
 
 def img_for(case, ps):
@@ -283,14 +298,20 @@ def img_for(case, ps):
                  win_first=(case == "blind_a"), win=TOP if case.startswith("top_") else None)
 
 
-def static_checks():
+def own_image_problems(case_list):
+    """pe_isa must accept every image the gate runs (the no-window arm is refused on purpose)"""
     probs = []
-    for c, ps in cases():
+    for c, ps in case_list:
         if c == "nowin":
             continue
         p = I.arm_problems(img_for(c, ps))
         if p:
             probs.append("pe_isa refuses the gate's own %s x%d image: %s" % (c, ps, p[:2]))
+    return probs
+
+
+def static_checks():
+    probs = own_image_problems(cases())
     must = {
         "windowed ARM with no WIN": image(1, second_arm=True),
         "WIN with no windowed ARM": I.join_image(
@@ -313,63 +334,86 @@ def static_checks():
     return probs
 
 
-def main() -> int:
-    banner("iverilog", "vvp")
+def build(tmp, name, define=None):
+    """-> (the vvp path, None) or (None, the build log tail)"""
     import run_pit_capture as RP
-    probs = static_checks()
-    with tempfile.TemporaryDirectory(prefix="pe_window_") as tmp:
-        vvp = os.path.join(tmp, "tb_win.vvp")
-        rc, out = W.run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", vvp, "-s", W.TOP, W.BENCH]
-                        + RP.RTL)
-        if rc != 0:
-            print("*** build failed: %s" % out[-600:])
-            return 1
-        for ft in (False, True):
-            ev, st = run_case(vvp, tmp, "control_%s" % ("ft" if ft else "plain"),
-                              image(1, ft=ft, control=True), DLY[1][1])
-            b = next((x for x in ev["B"] if ev["A"] and x >= ev["A"][0]), None)
-            k = next((x for x in ev["K"] if b is not None and x > b), None)
-            REF[ft] = (k - b) if (b is not None and k is not None) else None
-            print("  control %-5s (no window): B %s first SCK %s -> edge-path gap %s"
-                  % ("FT" if ft else "plain", b, k, REF[ft]))
-            if REF[ft] is None or ev["T"]:
-                probs.append("control %s: no edge path measured" % ("FT" if ft else "plain"))
-        for c, ps in cases():
-            ev, st = run_case(vvp, tmp, "%s_%d" % (c, ps), img_for(c, ps), dly_of(c, ps),
-                              blow=(c == "rest"), ncyc=NCYC_TOP if c.startswith("top_") else NCYC)
-            why = judge(c, ps, ev, st)
-            print("  pass  x%-5d %-10s DLY %6d  A %s B %s T %s first SCK %s live %s  %s"
-                  % (ps, c, dly_of(c, ps), ev["A"][:1], ev["B"][:1], ev["T"][:1],
-                     [x for x in ev["K"] if ev["A"] and x > ev["A"][0]][:1], st.get("live0"),
-                     "ok" if why is None else "*** " + why))
-            if why:
-                probs.append("%s x%d: %s" % (c, ps, why))
-        mf_arm = {"M_WIN_NO_EARLY": ("early", 1), "M_WIN_LATE_PASS": ("late", 1),
-                  "M_WIN_PRESCALE_X1": ("inside", 16), "M_WIN_STALE": ("nowin", 1),
-                  "M_WIN_NOTE_SIDE": ("early", 1), "M_WIN_NO_BLIND": ("blind", 1),
-                  "M_WIN_HI_GT": ("top_never", 4096)}
-        for m in MUTANTS:
-            mv = os.path.join(tmp, "tb_win_%s.vvp" % m)
-            rc, out = W.run([tool("iverilog"), "-g2012", "-I", ROOT, "-D%s" % m, "-o", mv, "-s",
-                             W.TOP, W.BENCH] + RP.RTL)
-            if rc != 0:
-                probs.append("%s: build failed" % m)
-                continue
-            c, ps = mf_arm[m]
-            ev, st = run_case(mv, tmp, "%s_%s_%d" % (m, c, ps), img_for(c, ps), dly_of(c, ps),
-                              blow=(c == "rest"), ncyc=NCYC_TOP if c.startswith("top_") else NCYC)
-            why = judge(c, ps, ev, st)
-            print("  must-fire %-18s on %s x%d: %s" % (m, c, ps, "red  ok -- " + why if why
-                                                      else "*** MUST-FIRE FAILED (the arm passed)"))
-            if not why:
-                probs.append("%s: its arm passed" % m)
+    vvp = os.path.join(tmp, name)
+    rc, out = W.run([tool("iverilog"), "-g2012", "-I", ROOT] + (["-D%s" % define] if define else [])
+                    + ["-o", vvp, "-s", W.TOP, W.BENCH] + RP.RTL)
+    return (vvp, None) if rc == 0 else (None, out)
+
+
+def measure_refs(vvp, tmp, fts=(False, True)):
+    """the unwindowed control's edge-path gap into REF, per FT kind -> problems"""
+    probs = []
+    for ft in fts:
+        ev, st = run_case(vvp, tmp, "control_%s" % ("ft" if ft else "plain"),
+                          image(1, ft=ft, control=True), DLY[1][1])
+        b = next((x for x in ev["B"] if ev["A"] and x >= ev["A"][0]), None)
+        k = next((x for x in ev["K"] if b is not None and x > b), None)
+        REF[ft] = (k - b) if (b is not None and k is not None) else None
+        print("  control %-5s (no window): B %s first SCK %s -> edge-path gap %s"
+              % ("FT" if ft else "plain", b, k, REF[ft]))
+        if REF[ft] is None or ev["T"]:
+            probs.append("control %s: no edge path measured" % ("FT" if ft else "plain"))
+    return probs
+
+
+def ncyc_of(c):
+    return NCYC_TOP if c.startswith("top_") else NCYC
+
+
+def pass_arm(vvp, tmp, c, ps):
+    """run + judge one pass arm, print its line -> problems"""
+    ev, st = run_case(vvp, tmp, "%s_%d" % (c, ps), img_for(c, ps), dly_of(c, ps),
+                      blow=(c == "rest"), ncyc=ncyc_of(c))
+    why = judge(c, ps, ev, st)
+    print("  pass  x%-5d %-10s DLY %6d  A %s B %s T %s first SCK %s live %s  %s"
+          % (ps, c, dly_of(c, ps), ev["A"][:1], ev["B"][:1], ev["T"][:1],
+             [x for x in ev["K"] if ev["A"] and x > ev["A"][0]][:1], st.get("live0"),
+             "ok" if why is None else "*** " + why))
+    return ["%s x%d: %s" % (c, ps, why)] if why else []
+
+
+def must_fire(tmp, m):
+    """build mutant m, run its MF_ARM arm, which must go RED -> problems"""
+    mv, out = build(tmp, "tb_win_%s.vvp" % m, define=m)
+    if mv is None:
+        return ["%s: build failed" % m]
+    c, ps = MF_ARM[m]
+    ev, st = run_case(mv, tmp, "%s_%s_%d" % (m, c, ps), img_for(c, ps), dly_of(c, ps),
+                      blow=(c == "rest"), ncyc=ncyc_of(c))
+    why = judge(c, ps, ev, st)
+    print("  must-fire %-18s on %s x%d: %s" % (m, c, ps, "red  ok -- " + why if why
+                                              else "*** MUST-FIRE FAILED (the arm passed)"))
+    return [] if why else ["%s: its arm passed" % m]
+
+
+def finish(probs, gate):
+    """the run summary and the GATE line -> exit code"""
     mx =max((mb for _n, mb, _s, _w in W.PEAK), default=0)
     print("  runs %d, peak RSS %.0f MB, wall %.1f s" % (len(W.PEAK), mx, sum(s for _n, _m, s, _w in W.PEAK)))
     for p in probs:
         print("  ***", p)
     print()
-    print("GATE window: %s" % ("PASSED" if not probs else "FAILED (%d)" % len(probs)))
+    print("GATE %s: %s" % (gate, "PASSED" if not probs else "FAILED (%d)" % len(probs)))
     return 1 if probs else 0
+
+
+def main() -> int:
+    banner("iverilog", "vvp")
+    probs = static_checks()
+    with tempfile.TemporaryDirectory(prefix="pe_window_") as tmp:
+        vvp, out = build(tmp, "tb_win.vvp")
+        if vvp is None:
+            print("*** build failed: %s" % out[-600:])
+            return 1
+        probs += measure_refs(vvp, tmp)
+        for c, ps in cases():
+            probs += pass_arm(vvp, tmp, c, ps)
+        for m in MUTANTS:
+            probs += must_fire(tmp, m)
+    return finish(probs, "window")
 
 
 if __name__ == "__main__":

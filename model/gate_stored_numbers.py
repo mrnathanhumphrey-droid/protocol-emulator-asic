@@ -1079,6 +1079,11 @@ SPEC_SYMBOLS = {
     # the verdicts are measured live by tb_within every run.
     ("test/run_window.py", "WIN"),
     ("test/run_window.py", "DLY"),
+    # its MF_ARM (must-fire -> the (case, prescale) arm it must turn red) and TOP_CASES (the
+    # RTL-15 top-of-range arms run_window_top runs) are STIMULUS too: which arm each run takes;
+    # the verdicts are judged live by run_window.judge every run (12-01, split for run_window_top).
+    ("test/run_window.py", "MF_ARM"),
+    ("test/run_window.py", "TOP_CASES"),
     # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
     # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
     ("model/gate_v2_plan.py", "PLANTED"),

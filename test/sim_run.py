@@ -291,6 +291,8 @@ for _g, _s, _p, _w in (
          "the poset compiler's WITHIN arms, judged by their frames and the lane's final status"),
         ("run_window", "test/run_window.py", "win_*.hex",
          "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
+        ("run_window_top", "test/run_window_top.py", "win_*.hex",
+         "the window counter at the top of its range (hi 1023 at x4096), judged by run_window"),
         ("run_can", "test/run_can.py", "can_*.hex",
          "CAN-shaped frames into CAN mode (destuff, CRC15, verdicts), judged by run_can"),
         ("run_recv", "test/run_recv.py", "recv_*.hex",

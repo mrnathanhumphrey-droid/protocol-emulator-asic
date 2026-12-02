@@ -284,6 +284,9 @@ GATES=(
   # the window counter (12-01, design draft 1): WIN + windowed ARM at every prescale, the FT and
   # halt fail paths, the no-window refusal, 4 RTL must-fires -- ~120 s, < 50 MB
   test/run_window.py
+  # the window counter at the top of its range (RTL-15, timer T8): hi 1023 at x4096, 3 arms +
+  # must-fire M_WIN_HI_GT, each the real ~4.2 M cycles -- ~2,700 s, CI-only (shard trace)
+  test/run_window_top.py
   # the V2E2 backstop (Wilson 12-01): a nested FT ARM past the loader halts the lane -- ~2 min
   test/run_v2e2_backstop.py
   # clock recovery (Wilson 11-26): the recovered receive against an off-nominal peer -- ~20 s

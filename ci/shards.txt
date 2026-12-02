@@ -26,11 +26,12 @@ uart test/run_reload.py
 uart test/run_wirefeed_mf.py
 uart test/run_v2window.py
 
-# trace -- 452 + 261 + 68 + 46
+# trace -- 452 + 261 + 68 + 46 + run_window_top ~2,700 (local 12-01: 4 runs of ~4.2 M cycles)
 trace test/gate_corpus_trace.py
 trace test/gate_xsim.py
 trace test/run_spidelay.py
 trace test/run_spim_witness.py
+trace test/run_window_top.py
 
 # sim1 -- 285 + 275 + 258
 sim1 test/run_lockstep.py

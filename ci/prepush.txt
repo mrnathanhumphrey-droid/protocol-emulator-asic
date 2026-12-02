@@ -32,6 +32,7 @@ prepush host/poset/run_poset_compile.py
 prepush model/gate_lane_cert.py
 prepush test/run_within_mf.py
 prepush test/run_window.py
+ci-only test/run_window_top.py shard trace: the window counter's top-of-range arms (RTL-15), 4 runs of ~4.2 M cycles, ~2,700 s in CI
 prepush test/run_v2e2_backstop.py
 prepush test/run_recv.py
 prepush test/run_can.py

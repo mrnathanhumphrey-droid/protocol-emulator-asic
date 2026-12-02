@@ -342,7 +342,8 @@ EXPECT = {
     "M_FT_REFLUSH":       (12, "K8's planted second flush: its own register, flush_ev, the four flush effects again"),
     "M_RX_CAPGATE_EARLY": (2, None),
     "M_RX_CAPGATE_LATE":  (2, None),
-    # the window counter WIN + windowed ARM (12-01): run_window.py's must-fires
+    # the window counter WIN + windowed ARM (12-01): run_window.py's must-fires (M_WIN_HI_GT:
+    # run_window_top.py's)
     "M_WIN_NO_EARLY":     (2, None),   # win_early tied to 0: no early fire
     "M_WIN_NO_BLIND":     (1, None),   # the blind-interval snapshot check removed (Wilson 12-01)
     "M_WIN_LATE_PASS":    (2, None),   # win_late tied to 0: the hi compare dropped

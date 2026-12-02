@@ -144,7 +144,7 @@ KILLERS = {
     "M_WIN_LATE_PASS": "test/run_window.py", "M_WIN_NOTE_SIDE": "test/run_window.py",
     "M_WIN_NO_BLIND": "test/run_window.py", "M_WIN_NO_EARLY": "test/run_window.py",
     "M_WIN_PRESCALE_X1": "test/run_window.py", "M_WIN_STALE": "test/run_window.py",
-    "M_WIN_HI_GT": "test/run_window.py",         # top_never x4096 hi 1023 (RTL-15, timer T8)
+    "M_WIN_HI_GT": "test/run_window_top.py",     # top_never x4096 hi 1023 (RTL-15, timer T8)
     "M_FT_HALTS": "test/run_usbaddr.py",         # A7 pending
     "M_FT_NOSKIP": "test/run_usbaddr.py",        # A13b OUT to 7
     # (moved from run_arm2 A4 with slot buffer piece 3, 11-22: the kept edge word left
