@@ -400,6 +400,34 @@ def finish(probs, gate):
     return 1 if probs else 0
 
 
+#: the coverage sweep's arms (Nathan 12-02, Q2): this gate's own pass cases on tb_within, written
+#: under COV_DIR -- the sweep measures REACH, this gate judges. The top-of-range arms (TOP_CASES,
+#: ~4.2 M cycles each) are left out on cost.
+COV_DIR = "probe_cov_window"
+
+
+def coverage_arms():
+    """[(label, plusargs)] for test/benchset.py's tb_within; images under COV_DIR, "cwin_"-prefixed
+    (the image universe keys images by name)."""
+    import sim_run
+    os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
+    feed = "%s/cwin.feed" % COV_DIR
+    with open(os.path.join(ROOT, feed), "w", encoding="ascii", newline="\n") as fh:
+        fh.write("5a\n" * 16)
+    out = []
+    for c, ps in cases():
+        tag = "%s_%d" % (c, ps)
+        f = "%s/cwin_%s.hex" % (COV_DIR, tag)
+        I.write_image(os.path.join(ROOT, f), img_for(c, ps))
+        sim_run.cov_image("run_window", os.path.join(ROOT, f))
+        out.append(("win_" + tag, ["+IMG=" + f, "+NBYTES=%d" % I.STORE_BYTES,
+                                   "+OUT=%s/cwin_%s.log" % (COV_DIR, tag), "+FEED=" + feed,
+                                   "+CS=%d" % CS, "+SCK=%d" % SCK, "+B=%d" % B,
+                                   "+DLY=%d" % dly_of(c, ps), "+NCYC=%d" % NCYC]
+                    + (["+BLOW"] if c == "rest" else [])))
+    return out
+
+
 def main() -> int:
     banner("iverilog", "vvp")
     probs = static_checks()

@@ -67,6 +67,28 @@ def run_case(vvp, tmp, tag, img):
     return st, out
 
 
+#: the coverage sweep's arms (Nathan 12-02, Q2): pc2 / ctrl on tb_within, written under COV_DIR --
+#: the sweep measures REACH (the backstop's halt), this gate judges. pc1 is left out: the backstop
+#: is ONE branch (PC+1 or PC+2), pc2 takes it, and pc1's FT ARM at PC+1 is the shape gate_lane_cert's
+#: check 25 refuses in the image universe every sweep image joins.
+COV_DIR = "probe_cov_v2e2"
+
+
+def coverage_arms():
+    """[(label, plusargs)] for test/benchset.py's tb_within; images "cv2e2_"-prefixed."""
+    import sim_run
+    os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
+    out = []
+    for kind in ("pc2", "ctrl"):
+        f = "%s/cv2e2_%s.hex" % (COV_DIR, kind)
+        I.write_image(os.path.join(ROOT, f), image(kind))
+        sim_run.cov_image("run_v2e2_backstop", os.path.join(ROOT, f))
+        out.append(("v2e2_" + kind, ["+IMG=" + f, "+NBYTES=%d" % I.STORE_BYTES,
+                                     "+OUT=%s/cv2e2_%s.log" % (COV_DIR, kind), "+CS=0", "+SCK=1",
+                                     "+B=%d" % B, "+DLY=0", "+NCYC=%d" % NCYC]))
+    return out
+
+
 def main() -> int:
     banner("iverilog", "vvp")
     import run_pit_capture as RP

@@ -135,6 +135,40 @@ def run(vvp, tmp, tag, img, wire, err=0, glitch=None):
     return got, st
 
 
+#: the coverage sweep's arms (Nathan 12-02, Q2): this gate's clean-build arms on tb_recv (the good
+#: frame at ERR 0 / +-15, the flipped bit, six equal bits, the glitch), written under COV_DIR -- the
+#: sweep measures REACH, this gate judges. The two-frame run is left out: its image (two delay-0
+#: ARMs) is EDGE-PACED and would need a T_ext row in program_a2 to be judged admissible.
+COV_DIR = "probe_cov_can"
+
+
+def coverage_arms():
+    """[(label, plusargs)] for test/benchset.py's tb_recv; images "ccan_"-prefixed."""
+    import sim_run
+    os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
+    _gd, good = frame()
+    _bd, bad = frame(flip=12)
+    _sd, six = frame(sixrun=True)
+    f = "%s/ccan_f1.hex" % COV_DIR                 # one frame; the name wire-feed's entry reads
+    I.write_image(os.path.join(ROOT, f), image(1))
+    sim_run.cov_image("run_can", os.path.join(ROOT, f))
+    imgs = {1: f}
+    out = []
+    for tag, wire, n, err, glitch in (("good_e0", good, 1, 0, None), ("good_e15", good, 1, 15, None),
+                                      ("good_em15", good, 1, -15, None), ("flip", bad, 1, 0, None),
+                                      ("six", six, 1, 0, None), ("glitch", good, 1, GLITCH[3], GLITCH)):
+        bp = "%s/ccan_%s.bits" % (COV_DIR, tag)
+        RR.cov_bits(os.path.join(ROOT, bp), wire)
+        ncyc = RR.START + int(BITP * 1.05 * (len(wire) + 4)) + 2000
+        out.append(("can_" + tag, ["+IMG=" + imgs[n], "+NBYTES=%d" % I.STORE_BYTES,
+                                   "+OUT=%s/ccan_%s.log" % (COV_DIR, tag), "+BITS=" + bp,
+                                   "+NBITS=%d" % len(wire), "+BITP=%d" % BITP, "+ERR=%d" % err,
+                                   "+START=%d" % RR.START, "+NCYC=%d" % ncyc]
+                    + (["+GBIT=%d" % glitch[0], "+GOFF=%d" % glitch[1], "+GLEN=%d" % glitch[2]]
+                       if glitch else [])))
+    return out
+
+
 def main() -> int:
     RR.banner("iverilog", "vvp")
     probs = []

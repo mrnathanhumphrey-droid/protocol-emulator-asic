@@ -352,6 +352,12 @@ COV_WRITERS = {
     # the slot buffer's points (Wilson 11-24): reach only, each runner judges
     "run_ftflush": ("probe_cov_ftflush", "test/tb_arm2.v"),
     "run_slotbuf": ("probe_cov_slotbuf", "test/tb_pair.v"),
+    # the window counter, the V2E2 backstop, clock recovery and CAN receive (Nathan 12-02, Q2):
+    # their gates' own arms on tb_within / tb_recv, which the sweep now runs -- reach only
+    "run_window": ("probe_cov_window", "test/tb_within.v"),
+    "run_v2e2_backstop": ("probe_cov_v2e2", "test/tb_within.v"),
+    "run_recv": ("probe_cov_recv", "test/tb_recv.v"),
+    "run_can": ("probe_cov_can", "test/tb_recv.v"),
 }
 COV_SUFFIX = ".coverage_arms"
 for _m, (_d, _b) in COV_WRITERS.items():

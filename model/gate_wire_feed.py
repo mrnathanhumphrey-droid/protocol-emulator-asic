@@ -237,6 +237,18 @@ REGISTRY = {
     # ⭐ THE v2 USB AND PAIR BENCHES (Wilson 11-14: approved as WITNESS (sim)).
     # Each runner writes its image under this name, in its coverage arms and
     # its gate path alike (IMAGE_FILES), and judges the wire against its peer.
+    # ⭐ 12-02 (Nathan, Q2): the clock-recovery and CAN images the coverage sweep's tb_recv arms
+    # load (run_recv / run_can coverage_arms), the same programs their gates judge
+    "crecv_lane1.hex": (WITNESS_SIM, {
+        "runner": "test/run_recv.py",
+        "how": "SIMULATION, tb_recv: lane 1's recovered receive of one long NRZ frame (an edge "
+               "at least every 5 bits) at ERR 0 / +-30 / +-50 per mille, in real time; every "
+               "pushed byte == the frame's, bit-exact, count exact"}),
+    "ccan_f1.hex": (WITNESS_SIM, {
+        "runner": "test/run_can.py",
+        "how": "SIMULATION, tb_recv: CAN mode on CAN_LANE, a stuffed frame with its CRC15 at "
+               "ERR 0 / +-15 per mille and the glitch; the pushed bytes == the DESTUFFED frame "
+               "bit-exact, CRC15_OK / STUFF_ERR exact (a flipped bit, six equal bits)"}),
     "usbrx_main.hex": (WITNESS_SIM, {
         "runner": "test/run_usbrx.py",
         "how": "SIMULATION, tb_usbrx: a host line (NRZI, stuffing, CRC16 from "

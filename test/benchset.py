@@ -61,21 +61,6 @@ EXCLUDED = {
         "spec, judged by `test/run_pit_rt.py` in `ci/run_gates.sh`. Its arms "
         "are captured line traces a fixed arm list does not express "
         "(coverage: gate_coverage's waivers)."),
-    "tb_recv.v": (
-        "CLOCK RECOVERY + CAN (Wilson 11-26, 12-01). One chip; a peer drives ONE long NRZ frame on "
-        "uio3 at a real-time bit period with a per-mille offset (the recovered receive), or a "
-        "stuffed CAN-shaped frame with its CRC15 (CAN mode on CAN_LANE). Its arms are a bit "
-        "list plus an offset, which a fixed arm list does not express. Judged by "
-        "`test/run_recv.py` (token `GATE recv: PASSED`) and `test/run_can.py` (token "
-        "`GATE can: PASSED`), both in ci/run_gates.sh."),
-    "tb_within.v": (
-        "THE `within` / `else` SIMULATION MUST-FIRES (Wilson 11-15, agent 2). "
-        "One chip runs an image the poset compiler lowered with a window; a "
-        "peer pulls B low a set delay after each CS fall. Its arms are "
-        "compiled specs plus a peer delay (B inside the window / late, for "
-        "`else abort` and `else continue`), which a fixed arm list does not "
-        "express. Judged by `test/run_within_mf.py` (token "
-        "`GATE within_mf: PASSED`); CI registration owed (agent 1)."),
     "tb_spitgt.v": (
         "THE SPI-TARGET WITNESS (build plan B3/B4). An SPI master on its own "
         "clock drives each arm with a mode, a rate and host timing (tCSS, "
@@ -403,6 +388,18 @@ CONFIG = {
                 "pygen": [("run_pair", "coverage_arms"), ("run_symgen", "coverage_arms"),
                           ("run_flags", "coverage_arms"), ("run_slotbuf", "coverage_arms")]},
     "tb_ds": {"srcs": [], "arms": "FROM_PYGEN", "pygen": ("run_drive_sample", "coverage_arms")},
+    # ⭐ 12-02 (Nathan, Q2): tb_within and tb_recv JOIN THE SWEEP. They were EXCLUDED (their arms
+    # are compiled specs plus a peer delay / a bit list plus an offset), and the window counter,
+    # the V2E2 backstop, clock recovery and CAN receive read dark in it -- 24 OWED line/branch
+    # points (gate_coverage) and most of the 12-02 NEW toggle points. Each runner generates its
+    # own gate's pass cases as arms (images + bit / feed files under its probe_cov dir); the sweep
+    # measures REACH, each gate in ci/run_gates.sh still judges. Left out on cost or shape: the
+    # window's top-of-range arms (~4.2 M cycles each, run_window_top), run_within_mf's compiled
+    # specs, run_recv's REC_MASK arm (a build define) and every must-fire (mutants are not swept).
+    "tb_within": {"srcs": [], "arms": "FROM_PYGEN",
+                  "pygen": [("run_window", "coverage_arms"), ("run_v2e2_backstop", "coverage_arms")]},
+    "tb_recv": {"srcs": [], "arms": "FROM_PYGEN",
+                "pygen": [("run_recv", "coverage_arms"), ("run_can", "coverage_arms")]},
     "tb_arm2": {"srcs": [], "arms": "FROM_PYGEN",
                 "pygen": [("run_arm2", "coverage_arms"), ("run_ftflush", "coverage_arms")]},
     "tb_gcd": {

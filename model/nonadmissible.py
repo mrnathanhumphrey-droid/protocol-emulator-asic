@@ -213,6 +213,27 @@ for _n, (_c, _w) in COV_SLOTBUF.items():
                           "Reach-only; the runner is the judge." % _w)
 del _n, _c, _w
 
+# ⭐ THE WINDOW / V2E2 COVERAGE IMAGES (Nathan 12-02, Q2): `run_window.coverage_arms`
+# (probe_cov_window/cwin_*) and `run_v2e2_backstop.coverage_arms` (probe_cov_v2e2/cv2e2_*), the
+# sweep's tb_within arms. Each is an UNCERTIFIED IMAGE, HARDWARE-PATH TEST: the gate's own shape --
+# lane 0's LEVELs at GAP = 20 cycles around a windowed (or FT) ARM, below D* on purpose -- and
+# cwin_nowin_1 / cv2e2_pc2 are loaded past pe_isa (the refusals those gates price).
+# Reach-only; run_window / run_v2e2_backstop are the judges. (The recv / CAN images,
+# crecv_* / ccan_*, break none of the four conditions and are not listed.)
+COV_WINDOW = {"cv2e2_%s.hex" % _k: ({PORT}, "run_v2e2_backstop `%s`" % _k)
+              for _k in ("pc2", "ctrl")}
+for _c, _ps in ([(c, ps) for ps in (1, 16, 256, 4096) for c in ("inside", "early", "late")]
+                + [(c, 1) for c in ("never", "ft_inside", "ft_early", "ft_late", "nowin", "blind",
+                                    "rest", "blind_a")]):
+    COV_WINDOW["cwin_%s_%d.hex" % (_c, _ps)] = (
+        {PORT, QUEUE},
+        "run_window `%s` at x%d (lane 0's windowed ARM holds the lane past 1.6a's queue bound "
+        "with the recorded lateness in J)" % (_c, _ps))
+for _n, (_c, _w) in COV_WINDOW.items():
+    NON_ADMISSIBLE[_n] = (_c, "uncertified image, hardware-path test (Nathan 12-02): %s. "
+                          "Reach-only; the runner is the judge." % _w)
+del _n, _c, _w, _ps
+
 #: ⛔⛔ TRACKED DEBT, NOT A DECLARATION (Wilson 11-15, the UART blocker ruling, item 2).
 #: Images of record (wire-feed entries) on which 1.6a fails ONLY with the record's
 #: certified lane lateness in J. QUEUE is not an acceptable final state for an image of

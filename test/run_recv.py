@@ -113,6 +113,37 @@ def build(tmp, name, defines=()):
     return vvp
 
 
+#: the coverage sweep's arms (Nathan 12-02, Q2): this gate's five pass arms (ERR 0, +-30, +-50) on
+#: tb_recv, written under COV_DIR -- the sweep measures REACH, this gate judges. The REC_MASK arm
+#: is a build define, which a sweep arm does not carry.
+COV_DIR = "probe_cov_recv"
+
+
+def cov_bits(path, bits):
+    with open(path, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("".join("%d\n" % b for b in bits))
+
+
+def coverage_arms():
+    """[(label, plusargs)] for test/benchset.py's tb_recv; images "crecv_"-prefixed."""
+    import sim_run
+    os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
+    bits = frame()
+    bp = "%s/crecv.bits" % COV_DIR
+    cov_bits(os.path.join(ROOT, bp), bits)
+    f = "%s/crecv_lane1.hex" % COV_DIR      # LANE (1); the name wire-feed's entry reads
+    I.write_image(os.path.join(ROOT, f), image())
+    sim_run.cov_image("run_recv", os.path.join(ROOT, f))
+    out = []
+    for err in (0, 30, -30, 50, -50):
+        tag = "e%d" % err if err >= 0 else "em%d" % -err
+        out.append(("recv_" + tag, ["+IMG=" + f, "+NBYTES=%d" % I.STORE_BYTES,
+                                    "+OUT=%s/crecv_%s.log" % (COV_DIR, tag), "+BITS=" + bp,
+                                    "+NBITS=%d" % len(bits), "+BITP=%d" % BITP, "+ERR=%d" % err,
+                                    "+START=%d" % START, "+NCYC=%d" % NCYC]))
+    return out
+
+
 def main() -> int:
     banner("iverilog", "vvp")
     probs = []
