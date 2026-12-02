@@ -4437,7 +4437,8 @@ module pe_engine #(
                    // ⛔⛔ RULING 2: ARRIVING READY WHILE STILL ARMED IS A
                    // TIMEOUT, AND A TIMEOUT IS AN ERROR. The lane armed, its
                    // deadline passed, and no edge of the requested polarity ever
-                   // came -- so the peer is silent or absent. The lane HALTS and
+                   // came, not even on the deadline cycle itself (V2E5, below) --
+                   // so the peer is silent or absent. The lane HALTS and
                    // sets a sticky flag; it does NOT execute its next action.
                    // ⭐ WHY IT CANNOT JUST PROCEED: a program would then be
                    // unable to tell "the peer answered" from "the peer never
@@ -4491,12 +4492,26 @@ module pe_engine #(
                      l_fpc[winner]     <= l_pc[winner] + ACT_BYTES[AW-1:0];
                      end
                    end else
+                   // ⭐ V2E5 (Wilson 12-02, option 1): THE EDGE WINS ITS OWN CYCLE. An edge
+                   // captured on the deadline cycle by THIS lane (`arm_hit[winner]`, never
+                   // a reduction over lanes) means an edge did come: no halt, no sticky,
+                   // and no dispatch in this pick (`cur_ld` reads `~w_armed`) -- the
+                   // capture block below disarms, captures and rebases exactly as at
+                   // deadline - 1, and the lane's next word is picked from the rebase.
+                   // FALLTHROUGH already gives the tie to the edge (ArmFT). v1 halts
+                   // here: erratum E3. `M_ARM_TIE_TMO` restores the halt (run_arm2 T1b).
 `ifndef M_TIMEOUT_PROCEED
                    if (w_armed) begin
+`ifndef M_ARM_TIE_TMO
+                     if (!arm_hit[winner]) begin
+`endif
                      live_n[winner]    = 1'b0;       // HALT this lane
                      armed_n[winner]   = 1'b0;
                      l_timeout_m[winner] <= 1'b1;    // STICKY -- status stream
                      sticky_ovr_m        <= 1'b1;
+`ifndef M_ARM_TIE_TMO
+                     end
+`endif
                    end else
 `endif
                    // ⭐ dispatch reads the HEAD slot. With the spare already

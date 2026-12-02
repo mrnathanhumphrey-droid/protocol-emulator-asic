@@ -288,6 +288,7 @@ EXPECT = {
     "M_QUAL_GT":          (2, None),   # RTL-13 (T4): the SE0 qualifier as > USB_N_J
     "M_FT_TMO_LATE":      (2, None),   # RTL-14 (T6): an FT ARM's deadline one cycle late
     "M_ARM_TMO_LATE":     (2, None),   # RTL-19 (T1): a plain ARM's deadline one cycle late
+    "M_ARM_TIE_TMO":      (2, None),   # V2E5 (12-02): the plain ARM's halt not gated on its own arm_hit
     "M_FT_HALTS":         (2, None),   # FT's timeout halts the lane
     "M_FT_SCAN_RACE":     (2, None),   # the scan may select a lane its FT edge flushes
     "M_PRIME_NEWPRIO":    (2, None),   # the (b') prefetch target during priming too
@@ -627,7 +628,8 @@ EXPECT = {
         "else, and the clock write then drove the aliased pin anyway: a "
         "refusal that still drives the pin it refuses is the defect with a "
         "flag set beside it."),
-    "M_TIMEOUT_PROCEED": (7,  # +1 (arm B, 10-29): the replica enable's `& ~w_armed`, the same condition
+    "M_TIMEOUT_PROCEED": (9,  # +1 (arm B, 10-29): the replica enable's `& ~w_armed`, the same condition;
+        # +2 (V2E5, 12-02): the halt's own-lane tie guard `if (!arm_hit[winner]) begin` / `end` goes with it
         "a BLOCK substitution, declared: the mutation removes the halt -- "
         "clearing l_live, l_armed and the sticky flag -- and there is no single "
         "expression whose value expresses 'do not halt'. The arms share no "

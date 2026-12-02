@@ -872,14 +872,15 @@ V2E2_CASES = ("ft_at_ft_pc1", "ft_at_ft_pc2")
 # deadline - 1 / deadline / deadline + 1 on lane T_LANE (not the USB lane; T6 covers the USB
 # lane's FT ARM, run_usbaddr T6a-c), with A5's programs (`edge`: plain fall ARM, timeout
 # T_DLY; `ft`: the same FT, PC+1 loops back to it, PC+2 the LEVELs). Measured 12-02:
-#   plain: -1 -> the edge path (out = fire + K); ON THE DEADLINE the TIMEOUT wins -- the lane
-#          halts with l_timeout although the edge was captured that cycle (V2E5,
-#          docs/V2_DEFECTS.md: FT's edge wins the same tie, ArmFT / ArmT `hit_tmo_excl`);
-#          +1 -> the halt, the edge never seen;
+#   plain: -1 -> the edge path (out = fire + K); ON THE DEADLINE the edge wins too (V2E5
+#          fixed, Wilson 12-02 option 1: the halt is gated on the lane's own `arm_hit`; it
+#          was the timeout, as v1 still does -- docs/V1_ERRATA.md E3); +1 -> the halt, the
+#          edge never seen;
 #   FT:    -1 and the deadline -> the edge path (PC+2, out = fire + K); +1 -> the fall
 #          through at the deadline + 1, the edge lost, the lane live.
-# Must-fires: M_ARM_TMO_LATE (a plain ARM's deadline + 1) turns T1b red; M_FT_TMO_LATE (an FT
-# ARM's deadline + 1, RTL-14's) turns T2c red here too.
+# Must-fires: M_ARM_TMO_LATE (a plain ARM's deadline + 1) turns T1c red (the edge one past the
+# deadline taken); M_ARM_TIE_TMO (V2E5's old halt: the tie to the timeout) turns T1b red;
+# M_FT_TMO_LATE (an FT ARM's deadline + 1, RTL-14's) turns T2c red here too.
 # ---------------------------------------------------------------------------
 T_LANE = 1
 T_DLY = 200          # A5's `edge` / `ft` timeout
@@ -889,7 +890,8 @@ TMO_DL = T_DLY - 3
 #: name -> (A5 program, d): the edge captured at deadline + d
 TMO_ARMS = {"T1a plain -1": ("edge", -1), "T1b plain 0": ("edge", 0), "T1c plain +1": ("edge", 1),
             "T2a ft -1": ("ft", -1), "T2b ft 0": ("ft", 0), "T2c ft +1": ("ft", 1)}
-TMO_MUTANTS = [("M_ARM_TMO_LATE", "a plain ARM's deadline + 1 (T1 by one)", "T1b plain 0"),
+TMO_MUTANTS = [("M_ARM_TMO_LATE", "a plain ARM's deadline + 1 (T1 by one)", "T1c plain +1"),
+               ("M_ARM_TIE_TMO", "the deadline tie to the timeout (V2E5's old halt)", "T1b plain 0"),
                ("M_FT_TMO_LATE", "an FT ARM's deadline + 1 (T2 by one)", "T2c ft +1")]
 
 
@@ -925,14 +927,14 @@ def tmo_problems(recs):
             out.append("%s: no ARM2 line" % name)
             continue
         dl = r["armed"] + TMO_DL
-        if pn == "edge" and d >= 0:      # the timeout halts the lane (d = 0: V2E5, the tie)
-            want = dict(dl=dl, fire=dl if d == 0 else -1, dis=dl + 1, halt=dl + 1, out=-1, live=0, to=1)
-        elif d < 0 or (pn == "ft" and d == 0):      # the edge path
+        if pn == "edge" and d > 0:       # the timeout halts the lane
+            want = dict(dl=dl, fire=-1, dis=dl + 1, halt=dl + 1, out=-1, live=0, to=1)
+        elif d <= 0:                     # the edge path (d = 0: the edge wins the tie, V2E5 / ArmFT)
             want = dict(dl=dl, fire=dl + d, dis=dl + d + 1, out=dl + d + k)
         else:                            # FT past the deadline: fell through, the edge lost
             want = dict(dl=dl, fire=-1, dis=dl + 1, halt=-1, out=-1, live=1, to=0)
         bad = ["%s %d (golden %d)" % (f, r[f], v) for f, v in want.items() if r[f] != v]
-        if pn == "edge" and d < 0 and not (r["halt"] < 0 or r["halt"] > r["out"]):
+        if pn == "edge" and d <= 0 and not (r["halt"] < 0 or r["halt"] > r["out"]):
             bad.append("halt %d before the edge path's pin %d" % (r["halt"], r["out"]))
         if pn == "ft" and r["halt"] >= 0:
             bad.append("halt %d (an FT ARM never halts)" % r["halt"])
@@ -957,7 +959,7 @@ def tmo_section(vvp, tmp):
     probs = tmo_problems(recs)
     for x in probs:
         print("    *** %s" % x)
-    print("    T1 / T2: %s" % ("every arm exact (plain: the timeout wins the deadline cycle, V2E5; FT: the edge)"
+    print("    T1 / T2: %s" % ("every arm exact (the edge wins the deadline cycle, plain (V2E5) and FT)"
                                if not probs else "%d problem(s)" % len(probs)))
     for d, what, target in TMO_MUTANTS:
         mv = os.path.join(tmp, "arm2_%s.vvp" % d)
