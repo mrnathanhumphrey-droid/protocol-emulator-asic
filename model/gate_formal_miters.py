@@ -258,8 +258,8 @@ def mustfires():
             "FAIL argmin markers"),
             "L1 argmin BEGIN marker gone -> generator refuses")
         say(rtl.count(pm.HIX) == 1 and refused(
-            "preselect", rtl.replace(pm.HIX, pm.HIX.replace("gs * SPL",
-                                                            "gs*SPL")),
+            "preselect", rtl.replace(pm.HIX, pm.HIX.replace("GS0 + ",
+                                                            "GS0+ ")),
             "landmark 'hix'"),
             "L2 preselect `hix` landmark edited -> generator refuses")
         say(rtl.count(pm.BLOCK_LAST) == 1 and refused(

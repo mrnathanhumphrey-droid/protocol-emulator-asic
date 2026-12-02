@@ -33,7 +33,9 @@ ROOT = os.path.dirname(HERE)
 RTL = os.path.join(ROOT, "src", "pe_engine.v")
 OUT = os.path.join(HERE, "build", "preselect_miter.sv")
 
-HIX = "      assign hix[gs] = gs * SPL + (((SPL > 1) &&  l_sel[gs]) ? 1 : 0);"
+# DEF-7 (12-01): hix sized explicitly; its slot base is the GS0 localparam on the line above
+GS0 = "      localparam [SIW-1:0] GS0 = gs * SPL;"
+HIX = "      assign hix[gs] = GS0 + {{(SIW-1){1'b0}}, ((SPL > 1) &&  l_sel[gs])};"
 HEAD_FIRST = "  wire [ACT_W-1:0] hw [0:N_LANES-1];"
 # PR2: the block now ends with the clock-pin pick
 BLOCK_LAST = "                           & (l_clkpin[wk] < N_PINS[PINW-1:0]));"
@@ -116,6 +118,9 @@ def main() -> int:
                   "src/pe_engine.v" % (name, n))
             return 1
         got[name] = i
+    if lines[got["hix"] - 1] != GS0:
+        print("*** FAIL preselect landmark 'hix': the GS0 line does not precede it")
+        return 1
     # the always block closes with the loop's `end` and the block's `end`
     a, z = got["head"], got["last"] + 2
     if not a < z or [l.strip() for l in lines[z - 1:z + 1]] != ["end", "end"]:
@@ -136,7 +141,7 @@ def main() -> int:
         out = OUT.replace(".sv", "_mut.sv")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write(HEAD + lines[got["hix"]] + "\n    end\n  endgenerate\n"
+        fh.write(HEAD + GS0 + "\n" + lines[got["hix"]] + "\n    end\n  endgenerate\n"
                  + "\n".join(body) + "\n" + TAIL)
     print("preselect miter: hix from src/pe_engine.v:%d, pre-select "
           "src/pe_engine.v:%d-%d" % (got["hix"] + 1, a + 1, z + 1))
