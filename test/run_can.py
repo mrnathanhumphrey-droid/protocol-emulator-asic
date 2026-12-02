@@ -12,12 +12,19 @@ VPIN 14 STUFF_ERR, read here from the engine) must be right.
   PASS ARMS   good frame, ERR 0 / +15 / -15 per mille: bytes exact, CRC15_OK 1, STUFF_ERR 0
               one payload bit flipped (stuffing kept legal): CRC15_OK 0
               six equal bits on the wire (a stuffing violation): STUFF_ERR 1
+              GLITCH (the SJW clamp holds): the good frame at ERR -15 with a 4-cycle dominant spike
+              55 cycles into wire bit 28 (11111 from bit 28): bytes exact, CRC15_OK 1
   MUST-FIRES  M_CAN_STUFF6 (destuff after 6, USB's count): the good frame misreads (red)
               M_CAN_STUFF_NOFLAG: the stuffing violation leaves STUFF_ERR 0 (red)
               M_CAN_CRC_STALE (CRC15 not restarted at SOF): a corrupt frame then a good one in
               one run -- the second frame's CRC15_OK reads 0 (red)
+              M_CAN_NO_SJW (the resync jumps the full phase error): on the GLITCH frame the
+              sample re-anchors to spike + d/2 = 115 cycles into bit 28; the peer's bit is 118.2
+              at -15 per mille, so the samples run 115 / 235 / 355 against bit edges 118.2 /
+              236.4 / 354.6 -- bit 30 is skipped before the next falling edge (end of bit 32)
+              can re-anchor: bytes wrong, CRC15_OK 0 (red). The clamp moves the sample at most
+              SJW = 15 (to ~77), and 4 bits of drift (~7) leave it well inside the bit.
   STATIC      pe_isa refuses CAN mode off CAN_LANE (run_recv checks it too).
-  OWED        the SJW clamp's must-fire (a noise / glitch stimulus).
 
 POSITIVE TOKEN: `GATE can: PASSED`.
 """
@@ -38,6 +45,7 @@ import run_recv as RR         # noqa: E402  (bench, build, sim helpers)
 import run_within_mf as W     # noqa: E402
 
 LANE, P_RX, BITP = I.CAN_LANE, 3, 120
+GLITCH = (28, 55, 4, -15)     # wire bit, cycles into it, length, ERR per mille (see the docstring)
 PAYLOAD = 48                  # SOF 1 + 48 + CRC 15 = 64 destuffed bits = 8 bytes
 
 
@@ -101,7 +109,7 @@ def image(nframes=1):
     return I.join_image(headers, prog)
 
 
-def run(vvp, tmp, tag, img, wire, err=0):
+def run(vvp, tmp, tag, img, wire, err=0, glitch=None):
     import sim_run
     ip = os.path.join(tmp, "can_%s.hex" % tag)
     I.write_image(ip, img)
@@ -113,7 +121,9 @@ def run(vvp, tmp, tag, img, wire, err=0):
     ncyc = RR.START + int(BITP * 1.05 * (len(wire) + 4)) + 2000
     W.run(sim_run.vvp(["-n", vvp, "+IMG=%s" % ip, "+NBYTES=%d" % I.STORE_BYTES, "+OUT=%s" % op,
                        "+BITS=%s" % bp, "+NBITS=%d" % len(wire), "+BITP=%d" % BITP,
-                       "+ERR=%d" % err, "+START=%d" % RR.START, "+NCYC=%d" % ncyc], images=[ip]))
+                       "+ERR=%d" % err, "+START=%d" % RR.START, "+NCYC=%d" % ncyc]
+                      + (["+GBIT=%d" % glitch[0], "+GOFF=%d" % glitch[1], "+GLEN=%d" % glitch[2]]
+                         if glitch else []), images=[ip]))
     got, st = [], {}
     if os.path.isfile(op):
         for ln in open(op, encoding="ascii"):
@@ -152,6 +162,13 @@ def main() -> int:
         print("  pass  six equal bits: STUFF_ERR %s  %s" % (st.get("serr"), "ok" if ok else "***"))
         if not ok:
             probs.append("six equal bits: STUFF_ERR %s" % st.get("serr"))
+        got, st = run(vvp, tmp, "glitch", image(), good_wire, GLITCH[3], GLITCH)
+        ok = got == want and st.get("crc") == 1 and st.get("serr") == 0
+        print("  pass  glitch (SJW clamp holds): %d of %d bytes exact, CRC15_OK %s, STUFF_ERR %s  %s"
+              % (sum(a == b for a, b in zip(got, want)), len(want), st.get("crc"), st.get("serr"),
+                 "ok" if ok else "*** got %s" % ["%02x" % g for g in got]))
+        if not ok:
+            probs.append("glitch frame: clamp did not hold")
         # must-fires
         two = bad_wire + [1] * 8 + good_wire                   # a corrupt frame, then a good one
         for m, wire, img, red_if in (
@@ -164,6 +181,14 @@ def main() -> int:
             print("  must-fire %-20s %s" % (m, "red  ok" if red else "*** MUST-FIRE FAILED"))
             if not red:
                 probs.append("%s: passed" % m)
+        v = RR.build(tmp, "M_CAN_NO_SJW", ("M_CAN_NO_SJW",))
+        g, s = run(v, tmp, "M_CAN_NO_SJW", image(), good_wire, GLITCH[3], GLITCH)
+        red = g != want or s.get("crc") != 1
+        print("  must-fire %-20s %s  (%d of %d bytes exact, CRC15_OK %s)"
+              % ("M_CAN_NO_SJW", "red  ok" if red else "*** MUST-FIRE FAILED",
+                 sum(a == b for a, b in zip(g, want)), len(want), s.get("crc")))
+        if not red:
+            probs.append("M_CAN_NO_SJW: passed")
         # the two-frame control on the CLEAN build: the second frame's CRC is good
         g, s = run(vvp, tmp, "two", image(2), two)
         ok = s.get("crc") == 1
@@ -173,7 +198,6 @@ def main() -> int:
             probs.append("two-frame control: CRC15_OK %s" % s.get("crc"))
     mx = max((mb for _n, mb, _s, _w in W.PEAK), default=0)
     print("  runs %d, peak RSS %.0f MB, wall %.1f s" % (len(W.PEAK), mx, sum(s for _n, _m, s, _w in W.PEAK)))
-    print("  owed: the SJW clamp's must-fire (a noise / glitch stimulus)")
     for p in probs:
         print("  ***", p)
     print()

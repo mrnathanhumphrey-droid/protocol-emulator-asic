@@ -5,6 +5,8 @@
 // (lane and data, read at the engine's own push), for run_recv.py to compare with what was sent.
 //   +IMG=<image> +NBYTES=<n> +OUT=<log> +BITS=<bit file> +BITP=<cycles> +ERR=<per-mille>
 //   +START=<cycle the frame starts> +NCYC=<n>
+//   optional +GBIT=<k> +GOFF=<c> +GLEN=<c>: a GLITCH -- bit k's level inverted for GLEN cycles from
+//   GOFF cycles into it (run_can.py's SJW-clamp must-fire: a dominant spike off the bit grid).
 // Log: R <cycle> <lane> <byte>, and a final S cycles=<n> live1=<0|1> cfg=<0|1>.
 `timescale 1ns / 1ps
 
@@ -25,6 +27,7 @@ module tb_recv;
   reg        bits [0:NB_MAX-1];
   integer    pk;
   integer    img_bytes, i, ncyc, fd, nbits, bitp, err, start, cyc = 0;
+  integer    gbit, goff, glen;
   reg [8*256-1:0] imgfile, outfile, bitfile;
   reg        running = 1'b0;
   real       tbit;
@@ -57,7 +60,12 @@ module tb_recv;
     #(PE_CLK_HALF_NS / 3.0);                      // never on a clock edge
     for (pk = 0; pk < nbits; pk = pk + 1) begin
       uio_drv[P_RX] = bits[pk];
-      #(tbit);
+      if (pk == gbit) begin
+        #(2.0 * PE_CLK_HALF_NS * goff);  uio_drv[P_RX] = ~bits[pk];
+        #(2.0 * PE_CLK_HALF_NS * glen);  uio_drv[P_RX] = bits[pk];
+        #(tbit - 2.0 * PE_CLK_HALF_NS * (goff + glen));
+      end else
+        #(tbit);
     end
     uio_drv[P_RX] = 1'b1;
   end
@@ -69,6 +77,9 @@ module tb_recv;
     if (!$value$plusargs("BITS=%s", bitfile)) begin $display("tb_recv: FATAL -- +BITS required"); $finish; end
     if (!$value$plusargs("BITP=%d", bitp)) bitp = 120;
     if (!$value$plusargs("ERR=%d", err)) err = 0;
+    if (!$value$plusargs("GBIT=%d", gbit)) gbit = -1;
+    if (!$value$plusargs("GOFF=%d", goff)) goff = 0;
+    if (!$value$plusargs("GLEN=%d", glen)) glen = 0;
     if (!$value$plusargs("START=%d", start)) start = 400;
     if (!$value$plusargs("NCYC=%d", ncyc)) ncyc = 20000;
     if (!$value$plusargs("NBITS=%d", nbits)) begin $display("tb_recv: FATAL -- +NBITS required"); $finish; end

@@ -1086,6 +1086,10 @@ SPEC_SYMBOLS = {
     # P_WAIT / P_CAP = 0..3), the table the replay decodes a trace's `pst` column with
     # against agent 2's model -- a specification of the encoding, not a reading.
     ("model/replay_k6.py", "PST"),
+    # run_can's GLITCH (RTL-17): STIMULUS -- which wire bit gets the dominant spike, how far
+    # into it, how long, and the peer's per-mille rate; the SJW clamp's verdict (bytes, CRC15_OK)
+    # is measured live by tb_recv every run, clean and under M_CAN_NO_SJW.
+    ("test/run_can.py", "GLITCH"),
 }
 
 

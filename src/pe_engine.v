@@ -3188,7 +3188,7 @@ module pe_engine #(
         wire [TS_W-1:0]  r_err   = r_tgt - l_timestamp[gi];        // wrap-safe, signed in TS_W
         wire [TS_W-1:0]  r_sjw   = CAN_SJW;
         wire [TS_W-1:0]  r_nerr  = l_timestamp[gi] - r_tgt;
-        // (the SJW clamp's must-fire is OWED: it needs a noise / glitch stimulus -- docs/V2_PLAN.md)
+        // the clamp's must-fire: run_can.py's glitch scenario; `M_CAN_NO_SJW` re-anchors fully
         wire [TS_W-1:0]  r_clamp = (!r_err[TS_W-1] && r_err > r_sjw) ? l_timestamp[gi] + r_sjw :
                                    ( r_err[TS_W-1] && r_nerr > r_sjw) ? l_timestamp[gi] - r_sjw : r_tgt;
         reg              rr_q;
@@ -3198,7 +3198,11 @@ module pe_engine #(
             `PE_RST_RREAN
           end else begin
             rr_q  <= r_cap;
+`ifdef M_CAN_NO_SJW
+            rr_tq <= r_tgt;
+`else
             rr_tq <= r_can ? r_clamp : r_tgt;
+`endif
           end
         end
         assign rr_hit[gi] = rr_q;
