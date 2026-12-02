@@ -196,6 +196,15 @@ RESOURCE_NOT_USED = {
                                "static, no simulation, no decode",
     "test/run_within_mf.py": "imports run_pit_capture only for RTL, the source list; its "
                              "bench build runs on Windows iverilog",
+    "test/run_recv.py": "imports run_within_mf only for its watchdog runner (W.run, BENCH, TOP, "
+               "CAP_S, PEAK); run_within_mf reaches run_pit_capture only for RTL -- its "
+               "benches run on Windows iverilog",
+    "test/run_v2e2_backstop.py": "imports run_within_mf only for its watchdog runner (W.run, BENCH, TOP, "
+               "CAP_S, PEAK); run_within_mf reaches run_pit_capture only for RTL -- its "
+               "benches run on Windows iverilog",
+    "test/run_window.py": "imports run_within_mf only for its watchdog runner (W.run, BENCH, TOP, "
+               "CAP_S, PEAK); run_within_mf reaches run_pit_capture only for RTL -- its "
+               "benches run on Windows iverilog",
     "test/run_slotbuf.py": "imports gate_corpus_trace only for feed_args(), the host-feed "
                            "plusargs; its benches run on Windows iverilog",
 }
