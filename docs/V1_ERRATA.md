@@ -75,3 +75,27 @@ plain `ARM` — no fault on the fix, the false halt under the mutant.
 program avoids the fault by ending every clocked-write burst with a clocked read
 (an I²C write's ACK slot is one), or the host ignores status bit 7 after a
 write-only burst.
+
+## E3 — v1 discards an edge captured on a plain ARM's deadline cycle (found 2026-12-02)
+
+**What.** v1 discards an edge captured on a plain ARM's deadline cycle (halts with TIMEOUT);
+v2 takes the edge (V2E5, Wilson 12-02). In `src/pe_engine.v` the ST_IDLE halt (`if (w_armed)`,
+l.2490) runs on the timeout pick whether or not the lane block's `if (arm_hit[i])` (l.3442)
+captures the lane's edge in that same cycle, so the lane halts with `l_timeout` (status bit 3)
+although the peer answered. A FALLTHROUGH ARM (v2 only) gives the same tie to the edge.
+
+**Effect on v1.** A peer that answers on exactly the deadline cycle of a plain timed ARM reads as
+silent: the lane halts and the host sees a timeout. One cycle wide, the safe direction (never a
+timeout read as an edge).
+
+**Seen on.** `test/run_arm2.py` T1b (lane 1, timeout 200, armed 122, deadline 319): edge captured
+at 319 -> halt at 320, no edge path (v2 before 6eec010 the same; measured in 18b3480). No image
+of record has a plain timed ARM (scan in `V2_DEFECTS.md` V2E5), so no shipped program sees it.
+
+**v2.** Fixed in 6eec010: the halt is gated on the lane's own `arm_hit`; the edge path runs as at
+deadline - 1 (T1b: capture 319, edge path out 335). This is the one place a v1 program does not run
+identically on v2: an edge on a plain ARM's deadline cycle. `M_ARM_TIE_TMO` restores v1's halt.
+
+**If v1 ships.** Leave it, or nest the halt under `if (!arm_hit[winner])` (two lines). Without
+it, a program gives its plain ARMs a timeout at least one cycle past the peer's latest edge.
+

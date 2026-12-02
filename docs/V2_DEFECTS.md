@@ -306,7 +306,7 @@ G 16,400 differs first at EV 258 (+20 cycles), so the cap is live just past 2^14
 **Timing.** The cap adds a source on the readiness path (`ts_n` -> `rel_q` / `key_q`): on the
 watch list of the harden of record (docs/V2_PLAN.md PHY-6).
 
-## V2E5 — a plain ARM whose edge is captured on its timeout pick halts with the timeout (found 2026-12-02)
+## V2E5 — a plain ARM whose edge is captured on its timeout pick halts with the timeout (found 2026-12-02) — FIXED (option 1, Wilson 12-02)
 
 **What.** An ARM's writeback sets the lane's stamp to its deadline (release + delay). The lane is
 ready there, and the first ST_IDLE pick that names it while still armed is the timeout. In that
@@ -347,10 +347,10 @@ ARM, timeout 200), alone, so the pick is the deadline cycle. Armed 122, deadline
 The ST_IDLE halt and the lane block's edge capture have run in this order since then.
 
 **v1.** Present: `v1-lock` has the same ST_IDLE halt (`if (w_armed)`, l.2490) ahead of the lane
-block's `if (arm_hit[i])` (l.3442).
+block's `if (arm_hit[i])` (l.3442). Kept on v1 and recorded as erratum E3 (`V1_ERRATA.md`): the
+one cycle at which a v1 program does not run identically on v2.
 
-**Fix options** (RTL untouched until Wilson rules; the T1b arm judges the current behaviour and
-flips with a fix):
+**Fix options** (as declared before the ruling; Wilson 12-02 chose option 1, below):
 1. **The edge wins its own cycle, as FALLTHROUGH.** Gate the plain halt with the winner's
    `arm_hit` (`w_armed & ~|(winner_oh & arm_hit)`). The pick cycle then dispatches nothing (it
    already cannot: `cur_ld` has `~w_armed`) and the edge releases the lane next cycle (rebase,
@@ -367,3 +367,46 @@ flips with a fix):
    gain; listed for completeness.
 
 My lean: option 1. The cost is small, and it gives one rule for both ARM kinds.
+
+**Fix.** 6eec010 (Wilson 12-02: option 1, the edge wins). In `src/pe_engine.v` the ST_IDLE
+plain-ARM halt is nested under `if (!arm_hit[winner])` -- the halting lane's OWN capture, never a
+reduction over lanes. On the tie the pick sets nothing (no halt, no `l_timeout`, no sticky) and
+dispatches nothing (`cur_ld` already has `~w_armed`); the lane block's capture disarms, captures
+and rebases the stamp to the edge exactly as at deadline - 1, and the lane's next word is picked
+from the rebase. The ST_IDLE comment's premise ("no edge ever came") now holds. The deadline is
+inclusive for both ARM kinds. `M_ARM_TIE_TMO` restores the halt (2 preprocessed lines).
+
+**Arms** (`test/run_arm2.py`, 6eec010; armed 122, deadline 319, K 16):
+
+| arm | edge captured | disarmed | halted | uo_out[0] | l_timeout | before the fix |
+|---|---|---|---|---|---|---|
+| T1a deadline - 1 | 318 | 319 | 555 (next arming) | 334 | 0 | unchanged |
+| **T1b deadline** | **319** | **320** | **556 (next arming)** | **335** | **0** | halt 320, no edge path |
+| T1c deadline + 1 | not captured | 320 | 320 | never | 1 | unchanged |
+| T2a-c (FT) | | | | | | unchanged |
+
+T1b is T1a shifted by exactly one cycle. Must-fires: `M_ARM_TIE_TMO` red on T1b only (1 of 6
+arms); `M_ARM_TMO_LATE` (a plain deadline + 1) stays, now red on T1c (its edge one past the
+deadline taken; 3 of 6 red) -- with the fix it no longer changes T1b; `M_FT_TMO_LATE` red on T2c.
+
+**Only the tie cycle changed.** The term reads `arm_hit[winner]` on a cycle where the winner is
+still armed and picked; any other cycle is untouched (all six T1 / T2 arms but T1b unchanged, and
+`M_ARM_TIE_TMO` reds T1b alone). Images of record, scanned (each lane's reachable words,
+`pe_isa._lane_cfg`; the list is `model/cert_stamp.IMAGES_OF_RECORD` + `_PENDING` + `fpga/images/`):
+
+| image | plain timed ARMs | tie possible | evidence |
+|---|---|---|---|
+| `fpga/images/usbdev_fpga.hex` | 0 (lane 0: 21 untimed, 2 FT) | no | no plain timed ARM |
+| `usbdev_dev.hex` (pending, `usbdev.image()`) | 0 (lane 0: 21 untimed, 2 FT) | no | no plain timed ARM |
+| `fpga/images/uart_rx_board.hex` | 0 (lane 0: 1 untimed) | no | no plain timed ARM |
+| `fpga/images/uart_rx_board_nostop.hex` | 0 (lane 0: 1 untimed) | no | no plain timed ARM |
+| `fpga/images/i2c_fram_fpga.hex` | 0 (no ARM; its parks are untimed) | no | no plain timed ARM |
+
+No image of record carries a plain timed ARM, so none can see the tie. Outside the record, the
+static universe's plain timed ARMs are test images only: `armnone_image` (PIN_NONE, never fires),
+`corpus_all5` lane 4 and `corpus_uartrx` lane 0 (timeout 300 each); gate_v2_equiv on the fix: corpus_uartrx
+identical to v1; corpus_all5's (non-admissible) difference is the pre-fix one (first at record 73,
+cycle 3311, as in CI before the fix), so neither reaches a tie.
+
+**Deferred.** After the lock (certificates): the lane-cert and Lean deadline model must treat the
+deadline as inclusive to match (docs/V2_PLAN.md LATER-26, a2).
