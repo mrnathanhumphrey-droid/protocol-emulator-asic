@@ -126,7 +126,7 @@ CLASSIFIED = {
     # formal/argmin_equiv.sby); the loop survives only in the generate branch
     # for other lane counts, which is not elaborated, so the point no longer
     # exists to classify.
-    ("src/pe_engine.v", 3991, "v_branch", "if"): (
+    ("src/pe_engine.v", 3995, "v_branch", "if"): (
         TOOL_DIVERGENT,
         "`if (hdr_done && !prime_unp) primed_q <= 1'b1;` -- the prime scan's "
         "COMPLETION test, which sits AFTER the `for` over lanes, not inside "
@@ -146,7 +146,7 @@ CLASSIFIED = {
         "number out of the artefact; do not reconstruct it from memory."),
 
     # ---- src/pe_engine.v --------------------------------------------------
-    ("src/pe_engine.v", 4087, "v_branch", "else"): (
+    ("src/pe_engine.v", 4091, "v_branch", "else"): (
         UNREACHABLE,
         "H_IDLE (line 1134) with `hdr_done` ALREADY SET. Every assignment that puts the "
         "header FSM into H_IDLE clears `hdr_done` in the same non-blocking "
@@ -156,7 +156,7 @@ CLASSIFIED = {
         "the arm of a condition that is true on every entry. ⭐ Checked "
         "structurally by `check_h_idle_clears` below rather than asserted, "
         "because the claim is about two specific lines and would rot."),
-    ("src/pe_engine.v", 4482, "v_branch", "else"): (
+    ("src/pe_engine.v", 4488, "v_branch", "else"): (
         UNREACHABLE,
         "ST_IDLE's `if (w_hv)` with no else: a dispatch winner whose HEAD is EMPTY. Since "
         "(b') (9c0df0c; agent 2 729111f) the dispatcher never picks a lane with an empty head: "
@@ -169,7 +169,7 @@ CLASSIFIED = {
         "its must-fire build), which the coverage sweep does not build. ⭐ Checked "
         "structurally by `check_whv_ready` below, because the claim rests on three lines "
         "that a refactor could separate."),
-    ("src/pe_engine.v", 4379, "v_line", "case"): (
+    ("src/pe_engine.v", 4385, "v_line", "case"): (
         UNREACHABLE,
         "The prefetch FSM's defensive `default`. `pst` is declared `[2:0]` and "
         "its four encodings P_SCAN/P_REQ/P_WAIT/P_CAP are 3'd0..3'd3, all "
@@ -177,7 +177,7 @@ CLASSIFIED = {
         "⭐ Verified mechanically by `check_full_case` below, which reads the "
         "encodings out of the source -- a hand-counted enumeration is the sort "
         "of claim that survives the addition of a fifth state."),
-    ("src/pe_engine.v", 4913, "v_line", "case"): (
+    ("src/pe_engine.v", 4919, "v_line", "case"): (
         UNREACHABLE,
         "The opcode `case`'s `default`. ⭐ v2 (Wilson 10-26): the opcode is 5 "
         "bits and the EIGHT BUILT opcodes are named in arms (OP_LEVEL .. "
@@ -196,7 +196,7 @@ CLASSIFIED = {
     # other lane, with the lane still LIVE -- the flag must report, never
     # stall. The entry is removed rather than kept, because a stale OWED claim
     # says something is untested when it is tested.
-    ("src/pe_engine.v", 5596, "v_line", "case"): (
+    ("src/pe_engine.v", 5602, "v_line", "case"): (
         UNREACHABLE,
         "The dispatch FSM's defensive `default`. `st` is declared `[1:0]` with "
         "three encodings ST_IDLE/ST_DRIVE/ST_WB = 2'd0..2'd2 at line 666; "
@@ -281,7 +281,7 @@ CLASSIFIED = {
     # `case (st)`, so none of the dispatch arm's own guards dominate it --
     # which is why it carries its own, and why `gate_program_index` classifies
     # both writes as members of the program-indexed family.
-    ("src/pe_engine.v", 5697, "v_branch", "else"): (
+    ("src/pe_engine.v", 5703, "v_branch", "else"): (
         OWED,
         "The `l_pin[i] < N_PINS` guard on the hold expiry. Its `else` is "
         "REACHABLE, not unreachable: a lane may legally name the RESERVED data "
@@ -301,7 +301,7 @@ CLASSIFIED = {
     # no input path, so the observed rise never came), and THAT is what covered
     # this branch on every sweep. With the fix it went dark -- which is the fix
     # working, and also a branch nothing legitimate is known to reach.
-    ("src/pe_engine.v", 5234, "v_branch", "if"): (
+    ("src/pe_engine.v", 5240, "v_branch", "if"): (
         OWED,
         "`ck_consume & ~l_ckgot`: a clocked SHIFTIN consumes a bit that was "
         "never captured, and reports it (`clk_stretch_err`). Covered before "
@@ -319,7 +319,7 @@ CLASSIFIED = {
     # clocked twin IS covered -- every clocked open-drain image runs at d = 9,
     # so the clamp sends them all down the direct path -- and the asymmetry is
     # the whole reason this one is debt rather than a waiver.
-    ("src/pe_engine.v", 4725, "v_branch", "else"): (
+    ("src/pe_engine.v", 4731, "v_branch", "else"): (
         OWED,
         "The `if (l_mode[cur])` inside the UNCLOCKED SHIFT's direct-drive arm, "
         "open-drain side. Reaching it needs an unclocked open-drain SHIFT whose "
@@ -333,7 +333,7 @@ CLASSIFIED = {
         "⚠ NOT waived as unreachable: it is reachable, by exactly the class "
         "of program the clamp was written for, and leaving the clamp's own "
         "fallback untested is how a safety path rots."),
-    ("src/pe_engine.v", 4596, "v_branch", "else"): (
+    ("src/pe_engine.v", 4602, "v_branch", "else"): (
         UNREACHABLE,
         "The local `if (pin_real)` inside the SELF-CLOCKED SHIFT's LOW phase. "
         "Its `else` cannot be taken: the enclosing case label is "
@@ -343,7 +343,7 @@ CLASSIFIED = {
         "at the enclosing arm -- and widening that window is refused, since the "
         "gate's own docstring records a `clk_real` 30 lines away falsely "
         "guarding a deliberately unguarded mutant arm."),
-    ("src/pe_engine.v", 4629, "v_branch", "else"): (
+    ("src/pe_engine.v", 4635, "v_branch", "else"): (
         UNREACHABLE,
         "The `if (clk_real)` around the LOW phase's CLOCK write. Unreachable "
         "`else`: this block runs only under `ck_shift`, which is DEFINED as "
@@ -351,14 +351,14 @@ CLASSIFIED = {
         "conjunct of the condition that got us here. ⚠ It is still written, "
         "because the guard must be visible at the indexed write rather than "
         "inferred through a wire's definition."),
-    ("src/pe_engine.v", 4649, "v_branch", "else"): (
+    ("src/pe_engine.v", 4655, "v_branch", "else"): (
         UNREACHABLE,
         "The same `if (clk_real)` around the HIGH phase's clock write, "
         "unreachable for the identical reason -- `ck_shift` carries "
         "`clk_real`. Both phases guard separately because a guard shared "
         "across two write groups is how the 1.6x refusal first failed: it "
         "suppressed the data write and let the clock write run anyway."),
-    ("src/pe_engine.v", 4719, "v_branch", "else"): (
+    ("src/pe_engine.v", 4725, "v_branch", "else"): (
         UNREACHABLE,
         "The local `if (pin_real)` inside the UNCLOCKED SHIFT body. Same "
         "structure as the clocked one at 1621 and unreachable for the same "
@@ -366,7 +366,7 @@ CLASSIFIED = {
         "CODE: inserting the clocked arm pushed the case label's own guard "
         "more than 60 lines away from five writes that were fine the day "
         "before, which is exactly the drift that window exists to detect."),
-    ("src/pe_engine.v", 4859, "v_branch", "if"): (
+    ("src/pe_engine.v", 4865, "v_branch", "if"): (
         UNREACHABLE,
         "`if (ck_shiftin & ack_drv[1]) pin_out[a_pin] <= ack_drv[0];` -- the "
         "TRUE arm cannot be taken in a clean build, because `ack_drv` is "
@@ -554,11 +554,11 @@ CLASSIFIED[('src/project.v', 4112, 'v_branch', 'else')] = (
 
 # 11-20: the second sweep batch's written reasons (assertion fire arms, a
 # structurally empty else; the never-called `len_of` was deleted 11-20, Wilson)
-CLASSIFIED[('src/pe_engine.v', 1852, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 1854, 'v_branch', 'if')] = (
     UNREACHABLE, "the FLAG1 assertion's fire arm (Wilson 11-19: at most ONE flag's posted count moves per cycle). The engine has one writeback per cycle and OP_FLAG_SET is the only writer of `fl_post`, adding 1 to the one flag its word names, so `fl_n` (the summed posted-count deltas this cycle) is 0 or 1 and `fl_n > 1` is false in every shipped build. It fires only under `M_FLAG_POST2` (a POST that also counts its neighbour), its planted case, run by run_flags and monitor_mustfire, which the coverage sweep does not build. A tripwire, not a path; re-check if a second POST writer or a second writeback port is ever added.")
-CLASSIFIED[('src/pe_engine.v', 2186, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 2188, 'v_branch', 'if')] = (
     UNREACHABLE, "the K8 assertion's fire arm (Wilson 11-19: a lane is never flushed again within 2 cycles of its last flush; Lean takes K8 as a premise). In the shipped build every flush path ORs into `flush_ev` and none re-fires inside the two quiet cycles, so `flush_ev[k] && (k8_f1[k] || k8_f2[k])` is false. It fires only under `M_FT_REFLUSH` (the FT edge's flush applied twice), K8's must-fire, run by run_arm2 A4-K8 and monitor_mustfire, which the coverage sweep does not build. A tripwire, not a path; a new flush path must OR into `flush_ev` or K8 is blind.")
-CLASSIFIED[('src/pe_engine.v', 4892, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 4898, 'v_branch', 'else')] = (
     UNREACHABLE, "DRIVE_SAMPLE's dispatch: `if (ds_refuse) ... else if (pin_real) ...` with no final else. `ds_refuse` (line 2831) is `~pin_real | ~pinb_real | (a_pin == a_pinb) | (clk_real & ...)`, so the `else if` is reached only with ds_refuse = 0, which forces pin_real = 1: the condition is true on every entry and its else arm is structurally empty. Under `M_NOOP_DRIVES` pin_real is the constant 1, so no build reaches it either. Re-check if `~pin_real` ever leaves `ds_refuse`.")
 
 # ---- the slot buffer's points (Wilson 11-24: every assertion gets a must-fire; a point a
@@ -566,63 +566,63 @@ CLASSIFIED[('src/pe_engine.v', 4892, 'v_branch', 'else')] = (
 # uncovered list (probe_cov_1124b) and mapped to this tree; each fire arm's mutant was RUN and seen
 # to print THIS line's message (R:/claude_scratch/s12c/park1/assertmap.out -- scratch evidence; the
 # gated kill is the runner named).
-CLASSIFIED[('src/pe_engine.v', 3682, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3685, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTRAISE assertion's fire arm (issue at capture: an ARM captured last cycle has its slot request raised). A passing run never reaches it. It fires under `M_SLOT_RAISE_LATE`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3692, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTNPF assertion's fire arm (no slot issue past a no-prefetch word, a full buffer or an empty head). A passing run never reaches it. It fires under `M_SLOT_PAST_NPF`, measured 11-24 on slotbuf_npf, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3695, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTPRIME assertion's fire arm (no slot issue before `primed` (K12)). A passing run never reaches it. It fires under `M_SLOT_BEFORE_PRIME`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+    UNREACHABLE, "the SLOTNPF assertion's fire arm (no slot issue past a no-prefetch word, a full buffer or an empty head). A passing run never reaches it. It fires under `M_SLOT_PAST_NPF`, measured 11-24 on slotbuf_npf, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3698, 'v_branch', 'if')] = (
+    UNREACHABLE, "the SLOTPRIME assertion's fire arm (no slot issue before `primed` (K12)). A passing run never reaches it. It fires under `M_SLOT_BEFORE_PRIME`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3701, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTUSB assertion's fire arm (the slot issue never ahead of USB receive's branch-1 refill (its first clause)). A passing run never reaches it. It fires under `M_SLOT_OVER_USB`, measured 11-24 on slotbuf_usb, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3702, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTFCFS assertion's fire arm (slot requests served first-come-first-served). A passing run never reaches it. It fires under `M_SLOT_LIFO`, measured 11-24 on slotbuf_usb, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3705, 'v_branch', 'if')] = (
+    UNREACHABLE, "the SLOTFCFS assertion's fire arm (slot requests served first-come-first-served). A passing run never reaches it. It fires under `M_SLOT_LIFO`, measured 11-24 on slotbuf_usb, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3708, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTUSB assertion's fire arm (a slot request issuable at the scan is issued (its second clause, `else if`)). A passing run never reaches it. It fires under `M_SLOT_YIELD_UNGATED and M_SLOT_BELOW_BR1`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3709, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3712, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTMASK assertion's fire arm (no round-robin refill for a lane whose buffer holds a word). A passing run never reaches it. It fires under `M_SLOT_NOMASK`, measured 11-24 on slotbuf_mask, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3740, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3743, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTORD assertion's fire arm (the head holds the word of the lane's PC (shadow addresses)). A passing run never reaches it. It fires under `M_FT_NO_PKILL (and nine others)`, measured 11-24 on ftflush quick, flip 123, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3745, 'v_branch', 'if')] = (
-    UNREACHABLE, "the FTKEEP assertion's fire arm (K1: the edge word, held or arriving, is the head after the FT flush). A passing run never reaches it. It fires under `M_FT_DROP_EDGE`, measured 11-24 on ftflush fall, flip 120, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3748, 'v_branch', 'if')] = (
+    UNREACHABLE, "the FTKEEP assertion's fire arm (K1: the edge word, held or arriving, is the head after the FT flush). A passing run never reaches it. It fires under `M_FT_DROP_EDGE`, measured 11-24 on ftflush fall, flip 120, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3751, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTDROP assertion's fire arm (K2: nothing but the edge word survives the FT flush). A passing run never reaches it. It fires under `M_FT_KEEP_TMO`, measured 11-24 on ftflush fall, flip 121, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3753, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3756, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTREL assertion's fire arm (K4: the lane is released the cycle after its FT edge). A passing run never reaches it. It fires under `M_FT_REL_LATE`, measured 11-24 on ftflush fall, flip 120, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3773, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3776, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTTMO assertion's fire arm (K6: no PC+2 held the cycle after a FALLTHROUGH timeout). A passing run never reaches it. It fires under `M_FT_TMO_KEEP`, measured 11-24 on ftflush loop, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3779, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3782, 'v_branch', 'if')] = (
     UNREACHABLE, "the TMOPICK assertion's fire arm (the FT timeout pick is one ST_IDLE cycle with no dispatch). A passing run never reaches it. It fires under `M_TMOPICK_DISPATCH`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3787, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3790, 'v_branch', 'if')] = (
     UNREACHABLE, "the K9 assertion's fire arm (ScanOk: no fetch for a lane in the cycle its FT edge flushes it). A passing run never reaches it. It fires under `M_FT_SCAN_RACE`, measured 11-24 on ftflush quick_b7, flip 268, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3794, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3797, 'v_branch', 'if')] = (
     UNREACHABLE, "the K10 assertion's fire arm (an edge acts only from the arming writeback + 1). A passing run never reaches it. It fires under `M_K10_EARLY`, measured 11-24 on ftflush fall, flip 119, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3799, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3802, 'v_branch', 'if')] = (
     UNREACHABLE, "the K11 assertion's fire arm (never an armed lane chosen before its deadline). A passing run never reaches it. It fires under `M_K11_EARLY`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3803, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3806, 'v_branch', 'if')] = (
     UNREACHABLE, "the BPRIME assertion's fire arm (sched_bprime: the dispatcher's winner has a valid head). A passing run never reaches it. It fires under `M_GLOBAL_STALL`, measured 11-24 on slotbuf_fcfs, killed ON THIS LINE by test/run_slotbuf.py (slotbuf_fcfs, BPRIME 2240) and by test/run_mutants.py (corpus_all5, progress.vh), and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3808, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3811, 'v_branch', 'if')] = (
     UNREACHABLE, "the NAMES assertion's fire arm (sched_names_ready: a decision cycle with a ready lane names one). A passing run never reaches it. It fires under `M_SCHED_SKIP`, measured 11-24 on ftflush fall, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3814, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3817, 'v_branch', 'if')] = (
     UNREACHABLE, "the PARKFLAGS assertion's fire arm (park item 1: a lane armed by its park carries no FT / QUAL flag). A passing run never reaches it. It fires under `M_PARK_KEEPS_FT and M_PARK_KEEPS_QUAL`, measured 11-24 on ftflush parkft / parkqual, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3818, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3821, 'v_branch', 'if')] = (
     UNREACHABLE, "the PARKEND assertion's fire arm (park item 2: the lane is unparked the cycle after its park's rise). A passing run never reaches it. It fires under `M_PARK_STUCK`, measured 11-24 on ftflush parkft and the park witness, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3822, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3825, 'v_branch', 'if')] = (
     UNREACHABLE, "the STRETCHFALSE assertion's fire arm (the stretch watchdog never halts a lane whose rise came). A passing run never reaches it. It fires under `M_PARK_STUCK`, measured 11-24 on the park witness (CK_PRE 4), killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3827, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3830, 'v_branch', 'if')] = (
     UNREACHABLE, "the PARKARM assertion's fire arm (a plain ARM never writes back on a lane still marked parked). A passing run never reaches it. It fires under `M_PARKARM_MARK`, measured 11-24 on ftflush parkpp, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3832, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3835, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE assertion's fire arm (the edge tag only on a valid slot (its slot clause)). A passing run never reaches it. It fires under `M_TMO_TAG_KEEP`, measured 11-24 on ftflush loop, no edge (41 hits); M_TAG_STALE never reaches this clause (780 edge runs, 0), killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3836, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3839, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE assertion's fire arm (the edge tag only on a full buffer (its buffer clause)). A passing run never reaches it. It fires under `M_TAG_STALE`, measured 11-24 on ftflush spare / quick / dw1, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 4446, 'v_branch', 'if')] = (
-    OWED, "`tg_s[hix[winner]]` at an FT timeout: the edge word in the HEAD while the lane is FT-armed. Agent 2's lemma (a) (Wilson 11-24, the K6 placement ruling) says it never is: the RTL never files the edge word into the head while armed (`cix = pedge ? six : ...`). 0 hits over the 11-24 probes (740 images, ~10,360 runs) and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
-CLASSIFIED[('src/pe_engine.v', 5830, 'v_line', 'elsif')] = (
-    OWED, "the FT edge's keep from the HEAD (`ft_kv[i][0]`): the edge word in the head at the edge. Same claim as the timeout's head clause -- agent 2's lemma (a) (Wilson 11-24). 0 hits over the 11-24 probes and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
-CLASSIFIED[('src/pe_engine.v', 5835, 'v_line', 'else')] = (
-    OWED, 'the FT edge with NO edge word anywhere (`keepnone`, the refetch branch): 0 over the run_ftflush sweeps (3,253 runs at 11-22, 1,463 at 11-24) and the 11-24 probes. Agent 2\'s "never absent" lemma decides it (Wilson 11-22); run_ftflush reports it as PENDING. OWED until the lemma lands or a case reaches it.')
-CLASSIFIED[('src/pe_engine.v', 4450, 'v_branch', 'if')] = (
-    OWED, "the K6 drop killing the winner's own in-flight edge-word fetch (P_REQ / P_WAIT with `pedge`) at its FT timeout. No image reaches it: the 11-24 probes (740 images, start-up order with timeouts 2..40) gave 0. ft_tmo_drop (agent 2, FtDrop.lean) proves the drop CORRECT if reached, not that it is unreachable. OWED to an image that times out with the edge word's fetch still in flight, or a lemma that it cannot be.")
 CLASSIFIED[('src/pe_engine.v', 4452, 'v_branch', 'if')] = (
+    OWED, "`tg_s[hix[winner]]` at an FT timeout: the edge word in the HEAD while the lane is FT-armed. Agent 2's lemma (a) (Wilson 11-24, the K6 placement ruling) says it never is: the RTL never files the edge word into the head while armed (`cix = pedge ? six : ...`). 0 hits over the 11-24 probes (740 images, ~10,360 runs) and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
+CLASSIFIED[('src/pe_engine.v', 5836, 'v_line', 'elsif')] = (
+    OWED, "the FT edge's keep from the HEAD (`ft_kv[i][0]`): the edge word in the head at the edge. Same claim as the timeout's head clause -- agent 2's lemma (a) (Wilson 11-24). 0 hits over the 11-24 probes and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
+CLASSIFIED[('src/pe_engine.v', 5841, 'v_line', 'else')] = (
+    OWED, 'the FT edge with NO edge word anywhere (`keepnone`, the refetch branch): 0 over the run_ftflush sweeps (3,253 runs at 11-22, 1,463 at 11-24) and the 11-24 probes. Agent 2\'s "never absent" lemma decides it (Wilson 11-22); run_ftflush reports it as PENDING. OWED until the lemma lands or a case reaches it.')
+CLASSIFIED[('src/pe_engine.v', 4456, 'v_branch', 'if')] = (
+    OWED, "the K6 drop killing the winner's own in-flight edge-word fetch (P_REQ / P_WAIT with `pedge`) at its FT timeout. No image reaches it: the 11-24 probes (740 images, start-up order with timeouts 2..40) gave 0. ft_tmo_drop (agent 2, FtDrop.lean) proves the drop CORRECT if reached, not that it is unreachable. OWED to an image that times out with the edge word's fetch still in flight, or a lemma that it cannot be.")
+CLASSIFIED[('src/pe_engine.v', 4458, 'v_branch', 'if')] = (
     OWED, "the K6 drop of the winner's own capture when it lands in the BUFFER (`cap_tobuf`) in the timeout's cycle. The slot arm is reached (run_ftflush fall_b2_t1, killed by M_FT_TMO_CAPKEEP); the buffer arm is not -- 0 over the 11-24 probes. OWED to an image whose timeout lands on a buffered edge-word capture, or a lemma that it cannot.")
 
 #: ⭐ 11-18 (Wilson): EACH CEILING HAS ITS POINT LIST in test/coverage_points/ (see
@@ -854,42 +854,42 @@ ANCHOR_TEXT = {
     # `if (clk_real) begin` in their original order. The serial-select entry
     # (old 1021) is RETIRED: TF2 replaced that loop with a tree for
     # N_LANES = 5, so the branch is no longer elaborated (see CLASSIFIED).
-    ("src/pe_engine.v", 3991):
+    ("src/pe_engine.v", 3995):
         "if (hdr_done && !prime_unp) primed_q <= 1'b1;",
     # the self-clocked arms' redundant-by-construction guards. ⭐ TWO PAIRS
     # SHARE THEIR TEXT (`if (pin_real) begin` at 1621/1694, `if (clk_real)
     # begin` at 1630/1641), which is exactly why the anchor is keyed on the
     # LINE and the text is the drift check rather than the identifier.
-    ("src/pe_engine.v", 4596):
+    ("src/pe_engine.v", 4602):
         "if (pin_real) begin",
     # ⛔ THE TWO RULING-H ENTRIES NEED ANCHORS LIKE EVERY OTHER, and the
     # first version of them did not have any -- so `reanchor.py` could not move
     # them when the hold's own edits shifted the file, and the gate failed on a
     # classification that had slid off its line. The gate already demands this
     # ("Add it to ANCHOR_TEXT"); I had simply not met it.
-    ("src/pe_engine.v", 4725):
+    ("src/pe_engine.v", 4731):
         "if (l_mode[cur]) begin",
-    ("src/pe_engine.v", 5697):
+    ("src/pe_engine.v", 5703):
         "if (l_pin[i] < N_PINS[PINW-1:0]) begin",
-    ("src/pe_engine.v", 4629):
+    ("src/pe_engine.v", 4635):
         "if (clk_real) begin",
-    ("src/pe_engine.v", 4649):
+    ("src/pe_engine.v", 4655):
         "if (clk_real) begin",
-    ("src/pe_engine.v", 4719):
+    ("src/pe_engine.v", 4725):
         "if (pin_real) begin",
-    ("src/pe_engine.v", 4859):
+    ("src/pe_engine.v", 4865):
         "if (ck_shiftin & ack_drv[1]) pin_out[a_pin] <= ack_drv[0];",
-    ("src/pe_engine.v", 4087):
+    ("src/pe_engine.v", 4091):
         "H_IDLE: if (!hdr_done) begin",
-    ("src/pe_engine.v", 4482):
+    ("src/pe_engine.v", 4488):
         "if (w_hv) begin",
-    ("src/pe_engine.v", 5234):
+    ("src/pe_engine.v", 5240):
         "if (ck_consume & ~l_ckgot[cur]) begin",
-    ("src/pe_engine.v", 4379):
+    ("src/pe_engine.v", 4385):
         "default: pst <= P_SCAN;",
-    ("src/pe_engine.v", 4913):
+    ("src/pe_engine.v", 4919):
         "default: ;",
-    ("src/pe_engine.v", 5596):
+    ("src/pe_engine.v", 5602):
         "default: st <= ST_IDLE;",
     # `src/project.v` 557 -- `if (RX_SERIAL != 0) begin` -- is gone with the
     # parameter. ⭐ THE ANCHOR IS WHAT MADE THAT SAFE TO DO: the source text
@@ -953,42 +953,42 @@ ANCHOR_TEXT.update({
     ('src/project.v', 3549): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_S3 && p_lt_s0 !== (`P_A < `P_B)) begin",
     ('src/project.v', 3554): 'if (u_ops_a.PA_SHX != PA_SHX || u_ops_a.PA_SH != PA_SH || u_ops_a.PA_XB != PA_XB ||',
     ('src/project.v', 4112): "if (ck_nmsg != 8'hFF) ck_nmsg <= ck_nmsg + 8'd1;",
-    ('src/pe_engine.v', 1852): 'if (fl_n > 1)',
-    ('src/pe_engine.v', 2186): 'if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))',
-    ('src/pe_engine.v', 4892): 'end else if (pin_real) begin',
+    ('src/pe_engine.v', 1854): 'if (fl_n > 1)',
+    ('src/pe_engine.v', 2188): 'if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))',
+    ('src/pe_engine.v', 4898): 'end else if (pin_real) begin',
 })
 
 # the slot buffer's points (Wilson 11-24), keyed to this tree
 ANCHOR_TEXT.update({
-    ('src/pe_engine.v', 3682): "if (ck_arm_q && sq_n[ck_arm_l] != 2'd2)",
-    ('src/pe_engine.v', 3692): 'if (!ck_ok[pl])',
-    ('src/pe_engine.v', 3695): 'if (!ck_pr)',
-    ('src/pe_engine.v', 3698): 'if (ck_usbp)',
-    ('src/pe_engine.v', 3702): 'if (ck_sq[ck_k] && ck_k != pl && ck_t[ck_k] < ck_t[pl])',
-    ('src/pe_engine.v', 3705): 'end else if (ck_scan && |ck_sq && !(ck_usbp && pst == P_REQ && pl == USB_LANE[LW-1:0])) begin',
-    ('src/pe_engine.v', 3709): 'if (ck_scan && pst == P_REQ && !pbr1 && ck_bv[pl])',
-    ('src/pe_engine.v', 3740): 'if (l_live[ck_k] && l_actv[hix[ck_k]] && sh_a[hix[ck_k]] !== l_pc[ck_k])',
-    ('src/pe_engine.v', 3745): 'if (ck_fh[ck_k] && !l_actv[hix[ck_k]])',
-    ('src/pe_engine.v', 3748): 'if (l_actv[six[ck_k]] || l_bufv[ck_k])',
-    ('src/pe_engine.v', 3753): 'if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow +',
-    ('src/pe_engine.v', 3773): 'if (ck_tv && ((l_actv[hix[ck_tl]] && sh_a[hix[ck_tl]] == ck_ta) ||',
-    ('src/pe_engine.v', 3779): 'if (ck_tv && st != ST_IDLE)',
-    ('src/pe_engine.v', 3787): 'if (ck_k9v && pst != P_SCAN && ck_k9f[pl])',
-    ('src/pe_engine.v', 3794): 'if (arm_hit[ck_k] && st == ST_WB && cur == ck_k && cur_act[ACT_W-1 -: OP_W] == OP_ARM)',
-    ('src/pe_engine.v', 3799): 'if (l_armed[winner] && (l_notmo[winner] || tf_diff(now, l_timestamp[winner])))',
-    ('src/pe_engine.v', 3803): 'if (!l_actv[hix[winner]])',
-    ('src/pe_engine.v', 3808): 'if (ck_dec && |ck_rdy && !dec_v)',
-    ('src/pe_engine.v', 3814): 'if (l_ckpark[ck_k] && l_armed[ck_k] && (l_armft[ck_k] || l_armqual[ck_k]))',
-    ('src/pe_engine.v', 3818): 'if (ck_pe[ck_k] && l_ckpark[ck_k])',
-    ('src/pe_engine.v', 3822): 'if (l_ckpark[ck_k] && !l_armed[ck_k] && (l_ckwdog[ck_k] >= CK_STRETCH_TO[CKW-1:0]))',
-    ('src/pe_engine.v', 3827): 'if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])',
-    ('src/pe_engine.v', 3832): 'if (tg_s[ck_k] && !l_actv[ck_k])',
-    ('src/pe_engine.v', 3836): 'if (tg_b[ck_k] && !l_bufv[ck_k])',
-    ('src/pe_engine.v', 4446): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
-    ('src/pe_engine.v', 4450): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
-    ('src/pe_engine.v', 4452): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
-    ('src/pe_engine.v', 5830): 'end else if (ft_kv[i][0]) begin',
-    ('src/pe_engine.v', 5835): 'end else if (ft_kv[i][3] | ft_kv[i][2]) begin',
+    ('src/pe_engine.v', 3685): "if (ck_arm_q && sq_n[ck_arm_l] != 2'd2)",
+    ('src/pe_engine.v', 3695): 'if (!ck_ok[pl])',
+    ('src/pe_engine.v', 3698): 'if (!ck_pr)',
+    ('src/pe_engine.v', 3701): 'if (ck_usbp)',
+    ('src/pe_engine.v', 3705): 'if (ck_sq[ck_k] && ck_k[LW-1:0] != pl && ck_t[ck_k] < ck_t[pl])',
+    ('src/pe_engine.v', 3708): 'end else if (ck_scan && |ck_sq && !(ck_usbp && pst == P_REQ && pl == USB_LANE[LW-1:0])) begin',
+    ('src/pe_engine.v', 3712): 'if (ck_scan && pst == P_REQ && !pbr1 && ck_bv[pl])',
+    ('src/pe_engine.v', 3743): 'if (l_live[ck_k] && l_actv[hix[ck_k]] && sh_a[hix[ck_k]] !== l_pc[ck_k])',
+    ('src/pe_engine.v', 3748): 'if (ck_fh[ck_k] && !l_actv[hix[ck_k]])',
+    ('src/pe_engine.v', 3751): 'if (l_actv[six[ck_k]] || l_bufv[ck_k])',
+    ('src/pe_engine.v', 3756): 'if (!ck_fpk[ck_k] && l_timestamp[ck_k] !== ck_fnow +',
+    ('src/pe_engine.v', 3776): 'if (ck_tv && ((l_actv[hix[ck_tl]] && sh_a[hix[ck_tl]] == ck_ta) ||',
+    ('src/pe_engine.v', 3782): 'if (ck_tv && st != ST_IDLE)',
+    ('src/pe_engine.v', 3790): 'if (ck_k9v && pst != P_SCAN && ck_k9f[pl])',
+    ('src/pe_engine.v', 3797): 'if (arm_hit[ck_k] && st == ST_WB && cur == ck_k[LW-1:0] && cur_act[ACT_W-1 -: OP_W] == OP_ARM)',
+    ('src/pe_engine.v', 3802): 'if (l_armed[winner] && (l_notmo[winner] || tf_diff(now, l_timestamp[winner])))',
+    ('src/pe_engine.v', 3806): 'if (!l_actv[hix[winner]])',
+    ('src/pe_engine.v', 3811): 'if (ck_dec && |ck_rdy && !dec_v)',
+    ('src/pe_engine.v', 3817): 'if (l_ckpark[ck_k] && l_armed[ck_k] && (l_armft[ck_k] || l_armqual[ck_k]))',
+    ('src/pe_engine.v', 3821): 'if (ck_pe[ck_k] && l_ckpark[ck_k])',
+    ('src/pe_engine.v', 3825): 'if (l_ckpark[ck_k] && !l_armed[ck_k] && (l_ckwdog[ck_k] >= CK_STRETCH_TO[CKW-1:0]))',
+    ('src/pe_engine.v', 3830): 'if (st == ST_WB && cur_act[ACT_W-1 -: OP_W] == OP_ARM && l_ckpark[cur])',
+    ('src/pe_engine.v', 3835): 'if (tg_s[ck_k] && !l_actv[ck_k])',
+    ('src/pe_engine.v', 3839): 'if (tg_b[ck_k] && !l_bufv[ck_k])',
+    ('src/pe_engine.v', 4452): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
+    ('src/pe_engine.v', 4456): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
+    ('src/pe_engine.v', 4458): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
+    ('src/pe_engine.v', 5836): 'end else if (ft_kv[i][0]) begin',
+    ('src/pe_engine.v', 5841): 'end else if (ft_kv[i][3] | ft_kv[i][2]) begin',
 })
 
 # ---- 12-01: CI push 46741389478 (77faf8a), the 78 new uncovered points, keyed to a1/push2
@@ -1000,137 +1000,137 @@ ANCHOR_TEXT.update({
 #   * EN_WIN = 0's two arms: DEAD_CONFIG via FALLBACK_POINTS below.
 # ⚠ FTUSB and the two window `pin_real ?` lines are a1/push2 RTL after 77faf8a: keyed from the
 # source, unmeasured -- their reasons say so.
-CLASSIFIED[('src/pe_engine.v', 1853, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 1855, 'v_branch', 'if')] = (
     UNREACHABLE, "the FLAG1 monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 1852 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 1852's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 1852 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 1853, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 1855, 'v_branch', 'else')] = (
     OWED, "the FLAG1 monitor's print gate, ELSE arm: line 1852's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 1852, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 2187, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 2189, 'v_branch', 'if')] = (
     UNREACHABLE, "the K8 monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 2186 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 2186's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 2186 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 2187, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 2189, 'v_branch', 'else')] = (
     OWED, "the K8 monitor's print gate, ELSE arm: line 2186's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 2186, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3683, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3686, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTRAISE monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3682 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3682's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3682 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3683, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3686, 'v_branch', 'else')] = (
     OWED, "the SLOTRAISE monitor's print gate, ELSE arm: line 3682's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3682, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3693, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTNPF monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3692 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3692's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3692 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3693, 'v_branch', 'else')] = (
-    OWED, "the SLOTNPF monitor's print gate, ELSE arm: line 3692's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3692, whose entry says UNREACHABLE on a passing run.")
 CLASSIFIED[('src/pe_engine.v', 3696, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTPRIME monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3695 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3695's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3695 is. A tripwire, not a path.")
+    UNREACHABLE, "the SLOTNPF monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3692 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3692's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3692 is. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3696, 'v_branch', 'else')] = (
-    OWED, "the SLOTPRIME monitor's print gate, ELSE arm: line 3695's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3695, whose entry says UNREACHABLE on a passing run.")
+    OWED, "the SLOTNPF monitor's print gate, ELSE arm: line 3692's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3692, whose entry says UNREACHABLE on a passing run.")
 CLASSIFIED[('src/pe_engine.v', 3699, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTUSB monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3698 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3698's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3698 is. A tripwire, not a path.")
+    UNREACHABLE, "the SLOTPRIME monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3695 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3695's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3695 is. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3699, 'v_branch', 'else')] = (
+    OWED, "the SLOTPRIME monitor's print gate, ELSE arm: line 3695's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3695, whose entry says UNREACHABLE on a passing run.")
+CLASSIFIED[('src/pe_engine.v', 3702, 'v_branch', 'if')] = (
+    UNREACHABLE, "the SLOTUSB monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3698 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3698's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3698 is. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3702, 'v_branch', 'else')] = (
     OWED, "the SLOTUSB monitor's print gate, ELSE arm: line 3698's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3698, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3703, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTFCFS monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3702 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3702's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3702 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3703, 'v_branch', 'else')] = (
-    OWED, "the SLOTFCFS monitor's print gate, ELSE arm: line 3702's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3702, whose entry says UNREACHABLE on a passing run.")
 CLASSIFIED[('src/pe_engine.v', 3706, 'v_branch', 'if')] = (
-    UNREACHABLE, "the SLOTUSB monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3703 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3703's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3703 is. A tripwire, not a path.")
+    UNREACHABLE, "the SLOTFCFS monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3702 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3702's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3702 is. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3706, 'v_branch', 'else')] = (
+    OWED, "the SLOTFCFS monitor's print gate, ELSE arm: line 3702's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3702, whose entry says UNREACHABLE on a passing run.")
+CLASSIFIED[('src/pe_engine.v', 3709, 'v_branch', 'if')] = (
+    UNREACHABLE, "the SLOTUSB monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3703 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3703's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3703 is. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3709, 'v_branch', 'else')] = (
     OWED, "the SLOTUSB monitor's print gate, ELSE arm: line 3703's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3703, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3710, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3713, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTMASK monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3709 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3709's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3709 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3710, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3713, 'v_branch', 'else')] = (
     OWED, "the SLOTMASK monitor's print gate, ELSE arm: line 3709's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3709, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3741, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3744, 'v_branch', 'if')] = (
     UNREACHABLE, "the SLOTORD monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3740 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3740's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3740 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3741, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3744, 'v_branch', 'else')] = (
     OWED, "the SLOTORD monitor's print gate, ELSE arm: line 3740's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3740, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3746, 'v_branch', 'if')] = (
-    UNREACHABLE, "the FTKEEP monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3745 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3745's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3745 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3746, 'v_branch', 'else')] = (
-    OWED, "the FTKEEP monitor's print gate, ELSE arm: line 3745's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3745, whose entry says UNREACHABLE on a passing run.")
 CLASSIFIED[('src/pe_engine.v', 3749, 'v_branch', 'if')] = (
-    UNREACHABLE, "the FTDROP monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3748 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3748's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3748 is. A tripwire, not a path.")
+    UNREACHABLE, "the FTKEEP monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3745 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3745's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3745 is. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 3749, 'v_branch', 'else')] = (
+    OWED, "the FTKEEP monitor's print gate, ELSE arm: line 3745's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3745, whose entry says UNREACHABLE on a passing run.")
+CLASSIFIED[('src/pe_engine.v', 3752, 'v_branch', 'if')] = (
+    UNREACHABLE, "the FTDROP monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3748 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3748's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3748 is. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3752, 'v_branch', 'else')] = (
     OWED, "the FTDROP monitor's print gate, ELSE arm: line 3748's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3748, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3755, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3758, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTREL monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3753 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3753's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3753 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3755, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3758, 'v_branch', 'else')] = (
     OWED, "the FTREL monitor's print gate, ELSE arm: line 3753's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3753, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3765, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3768, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTUSB assertion's fire arm (POS-4, Wilson 12-01 OD-12: the USB lane's HALF FALLTHROUGH edge finds its edge word -- a USB receive -- READY, so the head is valid the cycle after the flush). A passing run never reaches it. It fires under `M_FT_USB_NORAISE` (the USB lane's FT ARM raises no slot request), killed by test/run_usbaddr.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
-CLASSIFIED[('src/pe_engine.v', 3766, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3769, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTUSB monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3765 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3765's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3765 is. A tripwire, not a path. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
-CLASSIFIED[('src/pe_engine.v', 3766, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3769, 'v_branch', 'else')] = (
     OWED, "the FTUSB monitor's print gate, ELSE arm: line 3765's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3765, whose entry says UNREACHABLE on a passing run. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
-CLASSIFIED[('src/pe_engine.v', 3776, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3779, 'v_branch', 'if')] = (
     UNREACHABLE, "the FTTMO monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3773 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3773's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3773 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3776, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3779, 'v_branch', 'else')] = (
     OWED, "the FTTMO monitor's print gate, ELSE arm: line 3773's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3773, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3780, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3783, 'v_branch', 'if')] = (
     UNREACHABLE, "the TMOPICK monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3779 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3779's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3779 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3780, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3783, 'v_branch', 'else')] = (
     OWED, "the TMOPICK monitor's print gate, ELSE arm: line 3779's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3779, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3788, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3791, 'v_branch', 'if')] = (
     UNREACHABLE, "the K9 monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3787 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3787's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3787 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3788, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3791, 'v_branch', 'else')] = (
     OWED, "the K9 monitor's print gate, ELSE arm: line 3787's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3787, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3795, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3798, 'v_branch', 'if')] = (
     UNREACHABLE, "the K10 monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3794 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3794's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3794 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3795, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3798, 'v_branch', 'else')] = (
     OWED, "the K10 monitor's print gate, ELSE arm: line 3794's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3794, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3800, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3803, 'v_branch', 'if')] = (
     UNREACHABLE, "the K11 monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3799 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3799's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3799 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3800, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3803, 'v_branch', 'else')] = (
     OWED, "the K11 monitor's print gate, ELSE arm: line 3799's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3799, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3804, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3807, 'v_branch', 'if')] = (
     UNREACHABLE, "the BPRIME monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3803 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3803's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3803 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3804, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3807, 'v_branch', 'else')] = (
     OWED, "the BPRIME monitor's print gate, ELSE arm: line 3803's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3803, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3809, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3812, 'v_branch', 'if')] = (
     UNREACHABLE, "the NAMES monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3808 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3808's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3808 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3809, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3812, 'v_branch', 'else')] = (
     OWED, "the NAMES monitor's print gate, ELSE arm: line 3808's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3808, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3815, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3818, 'v_branch', 'if')] = (
     UNREACHABLE, "the PARKFLAGS monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3814 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3814's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3814 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3815, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3818, 'v_branch', 'else')] = (
     OWED, "the PARKFLAGS monitor's print gate, ELSE arm: line 3814's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3814, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3819, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3822, 'v_branch', 'if')] = (
     UNREACHABLE, "the PARKEND monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3818 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3818's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3818 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3819, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3822, 'v_branch', 'else')] = (
     OWED, "the PARKEND monitor's print gate, ELSE arm: line 3818's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3818, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3823, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3826, 'v_branch', 'if')] = (
     UNREACHABLE, "the STRETCHFALSE monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3822 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3822's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3822 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3823, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3826, 'v_branch', 'else')] = (
     OWED, "the STRETCHFALSE monitor's print gate, ELSE arm: line 3822's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3822, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3828, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3831, 'v_branch', 'if')] = (
     UNREACHABLE, "the PARKARM monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3827 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3827's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3827 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3828, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3831, 'v_branch', 'else')] = (
     OWED, "the PARKARM monitor's print gate, ELSE arm: line 3827's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3827, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3833, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3836, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3832 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3832's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3832 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3833, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3836, 'v_branch', 'else')] = (
     OWED, "the TAGSTALE monitor's print gate, ELSE arm: line 3832's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3832, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3837, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 3840, 'v_branch', 'if')] = (
     UNREACHABLE, "the TAGSTALE monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3836 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3836's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the mutant that makes it fire. Dark exactly as long as line 3836 is. A tripwire, not a path.")
-CLASSIFIED[('src/pe_engine.v', 3837, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 3840, 'v_branch', 'else')] = (
     OWED, "the TAGSTALE monitor's print gate, ELSE arm: line 3836's condition true BEFORE the first reset, the report suppressed (3a8f49d). ⚠ NOT CLAIMED UNREACHABLE: under an arbitrary initial state the monitored state can satisfy the condition before reset -- 3a8f49d's corpus_trace run saw FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE do so at the first edge (8000) -- and suppressing that is this arm's whole job. The swept benches under the three rand-reset modes leave it dark (CI 46741389478, Verilator 5.053). No functional test is owed; it is listed so a sweep that DOES reach it turns red and is read, because reaching it also covers line 3836, whose entry says UNREACHABLE on a passing run.")
-CLASSIFIED[('src/pe_engine.v', 3104, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 3106, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `ts_n`'s `win_fire[gi] ? now` -- the window's verdict (early or late) restamps the lane.")
-CLASSIFIED[('src/pe_engine.v', 4907, 'v_line', 'case')] = (
+CLASSIFIED[('src/pe_engine.v', 4913, 'v_line', 'case')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `OP_WIN: ;` in the dispatch's pin case -- WIN moves no pin.")
-CLASSIFIED[('src/pe_engine.v', 4972, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4978, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `if (a_cnt[2])` -- a WINDOWED ARM (count bit 2) at dispatch.")
-CLASSIFIED[('src/pe_engine.v', 4973, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4979, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `(EN_WIN == 0) || !w_on[cur]` true -- a windowed ARM with no window open is refused (config_err, halt): run_window's `nowin` arm (the `EN_WIN == 0` half is dead configuration in the swept build).")
-CLASSIFIED[('src/pe_engine.v', 4973, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 4979, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM with its window open -- hi loaded, no timeout, the blind-interval check.")
-CLASSIFIED[('src/pe_engine.v', 5351, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5357, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `OP_WIN: if (EN_WIN == 0)` false -- WIN accepted at writeback (the window opens in the lane block).")
-CLASSIFIED[('src/pe_engine.v', 5351, 'v_line', 'case')] = (
+CLASSIFIED[('src/pe_engine.v', 5357, 'v_line', 'case')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the `OP_WIN` arm of the writeback case.")
-CLASSIFIED[('src/pe_engine.v', 5911, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/pe_engine.v', 5917, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's writeback opens the window (count 0, lo / prescale / B snapshot loaded).")
-CLASSIFIED[('src/pe_engine.v', 5918, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/pe_engine.v', 5924, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `win_fire[i]`: the verdict closes the window and releases the lane on its timeout path.")
-CLASSIFIED[('src/pe_engine.v', 5926, 'v_line', 'elsif')] = (
+CLASSIFIED[('src/pe_engine.v', 5932, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `arm_hit[i] && l_armwin[i]`: a HIT inside the window closes it.")
-CLASSIFIED[('src/pe_engine.v', 5932, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5938, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the window count's prescaled increment (saturating at its top).")
 CLASSIFIED[('src/project.v', 1107, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `wn_sel`'s pick of the lowest lane with a pending window notice (src/project.v host framing).")
@@ -1138,84 +1138,94 @@ CLASSIFIED[('src/project.v', 1198, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. `e_win_fire[wn_k]`: the host side latches a window verdict to frame (src/project.v).")
 CLASSIFIED[('src/project.v', 1295, 'v_line', 'elsif')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the window verdict notice (kind 6) framed to the host (src/project.v).")
-CLASSIFIED[('src/pe_engine.v', 3106, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 3108, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_recv.py (`GATE recv`) on test/tb_recv.v, which test/benchset.py EXCLUDES (its arms are a bit list plus an offset); no swept image puts a REC_MASK lane in recovered receive, so `rr_hit` is never 1 in the sweep. => OWED: a swept tb_recv arm retires it. `ts_n`'s `rr_hit[gi] ? rr_ts[gi]` -- clock recovery's per-edge re-anchor.")
-CLASSIFIED[('src/pe_engine.v', 5947, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5953, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_recv.py (`GATE recv`) on test/tb_recv.v, which test/benchset.py EXCLUDES (its arms are a bit list plus an offset); no swept image puts a REC_MASK lane in recovered receive, so `rr_hit` is never 1 in the sweep. => OWED: a swept tb_recv arm retires it. `if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];` -- the re-anchor's write.")
-CLASSIFIED[('src/pe_engine.v', 5095, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5101, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `if (can_act)` -- a CAN-mode sample.")
-CLASSIFIED[('src/pe_engine.v', 5096, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5102, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `if (can_stuff)` true -- a stuff bit (dropped, starts the next run).")
-CLASSIFIED[('src/pe_engine.v', 5096, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5102, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `if (can_stuff)` false -- a data bit (run, CRC15).")
-CLASSIFIED[('src/pe_engine.v', 5098, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 5104, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. a 6th equal bit sets `can_serr` (the stuffing violation: run_can's six-equal-bits frame).")
-CLASSIFIED[('src/pe_engine.v', 5098, 'v_branch', 'else')] = (
+CLASSIFIED[('src/pe_engine.v', 5104, 'v_branch', 'else')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. a stuff bit of the opposite level (the legal case).")
-CLASSIFIED[('src/pe_engine.v', 5102, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 5108, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `can_run` extends on an equal bit.")
-CLASSIFIED[('src/pe_engine.v', 5102, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 5108, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_can.py (`GATE can`) on test/tb_recv.v, which test/benchset.py EXCLUDES; no swept image puts CAN_LANE in CAN mode, so `can_act` is never 1 in the sweep. => OWED: a swept tb_recv CAN arm (run_can's good frame + its six-equal-bits frame) retires it. `can_run` restarts on a change.")
-CLASSIFIED[('src/pe_engine.v', 4958, 'v_branch', 'if')] = (
+CLASSIFIED[('src/pe_engine.v', 4964, 'v_branch', 'if')] = (
     OWED, "Reached by test/run_v2e2_backstop.py on test/tb_within.v, which test/benchset.py EXCLUDES; pe_isa refuses the placement at load, so no swept (loader-built) image can reach it -- only an image that bypasses the loader, which is what that gate plants. => OWED: a swept arm running run_v2e2_backstop's image retires it. The V2E2 BACKSTOP: an FT ARM at the lane's last FT ARM's PC+1 / PC+2 halts the lane with config_err.")
-CLASSIFIED[('src/pe_engine.v', 4985, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 4991, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM's blind-interval check `w_pe <= pin_real ? (B moved since WIN's snapshot and sits at the target) : 0`, pin real: run_window's images name a real B. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
-CLASSIFIED[('src/pe_engine.v', 4985, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 4991, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM's blind-interval check `w_pe <= pin_real ? (B moved since WIN's snapshot and sits at the target) : 0`, pin NOT real (PIN_NONE as B): no test is known to reach it, in or out of the sweep -- owed to a run_window arm naming PIN_NONE, if pe_isa admits one. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
-CLASSIFIED[('src/pe_engine.v', 5915, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/pe_engine.v', 5921, 'v_branch', 'cond_then')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's snapshot of B, `w_snap <= pin_real ? pin_in[a_pin] : 0`, pin real: run_window's images name a real B. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
-CLASSIFIED[('src/pe_engine.v', 5915, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 5921, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's snapshot of B, `w_snap <= pin_real ? pin_in[a_pin] : 0`, pin NOT real (PIN_NONE as B): no test is known to reach it, in or out of the sweep -- owed to a run_window arm naming PIN_NONE, if pe_isa admits one. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists.")
 ANCHOR_TEXT.update({
-    ('src/pe_engine.v', 1853): 'if (ck_live) $display("*** ASSERT pe_engine FLAG1: %0d POST counts in one cycle (at most 1), at %0t",',
-    ('src/pe_engine.v', 2187): 'if (ck_live) $display("*** ASSERT pe_engine K8: lane %0d flushed again %0d cycle(s) after its last flush, at %0t",',
-    ('src/pe_engine.v', 3104): ": win_fire[gi] ? now                   // the window's verdict (see `win_fire`)",
-    ('src/pe_engine.v', 3106): ": rr_hit[gi] ? rr_ts[gi]             // clock recovery: the lane's own re-anchor",
-    ('src/pe_engine.v', 3683): 'if (ck_live) $display("*** ASSERT pe_engine SLOTRAISE: lane %0d\'s ARM captured last cycle, its slot request not raised (owed %0d), at %0t",',
-    ('src/pe_engine.v', 3693): 'if (ck_live) $display("*** ASSERT pe_engine SLOTNPF: slot issue for lane %0d past a no-prefetch word / full buffer / invalid head, at %0t",',
-    ('src/pe_engine.v', 3696): 'if (ck_live) $display("*** ASSERT pe_engine SLOTPRIME: slot issue for lane %0d before the engine is primed, at %0t",',
-    ('src/pe_engine.v', 3699): 'if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: slot issue for lane %0d ahead of USB receive\'s branch-1 refill, at %0t",',
-    ('src/pe_engine.v', 3703): 'if (ck_live) $display("*** ASSERT pe_engine SLOTFCFS: slot served lane %0d (raised %0d) ahead of lane %0d (raised %0d), at %0t",',
-    ('src/pe_engine.v', 3706): 'if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: a slot request issuable at the scan, the port gave it to %0s, at %0t",',
-    ('src/pe_engine.v', 3710): 'if (ck_live) $display("*** ASSERT pe_engine SLOTMASK: round-robin refill for lane %0d while its buffer holds a word, at %0t",',
-    ('src/pe_engine.v', 3741): 'if (ck_live) $display("*** ASSERT pe_engine SLOTORD: lane %0d\'s head holds the word of %0d, its PC is %0d, at %0t",',
-    ('src/pe_engine.v', 3746): 'if (ck_live) $display("*** ASSERT pe_engine FTKEEP: lane %0d\'s edge word was held or arriving at its FT edge and is not its head after the flush, at %0t",',
-    ('src/pe_engine.v', 3749): 'if (ck_live) $display("*** ASSERT pe_engine FTDROP: lane %0d holds a word besides its edge word after its FT flush, at %0t",',
-    ('src/pe_engine.v', 3755): 'if (ck_live) $display("*** ASSERT pe_engine FTREL: lane %0d not released the cycle after its FT edge (timestamp %0d, edge at %0d), at %0t",',
-    ('src/pe_engine.v', 3765): 'if (ck_fu && !l_actv[hix[USB_LANE]])',
-    ('src/pe_engine.v', 3766): 'if (ck_live) $display("*** ASSERT pe_engine FTUSB: the USB lane\'s HALF FALLTHROUGH edge left its head empty -- its edge word (a USB receive) was not ready at the edge (POS-4), at %0t",',
-    ('src/pe_engine.v', 3776): 'if (ck_live) $display("*** ASSERT pe_engine FTTMO: lane %0d still holds its PC+2 (%0d) after its FALLTHROUGH timeout, at %0t",',
-    ('src/pe_engine.v', 3780): 'if (ck_live) $display("*** ASSERT pe_engine TMOPICK: lane %0d\'s FT timeout pick dispatched (st %0d), at %0t",',
-    ('src/pe_engine.v', 3788): 'if (ck_live) $display("*** ASSERT pe_engine K9: the scan issued a fetch for lane %0d in the cycle its FT edge flushed it, at %0t",',
-    ('src/pe_engine.v', 3795): 'if (ck_live) $display("*** ASSERT pe_engine K10: lane %0d\'s edge acted in its arming writeback cycle, at %0t",',
-    ('src/pe_engine.v', 3800): 'if (ck_live) $display("*** ASSERT pe_engine K11: armed lane %0d chosen before its deadline (ts %0d, now %0d), at %0t",',
-    ('src/pe_engine.v', 3804): 'if (ck_live) $display("*** ASSERT pe_engine BPRIME: the dispatcher chose lane %0d with an empty head, at %0t",',
-    ('src/pe_engine.v', 3809): 'if (ck_live) $display("*** ASSERT pe_engine NAMES: a decision cycle with lane(s) %b ready named none, at %0t",',
-    ('src/pe_engine.v', 3815): 'if (ck_live) $display("*** ASSERT pe_engine PARKFLAGS: lane %0d parked with ARM flags ft=%0d qual=%0d left set, at %0t",',
-    ('src/pe_engine.v', 3819): 'if (ck_live) $display("*** ASSERT pe_engine PARKEND: lane %0d still parked the cycle after its park\'s rise, at %0t",',
-    ('src/pe_engine.v', 3823): 'if (ck_live) $display("*** ASSERT pe_engine STRETCHFALSE: the stretch watchdog halts lane %0d after its park\'s rise came, at %0t",',
-    ('src/pe_engine.v', 3828): 'if (ck_live) $display("*** ASSERT pe_engine PARKARM: lane %0d\'s ARM writes back while the lane is still marked parked, at %0t",',
-    ('src/pe_engine.v', 3833): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: slot %0d carries the edge tag and holds no word, at %0t",',
-    ('src/pe_engine.v', 3837): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: lane %0d\'s buffer carries the edge tag and holds no word, at %0t",',
-    ('src/pe_engine.v', 4907): 'OP_WIN: ;',
-    ('src/pe_engine.v', 4958): 'if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||',
-    ('src/pe_engine.v', 4972): 'if (a_cnt[2]) begin',
-    ('src/pe_engine.v', 4973): 'if ((EN_WIN == 0) || !w_on[cur]) begin',
-    ('src/pe_engine.v', 4985): "w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;",
-    ('src/pe_engine.v', 5095): 'if (can_act) begin',
-    ('src/pe_engine.v', 5096): 'if (can_stuff) begin',
-    ('src/pe_engine.v', 5098): "if (rx_bit == can_prev) can_serr <= 1'b1;   // a 6th equal bit: a stuffing error",
-    ('src/pe_engine.v', 5102): "can_run <= (rx_bit == can_prev) ? can_run + 3'd1 : 3'd1;",
-    ('src/pe_engine.v', 5351): 'OP_WIN: if (EN_WIN == 0) begin',
-    ('src/pe_engine.v', 5911): 'if ((EN_WIN != 0) && (st == ST_WB) && (cur == i[LW-1:0]) && (a_op == OP_WIN)) begin',
-    ('src/pe_engine.v', 5915): "w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start",
-    ('src/pe_engine.v', 5918): 'end else if (win_fire[i]) begin',
-    ('src/pe_engine.v', 5926): 'end else if (arm_hit[i] && l_armwin[i]) begin',
-    ('src/pe_engine.v', 5932): "end else if (w_on[i] && (w_cnt[i] != {WCW{1'b1}}) &&",
-    ('src/pe_engine.v', 5947): 'if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];',
+    ('src/pe_engine.v', 1855): 'if (ck_live) $display("*** ASSERT pe_engine FLAG1: %0d POST counts in one cycle (at most 1), at %0t",',
+    ('src/pe_engine.v', 2189): 'if (ck_live) $display("*** ASSERT pe_engine K8: lane %0d flushed again %0d cycle(s) after its last flush, at %0t",',
+    ('src/pe_engine.v', 3106): ": win_fire[gi] ? now                   // the window's verdict (see `win_fire`)",
+    ('src/pe_engine.v', 3108): ": rr_hit[gi] ? rr_ts[gi]             // clock recovery: the lane's own re-anchor",
+    ('src/pe_engine.v', 3686): 'if (ck_live) $display("*** ASSERT pe_engine SLOTRAISE: lane %0d\'s ARM captured last cycle, its slot request not raised (owed %0d), at %0t",',
+    ('src/pe_engine.v', 3696): 'if (ck_live) $display("*** ASSERT pe_engine SLOTNPF: slot issue for lane %0d past a no-prefetch word / full buffer / invalid head, at %0t",',
+    ('src/pe_engine.v', 3699): 'if (ck_live) $display("*** ASSERT pe_engine SLOTPRIME: slot issue for lane %0d before the engine is primed, at %0t",',
+    ('src/pe_engine.v', 3702): 'if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: slot issue for lane %0d ahead of USB receive\'s branch-1 refill, at %0t",',
+    ('src/pe_engine.v', 3706): 'if (ck_live) $display("*** ASSERT pe_engine SLOTFCFS: slot served lane %0d (raised %0d) ahead of lane %0d (raised %0d), at %0t",',
+    ('src/pe_engine.v', 3709): 'if (ck_live) $display("*** ASSERT pe_engine SLOTUSB: a slot request issuable at the scan, the port gave it to %0s, at %0t",',
+    ('src/pe_engine.v', 3713): 'if (ck_live) $display("*** ASSERT pe_engine SLOTMASK: round-robin refill for lane %0d while its buffer holds a word, at %0t",',
+    ('src/pe_engine.v', 3744): 'if (ck_live) $display("*** ASSERT pe_engine SLOTORD: lane %0d\'s head holds the word of %0d, its PC is %0d, at %0t",',
+    ('src/pe_engine.v', 3749): 'if (ck_live) $display("*** ASSERT pe_engine FTKEEP: lane %0d\'s edge word was held or arriving at its FT edge and is not its head after the flush, at %0t",',
+    ('src/pe_engine.v', 3752): 'if (ck_live) $display("*** ASSERT pe_engine FTDROP: lane %0d holds a word besides its edge word after its FT flush, at %0t",',
+    ('src/pe_engine.v', 3758): 'if (ck_live) $display("*** ASSERT pe_engine FTREL: lane %0d not released the cycle after its FT edge (timestamp %0d, edge at %0d), at %0t",',
+    ('src/pe_engine.v', 3768): 'if (ck_fu && !l_actv[hix[USB_LANE]])',
+    ('src/pe_engine.v', 3769): 'if (ck_live) $display("*** ASSERT pe_engine FTUSB: the USB lane\'s HALF FALLTHROUGH edge left its head empty -- its edge word (a USB receive) was not ready at the edge (POS-4), at %0t",',
+    ('src/pe_engine.v', 3779): 'if (ck_live) $display("*** ASSERT pe_engine FTTMO: lane %0d still holds its PC+2 (%0d) after its FALLTHROUGH timeout, at %0t",',
+    ('src/pe_engine.v', 3783): 'if (ck_live) $display("*** ASSERT pe_engine TMOPICK: lane %0d\'s FT timeout pick dispatched (st %0d), at %0t",',
+    ('src/pe_engine.v', 3791): 'if (ck_live) $display("*** ASSERT pe_engine K9: the scan issued a fetch for lane %0d in the cycle its FT edge flushed it, at %0t",',
+    ('src/pe_engine.v', 3798): 'if (ck_live) $display("*** ASSERT pe_engine K10: lane %0d\'s edge acted in its arming writeback cycle, at %0t",',
+    ('src/pe_engine.v', 3803): 'if (ck_live) $display("*** ASSERT pe_engine K11: armed lane %0d chosen before its deadline (ts %0d, now %0d), at %0t",',
+    ('src/pe_engine.v', 3807): 'if (ck_live) $display("*** ASSERT pe_engine BPRIME: the dispatcher chose lane %0d with an empty head, at %0t",',
+    ('src/pe_engine.v', 3812): 'if (ck_live) $display("*** ASSERT pe_engine NAMES: a decision cycle with lane(s) %b ready named none, at %0t",',
+    ('src/pe_engine.v', 3818): 'if (ck_live) $display("*** ASSERT pe_engine PARKFLAGS: lane %0d parked with ARM flags ft=%0d qual=%0d left set, at %0t",',
+    ('src/pe_engine.v', 3822): 'if (ck_live) $display("*** ASSERT pe_engine PARKEND: lane %0d still parked the cycle after its park\'s rise, at %0t",',
+    ('src/pe_engine.v', 3826): 'if (ck_live) $display("*** ASSERT pe_engine STRETCHFALSE: the stretch watchdog halts lane %0d after its park\'s rise came, at %0t",',
+    ('src/pe_engine.v', 3831): 'if (ck_live) $display("*** ASSERT pe_engine PARKARM: lane %0d\'s ARM writes back while the lane is still marked parked, at %0t",',
+    ('src/pe_engine.v', 3836): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: slot %0d carries the edge tag and holds no word, at %0t",',
+    ('src/pe_engine.v', 3840): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: lane %0d\'s buffer carries the edge tag and holds no word, at %0t",',
+    ('src/pe_engine.v', 4913): 'OP_WIN: ;',
+    ('src/pe_engine.v', 4964): 'if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||',
+    ('src/pe_engine.v', 4978): 'if (a_cnt[2]) begin',
+    ('src/pe_engine.v', 4979): 'if ((EN_WIN == 0) || !w_on[cur]) begin',
+    ('src/pe_engine.v', 4991): "w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;",
+    ('src/pe_engine.v', 5101): 'if (can_act) begin',
+    ('src/pe_engine.v', 5102): 'if (can_stuff) begin',
+    ('src/pe_engine.v', 5104): "if (rx_bit == can_prev) can_serr <= 1'b1;   // a 6th equal bit: a stuffing error",
+    ('src/pe_engine.v', 5108): "can_run <= (rx_bit == can_prev) ? can_run + 3'd1 : 3'd1;",
+    ('src/pe_engine.v', 5357): 'OP_WIN: if (EN_WIN == 0) begin',
+    ('src/pe_engine.v', 5917): 'if ((EN_WIN != 0) && (st == ST_WB) && (cur == i[LW-1:0]) && (a_op == OP_WIN)) begin',
+    ('src/pe_engine.v', 5921): "w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start",
+    ('src/pe_engine.v', 5924): 'end else if (win_fire[i]) begin',
+    ('src/pe_engine.v', 5932): 'end else if (arm_hit[i] && l_armwin[i]) begin',
+    ('src/pe_engine.v', 5938): "end else if (w_on[i] && (w_cnt[i] != {WCW{1'b1}}) &&",
+    ('src/pe_engine.v', 5953): 'if (rr_hit[i]) l_timestamp[i] <= rr_ts[i];',
     ('src/project.v', 1107): 'if (wn_pend[wn_k]) wn_sel = wn_k[LW-1:0];',
     ('src/project.v', 1198): 'if (e_win_fire[wn_k]) begin',
     ('src/project.v', 1295): 'end else if (wn_any && !(|e_win_fire)) begin',
+})
+
+# 12-02: V2E4's lateness cap -- reached by run_flags' late arms, which the sweep's tb_pair arms omit
+CLASSIFIED[('src/pe_engine.v', 3112, 'v_branch', 'cond_then')] = (
+    OWED, "V2E4's LATENESS CAP (Wilson 12-01, option 1): a lane held by its head WAIT 2^14 or more cycles late has its stamp held at `now_n - 2^14`. Reached by test/run_flags.py's V2E4 late arms (LATE_ARMS a-e, gaps 32,700 .. 105,000 cycles, `M_WAIT_NO_CAP` their must-fire) on test/tb_pair.v -- tb_pair IS swept, but run_flags' coverage_arms() feeds it only pw / obs / obs_msb (NCYC 2000, under 2^14 in total) and wrap (30,000 cycles, but every WAIT there trails its POSTs by at most the lag bound of 7 words at D = 40, so no hold nears 2^14). => OWED: adding one late arm (e.g. LATE_ARMS b) to run_flags.coverage_arms retires it. ⚠ KEYED FROM THE SOURCE 12-02, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL after 77faf8a). This point: `ts_n`'s `wcap[gi] ? now_n - WCAP_LATE` (the next stamp capped).")
+CLASSIFIED[('src/pe_engine.v', 4393, 'v_branch', 'if')] = (
+    OWED, "V2E4's LATENESS CAP (Wilson 12-01, option 1): a lane held by its head WAIT 2^14 or more cycles late has its stamp held at `now_n - 2^14`. Reached by test/run_flags.py's V2E4 late arms (LATE_ARMS a-e, gaps 32,700 .. 105,000 cycles, `M_WAIT_NO_CAP` their must-fire) on test/tb_pair.v -- tb_pair IS swept, but run_flags' coverage_arms() feeds it only pw / obs / obs_msb (NCYC 2000, under 2^14 in total) and wrap (30,000 cycles, but every WAIT there trails its POSTs by at most the lag bound of 7 words at D = 40, so no hold nears 2^14). => OWED: adding one late arm (e.g. LATE_ARMS b) to run_flags.coverage_arms retires it. ⚠ KEYED FROM THE SOURCE 12-02, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL after 77faf8a). This point: the lane block's `if (wcap[i]) l_timestamp[i] <= now_n - WCAP_LATE;`.")
+ANCHOR_TEXT.update({
+    ('src/pe_engine.v', 3112): ': wcap[gi] ? now_n - WCAP_LATE          // V2E4: the lateness cap (see `wcap`)',
+    ('src/pe_engine.v', 4393): 'if (wcap[i]) l_timestamp[i] <= now_n - WCAP_LATE;',
 })
 
 #: ⛔⛔ EVERY COVERAGE FIGURE IS LABELLED WITH THE TOOL THAT MEASURED IT
@@ -2036,7 +2046,7 @@ def check_full_case() -> int:
     # 11-24 (the stale-tag clears): 4082 -> 4097, 4598 -> 4613, 5195 -> 5219, HEAD -> tree map
     # 11-24 (V2E1, 07a1150): 4097 -> 4122, 4613 -> 4638, 5219 -> 5244; then 87e5d08 + the
     # 11-24 CAPKEEP / TMO_TAG_KEEP arms (9df5157 -> tree map)
-    for line in (4379, 4913, 5596):
+    for line in (4385, 4919, 5602):
         sel, arms = _case_arms(lines, line)
         if sel is None:
             print("    line %-5d *** no enclosing `case` found -- the waiver's"
@@ -2217,31 +2227,31 @@ _FB_WHY = ("DEAD_CONFIG, not UNREACHABLE: %s defaults to 1 in src/project.v and 
            "coverage is paid then and its unused branches become its DEAD_CONFIG. Pinned by "
            "check_fallback_defaults.")
 FALLBACK_POINTS = {
-    ('src/pe_engine.v', 3330, 'v_branch', 'cond_else'): ("EN_SYMGEN",
+    ('src/pe_engine.v', 3332, 'v_branch', 'cond_else'): ("EN_SYMGEN",
         "the symbol generator's outputs tied to 0 (SER / SYMDEF are also refused at load)"),
-    ('src/pe_engine.v', 5351, 'v_branch', 'if'): ("EN_WIN",
+    ('src/pe_engine.v', 5357, 'v_branch', 'if'): ("EN_WIN",
         'a WIN raises config_err and the lane stops (the loader also refuses WIN -- opcode 24 leaves BUILT_OPS -- so it is the second guard)'),
-    ('src/pe_engine.v', 5741, 'v_branch', 'else'): ("EN_WIN",
+    ('src/pe_engine.v', 5747, 'v_branch', 'else'): ("EN_WIN",
         "the window counter's shared prescaler `win_pre` holds still (nothing reads it: every WIN is refused)"),
-    ('src/pe_engine.v', 4918, 'v_branch', 'if'): ("EN_SLOTBUF",
+    ('src/pe_engine.v', 4924, 'v_branch', 'if'): ("EN_SLOTBUF",
         "an ARM with FALLTHROUGH (mod bit 1) raises config_err and the lane stops"),
-    ('src/pe_engine.v', 5324, 'v_branch', 'if'): ("EN_FLAGS",
+    ('src/pe_engine.v', 5330, 'v_branch', 'if'): ("EN_FLAGS",
         "a POST raises config_err and the lane stops (the loader also refuses POST, so it is the second guard)"),
-    ('src/pe_engine.v', 5333, 'v_branch', 'if'): ("EN_FLAGS",
+    ('src/pe_engine.v', 5339, 'v_branch', 'if'): ("EN_FLAGS",
         "a WAIT raises config_err and the lane stops (the loader also refuses WAIT, so it is the second guard)"),
-    ('src/pe_engine.v', 5341, 'v_branch', 'if'): ("EN_FLAGS",
+    ('src/pe_engine.v', 5347, 'v_branch', 'if'): ("EN_FLAGS",
         "an OBSERVE raises config_err and the lane stops (the loader also refuses OBSERVE, so it is the second guard)"),
 }
 for _k, (_sw, _what) in FALLBACK_POINTS.items():
     CLASSIFIED[_k] = (DEAD_CONFIG, _FB_WHY % (_sw, _sw, _what, _sw))
 ANCHOR_TEXT.update({
-    ('src/pe_engine.v', 5351): 'OP_WIN: if (EN_WIN == 0) begin',
-    ('src/pe_engine.v', 5741): "if (EN_WIN != 0) win_pre <= win_pre + 12'd1;",
-    ('src/pe_engine.v', 3330): "assign {sg_pa, sg_pb, sg_busy, sg_ovr} = (EN_SYMGEN != 0) ? {sg_pa_g, sg_pb_g, sg_busy_g, sg_ovr_g}",
-    ('src/pe_engine.v', 4918): "if ((EN_SLOTBUF == 0) && (a_op == OP_ARM) && a_mod[1]) begin",
-    ('src/pe_engine.v', 5324): "OP_FLAG_SET: if (EN_FLAGS == 0) begin",
-    ('src/pe_engine.v', 5333): "OP_FLAG_WAIT: if (EN_FLAGS == 0) begin   // consumed at its pick (ST_IDLE)",
-    ('src/pe_engine.v', 5341): "OP_OBSERVE: if (EN_FLAGS == 0) begin",
+    ('src/pe_engine.v', 5357): 'OP_WIN: if (EN_WIN == 0) begin',
+    ('src/pe_engine.v', 5747): "if (EN_WIN != 0) win_pre <= win_pre + 12'd1;",
+    ('src/pe_engine.v', 3332): "assign {sg_pa, sg_pb, sg_busy, sg_ovr} = (EN_SYMGEN != 0) ? {sg_pa_g, sg_pb_g, sg_busy_g, sg_ovr_g}",
+    ('src/pe_engine.v', 4924): "if ((EN_SLOTBUF == 0) && (a_op == OP_ARM) && a_mod[1]) begin",
+    ('src/pe_engine.v', 5330): "OP_FLAG_SET: if (EN_FLAGS == 0) begin",
+    ('src/pe_engine.v', 5339): "OP_FLAG_WAIT: if (EN_FLAGS == 0) begin   // consumed at its pick (ST_IDLE)",
+    ('src/pe_engine.v', 5347): "OP_OBSERVE: if (EN_FLAGS == 0) begin",
 })
 FALLBACK_SWITCHES = ("EN_SLOTBUF", "EN_SYMGEN", "EN_FLAGS", "EN_DS", "EN_WIN")
 #: the top-only rung (Wilson 11-27, joined to the classification 11-29): declared in
