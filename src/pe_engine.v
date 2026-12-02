@@ -1811,6 +1811,7 @@ module pe_engine #(
   wire [N_LANES-1:0] ready;
   wire [N_LANES-1:0] ready_hd;  // released with a valid head, before the flag ENABLE
   wire [N_LANES-1:0] fl_ok;     // the flag ENABLE: no head WAIT, or its flag has a count
+  wire [N_LANES-1:0] wblk;      // V2E4: a live, unarmed lane held by its head WAIT (see `wcap`)
   // ⭐ the event flags' counts and the per-flag "a count is available" bit
   reg  [FCW-1:0]     fl_post [0:N_FLAGS-1];
   reg  [FCW-1:0]     fl_cons [0:N_FLAGS-1];
@@ -1983,6 +1984,9 @@ module pe_engine #(
       wire           fl_hw = (l_act[hix[gi]][ACT_W-1 -: OP_W] == OP_FLAG_WAIT);
       wire [FLW-1:0] fl_hi = l_act[hix[gi]][MOD_W +: FLW];
       assign fl_ok[gi] = (EN_FLAGS == 0) | ~fl_hw | fl_av[fl_hi];   // also read by progress.vh[S]
+      // V2E4: the lane is held by its valid head WAIT (no count) -- the lateness cap's input
+      assign wblk[gi] = (EN_FLAGS != 0) & l_live[gi] & ~l_armed[gi] & l_actv[hix[gi]]
+                        & fl_hw & ~fl_av[fl_hi];
 `ifdef M_FLAG_NOGATE
       assign ready[gi] = ready_hd[gi];
 `else
@@ -3069,6 +3073,16 @@ module pe_engine #(
   assign now_inc = run && primed;
 `endif
   wire [TS_W-1:0] now_n = now + {{(TS_W-1){1'b0}}, now_inc};
+  // ⛔⛔ V2E4 (Wilson 12-01, option 1): THE LATENESS CAP. A head WAIT keeps its stamp while its
+  // flag has no count, and the release compare is the sign of a 16-bit difference, so past
+  // 2^15 late the release read as FUTURE and the lane stalled to release + 2^16. While a lane
+  // is held by its WAIT (`wblk`) and is 2^14 or more late one cycle out (`now_n`), its stamp
+  // is held at `now_n - 2^14` -- in `ts_n` and in the lane block, so `rel_q` / `key_q` stay
+  // exact. Under 2^14 of lateness nothing changes; past it the lane's catch-up is 2^14, and
+  // every capped waiter's EDF key is the same `2^16 - 2^14 + l_d` (no age order among them:
+  // docs/V2_DEFECTS.md V2E4). `M_WAIT_NO_CAP` drops the two writes: today's stall.
+  localparam [TS_W-1:0] WCAP_LATE = 1 << (TS_W-2);
+  wire [N_LANES-1:0] wcap;
   wire            hdr_wr = run && (hst == H_RD) && (hb == HB_LAST);
   wire [TS_W-1:0] ts_n [0:N_LANES-1];
   wire            rean_hit;            // bundle 3, assigned below `tf_diff`
@@ -3076,6 +3090,8 @@ module pe_engine #(
   wire [D_W-1:0]  ld_n [0:N_LANES-1];
   generate
     for (gi = 0; gi < N_LANES; gi = gi + 1) begin : g_next
+      wire [TS_W-1:0] wlate = now_n - l_timestamp[gi];
+      assign wcap[gi] = run & wblk[gi] & ~wlate[TS_W-1] & wlate[TS_W-2];
       assign ts_n[gi] =
           !run ? l_timestamp[gi]
 `ifndef M_NO_REBASE
@@ -3086,6 +3102,9 @@ module pe_engine #(
         : rr_hit[gi] ? rr_ts[gi]             // clock recovery: the lane's own re-anchor
         : (st == ST_WB && cur_rel == gi)
             ? l_timestamp[gi] + {{(TS_W-DLY_W){1'b0}}, wb_dly}
+`ifndef M_WAIT_NO_CAP
+        : wcap[gi] ? now_n - WCAP_LATE          // V2E4: the lateness cap (see `wcap`)
+`endif
             : l_timestamp[gi];
       assign ld_n[gi] = (hdr_wr && hl == gi)
           ? hsh_n[HDR_BYTES*8-2-2*PINW-DLY_W-CW -: D_W] : l_d[gi];
@@ -4357,6 +4376,13 @@ module pe_engine #(
         endcase
       end
 
+      // V2E4: the lateness cap (see `wcap`). HERE, ahead of the dispatch case and the edge
+      // capture, so their writes (WB, rebase, window, re-anchor) win -- `ts_n`'s order.
+      for (i = 0; i < N_LANES; i = i + 1) begin
+`ifndef M_WAIT_NO_CAP
+        if (wcap[i]) l_timestamp[i] <= now_n - WCAP_LATE;
+`endif
+      end
       // ---------------- dispatch, C = 2 ------------------------------
       // ⛔ REFUSES TO RUN on a 1.6s violation. Not a warning: the program names
       //    a pin that physically cannot do what it asked, so dispatching would

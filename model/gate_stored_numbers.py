@@ -1090,6 +1090,10 @@ SPEC_SYMBOLS = {
     # into it, how long, and the peer's per-mille rate; the SJW clamp's verdict (bytes, CRC15_OK)
     # is measured live by tb_recv every run, clean and under M_CAN_NO_SJW.
     ("test/run_can.py", "GLITCH"),
+    # run_flags' LATE_ARMS (V2E4, Wilson 12-01): STIMULUS -- the poster's no-op gap per late
+    # arm (the POST G cycles after the WAIT's release); the waiter's lat is measured live every
+    # run, on the fixed RTL and under M_WAIT_NO_CAP, and judged against LATE_PICK / late_stall.
+    ("test/run_flags.py", "LATE_ARMS"),
 }
 
 

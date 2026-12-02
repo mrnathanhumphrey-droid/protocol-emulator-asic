@@ -15,10 +15,14 @@ uio[0] falls before uio[1]). pe_isa refuses a flag word with pinb[3] set.
 The lag bound (pe_isa.flag_lag_problems): the compiler proves posted - consumed <= 7
 on every flag or refuses the image -- ping-pong and a burst of 7 accepted, a burst of
 8 and a free-running poster refused; must-fire LAG_NO_CYCLE_MUT.
-DECLARED DEFECT V2E4 (RTL-11, timer T10, docs/V2_DEFECTS.md): a POST more than 2^15
-cycles after the WAIT's release stalls the waiter to release + 2^16 (the signed 16-bit
-release compare reads the stale timestamp as future). Three arms, judged exactly as
-declared: G just under 2^15 (no stall), just over (~2^15 extra), 40,000 (2^16 - G extra).
+V2E4 (RTL-11, timer T10, docs/V2_DEFECTS.md), FIXED (Wilson 12-01, option 1): a POST
+more than 2^15 cycles after the WAIT's release used to stall the waiter to release + 2^16
+(the signed 16-bit release compare read the stale timestamp as future). A blocked head
+WAIT's lateness is now capped at 2^14. Late arms at G = 32,741 / 32,841 / 40,001 / 105,001
+/ 70,001 must resume at the pick alone, like a prompt POST; a WAIT 16,380 late (under the
+cap) must give the M_WAIT_NO_CAP build's (= the old RTL's) pin trace event for event, and
+one 16,400 late must not (the cap is live just past 2^14). Must-fire M_WAIT_NO_CAP: the
+old stall, 2^16 - (G mod 2^16) + D, back on the three arms with G mod 2^16 >= 2^15.
 """
 from __future__ import annotations
 
@@ -51,6 +55,8 @@ SLACK = 12                    # pick + dispatch + pin register, cycles
 NCYC = 2000
 MUTANTS = [("M_FLAG_NOGATE", "WAIT does not hold the lane"),
            ("M_FLAG_NOCONSUME", "WAIT never consumes its count")]
+#: judged by late_checks (the V2E4 arms), not by problems() on the POST / WAIT image
+LATE_MUTANTS = [("M_WAIT_NO_CAP", "no lateness cap: the V2E4 stall (the RTL before 12-01)")]
 
 
 def image(bad_index=False):
@@ -163,16 +169,25 @@ TS_HALF = 1 << 15             # pe_engine TS_W = 16: the signed window of the re
 LATE_CHUNK = 1000             # one no-op word's delay (DLY_W = 10: at most 1023)
 
 
-def late_image(gap):
+TRAIN_N = 255                 # the toggle train's LOOP count (its maximum)
+
+
+def late_image(gap, train=False):
     """RTL-11 (timer T10, the timestamp wrap): a WAIT whose POST lands `gap` cycles after
     the WAIT's own release.
       lane 0  uio[0] high (D); WAIT flag F (D); uio[0] low (D); park
       lane 1  uio[1] high, then no-op words totalling ~gap + 2D; POST F (D); uio[1] low (D)
     The WAIT is released at rise0 + D; the POST writes back at fall1 - D. The waiter's
-    fall should follow the POSTer's by the pick alone."""
+    fall should follow the POSTer's by the pick alone.
+    `train`: after its fall, lane 0 runs TRAIN_N passes of [high D, low D, LOOP W] -- the
+    catch-up burst (back to back while late) and the on-schedule edges after it, so the
+    pin trace shows where the lane's stamp stood after the WAIT."""
     l0 = I.ACT_BASE
-    p0 = [I.act(I.OP_LEVEL, PA, 1, D), I.act_wait(F, D), I.act(I.OP_LEVEL, PA, 0, D),
-          I.act(I.OP_REARM, 0, 0, 500)]
+    p0 = [I.act(I.OP_LEVEL, PA, 1, D), I.act_wait(F, D), I.act(I.OP_LEVEL, PA, 0, D)]
+    if train:
+        p0 += [I.act(I.OP_LEVEL, PA, 1, D), I.act(I.OP_LEVEL, PA, 0, D),
+               I.act_loop(TRAIN_N, 2, I.BR_W_MIN)]
+    p0 += [I.act(I.OP_REARM, 0, 0, 500)]
     l1 = l0 + len(p0) * I.ACT_BYTES
     tot = gap + 2 * D
     dl = [LATE_CHUNK] * (tot // LATE_CHUNK) + ([tot % LATE_CHUNK] if tot % LATE_CHUNK else [])
@@ -189,54 +204,118 @@ def late_image(gap):
     return I.join_image(hdrs, p0 + p1 + [I.act(I.OP_REARM, 0, 0, 500)])
 
 
-def late_measure(vvp, tmp, gap):
+def late_measure(vvp, tmp, gap, tag=""):
     """(G, lat, faults) for one late arm: G = the POST's writeback minus the WAIT's release
     (measured), lat = the waiter's next edge minus the POST's writeback"""
-    p = os.path.join(tmp, "flags_late_%d.hex" % gap)
+    p = os.path.join(tmp, "flags_late%s_%d.hex" % (tag, gap))
     I.write_image(p, late_image(gap))
     sim_run.scratch_image(GEN, p)
-    first, flt, _e = edges(vvp, p, ncyc=2 * TS_HALF + 3000)
+    first, flt, _e = edges(vvp, p, ncyc=gap + 2 * TS_HALF + 3000)   # room for a stall
     r0, f0, f1 = first.get((PA, 1)), first.get((PA, 0)), first.get((PB, 0))
     if None in (r0, f0, f1):
         return None, None, flt
     return (f1 - D) - (r0 + D), f0 - (f1 - D), flt
 
 
+#: the V2E4 arms: (name, gap) -- G (measured) is gap + 41 on tb_pair
+LATE_ARMS = (("a", TS_HALF - 68), ("b", TS_HALF + 32), ("c", 40000 - 40),
+             ("d", 105000 - 40), ("e", 70000 - 40))
+LATE_PICK = 5                 # the waiter's fall after the POST's writeback: the pick alone
+WCAP = 1 << 14                # the cap (pe_engine WCAP_LATE)
+IDENT_GAP, EDGE_GAP = 16380 - 41, 16400 - 41   # G 16,380 (under the cap), 16,400 (over)
+
+
+def late_stall(g):
+    """the waiter's lat on the UNCAPPED RTL for a POST G after the release: the release reads
+    as future while (G mod 2^16) >= 2^15, so the lane waits to release + 2^16 and its next
+    word re-waits D from the same stamp; else the pick alone"""
+    m = g % (2 * TS_HALF)
+    return 2 * TS_HALF - m + D if m >= TS_HALF else LATE_PICK
+
+
+def trace(vvp, img, ncyc):
+    """every EV line (uio[1:0]'s drive and level, cycle by cycle) and the FLT line"""
+    r = run(sim_run.vvp([vvp, "+IMG=%s" % img, "+NCYC=%d" % ncyc], images=[img]))
+    out = r.stdout + r.stderr
+    m = re.search(r"^FLT cfg=(\d) ovr=(\d)$", out, re.M)
+    return (re.findall(r"^EV (\d+) (\d\d) (\d\d)$", out, re.M),
+            (m.group(0) if m else "no FLT line"))
+
+
 def late_checks(vvp, tmp):
-    """[problem]: RTL-11, DECLARED DEFECT V2E4 (docs/V2_DEFECTS.md). The release compare
-    reads `now - l_timestamp` as a signed 16-bit difference, and a head WAIT keeps its
-    timestamp while it waits. A POST more than 2^15 cycles after the WAIT's release finds
-    the release reading as FUTURE: the lane resumes at release + 2^16 (and its next word,
-    timed from the same stale stamp, waits its D again). Judged EXACTLY as declared:
-      (a) G just under 2^15  lat <= SLACK (the pick alone)
-      (b) G just over 2^15   lat == 2^16 - G + D  (+- 3): the stall, ~2^15 cycles
-      (c) G = 40,000         lat == 2^16 - G + D  (+- 3)
-    A fix turns (b) and (c) red ("V2E4 no longer reproduces"): update the declaration with it."""
-    out, base = [], None
-    for arm, gap in (("a", TS_HALF - 68), ("b", TS_HALF + 32), ("c", 40000 - 40)):
+    """[problem]: RTL-11, V2E4 (docs/V2_DEFECTS.md) -- FIXED, Wilson 12-01 option 1. The
+    release compare reads `now - l_timestamp` as a signed 16-bit difference, and a head WAIT
+    keeps its timestamp while it waits; the fix holds a blocked head WAIT's stamp at most
+    2^14 behind `now`. Judged:
+      (a) G 32,741  (b) G 32,841  (c) G 40,001  (d) G 105,001  (e) G 70,001
+          lat == LATE_PICK (5) on every arm: the capped stamp is still released, so the
+          waiter is picked as soon as its count is visible -- the same pick as a prompt POST
+      identity: G 16,380 (under 2^14, the cap never fires) -- the full pin trace (every EV
+          line, with a 255-pass toggle train after the WAIT) equals the M_WAIT_NO_CAP
+          build's, event for event; boundary: G 16,400 (over) -- the traces DIFFER
+      must-fire M_WAIT_NO_CAP: (b) (c) (d) back at the old stall, late_stall(G) +- 3;
+          (a) and (e), whose G mod 2^16 < 2^15, at the pick (the old RTL's own luck)"""
+    out = []
+    for arm, gap in LATE_ARMS:
         g, lat, flt = late_measure(vvp, tmp, gap)
         if g is None:
             print("    (%s) *** an edge is missing (%s)" % (arm, flt))
             out.append("V2E4 arm %s: an edge is missing" % arm)
             continue
-        base = lat if base is None else base
-        extra = lat - base                 # over arm (a)'s pick latency
-        print("    (%s) POST %6d cycles after release (%s 2^15): waiter %6d cycles after the "
-              "POST; extra %6d = %.1f us at 60 MHz  %s"
-              % (arm, g, "<" if g < TS_HALF else ">=", lat, extra, extra / 60.0, flt))
+        print("    (%s) POST %6d cycles after release (G mod 2^16 %5d): waiter %5d cycles after "
+              "the POST (want %d; uncapped RTL %d)  %s"
+              % (arm, g, g % (2 * TS_HALF), lat, LATE_PICK, late_stall(g), flt))
         if flt != "FLT cfg=0 ovr=0":
             out.append("V2E4 arm %s faults: %s" % (arm, flt))
-        if (arm == "a") != (g < TS_HALF):
-            out.append("V2E4 arm %s: G = %d is on the wrong side of 2^15" % (arm, g))
-        elif g < TS_HALF:
-            if not 0 <= lat <= SLACK:
-                out.append("V2E4 arm a: lat %d, want 0..%d (no stall under 2^15)" % (lat, SLACK))
-        else:
-            want = 2 * TS_HALF - g + D
-            if abs(lat - want) > 3:
-                out.append("V2E4 arm %s: lat %d, the declared stall is %d -- %s"
-                           % (arm, lat, want, "V2E4 no longer reproduces (fixed? update "
-                              "docs/V2_DEFECTS.md and this arm)" if lat <= SLACK else "changed"))
+        if g < WCAP:
+            out.append("V2E4 arm %s: G = %d is under the cap" % (arm, g))
+        elif lat != LATE_PICK:
+            out.append("V2E4 arm %s: lat %d, want %d (the pick alone)%s"
+                       % (arm, lat, LATE_PICK, " -- the V2E4 stall is back"
+                          if abs(lat - late_stall(g)) <= 3 else ""))
+    mv = os.path.join(tmp, "flags_M_WAIT_NO_CAP.vvp")
+    build(mv, ["M_WAIT_NO_CAP"])
+    for what, gap, same in (("identity", IDENT_GAP, True), ("boundary", EDGE_GAP, False)):
+        p = os.path.join(tmp, "flags_train_%d.hex" % gap)
+        I.write_image(p, late_image(gap, train=True))
+        sim_run.scratch_image(GEN, p)
+        nc = gap + 3000 + TRAIN_N * (2 * D + I.BR_W_MIN)
+        tf, ff = trace(vvp, p, nc)
+        tm, fm = trace(mv, p, nc)
+        diff = next((k for k in range(min(len(tf), len(tm))) if tf[k] != tm[k]),
+                    None if len(tf) == len(tm) else min(len(tf), len(tm)))
+        print("    %-8s G %d: %d / %d EV lines (fixed / M_WAIT_NO_CAP), %s%s  %s / %s"
+              % (what, gap + 41, len(tf), len(tm), "identical" if diff is None else
+                 "first difference at EV %d" % diff,
+                 "" if diff is None else " (fixed %s, uncapped %s)"
+                 % (tf[diff] if diff < len(tf) else "-", tm[diff] if diff < len(tm) else "-"),
+                 ff, fm))
+        if ff != "FLT cfg=0 ovr=0" or fm != "FLT cfg=0 ovr=0":
+            out.append("V2E4 %s arm faults: %s / %s" % (what, ff, fm))
+        if len(tf) < 2 * TRAIN_N:
+            out.append("V2E4 %s arm: %d EV lines, the train did not run" % (what, len(tf)))
+        if (diff is None) != same:
+            out.append("V2E4 %s arm: G %d, traces %s -- want %s"
+                       % (what, gap + 41, "identical" if diff is None else "differ",
+                          "identical (under the cap)" if same else "a difference (the cap)"))
+    for d, what in LATE_MUTANTS:
+        print("    must-fire %s (%s):" % (d, what))
+        red = 0
+        for arm, gap in LATE_ARMS:
+            g, lat, _f = late_measure(mv, tmp, gap, tag="_nocap")
+            if g is None:
+                out.append("%s arm %s: an edge is missing" % (d, arm))
+                continue
+            stall = late_stall(g)
+            ok = abs(lat - stall) <= 3
+            red += ok and lat != LATE_PICK
+            print("      (%s) G %6d: waiter %5d cycles after the POST, the old stall %5d  %s"
+                  % (arm, g, lat, stall, ("RED" if lat != LATE_PICK else "at the pick")
+                     if ok else "*** NOT THE OLD RTL"))
+            if not ok:
+                out.append("%s arm %s: lat %d, the uncapped RTL gives %d" % (d, arm, lat, stall))
+        if red != 3:
+            out.append("%s: %d arms red, want 3 ((b) (c) (d))" % (d, red))
     return out
 
 
@@ -446,8 +525,8 @@ def main() -> int:
           "at the lag bound")
     probs += wrap_checks(vvp, tmp)
 
-    print("\n  RTL-11, timer T10 -- DECLARED DEFECT V2E4 (docs/V2_DEFECTS.md): a POST more than "
-          "2^15 cycles after the WAIT's release")
+    print("\n  RTL-11, timer T10 -- V2E4 FIXED (Wilson 12-01, option 1: a blocked WAIT's "
+          "lateness capped at 2^14)")
     probs += late_checks(vvp, tmp)
 
     print("\n  the one-POST-per-cycle assertion (Wilson 11-19)")
