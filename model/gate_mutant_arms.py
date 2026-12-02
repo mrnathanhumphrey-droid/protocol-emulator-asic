@@ -346,6 +346,7 @@ EXPECT = {
     "M_WIN_NO_EARLY":     (2, None),   # win_early tied to 0: no early fire
     "M_WIN_NO_BLIND":     (1, None),   # the blind-interval snapshot check removed (Wilson 12-01)
     "M_WIN_LATE_PASS":    (2, None),   # win_late tied to 0: the hi compare dropped
+    "M_WIN_HI_GT":        (2, None),   # RTL-15 (T8): the hi compare as > (never true at hi 1023)
     "M_WIN_NOTE_SIDE":    (2, None),   # the RX kind-6 notice frames every verdict LATE
     "M_WIN_STALE":        (2, None),   # the two window closes (fire, hit) removed: 2 lines out
     "M_WIN_PRESCALE_X1":  (5, "one substitution, declared: the 4-way prescale tick expression (w_ps 0 / 1 / 2 / 3 against win_pre's 0 / 4 / 8 / 12 low bits) spans four lines and the mutant replaces it with one `1'b1` -- 4 removed + 1 added; no shorter form of the expression exists"),

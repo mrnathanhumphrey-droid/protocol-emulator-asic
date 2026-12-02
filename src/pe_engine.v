@@ -1718,7 +1718,9 @@ module pe_engine #(
       // that cycle -- at hi the window is closed). Either one FIRES the window: the lane's
       // timestamp is set to `now` and its no-timeout bit cleared, so the next pick finds it armed
       // and takes the ARM's own timeout path. Only an edge inside [lo, hi) is an `arm_hit`.
-      // `M_WIN_NO_EARLY` drops the early check; `M_WIN_LATE_PASS` drops the hi compare.
+      // `M_WIN_NO_EARLY` drops the early check; `M_WIN_LATE_PASS` drops the hi compare;
+      // `M_WIN_HI_GT` (RTL-15, timer T8) compares > hi: the count saturates at 1023, so a window
+      // with hi = 1023 never closes LATE (run_window top_never / top_at_hi red).
 `ifdef M_WIN_NO_EARLY
       assign win_early[gi] = 1'b0;
 `else
@@ -1726,6 +1728,8 @@ module pe_engine #(
 `endif
 `ifdef M_WIN_LATE_PASS
       assign win_late[gi]  = 1'b0;
+`elsif M_WIN_HI_GT
+      assign win_late[gi]  = arm_on & l_armwin[gi] & w_on[gi] & (w_cnt[gi] > w_hi[gi]);
 `else
       assign win_late[gi]  = arm_on & l_armwin[gi] & w_on[gi] & (w_cnt[gi] >= w_hi[gi]);
 `endif
