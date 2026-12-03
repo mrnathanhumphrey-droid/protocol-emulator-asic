@@ -169,6 +169,10 @@ def _receiver(base_word, in_pin, out_pin, byte, mask, inv, variant):
     ws = [I.act(I.OP_LEVEL, I.PIN_NONE, 0, CMP_BIT_T // 2)]
     ws += [I.act(I.OP_READBIT, in_pin, 0, CMP_BIT_T) for _ in range(nrx)]
     ws += [I.act(I.OP_LEVEL, I.PIN_NONE, 0, CMP_BIT_T) for _ in range(8 - nrx)]
+    if variant == "ftedge":
+        # RTL-8 (12-03): one bit received, then a FALLTHROUGH ARM whose timeout path (PC+1) loops;
+        # the CMP is reached only on the EDGE path (PC+2), after a partial byte
+        ws = ws[:2] + [I.act_arm(in_pin, 0, CMP_BIT_T, ft=True), I.act(I.OP_REARM, 0, 1, CMP_RX_LOOP)]
     cmpw = base_word + len(ws)
     nt, tk = cmpw + 1, cmpw + 3
     w = I.act_cmp_branch(byte, tk, CMP_W, mask=mask, inv=inv)
@@ -233,7 +237,7 @@ def build_cmp(variant="ok", check=True, kind="order"):
 
 
 #: the CMP refusal arms: each must be refused by pe_isa.branch_problems
-CMP_REFUSED = ("bit7", "norx", "q1")
+CMP_REFUSED = ("bit7", "norx", "q1", "ftedge")   # ftedge: RTL-8 (12-03), the FT edge path walked
 
 
 # ---------------------------------------------------------------------------

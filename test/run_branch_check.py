@@ -301,6 +301,7 @@ def main() -> int:
     for v in B.CMP_REFUSED:
         pr = I.branch_problems(B.build_cmp(v, check=False))
         want = {"bit7": "after 7 bit(s)", "norx": "NOTHING received",
+                "ftedge": "after 1 bit(s)",          # RTL-8 (12-03): the CMP on an FT ARM's edge path
                 "q1": "latched PID (q[1]) off the live USB lane"}[v]   # bundle 6: q[1] is the PID compare
         ok = any(want in x for x in pr)
         print("    cmp_%-12s %s" % (v, "REFUSED" if ok else "*** NOT REFUSED ***"))

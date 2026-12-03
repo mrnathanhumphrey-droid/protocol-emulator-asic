@@ -456,6 +456,8 @@ def observe_rx_problems(img):
                     todo.append((b0, nst, rxw2, obw2))
                 continue
             todo.append((w + 1, nst, rxw2, obw2))
+            if x["op"] == OP_ARM and x["mod"] & ARM_MOD_FT:    # RTL-8 (12-03): the FT edge path, PC+2
+                todo.append((w + 2, nst, rxw2, obw2))
             if x["op"] in BRANCH_OPS:
                 todo.append((branch_target(x), nst, rxw2, obw2))
     return out
@@ -1855,6 +1857,10 @@ def cmp_byte_problems(img):
                     todo.append((b0, nst))
                 continue
             todo.append((w + 1, nst))
+            # RTL-8 (12-03): a FALLTHROUGH ARM's EDGE path goes to PC+2 -- walked like _lane_cfg
+            # does, or a CMP after a partial byte on the edge path was accepted
+            if x["op"] == OP_ARM and x["mod"] & ARM_MOD_FT:
+                todo.append((w + 2, nst))
             if x["op"] in BRANCH_OPS:
                 todo.append((branch_target(x), nst))
     return out
