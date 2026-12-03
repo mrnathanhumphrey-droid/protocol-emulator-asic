@@ -5941,7 +5941,18 @@ module pe_engine #(
 `endif
           // CAN (Wilson 11-26): the edge ARM on CAN_LANE is the SOF -- run, STUFF_ERR and CRC15
           // restart, with the bus idle (recessive) before it; the SOF itself is the first sample
+          // ⛔ N2 (ruling 12-03, "add the guard"): a clocked park's RISE is an `arm_hit` too, and
+          // is NOT a start-of-packet -- `!l_ckpark[i]` keeps it out of this block and the USB one
+          // below (the registered flag still reads 1 in the rise cycle: its clear above is
+          // non-blocking). A real SOF is an ordinary edge ARM, which never sets `l_ckpark`
+          // (PARKARM holds it). Unreachable by decode today (a parking lane has a clock pin, every
+          // reader of this state needs a lane without one); the guard removes the dependence.
+          // `M_N2_NOGUARD` drops it from both; run_ftflush section "N2" is its must-fire.
+`ifdef M_N2_NOGUARD
           if (CAN_ON && i == CAN_LANE && !l_arm2[i]) begin
+`else
+          if (CAN_ON && i == CAN_LANE && !l_arm2[i] && !l_ckpark[i]) begin
+`endif
             can_prev <= 1'b1;
             can_run  <= 3'd0;
             can_serr <= 1'b0;
@@ -5950,7 +5961,11 @@ module pe_engine #(
 `endif
           end
           // bundle 3: an EDGE ARM on the USB lane starts a packet
+`ifdef M_N2_NOGUARD
           if (i == USB_LANE && !l_arm2[i]) begin
+`else
+          if (i == USB_LANE && !l_arm2[i] && !l_ckpark[i]) begin
+`endif
             usb_prev <= ~l_armedge[i];          // the level BEFORE the edge
             usb_ones <= 3'd0;
             // bundle 6: STUFF_ERR, the CRC16 and the tracker restart at the

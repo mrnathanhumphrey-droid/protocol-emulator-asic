@@ -168,6 +168,7 @@ KILLERS = {
     "M_FT_TMO_LOADRACE": "test/run_ftflush.py", "M_TMOPICK_DISPATCH": "test/run_ftflush.py",
     "M_PARKARM_MARK": "test/run_ftflush.py", "M_FT_TMO_CAPKEEP": "test/run_ftflush.py",
     "M_TMO_TAG_KEEP": "test/run_ftflush.py",
+    "M_N2_NOGUARD": "test/run_ftflush.py",       # N2 (ruling 12-03): a park's rise runs the SOF writes (TB_N2_BYPASS)
     "M_FT_REFLUSH": "test/run_arm2.py",          # A4-K8 a second flush at f + 1 (K8's check)
     # the slot buffer, piece 2 (Wilson 11-21): pe_engine's SLOT assertions
     "M_SLOT_RAISE_LATE": "test/run_slotbuf.py", "M_SLOT_LIFO": "test/run_slotbuf.py",

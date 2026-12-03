@@ -1147,7 +1147,7 @@ CLASSIFIED[('src/pe_engine.v', 3865, 'v_branch', 'else')] = (
 # 5138 5140 5144 5393 5953 5957 5960 5968 5974 5989.
 CLASSIFIED[('src/pe_engine.v', 5032, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. the windowed ARM's blind-interval check `w_pe <= pin_real ? (B moved since WIN's snapshot and sits at the target) : 0`, pin NOT real (PIN_NONE as B): no test is known to reach it, in or out of the sweep -- owed to a run_window arm naming PIN_NONE, if pe_isa admits one. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
-CLASSIFIED[('src/pe_engine.v', 5972, 'v_branch', 'cond_else')] = (
+CLASSIFIED[('src/pe_engine.v', 5987, 'v_branch', 'cond_else')] = (
     OWED, "Reached by test/run_window.py (`GATE window`) on test/tb_within.v, which test/benchset.py EXCLUDES from the sweep (its arms are compiled specs plus a peer delay); no swept corpus image uses WIN or a windowed ARM, so the whole window counter is dark in the sweep. => OWED: a swept arm (a tb_within entry in benchset with run_window's images) retires it. WIN's snapshot of B, `w_snap <= pin_real ? pin_in[a_pin] : 0`, pin NOT real (PIN_NONE as B): no test is known to reach it, in or out of the sweep -- owed to a run_window arm naming PIN_NONE, if pe_isa admits one. ⚠ KEYED FROM THE SOURCE 12-01, BEFORE ANY SWEEP MEASURED IT (a1/push2 RTL, after CI run 46741389478's 77faf8a); the next sweep confirms the point exists. ⭐ SWEPT SINCE 12-02 (Nathan, Q2): benchset now runs tb_within win_* (run_window.coverage_arms: its 20 pass cases) in the coverage sweep, so the next CI sweep is expected to report this entry `DEBT PAID, ENTRY STALE` (check_stale, red) -- the retirement path: delete the entry and its ANCHOR_TEXT then. If it is still dark, the arm does not reach it: say why here.")
 ANCHOR_TEXT.update({
     ('src/pe_engine.v', 1868): 'if (ck_live) $display("*** ASSERT pe_engine FLAG1: %0d POST counts in one cycle (at most 1), at %0t",',
@@ -1180,7 +1180,7 @@ ANCHOR_TEXT.update({
     ('src/pe_engine.v', 3865): 'if (ck_live) $display("*** ASSERT pe_engine TAGSTALE: lane %0d\'s buffer carries the edge tag and holds no word, at %0t",',
     ('src/pe_engine.v', 5032): "w_pe[cur]    <= pin_real ? ((pin_in[a_pin] != w_snap[cur]) && (pin_in[a_pin] == a_lvl)) : 1'b0;",
     ('src/pe_engine.v', 5398): 'OP_WIN: if (EN_WIN == 0) begin',
-    ('src/pe_engine.v', 5972): "w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start",
+    ('src/pe_engine.v', 5987): "w_snap[i] <= pin_real ? pin_in[a_pin] : 1'b0;   // B's level at the window's start",
 })
 
 # 12-02: V2E4's lateness cap -- reached by run_flags' late arms, which the sweep's tb_pair arms omit
@@ -2017,6 +2017,10 @@ def check_full_case() -> int:
     # 12-03 (V2E6, the l_lpw clear): 4406 -> 4411, 4955 -> 4960, 5638 -> 5646 -- the git diff -U0
     # line map (after 205 +1, after 1135 +5, after 5506 +8, after 5858 +15); every key, ANCHOR_TEXT
     # key and the monitors' "fire arm at line" reasons by the same map (each read back by the gate)
+    # 12-03 (N2, the `!l_ckpark` SOF guard): no case-waiver line moves (all three sit above it) --
+    # the git diff -U0 line map is after 5943 +8, after 5944 +3, after 5952 +1, after 5953 +3; the
+    # two guarded `if`s go to the default build's active line (5944 -> 5954, 5953 -> 5967). Keys
+    # moved: 5972 -> 5987 (CLASSIFIED + ANCHOR_TEXT); no reason string cites a moved line
     for line in (4411, 4960, 5646):
         sel, arms = _case_arms(lines, line)
         if sel is None:

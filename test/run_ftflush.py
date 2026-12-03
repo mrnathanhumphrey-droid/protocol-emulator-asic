@@ -430,6 +430,7 @@ def main() -> int:
             print("    %-16s %s" % (d, ("RED: %s" % tags) if ok else "*** SURVIVED: %s" % tags))
             if not ok:
                 probs.append("%s on the park witness: wanted %s, saw %s" % (d, "/".join(want), tags))
+    probs += n2_section(tmp)     # N2 (ruling 12-03): a park's rise is not a start-of-packet
     print()
     for x in probs:
         print("  *** %s" % x)
@@ -480,6 +481,102 @@ def coverage_arms():
         put(stem, image(stem))
         arm("ftf_%s" % stem, stem, -1)
     return arms
+
+
+# ⭐ N2 (ruling 12-03, Nathan: "add the guard"), kept at the END of the file so no line above moves.
+# A clocked park's RISE is an `arm_hit`, and pe_engine's start-of-packet writes (the CAN block on
+# CAN_LANE, the USB block on USB_LANE) now carry `!l_ckpark[i]`: a park's rise is not an SOF. No
+# loadable program reaches the difference (a parking lane has a clock pin; every reader of that
+# state needs a lane without one -- the RTL-8 part 2 notes), so this is a TEST-ONLY BYPASS: tb_arm2
+# built with -DTB_N2_BYPASS and run with +N2 DEPOSITS non-reset USB / CAN state while the recorded
+# lane is parked and reads it back the cycle after each rise (`N2R` lines). The park lane is
+# run_ftflush's own (open-drain, data uio[2], clock uio[3], d 70): an 8-bit clocked SHIFT, so a
+# park and a rise per bit, on lane 0 (= USB_LANE) and on lane 1 (= CAN_LANE, CAN_ON).
+#   guarded       every rise leaves both deposits as they were
+#   M_N2_NOGUARD  lane 0's rises write usb 1/0/0 (usb_new 1, usb_prev 0, usb_ones 0); lane 1's
+#                 write can 1/0/0/0000 (can_prev 1, can_run, can_serr, can_crc cleared); the other
+#                 block's deposit stays (each block is its own lane's)
+N2_NCYC = 1500
+N2_USB = "0/1/5"              # the deposit: usb_new / usb_prev / usb_ones
+N2_CAN = "0/3/1/1234"         # can_prev / can_run / can_serr / can_crc
+N2_USB_HIT = "1/0/0"          # what the USB SOF block writes
+N2_CAN_HIT = "1/0/0/0000"     # what the CAN SOF block writes
+
+
+def n2_image(lane):
+    """the park lane on `lane`; every other lane an idle REARM on uio[4..7]"""
+    prog = [I.act_shift_clocked(PK_PIN, PK_D, nbits=8), I.act(I.OP_LEVEL, PK_PIN, 1, PK_D),
+            I.act(I.OP_REARM, 0, 1, PK_D)]
+    l0 = I.ACT_BASE
+    base = l0 + len(prog) * I.ACT_BYTES
+    prog.append(I.act(I.OP_REARM, 0, 0, 500))
+    headers, idle = [], iter((4, 5, 6, 7))
+    for k in range(I.N_LANES):
+        if k == lane:
+            headers.append(I.hdr(PK_PIN, PK_CLK, 0, PK_D, 0, *I.d_fields(PK_D), l0))
+        else:
+            p = next(idle)
+            headers.append(I.hdr(p, p, 0, 500, 0, 200, 240, base))
+    return I.join_image(headers, prog)
+
+
+def n2_run(vvp, img, lane):
+    """([(usb, can) read back after each rise], engine assertion tags, ended)"""
+    args = [vvp, "+IMG=%s" % img, "+IDLE=1", "+PHA=-1", "+PHB=-1", "+NCYC=%d" % N2_NCYC,
+            "+PHA_ABS=-1", "+LANE=%d" % lane, "+N2", "+QUIESCENT"]
+    r = A.run(sim_run.vvp(args, images=[img]))
+    out = r.stdout + r.stderr
+    tags = {}
+    for m in re.finditer(r"^\s*\*\*\* ASSERT pe_engine (\w+):", out, re.M):
+        tags[m.group(1)] = tags.get(m.group(1), 0) + 1
+    rises = re.findall(r"^N2R c=\d+ lane=%d usb=(\S+) can=(\S+)$" % lane, out, re.M)
+    return rises, tags, ("ARM2 " in out)
+
+
+def n2_section(tmp):
+    """N2's arms on the guarded build, then M_N2_NOGUARD; -> [problem]"""
+    print("\n  N2 a clocked park's rise is not a start-of-packet (ruling 12-03): USB / CAN state "
+          "deposited while parked (TB_N2_BYPASS), read back after each rise")
+    probs = []
+    imgs = {}
+    for lane in (0, 1):
+        p = os.path.join(tmp, "ftflush_n2_l%d.hex" % lane)
+        I.write_image(p, n2_image(lane))
+        sim_run.scratch_image(GEN, p)
+        imgs[lane] = p
+    clean = (N2_USB, N2_CAN)
+    # lane -> (its block, the (usb, can) every unguarded rise must read back)
+    want_hit = {0: ("USB", (N2_USB_HIT, N2_CAN)), 1: ("CAN", (N2_USB, N2_CAN_HIT))}
+    for d in (None, "M_N2_NOGUARD"):
+        vvp = os.path.join(tmp, "ftflush_n2_%s.vvp" % (d or "clean"))
+        A.build(vvp, ["TB_N2_BYPASS"] + ([d] if d else []))
+        for lane in (0, 1):
+            rises, tags, ended = n2_run(vvp, imgs[lane], lane)
+            blk, hit = want_hit[lane]
+            touched = sum(1 for r in rises if r != clean)
+            print("    %-13s lane %d (%s)  rises %d  touched %d  read-back usb %s can %s%s"
+                  % (d or "guarded", lane, "USB_LANE" if lane == 0 else "CAN_LANE", len(rises),
+                     touched, *(rises[0] if rises else ("-", "-")),
+                     ("  asserts %s" % tags) if tags else ""))
+            if not ended:
+                probs.append("N2 %s lane %d: the run did not finish" % (d or "guarded", lane))
+            if not rises:
+                probs.append("N2 %s lane %d: vacuous -- no park rise seen" % (d or "guarded", lane))
+                continue
+            if d is None:
+                if touched:
+                    probs.append("N2 guarded lane %d: %d of %d park rises touched the %s state %s"
+                                 % (lane, touched, len(rises), blk, rises[0]))
+                if tags:
+                    probs.append("N2 guarded lane %d: engine asserts %s" % (lane, tags))
+            else:
+                good = sum(1 for r in rises if r == hit)
+                if good != len(rises):
+                    probs.append("N2 %s SURVIVED on lane %d: %d of %d rises wrote the %s SOF values "
+                                 "(and only them)" % (d, lane, good, len(rises), blk))
+    print("    N2: %s" % ("guarded: no rise touched the state; M_N2_NOGUARD red on both lanes"
+                          if not probs else "*** %d problem(s)" % len(probs)))
+    return probs
 
 
 if __name__ == "__main__":

@@ -193,6 +193,41 @@ module tb_arm2;
       lt_lp = dut.u_eng.l_loop[lane];
     end
 
+  // ⭐ N2 (ruling 12-03, "add the guard"), kept at the END so no line cited above moves.
+  // A TEST-ONLY BYPASS, compiled only with -DTB_N2_BYPASS (run_ftflush's N2 builds; never the
+  // coverage sweep -- Verilator would refuse a bench write into a register the RTL assigns
+  // non-blocking) and enabled with +N2. No loadable program parks the USB / CAN lane while a
+  // reader of that state is live (a parking lane has a clock pin; every reader needs a lane
+  // without one), so the bench FORCES it: while the recorded lane (+LANE) is parked it DEPOSITS
+  // non-reset values into the shared start-of-packet state on every falling edge --
+  //   usb_new 0, usb_prev 1, usb_ones 5     can_prev 0, can_run 3, can_serr 1, can_crc 1234
+  // (a rise that reaches the SOF blocks writes usb 1/0/0 and can 1/0/0/0000) -- and on the falling
+  // edge after each rise (arm_hit while parked) reads them back, one line per rise:
+  //   N2R c=<cyc> lane=<l> usb=<new>/<prev>/<ones> can=<prev>/<run>/<serr>/<crc hex>
+  // run_ftflush section "N2" judges it. Records only.
+`ifdef TB_N2_BYPASS
+  reg n2_on, n2_chk;
+  initial begin n2_on = $test$plusargs("N2"); n2_chk = 1'b0; end
+  always @(negedge clk)
+    if (n2_on) begin
+      if (n2_chk)
+        $display("N2R c=%0d lane=%0d usb=%0d/%0d/%0d can=%0d/%0d/%0d/%h", cyc, lane,
+                 dut.u_eng.usb_new, dut.u_eng.usb_prev, dut.u_eng.usb_ones,
+                 dut.u_eng.can_prev, dut.u_eng.can_run, dut.u_eng.can_serr, dut.u_eng.can_crc);
+      n2_chk = 1'b0;
+      if (dut.u_eng.l_ckpark[lane] === 1'b1) begin
+        dut.u_eng.usb_new  = 1'b0;
+        dut.u_eng.usb_prev = 1'b1;
+        dut.u_eng.usb_ones = 3'd5;
+        dut.u_eng.can_prev = 1'b0;
+        dut.u_eng.can_run  = 3'd3;
+        dut.u_eng.can_serr = 1'b1;
+        dut.u_eng.can_crc  = 15'h1234;
+        n2_chk = (dut.u_eng.arm_hit[lane] === 1'b1);
+      end
+    end
+`endif
+
 endmodule
 
 `default_nettype wire
