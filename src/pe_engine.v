@@ -3865,7 +3865,9 @@ module pe_engine #(
 `endif
 
   integer i;
-  integer pl_i;
+  // the refill lane as a signed index (rtl_lint BLKSEQ, 12-02): a module-level wire, not a
+  // blocking temp inside the clocked block; `pl` is a register, so the value is the same
+  wire signed [31:0] pl_i = $signed({{(32-LW){1'b0}}, pl});
 
   // =====================================================================
   // THE FETCH ADDRESS -- loop-aware, so a looping re-arm never flushes
@@ -4389,7 +4391,6 @@ module pe_engine #(
 `endif
             else if (sq_n[pl] != 2'd0) sq_n[pl] <= sq_n[pl] - 2'd1;
             if (cap_raise) begin
-              pl_i = $signed({{(32-LW){1'b0}}, pl});
               for (i = 0; i < N_LANES; i = i + 1) begin
                 sq_old[i*N_LANES + pl_i] <= (sq_n[i] != 2'd0) && (i != pl_i);
                 sq_old[pl_i*N_LANES + i] <= 1'b0;
