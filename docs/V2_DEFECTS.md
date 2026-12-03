@@ -410,3 +410,63 @@ cycle 3311, as in CI before the fix), so neither reaches a tie.
 
 **Deferred.** After the lock (certificates): the lane-cert and Lean deadline model must treat the
 deadline as inclusive to match (docs/V2_PLAN.md LATER-26, a2).
+
+## V2E6 — a FALLTHROUGH ARM as the last word of a LOOP body leaves the loop counter mid-count when its edge fires (found 2026-12-03)
+
+**What.** `l_loop[lane]` (the LOOP counter) is written only at the LOOP word's writeback
+(`src/pe_engine.v` l.5506, `l_loop[cur] <= lp_next`) and at reset (l.205). A LOOP's effective count
+is `lp_eff = (l_loop == 0) ? n : l_loop` (l.2944-2949), and the comment at l.2940 promises the body
+runs EXACTLY n times with the counter 0 again at the exit ("re-entrant"). A FALLTHROUGH ARM placed
+as the LAST word of a LOOP body has PC+1 = the LOOP word: its timeout goes there (fine), but its
+edge path goes to PC+2, PAST the LOOP word, so the lane leaves the body without the LOOP writeback
+and `l_loop` keeps its mid-count value k. The next entry into a LOOP on that lane starts from k:
+its body runs k times, not n.
+
+**Effect.** One loop entry runs short (k passes instead of n) after an edge break-out; later
+entries are exact again (the short entry ends at 0). No monitor sees it, the lane does not halt,
+no status bit is set. The loader (`test/pe_isa.py` `loop_problems`) refuses the other break-outs
+(a BRANCH_BIT / CMP_BRANCH leaving the body, a REARM inside it: "a break-out leaves the counter
+mid-count", Wilson 10-27) but not this one, so an image with the shape is accepted.
+
+**Seen on.** Found by the RTL-8 per-lane flag audit (desk, 12-03; 41 flags, this the one new
+suspect). Reproduced in simulation (iverilog, `tb_arm2`, wt_e24 at 97b79a6; scratch
+`probe_s1loop/s1loop.py`, image `W0 LEVEL UO0 1; W1 LEVEL UO0 0; W2 ARM uio0 fall, timeout 40,
+FALLTHROUGH; W3 LOOP n=4 -> W0; W4 LEVEL UO1 1; W5 LEVEL UO1 0; W6 looping REARM`, lanes 1-4 parked;
+every `pe_isa` *_problems check returns none; sim_run accepts it):
+
+| run | entry 1 | entry 2 | entries 3-8 | asserts / FAIL lines |
+|---|---|---|---|---|
+| control, no edge | 4 passes | 4 | 4 each | 0 |
+| edge at bench cycle 250 / 260 / 270 (iteration 2's ARM wait) | 2 passes, exits by the edge path with `l_loop` = 3 | **3 passes** (`l_loop` 3, 2, 1 at each arrival) | 4 each | 0 |
+
+Monitor trace, edge at 260: c=3331 pc=44 loop=3 armed=1; c=3351 pc=48 loop=3 (the edge path skips
+the LOOP word); c=3377 pc=32 loop=3 (the next entry does not start fresh); c=3648 pc=48 loop=0.
+Inferred, not measured: an FT ARM anywhere else in the body has its edge word (PC+2) at or before
+the LOOP word, so only the last body word escapes.
+
+**Images of record.** None affected: 75 byte images scanned (the tracked `*.hex` plus the images
+named in `test/benchset.py` and `model/a2_of_record.json`) hold 0 LOOP words and 2 FT ARMs, so no
+FT ARM sits in a LOOP body. Gate-time generated images (run_flags' train LOOP, branch_corpus) not
+scanned; no `ft=True` in those generators (inferred clean).
+
+**Introduced in.** LOOP (opcode 10, v2) with the FALLTHROUGH ARM's PC+2 edge path; both v2.
+
+**v1.** Not present: v1's opcodes are 3 bits (0..7), so v1 has neither LOOP nor a FALLTHROUGH ARM.
+
+**Fix options** (declared before the ruling):
+1. **The loader refuses it**, in the existing break-out family: `loop_problems` adds "a
+   FALLTHROUGH ARM as a LOOP body's last word -- its edge path leaves the body past the LOOP word"
+   (any FT ARM whose PC+2 lies past the body's LOOP word). No RTL change, no harden; a must-fire
+   (the V2E6 image) must be refused; the scratch repro becomes the evidence arm. Programs that
+   want an edge exit from a loop put the FT ARM earlier, or follow it with the LOOP word's own
+   exit target.
+2. **RTL: the FT edge exit clears the counter when it skips a LOOP word.** On the edge path, if
+   the word at PC+1 is the lane's LOOP word (its class is pre-decoded), clear `l_loop[lane]`.
+   Cost: RTL in the FT flush path + an equivalence-style proof that nothing else moves + a
+   must-fire; makes "an edge exit from the body's last word" a defined break-out.
+3. **Declare it defined behaviour.** A loop left by an edge resumes its remaining count at the
+   next entry; state it in the ISA table beside LOOP. No change; contradicts l.2940's "exactly n,
+   re-entrant" and the 10-27 rule's reason, so the comment would change too.
+
+My lean: option 1. It is the rule the loader already applies to every other break-out, it needs
+no RTL change, and no image of record has the shape.
