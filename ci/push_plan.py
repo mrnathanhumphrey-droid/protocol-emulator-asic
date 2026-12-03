@@ -4,7 +4,10 @@ The 11-15 account suspension coincided with 63-64 test jobs per push (11 shards 
 once). A push now runs ONE runner at a time, and only the shards its changes call for:
 
     docs/** or *.md only            -> no shard (docs.yaml builds the datasheet)
-    src/** or info.yaml (the RTL)   -> every shard (the full simulation set) + fast
+    src/** or info.yaml (the RTL)   -> fast only ("fast-only go", Nathan 12-03; was every shard from 11-25):
+                                       the CI-only simulation gates run LOCALLY before every RTL push and
+                                       the push report says they passed; the full suite is a manual
+                                       dispatch -- once at the end (VER-4) and whenever Nathan calls one
     lean/**                         -> lean + fast
     model/** test/** fpga/** host/** a gate or bench file
                                     -> the shard that owns that file in ci/shards.txt + fast
@@ -47,7 +50,7 @@ def plan(files):
         if f.startswith("docs/") or f.endswith(".md"):
             continue
         elif f.startswith("src/") or f == "info.yaml":
-            need |= set(order)
+            need.add("fast")          # fast-only go (Nathan 12-03): the full set is a dispatch
         elif f.startswith("lean/"):
             need.add("lean")
         elif f.startswith(("model/", "test/", "fpga/", "host/")):

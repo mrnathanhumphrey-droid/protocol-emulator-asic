@@ -13,7 +13,8 @@ looked reasonable; nothing totalled it. This gate totals it, before every push.
 ⇒ B3  A push or pull request starts at most MAX_PUSH_JOBS jobs per workflow (jobs restricted to a manual
       dispatch do not count). A matrix job counts once here; B2 already holds it to one leg at a time.
 ⇒ B4  test.yaml plans its push through ci/push_plan.py (the shards a change calls for, run in sequence), and
-      the plan itself behaves: a docs-only change runs nothing, an RTL change runs every shard, and every
+      the plan itself behaves: a docs-only change runs nothing, an RTL change runs `fast` only ("fast-only
+      go", Nathan 12-03; the full set is a manual dispatch), and every
       planned chunk fits one job's budget -- and so does every fixed DISPATCH chunk (ci_chunks.json).
 ⇒ B5  Every leg of test.yaml's `test` job may run as long as a planned chunk needs: its timeout-minutes (the
       smallest number in it, when it is an expression) is at least job_budget_min + SETUP_MARGIN_MIN. 3f18e0e
@@ -75,6 +76,16 @@ def audit(name, text):
     return out
 
 
+def rtl_plan_problems(plan):
+    """B4, fast-only go (Nathan 12-03): an RTL change on a push plans `fast` and nothing else. The
+    full simulation set is a manual dispatch; the CI-only simulation gates run locally before every
+    RTL push instead (the push report names them)."""
+    got = plan(["src/pe_engine.v"])
+    if list(got) != ["fast"]:
+        return ["B4 push_plan: an RTL change plans %s, not fast only (fast-only go, 12-03)" % (got,)]
+    return []
+
+
 def plan_checks(root):
     out = []
     t = os.path.join(root, ".github", "workflows", "test.yaml")
@@ -88,8 +99,7 @@ def plan_checks(root):
     _, order = m.shard_map()
     if m.plan(["docs/V2_STATUS.md", "README.md"]):
         out.append("B4 push_plan: a docs-only change plans shards %s" % m.plan(["docs/V2_STATUS.md"]))
-    if set(m.plan(["src/pe_engine.v"])) != set(order):
-        out.append("B4 push_plan: an RTL change does not plan every shard")
+    out += rtl_plan_problems(m.plan)
     import json
     c = json.load(open(os.path.join(root, "ci", "ci_chunks.json"), encoding="utf-8"))
     for ch in m.chunks(order):
@@ -197,6 +207,8 @@ def main() -> int:
         ("8 jobs started by one push", any(p.startswith("B3") for p in audit("x.yaml", PLANT_MANY))),
         ("the 3f18e0e shape: a 120-min push timeout under 300-min chunks", any(p.startswith("B5") for p in timeout_check(PLANT_TMO, 300))),
         ("the 11-26 shape: dispatch chunks summing past the budget", any(p.startswith("B4 dispatch") for p in dispatch_problems(PLANT_DISPATCH))),
+        ("the 11-25 RTL rule: every shard on an RTL push", any(p.startswith("B4 push_plan") for p in rtl_plan_problems(
+            lambda fs: ["cov", "sim2", "sim1", "fast"] if any(f.startswith("src/") for f in fs) else ["fast"]))),
         ("a harden started by a push", any(p.startswith("B1") for p in audit("harden.yml", PLANT_HARDEN))),
         ("a 1-at-a-time push matrix + dispatch-only fan-out is accepted", not audit("x.yaml", PLANT_OK)),
     ]
