@@ -4335,6 +4335,21 @@
       },
       "lanes": {}
     },
+    "v2e6.hex": {
+      "sha": "652925782fcf05cd5d1a04e904f5ed7aab1c32f096a56962c41a69be4a08175b",
+      "branch_lanes": [
+        0
+      ],
+      "B": null,
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "cert": {
+        "status": "uncertified",
+        "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
+        "d_min": null,
+        "J": null
+      },
+      "lanes": {}
+    },
     "ws2812_sub3_rearm21.hex": {
       "sha": "8848126958586fec40ca0377257c706cc353050640491b29daa93848d56087fc",
       "branch_lanes": [],

@@ -376,6 +376,11 @@ SPEC_SYMBOLS = {
     # ... and its DEBT table: each declared gate's owner and green-by point
     # (dates and durations in prose -- "due 11-13", "~5 h"), declarations too
     ("model/stale_records.py", "DEBT"),
+    # ... and its REVIEWED_EDITS (Wilson 11-21): path -> (git blob sha of the reviewed content,
+    # the reason and the ruling) -- declarations too; the numbers are hex digits of the blob,
+    # commit ids and dates in prose. Staleness is stale_records' self-test (each entry's blob
+    # must equal the file on disk) and _inside (a further edit moves the blob: FAIL).
+    ("model/stale_records.py", "REVIEWED_EDITS"),
     ("test/pe_isa.py", "RESERVED_OPCODES"),
     # A4 piece 5 (12-01): the replay's decode of the RTL trace's state columns -- the
     # dispatcher / port state ENCODINGS, pe_engine.v's own localparams (ST_IDLE / ST_DRIVE /
@@ -831,6 +836,11 @@ SPEC_SYMBOLS = {
     # The RESULTS are tb_arm2's recorded cycles, judged live and exactly by tmo_problems.
     ("test/run_arm2.py", "TMO_ARMS"),
     ("test/run_arm2.py", "TMO_MUTANTS"),
+    # V2E6 (ruling 12-03, the FT edge exit that skips the LOOP word): V6_ARMS is the chosen edge
+    # cycle (+PHA_ABS) of each must-fire arm and the iteration it is placed in (0 = the control,
+    # no edge) -- design. The RESULTS are tb_arm2's +LOOPTRACE passes / l_loop at each exit,
+    # judged live by v2e6_section (entry 1 runs exactly i passes: the trace confirms the placement).
+    ("test/run_arm2.py", "V6_ARMS"),
     # the FT flush gate (V2E1, 11-24): RACE is the chosen start-up-order shape of each
     # race witness (lanes, deadline step, word length, timeout) and WINDOW each image's
     # chosen flip span around its first arming -- design. The RESULTS are tb_arm2's

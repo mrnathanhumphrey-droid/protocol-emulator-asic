@@ -200,6 +200,7 @@ function integer v3_tab;
       32'hb24f66ae: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbdev_dev.hex [WITNESS (sim, independent decoder: sigrok usb_packet) + OWED (hw)]
       32'h59ea2c65: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbrx_busy.hex [WITNESS (sim)]
       32'hff4c3b86: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // usbrx_main.hex [WITNESS (sim)]
+      32'h1701f8fd: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // v2e6.hex
       32'h6ae7c4ae: case (field) 0: v3_tab = 0; 1: v3_tab = 16; 2: v3_tab = 15; 3: v3_tab = 15; 4: v3_tab = 15; 5: v3_tab = 15; 6: v3_tab = 42; 7: v3_tab = 40; 8: v3_tab = 40; 9: v3_tab = 40; 10: v3_tab = 40; endcase  // ws2812_sub3_rearm21.hex [WITNESS (sim)]
       default: v3_tab = -2;
     endcase
@@ -397,6 +398,7 @@ task v3_tab_name;
       32'hb24f66ae: $display("  clocked_conform[V3] image: usbdev_dev.hex [WITNESS (sim, independent decoder: sigrok usb_packet) + OWED (hw)] (by its loaded bytes)");
       32'h59ea2c65: $display("  clocked_conform[V3] image: usbrx_busy.hex [WITNESS (sim)] (by its loaded bytes)");
       32'hff4c3b86: $display("  clocked_conform[V3] image: usbrx_main.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'h1701f8fd: $display("  clocked_conform[V3] image: v2e6.hex (by its loaded bytes)");
       32'h6ae7c4ae: $display("  clocked_conform[V3] image: ws2812_sub3_rearm21.hex [WITNESS (sim)] (by its loaded bytes)");
       default: $display("  clocked_conform[V3] image: not in test/v3_table.vh (hash %h) -- no bound, not exempt", h);
     endcase

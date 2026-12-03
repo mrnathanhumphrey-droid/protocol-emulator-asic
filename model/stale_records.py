@@ -627,6 +627,11 @@ REVIEWED_EDITS = {
     "test/run_w_sweep.py": ("a6e13226bbe6019a0dcaaa4b985187dd77829dd4",
                             "its scratch generator registered (provenance ruling, 11-21): "
                             "one sim_run.scratch_image line after five_image's write"),
+    "test/tr_mon.v": ("db8b1fef58c082d5989ddc4d12eec8bd8f50242d",
+                      "DEF-18 fix (docs/V2_PLAN.md DEF-18, d282685, 12-03): the opcode / pin "
+                      "widths read from the engine ($bits of a_op / a_pin), not typed 3-bit -- "
+                      "the decode moves for ops >= 8 only; the records' runs are already "
+                      "declared stale"),
 }
 
 
