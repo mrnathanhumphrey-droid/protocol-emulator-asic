@@ -293,8 +293,7 @@ def main() -> int:
     for v in B.LOOP_REFUSED:
         pr = I.branch_problems(B.build_loop("alone", v, check=False))
         want = {"n0": "count n = 0", "fwd": "not BACKWARD", "nested": "LOOP inside LOOP",
-                "breakout": "jumps OUT of LOOP", "rearm": "REARM inside LOOP",
-                "ftlast": "FALLTHROUGH ARM ends LOOP"}[v]      # V2E6, TEMPORARY
+                "breakout": "jumps OUT of LOOP", "rearm": "REARM inside LOOP"}[v]
         ok = any(want in x for x in pr)
         print("    loop_%-11s %s" % (v, "REFUSED" if ok else "*** NOT REFUSED ***"))
         if not ok:

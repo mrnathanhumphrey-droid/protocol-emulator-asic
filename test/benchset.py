@@ -401,7 +401,8 @@ CONFIG = {
     "tb_recv": {"srcs": [], "arms": "FROM_PYGEN",
                 "pygen": [("run_recv", "coverage_arms"), ("run_can", "coverage_arms")]},
     "tb_arm2": {"srcs": [], "arms": "FROM_PYGEN",
-                "pygen": [("run_arm2", "coverage_arms"), ("run_ftflush", "coverage_arms")]},
+                "pygen": [("run_arm2", "coverage_arms"), ("run_ftflush", "coverage_arms"),
+                          ("run_arm2", "v2e6_coverage_arms")]},   # V2E6 (12-03): the l_lpw clear
     "tb_gcd": {
         "srcs": [],
         "arms": "FROM_PYGEN",

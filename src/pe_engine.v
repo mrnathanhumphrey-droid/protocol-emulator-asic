@@ -203,6 +203,7 @@
         l_txv[i]       <= 1'b0; \
         l_rx[i]        <= 8'h00; \
         l_loop[i]      <= 8'h00; \
+        l_lpw[i]       <= {AW{1'b0}}; \
         tx_bitp[i]     <= {BPW{1'b0}}; \
         rx_bitp[i]     <= {BPW{1'b0}}; \
         l_ckph[i]      <= CK_LOW; \
@@ -1133,6 +1134,10 @@ module pe_engine #(
   reg             l_txv    [0:N_LANES-1];
   reg [7:0]       l_rx     [0:N_LANES-1];   // the RX accumulator
   reg [7:0]       l_loop   [0:N_LANES-1];   // LOOP's counter: 0 = idle / fresh
+  // V2E6 (ruling 12-03): the address of the LOOP word whose count is running, recorded at its
+  // writeback. A FALLTHROUGH ARM's edge exit that skips that word (PC+1 == l_lpw) leaves the
+  // body without the LOOP writeback, so it clears the counter instead: the next entry is fresh.
+  reg [AW-1:0]    l_lpw    [0:N_LANES-1];
   reg [BPW-1:0]   tx_bitp  [0:N_LANES-1];   // advanced/reset ONLY by OP_SHIFT
   reg [BPW-1:0]   rx_bitp  [0:N_LANES-1];   // ... ONLY by OP_SHIFTIN
   // THE MUTANT'S SHARED POINTER: one for both directions, which is what
@@ -5503,7 +5508,10 @@ module pe_engine #(
             l_pc[cur] <= l_pc[cur] + ACT_BYTES[AW-1:0];
 `endif
           end else if (a_is_br) begin
-            if (a_op[1]) l_loop[cur] <= lp_next;   // LOOP's counter step
+            if (a_op[1]) begin
+              l_loop[cur] <= lp_next;                // LOOP's counter step
+              l_lpw[cur]  <= l_pc[cur];              // V2E6: this LOOP word's address
+            end
             // ⭐ THE PC CHOICE, merged into the writeback: retire as any
             // action does (invalidate the head, swap), to the target or on
             l_pc[cur]   <= br_taken ? br_tgt : l_pc[cur] + ACT_BYTES[AW-1:0];
@@ -5856,6 +5864,13 @@ module pe_engine #(
           // (correction B). `M_FT_NOSKIP` leaves the PC at PC+1.
           if (l_armft[i] && ft_skip_on) begin
             l_pc[i]          <= l_pc[i] + ACT_BYTES[AW-1:0];
+            // ⛔ V2E6 (ruling 12-03, option 2): l_pc is PC+1 here (the timeout path's word). If it is
+            // the running loop's LOOP word, the edge path (PC+2) leaves the body past it -- the
+            // counter is cleared so the next entry runs exactly n. A FALLTHROUGH ARM deeper in the
+            // body has PC+1 inside it and keeps the count. Before the LOOP ever ran l_loop is 0.
+`ifndef M_V2E6_NOCLEAR
+            if (l_pc[i] == l_lpw[i]) l_loop[i] <= 8'h00;
+`endif
             // ⭐⭐ piece 3, K1-K3 (Wilson 11-22, agent 2's FlushKeep.stepBK): the
             // EDGE WORD -- the tagged word, in a slot, in the buffer, or arriving
             // in this very cycle's capture (the tight case) -- is KEPT and is the

@@ -748,6 +748,7 @@ def main() -> int:
 
     # RTL-19 / RTL-20 (timers T1 / T2): the ARM timeout's boundary, plain and FALLTHROUGH
     probs += tmo_section(vvp, tmp)
+    probs += v2e6_section(vvp, tmp)      # V2E6 (ruling 12-03): an FT ARM ending a LOOP body
 
     print("\n  A2 pe_isa refusals")
     good = [n for n in IMAGES if n != "guard_noto"]
@@ -982,6 +983,165 @@ def tmo_section(vvp, tmp):
         if not hit:
             probs.append("%s survived (%s)" % (d, target))
     return probs
+
+
+# ---------------------------------------------------------------------------
+# ⭐ V2E6 (ruling 12-03, option 2; docs/V2_DEFECTS.md V2E6), kept at the END of the file so no line
+# cited elsewhere moves: A FALLTHROUGH ARM AS THE LAST WORD OF A LOOP BODY. Its edge path is PC+2,
+# past the LOOP word, so the body is left without the LOOP writeback; before the fix l_loop stayed
+# mid-count and the NEXT entry ran k passes, not n. The fix: the LOOP writeback records its own
+# address (l_lpw) and an FT edge exit whose PC+1 is that word clears the counter.
+# The image (lane 0; lanes 1-4 parked): W0 LEVEL UO0 1, W1 LEVEL UO0 0, W2 FT ARM (fall on uio0,
+# timeout V6_TMO), W3 LOOP n = V6_N -> W0, W4 LEVEL UO1 1, W5 LEVEL UO1 0 (the exit marker, also the
+# FT edge's PC+2), W6 REARM -> W0. With no edge every ARM times out and falls through to the LOOP.
+# ONE edge (+PHA_ABS, the absolute run cycle; tb_arm2 flips uio0 once) is placed inside the ARM wait
+# of iteration i of the FIRST entry. tb_arm2 +LOOPTRACE prints uo_out[1:0] / l_loop on change:
+# a body pass = one UO0 FALL (W1), an entry ends at a UO1 FALL (W5) -- falls, because the header
+# leaves both pins high at start, so W0 / W4 raise nothing on the first pass / exit.
+# THE JUDGE (fixed RTL): entry 1 runs exactly i passes (the edge landed in iteration i -- the trace
+# is the confirmation, not the cycle), its exit leaves l_loop 0, and every later entry runs exactly
+# V6_N passes with l_loop 0 at its exit; the control (no edge): every entry V6_N.
+# Must-fire M_V2E6_NOCLEAR (the clear removed, the bug restored): iterations 2-4 leave V6_N + 1 - i
+# in the counter, so entry 2 runs V6_N + 1 - i < V6_N passes -- red; the control and iteration 1
+# (the counter is 0 at the first ARM: nothing left over) stay clean under it -- the mutant is
+# exactly the skipping exit.
+# ---------------------------------------------------------------------------
+V6_N, V6_TMO = 4, 40
+V6_NCYC = 2500                  # ~5 entries of ~430 cycles after the first
+V6_MIN_ENTRIES = 4              # complete entries the judge needs (the first + 3)
+#: name -> (+PHA_ABS, the iteration the edge lands in; 0 = the control, no edge). Each value sits
+#: inside that iteration's ARM wait (measured 12-03, captured at PHA_ABS + L: 150 / 165 hit
+#: iteration 1, 140 / 190 miss; 246 / 265 hit 2, 230 / 290 miss; 343 / 360 hit 3, 330 / 385 miss;
+#: 435..465 hit 4, 425 / 475 miss); the capture and entry 1's pass count confirm it on every run.
+V6_ARMS = {"V6 ctl": (-1, 0), "V6 iter1": (165, 1), "V6 iter2": (265, 2), "V6 iter3": (360, 3),
+           "V6 iter4": (455, 4)}
+#: the arms M_V2E6_NOCLEAR must turn red (iteration 1 and the control must stay clean)
+V6_MUST_RED = ("V6 iter2", "V6 iter3", "V6 iter4")
+
+
+def v2e6_image():
+    lvl = lambda p, v: I.act(I.OP_LEVEL, p, v, D1)
+    prog = [lvl(I.UO0, 1), lvl(I.UO0, 0),               # W0 / W1: the body pass (UO0 pulse)
+            I.act_arm(PIN_A, 0, V6_TMO, ft=True),       # W2: FT ARM, the body's last word
+            I.act_loop(V6_N, 0, I.BR_W_MIN),            # W3: LOOP n -> W0
+            lvl(I.UO1, 1), lvl(I.UO1, 0),               # W4 / W5: the exit (= the FT edge's PC+2)
+            I.act(I.OP_REARM, 0, 1, D1)]                # W6: REARM -> W0, the next entry
+    return lane_image(prog, 0)
+
+
+def v2e6_entries(out):
+    """-> [(passes, l_loop at the exit)] per COMPLETE entry, from the LOOPT trace"""
+    ents, passes, lp, uo = [], 0, None, None
+    for m in re.finditer(r"^LOOPT c=(\d+) uo=([01x]{2}) loop=(\d+|x)", out, re.M):
+        nu, nlp = m.group(2), m.group(3)
+        if uo is not None and "x" not in uo + nu:
+            if uo[1] == "1" and nu[1] == "0":
+                passes += 1                                 # UO0 fall: one body pass
+            if uo[0] == "1" and nu[0] == "0":
+                ents.append((passes, int(lp) if lp not in (None, "x") else -1))
+                passes = 0                                  # UO1 fall: the entry ended
+        uo, lp = nu, nlp
+    return ents
+
+
+def v2e6_records(vvp, tmp, tag=""):
+    """-> {arm: [(passes, exit l_loop)] or None}"""
+    p = os.path.join(tmp, "arm2_v2e6%s.hex" % tag)
+    if not os.path.isfile(p):
+        I.write_image(p, v2e6_image())
+        sim_run.scratch_image(GEN, p)
+    recs = {}
+    for name, (flip, _it) in V6_ARMS.items():
+        r = run(sim_run.vvp([vvp, "+IMG=%s" % p, "+IDLE=1", "+PHA=-1", "+PHB=-1",
+                             "+NCYC=%d" % V6_NCYC, "+PHA_ABS=%d" % flip, "+LOOPTRACE"], images=[p]))
+        out = r.stdout + r.stderr
+        m = re.search(r"^ARM2 .*\bfire=(-?\d+)", out, re.M)
+        recs[name] = (v2e6_entries(out), int(m.group(1))) if m and "LOOPT " in out else None
+    return recs
+
+
+def v2e6_problems(recs):
+    """[problem] -- THE judge (fixed clean, M_V2E6_NOCLEAR red on V6_MUST_RED)"""
+    out = []
+    for name, (_flip, it) in V6_ARMS.items():
+        rec = recs.get(name)
+        if rec is None:
+            out.append("%s: no LOOPT trace / ARM2 line" % name)
+            continue
+        e, fire = rec
+        bad = []
+        # the edge CAPTURED (arm_hit) iff the arm places one: with entry 1's pass count this pins
+        # the iteration (an edge in iteration n runs n passes either way -- the capture tells it)
+        if (fire >= 0) != bool(it):
+            bad.append("fire %d (%s)" % (fire, "the edge was not captured" if it else "a capture with no edge"))
+        if len(e) < V6_MIN_ENTRIES:
+            bad.append("%d complete entries, need %d" % (len(e), V6_MIN_ENTRIES))
+        if e and e[0][0] != (it or V6_N):
+            bad.append("entry 1 ran %d passes, the edge's iteration gives %d" % (e[0][0], it or V6_N))
+        for k, (ps, lp) in enumerate(e):
+            if k and ps != V6_N:
+                bad.append("entry %d ran %d passes, not n = %d" % (k + 1, ps, V6_N))
+            if lp != 0:
+                bad.append("entry %d exited with l_loop %d" % (k + 1, lp))
+        if bad:
+            out.append("%s: %s" % (name, ", ".join(bad)))
+    return out
+
+
+def v2e6_section(vvp, tmp):
+    """V2E6's arms on the clean build, then M_V2E6_NOCLEAR; -> [problem]"""
+    print("\n  V2E6 a FALLTHROUGH ARM ending a LOOP body (n = %d): passes per entry, l_loop at each exit"
+          % V6_N)
+    probs = []
+    img = v2e6_image()
+    pr = I.branch_problems(img) + I.arm_problems(img) + I.arm_lane_problems(img)
+    if pr:
+        probs.append("V2E6 image refused by pe_isa: %s" % pr)
+    recs = v2e6_records(vvp, tmp)
+    print("    %-9s %8s %5s  %s" % ("arm", "PHA_ABS", "fire", "passes(l_loop at exit) per entry"))
+    for name, (flip, it) in V6_ARMS.items():
+        r = recs.get(name)
+        print("    %-9s %8d %5s  %s" % (name, flip, r[1] if r else "-",
+                                       " ".join("%d(l%d)" % x for x in r[0]) if r else "-"))
+    p = v2e6_problems(recs)
+    for x in p:
+        print("    *** %s" % x)
+    print("    V2E6: %s" % ("every entry after the edge runs n, every exit leaves l_loop 0" if not p
+                            else "%d problem(s)" % len(p)))
+    probs += p
+    d = "M_V2E6_NOCLEAR"
+    mv = os.path.join(tmp, "arm2_%s.vvp" % d)
+    try:
+        build(mv, [d])
+    except RuntimeError as exc:
+        return probs + ["%s: %s" % (d, exc)]
+    mrecs = v2e6_records(mv, tmp, d)
+    mp = v2e6_problems(mrecs)
+    for name, (flip, it) in V6_ARMS.items():
+        r = mrecs.get(name)
+        print("    %-9s %8d %5s  %s   [%s]" % (name, flip, r[1] if r else "-",
+                                              " ".join("%d(l%d)" % x for x in r[0]) if r else "-", d))
+    red = {x.split(":")[0] for x in mp}
+    miss = [a for a in V6_MUST_RED if a not in red]
+    extra = sorted(red - set(V6_MUST_RED))
+    print("    must-fire %-15s %s" % (d, ("RED on %s; %s clean" % (", ".join(V6_MUST_RED), ", ".join(
+        a for a in V6_ARMS if a not in V6_MUST_RED))) if not miss and not extra
+        else "*** SURVIVED on %s / red off-target on %s" % (miss, extra)))
+    if miss:
+        probs.append("%s survived (%s)" % (d, ", ".join(miss)))
+    if extra:
+        probs.append("%s red on %s, which it must leave clean" % (d, ", ".join(extra)))
+    return probs
+
+
+def v2e6_coverage_arms():
+    """[(label, plusargs)] for test/benchset.py's tb_arm2: V2E6's arms (reach only; the judge is
+    v2e6_section). The image under COV_DIR."""
+    os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
+    _cov_write(os.path.join(ROOT, COV_DIR, "v2e6.hex"), v2e6_image())
+    return [("v2e6_%s" % name.split()[1], ["+IMG=%s/v2e6.hex" % COV_DIR, "+IDLE=1", "+PHA=-1", "+PHB=-1",
+                                          "+NCYC=%d" % V6_NCYC, "+PHA_ABS=%d" % flip])
+            for name, (flip, _it) in V6_ARMS.items()]
 
 
 if __name__ == "__main__":

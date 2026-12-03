@@ -1799,15 +1799,6 @@ def loop_problems(img):
             elif y["op"] == OP_REARM:
                 out.append("word %d: REARM inside LOOP word %d's body -- a break-out "
                            "(the lane restarts with the counter mid-count)" % (b, w))
-            # ⛔ V2E6, TEMPORARY GUARD (ruling 12-03, step 1): a FALLTHROUGH ARM's edge path goes
-            # to PC+2, so as the body's LAST word it leaves the body past the LOOP word and l_loop
-            # stays mid-count (reproduced: the next entry runs k passes, not n). Refused until the
-            # RTL fix (step 2: the skipping edge exit clears l_loop) lands with its must-fires,
-            # then this refusal comes OUT (step 4).
-            elif y["op"] == OP_ARM and (y["mod"] & ARM_MOD_FT) and b + 2 > w:
-                out.append("word %d: FALLTHROUGH ARM ends LOOP word %d's body -- its edge path "
-                           "(PC+2) leaves past the LOOP word, the counter mid-count (V2E6; "
-                           "TEMPORARY guard until the RTL fix)" % (b, w))
     return out
 
 

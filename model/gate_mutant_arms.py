@@ -288,6 +288,7 @@ EXPECT = {
     "M_FT_TMO_LATE":      (2, None),   # RTL-14 (T6): an FT ARM's deadline one cycle late
     "M_ARM_TMO_LATE":     (2, None),   # RTL-19 (T1): a plain ARM's deadline one cycle late
     "M_ARM_TIE_TMO":      (2, None),   # V2E5 (12-02): the plain ARM's halt not gated on its own arm_hit
+    "M_V2E6_NOCLEAR":     (1, None),   # V2E6 (12-03): the FT edge exit past the LOOP word keeps l_loop
     "M_FT_HALTS":         (2, None),   # FT's timeout halts the lane
     "M_FT_SCAN_RACE":     (2, None),   # the scan may select a lane its FT edge flushes
     "M_PRIME_NEWPRIO":    (2, None),   # the (b') prefetch target during priming too

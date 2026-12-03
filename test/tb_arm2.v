@@ -178,6 +178,21 @@ module tb_arm2;
   // the same pattern as tb_equiv / tb_status / tb_reload.
   initial if ($test$plusargs("QUIESCENT")) pg_quiescent_ok = 1'b1;
 
+  // ⭐ V2E6 (ruling 12-03), kept at the END so the lines run_arm2 cites above do not move:
+  // +LOOPTRACE prints uo_out[1:0] and the recorded lane's LOOP counter on every change during
+  // RUN, one line each -- run_arm2's V2E6 arms count body passes per LOOP entry from it.
+  // Records only (judges nothing); off by default.
+  reg       lt_on;
+  reg [1:0] lt_uo;
+  reg [7:0] lt_lp;
+  initial begin lt_on = $test$plusargs("LOOPTRACE"); lt_uo = 2'bxx; lt_lp = 8'hxx; end
+  always @(negedge clk)
+    if (lt_on && cyc > 0 && (uo_out[1:0] !== lt_uo || dut.u_eng.l_loop[lane] !== lt_lp)) begin
+      $display("LOOPT c=%0d uo=%b loop=%0d", cyc, uo_out[1:0], dut.u_eng.l_loop[lane]);
+      lt_uo = uo_out[1:0];
+      lt_lp = dut.u_eng.l_loop[lane];
+    end
+
 endmodule
 
 `default_nettype wire

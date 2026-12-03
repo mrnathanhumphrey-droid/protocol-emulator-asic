@@ -411,7 +411,7 @@ cycle 3311, as in CI before the fix), so neither reaches a tie.
 **Deferred.** After the lock (certificates): the lane-cert and Lean deadline model must treat the
 deadline as inclusive to match (docs/V2_PLAN.md LATER-26, a2).
 
-## V2E6 — a FALLTHROUGH ARM as the last word of a LOOP body leaves the loop counter mid-count when its edge fires (found 2026-12-03) — RULED 12-03: option 2 (RTL fix), option 1 as a TEMPORARY guard meanwhile
+## V2E6 — a FALLTHROUGH ARM as the last word of a LOOP body leaves the loop counter mid-count when its edge fires (found 2026-12-03) — FIXED (option 2, ruling 12-03)
 
 **What.** `l_loop[lane]` (the LOOP counter) is written only at the LOOP word's writeback
 (`src/pe_engine.v` l.5506, `l_loop[cur] <= lp_next`) and at reset (l.205). A LOOP's effective count
@@ -472,3 +472,34 @@ My lean: option 1. It is the rule the loader already applies to every other brea
 no RTL change, and no image of record has the shape.
 
 **Ruling (12-03).** Option 2 is the fix: the FT edge exit that skips the LOOP word clears `l_loop`, with must-fires (an edge exit in any iteration then re-entry gives exactly n passes; the no-edge control unchanged; an edge in the first iteration, before the LOOP word ever ran). Option 1 is in place meanwhile as a TEMPORARY guard (the loader refuses the shape) and comes out when the fix lands. The general version -- any exit from a loop body resets the counter, full `break` support lifting the 10-27 refusals -- is to be sized and offered.
+
+**Fix.** `src/pe_engine.v` gains a per-lane register `l_lpw` (the address of the LOOP word whose
+count is running), written at the LOOP word's writeback beside `l_loop` (`l_lpw[cur] <= l_pc[cur]`)
+and cleared in the reset macro. At the FT edge exit, where `l_pc` is PC+1 (the timeout path's
+word), `if (l_pc[i] == l_lpw[i]) l_loop[i] <= 8'h00;`: an edge that skips the running loop's LOOP
+word clears the counter, so the next entry is fresh and runs exactly n. An FT ARM deeper in the body
+has PC+1 inside it and keeps the count; before any LOOP has run `l_loop` is already 0. Mutant
+`M_V2E6_NOCLEAR` removes the clear (1 preprocessed line). Judged by `test/run_arm2.py` section
+"V2E6" (bench `tb_arm2`, new `+LOOPTRACE` print of `uo_out[1:0]` / `l_loop`; a pass = one UO0 fall,
+an entry ends at a UO1 fall), the repro image built by `pe_isa` (n = 4, FT ARM timeout 40), one edge
+at an absolute run cycle (`+PHA_ABS`) inside iteration i of the first entry; the capture (`fire`)
+and entry 1's pass count confirm the iteration. Measured 12-03 (passes per entry, `l_loop` at each
+exit; six complete entries per run):
+
+| arm | PHA_ABS | fire | fixed RTL | `M_V2E6_NOCLEAR` |
+|---|---|---|---|---|
+| control, no edge | -1 | -1 | 4(0) 4(0) 4(0) 4(0) 4(0) 4(0) | the same |
+| iteration 1 | 165 | 167 | 1(0) then 4(0) x5 | the same (the counter is 0 at the first ARM) |
+| iteration 2 | 265 | 267 | 2(0) then 4(0) x5 | 2(**3**) **3**(0) then 4(0) x4 -- red |
+| iteration 3 | 360 | 362 | 3(0) then 4(0) x5 | 3(**2**) **2**(0) then 4(0) x4 -- red |
+| iteration 4 | 455 | 457 | 4(0) then 4(0) x5 | 4(**1**) **1**(0) then 4(0) x4 -- red |
+
+Iteration windows (measured by scan): 150 / 165 hit iteration 1 (140 / 190 miss), 246 / 265 hit 2,
+343 / 360 hit 3, 435..465 hit 4 (425 / 475 miss). The judge requires every entry after the first to
+run 4 with `l_loop` 0 at every exit; the must-fire requires red on iterations 2-4 and the control and
+iteration 1 clean under the mutant. The image passes every `pe_isa` *_problems check. The TEMPORARY
+guard is OUT (step 4): the `loop_problems` refusal, the `ftlast` arm of `test/branch_corpus.py` and
+its expected reason in `test/run_branch_check.py` are removed (those three files equal 2d6f4f3~1).
+`test/gate_coverage.py` re-keyed by the git-diff line map (after l.205 +1, after l.1135 +5, after
+l.5506 +8, after l.5858 +15). The line numbers cited above (l.205, l.5506, l.2940-2949) are the
+pre-fix ones.
