@@ -139,6 +139,11 @@ NON_ADMISSIBLE = {
     "lvl1_noto.hex": ({PORT},
         "deliberate stress image for ARM2: the both-high level ARM, no timeout, "
         "beside lanes at d = 12 (below D*)."),
+    # ⭐ V2E6 (ruling 12-03): run_arm2.v2e6_coverage_arms' image, probe_cov_arm2/v2e6.hex.
+    "v2e6.hex": ({PORT},
+        "deliberate test image for V2E6 (run_arm2 v2e6_section, 12-03): a FALLTHROUGH ARM "
+        "ending a LOOP body on lane 0, beside parked lanes at d = 12 (below D*). Reach-only; "
+        "run_arm2's V2E6 arms are the judge."),
     # symgen_x_mod3.hex was declared QUEUE here (Wilson 11-20 / 11-21: J 45, r 50 > T 40). Removed
     # 12-01: under agent 2's dispatch_delay pricing of SYMDEF (merged 256a0aa, record regenerated
     # 501e988) it certifies at J 1 and passes the 1.6a queue check, so the declaration was stale.
