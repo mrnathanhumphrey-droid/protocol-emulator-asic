@@ -24,6 +24,12 @@ module tr_mon;
   integer hop, hlv, armm, notm, capm;
   reg [63:0] hd;
   initial aw = $bits(`E.l_act[0]);   // ACT_W; PINW = 4 at N_PINS = 12
+  // DEF-18 (12-03): the opcode and pin field widths are read from the engine, not typed. This
+  // decoded a 3-bit opcode (v1's) at act[W-1 -: 3] and the level at act[W-4-PINW]; v2's opcode is
+  // OP_W = 5 bits (pe_engine: a_op = act[ACT_W-1 -: OP_W], a_lvl = act[ACT_W-1-OP_W-PINW]), so
+  // hkind and oos bit 2 read op[4:2] and a pin bit. $bits of the engine's own fields fits both.
+  integer opw, pinw;
+  initial begin opw = $bits(`E.a_op); pinw = $bits(`E.a_pin); end
   reg [8*512-1:0] path, meta;
   initial begin
     if (!$value$plusargs("TRACE=%s", path)) begin
@@ -65,10 +71,10 @@ module tr_mon;
         // bit 2 (value 4) widened (Lean agent, OOS GO): the STATE "a live lane's
         // head is a chaining re-arm" (REARM, level 0), not only its WB event --
         // want_fetch leaves that lane's spare empty, which v1 does not model.
-        // Field offsets as pe_engine: op = act[W-1 -: 3], lvl = act[W-4-PINW].
+        // Field offsets as pe_engine: op = act[W-1 -: OP_W], lvl = act[W-1-OP_W-PINW] (DEF-18).
         hd = `E.l_act[`E.hix[l]];
         if (`E.l_live[l] && `E.l_actv[`E.hix[l]]
-            && ((hd >> (aw - 3)) & 7) == 7 && !((hd >> (aw - 4 - 4)) & 1))
+            && ((hd >> (aw - opw)) & ((1 << opw) - 1)) == 7 && !((hd >> (aw - 1 - opw - pinw)) & 1))
           oos = oos | 4;
       end
       if ((`E.st == 1 || `E.st == 2)
@@ -86,8 +92,8 @@ module tr_mon;
       armm = 0; notm = 0; capm = 0;
       for (l = 0; l < 5; l = l + 1) begin
         hd = `E.l_act[`E.hix[l]];
-        hop = (hd >> (aw - 3)) & 7;
-        hlv = (hd >> (aw - 4 - 4)) & 1;
+        hop = (hd >> (aw - opw)) & ((1 << opw) - 1);       // DEF-18: OP_W bits
+        hlv = (hd >> (aw - 1 - opw - pinw)) & 1;
         if (!`E.l_actv[`E.hix[l]])                       hk[l] = 5;
         else if (hop == 7)                               hk[l] = hlv ? 1 : 2;
         else if ((hop == 1 || hop == 2) && hlv
