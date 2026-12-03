@@ -256,6 +256,8 @@ def _loop_lane(base_word, pin, n, variant="ok"):
         body = [body[0], I.act_branch_bit(0, 1, base_word + 5, LOOP_D), body[1]]
     elif variant == "rearm":
         body[1] = I.act(I.OP_REARM, 0, 1, LOOP_D)
+    elif variant == "ftlast":      # V2E6's shape: a FALLTHROUGH ARM as the body's last word
+        body[1] = I.act_arm(8, 0, LOOP_D, ft=True)
     w = I.act_loop(max(n, 1), head if variant != "fwd" else base_word + len(body) + 1, LOOP_D)
     if variant == "n0":
         x = I._unpack(I.ACT_FIELDS, w, I.ACT_BYTES)
@@ -265,7 +267,7 @@ def _loop_lane(base_word, pin, n, variant="ok"):
 
 #: kind -> the n of each looping lane (the rest parked)
 LOOP_KINDS = {"alone": (7,), "mix": (1, 2, 3, 7, 255)}
-LOOP_REFUSED = ("n0", "fwd", "nested", "breakout", "rearm")
+LOOP_REFUSED = ("n0", "fwd", "nested", "breakout", "rearm", "ftlast")   # ftlast: V2E6, TEMPORARY
 
 
 def build_loop(kind="mix", variant="ok", check=True):

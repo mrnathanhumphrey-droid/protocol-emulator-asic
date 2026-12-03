@@ -411,7 +411,7 @@ cycle 3311, as in CI before the fix), so neither reaches a tie.
 **Deferred.** After the lock (certificates): the lane-cert and Lean deadline model must treat the
 deadline as inclusive to match (docs/V2_PLAN.md LATER-26, a2).
 
-## V2E6 — a FALLTHROUGH ARM as the last word of a LOOP body leaves the loop counter mid-count when its edge fires (found 2026-12-03)
+## V2E6 — a FALLTHROUGH ARM as the last word of a LOOP body leaves the loop counter mid-count when its edge fires (found 2026-12-03) — RULED 12-03: option 2 (RTL fix), option 1 as a TEMPORARY guard meanwhile
 
 **What.** `l_loop[lane]` (the LOOP counter) is written only at the LOOP word's writeback
 (`src/pe_engine.v` l.5506, `l_loop[cur] <= lp_next`) and at reset (l.205). A LOOP's effective count
@@ -470,3 +470,5 @@ scanned; no `ft=True` in those generators (inferred clean).
 
 My lean: option 1. It is the rule the loader already applies to every other break-out, it needs
 no RTL change, and no image of record has the shape.
+
+**Ruling (12-03).** Option 2 is the fix: the FT edge exit that skips the LOOP word clears `l_loop`, with must-fires (an edge exit in any iteration then re-entry gives exactly n passes; the no-edge control unchanged; an edge in the first iteration, before the LOOP word ever ran). Option 1 is in place meanwhile as a TEMPORARY guard (the loader refuses the shape) and comes out when the fix lands. The general version -- any exit from a loop body resets the counter, full `break` support lifting the 10-27 refusals -- is to be sized and offered.
