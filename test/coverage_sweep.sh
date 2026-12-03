@@ -170,7 +170,21 @@ npass=0; nfail=0
 # times the simulation and not three times the build.
 # ⭐ The merged coverage is then the UNION over the three modes, which is
 # strictly more of the design than any single mode reaches.
-for RMODE in $RMODES; do
+# ⛔⛔ THE RESET MODES RUN CONCURRENTLY, EACH IN ITS OWN WORKING DIRECTORY (12-03).
+# CI run 46964965205 (push 3): builds 80 min + three modes at 112 min each, one after
+# another -- the cov shard reached the job's 330-min limit 17 min into mode +2 and the
+# coverage gate never ran. The modes share nothing but the read-only binaries: each
+# mode runs from $OUT/wd_m<mode>, a directory of links to the repo's top-level entries
+# (images keep their relative paths), so `./coverage.dat` is per mode; the coverage
+# file is also NAMED (+verilator+coverage+file+, present in the pinned 5.053); no bench
+# writes a file of its own ($fopen / $dumpfile / $writemem: none in test/); the monitor
+# ledger the judge writes is lock-guarded. Each mode's lines are kept in its own file
+# and printed in mode order, so the log reads exactly as the serial one did.
+run_mode() {
+local RMODE="$1" npass=0 nfail=0 wd="$OUT/wd_m$1" e
+rm -rf "$wd"; mkdir -p "$wd" || return 1
+for e in "$ROOT"/*; do ln -s "$e" "$wd/" || return 1; done
+cd "$wd" || return 1
 echo "  --- rand-reset +$RMODE ---"
 for i in $(seq 0 $((NARM - 1))); do
   read -r top label key xfail <<<"$("$PY" -c "
@@ -196,18 +210,18 @@ print('\n'.join(json.load(open(sys.argv[1]))[int(sys.argv[2])]['args']))
   # on both. ⚠ It also means the run must happen from the repo root (the
   # images are named by relative path) and that arms must stay SEQUENTIAL --
   # two at once would race for the same default filename.
-  rm -f coverage.dat "$OUT/build_$key/coverage.dat"
+  rm -f coverage.dat "$dat"
   sim_exec "--bench $top ${ARGS[*]}" \
-      timeout 900 "$bin" "+verilator+rand+reset+$RMODE" "${ARGS[@]}" > "$log" 2>&1
+      timeout 900 "$bin" "+verilator+rand+reset+$RMODE" "+verilator+coverage+file+$dat" \
+      "${ARGS[@]}" > "$log" 2>&1
   rc=$?
   # ⛔ AND IT IS SEARCHED FOR, NOT ASSUMED TO BE IN THE CWD. Under Verilator
   # 5.020 the arms RAN AND PASSED (rc=0, no failure line) and produced no
   # `coverage.dat` where 5.032 puts one -- so "where the file lands" is itself
   # version-dependent, after "what the file is called" already was.
-  for cand in coverage.dat "$OUT/build_$key/coverage.dat" \
-              "$OUT/build_$key/logs/coverage.dat"; do
-    [ -s "$cand" ] && { mv -f "$cand" "$dat"; break; }
-  done
+  # (12-03) the named file is the answer; `./coverage.dat` -- per mode now -- is the
+  # fallback. The build-dir candidates are gone: the modes share the build dirs.
+  [ -s "$dat" ] || { [ -s coverage.dat ] && mv -f coverage.dat "$dat"; }
   # ⛔ A RUN THAT ABORTED MUST NOT COUNT AS CLEAN. A Verilator abort produces a
   # log with no FAIL line in it, and "FAIL=0" then reads exactly like a pass --
   # which it did in an earlier probe here, where every run aborted on a
@@ -282,7 +296,23 @@ print('\n'.join(json.load(open(sys.argv[1]))[int(sys.argv[2])]['args']))
         | head -2 | sed 's/^/      /'
   fi
 done   # arms
-done   # reset modes
+echo "$npass $nfail" > "$OUT/mode_$RMODE.cnt"
+}
+rm -f "$OUT"/mode_*.cnt "$OUT"/mode_*.out
+for RMODE in $RMODES; do
+  run_mode "$RMODE" > "$OUT/mode_$RMODE.out" 2>&1 &
+done
+wait
+cd "$ROOT" || exit 1
+npass=0; nfail=0
+for RMODE in $RMODES; do
+  cat "$OUT/mode_$RMODE.out"
+  if read -r a b < "$OUT/mode_$RMODE.cnt" 2>/dev/null; then
+    npass=$((npass + a)); nfail=$((nfail + b))
+  else
+    echo "  *** rand-reset +$RMODE left no count -- the mode did not finish"; nfail=$((nfail + 1))
+  fi
+done
 
 echo
 echo "  builds  : $nbuild ok, $nbfail failed"
