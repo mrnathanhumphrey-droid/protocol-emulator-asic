@@ -140,9 +140,10 @@ NON_ADMISSIBLE = {
         "deliberate stress image for ARM2: the both-high level ARM, no timeout, "
         "beside lanes at d = 12 (below D*)."),
     # ⭐ V2E6 (ruling 12-03): run_arm2.v2e6_coverage_arms' image, probe_cov_arm2/v2e6.hex.
-    "v2e6.hex": ({PORT},
+    "v2e6.hex": ({PORT, QUEUE},
         "deliberate test image for V2E6 (run_arm2 v2e6_section, 12-03): a FALLTHROUGH ARM "
-        "ending a LOOP body on lane 0, beside parked lanes at d = 12 (below D*). Reach-only; "
+        "ending a LOOP body on lane 0, beside parked lanes at d = 12 (below D*) -- PORT, and "
+        "QUEUE once its branch budget is recorded (branch_budget.json, uncertified). Reach-only; "
         "run_arm2's V2E6 arms are the judge."),
     # symgen_x_mod3.hex was declared QUEUE here (Wilson 11-20 / 11-21: J 45, r 50 > T 40). Removed
     # 12-01: under agent 2's dispatch_delay pricing of SYMDEF (merged 256a0aa, record regenerated
