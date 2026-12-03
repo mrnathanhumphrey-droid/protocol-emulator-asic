@@ -39,7 +39,7 @@ v2 has been taped out.
 | **Program store** | flops | IHP SRAM macro (256 × 32) |
 | **Instruction set** | 8 opcodes | 19 opcodes, 32-bit action word |
 | **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT) |
-| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open**: today's RTL has not been routed (the slot buffer and the final batch went in after the last route); the bar is +2.4 ns slow-corner setup; the harden of record runs once the RTL is finished ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-1 to PHY-6) |
+| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open, first routed numbers in** (GitHub `harden.yml`, RTL 4faf044, 12-03): the single-slot-buffer configuration (SPL=1) routed and signed off at 60 MHz -- detailed route 0 violations, slow-corner setup +3.07 ns, hold +0.111 ns at every corner, 55.1 % utilisation; full v2 reached global route at 60.9 % and stopped at the detailed-route progress gate. Hold sign-off re-based 12-03 to 0.15 ns hold uncertainty (5 % on-chip-variation derate kept); full v2 at that setting is routing now. No v2 harden of record yet ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-1 to PHY-6) |
 | **Verification** | every gate green at the tag | the same suite, grown to 146 gates; records that depend on the final layout are declared stale until the v2 lock |
 
 **v2, by how far each piece is verified.** The evidence behind every line is in
@@ -57,7 +57,7 @@ v2 has been taped out.
    never yet run against a real host; clock recovery on lanes 1–4, bit-exact
    in simulation at ±5 % clock offset; CAN-compatible receive with ACK on one
    lane, never yet run on a real bus; 60 MHz, with timing not yet closed.
-3. **In progress:** the last RTL items (the timer audit, the park-flag audit,
+3. **In progress:** the last RTL items (the timer audit,
    a planted fault for the CAN jump-width clamp, a batch of verification
    fixes); the cycle-by-cycle replay of the RTL against the Lean engine model;
    the poset language beyond `within` / `else`; the host-side validator; the
