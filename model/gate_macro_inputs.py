@@ -35,6 +35,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections import defaultdict
 
 try:
@@ -46,6 +47,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import gate_formal_miters as FM          # noqa: E402  (the suite resolver)
+
+ARM_CAP_S = 480   # one yosys `synth -flatten` arm: 22 s locally (12-03, ebfa21e); CI's whole-gate cap is 1200 s
 
 MACRO = "RM_IHPSG13_1P_256x32_c2_bm_bist"
 MIN_BITS = 70
@@ -146,8 +149,19 @@ def run_arm(how, sby, define, top, files, defines):
         argv = (["wsl.exe", "--cd", FM.wslpath(work), "--", ydir + "/yosys", "-q",
                  "-l", "nl.log", "-s", "nl.ys"] if how == "wsl"
                 else [os.path.join(ydir, "yosys"), "-q", "-l", "nl.log", "-s", "nl.ys"])
-        r = subprocess.run(argv, cwd=work, capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+        # ⛔ EACH YOSYS CALL HAS ITS OWN CAP (12-03). CI runs 46741389478 and 46855738363 hit the
+        # shard's 1200-s gate cap with NO output, while the same suite (oss-cad-suite 2026-09-30)
+        # runs the whole gate in 44 s locally. At this cap the arm is red and the tail of yosys's own
+        # log is printed, so the next CI run names the pass it stalled in.
+        try:
+            r = subprocess.run(argv, cwd=work, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", timeout=ARM_CAP_S)
+        except subprocess.TimeoutExpired:
+            lp = os.path.join(work, "nl.log")
+            tail = (open(lp, encoding="utf-8", errors="replace").read().strip().splitlines()[-12:]
+                    if os.path.isfile(lp) else ["(no nl.log)"])
+            return None, ("yosys TIMED OUT at its %d-s arm cap; nl.log tail:\n        "
+                          % ARM_CAP_S + "\n        ".join(tail))
         p = os.path.join(work, "nl.json")
         if r.returncode or not os.path.isfile(p):
             tail = (r.stdout + r.stderr).strip().splitlines()[-2:]
@@ -184,6 +198,11 @@ def must_fires():
 
 
 def main():
+    # line-buffered: a gate killed at its CI cap must still show how far it got (12-03)
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except AttributeError:
+        pass
     print("GATE macro-inputs: no top-level input reaches the SRAM macro's inputs combinationally")
     rc = 0
     try:
@@ -207,7 +226,10 @@ def main():
         return 1
     print("  --- arms ---")
     for arm, define, expect, must in ARMS:
+        t0 = time.time()
+        print("  %-8s yosys synth -flatten ..." % arm)
         nl, err = run_arm(how, sby, define, top, files, defines)
+        print("  %-8s yosys done in %.0f s" % (arm, time.time() - t0))
         if err:
             print("  %-8s *** %s" % (arm, err))
             rc = 1
