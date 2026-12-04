@@ -724,7 +724,11 @@ TOGGLE_CEILING = {
     # rec_lane 6), the fetch (l_ftpc 69, l_ftv 5), V2E4's wait cap (wcap 10), DEF-7's widths (fl_n 14)
     # and the BLKSEQ fix's `pl_i` (58: a 32-bit signed index of a 3-bit lane; its high bits are
     # constant by construction). High bits of counters and timestamps no swept program fills.
-    "src/pe_engine.v": 2402,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765
+    # ⚠ 2402 -> 2472 (+70) RE-RECORDED 12-03 from CI 47247649844's cov shard (87b1f3d, the first CI
+    # sweep with the modes concurrent, 1,539 / 1,539 arms): 74 NEW, every one l_lpw (V2E6's per-lane LOOP
+    # word address -- its high bits hold an address no swept program reaches), 4 PAID (l_loop[0] bits the
+    # V2E6 arms now drive). The list is test/coverage_points/src__pe_engine.v.txt, updated row by row from the log.
+    "src/pe_engine.v": 2472,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70
     # ⚠ 6 -> 28 (+22) for v2: the wide read's reserved bits (16), the row
     # index's top bits (4: v1 images fit rows 0..31) and wraddr bits 0-1 (4:
     # the engine writes whole words) -- same field-by-field check, 0 lost.

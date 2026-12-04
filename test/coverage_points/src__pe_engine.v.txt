@@ -1,5 +1,5 @@
-# uncovered toggle points of src/pe_engine.v: 2402 -- the list behind its TOGGLE_CEILING
-# data: probe_cov/merged.dat -- the 12-03 sweep at ebfa21e (508 arms x 3 reset modes, the modes run concurrently; pinned 5.053, local WSL)
+# uncovered toggle points of src/pe_engine.v: 2472 -- the list behind its TOGGLE_CEILING
+# data: probe_cov/merged.dat -- the 12-03 sweep at ebfa21e (508 arms x 3 reset modes, the modes run concurrently; pinned 5.053, local WSL); 12-03 re-record from CI 47247649844's cov shard (87b1f3d): +74 l_lpw (V2E6), -4 l_loop
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
@@ -1147,10 +1147,6 @@
 1 pe_engine l_hwait[3][7]:1->0
 1 pe_engine l_hwait[4][7]:0->1
 1 pe_engine l_hwait[4][7]:1->0
-1 pe_engine l_loop[0][0]:0->1
-1 pe_engine l_loop[0][0]:1->0
-1 pe_engine l_loop[0][1]:0->1
-1 pe_engine l_loop[0][1]:1->0
 1 pe_engine l_loop[0][2]:0->1
 1 pe_engine l_loop[0][2]:1->0
 1 pe_engine l_loop[0][3]:0->1
@@ -1199,6 +1195,80 @@
 1 pe_engine l_loop[3][6]:1->0
 1 pe_engine l_loop[3][7]:0->1
 1 pe_engine l_loop[3][7]:1->0
+1 pe_engine l_lpw[0][0]:0->1
+1 pe_engine l_lpw[0][0]:1->0
+1 pe_engine l_lpw[0][1]:0->1
+1 pe_engine l_lpw[0][1]:1->0
+1 pe_engine l_lpw[0][2]:1->0
+1 pe_engine l_lpw[0][3]:1->0
+1 pe_engine l_lpw[0][4]:0->1
+1 pe_engine l_lpw[0][4]:1->0
+1 pe_engine l_lpw[0][5]:1->0
+1 pe_engine l_lpw[0][6]:0->1
+1 pe_engine l_lpw[0][6]:1->0
+1 pe_engine l_lpw[0][7]:0->1
+1 pe_engine l_lpw[0][7]:1->0
+1 pe_engine l_lpw[0][8]:0->1
+1 pe_engine l_lpw[0][8]:1->0
+1 pe_engine l_lpw[1][0]:0->1
+1 pe_engine l_lpw[1][0]:1->0
+1 pe_engine l_lpw[1][1]:0->1
+1 pe_engine l_lpw[1][1]:1->0
+1 pe_engine l_lpw[1][2]:1->0
+1 pe_engine l_lpw[1][3]:1->0
+1 pe_engine l_lpw[1][4]:1->0
+1 pe_engine l_lpw[1][5]:1->0
+1 pe_engine l_lpw[1][6]:0->1
+1 pe_engine l_lpw[1][6]:1->0
+1 pe_engine l_lpw[1][7]:0->1
+1 pe_engine l_lpw[1][7]:1->0
+1 pe_engine l_lpw[1][8]:0->1
+1 pe_engine l_lpw[1][8]:1->0
+1 pe_engine l_lpw[2][0]:0->1
+1 pe_engine l_lpw[2][0]:1->0
+1 pe_engine l_lpw[2][1]:0->1
+1 pe_engine l_lpw[2][1]:1->0
+1 pe_engine l_lpw[2][2]:0->1
+1 pe_engine l_lpw[2][2]:1->0
+1 pe_engine l_lpw[2][3]:0->1
+1 pe_engine l_lpw[2][3]:1->0
+1 pe_engine l_lpw[2][4]:1->0
+1 pe_engine l_lpw[2][5]:0->1
+1 pe_engine l_lpw[2][5]:1->0
+1 pe_engine l_lpw[2][6]:1->0
+1 pe_engine l_lpw[2][7]:0->1
+1 pe_engine l_lpw[2][7]:1->0
+1 pe_engine l_lpw[2][8]:0->1
+1 pe_engine l_lpw[2][8]:1->0
+1 pe_engine l_lpw[3][0]:0->1
+1 pe_engine l_lpw[3][0]:1->0
+1 pe_engine l_lpw[3][1]:0->1
+1 pe_engine l_lpw[3][1]:1->0
+1 pe_engine l_lpw[3][2]:1->0
+1 pe_engine l_lpw[3][3]:0->1
+1 pe_engine l_lpw[3][3]:1->0
+1 pe_engine l_lpw[3][4]:0->1
+1 pe_engine l_lpw[3][4]:1->0
+1 pe_engine l_lpw[3][5]:1->0
+1 pe_engine l_lpw[3][6]:1->0
+1 pe_engine l_lpw[3][7]:0->1
+1 pe_engine l_lpw[3][7]:1->0
+1 pe_engine l_lpw[3][8]:0->1
+1 pe_engine l_lpw[3][8]:1->0
+1 pe_engine l_lpw[4][0]:0->1
+1 pe_engine l_lpw[4][0]:1->0
+1 pe_engine l_lpw[4][1]:0->1
+1 pe_engine l_lpw[4][1]:1->0
+1 pe_engine l_lpw[4][2]:0->1
+1 pe_engine l_lpw[4][2]:1->0
+1 pe_engine l_lpw[4][3]:1->0
+1 pe_engine l_lpw[4][4]:1->0
+1 pe_engine l_lpw[4][5]:1->0
+1 pe_engine l_lpw[4][6]:1->0
+1 pe_engine l_lpw[4][7]:0->1
+1 pe_engine l_lpw[4][7]:1->0
+1 pe_engine l_lpw[4][8]:0->1
+1 pe_engine l_lpw[4][8]:1->0
 1 pe_engine l_mode[1]:1->0
 1 pe_engine l_mode[2]:1->0
 1 pe_engine l_mode[3]:1->0
