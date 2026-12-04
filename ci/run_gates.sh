@@ -1354,6 +1354,7 @@ fi
 gate_cap_min() {
   case "$1" in
     model/gate_macro_inputs.py) echo 20 ;;   # 52 s locally (11-26 triage); hung 260 min in CI
+    model/gate_predecode_netlist.py) echo 20 ;;   # 5 s in CI 47092978014; ran 150 min with no output in CI 47247649844 (12-04) until the job limit killed the shard
     *) echo 240 ;;
   esac
 }
