@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -36,6 +37,11 @@ sys.path.insert(0, HERE)
 
 import gate_formal_miters as FM                     # noqa: E402
 from gate_rowmux_equiv import yosys_argv            # noqa: E402
+
+# DEF (12-04, Wilson): CI ran this gate 150 min silent (47247649844) and to its 20-min cap (47335436601)
+# while it takes 5-8 s in CI 47092978014 and locally. Each yosys call now has its own cap; at the cap the
+# gate is red and prints the tail of yosys's own output -- the next CI run names where it stalls.
+YOSYS_CAP_S = 300
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -67,8 +73,20 @@ def netlist(how, sby, work, text, tag):
     with open(ys, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(SCRIPT.format(src=path(src), out=path(out), boxes=" ".join(
             "*%s*" % b for b in BOXES)))
-    r = subprocess.run(yosys_argv(how, sby, work, os.path.basename(ys)), cwd=work,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    t0 = time.time()
+    print("  yosys %s ..." % tag)
+    try:
+        r = subprocess.run(yosys_argv(how, sby, work, os.path.basename(ys)), cwd=work,
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=YOSYS_CAP_S)
+    except subprocess.TimeoutExpired as e:
+        out_t = e.stdout or ""
+        if isinstance(out_t, bytes):
+            out_t = out_t.decode("utf-8", "replace")
+        tail = out_t.strip().splitlines()[-12:] or ["(no output)"]
+        raise RuntimeError("yosys %s TIMED OUT at its %d-s cap; its output tail:\n        %s"
+                           % (tag, YOSYS_CAP_S, "\n        ".join(tail)))
+    print("  yosys %s done in %.0f s" % (tag, time.time() - t0))
     if r.returncode != 0 or not os.path.isfile(out):
         raise RuntimeError("yosys failed: %s" % (r.stdout + r.stderr)[-600:])
     with open(out, encoding="utf-8") as fh:
@@ -121,6 +139,10 @@ def judge(nl):
 
 
 def main():
+    try:
+        sys.stdout.reconfigure(line_buffering=True)   # a gate killed at its CI cap still shows how far it got
+    except AttributeError:
+        pass
     print("GATE predecode-netlist: every row clock gate is flop -> AND -> GATE")
     try:
         how, sby = FM.resolve()
