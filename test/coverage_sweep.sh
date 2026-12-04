@@ -211,8 +211,11 @@ print('\n'.join(json.load(open(sys.argv[1]))[int(sys.argv[2])]['args']))
   # images are named by relative path) and that arms must stay SEQUENTIAL --
   # two at once would race for the same default filename.
   rm -f coverage.dat "$dat"
+  # (12-03, Wilson) the per-arm cap is 2700 s, was 900: with the three reset modes running at
+  # once on a 4-core runner, tb_pit s12_long passed 900 s in modes +0 and +2 (CI 47092978014,
+  # rc 124, 2 of 1,524 arms) -- slower under contention, not failing. No logic change.
   sim_exec "--bench $top ${ARGS[*]}" \
-      timeout 900 "$bin" "+verilator+rand+reset+$RMODE" "+verilator+coverage+file+$dat" \
+      timeout 2700 "$bin" "+verilator+rand+reset+$RMODE" "+verilator+coverage+file+$dat" \
       "${ARGS[@]}" > "$log" 2>&1
   rc=$?
   # ⛔ AND IT IS SEARCHED FOR, NOT ASSUMED TO BE IN THE CWD. Under Verilator
