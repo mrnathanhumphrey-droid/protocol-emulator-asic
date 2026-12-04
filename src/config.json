@@ -72,7 +72,7 @@
   "RSZ_DONT_TOUCH_RX": ".*g_hold.*u_hold[.]u_d$",
 
   "//": "THE SRAM STORE (Wilson 11-07): the store is the IHP RM_IHPSG13_1P_256x32_c2_bm_bist macro (pe_store's MEM_TYPE sram, the default; PE_SRAM_MACRO binds it through src/pe_sram_macro_ihp.v). Powered Tiny Tapeout's way -- github.com/TinyTapeout/ttihp-cmos5l-sram-example 15ac9bc, README steps 1-4: the Project.ExtendPowerStripes step (librelane_plugin_sram_pdn.py + odb_stripes.py at the repository root, Apache-2.0, adapted there from Ken Pettit's design) runs after OpenROAD.GeneratePDN and moves the Metal4 stripes onto the macro's power columns; src/pdn_cfg.tcl is the stock script minus the per-macro grid. Proven on LibreLane 3.1.0.dev3 (11-07): check_power_grid connects both nets after the step and fails before it. The macro sits at (3.36, 3.78) FS, its pins facing the logic; the 256x32's columns are on the 11.24 um pitch the FP_PDN_V* values below land on. The instance name is yosys's flattened one.",
-  "meta": {"flow": "Classic", "substituting_steps": {"+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes"}},
+  "meta": {"flow": "Classic", "substituting_steps": {"+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes", "+OpenROAD.ResizerTimingPostGRT": "Project.HoldRepairPostGRT"}},
   "MACROS": {
     "RM_IHPSG13_1P_256x32_c2_bm_bist": {
       "instances": {"u_store.genblk2.g_mem.u_macro.u_sram": {"location": [3.36, 3.78], "orientation": "FS"}},
