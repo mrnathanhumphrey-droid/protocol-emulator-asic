@@ -49,6 +49,10 @@ sys.path.insert(0, HERE)
 import gate_formal_miters as FM          # noqa: E402  (the suite resolver)
 
 ARM_CAP_S = 480   # one yosys `synth -flatten` arm: 22 s locally (12-03, ebfa21e); CI's whole-gate cap is 1200 s
+# DEF-12 (12-03): `-noabc`. CI 47092978014 (chunk 4) named the stall: both arms sat in synth's abc step
+# (pass 7.24, one netlist extraction per clock-enable domain, 60+) until the 480-s cap; locally the whole arm
+# is ~22 s. The judge reads PATH STRUCTURE (which flops / pins a macro input bit reaches through logic); abc only
+# re-maps that logic, so the verdict is the same -- measured: clean 76 bits / 0 raw, M_MACRO_RAW_BWD 16 raw, both builds.
 
 MACRO = "RM_IHPSG13_1P_256x32_c2_bm_bist"
 MIN_BITS = 70
@@ -143,7 +147,7 @@ def run_arm(how, sby, define, top, files, defines):
         ds = " ".join("-D%s" % d for d in defines + ([define] if define else []))
         srcs = " ".join(path(os.path.join(ROOT, "src", f)).replace("\\", "/") for f in files)
         with open(os.path.join(work, "nl.ys"), "w", newline="\n") as fh:
-            fh.write("read_verilog -sv %s %s\nhierarchy -top %s\nsynth -top %s -flatten\n"
+            fh.write("read_verilog -sv %s %s\nhierarchy -top %s\nsynth -top %s -flatten -noabc\n"
                      "write_json nl.json\n" % (ds, srcs, top, top))
         ydir = sby.rsplit("/", 1)[0] if how == "wsl" else os.path.dirname(sby)
         argv = (["wsl.exe", "--cd", FM.wslpath(work), "--", ydir + "/yosys", "-q",

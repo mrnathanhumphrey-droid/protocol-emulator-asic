@@ -60,6 +60,26 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import rtl_equiv as RE                    # noqa: E402  (ruling V: run_yosys, the WSL resolver)
 from gate_macro_inputs import build_spec  # noqa: E402  (info.yaml + config.json, read never typed)
+import gate_formal_miters as FM          # noqa: E402  (the pinned-suite resolver)
+
+
+def pin_suite_yosys():
+    """DEF-22 follow-up (12-03): run the PINNED suite's yosys, not whatever `yosys` PATH holds. CI's
+    PATH yosys is 0.33 (apt), which has no `hierarchy -nokeep_prints / -nokeep_asserts` (LibreLane's
+    view), so every arm died at rc 1 in 0.1 s (CI 47092978014, chunk 4). Natively (CI) PE_YOSYS is
+    set to the yosys beside the resolved sby -- the same suite gate_macro_inputs uses; in WSL (this
+    box) ci/tools.sh already resolves the pinned suite. -> the yosys path used, or None."""
+    if os.name == "nt" or os.environ.get("PE_YOSYS"):
+        return os.environ.get("PE_YOSYS")
+    try:
+        how, sby = FM.resolve()
+    except FM.CouldNotRun:
+        return None
+    y = os.path.join(os.path.dirname(sby), "yosys")
+    if how == "native" and os.path.isfile(y):
+        os.environ["PE_YOSYS"] = y
+        return y
+    return None
 
 # LibreLane adds these to VERILOG_DEFINES (synthesize.py: PDK_/SCL_/__librelane__/__pnr__/PAD_)
 FLOW_DEFINES = ["PDK_ihp_sg13cmos5l", "SCL_sg13cmos5l_stdcell", "__librelane__", "__pnr__",
@@ -175,6 +195,7 @@ def run_arm(name, top, files, defines, edit=None):
                            srcs=" ".join(path(os.path.join(d, f)) for f in files), top=top))
     log = os.path.join(d, "check.log")
     t0 = time.time()
+    pin_suite_yosys()
     rc = RE.run_yosys(ys, log)
     dt = time.time() - t0
     text = open(log, encoding="utf-8", errors="replace").read() if os.path.isfile(log) else ""
