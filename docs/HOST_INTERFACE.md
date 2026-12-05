@@ -165,6 +165,17 @@ The chip **refuses** an image (the engine never runs, CONFIG_ERR) when:
 | 17 | `WAIT` (was `FLAG_WAIT`) | pinb[2:0] = flag, delay | built: holds the lane until the flag has a count, consumes one |
 | 22 | `SYMDEF` | mod = config word 0..2, the 25 bits between the opcode and mod = its payload | built: the generator's config, owner lane only, refused while it runs |
 | 23 | `OBSERVE` | pinb[2:0] = flag, delay | built (11-19): the flag's available count (posted − consumed, under the compiler's lag bound) into the lane's RX register, in CMP_BRANCH's order; consumes nothing. The compiler refuses one that would overwrite a received byte still to be read |
+| 24 | `WIN` | lo = 0..1023 ticks in {count, q, pinb}; mod = prescale (x1 / x16 / x256 / x4096); pin / level = B, the windowed ARM's pin and target level; delay = the time to the windowed ARM | built (v2 window counter): opens the lane's window at its writeback. The windowed `ARM` that follows (`count[2]` set, its `delay` = hi) reports an edge below lo as EARLY and one at or after hi as LATE, each as a kind-6 window-verdict notice; an edge inside the window sends nothing. B is snapshotted at the `WIN`, so an edge between the `WIN` and the arming reads EARLY on the first armed cycle. Refused: a `WIN` not followed by its windowed `ARM` (at most one `LEVEL` between), B not matching that ARM's pin / level, hi ≤ lo, a windowed `ARM` with delay 0 or without its `WIN` |
+
+**New meanings of existing words (v2).** No new opcode; each meaning is refused by the
+loader everywhere it is not built (CONFIG_ERR).
+
+| word | where | meaning |
+|---|---|---|
+| `ARM` with `count[2]` | any lane | the WINDOWED ARM: waits on its edge inside the window its `WIN` opened (above) |
+| `ARM` `count[3]` | — | reserved and refused (Wilson 12-01) |
+| self-timed `SHIFTIN`, `level` = 1 | lanes 1–4 (`REC_LANES`) | the RECOVERED RECEIVE: NRZ (no NRZI, no unstuffing, no CRC), `count` bits sampled at edge + d/2 after every edge of its pin, `delay` = the bit time d. On lane 0 the same word stays the USB receive |
+| the same word with `mod[0]` | lane 1 only (`CAN_LANE`) | CAN MODE, the **CAN-compatible receive with ACK**: destuffing after five equal bits (a sixth sets STUFF_ERR), CRC15 (0x4599, init 0) over the destuffed bits, resynchronisation on recessive-to-dominant edges only, limited by the jump width (SJW); the lane's edge `ARM` is the SOF and restarts the run and the CRC. Verdicts as virtual pins: 13 = CRC15_OK, 14 = STUFF_ERR. The program drives the ACK slot. It does not send error frames and keeps no error-confinement counters |
 
 `pe_isa.py` is the definition (`BUILT_OPS`, `RESERVED_OPCODES`, the encoders).
 
