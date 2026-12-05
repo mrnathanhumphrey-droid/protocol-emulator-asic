@@ -65,8 +65,20 @@ FIELDS = {
     "pkill": (lambda A: A["X"]["pkill"], "pkill"),
     "pedge": (lambda A: A["X"]["pedge"], "pedge"),
     "bedge": (lambda A: list(A["X"]["bedge"]), "bedge"),
-    "sedge": (lambda A: [list(p) for p in A["X"]["sedge"]], "sedge"),
+    # the slot tags BY EFFECT (12-04, desk read for agent 1): the one reader is ftk6, which reads
+    # the SPARE's tag and only with the spare valid (`actv l (!sel l) && !sedge l (!sel l)`); no
+    # definition reads the head slot's tag, and a slot only becomes the spare at a retiring
+    # writeback (invalidated the same cycle) or a flush (every tag rewritten). So the compared
+    # value is the valid spare's tag per lane; the head's tag is representation, not behaviour
+    "sedge": (lambda A: _spare_tags(A["X"]["x"]["actv"], A["X"]["x"]["sel"], A["X"]["sedge"]),
+              "sedge",
+              lambda r: _spare_tags(r["actv"], r["sel"], r["sedge"])),
 }
+
+
+def _spare_tags(actv, sel, sedge):
+    """[lane] -> the valid spare's tag (False with the spare empty): what ftk6 can see"""
+    return [bool(actv[l][not sel[l]] and sedge[l][not sel[l]]) for l in range(len(sel))]
 
 
 # ---------------------------------------------------------------- the trace
@@ -286,13 +298,15 @@ def next_hits(rows):
 def compare(A, r):
     """[(field, model, rtl)] for the fields the row carries; and the fields it lacks."""
     bad, missing = [], []
-    for f, (get, key) in FIELDS.items():
+    for f, spec in FIELDS.items():
+        get, key = spec[0], spec[1]
         if key not in r:
             missing.append(f)
             continue
         m = get(A)
-        if m != r[key]:
-            bad.append((f, m, r[key]))
+        rv = spec[2](r) if len(spec) > 2 else r[key]
+        if m != rv:
+            bad.append((f, m, rv))
     return bad, missing
 
 
@@ -445,6 +459,32 @@ def self_test(seeds=4, cycles=3000):
     if not rep["divergence"] or rep["divergence"][0] != 777 or \
             [b[0] for b in rep["divergence"][1]] != ["sel"]:
         fails.append("planted sel flip at row 777 not reported there: %s" % (rep["divergence"],))
+    # 2b. the slot tags by effect: a flipped HEAD tag is not a divergence; a flipped tag on a
+    #     VALID SPARE is, at its row, as sedge
+    hd = sp = None
+    for i in range(10, len(rows) - 1):
+        r_ = rows[i]
+        for l_ in range(K):
+            if hd is None:
+                hd = (i, l_)
+            if sp is None and r_["actv"][l_][not r_["sel"][l_]]:
+                sp = (i, l_)
+    rows3 = copy.deepcopy(rows)
+    i, l_ = hd
+    rows3[i]["sedge"][l_][rows3[i]["sel"][l_]] ^= True
+    rep = replay(P, rows3, OracleFacts())
+    if rep["divergence"] and rep["divergence"][0] == i:
+        fails.append("a flipped HEAD tag at row %d read as a divergence: %s" % (i, rep["divergence"]))
+    if sp is None:
+        fails.append("no valid spare in the clean trace: the spare-tag check is unexercised")
+    else:
+        rows4 = copy.deepcopy(rows)
+        i, l_ = sp
+        rows4[i]["sedge"][l_][not rows4[i]["sel"][l_]] ^= True
+        rep = replay(P, rows4, OracleFacts())
+        if not rep["divergence"] or rep["divergence"][0] != i or                 "sedge" not in [b[0] for b in rep["divergence"][1]]:
+            fails.append("a flipped valid-spare tag at row %d not reported: %s"
+                         % (i, rep["divergence"]))
     # 3. an RTL that takes the no-swap raw (ft_k6 ignored) is RED against the right facts
     red = 0
     for s in range(seeds):
@@ -472,7 +512,7 @@ def self_test(seeds=4, cycles=3000):
             print("FAIL replay_k6: " + f)
         return 1
     print("replay_k6 self-test: %d clean traces x %d cycles GREEN; planted field flip found at its "
-          "row; no-swap-raw RTL RED on %d/%d seeds; FT-decoder-bug RTL RED on %d/%d; TagProv iss/ret/surv planted breaks caught "
+          "row; head tag by effect (flip ignored), valid spare tag flip found; no-swap-raw RTL RED on %d/%d seeds; FT-decoder-bug RTL RED on %d/%d; TagProv iss/ret/surv planted breaks caught "
           "and holds passed; image decode == pe_isa encoder; missing columns refused"
           % (seeds, cycles, red, seeds, red_dec, seeds))
     P, rows = synth_trace(0, cycles)

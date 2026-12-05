@@ -37,7 +37,7 @@ inputs and compares the result with row `t + 1`'s state.
 | **`pkill`** | 0/1 | **add** | the pending kill (K5) |
 | **`pedge`** | 0/1 | **add** | rule 1's tag on the in-flight fetch |
 | **`bedge`** | bit = lane | **add** | the buffered word's tag |
-| **`sedge`** | bit = 2·lane + slot | **add** | the slots' tags |
+| **`sedge`** | bit = 2·lane + slot | **add** | the slots' tags; compared BY EFFECT (12-04): the valid spare's tag per lane, the only tag the model reads (`ftk6`); the head slot's tag is not compared |
 
 If the RTL folds a tag into other state instead of keeping a flop for it, say which. The replay
 then drops that column and compares its effect only.
