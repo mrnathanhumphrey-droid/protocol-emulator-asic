@@ -627,11 +627,11 @@ REVIEWED_EDITS = {
     "test/run_w_sweep.py": ("a6e13226bbe6019a0dcaaa4b985187dd77829dd4",
                             "its scratch generator registered (provenance ruling, 11-21): "
                             "one sim_run.scratch_image line after five_image's write"),
-    "test/tr_mon.v": ("db8b1fef58c082d5989ddc4d12eec8bd8f50242d",
-                      "DEF-18 fix (docs/V2_PLAN.md DEF-18, d282685, 12-03): the opcode / pin "
-                      "widths read from the engine ($bits of a_op / a_pin), not typed 3-bit -- "
-                      "the decode moves for ops >= 8 only; the records' runs are already "
-                      "declared stale"),
+    "test/tr_mon.v": ("5068ead5b3be7eb8d68843e55e380750ca319094",
+                      "RTL-6 (slot buffer piece 5, 12-04): the K6 replay columns, APPENDED and "
+                      "only under +K6COLS -- without it the 40-column trace is byte-identical "
+                      "(LN1's Replay.lean accepts 22 / 40 columns only); on top of the DEF-18 "
+                      "fix (d282685, 12-03: opcode / pin widths from $bits of a_op / a_pin)"),
 }
 
 

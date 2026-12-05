@@ -104,3 +104,62 @@ checked against `pe_isa.dispatch_max` as bounds.
 Everything is in `model/`, in `step_b.py`, `replay_k6.py` and `diff_step_bt6.py`, plus this doc,
 with no Lean or gate inputs changed. Per ruling 4 it reaches `work/v2-final` as one self-contained
 cherry-pick.
+
+## Agent 1: column mapping (RTL-6, 2026-12-04)
+
+`test/tr_mon.v` appends these 25 columns after `cappend`, **only under `+K6COLS`**. Without the
+plusarg the export stays TR-2/40, unchanged: `lean/JLane/Replay.lean` (LN1) refuses any width
+except 22 or 40. On `quick_b7`, the first 40 columns of a `+K6COLS` trace are identical to the
+default export. Signal names are `pe_engine`'s.
+
+| column | RTL | note |
+|---|---|---|
+| `buf` | `l_bufv` | |
+| `bnpf` | no-prefetch(`l_buf[l]`) | **no flop**: the buffer word's class is recomputed at its load (`pre_cls(l_buf)`). The monitor computes it from the word, so it is still compared |
+| `pb` | `pb` | |
+| `npf` | no-prefetch(slot) from `l_cls[s]` / `l_act[s]` | **no flop**: folded into the slot's class (`g_sreq` `h_npf`/`s_npf`). Computed, so compared. Invalid slots carry the class of their last word |
+| `pkill` | `pkill` | |
+| `pedge` | `pedge && pst != P_SCAN` | the P_CAP step does not clear `pedge`. The next scan does. Every RTL read of `pedge` is gated off P_SCAN, so the masked value is the RTL's effective tag |
+| `bedge` | `tg_b` | |
+| `sedge` | `tg_s[2·lane + slot]` | same packing as `actv` |
+| `win_raw_v`, `win_raw` | `winner_v`, `winner` | already unmasked: the armed mask (`w_armed`) is applied after the argmin |
+| `sreq_v`, `sreq` | `sq_v`, `sq_w` | the FCFS requester's pick. The scan uses it only when branch 1 does not go first |
+| `pick_v`, `pick` | `pf_v`, `pf_w` | the (b') target before its register (`pf_q`) |
+| `usb_rx` | `st == WB && usb_act` | the condition that sets `usb_on` |
+| `hit` | `arm_hit` | |
+| `ret` | `st == WB && act_retire` | |
+| `xd` | `wb_dly − l_t[cur]` at WB, else 0 | signed. See C below |
+| `fnpf` | no-prefetch(`cap_word`) at P_CAP, else 0 | |
+| `pc0`..`pc4`, `paddr` | `(l_pc[l] − ACT_BASE) / ACT_BYTES`, `(paddr − ACT_BASE) / ACT_BYTES` | the same word index as `pe_isa` `base_word`. `-1` if the value is not a word address |
+
+Here "no-prefetch" means `pre_cls` `C_BR`, or `C_REARM` at level 0 (a chaining re-arm), which is
+the RTL's own term. No state column is reported as not compared.
+
+**C, the header field.** `read_header(img, l)["t"]` is **not** the lane's minimum delay. It is the
+lane's inner period `l_t`, which only SYMDEF and the HALF phase read. A writeback adds `wb_dly`,
+the word's own price (`pe_isa.dispatch_delay`). On `quick_b7`, lanes 1–4 have `t = 40` and
+words of 8–11 cycles, and 3,660 of 4,770 writebacks have `xd < 0`. With `xd = wb_dly − t`,
+`ts + dly + xd` is exact in the Python replay. It is not a `Nat` like Lean's `P.ext`, though. Use
+`dly = 0, xd = wb_dly`, or `dly` = the lane's minimum `dispatch_delay` if a `Nat` is needed.
+Other `ts` writers that the model does not have: the HALF/park rebase offset, `win_fire`,
+`rean_hit`, `rr_hit` and the V2E4 cap. None of them fires on `quick_b7`.
+
+**First real trace (`quick_b7` of `run_ftflush` on `tb_arm2`, one fall at arming + 30, 20,000
+rows): RED at row 1, `pedge` model False, RTL True.** Causes, in the order a replay meets them:
+
+1. **The tag is set before the arming.** Piece 3 raises at the FT ARM's *capture*, so the edge
+   word (PC+2) is fetched tagged while the ARM is still in a slot. `facts()` sets `pet` only for
+   an armed lane. On this trace, 0 of 223 tagged issues have the lane armed. At 222 of 223 FT
+   writebacks the tagged fetch is in flight, and at 1 it is held in the spare.
+2. **The fetch order is edge first.** The ghost index `psq = nr + held` numbers words in fetch
+   order. That gives the edge word PC+1's index, so `k` picks the wrong word. With `pet` taken
+   from the RTL (a scratch driver, not committed), the replay runs to row 39, the edge flush. The
+   model keeps the head (PC+1). The RTL keeps the tagged spare (PC+2), and that is what
+   K1 / FTKEEP require.
+3. **The tags after an edge flush differ.** The model keeps `sedge` on the kept word, while the
+   RTL clears every tag of the lane (`tg_s`, `tg_b`). This was seen in the same row-39 diff.
+4. **Branch 1 targets `pf_q`.** It never targets `winq`. All 2,317 branch-1 issues on this trace go
+   to the registered (b') target and none to `winner_q`. `main()` runs with `pick = False`, so
+   `br1` reads `winq` and diverges at the first one. With `pick = True`, the model's `winq` is
+   `pf_q`, but the trace's existing `winq` column is `winner_q`. A `pick` run needs its own `winq`
+   column.
