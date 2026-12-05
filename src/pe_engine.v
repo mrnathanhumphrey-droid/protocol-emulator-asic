@@ -530,7 +530,7 @@ module pe_engine #(
     // Verdicts: virtual pins 13 (CRC15_OK) / 14 (STUFF_ERR) read on CAN_LANE. The ACK is a program.
     // No error frames, no error-confinement counters. EN_CAN = 0 refuses CAN mode (config_err).
     parameter integer CAN_LANE   = 1,
-    parameter integer CAN_SJW    = 15,
+    parameter integer CAN_SJW    = 15,          // count-ok: CAN resync jump limit in cycles (RTL-5 / RTL-17), not a protocol tolerance
     parameter integer EN_CAN     = 1
 ) (
     input  wire                 clk,

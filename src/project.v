@@ -157,7 +157,7 @@ module tt_um_protocol_emulator #(
     parameter integer EN_WIN     = 1,           // the window counter: WIN (24) + the windowed ARM
     parameter integer REC_MASK   = 30,          // clock recovery: the recovered-receive lanes (bit i = lane i)
     parameter integer CAN_LANE   = 1,           // CAN mode's one lane (never the USB lane)
-    parameter integer CAN_SJW    = 15,          // CAN resync jump limit, cycles
+    parameter integer CAN_SJW    = 15,          // CAN resync jump limit, cycles -- count-ok: the SJW clamp (RTL-5 / RTL-17), not a protocol tolerance
     parameter integer EN_CAN     = 1,           // 0 = CAN mode refused (config_err)
     // EN_PIT (Wilson 11-27): the PIT's fallback rung. 0 = no PIT: a SNIFF image is refused at load (bad_magic,
     // the same status bit as any refused image) and the PIT's store writes are tied off, so synthesis removes
