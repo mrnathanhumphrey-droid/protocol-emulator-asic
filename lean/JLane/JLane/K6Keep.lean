@@ -84,7 +84,65 @@ theorem ready_ft_edge_tagRun6 (ftwt : Nat → Lane → Bool) (pett : Nat → Boo
 
 end
 
+/-! ### The keep premise from the tag and the head (S6 check row "keep premise", 12-06)
+
+`K6Head.head_valid_runBT6` asks, at every end of `y`'s arming, that the kept word is present
+(`hasEdge y kt`). At an EDGE that is `KeepTagAt` (a tagged slot word); at a TIMEOUT it is the
+head (`OkA.keepT`: the kept index is the head's), given the head is valid there. A timeout with an
+empty head is K5's survive -- not seen on the chip (agent 1, 12-06: 0 of ~1,900 FT timeouts over
+the quick_b7 sweep and all 16 run_ftflush images) -- and stays a premise here. -/
+
+/-- **The kept word is present at an end**: at an edge from `KeepTagAt`, at a timeout from a
+valid head holding the kept index. -/
+theorem hasEdge_of_keep6 (win : Engine → Option Lane) (A : EngBA) (y : Lane) (kk : Nat)
+    (he : A.ends win y = true)
+    (hhit : A.hit y = true → KeepTagAt A y kk)
+    (htmo : A.tmo win y = true →
+      A.X.x.e.headValid y = true ∧ A.X.x.sq y (A.X.x.e.sel y) = kk) :
+    A.X.base.hasEdge y kk = true := by
+  have hslot : ∀ s, A.X.x.e.actv y s = true → A.X.x.sq y s = kk →
+      A.X.base.hasEdge y kk = true := by
+    intro s hv hq
+    have hin : A.X.base.inSlot y kk s = true := by
+      unfold EngB.inSlot
+      rw [base_e, baseA_sq, hv, hq]
+      simp
+    unfold EngB.hasEdge
+    cases s <;> simp [hin]
+  unfold EngBA.ends at he
+  cases hh : A.hit y with
+  | true =>
+    obtain ⟨s, hv, -, hq⟩ := hhit hh
+    exact hslot s hv hq
+  | false =>
+    rw [hh, Bool.false_or] at he
+    obtain ⟨hv, hq⟩ := htmo he
+    exact hslot (A.X.x.e.sel y) hv hq
+
+section
+variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
+  (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
+
+/-- **`head_valid_runBT6`'s `hedge` from the keep** (S6 check row): `KeepTag` at every edge before
+`t`, and a valid head holding the kept index at every timeout before `t`. -/
+theorem hedge_of_keep6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (A0 : EngBA) (y : Lane) (t : Nat)
+    (hK : KeepTag P win usb sreq isArm edge ftwt pett kt A0)
+    (hT : ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true ∧
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+        = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y) :
+    ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).ends win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.base.hasEdge y
+        (kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y) = true :=
+  fun f hf he => hasEdge_of_keep6 win _ y _ he (fun hh => hK f y hh) (hT f hf)
+
+end
+
 end JLane
 
 #print axioms JLane.ready_ft_edge_tag6
 #print axioms JLane.ready_ft_edge_tagRun6
+#print axioms JLane.hasEdge_of_keep6
+#print axioms JLane.hedge_of_keep6

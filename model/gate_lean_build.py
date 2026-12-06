@@ -413,7 +413,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "inSlot_keep6", "inSlot_keepT6", "ts_at_edgeT6", "ready_ft_edge_K6",
        # K6Keep.lean (S6 B4, 12-06): the kept index on K6 names the TAGGED slot word (the edge
        # word) -- hidxA's K6 form; ft_edge from it at every edge (measured: RTL-6 quick_b7)
-       "ready_ft_edge_tag6", "ready_ft_edge_tagRun6",
+       "ready_ft_edge_tag6", "ready_ft_edge_tagRun6", "hasEdge_of_keep6", "hedge_of_keep6",
        # K6HR.lean (S6 B3, 12-06): L4 hR on ANY stretch of K6's run, from the run-wide
        # response bound (wb_closeA_D); no start-release condition on K6
        "hR_stretchA", "hR_stretchA_D",
