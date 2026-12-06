@@ -274,11 +274,13 @@ theorem stretch_firstA (h0 : A0.X.x.e.pst = .scan) (hk0 : A0.X.pkill = false) (y
       exact nef_stepT6 P win usb sreq isArm edge _ _ _ (𝓡 n) y (hW n (by omega)) (hnf n (by omega))
         (hnw n (by omega)) (ih (by omega))
         (fun hc hl hp hk => (capW_run P win usb sreq isArm edge ftwt pett kt A0 h0 y n
-          (fun j h1 _ => hT j (by omega)) (fun j h1 _ => hnf j (by omega)) hc hl hp hk).2)
+          (fun j h1 _ => hT j (by omega)) (fun j h1 _ => hnf j (by omega))
+          (fun j h1 _ => hnw j (by omega)) hc hl hp hk).2)
   exact k6StretchW_run P win usb sreq isArm edge ftwt pett kt A0 h0 hk0 y 0 T
     (fun j hj => hW j (by omega)) (fun j _ h2 => hT j (by omega)) (fun j _ h2 => hnf j (by omega))
     (fun n hn => by rw [Nat.zero_add]; exact hnw n hn)
     (fun n hn => by rw [Nat.zero_add]; exact hN n hn)
+    (fun j _ h2 => hnw j (by omega))
 
 /-- **The stretch after a flush** (`ComposeB.stretch_after_flush` on K6's armed run): `y`'s arming
 ends at `f`; from `f + 3`, over `T` cycles with no further end and no FT writeback of `y` after
@@ -314,13 +316,14 @@ theorem stretch_after_flushA (h0 : A0.X.x.e.pst = .scan) (hk0 : A0.X.pkill = fal
           (hT f (Nat.le_refl f) (by omega))) ⟨hc, hl, hp, hk⟩).elim
       · exact (capW_run P win usb sreq isArm edge ftwt pett kt A0 h0 y (f + 1 + (m + 1 + 1))
           (fun j h1 h2 => hT j (by omega) (by omega)) (fun j h1 h2 => hnf j (by omega) (by omega))
-          hc hl hp hk).2
+          (fun j h1 h2 => hnw j (by omega) (by omega)) hc hl hp hk).2
   exact k6StretchW_run P win usb sreq isArm edge ftwt pett kt A0 h0 hk0 y (f + 3) T hW
     (fun j h1 h2 => hT j (by omega) h2) (fun j h1 h2 => hnf j (by omega) h2)
     (fun n hn => hnw _ (by omega) (by omega))
     (fun n hn => by
       have h := hN (n + 2) (by omega)
       rwa [show f + 1 + (n + 2) = f + 3 + n by omega] at h)
+    (fun j h1 h2 => hnw j (by omega) h2)
 
 end
 

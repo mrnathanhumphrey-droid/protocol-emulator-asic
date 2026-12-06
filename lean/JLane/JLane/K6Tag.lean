@@ -14,10 +14,13 @@ word it holds -- read here at the step, as the named premise `TagProv` (owed: th
   is held), the issue is not branch 1's (branch 1 refetches a branch target, never an edge word),
   `y` is not retiring that cycle, and `y`'s arming does not end that cycle (an edge word is not
   fetched in the cycle its lane is flushed);
-* `TagProv.ret` -- at a retiring writeback of `y` while its tagged, unkilled fetch is in flight
-  (P_REQ / P_WAIT): the fetch is a second fetch (`pb`, the ARM in the spare behind the word ahead),
-  the spare is valid, and the writeback swaps (the retiring word is the word ahead, not the FT
-  ARM -- whose own writeback, `ftw`, ends the stretch);
+* `TagProv.ret` -- at a retiring writeback of `y` that is NOT the FT ARM's own (`ftw y = false`)
+  while its tagged, unkilled fetch is in flight (P_REQ / P_WAIT): the fetch is a second fetch
+  (`pb`, the ARM in the spare behind the word ahead), the spare is valid, and the writeback swaps
+  (the retiring word is the word ahead). The FT ARM's own writeback is exempt (12-06, RTL-6
+  replay of quick_b7: there the edge word's first fetch is in flight, the spare empty, no swap --
+  K6's edge-first window, at 222 of 223 FT writebacks; restricted, `ret` held at every firing).
+  `capW_run` reads it only on flight cycles with no FT writeback of `y` (its `hnw`);
 * `TagProv.surv` -- at a timeout of `y` that meets its kept word in flight (K5's survive), the
   surviving fetch is untagged: it is the PC+1 refill, never the edge word (`k6_pc1_first`'s reading
   in the no-swap window).
@@ -89,7 +92,7 @@ structure TagProv (y : Lane) (ftw : Lane → Bool) (pet : Bool) (k : Lane → Na
     (portNextB P usb sreq A.X.base).pl = y →
     A.X.x.e.headValid y = true ∧ br1 P A.X.x.e ≠ some y ∧ ¬RetL P A.X.x y ∧ A.ends win y = false
   ret : A.X.pedge = true → (A.X.x.e.pst = .req ∨ A.X.x.e.pst = .wait) → A.X.pkill = false →
-    A.X.x.e.pl = y → RetL P A.X.x y →
+    A.X.x.e.pl = y → RetL P A.X.x y → ftw y = false →
     A.X.x.pb = true ∧ A.X.x.e.spareValid y = true ∧ nwK ftw A.X y = false
   surv : A.ends win y = true → A.tmo win y = true → A.X.x.e.pl = y →
     (A.X.x.e.pst = .req ∨ A.X.x.e.pst = .wait) → A.X.x.psq = k y → A.X.pedge = false
@@ -272,7 +275,8 @@ theorem capW_run (h0 : A0.X.x.e.pst = .scan) (y : Lane) (n : Nat)
     (hT : ∀ j, j < n → n ≤ j + 3 →
       TagProv P win usb sreq y (ftwt (𝓡 j).X.x.e.now) (pett (𝓡 j).X.x.e.now) (kt (𝓡 j).X.x.e.now)
         (𝓡 j))
-    (hnf : ∀ j, j < n → n ≤ j + 2 → (𝓡 j).ends win y = false) :
+    (hnf : ∀ j, j < n → n ≤ j + 2 → (𝓡 j).ends win y = false)
+    (hnw : ∀ j, j < n → n ≤ j + 2 → ftwt (𝓡 j).X.x.e.now y = false) :
     (𝓡 n).X.x.e.pst = .cap → (𝓡 n).X.x.e.pl = y → (𝓡 n).X.pedge = true →
       (𝓡 n).X.pkill = false → (𝓡 n).X.tgtHead = false ∧ (𝓡 n).X.x.e.headValid y = true := by
   intro hc hpl hpe hpk
@@ -341,11 +345,12 @@ theorem capW_run (h0 : A0.X.x.e.pst = .scan) (y : Lane) (n : Nat)
     | false =>
       have hb3 : (𝓡 (i + 1 + 1 + 1)).X.x.pb = false := f2.2.1.trans (f1.2.1.trans hb)
       have hnr1 : ¬RetL P (𝓡 (i + 1)).X.x y := fun hr => by
-        have h := (hT1.ret hpe1 (Or.inl hq1) hk1 hy1 hr).1
+        have h := (hT1.ret hpe1 (Or.inl hq1) hk1 hy1 hr (hnw (i + 1) (by omega) (by omega))).1
         rw [hb] at h; exact absurd h (by decide)
       have hnr2 : ¬RetL P (𝓡 (i + 2)).X.x y := fun hr => by
         have h : (𝓡 (i + 1)).X.x.pb = true :=
-          f1.2.1.symm.trans (hT2.ret hpe2 (Or.inr hw2) hk2 hy2 hr).1
+          f1.2.1.symm.trans (hT2.ret hpe2 (Or.inr hw2) hk2 hy2 hr
+            (hnw (i + 2) (by omega) (by omega))).1
         rw [hb] at h; exact absurd h (by decide)
       have hs3 : (𝓡 (i + 1 + 1 + 1)).X.x.e.sel y = (𝓡 i).X.x.e.sel y :=
         ((hd2.1 hnr2).1.trans (hd1.1 hnr1).1).trans hsel1
@@ -363,13 +368,15 @@ theorem capW_run (h0 : A0.X.x.e.pst = .scan) (y : Lane) (n : Nat)
       have hb3 : (𝓡 (i + 1 + 1 + 1)).X.x.pb = true := f2.2.1.trans (f1.2.1.trans hb)
       have hv2 : (𝓡 (i + 2)).X.x.e.headValid y = true := by
         by_cases hr : RetL P (𝓡 (i + 1)).X.x y
-        · obtain ⟨-, hsv, hnw⟩ := hT1.ret hpe1 (Or.inl hq1) hk1 hy1 hr
-          exact hd1.2 hr hnw hsv
+        · obtain ⟨-, hsv, hnwk⟩ := hT1.ret hpe1 (Or.inl hq1) hk1 hy1 hr
+            (hnw (i + 1) (by omega) (by omega))
+          exact hd1.2 hr hnwk hsv
         · exact (hd1.1 hr).2 hv1
       have hv3 : (𝓡 (i + 1 + 1 + 1)).X.x.e.headValid y = true := by
         by_cases hr : RetL P (𝓡 (i + 2)).X.x y
-        · obtain ⟨-, hsv, hnw⟩ := hT2.ret hpe2 (Or.inr hw2) hk2 hy2 hr
-          exact hd2.2 hr hnw hsv
+        · obtain ⟨-, hsv, hnwk⟩ := hT2.ret hpe2 (Or.inr hw2) hk2 hy2 hr
+            (hnw (i + 2) (by omega) (by omega))
+          exact hd2.2 hr hnwk hsv
         · exact (hd2.1 hr).2 hv2
       refine ⟨?_, hv3⟩
       unfold EngBK.tgtHead
@@ -392,7 +399,8 @@ theorem k6StretchW_run (h0 : A0.X.x.e.pst = .scan) (hk0 : A0.X.pkill = false) (y
     (hnf : ∀ j, s ≤ j + 2 → j < s + T → (𝓡 j).ends win y = false)
     (hnw : ∀ n, n < T → ftwt (𝓡 (s + n)).X.x.e.now y = false)
     (hnef : ∀ n, n ≤ T → (𝓡 (s + n)).X.x.e.headValid y = false →
-      (𝓡 (s + n)).X.sedge y (!(𝓡 (s + n)).X.x.e.sel y) = false) :
+      (𝓡 (s + n)).X.sedge y (!(𝓡 (s + n)).X.x.e.sel y) = false)
+    (hnwF : ∀ j, s ≤ j + 2 → j < s + T → ftwt (𝓡 j).X.x.e.now y = false) :
     K6StretchW P win usb sreq isArm edge ftwt pett kt A0 y s T := by
   have hkc := kc_stretch6 P win usb sreq isArm edge ftwt pett kt A0 hk0 y s T
     (fun j hj => hW j (by omega)) (fun j h1 h2 => hnf j (by omega) h2)
@@ -402,7 +410,7 @@ theorem k6StretchW_run (h0 : A0.X.x.e.pst = .scan) (hk0 : A0.X.pkill = false) (y
     bh_of_nef _ (hW (s + n) (by omega)) y (hnef n (by omega)), hnef n (by omega)⟩
   · exact fun hc hl hp hk => (capW_run P win usb sreq isArm edge ftwt pett kt A0 h0 y (s + n)
       (fun j h1 h2 => hT j (by omega) (by omega)) (fun j h1 h2 => hnf j (by omega) (by omega))
-      hc hl hp hk).1
+      (fun j h1 h2 => hnwF j (by omega) (by omega)) hc hl hp hk).1
   · intro hp hs hne hpl
     obtain ⟨hv, hb, -, -⟩ := (hT (s + n) (by omega) (by omega)).iss hp hs hne hpl
     have h := issW_of_head P usb sreq (𝓡 (s + n)).X.base y (by rw [base_e]; exact hs) hne hpl

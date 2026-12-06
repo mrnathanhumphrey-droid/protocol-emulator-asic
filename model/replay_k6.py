@@ -248,8 +248,9 @@ def tagprov(P, A, ext, y):
             bad.append("iss")
     # ret: a tagged unkilled fetch of y in flight at y's retirement: a second fetch, the spare
     # full, the swap taken
+    # (12-06: not at the FT ARM's own writeback -- Lean TagProv.ret's `ftw y = false`)
     if (X["pedge"] and x["pst"] in ("req", "wait") and not X["pkill"] and x["pl"] == y
-            and _retl(x, y, ret)):
+            and _retl(x, y, ret) and not ftw[y]):
         fired["ret"] = True
         if not (x["pb"] and B.spare_valid(x, y) and not B.nw_k(ftw, X, y)):
             bad.append("ret")
