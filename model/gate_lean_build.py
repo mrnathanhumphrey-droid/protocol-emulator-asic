@@ -414,6 +414,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6Keep.lean (S6 B4, 12-06): the kept index on K6 names the TAGGED slot word (the edge
        # word) -- hidxA's K6 form; ft_edge from it at every edge (measured: RTL-6 quick_b7)
        "ready_ft_edge_tag6", "ready_ft_edge_tagRun6",
+       # K6HR.lean (S6 B3, 12-06): L4 hR on ANY stretch of K6's run, from the run-wide
+       # response bound (wb_closeA_D); no start-release condition on K6
+       "hR_stretchA", "hR_stretchA_D",
        # K6Count.lean (S4c item 3, piece 1a): the closure's counting lemmas for cntA along any
        # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
        "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",
