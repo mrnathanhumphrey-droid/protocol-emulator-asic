@@ -637,6 +637,20 @@ def _image_units():
     return fails
 
 
+def with_pf_q(rows):
+    """Pick mode (12-06, option 1): the model's `winq` is the registered (b') pick pf_q, and the
+    RTL registers it straight from pf_w (`pf_q <= pf_w;`), which the trace carries as `pick`. So
+    the compared `winq` at row t is the trace's `pick` at row t - 1; the trace's own `winq`
+    column (winner_q) is a different register in this mode. Row 0 has no previous pick: None
+    (the reset value)."""
+    out = [dict(r) for r in rows]
+    for t in range(len(out) - 1, 0, -1):
+        out[t]["winq"] = rows[t - 1].get("pick")
+    if out:
+        out[0]["winq"] = None
+    return out
+
+
 def main(argv):
     if argv[:1] == ["--self-test"]:
         return self_test()
@@ -653,6 +667,7 @@ def main(argv):
     # pick on (12-05, RTL-6 desk): the RTL's branch 1 serves the registered (b') pick pf_q (agent
     # 1: 2,317 of 2,317 branch-1 issues on quick_b7); winq is computed from the trace's `pick`
     # column (pf_w) through winqNext's pfPick, one cycle later
+    rows = with_pf_q(rows) if P["pick"] else rows
     rep = replay(P, rows, ImageFacts.from_image(img))
     print(format_report(rep))
     return 0 if rep["ok"] else 1
