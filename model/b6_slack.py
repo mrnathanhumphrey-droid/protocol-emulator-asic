@@ -237,11 +237,11 @@ def declared_stale(probs, argv=None):
     argv = sys.argv if argv is None else argv
     if not probs or not all(p.startswith("STALE:") for p in probs):
         return None
-    if os.environ.get("PE_TAG") == "1" or "--tag" in argv:
-        return None
     sys.path.insert(0, HERE)
     import stale_records as SR
     g = "model/b6_slack.py"
+    if SR.tag_on(argv) and SR.blocks_at_tag(g):
+        return None
     if g not in SR.DECLARED:
         return None
     owner, by = SR.DEBT.get(g, ("NO OWNER", "-"))

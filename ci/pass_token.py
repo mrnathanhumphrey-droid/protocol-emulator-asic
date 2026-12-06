@@ -30,6 +30,12 @@ def declared_stale():
     return stale_records.DECLARED
 
 
+def after_lock():
+    sys.path.insert(0, os.path.join(ROOT, "model"))
+    import stale_records
+    return stale_records.AFTER_LOCK
+
+
 def stale_rx(rx):
     """The gate's STALE line, derived from its PASS token (never typed twice)."""
     core = re.sub(r"PASSED(\\b|\\s\*\$)?$", "", rx.pattern)
@@ -47,7 +53,7 @@ def load_table(path=TABLE):
     return tab
 
 
-def judge(gate, text, tab, declared=None, tag=None):
+def judge(gate, text, tab, declared=None, tag=None, after=None):
     """(verdict, reason): verdict True (PASS), "STALE", or False (red)."""
     if gate not in tab:
         return False, "no entry in ci/gate_tokens.txt -- a gate without a " \
@@ -65,9 +71,13 @@ def judge(gate, text, tab, declared=None, tag=None):
             if gate not in declared:
                 return False, "a STALE line from a gate NOT on " \
                               "model/stale_records.DECLARED -- red"
-            if tag:
+            after = after_lock() if after is None else after
+            if tag and gate not in after:
                 return False, "STALE blocks at the tag (PE_TAG=1): %s" % \
                               line.strip()[:80]
+            if tag:
+                return "STALE", "STALE, AFTER-LOCK (%s; passes the tag): %s" % (
+                    after[gate], line.strip()[:100])
             return "STALE", "STALE, declared (non-blocking): %s" % \
                             line.strip()[:100]
     return False, "exit 0 but NO PASS TOKEN (%s) in its output -- the " \
@@ -92,14 +102,22 @@ def self_test():
         ("STALE under PE_TAG=1",           "g.py", st, {"g.py": "r"}, True,  False),
     ]
     bad = 0
+    # DEF-15: the after-lock class passes the tag; outside it the tag still blocks
+    for name, after, want in (("AFTER-LOCK STALE under PE_TAG=1", {"g.py": "PHY-5"}, "STALE"),
+                              ("non-after-lock STALE, PE_TAG=1",  {"h.py": "PHY-5"}, False)):
+        got, _ = judge("g.py", st, tab, declared={"g.py": "r"}, tag=True, after=after)
+        good = got == want
+        bad += not good
+        print("  pass-token self-test: %-34s %s" % (
+            name, ("green ok" if want else "red ok") if good else "*** WRONG"))
     for name, gate, text, dec, tag, want in stale_cases:
-        got, _ = judge(gate, text, tab, declared=dec, tag=tag)
+        got, _ = judge(gate, text, tab, declared=dec, tag=tag, after={})
         good = got == want
         bad += not good
         print("  pass-token self-test: %-34s %s" % (
             name, ("green ok" if want else "red ok") if good else "*** WRONG"))
     for name, gate, text, want in cases:
-        ok, _ = judge(gate, text, tab, declared={}, tag=False)
+        ok, _ = judge(gate, text, tab, declared={}, tag=False, after={})
         good = ok == want
         bad += not good
         print("  pass-token self-test: %-34s %s" % (

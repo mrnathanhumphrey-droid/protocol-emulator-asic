@@ -165,6 +165,59 @@ DEBT = {
 }
 
 
+#: ⭐ DEF-15 (12-05): THE AFTER-LOCK CLASS. At the soft RTL lock (PE_TAG=1, PHY-4) a
+#: DECLARED gate whose debt is owned by work the plan puts AFTER the lock -- the harden
+#: of record, the re-certifications, the bench re-witnesses, the Lean re-anchors -- is
+#: let through as STALE (still printed, by name, with its owner). Every other DECLARED
+#: gate still BLOCKS at the tag: its debt is lock-path work (gate_slang_lint's W1 RTL
+#: fix, deliberately absent here). gate -> the docs/V2_PLAN.md row that owns it.
+#: DECLARED must still be EMPTY at the final v2 milestone (the module doc's rule).
+AFTER_LOCK = {
+    "model/gate_harden_record.py": "PHY-5",
+    "model/b6_slack.py": "PHY-6",
+    "model/gate_flow_config.py": "PHY-6",
+    "model/gate_ce5_freeze.py": "LATER-7",
+    "model/gate_ln1_record.py": "LATER-5",
+    "model/gate_a2_record.py": "LATER-1",
+    "model/gate_phase_coverage.py": "LATER-8",
+    "model/a2/gate_j_program.py": "LATER-6",
+    "model/a2/gate_a2_program.py": "LATER-1",
+    "test/run_cktx.py": "LATER-13",
+    "ci/ln1_replay.py": "LATER-5",
+    "model/gate_onewire_hw_witness.py": "HW-2",
+    "model/gate_i2c_hw_witness.py": "HW-2",
+    "model/gate_j_proof_anchors.py": "LATER-4",
+    "model/gate_lean_anchors.py": "LATER-4",
+}
+
+
+def tag_on(argv=None):
+    """True at the lock tag: PE_TAG=1 or `--tag` on the command line."""
+    argv = sys.argv if argv is None else argv
+    return os.environ.get("PE_TAG") == "1" or "--tag" in argv
+
+
+def blocks_at_tag(gate, after_lock=None):
+    """True when a STALE `gate` must block at the lock tag (it is not after-lock)."""
+    after_lock = AFTER_LOCK if after_lock is None else after_lock
+    return gate not in after_lock
+
+
+def after_lock_problems(declared=None, after_lock=None, plan_text=None):
+    """[problem]: an AFTER_LOCK gate that is not DECLARED stale, or whose owning row is
+    missing from docs/V2_PLAN.md (the class must not outlive its debt or invent a row)."""
+    declared = DECLARED if declared is None else declared
+    after_lock = AFTER_LOCK if after_lock is None else after_lock
+    if plan_text is None:
+        with open(os.path.join(ROOT, "docs", "V2_PLAN.md"), encoding="utf-8") as fh:
+            plan_text = fh.read()
+    out = ["AFTER_LOCK names %s, which is not DECLARED stale (retire the entry)" % g
+           for g in sorted(set(after_lock) - set(declared))]
+    out += ["AFTER_LOCK owner row %s for %s is not a docs/V2_PLAN.md row" % (r, g)
+            for g, r in sorted(after_lock.items()) if ("| %s |" % r) not in plan_text]
+    return out
+
+
 def anchor_stale(gate, name, missing, stale_anchors):
     """For an anchor gate whose ONLY failure is missing anchors. -> (ok, line).
     ok only when every missing anchor is on `stale_anchors`, every entry there is
@@ -178,7 +231,7 @@ def anchor_stale(gate, name, missing, stale_anchors):
         return False, "STALE_ANCHORS entry no longer missing (retire it): %s" % back[:2]
     if gate not in DECLARED:
         return False, "%s is not DECLARED stale" % gate
-    if os.environ.get("PE_TAG") == "1" or "--tag" in sys.argv:
+    if tag_on() and blocks_at_tag(gate):
         return False, "STALE blocks at the tag (PE_TAG=1)"
     owner, by = DEBT.get(gate, ("NO OWNER", "-"))
     return True, "  GATE %s: STALE (declared: %s [owner: %s; green by: %s])" % (
@@ -229,6 +282,8 @@ def debt_problems(declared=None, debt=None):
     out += ["DEBT for %s has an empty owner or green-by point" % g
             for g, v in sorted(debt.items()) if not (v and v[0] and v[1])]
     out += listed_problems(declared, debt)
+    if declared is DECLARED:
+        out += after_lock_problems()
     return out
 
 
@@ -649,7 +704,7 @@ def _inside(p, change_set, reviewed, blob_of):
 
 
 def stale_verdict(gate, moved_inputs, tag=None, declared=None, change_set=None,
-                  reviewed=None, blob_of=None):
+                  reviewed=None, blob_of=None, after_lock=None):
     """-> ("PASS" | "STALE" | "FAIL", why). The gates and the must-fires both
     call this. `tag` defaults to PE_TAG=1 or `--tag` on the command line.
     `reviewed` / `blob_of` (REVIEWED_EDITS / blob) are for the must-fires."""
@@ -669,7 +724,8 @@ def stale_verdict(gate, moved_inputs, tag=None, declared=None, change_set=None,
         return "FAIL", ("input(s) OUTSIDE step 2's declared change set moved: %s "
                         "-- a real change, not the declared staleness"
                         % ", ".join(outside[:4]))
-    if tag:
+    if tag and blocks_at_tag(gate, {} if after_lock is None and declared is not DECLARED
+                                 else after_lock):
         return "FAIL", "STALE blocks at the tag (%s)" % declared[gate]
     owner, by = DEBT.get(gate, ("NO OWNER", "-"))
     return "STALE", "%s [owner: %s; green by: %s]" % (declared[gate], owner, by)
@@ -694,6 +750,18 @@ def self_test():
     got = stale_verdict("g.py", ["src/pe_engine.v"], tag=True, declared=d, change_set=cs)[0]
     print("    %-40s %s" % ("--tag turns STALE into a block", "ok (FAIL)" if got == "FAIL" else "*** " + got))
     ok = ok and got == "FAIL"
+    # DEF-15: an AFTER-LOCK gate passes the tag as STALE; a declared gate outside the
+    # class still blocks (above); an AFTER_LOCK entry that is not DECLARED is a problem
+    got = stale_verdict("g.py", ["src/pe_engine.v"], tag=True, declared=d, change_set=cs,
+                        after_lock={"g.py": "PHY-5"})[0]
+    print("    %-40s %s" % ("--tag lets an AFTER-LOCK gate through", "ok (STALE)" if got == "STALE" else "*** " + got))
+    ok = ok and got == "STALE"
+    pr = after_lock_problems(declared=d, after_lock={"h.py": "PHY-5"}, plan_text="| PHY-5 |")
+    print("    %-40s %s" % ("AFTER_LOCK entry not DECLARED", "ok (red)" if pr else "*** not caught"))
+    ok = ok and bool(pr)
+    pr = after_lock_problems(declared=d, after_lock={"g.py": "PHY-99"}, plan_text="| PHY-5 |")
+    print("    %-40s %s" % ("AFTER_LOCK owner row not in the plan", "ok (red)" if pr else "*** not caught"))
+    ok = ok and bool(pr)
     # Wilson 11-21: a REVIEWED EDIT covers that edit, not the file forever
     rv = {"test/r.py": ("b" * 40, "reviewed")}
     for what, bl, want in (("the reviewed edit itself (blob as reviewed)", "b" * 40, "STALE"),

@@ -260,7 +260,7 @@ def main():
         if g not in SR.DECLARED:
             print("  *** excess warnings and %s is not DECLARED stale" % g)
             ok = False
-        elif os.environ.get("PE_TAG") == "1" or "--tag" in sys.argv:
+        elif SR.tag_on() and SR.blocks_at_tag(g):
             print("  *** STALE blocks at the tag (PE_TAG=1)")
             ok = False
         else:
