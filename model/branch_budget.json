@@ -704,11 +704,11 @@
     "ccan_f1.hex": {
       "sha": "02ebcbe3e24d6f097faa8ba0715f08736aea9c8a2489b138abcc989fd5919b05",
       "branch_lanes": [],
-      "B": 0,
-      "reason": "certified",
+      "B": null,
+      "reason": "lane_cert v2: word 1 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified; word 2 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified",
       "cert": {
-        "status": "certified",
-        "reason": "pe_asm.compute_j",
+        "status": "uncertified",
+        "reason": "lane_cert v2: word 1 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified; word 2 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified",
         "d_min": 120,
         "J": 1
       },
@@ -716,7 +716,7 @@
         "0": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "1": {
           "max_late": 0,
@@ -726,17 +726,17 @@
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -1250,11 +1250,11 @@
     "crecv_lane1.hex": {
       "sha": "d03994811353e434ab33d868a08f3e16a1b1fc98e363963fb2fca5db125f88a8",
       "branch_lanes": [],
-      "B": 0,
-      "reason": "certified",
+      "B": null,
+      "reason": "lane_cert v2: word 1 (lane 1): NRZ receive with no declared bus premise (eps, N, asym) -- its tolerance cannot be certified; word 2 (lane 1): NRZ receive with no declared bus premise (eps, N, asym) -- its tolerance cannot be certified",
       "cert": {
-        "status": "certified",
-        "reason": "pe_asm.compute_j",
+        "status": "uncertified",
+        "reason": "lane_cert v2: word 1 (lane 1): NRZ receive with no declared bus premise (eps, N, asym) -- its tolerance cannot be certified; word 2 (lane 1): NRZ receive with no declared bus premise (eps, N, asym) -- its tolerance cannot be certified",
         "d_min": 120,
         "J": 1
       },
@@ -1262,7 +1262,7 @@
         "0": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "1": {
           "max_late": 0,
@@ -1272,17 +1272,17 @@
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         }
       }
     },
@@ -1316,7 +1316,7 @@
       "sha": "06c5d39ab2e38b3c4c05edcf88bace34acef6eecd8cb4c66023f47e40c1e4d10",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1324,11 +1324,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1357,7 +1357,7 @@
       "sha": "48b9414a636c77a4ff2825da7cefafd17b14223998cb6de91fd9f232b73e5ce7",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1365,11 +1365,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1398,7 +1398,7 @@
       "sha": "06c5d39ab2e38b3c4c05edcf88bace34acef6eecd8cb4c66023f47e40c1e4d10",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1406,11 +1406,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1439,7 +1439,7 @@
       "sha": "a4c501957810cb3de96b85181788ae39551f7843dc53516990dbc68699330f3f",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1447,11 +1447,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1480,7 +1480,7 @@
       "sha": "db3905547892475364035a23a02c8342b1ed7b0988317c3fdaae987b1a87baa1",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 5 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 5 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 5 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 5 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 5 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 5 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1488,11 +1488,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1521,7 +1521,7 @@
       "sha": "df9099d5627cc86d900d8846cbf5f2f84a310fe1c1ed1d09be873bed86fece8d",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 4 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 4 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 4 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 4 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 4 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 4 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1529,11 +1529,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1562,7 +1562,7 @@
       "sha": "d607056b9e201c906f5fa86d2842ac93a4d2ed788e4054fa7f334b74781f1d11",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: lane 0: R rests on edf_flushed (owed: no proved response bound for a lane flushed at its own edges under this scheme)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: lane 0: R rests on edf_flushed (owed: no proved response bound for a lane flushed at its own edges under this scheme)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1570,32 +1570,32 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         }
       }
     },
@@ -1603,7 +1603,7 @@
       "sha": "d607056b9e201c906f5fa86d2842ac93a4d2ed788e4054fa7f334b74781f1d11",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: lane 0: R rests on edf_flushed (owed: no proved response bound for a lane flushed at its own edges under this scheme)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: lane 0: R rests on edf_flushed (owed: no proved response bound for a lane flushed at its own edges under this scheme)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1611,32 +1611,32 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         }
       }
     },
@@ -1644,7 +1644,7 @@
       "sha": "d607056b9e201c906f5fa86d2842ac93a4d2ed788e4054fa7f334b74781f1d11",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: lane 0: R rests on edf_flushed (owed: no proved response bound for a lane flushed at its own edges under this scheme)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: lane 0: R rests on edf_flushed (owed: no proved response bound for a lane flushed at its own edges under this scheme)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1652,32 +1652,32 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 33
+          "R": 36
         }
       }
     },
@@ -1685,7 +1685,7 @@
       "sha": "06c5d39ab2e38b3c4c05edcf88bace34acef6eecd8cb4c66023f47e40c1e4d10",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1693,11 +1693,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1726,7 +1726,7 @@
       "sha": "a4c501957810cb3de96b85181788ae39551f7843dc53516990dbc68699330f3f",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1734,11 +1734,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1767,7 +1767,7 @@
       "sha": "db3905547892475364035a23a02c8342b1ed7b0988317c3fdaae987b1a87baa1",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 5 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 5 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 5 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 5 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 5 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 5 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1775,11 +1775,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1808,7 +1808,7 @@
       "sha": "df9099d5627cc86d900d8846cbf5f2f84a310fe1c1ed1d09be873bed86fece8d",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 4 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 4 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 4 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 4 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 4 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 4 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1816,11 +1816,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1849,7 +1849,7 @@
       "sha": "06c5d39ab2e38b3c4c05edcf88bace34acef6eecd8cb4c66023f47e40c1e4d10",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1857,11 +1857,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1890,7 +1890,7 @@
       "sha": "a4c501957810cb3de96b85181788ae39551f7843dc53516990dbc68699330f3f",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1898,11 +1898,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1931,7 +1931,7 @@
       "sha": "db3905547892475364035a23a02c8342b1ed7b0988317c3fdaae987b1a87baa1",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 5 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 5 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 5 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 5 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 5 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 5 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1939,11 +1939,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -1972,7 +1972,7 @@
       "sha": "df9099d5627cc86d900d8846cbf5f2f84a310fe1c1ed1d09be873bed86fece8d",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 4 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 4 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 4 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 4 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 4 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 4 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -1980,11 +1980,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -2013,7 +2013,7 @@
       "sha": "06c5d39ab2e38b3c4c05edcf88bace34acef6eecd8cb4c66023f47e40c1e4d10",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -2021,11 +2021,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {
@@ -2054,7 +2054,7 @@
       "sha": "a20774022403ebf03f9c46d7b4da6e843e565368d956daf6de03320ac275543c",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 191 > T 12 (J 186) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 191 > T 12 (J 186) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 193 > T 12 (J 188) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 193 > T 12 (J 188) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -2065,8 +2065,8 @@
       "queue_B": 24,
       "queue_lanes": {
         "0": {
-          "max_late": 185,
-          "max_late_pin": 185,
+          "max_late": 187,
+          "max_late_pin": 187,
           "R": 14
         },
         "1": {
@@ -2095,7 +2095,7 @@
       "sha": "06c5d39ab2e38b3c4c05edcf88bace34acef6eecd8cb4c66023f47e40c1e4d10",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 111 > T 12 (J 106) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 132 > T 12 (J 127) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -2103,11 +2103,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 16,
+      "queue_B": 20,
       "queue_lanes": {
         "0": {
-          "max_late": 105,
-          "max_late_pin": 105,
+          "max_late": 126,
+          "max_late_pin": 126,
           "R": 14
         },
         "1": {

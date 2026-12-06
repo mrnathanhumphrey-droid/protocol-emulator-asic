@@ -158,6 +158,13 @@ def stamp(img, budget=None):
     st = stamp_lanes(image_lanes(img))
     if st["status"] != "certified":
         return st
+    # DEF-16 (12-06): the v2 words compute_j does not price -- a recovered receive (below d = 34
+    # it compresses spacing under D*), CAN mode, the CAN ACK, a windowed ARM -- certify only
+    # through lane_cert's refusals, with their declared premises; none declared: uncertified
+    import lane_cert as LC
+    v2 = LC.v2_problems(bytes(img))
+    if v2:
+        return dict(st, status="uncertified", reason="lane_cert v2: %s" % "; ".join(v2[:2]))
     e = budget if budget is not None else budget_entry(img)
     if e is None:
         # no record entry: A2's certificate, live -- the record's own function (live_price)

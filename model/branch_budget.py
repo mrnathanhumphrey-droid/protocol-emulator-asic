@@ -885,12 +885,17 @@ def image_budget(img, iters=80, premise_gaps=None, ready=None):
     scheme per image, so each certificate rests on one closure theorem. The record's images
     certified by the window scheme keep their numbers."""
     r = _image_budget(img, iters, premise_gaps, ready, "window")
-    if r["B"] is not None or EDF_MUT:
-        return r
-    r2 = _image_budget(img, iters, premise_gaps, ready, "edf")
-    if r2["B"] is None:
-        return dict(r, reason="%s; EDF response bounds: %s" % (r["reason"], r2["reason"]))
-    return r2
+    if r["B"] is None and not EDF_MUT:
+        r2 = _image_budget(img, iters, premise_gaps, ready, "edf")
+        r = (dict(r, reason="%s; EDF response bounds: %s" % (r["reason"], r2["reason"]))
+             if r2["B"] is None else r2)
+    # DEF-16 (12-06): ONE verdict with the stamp (Wilson 11-15) -- a v2 word lane_cert refuses
+    # (a recovered receive below d = 34, an undeclared bus premise, a CAN ACK or a window outside
+    # its bound) leaves no finite B; the lanes' numbers stay, for the report
+    v2 = LC.v2_problems(bytes(img))
+    if v2 and r["B"] is not None:
+        r = dict(r, B=None, reason="lane_cert v2: %s" % "; ".join(v2[:2]))
+    return r
 
 
 def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window"):

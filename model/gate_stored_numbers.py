@@ -381,6 +381,9 @@ SPEC_SYMBOLS = {
     # commit ids and dates in prose. Staleness is stale_records' self-test (each entry's blob
     # must equal the file on disk) and _inside (a further edit moves the blob: FAIL).
     ("model/stale_records.py", "REVIEWED_EDITS"),
+    # ... and its AFTER_LOCK (DEF-15, 12-05): gate -> the docs/V2_PLAN.md row that owns it after the
+    # lock; the numbers are plan-row ids ("PHY-5", "LATER-7"). Checked by after_lock_problems.
+    ("model/stale_records.py", "AFTER_LOCK"),
     ("test/pe_isa.py", "RESERVED_OPCODES"),
     # A4 piece 5 (12-01): the replay's decode of the RTL trace's state columns -- the
     # dispatcher / port state ENCODINGS, pe_engine.v's own localparams (ST_IDLE / ST_DRIVE /

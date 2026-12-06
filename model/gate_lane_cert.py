@@ -212,6 +212,23 @@ every must-fire must turn its check red, or the gate is not testing what it says
                     refused for it
   (each must-fire also needs the refusal: with branch_budget.FT_PREM_MUT the planted images
    are not refused for that reason -> red)
+  check 28 THE RECOVERED / CAN RECEIVE PRICED (DEF-16, docs/PRICING_CLKREC_CANACK.md section 1):
+           lane_cert's eps_max reproduces the ruled tables; clean NRZ and CAN images certify
+  M_LC_REC_D33      a recovered receive at d = 33 (< 34: reanFloor below D*) refused
+  M_LC_REC_EPS_OVER an NRZ lane declaring eps above H / (N d) refused
+  M_LC_CAN_EPS_OVER a CAN lane declaring eps above min(SJW, H) / (10 d) refused
+  M_LC_REC_UNDECLARED a recovered receive with no declared bus premise refused (fail closed)
+  M_LC_REC_D34_PASS / M_LC_REC_CLEAN_PASS  the boundary d = 34 and the clean images certify
+           (each refusal must-fire also runs with its lane_cert switch: the switch lets it through)
+  check 29 THE CAN ACK, FORM A (section 2): the ruled envelope (500 k, 40 m alone) certifies
+  M_LC_CANACK_LEN_1M a bus 1 m longer than form A allows refused (CAN_ACK_MUT lets it through)
+  M_LC_CANACK_EARLY  an ACK released before slot + e refused;  M_LC_CANACK_UNDECLARED no bus refused
+  M_LC_CANACK_CLEAN_PASS / _EDGE_PASS  40 m and the longest certified length certify
+  check 30 THE WINDOW COUNTER (section 5): run_window's simulated B delays fall in the regions the
+           certificate states; M_LC_WIN_ACCEPT_WIDE (accept one cycle wider, WIN_MUT lets it
+           through), M_LC_WIN_EARLY_UNSEEN (EARLY claimed before WIN's writeback),
+           M_LC_WIN_ARMED_LATE (window closes before arming), M_LC_WIN_UNDECLARED -- refused;
+           M_LC_WIN_CLEAN_PASS / _EDGE_PASS certify
 Static, < 2 s. Usage: python model/gate_lane_cert.py [dir holding usbdev.py]
 """
 from __future__ import annotations
@@ -1586,6 +1603,245 @@ def check_budget():
                           "" if not probs else " (" + "; ".join(probs[:3]) + ")")), cur
 
 
+# ---- checks 28-30 (DEF-16, agent 1 12-06): the v2 receive and window words, priced ------------
+#: the planted images' bus: 500 kbit/s at 60 MHz (d = 120), the ruled envelope (Wilson 12-01:
+#: 500 k up to 40 m alone); 25 ns asymmetry and 255 ns transceivers as PRICING sections 1-2
+V2_D, V2_SRC = 120, ("datasheet", "PLANTED-BY-GATE")
+
+
+def _v2_image(I, prog, lane, pin, t):
+    """`prog` on `lane` from word 0, every other lane parked on a chaining REARM after it"""
+    l0 = I.ACT_BASE
+    lp = l0 + len(prog) * I.ACT_BYTES
+    prog = list(prog) + [I.act(I.OP_REARM, 0, 0, 500)]
+    headers, park = [], 4
+    for n in range(I.N_LANES):
+        if n == lane:
+            headers.append(I.hdr(pin, I.PIN_NONE, 1, t, 0, 24, 36, l0))
+        else:
+            headers.append(I.hdr(park, park, 0, 500, 0, 200, 240, lp))
+            park = park + 1 if park < 7 else 4
+    return I.join_image(headers, prog)
+
+
+def _rec_image(I, d, can=False, lane=2):
+    """a recovered (NRZ) receive on REC lane `lane`, or CAN mode on CAN_LANE: SOF ARM + 2 bytes"""
+    p = 3
+    lane = I.CAN_LANE if can else lane
+    rx = I.act_shiftin_can(p, d, 8) if can else I.act_shiftin_rec(p, d, 8)
+    return _v2_image(I, [I.act_arm(p, 0, 0, half=True), rx, rx,
+                         I.act(I.OP_REARM, 0, 1, 12)], lane, p, d)
+
+
+def _ack_image(I, d=V2_D, off=None, eps=None):
+    """CAN_LANE: SOF ARM, the CRC's 15 bits (8 + 7), BRANCH_BIT CRC15_OK -> the ACK LEVEL
+    (dominant for d, then recessive). The branch's W = ceil(d/2) + off; off defaults to ceil(e)
+    at `eps` (form A: released e after the slot estimate)."""
+    import math
+    import lane_cert as LC
+    from fractions import Fraction
+    p, tx = 3, 2
+    if off is None:
+        e = (LC.SYNC_MAX - LC.SYNC_MIN) + LC.CAN_ACK_RUN * d * Fraction(eps)
+        off = math.ceil(e)
+    W = (d - d // 2) + off
+    prog = [I.act_arm(p, 0, 0, half=True), I.act_shiftin_can(p, d, 8), I.act_shiftin_can(p, d, 7),
+            I.act_branch_bit(I.VPIN_CRC_OK, 1, 5, W), I.act(I.OP_REARM, 0, 1, 12),
+            I.act(I.OP_LEVEL, tx, 0, d), I.act(I.OP_LEVEL, tx, 1, d), I.act(I.OP_REARM, 0, 1, 12)]
+    return _v2_image(I, prog, I.CAN_LANE, p, d)
+
+
+def _rx_decl(lane, eps, N=10, asym_ns=25):
+    return {"rx": {lane: {"N": N, "asym_ns": asym_ns, "eps": eps, "source": V2_SRC}}}
+
+
+def check_v2_rx(LC, I):
+    """check 28 (DEF-16): the recovered receive (NRZ, REC_LANES) and CAN mode priced per word --
+    eps_max = H / (N d) (NRZ), min(SJW, H) / (10 d) (CAN, SJW = min(d/4 ruled, the RTL's
+    CAN_SJW)); d >= rec_d_min (reanFloor d >= D*). The formulas reproduce PRICING's tables (the
+    ruled numbers), and the clean planted images certify. -> (ok, msg, kills)"""
+    from fractions import Fraction as Fr
+    probs, kills = [], []
+    # the ruled tables (docs/PRICING_CLKREC_CANACK.md section 1), recomputed by the certificate
+    tab = {(120, 10): "4.62", (60, 7): "6.07", (480, 5): "9.81"}
+    for (d, N), want in tab.items():
+        got = "%.2f" % (100 * float(LC.rec_eps_max(d, N, 25)))
+        if got != want:
+            probs.append("NRZ eps_max d %d N %d = %s %%, PRICING says %s" % (d, N, got, want))
+    for d in (480, 120, 60):
+        if "%.2f" % (100 * float(LC.can_eps_max(d, d // 4))) != "2.50":
+            probs.append("CAN eps_max at SJW d/4, d %d != 2.50 %%" % d)
+    if LC.rec_d_min() != 34:
+        probs.append("rec_d_min %d, PRICING says 34" % LC.rec_d_min())
+    emax_nrz = LC.rec_eps_max(V2_D, 10, 25)
+    emax_can = LC.can_eps_max(V2_D, LC.can_sjw(V2_D))
+    ok_img = {"NRZ": (_rec_image(I, V2_D), _rx_decl(2, Fr(4, 100))),
+              "CAN": (_rec_image(I, V2_D, can=True), _rx_decl(I.CAN_LANE, Fr(5, 1000)))}
+    for kind, (img, decl) in ok_img.items():
+        r = LC.v2_problems(img, decl)
+        if r:
+            probs.append("clean %s image refused: %s" % (kind, r))
+    kills.append(("M_LC_REC_CLEAN_PASS", not LC.v2_problems(*ok_img["NRZ"]) and
+                  not LC.v2_problems(*ok_img["CAN"]),
+                  "clean NRZ (eps 4 %% <= %.2f %%) and CAN (0.5 %% <= %.2f %%) images certified"
+                  % (100 * float(emax_nrz), 100 * float(emax_can))))
+    planted = {
+        "M_LC_REC_D33": (_rec_image(I, 33), _rx_decl(2, Fr(1, 1000)), "d = 33 < 34",
+                         "REC_DMIN_MUT"),
+        "M_LC_REC_EPS_OVER": (_rec_image(I, V2_D), _rx_decl(2, Fr(5, 100)), "NRZ receive "
+                              "declares eps", "REC_EPS_MUT"),
+        "M_LC_CAN_EPS_OVER": (_rec_image(I, V2_D, can=True),
+                              _rx_decl(I.CAN_LANE, emax_can + Fr(1, 10000)), "CAN receive "
+                              "declares eps", "REC_EPS_MUT"),
+        "M_LC_REC_UNDECLARED": (_rec_image(I, V2_D), {}, "no declared bus premise", None),
+    }
+    for name, (img, decl, why, mut) in planted.items():
+        r = LC.v2_problems(img, decl)
+        hit = any(why in x for x in r)
+        if mut:                        # the refusal itself is what catches it
+            setattr(LC, mut, True)
+            try:
+                hit = hit and not any(why in x for x in LC.v2_problems(img, decl))
+            finally:
+                setattr(LC, mut, False)
+        kills.append((name, hit, "planted %s refused (%s)" % (name[5:].lower(), why)))
+    # d = 34: the boundary is not refused for D*
+    kills.append(("M_LC_REC_D34_PASS",
+                  not LC.v2_problems(_rec_image(I, 34), _rx_decl(2, Fr(1, 1000))),
+                  "d = 34 (reanFloor 20 = D*) certified"))
+    # full_report carries the refusal (fail closed in every caller)
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        fr = LC.full_report(_rec_image(I, 33), "planted d33", _rx_decl(2, Fr(1, 1000)))
+    if not any(f[0] == "V2" and "d = 33" in f[1] for f in fr):
+        probs.append("full_report does not carry the d = 33 refusal")
+    ok = not probs
+    return ok, ("tables as PRICING, rec_d_min 34; at d %d: NRZ eps_max %.2f %% (N 10), CAN "
+                "%.2f %% (SJW %d = min(d/4, RTL CAN_SJW %s))"
+                % (V2_D, 100 * float(emax_nrz), 100 * float(emax_can), LC.can_sjw(V2_D),
+                   LC._rtl_param("CAN_SJW")) if ok else "; ".join(probs)), kills
+
+
+def check_v2_ack(LC, I):
+    """check 29 (DEF-16): the CAN ACK reflex, form A, on a planted image at the ruled envelope
+    (500 k, 40 m, alone): certified; the longest bus form A allows certified at its boundary,
+    1 m more refused; a release before slot + e refused. -> (ok, msg, kills)"""
+    from fractions import Fraction as Fr
+    probs, kills = [], []
+    k = LC.PC.load()
+    for (L, sp), want in {(14, Fr(3, 4)): 48, (14, Fr(7, 8)): 73, (24, Fr(3, 4)): 32,
+                          (24, Fr(7, 8)): 57}.items():
+        got = LC.can_ack_max_len(V2_D, Fr(5, 1000), L, sp, 255)
+        if got != want:
+            probs.append("ACK max bus L %d sp %s = %d m, PRICING says %d" % (L, sp, got, want))
+    eps = Fr(5, 1000)
+    img = _ack_image(I, eps=eps)
+
+    def decl(m, e=eps):
+        return dict(_rx_decl(I.CAN_LANE, e),
+                    can_ack={"sp": Fr(3, 4), "t_loop_ns": 255, "len_m": m, "source": V2_SRC})
+    r40 = LC.v2_problems(img, decl(40))
+    last = LC.can_ack_problems.last[0] if LC.can_ack_problems.last else {}
+    mx = last.get("max_len")
+    if r40:
+        probs.append("the ruled envelope (500 k, 40 m) refused: %s" % r40)
+    if last.get("L") != k["R_base"]:
+        probs.append("ACK L %s, want R_base %d (no USB co-resident)" % (last.get("L"), k["R_base"]))
+    kills.append(("M_LC_CANACK_CLEAN_PASS", not r40, "500 k / 40 m (the ruled envelope) certified"))
+    if mx is None or mx < 0:
+        probs.append("no bus length certifies")
+        mx = 0
+    kills.append(("M_LC_CANACK_EDGE_PASS", not LC.v2_problems(img, decl(mx)),
+                  "the longest bus form A allows (%d m) certified" % mx))
+    rr = LC.v2_problems(img, decl(mx + 1))
+    LC.CAN_ACK_MUT = True
+    try:
+        rm = LC.v2_problems(img, decl(mx + 1))
+    finally:
+        LC.CAN_ACK_MUT = False
+    kills.append(("M_LC_CANACK_LEN_1M", any("misses form A" in x for x in rr) and not rm,
+                  "a bus 1 m longer (%d m) refused" % (mx + 1)))
+    e = (LC.SYNC_MAX - LC.SYNC_MIN) + LC.CAN_ACK_RUN * V2_D * eps
+    early = _ack_image(I, off=int(e))           # one below ceil(e): could drive before the slot
+    kills.append(("M_LC_CANACK_EARLY", any("before the slot" in x
+                                           for x in LC.v2_problems(early, decl(10))),
+                  "an ACK released %d < e %.2f after the slot estimate refused" % (int(e), float(e))))
+    kills.append(("M_LC_CANACK_UNDECLARED",
+                  any("no declared bus premise" in x
+                      for x in LC.v2_problems(img, _rx_decl(I.CAN_LANE, eps))),
+                  "a CAN ACK with no declared bus refused"))
+    ok = not probs
+    return ok, ("form A at 500 k, eps 0.5 %%, sp 0.75, L %s: e %.2f, release + %s, certifies "
+                "<= %d m (PRICING 48); 40 m certified" % (last.get("L"), float(e), last.get("off"),
+                                                          mx) if ok else "; ".join(probs)), kills
+
+
+def check_v2_window(LC, I):
+    """check 30 (DEF-16): the window counter's verdict bounds (PRICING section 5). Every B delay
+    test/run_window.py simulates (early / inside / late, each prescale, its own images) lands in
+    the region the certificate states for it -- the simulated verdicts are the derived ones.
+    Planted: a declared accept one cycle wider than the certain hits, an EARLY claim on edges
+    before WIN's writeback (A placed before WIN), and a window that can close before its ARM is
+    armed -- each refused; the clean and the exact-boundary declarations certify."""
+    import run_window as RW
+    probs, kills = [], []
+    for ps in (1, 16, 256, 4096):
+        img = RW.image(ps)
+        LC.win_problems(img, {})
+        st = list(LC.win_problems.last.values())
+        if len(st) != 1:
+            probs.append("x%d: %d windowed ARMs priced, want 1" % (ps, len(st)))
+            continue
+        st = st[0]
+        e, n, l_ = RW.DLY[ps]
+        if not (st["early"][0] <= e <= st["early"][1] and st["accept"][0] <= n <= st["accept"][1]
+                and l_ >= st["late"] and st["ok"]):
+            probs.append("x%d: run_window's B delays %s outside the stated regions early %s "
+                         "accept %s late >= %d" % (ps, RW.DLY[ps], st["early"], st["accept"],
+                                                   st["late"]))
+    wf = RW.image(1, win_first=True)            # WIN, A, ARM (the placement that sees [A, ...])
+    LC.win_problems(wf, {})
+    w, st = next(iter(LC.win_problems.last.items()))
+    acc, ear, lat = st["accept"], st["early"], st["late"]
+
+    def d_(a0, a1, e, l_, anchor="A"):
+        return {"win": {w: {"anchor": anchor, "accept": (a0, a1), "early_before": e,
+                            "late_after": l_}}}
+    clean = LC.win_problems(wf, d_(acc[0] + 9, acc[1] - 15, ear[1] - 5, lat + 9))
+    kills.append(("M_LC_WIN_CLEAN_PASS", not clean, "a declared window inside the stated bounds "
+                  "certified"))
+    kills.append(("M_LC_WIN_EDGE_PASS", not LC.win_problems(wf, d_(acc[0], acc[1], ear[1] + 1, lat)),
+                  "the exact stated bounds (accept %s, EARLY [0, %d], LATE >= %d) certified"
+                  % (acc, ear[1], lat)))
+    wide = LC.win_problems(wf, d_(acc[0] - 1, acc[1], 0, lat))
+    LC.WIN_MUT = True
+    try:
+        wide_m = LC.win_problems(wf, d_(acc[0] - 1, acc[1], 0, lat))
+    finally:
+        LC.WIN_MUT = False
+    kills.append(("M_LC_WIN_ACCEPT_WIDE", any("not inside the window's certain hits" in x
+                                              for x in wide) and not wide_m,
+                  "a declared accept from %d (one below the certain hits) refused" % (acc[0] - 1)))
+    af = RW.image(1)                            # A, WIN, ARM: [A, WIN's writeback] unseen
+    LC.win_problems(af, {})
+    wa = next(iter(LC.win_problems.last))
+    una = LC.win_problems(af, {"win": {wa: {"anchor": "A", "accept": (150, 250),
+                                            "early_before": 20, "late_after": 400}}})
+    kills.append(("M_LC_WIN_EARLY_UNSEEN", any("unseen" in x for x in una),
+                  "an EARLY claim on edges before WIN's writeback (A before WIN) refused"))
+    short = RW.image(1, win_first=True, win=(1, 2))
+    sh = LC.win_problems(short, {"win": {w: {"anchor": "WIN", "accept": (1, 1)}}})
+    kills.append(("M_LC_WIN_ARMED_LATE", any("after the window can close" in x for x in sh),
+                  "a window (lo 1, hi 2 ticks) that can close before its ARM is armed refused"))
+    kills.append(("M_LC_WIN_UNDECLARED", any("no declared window" in x
+                                             for x in LC.win_problems(wf, {})),
+                  "a windowed ARM with no declared window refused"))
+    ok = not probs
+    return ok, ("run_window's B delays in the stated regions at x1/x16/x256/x4096; WIN, A, ARM "
+                "x1 (lo 100, hi 300): accept %s, EARLY [0, %d], LATE >= %d after A, blind %s"
+                % (acc, ear[1], lat, st["blind"]) if ok else "; ".join(probs)), kills
+
+
 def main():
     img_dir = sys.argv[1] if len(sys.argv) > 1 else None
     LC, PC, V = _setup(img_dir)
@@ -2100,6 +2356,14 @@ def main():
         LC.certificate = orig_cert
     kills.append(("M_LC_LAT_IGNORED", not k3,
                   "lateness zeroed: check 3's control loses the flush floor"))
+    # checks 28-30 (DEF-16): the v2 receive, CAN ACK and window words, priced
+    ok28, msg28, k28 = check_v2_rx(LC, I)
+    print("  check 28 %s  %s" % ("GREEN" if ok28 else "RED  ", msg28))
+    ok29, msg29, k29 = check_v2_ack(LC, I)
+    print("  check 29 %s  %s" % ("GREEN" if ok29 else "RED  ", msg29))
+    ok30, msg30, k30 = check_v2_window(LC, I)
+    print("  check 30 %s  %s" % ("GREEN" if ok30 else "RED  ", msg30))
+    kills += k28 + k29 + k30
     for name, killed, what in kills:
         ok_txt = ("PASS (as required)" if name.endswith("_PASS") else "RED (killed)")
         print("  must-fire %-18s %s  %s" % (name, ok_txt if killed else "SURVIVED", what))
@@ -2107,7 +2371,7 @@ def main():
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
              and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25 and ok26
-             and ok27)
+             and ok27 and ok28 and ok29 and ok30)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)

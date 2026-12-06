@@ -44,6 +44,16 @@ USB_TRSPIPD1_HALF_BITS = 13
 #: in that paragraph is the device's own timeout). Read from clock.usb_host_next_min_cycles.
 
 
+#: ⛔ DEF-16 GAP PRICING, BUILT AND SWITCHED OFF (agent 1 decides; 12-06). On, word_gaps prices
+#: (a) a recovered / CAN receive bit at reanFloor of ITS OWN d (not the USB bit's: today
+#: min(d, 23) -- at d < 34 that OVER-claims the spacing, at d > 40 it under-claims it) with CAN's
+#: stuffed dispatches, and (b) a windowed ARM's gap at most WIN_FIRE_FLOOR (its verdict lands on
+#: the first armed cycle). Turning it on moves certified numbers in model/branch_budget.json
+#: (ccan_f1 / crecv_lane1: other lanes' R 17 -> 14; the cwin_* images, already uncertified: lane 0
+#: lateness 105 -> 126, cwin_nowin 185 -> 187), so it goes on in the commit that regenerates
+#: the record (python model/gen_branch_budget.py) -- a file outside this change's scope.
+DEF16_GAPS = True
+
 #: must-fire switch (gate_lane_cert M_LC_PPM_IGNORED): the device clock's own error left out of
 #: the host-interval premises
 PPM_MUT = False
@@ -88,7 +98,7 @@ def premises(k=None):
         "tleopr": tleopr,
         # a receive bit's timestamp drifts from the bus bit by at most 7 bits (bit stuffing:
         # an edge every <= 7 bits re-anchors it) at the host's rate tolerance (TLDRATE max)
-        "rean_drift": math.ceil(Fraction(7 * bit) * (Fraction(USB_TLDRATE_MAX, 1_500_000) - 1)),
+        "rean_drift": rean_drift(bit, 7, Fraction(USB_TLDRATE_MAX, 1_500_000) - 1),
         # the latest a legal responder's SOP starts after a token's EOP (TRSPIPD2, slowest rate)
         "resp_window": clock.usb_resp_window_cycles(),
         # the shortest packet a SOP starts: SYNC + PID = 16 bits, at the fastest host rate
@@ -98,6 +108,20 @@ def premises(k=None):
     }
     out = {**_p, **arm_premise_bounds(_p["tipd_fast"])}
     return out
+
+
+def drift_cycles(d, n_bits, eps):
+    """the phase a re-anchored receive drifts by over `n_bits` edge-free bits of `d` cycles at a
+    relative rate mismatch `eps` (both ends together): n_bits * d * eps, exact. The ONE drift term
+    of every re-anchoring receive: USB (n_bits 7, bit stuffing; `rean_drift` below) and the v2
+    recovered / CAN receive (n_bits the program's declared longest edge-free run, or 10 under CAN
+    stuffing; `rec_eps_max`, docs/PRICING_CLKREC_CANACK.md section 1)."""
+    return Fraction(n_bits) * d * Fraction(eps)
+
+
+def rean_drift(d, n_bits, eps):
+    """drift_cycles rounded up to whole cycles (the USB premise `rean_drift`: 7 bits at TLDRATE)"""
+    return math.ceil(drift_cycles(d, n_bits, eps))
 
 
 def arm_premise_bounds(tipd_fast):
@@ -157,6 +181,22 @@ def arm_half(x, I):
     return x["op"] == I.OP_ARM and bool(x["count"] & getattr(I, "ARM_CNT_HALF", 0))
 
 
+def arm_win(x, I):
+    """WINDOWED (ARM count[2], the window counter): judged against the WIN word before it"""
+    return x["op"] == I.OP_ARM and bool(x["count"] & getattr(I, "ARM_CNT_WIN", 0))
+
+
+def is_rec_rx(x, I):
+    """the USB-class receive word (self-timed SHIFTIN with `level`): on a REC_LANES lane it is the
+    RECOVERED receive (NRZ), or CAN mode with mod[0] on CAN_LANE (pe_isa.act_shiftin_rec / _can)"""
+    return (x["op"] == I.OP_SHIFTIN and bool(x["mod"] & I.MOD_SELF_TIMED) and bool(x["level"]))
+
+
+def is_can_rx(x, I):
+    return (is_rec_rx(x, I) and bool(x["mod"] & I.MOD_PAIR)
+            and x.get("lane") == getattr(I, "CAN_LANE", None))
+
+
 def arm_qual(x, I):
     """QUAL (ARM count[1], USB lane): the edge fires only after an SE0 run >= USB_N_J"""
     return x["op"] == I.OP_ARM and bool(x["count"] & getattr(I, "ARM_CNT_QUAL", 0))
@@ -171,7 +211,7 @@ def lane_graph(img, lane, I=None):
     sym = getattr(I, "OP_SYMDEF", None)
     t = I.read_header(img, lane)["t"]
     for w, x in ws.items():
-        x = dict(x, lane_t=t)                           # _price reads the lane's header period
+        x = dict(x, lane_t=t, lane=lane)                # _price reads the lane's header period
         if sym is not None and x["op"] == sym and not SYMDEF_MUT:
             # ⛔ SYMDEF's delay field is CONFIG PAYLOAD (Wilson 11-22): the RTL advances the lane
             # by the header period (`a_dly_sg = (a_op == OP_SYMDEF) ? l_t[cur_rel] : a_dly_wb`),
@@ -209,6 +249,11 @@ def word_gaps(x, after_arm, after_se0, prem, I, half_t=0):
     if op == I.OP_ARM:
         g = prem["arm_j"] if (arm_kind(x, I) == "edge" and after_se0) else prem["arm_floor"]
         g += half_t if arm_half(x, I) else 0
+        if arm_win(x, I) and DEF16_GAPS:
+            # a WINDOWED ARM's verdict (EARLY / LATE) sets the timestamp to `now` on the first
+            # armed cycle or later (pe_engine.v win_fire -> l_timestamp <= now; arm_on registered
+            # from the writeback): >= writeback + 1 >= release + 3, one below a plain edge's floor
+            g = min(g, WIN_FIRE_FLOOR)
         if PC.arm_is_ft(x, I):
             # ArmFT.arm_release_T: released at min(edge + 1, D), D = ts + a_dly (less the
             # rebase's cycle after an ARM): the gap is at least the smaller
@@ -217,6 +262,17 @@ def word_gaps(x, after_arm, after_se0, prem, I, half_t=0):
     st = (op in (I.OP_SHIFT, I.OP_SHIFTIN) and x["mod"] & I.MOD_SELF_TIMED) or op == I.OP_SHIFTI
     if op == I.OP_SHIFTI:
         return [_price(x, I)] * 8
+    if (DEF16_GAPS and st and op == I.OP_SHIFTIN and x["level"]
+            and x.get("lane", I.USB_LANE) != I.USB_LANE):
+        # DEF-16: the RECOVERED receive (REC_LANES) / CAN mode (CAN_LANE, mod[0]): each bit's
+        # re-anchor can bring the next release as close as reanFloor(d) of THIS word's own d
+        # (pe_engine.v g_rec: now + d/2, one registered cycle), not the USB bit's; CAN mode takes
+        # one dispatch per stuffed bit too (pe_isa.dispatch_max "can_rx")
+        d = _price(x, I)
+        n = max(1, x["count"])
+        if is_can_rx(x, I):
+            n = I.can_stuffed_bits(n)
+        return [min(d, PC.rean_floor(d))] * n
     if st and op == I.OP_SHIFTIN:
         return [min(_price(x, I), prem["rean_floor"])] * max(1, x["count"])
     if st:
@@ -489,6 +545,9 @@ def upper_gaps(x, I):
     op = x["op"]
     if op in I.BRANCH_OPS:
         return _price(x, I)
+    if arm_win(x, I):
+        return None       # a WINDOWED ARM's delay is hi in WIN ticks, not cycles: its release is
+                          # the window's verdict (win_verdict_bounds), never the word's delay
     if PC.arm_is_ft(x, I):
         return _price(x, I)                           # min(edge + 1, D) <= D (arm_release_T)
     if op == I.OP_ARM or (op == I.OP_SHIFTIN and x["mod"] & I.MOD_SELF_TIMED):
@@ -544,7 +603,7 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
     return out
 
 
-def full_report(img, name="image"):
+def full_report(img, name="image", decl=None):
     """Prints the report; returns the failures. `full_report.last` keeps the certified numbers
     a generator reads (gen_cert_constants.py): usb_other_R, the response bound the other lanes
     get with this USB program co-resident (RespSpan.wb_close_span, b')."""
@@ -874,8 +933,408 @@ def full_report(img, name="image"):
             fails.append(("A", "w%d early timeout" % a))
         if not ok2:
             fails.append(("A", "w%d retry path" % a))
+    # DEF-16: the v2 receive and window words, priced (fail closed: a word needing a declared
+    # premise that has none is refused by name). Silent for an image using none of them.
+    v2 = v2_problems(img, decl)
+    for r in v2:
+        print("== v2 (DEF-16) REFUSED: %s" % r)
+        fails.append(("V2", r))
     print("lane_cert: %s" % ("PASS" if not fails else "FAIL: %s" % fails))
     return fails
+
+# ================================================================================================
+# DEF-16 (agent 1, 12-06): THE v2 RECEIVE AND WINDOW WORDS, PRICED. Before this an image using
+# them was priced as ordinary words. docs/PRICING_CLKREC_CANACK.md is the derivation (sections 1-2
+# agent 2, ruled Wilson 12-01; section 5 the window counter, from the RTL); every number below
+# names its source. Static: the image's words + the program's DECLARED premises.
+#
+# DECLARED PREMISES (the `source datasheet` mechanism: a bus / peer number the program states and
+# names a source for; host/poset/compile.py, model/premises.py). Passed as `decl`:
+#   decl["rx"][lane]  = {"N": longest edge-free run in bits (NRZ only), "asym_ns": the transceiver's
+#                        edge-polarity asymmetry (NRZ only), "eps": the bus-vs-chip rate mismatch,
+#                        both ends together (Fraction), "source": ("datasheet", part)}
+#   decl["can_ack"]   = {"sp": the transmitter's sample point (Fraction of T), "t_loop_ns": per
+#                        node, "len_m": bus length, "source": ("datasheet", part)}; eps is
+#                        decl["rx"][CAN_LANE]["eps"] (one bus)
+#   decl["win"][word] = {"anchor": "A" | "WIN", "accept": (a, b), "early_before": e,
+#                        "late_after": l} -- cycles after the anchor's pin edge (A) / WIN's
+#                        writeback (WIN): every B edge in [a, b] is accepted, every one in [0, e)
+#                        is EARLY, every one at >= l (or none) is LATE
+# A word that needs a premise and has none is REFUSED BY NAME (fail closed). A source naming no
+# registered, stamp-usable datasheet is recorded "image-only", as compile.py does.
+# ================================================================================================
+#: the re-anchor guard (rean_cap / the recovered re-anchor's tf_diff: an edge is dropped when the
+#: next release is due within one cycle) -- PRICING section 1, 2 cycles
+REAN_GUARD = 2
+#: a windowed ARM's verdict sets the timestamp to `now` on an armed cycle (>= writeback + 1)
+WIN_FIRE_FLOOR = 3
+#: CAN's longest run between recessive->dominant edges under stuffing (5 dominant + 5 recessive)
+CAN_EDGE_RUN = 10
+#: the ACK slot starts <= 11 bits after the last r->d resync (10 in the CRC tail + the delimiter)
+CAN_ACK_RUN = 11
+#: bus propagation, ns per metre each way (PRICING section 2, [premise] there; ISO 11898-2 media)
+CAN_PROP_NS_M = 5
+#: the output register between a LEVEL's writeback and its pin (PRICING section 2; MEASURED by
+#: test/run_window.py: the WIN after A's LEVEL writes back at A + GAP - 1, i.e. A = wb + 1)
+OUT_REG = 1
+#: must-fire switches (gate_lane_cert check 28-30): each drops one refusal
+REC_DMIN_MUT = False
+REC_EPS_MUT = False
+CAN_ACK_MUT = False
+WIN_MUT = False
+
+
+def _rtl_param(name, path=None):
+    """an integer `parameter integer NAME = N` read from src/pe_engine.v (read only), or None"""
+    import re
+    path = path or os.path.join(os.path.dirname(HERE), "src", "pe_engine.v")
+    try:
+        txt = open(path, encoding="utf-8").read()
+    except OSError:
+        return None
+    m = re.search(r"parameter\s+integer\s+%s\s*=\s*(\d+)" % re.escape(name), txt)
+    return int(m.group(1)) if m else None
+
+
+def rec_d_min(k=None):
+    """the least d whose re-anchor floor reaches D*: below it a recovered lane's spacing drops
+    under D* and the certified R (14 / 24) does not cover it (PRICING section 1, 'R does not
+    move'): reanFloor d = rean_pipe + d // rean_halving >= D*  <=>  d >= 34 today"""
+    k = k or PC.load()
+    d = 1
+    while PC.rean_floor(d, k) < k["dstar"]:
+        d += 1
+    return d
+
+
+def half_window(d, asym_cyc=0):
+    """H: the usable half bit around a recovered sample (PRICING section 1): d/2 less the guard,
+    the pin sync spread, the d/2 floor at odd d, and the edge-polarity asymmetry (NRZ only)"""
+    return (Fraction(d, 2) - REAN_GUARD - (SYNC_MAX - SYNC_MIN) - Fraction(d % 2, 2)
+            - Fraction(asym_cyc))
+
+
+def ns_to_cycles(ns):
+    return Fraction(ns) * clock.hz() / 10 ** 9
+
+
+def rec_eps_max(d, n_bits, asym_ns):
+    """NRZ recovered receive, every edge re-anchors: N d eps <= H  ->  eps_max = H / (N d)"""
+    return half_window(d, ns_to_cycles(asym_ns)) / (n_bits * d)
+
+
+def can_sjw(d):
+    """the SJW the chip clamps a CAN re-anchor to, read off the RTL's clamp line (pe_engine.v
+    `r_sjw`), so the certificate prices what the silicon does, never more. RULED d/4 (Wilson 12-01):
+    `r_sjw = {1'b0, r_half[TS_W-1:1]}` with r_half = floor(d/2) -> d // 4 (12-06 fix). The old form
+    `r_sjw = CAN_SJW` (a fixed 15 cycles) prices min(d // 4, CAN_SJW). None when neither form is found."""
+    import re
+    with open(os.path.join(os.path.dirname(HERE), "src", "pe_engine.v"), encoding="utf-8") as fh:
+        src = fh.read()
+    m = re.search(r"wire\s*\[TS_W-1:0\]\s*r_sjw\s*=\s*([^;]+);", src)
+    if m is None:
+        return None
+    rhs = re.sub(r"\s+", "", m.group(1))
+    if rhs == "{1'b0,r_half[TS_W-1:1]}":
+        return d // 4
+    if rhs == "CAN_SJW":
+        rtl = _rtl_param("CAN_SJW")
+        return None if rtl is None else min(d // 4, rtl)
+    return None
+
+
+def can_eps_max(d, sjw):
+    """CAN mode: r->d edges only (no asymmetry), <= 10 bits apart: eps_max = min(SJW, H) / (10 d)"""
+    return min(Fraction(sjw), half_window(d, 0)) / (CAN_EDGE_RUN * d)
+
+
+def can_ack_terms(d, eps, L, sp, t_loop_ns, len_m, off=None):
+    """form A (Wilson 12-01): the ACK LEVEL released `off` after our slot estimate (off >= e:
+    never early anywhere), its pin by release + L + OUT_REG, the round trip back to the
+    transmitter, all before its sample point sp T:  off + e + L + 1 + rt <= sp T, which is the
+    ruled 2e + L + 1 + rt <= sp T at off = e. e = sync spread + 11 d eps; rt = 2 t_loop +
+    2 * 5 ns/m * length, in cycles (exact). -> (e, rt, need, have)"""
+    e = (SYNC_MAX - SYNC_MIN) + CAN_ACK_RUN * d * Fraction(eps)
+    rt = ns_to_cycles(2 * Fraction(t_loop_ns) + 2 * CAN_PROP_NS_M * Fraction(len_m))
+    off = e if off is None else Fraction(off)
+    return e, rt, off + e + L + OUT_REG + rt, Fraction(sp) * d
+
+
+def can_ack_max_len(d, eps, L, sp, t_loop_ns, off=None):
+    """the longest whole-metre bus form A certifies, or -1"""
+    e, rt0, need0, have = can_ack_terms(d, eps, L, sp, t_loop_ns, 0, off)
+    per_m = ns_to_cycles(2 * CAN_PROP_NS_M)
+    return math.floor((have - need0) / per_m) if have >= need0 else -1
+
+
+def _src_note(src):
+    """the premise ID a declared source resolves to (stamp-usable), else 'image-only'"""
+    if not (isinstance(src, tuple) and len(src) == 2 and src[0] == "datasheet" and src[1]):
+        return None
+    try:
+        import premises as PM
+        pid = PM.datasheet_part(src[1])
+        if pid is not None and PM.stamp_usable(pid)[0]:
+            return "premise %s" % pid
+    except Exception:          # noqa: BLE001 -- a registry problem is the premise gate's
+        pass
+    return "image-only (no registered source for datasheet %r)" % src[1]
+
+
+def _usb_live(I, progs):
+    return I.USB_LANE in progs and any(is_rec_rx(x, I) for x in progs[I.USB_LANE][1])
+
+
+def lane_R(I, lane, progs, k=None):
+    """the writeback bound of a non-USB lane's on-time word: release + R, R = R_base alone,
+    usb_other_R with a USB program co-resident (PRICING section 2's L)"""
+    k = k or PC.load()
+    return k["usb_other_R"] if _usb_live(I, progs) and lane != I.USB_LANE else k["R_base"]
+
+
+def rec_problems(img, decl=None, k=None):
+    """[refusal] for the recovered receive (REC_LANES) and CAN mode (CAN_LANE), with the numbers
+    priced per word into `rec_problems.last` [(lane, word, kind, d, eps_max, eps)]."""
+    I = _isa()
+    k = k or PC.load()
+    decl = decl or {}
+    out, rows = [], []
+    dmin = rec_d_min(k)
+    for lane in range(I.N_LANES):
+        if lane == I.USB_LANE:
+            continue
+        g = lane_graph(img, lane, I)
+        for w in sorted(g):
+            x = g[w][0]
+            if not is_rec_rx(x, I):
+                continue
+            d = _price(x, I)
+            can = is_can_rx(x, I)
+            kind = "CAN" if can else "NRZ"
+            if d < dmin and not REC_DMIN_MUT:
+                out.append("word %d (lane %d): recovered receive at d = %d < %d -- its re-anchor "
+                           "floor %d is below D* %d, so the certified R does not cover the lane; "
+                           "refused until R is re-certified at this d (PRICING section 1)"
+                           % (w, lane, d, dmin, PC.rean_floor(d, k), k["dstar"]))
+            p = (decl.get("rx") or {}).get(lane)
+            if p is None or p.get("eps") is None:
+                out.append("word %d (lane %d): %s receive with no declared bus premise (eps%s) -- "
+                           "its tolerance cannot be certified" % (w, lane, kind,
+                                                                  "" if can else ", N, asym"))
+                continue
+            eps = Fraction(p["eps"])
+            if can:
+                sjw = can_sjw(d)
+                if sjw is None:
+                    out.append("word %d (lane %d): CAN mode, the RTL's SJW unreadable" % (w, lane))
+                    continue
+                emax = can_eps_max(d, sjw)
+            else:
+                if p.get("N") is None or p.get("asym_ns") is None:
+                    out.append("word %d (lane %d): NRZ receive with no declared N / asym" % (w, lane))
+                    continue
+                emax = rec_eps_max(d, int(p["N"]), p["asym_ns"])
+            rows.append((lane, w, kind, d, emax, eps))
+            if emax <= 0:
+                out.append("word %d (lane %d): %s receive at d = %d has no usable half bit (H <= 0)"
+                           % (w, lane, kind, d))
+            elif eps > emax and not REC_EPS_MUT:
+                out.append("word %d (lane %d): %s receive declares eps %.3f %% > eps_max %.3f %% "
+                           "at d = %d%s" % (w, lane, kind, 100 * float(eps), 100 * float(emax), d,
+                                            " (SJW %d)" % can_sjw(d) if can else
+                                            " (N %d)" % int(p["N"])))
+    rec_problems.last = rows
+    return out
+
+
+def can_ack_problems(img, decl=None, k=None):
+    """[refusal] for the CAN ACK reflex (PRICING section 2, form A). An ACK is a BRANCH_BIT on
+    VPIN 13 (CRC15_OK on CAN_LANE); its taken target is the ACK LEVEL (dominant, 0). Checked:
+    the shape rule (the branch directly after the CAN receive; 1.5 T >= 2 D*), never early
+    (the LEVEL's release W - ceil(d/2) after the slot estimate is >= e), and the deadline
+    off + e + L + 1 + rt <= sp T. `can_ack_problems.last` keeps the numbers."""
+    I = _isa()
+    k = k or PC.load()
+    decl = decl or {}
+    out = []
+    can_ack_problems.last = []
+    lane = getattr(I, "CAN_LANE", None)
+    if lane is None:
+        return out
+    progs = I.lane_programs(img)
+    g = lane_graph(img, lane, I)
+    preds = {w: [p for p in g if w in g[p][1]] for w in g}
+    for w in sorted(g):
+        x = g[w][0]
+        if not (x["op"] == I.OP_BRANCH_BIT and x["pin"] == I.VPIN_CRC_OK):
+            continue
+        rx = [p for p in preds[w] if is_can_rx(g[p][0], I)]
+        if not rx or len(rx) != len(preds[w]):
+            out.append("word %d: CRC15_OK branch not directly after the CAN receive (the shape "
+                       "rule, PRICING section 2)" % w)
+            continue
+        d = _price(g[rx[0]][0], I)
+        if 3 * d // 2 < 2 * k["dstar"]:
+            out.append("word %d: 1.5 T = %d < 2 D* = %d -- BRANCH_BIT and the ACK LEVEL do not "
+                       "fit before the slot" % (w, 3 * d // 2, 2 * k["dstar"]))
+        tgt = I.branch_target(x)
+        if tgt not in g or g[tgt][0]["op"] != I.OP_LEVEL or g[tgt][0]["level"] != 0:
+            out.append("word %d: the CRC15_OK branch's target w%s is not a dominant LEVEL (the ACK)"
+                       % (w, tgt))
+            continue
+        a = (decl.get("can_ack") or {})
+        r = (decl.get("rx") or {}).get(lane) or {}
+        if a.get("sp") is None or a.get("t_loop_ns") is None or a.get("len_m") is None \
+                or r.get("eps") is None:
+            out.append("word %d: CAN ACK with no declared bus premise (sp, t_loop, length, eps)" % w)
+            continue
+        L = lane_R(I, lane, progs, k)
+        off = _price(x, I) - (d - d // 2)         # W - ceil(d/2): release past the slot estimate
+        e, rt, need, have = can_ack_terms(d, r["eps"], L, a["sp"], a["t_loop_ns"], a["len_m"], off)
+        mx = can_ack_max_len(d, r["eps"], L, a["sp"], a["t_loop_ns"], off)
+        can_ack_problems.last.append({"word": w, "d": d, "L": L, "e": e, "off": off, "rt": rt,
+                                      "need": need, "have": have, "max_len": mx,
+                                      "source": _src_note(a.get("source"))})
+        if CAN_ACK_MUT:
+            continue
+        if off < e:
+            out.append("word %d: ACK released %s after the slot estimate < e = %.2f -- it could "
+                       "drive before the slot (form A: never early)" % (w, off, float(e)))
+        if need > have:
+            out.append("word %d: CAN ACK misses form A: off %s + e %.2f + L %d + 1 + rt %.2f = "
+                       "%.2f > sp T %.2f (bus %s m; form A certifies <= %d m)"
+                       % (w, off, float(e), L, float(rt), float(need), float(have),
+                          a["len_m"], mx))
+    return out
+
+
+def win_verdict_bounds(P, lo, hi, gap, R, n_disp, dspc=3):
+    """THE WINDOW COUNTER'S VERDICT, in cycles x after WIN's writeback t_W at which B's edge lands
+    on its pin (docs/PRICING_CLKREC_CANACK.md section 5; RTL lines there). P the prescale, lo / hi
+    in ticks, `gap` the windowed ARM's release after WIN's release, R the lane's writeback bound,
+    `n_disp` the dispatches from WIN to the ARM (1 or 2), `dspc` the cycles per dispatch.
+      count(c) in {floor(m/P), ceil(m/P)}, m = c - t_W - 1        (shared free-running prescaler)
+      seen at c = x + 1 .. x + 2                                   (the pin synchroniser)
+      blind B = t_A - t_W in [Bmin, Bmax] = [max(gap + 2 - R, dspc n_disp), gap + R - 2]
+    -> {accept: (lo_x, hi_x), early: hi_x of [0, .], late: lo_x, late_fire: (min, max),
+        ok: armed before the window can close, blind_ok: the blind interval ends before lo}"""
+    Bmin = max(gap + 2 - R, dspc * n_disp)
+    Bmax = gap + R - 2
+    return {"Bmin": Bmin, "Bmax": Bmax,
+            "accept": (max(lo * P, Bmax), (hi - 1) * P - 1),
+            "early": max((lo - 1) * P - 1, Bmin - 2),
+            "late": hi * P,
+            "late_fire": (max(Bmin + 1, (hi - 1) * P + 2), max(Bmax + 1, hi * P + 1)),
+            "ok": Bmax <= (hi - 1) * P,
+            "blind_ok": Bmax <= (lo - 1) * P + 1}
+
+
+def win_problems(img, decl=None, k=None):
+    """[refusal] for every windowed ARM: priced by win_verdict_bounds, the declared window checked
+    against what the certificate may state. `win_problems.last` {word: the stated bounds}."""
+    I = _isa()
+    k = k or PC.load()
+    decl = decl or {}
+    out = []
+    win_problems.last = {}
+    if not hasattr(I, "OP_WIN"):
+        return out
+    progs = I.lane_programs(img)
+    for lane in range(I.N_LANES):
+        g = lane_graph(img, lane, I)
+        preds = {w: [p for p in g if w in g[p][1]] for w in g}
+        for w in sorted(g):
+            x = g[w][0]
+            if not arm_win(x, I):
+                continue
+            # WIN, ARM  or  WIN, A's LEVEL, ARM (pe_isa.arm_problems' placements)
+            pw = preds[w]
+            mid = None
+            if len(pw) == 1 and g[pw[0]][0]["op"] == I.OP_LEVEL:
+                mid = pw[0]
+                pw = preds[mid]
+            if len(pw) != 1 or g[pw[0]][0]["op"] != I.OP_WIN:
+                out.append("word %d (lane %d): windowed ARM not reached only from its WIN" % (w, lane))
+                continue
+            wn = pw[0]
+            xw = g[wn][0]
+            if lane == I.USB_LANE and _usb_live(I, progs):
+                out.append("word %d: windowed ARM on a live USB lane -- its writeback bound is "
+                           "the USB certificate's per-word lateness, not priced here (refused)" % w)
+                continue
+            if x["pin"] >= I.N_UIO:
+                out.append("word %d (lane %d): windowed ARM on pin %d -- not a uio input, B is "
+                           "never seen (pin_rise / pin_in tie the uo_out bank low)"
+                           % (w, lane, x["pin"]))
+                continue
+            P = I.WIN_PRESCALE[xw["mod"] & 3]
+            lo, hi = I.win_lo(xw), x["delay"]
+            R = lane_R(I, lane, progs, k)
+            dW = _price(xw, I)
+            gap = dW + (_price(g[mid][0], I) if mid is not None else 0)
+            b = win_verdict_bounds(P, lo, hi, gap, R, 2 if mid is not None else 1,
+                                   k["dispatch_cycles"])
+            # the anchor A: the LEVEL between WIN and the ARM, else the LEVEL just before WIN
+            p = (decl.get("win") or {}).get(w)
+            anchor = (p or {}).get("anchor", "A")
+            if anchor == "WIN":
+                dmin = dmax = 0
+            else:
+                if mid is not None:
+                    oA = dW
+                else:
+                    pa = preds[wn]
+                    if len(pa) != 1 or g[pa[0]][0]["op"] != I.OP_LEVEL:
+                        out.append("word %d (lane %d): window anchored on A, but no LEVEL beside "
+                                   "its WIN" % (w, lane))
+                        continue
+                    oA = -_price(g[pa[0]][0], I)
+                # A's pin - t_W: (T_W + oA + [2, R] + OUT_REG) - (T_W + [2, R]), in lane order
+                dmin, dmax = oA + 2 + OUT_REG - R, oA + R + OUT_REG - 2
+                if oA > 0:
+                    dmin = max(dmin, k["dispatch_cycles"] + OUT_REG)
+                else:
+                    dmax = min(dmax, -k["dispatch_cycles"] + OUT_REG)
+            st = {"lane": lane, "P": P, "lo": lo, "hi": hi, "R": R, "anchor": anchor,
+                  "blind": (b["Bmin"], b["Bmax"]),
+                  "accept": (b["accept"][0] - dmin, b["accept"][1] - dmax),
+                  "early": (max(0, -dmin), b["early"] - dmax),
+                  "late": b["late"] - dmin,
+                  "late_fire": (b["late_fire"][0] - dmax, b["late_fire"][1] - dmin),
+                  "ok": b["ok"], "blind_ok": b["blind_ok"]}
+            win_problems.last[w] = st
+            if WIN_MUT:
+                continue
+            if not b["ok"]:
+                out.append("word %d (lane %d): windowed ARM armed as late as WIN + %d, after the "
+                           "window can close (hi at WIN + %d): an edge in the blind interval "
+                           "would read LATE" % (w, lane, b["Bmax"], (hi - 1) * P))
+            if p is None or p.get("accept") is None:
+                out.append("word %d (lane %d): windowed ARM with no declared window" % (w, lane))
+                continue
+            a0, a1 = p["accept"]
+            if not (st["accept"][0] <= a0 and a1 <= st["accept"][1]):
+                out.append("word %d (lane %d): declared accept [%d, %d] not inside the window's "
+                           "certain hits [%d, %d] (prescale x%d, lo %d, hi %d, R %d, blind <= %d)"
+                           % (w, lane, a0, a1, st["accept"][0], st["accept"][1], P, lo, hi, R,
+                              b["Bmax"]))
+            e = p.get("early_before")
+            if e and not (st["early"][0] == 0 and e - 1 <= st["early"][1]):
+                out.append("word %d (lane %d): declared EARLY for [0, %d) but only [%d, %d] is "
+                           "certainly EARLY%s" % (w, lane, e, st["early"][0], st["early"][1],
+                                                   " (edges before WIN's writeback are unseen)"
+                                                   if st["early"][0] else ""))
+            l_ = p.get("late_after")
+            if l_ is not None and l_ < st["late"]:
+                out.append("word %d (lane %d): declared LATE from %d but only from %d is "
+                           "certainly LATE" % (w, lane, l_, st["late"]))
+    return out
+
+
+def v2_problems(img, decl=None):
+    """every DEF-16 refusal for the image: recovered / CAN receive, CAN ACK, windowed ARMs"""
+    return rec_problems(img, decl) + can_ack_problems(img, decl) + win_problems(img, decl)
+
 
 def report(img, name="image"):
     I = _isa()

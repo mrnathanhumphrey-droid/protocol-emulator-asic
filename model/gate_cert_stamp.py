@@ -268,6 +268,24 @@ def main():
     else:
         mf.append(("M_CS_STALE_SIDECAR", False))
     mf.append(("M_CS_RECORD_NO_SIDECAR", bool(s4(lambda path: None))))
+    # DEF-16 (12-06): a recovered receive at d = 33 (below D*'s floor) must stamp UNCERTIFIED;
+    # with the stamp's lane_cert call switched off (V2_MUT) it would stamp certified -- red
+    import gate_lane_cert as GLC
+    I_ = CS.I                          # only d = 33 below the floor: the rest spaced at 40,
+    rx = I_.act_shiftin_rec(3, 33, 8)  # so compute_j and A2 alone would certify it
+    r33 = GLC._v2_image(I_, [I_.act_arm(3, 0, 0, half=True), rx, rx, I_.act(I_.OP_REARM, 0, 1, 40)], 2, 3, 33)
+    ok_real = CS.stamp(r33)["status"] == "uncertified"
+    import lane_cert as LC
+    keep = LC.v2_problems                  # the mutant: lane_cert's v2 refusals off, for the stamp
+    LC.v2_problems = lambda *a, **k: []    # and for A2 alike (both read this one function)
+    try:
+        mut_cert = CS.stamp(r33)["status"] == "certified"
+    finally:
+        LC.v2_problems = keep
+    print("  DEF-16 stamp: recovered receive d = 33 -> %s" % ("uncertified (ok)" if ok_real else "*** CERTIFIED"))
+    if not ok_real:
+        probs.append("DEF-16: a recovered receive at d = 33 stamped certified")
+    mf.append(("M_CS_V2_IGNORED", mut_cert))
     mf.append(("M_CS_R_MISSING", bool(s5(drop_r=True))))
     # Wilson 11-15 item 8: an arm_margin below 0 uncertifies (planted on the real usbdev_fpga
     # record); the control at margin 0 -- writeback AT the deadline, legal by Armed.lean's
