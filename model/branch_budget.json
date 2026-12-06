@@ -1290,7 +1290,7 @@
       "sha": "08919ee1ea2e58af652bb9f1f330d7857cce9ccf1eb1207becf9ce5fb043ddfe",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0 FT ARM w1: the edge word's slot request may issue after the no-swap writeback (offset 1, port wait 0): the renaming's hsrn premise (SwapRen.sim_step P2, ruling 3b) can fail -- contract premise hsrn, enforced per image (lane-cert check 26; retired with option 2, K6's placement in the spec engine); EDF response bounds: lane 0 FT ARM w1: the edge word's slot request may issue after the no-swap writeback (offset 1, port wait 0): the renaming's hsrn premise (SwapRen.sim_step P2, ruling 3b) can fail -- contract premise hsrn, enforced per image (lane-cert check 26; retired with option 2, K6's placement in the spec engine)",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -2634,7 +2634,7 @@
       "sha": "ad636deae4cee81ce21adddbae7229cc2cd05d6b3c0831a3143d2674319849c7",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0 FT ARM w1: the edge word's slot request may issue after the no-swap writeback (offset 1, port wait 0): the renaming's hsrn premise (SwapRen.sim_step P2, ruling 3b) can fail -- contract premise hsrn, enforced per image (lane-cert check 26; retired with option 2, K6's placement in the spec engine); EDF response bounds: lane 0 FT ARM w1: the edge word's slot request may issue after the no-swap writeback (offset 1, port wait 0): the renaming's hsrn premise (SwapRen.sim_step P2, ruling 3b) can fail -- contract premise hsrn, enforced per image (lane-cert check 26; retired with option 2, K6's placement in the spec engine)",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 2 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 2 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",

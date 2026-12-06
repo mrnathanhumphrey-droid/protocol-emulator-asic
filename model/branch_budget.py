@@ -83,6 +83,19 @@ SLOT_BRPC1_MUT = False
 
 #: must-fire switch (gate_lane_cert check 26): the three FT premise refusals off
 FT_PREM_MUT = False
+#: 12-06 (K6 run of record, slot_on_composition_k6; Nathan's go): the renaming premises RETIRED
+#: with option 2. No run theorem the certificate cites (RUN_THM, all on K6 or engine-free
+#: trajectories lifted by K6Rdy) takes them -- gate_lane_cert check 26 asserts it both ways.
+#:   hsrn  -- the requester picking an armed no-swap lane is K6's own edge-first window, placed in
+#:            the spec engine (K6Ord shapes A / B, K6Arm), not a renamed BufEng head;
+#:   hsurv -- the timeout-surviving PC+1 fetch lands in K6's step (k5_timeout_survive proved:
+#:            K6Ord.surv_of_ord derives Ok6.surv).
+#: hnpf stays refused: its case (a no-prefetch edge word) is argued away on K6's placement (the
+#: edge word waits in the spare behind an EMPTY head, so wantFetch refills regardless of npf) but
+#: not yet measured on an RTL trace with a no-prefetch PC+2.
+FT_PREM_RETIRED = frozenset({"hsrn", "hsurv"})
+#: must-fire switch (gate_lane_cert check 26): the retirement undone (every refusal enforced)
+FT_RETIRE_MUT = False
 
 
 def ft_premise_rows(graphs, I, k=None, lat=None):
@@ -172,6 +185,8 @@ def ft_nest_reason(graphs, I):
 def ft_premise_reason(rows, which):
     """the certificate's refusal for the first row failing `which` (None if none)"""
     if FT_PREM_MUT:
+        return None
+    if which in FT_PREM_RETIRED and not FT_RETIRE_MUT:
         return None
     for r in rows:
         if r[which] is False:
@@ -310,8 +325,10 @@ READY_RULES = {
                   "what": "PC+2, PC+1 any other word that is not no-prefetch (a branch PC+1 "
                           "blocks the second fetch: BufEng.SReqB, Wilson 11-19), "
                           "d >= p1b2_plain_min_d"},
-    "ft_timeout": {"status": "proved", "theorems": ("OrderT.ready_ft_timeout_T",
-                                                     "OrderT.ft_timeout_captured_T",
+    # 12-06 K6 repoint: the run theorem is K6Ready.pc1_heldT6 (the swap case: PC+1 the valid
+    # head from the writeback, held while armed, kept at the timeout); the old OrderT pair needed
+    # the renaming (check 26). The timeout_room drop still runs (stricter than pc1_heldT6 asks)
+    "ft_timeout": {"status": "proved", "theorems": ("K6Ready.pc1_heldT6",
                                                      "Buf.p1b2_margin_timeout_scan",
                                                      "ContendB.slot_wait_fcfs_two"),
                    "what": "FALLTHROUGH PC+1 (timeout, fetched second); T >= FILL + wait + L "
@@ -333,9 +350,11 @@ READY_RULES = {
                               "other lanes' branch 1, L_REFILL each), held while armed, the valid "
                               "head after the timeout's keep; T >= Rr + 26 + B checked in "
                               "_image_budget (slot_timeout_drop)"},
+    # 12-06 K6 repoint: K6Keep.ready_ft_edge_tagRun6 (the kept index names the tagged slot word,
+    # KeepTag -- measured on RTL-6 quick_b7) via K6Edge.ready_ft_edge_K6 / edge_survives6
     "ft_edge": {"status": "proved",
-                "theorems": ("Slot.p1b_margin_scan", "FlushKeep.edge_survives_flush",
-                             "FlushKill.wfBK_run", "FlushHeld.ft_edge_at_release_armed",
+                "theorems": ("Slot.p1b_margin_scan", "K6Keep.ready_ft_edge_tagRun6",
+                             "K6Edge.ready_ft_edge_K6", "K6Edge.edge_survives6",
                              "ContendB.slot_wait_fcfs_two"),
                 "what": "FALLTHROUGH PC+2 (edge, fetched first): captured by the edge, held to "
                         "it on the armed lane, kept by the flush (K1-K5), the head at the "
@@ -406,13 +425,16 @@ RUN_THM = {
     # No per-image condition: every premise is a contract or the run's shape. hidxH (the edge
     # word = the ARM's next fetch) holds only outside the primed prefix: an FT ARM captured at
     # start-up is tagged ft_edge_startup (owed) instead, by shape, before this rule applies
-    "ft_edge": {"run_thm": "ready_ft_edge_head", "run_status": "proved", "applies": ()},
+    # 12-06 K6 repoint: ready_ft_edge_tagRun6 -- no per-image condition (KeepTag, Wf6 contracts)
+    "ft_edge": {"run_thm": "ready_ft_edge_tagRun6", "run_status": "proved", "applies": ()},
     # ready_ft_timeout_T (OrderT, Wilson 11-20): per-image conditions -- the timeout's room,
     # T >= FILL + wait + L, and (S3, Wilson 11-25) req_before_wb: hq2 / hold2 hold only where both
     # slot requests precede the ARM's writeback, the FT ARM at lane offset 0 (slot_timeout_drop,
     # each tested by check 13 with its switch)
-    "ft_timeout": {"run_thm": "ready_ft_timeout_T", "run_status": "proved",
-                   "applies": ("timeout_room", "req_before_wb")},
+    # 12-06 K6 repoint: pc1_heldT6 -- its one per-image condition is the swap (hv: PC+1 the head
+    # at the writeback), which holds where both words precede it (lane offset 0, req_before_wb)
+    "ft_timeout": {"run_thm": "pc1_heldT6", "run_status": "proved",
+                   "applies": ("req_before_wb",)},
     # pc1_readyT6 (K6Ready, Wilson 11-29): its per-image condition is the room from the ARM's
     # writeback to the deadline, T >= Rr + 26 + B (hd with K6Resp.ft_window_margin; hB the charges)
     "ft_timeout_rr": {"run_thm": "pc1_readyT6", "run_status": "proved", "applies": ("rr_room",)},

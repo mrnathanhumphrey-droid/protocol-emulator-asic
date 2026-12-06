@@ -441,14 +441,18 @@ CONTRACT_PREMISES = {
                "(ruling 3b's case: the edge word's slot request issued after the round robin "
                "refilled the head). Enforced per image by lane-cert check 26 (offset 0 -- never "
                "renamed -- or beyond the primed prefix at a free port: issued at the ARM's capture "
-               "before its writeback); retired with option 2"},
+               "before its writeback); retired with option 2. RETIRED 12-06 (K6 run of record): "
+               "the case is K6's edge-first window in the spec engine (K6Ord, K6Arm); check 26 "
+               "no longer refuses it and asserts no run theorem cites it"},
     "hsurv": {
         "rtl": ("K5",),
         "why": "SwapRenK.simK_step / RtlRun.simT_step: no timeout flush meets its kept word (PC+1) "
                "in flight (K5 per path: the RTL lets it survive, BufEng's stepBKK kills it; 4141). "
                "Enforced per image by lane-cert check 26 (T >= FILL + 2 * wait + L, "
                "OrderT.ft_timeout_captured_T: PC+1 captured before the deadline); retired with "
-               "option 2 (and k5_timeout_survive)"},
+               "option 2 (and k5_timeout_survive). RETIRED 12-06: k5_timeout_survive proved "
+               "(K6Ord.surv_of_ord -- the survivor lands in K6's step); check 26 no longer refuses "
+               "it and asserts no run theorem cites it"},
     "timeout_order": {
         "rtl": ("K6", "K7"),
         "why": "OrderT.ready_ft_timeout_T's hidx2 / hord: the K6 swap keeps the word fetched "

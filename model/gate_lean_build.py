@@ -628,6 +628,30 @@ PREMISES = {
                      "k6_timeout_keep": ("hW", "hkeep"), "k6_pc1_first": ("hpet",)},
         "shape": ("hy", "hnc", "harm", "hfl", "hend", "hh"),
     },
+    # 12-06 K6 repoint (READY_RULES ft_timeout, lane offset 0): the swap case. req_before_wb: hv
+    # (PC+1 the valid head at the writeback -- both words loaded before it, offset 0); hW is Wf6
+    # along the armed run (K6Arm.invA_run under OkA's contracts); hkeep the timeout's keep
+    "pc1_heldT6": {
+        "applies": {"req_before_wb": ("hv",)},
+        "contract": {"slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "edge_tag": ("hW",),
+                     "k6_timeout_keep": ("hW", "hkeep")},
+        "shape": ("hnc", "harm", "hfl", "hend"),
+    },
+    # 12-06 K6 repoint (READY_RULES ft_edge): the edge word on K6's armed run. No per-image
+    # condition: hK is KeepTag (the kept index names the tagged slot word -- the edge tag and
+    # K6's fetch order; measured on RTL-6 quick_b7), hW Wf6 at the edge, hnc / hhit the run's shape
+    "ready_ft_edge_tagRun6": {
+        "applies": {},
+        "contract": {"edge_tag": ("hK", "hW"), "fetch_order": ("hK",),
+                     "slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "k6_timeout_keep": ("hW",)},
+        "shape": ("hnc", "hhit"),
+    },
     # CloseBKSpan (Wilson 11-21, span ruling; PREMISES widening): the per-lane bound closed on
     # the bridged run in span form -- the composition's L4 closure. Per-image: the non-arming
     # writebacks' R + 3 gap (lane-cert check 22), the span checker's premise and the

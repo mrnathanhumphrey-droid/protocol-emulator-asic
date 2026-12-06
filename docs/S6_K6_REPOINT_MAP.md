@@ -95,6 +95,19 @@ read-only probe (11-29) ran the 89-image corpus with the option-3 rows on and of
 The probe and the per-shape read are the S6 input for that decision (Nathan). Nothing is deleted
 or regenerated before it.
 
+**Certificate repointed (12-06, Nathan "Go 1").** `branch_budget.READY_RULES` cites K6:
+`ft_edge` -> `K6Keep.ready_ft_edge_tagRun6` (+ `K6Edge.ready_ft_edge_K6`, `edge_survives6`),
+`ft_timeout` -> `K6Ready.pc1_heldT6`; `RUN_THM` names both as the run theorems.
+`FT_PREM_RETIRED = {hsrn, hsurv}`: check 26 no longer refuses those shapes, and checks that no
+cited run theorem's `PREMISES` contract lists a retired premise (must-fires
+`M_LC_FT_RETIRE_OFF`, `M_LC_FT_RETIRED_CITED`). **`hnpf` stays refused** until measured on an RTL
+trace with a no-prefetch PC+2 behind an FT ARM. `gate_lean_build.PREMISES` has `pc1_heldT6`
+(7 binders) and `ready_ft_edge_tagRun6` (4). Effect on the corpus: no verdict or B moved; 2
+uncertified images (`cv2e2_ctrl`, `ftf_quick`) change reason from hsrn to "lane 0: no lateness
+certificate at B = 0". The planted hsrn image now certifies. `quick_b7` is refused at the real
+lateness certificate (lane 0, B = 0), not at hsrn. Gates: `gate_lane_cert` PASSED,
+`gate_lean_build` PASSED (155 s, 2.2 GB).
+
 ## Owed before S6 can repoint every step
 
 - **The none rows: done (12-06).** The restart, L1–L4, K8, hidxA and hZS each have a K6 theorem
