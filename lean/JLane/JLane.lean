@@ -129,6 +129,7 @@ import JLane.K6Head
 import JLane.K6Spacing
 import JLane.K6Restart
 import JLane.K6Edge
+import JLane.K6Keep
 import JLane.K6Count
 import JLane.K6Tmo
 import JLane.K6Free
