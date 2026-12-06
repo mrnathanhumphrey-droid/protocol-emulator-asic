@@ -23,7 +23,8 @@ VPIN 14 STUFF_ERR, read here from the engine) must be right.
               at -15 per mille, so the samples run 115 / 235 / 355 against bit edges 118.2 /
               236.4 / 354.6 -- bit 30 is skipped before the next falling edge (end of bit 32)
               can re-anchor: bytes wrong, CRC15_OK 0 (red). The clamp moves the sample at most
-              SJW = 15 (to ~77), and 4 bits of drift (~7) leave it well inside the bit.
+              SJW = d/4 = 30 cycles (12-06; was a fixed 15), and 4 bits of drift (~7) leave it
+              well inside the bit.
   STATIC      pe_isa refuses CAN mode off CAN_LANE (run_recv checks it too).
 
 POSITIVE TOKEN: `GATE can: PASSED`.

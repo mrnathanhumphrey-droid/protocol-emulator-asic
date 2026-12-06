@@ -100,13 +100,7 @@ DECLARED = {
         "REGENERATED onewire_fpga_image.hex (the unused-field zero-fill, Wilson "
         "11-14) -- its SHA-256 is the record's program identity -- on a bitstream "
         "rebuilt with the regenerated uart_rx_board.hex",
-    "model/gate_slang_lint.py":
-        "pe_pit_s12 (11-04) brought WidthTruncate x66, ConstantConversion x3 and "
-        "ArithOpMismatch over its pin; Wilson 11-13 W1: fixed in the RTL with "
-        "explicit widths and slices, proven unchanged by a formal equivalence "
-        "check of pe_pit_s12 before/after, and done AFTER the routed decision "
-        "settles s12's RTL. Only warnings inside pe_pit_s12 are excused; one "
-        "anywhere else is red",
+    # gate_slang_lint retired 12-06: W1 paid (5a67c9b, whole-chip eq PROVEN, must-fire red)
     "model/gate_i2c_hw_witness.py":
         "needs bench re-witness on v2 bitstream -- the I2C FRAM witness ran a "
         "bitstream built from v1's RTL. At the v2 lock: re-run at the bench, or "
@@ -155,9 +149,6 @@ DEBT = {
                                          _V2_LOCK),
     "model/gate_i2c_hw_witness.py": ("the bench re-witness on the v2 bitstream",
                                      _V2_LOCK),
-    "model/gate_slang_lint.py": ("the W1 lint fix in pe_pit_s12 with a formal "
-                                 "equivalence proof (Wilson 11-13)",
-                                 "after the s12 routed decision; at the latest " + _V2_LOCK),
     "model/gate_j_proof_anchors.py": ("agent 2's re-anchor of P3/P4 to portNextB "
                                       "(Wilson 11-22)", "slot buffer piece 5"),
     "model/gate_lean_anchors.py": ("agent 2's re-anchor of Step.lean to portNextB "
@@ -170,7 +161,7 @@ DEBT = {
 #: of record, the re-certifications, the bench re-witnesses, the Lean re-anchors -- is
 #: let through as STALE (still printed, by name, with its owner). Every other DECLARED
 #: gate still BLOCKS at the tag: its debt is lock-path work (gate_slang_lint's W1 RTL
-#: fix, deliberately absent here). gate -> the docs/V2_PLAN.md row that owns it.
+#: fix was the one such debt; paid and retired 12-06). gate -> the V2_PLAN.md row.
 #: DECLARED must still be EMPTY at the final v2 milestone (the module doc's rule).
 AFTER_LOCK = {
     "model/gate_harden_record.py": "PHY-5",

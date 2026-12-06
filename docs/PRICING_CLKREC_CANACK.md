@@ -317,7 +317,7 @@ premise; any other source is recorded "image-only".
 |---|---|---|
 | recovered receive below D* | refuse d < `rec_d_min()` = 34, the least d with reanFloor d ≥ D* | section 1 |
 | NRZ tolerance | eps ≤ H / (N·d), H = d/2 − 2 − 1 − a (− ½ at odd d), N and a declared | section 1; `drift_cycles` is the one drift term, and USB's `rean_drift` is now `rean_drift(bit, 7, TLDRATE)` |
-| CAN tolerance | eps ≤ min(SJW, H) / (10·d), SJW = min(d/4, the RTL's CAN_SJW) | section 1, section 4 |
+| CAN tolerance | eps ≤ min(SJW, H) / (10·d), SJW = d/4 (`can_sjw` reads the RTL's `r_sjw` line) | section 1, section 4 |
 | CAN ACK | the branch directly after the CAN receive; 1.5 T ≥ 2 D*; release off = W − ⌈d/2⌉ ≥ e (never early); off + e + L + 1 + rt ≤ sp·T | section 2, form A |
 | window | section 5 | section 5 |
 
@@ -330,38 +330,36 @@ The formulas reproduce sections 1-2's tables exactly, and check 28 / 29 assert t
 The ACK at the ruled envelope (500 k, 40 m, alone, ε 0.5 %, sp 0.75) certifies. Form A certifies
 up to 48 m, and 49 m is refused.
 
-**⛔ SJW as built is not as ruled.** `src/pe_engine.v` clamps the CAN re-anchor to the fixed
-parameter `CAN_SJW = 15` (l.533, l.3251), not d/4 from the word. The certificate prices the
-silicon:
+**SJW = d/4, fixed in the RTL 12-06.** Until 12-06 `src/pe_engine.v` clamped the CAN re-anchor
+to the fixed parameter `CAN_SJW = 15`, not d/4 from the word. It now computes
+`r_sjw = r_half >> 1` (d/4). `CAN_SJW` stays only as the must-fire `M_CAN_SJW_FIXED`, the old
+clamp, which `run_can`'s worst-case drift frame (r→d every 10 bits, −2.2 %) catches. What the
+old clamp cost:
 
-| bit rate | ε_max with SJW 15 | ruled (d/4) |
+| bit rate | ε_max with the old SJW 15 | as built now (d/4) |
 |---|---|---|
 | 1 M | 2.50 % | 2.50 % |
 | 500 k | 1.25 % | 2.50 % |
 | 250 k | 0.62 % | 2.50 % |
 | 125 k | 0.31 % | 2.50 % |
 
-At 500 k that is below the ±1.5 % `run_can` simulates (it passes on its own frame; the certificate
-prices the 10-bit worst case, which that frame may not reach) and below ISO 11898-1's 1.58 %. The ruling's d/4 needs the RTL
-change (`u_half >> 1`, section 1). Until then the certificate states 1.25 % at 500 k.
+At 500 k the old 1.25 % was below ISO 11898-1's 1.58 %. With d/4 the certificate states 2.50 %
+at every rate.
 
-**Built, switched off: `DEF16_GAPS`.** `word_gaps` still prices a recovered or CAN bit at
-min(d, reanFloor of the USB bit). That is wrong both ways:
+**On: `DEF16_GAPS = True`.** `word_gaps` used to price a recovered or CAN bit at
+min(d, reanFloor of the USB bit). That was wrong both ways:
 
 - at d < 34 it over-claims the spacing;
 - at d > 40 it under-claims it.
 
 It also leaves out CAN's stuffed dispatches, and gives a windowed ARM the plain edge floor 4
-instead of 3. The fix is in `word_gaps` behind `DEF16_GAPS = False`. Turning it on moves
-`model/branch_budget.json`:
+instead of 3. The fix is in `word_gaps`, now on, and `model/branch_budget.json` is regenerated
+with it:
 
 - ccan_f1 and crecv_lane1: the other lanes' R goes 17 → 14;
 - the cwin_* images (already uncertified): lane 0's lateness goes 105 → 126, and cwin_nowin's
   185 → 187.
 
-So it lands with the record regenerated.
-
-**Open in the stamp path.** `cert_stamp` (through `pe_asm.compute_j`) certifies a recovered
-receive at d = 24 or 33 (J = 1, d_min = d), because it never sees the re-anchor floor.
-`lane_cert` refuses those images (check 28, M_LC_REC_D33), but the stamp does not call
-`v2_problems`. Closing this needs `cert_stamp` to call it.
+**One verdict.** `cert_stamp.stamp()` and A2's `branch_budget.image_budget` both call
+`lane_cert.v2_problems`. A recovered receive at d = 24 or 33 is now refused by the stamp and A2
+as well as by `lane_cert` (check 28, M_LC_REC_D33; stamp must-fire M_CS_V2_IGNORED).
