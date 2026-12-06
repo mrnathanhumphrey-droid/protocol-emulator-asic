@@ -216,7 +216,7 @@ lock tag, not failed.
 | LATER-13 | run_cktx v1 arm: rebuilt on a v1 builder + bench, or retired to the v1 record | a1 | not started | - | - |
 | LATER-14 | Window J cost on D*-spaced lanes + the C10 `continue` re-run | a2 | not started | RTL-6 | - |
 | LATER-15 | The validator, host-side, through the golden checker | a2 | not started | - | - |
-| LATER-16 | Track 0: the 13 protocols as images on unchanged RTL | Nathan | blocked | OD-6 | - |
+| LATER-16 | Track 0: the 13 protocols as images on unchanged RTL (started now, a third agent: OD-6 ruled 12-06) | a3 | not started | - | - |
 | LATER-17 | RPL | a2 | not started | - | - |
 | LATER-18 | Host encoder library | a2 | not started | - | - |
 | LATER-19 | k-tails | a2 | not started | - | - |
@@ -233,6 +233,8 @@ lock tag, not failed.
 
 One line each, dated. Newest first.
 
+- 2026-12-06 Nathan: OD-6 RULED -- Track 0 (the 13 protocols as images on unchanged RTL) starts now with a third agent, alongside the lock work, so an image the chip as built cannot express is found while the RTL can still change. LATER-16 unblocked.
+- 2026-12-06 Nathan: OD-9 RULED -- the data-phase option on the self-clocked shifter is NOT adopted for v2. D4 holds two synthetic cases (dirty_rise / dirty_fall), no named protocol needs that change point, and the symbol generator already drives the waveform (run_symgen `spi_dirty1`). No RTL change; the D4 note in run_pit_rt points to the symbol generator.
 - 2026-12-06 agent 1 (Nathan "go fix"): CAN SJW = d/4 IN THE RTL (f5ab701). The 12-01 ruling (PRICING section 4) is SJW = d/4; the RTL as built clamped the CAN re-anchor to a fixed CAN_SJW = 15 cycles -- 1.25 % clock tolerance at 500 k (0.62 % at 250 k, 0.31 % at 125 k), below ISO 11898-1's 1.58 % and below run_can's own +-1.5 %. Now r_sjw = r_half >> 1: 2.5 % at every CAN rate. Must-fire M_CAN_SJW_FIXED on a worst-case frame (r->d edge every 10 bits, ERR -22): d/4 8/8 bytes, fixed-15 7/8 + CRC fail. Found by DEF-16's pricing, which read the clamp off the RTL. DEF-16 itself closed by real pricing (a00f4dd), not a deferral guard.
 - 2026-12-04 Wilson (option b): HOLD ITEM CLOSED -- +0.049 ACCEPTED for the record. Confirming harden j4 47438795544: sign-off fast hold +0.049 (+0.011 without the step, j4 47335716415), same fit; the step stays as it ran (hold only, margin 0.10, incremental re-route). Residual loss (local endpoint diagnosis, step output vs routed sign-off): the 0.0136 ns mean parasitic gap chip-wide, plus one launch clock branch that detailed route sped up by ~0.048 ns vs the global-route estimate (_72472_, _69751_, _72471_; skew +0.039..+0.047). Scoped margin REJECTED: clock-tree buffer names do not survive a re-run of CTS. 0.15 step margin REJECTED: ~2,030 endpoints buffered to fix 3. GATE FOR THE HARDEN OF RECORD: sign-off hold positive at every corner passes; fast hold under +0.03 -> stop and report the worst five with the same skew / data / CRPR split; otherwise record it and move on.
 - 2026-12-04 Wilson (option a): CONFIRMING HARDEN of the second hold pass = j4 47438795544 (9e16ccd, no cfg override). Every gate passed: J1 54.69 %, J2 55.77 % (GRT usage 56.86 %), J3 55.78 %, DRT 32,674 -> 0, antenna 0, gl_test and precheck pass; sign-off setup fast / slow / typ +10.10 / +3.89 / +8.49, hold +0.049 / +0.270 / +0.180. The step reproduced the local test to 4 decimals on GitHub (fast -0.0058 -> +0.1001, 56 violators, 61 buffers, 0 left, area 673,838 um^2). Sign-off fast hold +0.011 (j4 47335716415, no step) -> +0.049 at the same fit: the step STAYS (the 'default = no step' is off). +0.049 passes the tool's hold check at every corner with the 5 % derate; the +0.05 line is Wilson's comfort margin, not a sign-off gate, and 0.001 under it is accepted for the record. Open: 0.051 ns lost between the end of the step (+0.1001) and sign-off (+0.049), ~4x the measured 0.013 parasitic gap, i.e. at detailed route or after. Endpoint diagnosis on Nathan's go (local sign-off STA, 1 core): same clock-recovery endpoints with clock skew -> the step's OWN hold margin 0.10 -> 0.15 (global margins unchanged), sized in the local replay, riding in the harden of record after the lock; data-path or spread -> stop and report. No post-detailed-route hold repair (an ECO outside the TT flow).
@@ -300,10 +302,8 @@ One line each, dated. Newest first.
 
 | ID | Decision | Owner | Lean / notes |
 |---|---|---|---|
-| OD-6 | Track 0 (13 protocols as images): a third agent, or after the RTL | Nathan | - |
 | OD-7 | PA100T oscillator accuracy: how it is measured at the bench | Nathan | - |
 | OD-8 | EN_PIT use (switching the PIT off) | Nathan | last resort only |
-| OD-9 | Data-phase option on the self-clocked shifter (a Wilson 11-17 candidate, not built): adopt or drop for v2 | Wilson | not adopted; no RTL work until ruled |
 | OD-11 | Pico SPI rig: in the v2 bench or not | Nathan | - |
 
 ## Working rules

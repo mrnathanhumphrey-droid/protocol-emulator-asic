@@ -24,7 +24,7 @@ A claim the emulator cannot drive is NOT EMULABLE (D4): counted apart, never
 a pass, and red only for a ruled case. D4, data phase (Wilson 11-17): data
 changing late in the sample edge's own level (dirty_rise / dirty_fall) --
 the self-clocked shifter fixes MOSI's change point; pinned by DATA_PHASE_NE,
-and back to the round trip if the data-phase fabric candidate is adopted.
+the data-phase fabric candidate is not adopted for v2 (OD-9, 12-06).
                                                     token: GATE pit-rt: PASSED
 """
 from __future__ import annotations
@@ -105,9 +105,11 @@ CPOL_CASES = ("spi_m0", "spi_m3")
 #: sample edge's own level: pit-clk's dirty_rise / dirty_fall) is NOT EMULABLE -- the
 #: self-clocked shifter fixes MOSI's change point relative to SCK, and a bit-banged master
 #: does not fit the store. PINNED: exactly these cases raise it (one outside the set is
-#: red; a listed one that does not is red). They return to the round trip if the
-#: data-phase option on the self-clocked shifter (V2_MASTER_LIST fabric candidate, costed
-#: with the slot buffer in POSET_FABRIC_NOTE.md) is adopted.
+#: red; a listed one that does not is red). The data-phase option on the self-clocked
+#: shifter is NOT adopted for v2 (OD-9, Nathan 12-06): both cases are synthetic captures,
+#: no named protocol needs that change point, and the waveform is reachable by program
+#: image -- the symbol generator drives the dirty data phase (SYMDEF + SER, one owner
+#: lane, transmit side), checked cycle-exact by run_symgen's `spi_dirty1` arm.
 #: ⛔ A spec whose mode CONTRADICTS its own sample edge (the CPOL must-fire) is emulated as
 #: before and must FAIL -- checked below: the CPOL must-fires must come back FAIL, never
 #: NOT EMULABLE, so loosening this rule to catch them turns the gate red.
