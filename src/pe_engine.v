@@ -4471,7 +4471,7 @@ module pe_engine #(
                    // ⛔ M_TIMEOUT_PROCEED removes the halt and the bench fails.
                    // ⭐ FALLTHROUGH (Wilson 11-14, the timed window): an ARM that
                    // requested it RETIRES at its deadline -- disarmed, no halt, no
-                   // sticky -- and the lane's next word (PC+1, already its head)
+                   // sticky -- and the lane's next word (PC+1: held, or refetched from l_pc)
                    // dispatches as ordinary work. The program asked for "event
                    // within the window, else go on": a timeout is an answer there,
                    // not a fault. `M_FT_HALTS` keeps the halt (A7's must-fire).
