@@ -1,5 +1,6 @@
 import JLane.K6Ready
 import JLane.K6Keep
+import JLane.K6Close
 /-!
 # S6 keep premise, timeout half -- the head at an FT timeout, from S3b (12-06)
 
@@ -157,6 +158,125 @@ theorem tmo_keep_swapT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt
   have hv' := pc1_head_heldAtT6 P win usb sreq isArm edge ftwt pett kt y A d hW hnc harm hfl hv
   exact ⟨hv', hkeep hv'⟩
 
+/-! ### The run: every timeout's window (12-06)
+
+At a timeout `f` of `y` the lane is armed, so `armed_originA` gives the arming writeback `t0 < f`
+behind it, armed on `(t0, f]` -- hence no end of `y` in `[t0 + 1, f)`. The window runs from
+`t0 + 1` to `f`. On it, either the writeback swapped (head valid at `t0 + 1`) or it did not and
+S3b's window premises hold (`NoSwapWin6`). -/
+
+/-- **S3b's no-swap window** from `A` to the timeout `d` cycles later: the head empty at the
+start, a buffered word untagged, `hpet` (k6_pc1_first), `hsp` (edge_tag), the charges within `B`,
+and the timing `23 + B < d`. -/
+def NoSwapWin6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (y : Lane) (A : EngBA) (B d : Nat) : Prop :=
+  23 + B < d ∧ A.X.x.e.headValid y = false ∧ (A.X.x.buf y = true → A.X.bedge y = false) ∧
+  (∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.pst = .scan →
+      (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pst
+        ≠ .scan →
+      (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pl = y →
+      pett (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.now = false) ∧
+  (∀ j, j < 23 + B → (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.pedge = true →
+      Hit y (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.spareValid y = false) ∧
+  chargeSumT6 P win usb sreq isArm edge ftwt pett kt y (23 + B) A ≤ B
+
+/-- **`hedge_of_keep6`'s timeout premise over a run** (`hT`), from each timeout's window: the
+arming behind it swapped (head valid after its writeback) or met S3b's no-swap window, and the
+timeout keeps the head (`hkeep`, contract `k6_timeout_keep`). -/
+theorem hT_of_windows6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (A0 : EngBA) (y : Lane) (hy : P.live y = true) (t : Nat)
+    (h0a : A0.armed y = false) (hnc : ArmNCA A0)
+    (hW : ∀ j, j ≤ t → Wf6 (runBT6 P win usb sreq isArm edge ftwt pett kt j A0).X)
+    (hkeep : ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y)
+    (hwinw : ∀ t0 f, t0 < f → f < t →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt t0 A0).arms P isArm y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0).X.x.e.headValid y = true ∨
+      ∃ B, NoSwapWin6 P win usb sreq isArm edge ftwt pett kt y
+        (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0) B (f - (t0 + 1))) :
+    ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true ∧
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+        = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y := by
+  intro f hf htmo
+  have hsh : ∀ s j, runBT6 P win usb sreq isArm edge ftwt pett kt j
+      (runBT6 P win usb sreq isArm edge ftwt pett kt s A0)
+      = runBT6 P win usb sreq isArm edge ftwt pett kt (s + j) A0 :=
+    fun s j => (runBT6_add P win usb sreq isArm edge ftwt pett kt s j A0).symm
+  have he : (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).ends win y = true := by
+    unfold EngBA.ends; rw [htmo]; simp
+  have harmf : (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).armed y = true := by
+    cases ha : (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).armed y
+    · rw [(unarmed_ends win _ y ha).2] at he; exact absurd he (by decide)
+    · rfl
+  obtain ⟨t0, ht0, hm0, -, hp⟩ := armed_originA P win usb sreq isArm edge
+    (fun n => runBT6 P win usb sreq isArm edge ftwt pett kt n A0)
+    (isRun_runBT6 P win usb sreq isArm edge ftwt pett kt A0) y h0a f harmf
+  have hfe : t0 + 1 + (f - (t0 + 1)) = f := by omega
+  have hW' : ∀ j, j ≤ f - (t0 + 1) → Wf6 (runBT6 P win usb sreq isArm edge ftwt pett kt j
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0)).X := fun j hj => by
+    rw [hsh]; exact hW _ (by omega)
+  have hnc' := armNCA_run6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0 hnc
+  have harm' : (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0).armed y = true :=
+    hp (t0 + 1) (by omega) (by omega)
+  have hfl' : ∀ j, j < f - (t0 + 1) → (runBT6 P win usb sreq isArm edge ftwt pett kt j
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0)).ends win y = false := by
+    intro j hj
+    rw [hsh]
+    have ha : (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1 + j + 1) A0).armed y = true :=
+      hp _ (by omega) (by omega)
+    rw [runBT6_succ, armed_stepBT6] at ha
+    cases hen : (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1 + j) A0).ends win y
+    · rfl
+    · rw [hen] at ha; simp at ha
+  have hkeep' : (runBT6 P win usb sreq isArm edge ftwt pett kt (f - (t0 + 1))
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0)).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (f - (t0 + 1))
+        (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0)).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt (f - (t0 + 1))
+          (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0)).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt (f - (t0 + 1))
+          (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0)).X.x.e.now y := by
+    rw [hsh, hfe]; exact hkeep f hf htmo
+  rcases hwinw t0 f ht0 hf hm0 htmo with hv | ⟨B, hd, hh, hb0, hpet, hsp, hB⟩
+  · have r := tmo_keep_swapT6 P win usb sreq isArm edge ftwt pett kt y _ (f - (t0 + 1))
+      hW' hnc' harm' hfl' hv hkeep'
+    rw [hsh, hfe] at r; exact r
+  · have r := tmo_keep_noswapT6 P win usb sreq isArm edge ftwt pett kt y hy _ B (f - (t0 + 1))
+      hd hW' hnc' harm' hfl' hh hb0 hpet hsp hB hkeep'
+    rw [hsh, hfe] at r; exact r
+
+/-- **`head_valid_runBT6`'s `hedge` from the keep and the windows**: `KeepTag` at every edge,
+`hT_of_windows6` at every timeout -- no head premise at a timeout left. -/
+theorem hedge_of_windows6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (A0 : EngBA) (y : Lane) (hy : P.live y = true) (t : Nat)
+    (hK : KeepTag P win usb sreq isArm edge ftwt pett kt A0)
+    (h0a : A0.armed y = false) (hnc : ArmNCA A0)
+    (hW : ∀ j, j ≤ t → Wf6 (runBT6 P win usb sreq isArm edge ftwt pett kt j A0).X)
+    (hkeep : ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y)
+    (hwinw : ∀ t0 f, t0 < f → f < t →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt t0 A0).arms P isArm y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0).X.x.e.headValid y = true ∨
+      ∃ B, NoSwapWin6 P win usb sreq isArm edge ftwt pett kt y
+        (runBT6 P win usb sreq isArm edge ftwt pett kt (t0 + 1) A0) B (f - (t0 + 1))) :
+    ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).ends win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.base.hasEdge y
+        (kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y) = true :=
+  hedge_of_keep6 P win usb sreq isArm edge ftwt pett kt A0 y t hK
+    (hT_of_windows6 P win usb sreq isArm edge ftwt pett kt A0 y hy t h0a hnc hW hkeep hwinw)
+
 end
 
 end JLane
@@ -165,3 +285,5 @@ end JLane
 #print axioms JLane.pc1_head_heldAtT6
 #print axioms JLane.tmo_keep_noswapT6
 #print axioms JLane.tmo_keep_swapT6
+#print axioms JLane.hT_of_windows6
+#print axioms JLane.hedge_of_windows6

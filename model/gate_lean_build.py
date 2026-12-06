@@ -420,6 +420,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6KeepTmo.lean (S6 keep premise, timeout half, 12-06): the head valid at an FT timeout,
        # holding the kept index -- S3b's step exported (no swap: 23 + B < d; swap: held)
        "pc1_head_atT6", "pc1_head_heldAtT6", "tmo_keep_noswapT6", "tmo_keep_swapT6",
+       # ... wired over the run: each timeout's window from its arming (armed_originA);
+       # head_valid_runBT6's hedge with no head premise at a timeout
+       "hT_of_windows6", "hedge_of_windows6",
        # K6Count.lean (S4c item 3, piece 1a): the closure's counting lemmas for cntA along any
        # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
        "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",
