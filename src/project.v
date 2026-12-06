@@ -2521,10 +2521,10 @@ module pe_pit_s12 #(parameter integer AW = 9) (
 `define P_TWO    s3_q[28]                   // ... a second frame was seen
 `define P_PZ     s3_d[8:0]                  // ... m_0's byte
 // writes: one per register (yosys refuses some multi-register LHS concatenations)
-`define P_G_W(x) begin n[7:0] <= (x) >> 24; bh[8:0] <= (x) >> 15; bp[14:0] <= (x); end  // count-ok: shift amounts of a packed word
-`define P_A2_W(x) begin acc_s3[74:69] <= (x) >> 3; wb[2:0] <= (x); end
-`define P_J_W(x) begin x_ph <= (x) >> 6; why <= (x) >> 3; cls <= (x); end
-`define P_BI_W(x) begin f_clock <= (x) >> 2; f_manch <= (x) >> 1; f_nrzi <= (x); end
+`define P_G_W(x) begin {n[7:0], bh[8:0], bp[14:0]} <= (x); end  // W1 (12-05): one 32-bit write, was three shifted ones
+`define P_A2_W(x) begin {acc_s3[74:69], wb[2:0]} <= (x); end   // W1: one 9-bit write
+`define P_J_W(x) begin {x_ph, why, cls} <= (x); end            // W1: one 8-bit write
+`define P_BI_W(x) begin {f_clock, f_manch, f_nrzi} <= (x); end // W1: one 3-bit write
 `define P_NV_W(x) begin f_irreg <= (x) >> 1; f_atry <= (x); end
   localparam [6:0] P_R0 = 7'd68, P_R1 = 7'd69, P_R2 = 7'd70, P_R3 = 7'd71, P_E0 = 7'd72, P_E1 = 7'd73,
                    P_E2 = 7'd74, P_E3 = 7'd75, P_G1 = 7'd76, P_G2 = 7'd77, P_D1 = 7'd78, P_D2 = 7'd79,
@@ -2956,9 +2956,9 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             end
             S_ST2: begin
               if (x_iv == OVF || m_r > 29'd15) begin
-                acc_s2[17:9] <= acc_s2[17:9] + 9'd1; acc_s2[54 + x_lvl] <= 1'b1;      // IDLE, ILV
+                acc_s2[17:9] <= acc_s2[17:9] + 9'd1; acc_s2[7'd54 + {6'd0, x_lvl}] <= 1'b1;      // IDLE, ILV
               end else begin
-                acc_s2[8:0] <= acc_s2[8:0] + 9'd1; acc_s2[56 + x_lvl] <= 1'b1;        // BODY, BLV
+                acc_s2[8:0] <= acc_s2[8:0] + 9'd1; acc_s2[7'd56 + {6'd0, x_lvl}] <= 1'b1;        // BODY, BLV
                 if (m_r == 29'd1) acc_s2[58] <= 1'b1;
                 else if (m_r == 29'd2) acc_s2[59] <= 1'b1;
                 else acc_s2[60] <= 1'b1;
