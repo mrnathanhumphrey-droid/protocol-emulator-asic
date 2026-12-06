@@ -193,12 +193,25 @@ class ImageFacts:
             is_arm = w["op"] == self.op_arm
             ft = is_arm and bool(w["mod"] & self.mod_ft)
         ftw = [bool(ft and B.arms_a(A, l, ret, True)) for l in range(K)]
+        # the tag (12-05, RTL-6 desk): an issue is TAGGED when it fetches PC+2 of an FT ARM the
+        # lane still holds -- the ARM in the head (pc == paddr - 2) or in the spare behind the
+        # head (pc == paddr - 3, spare valid). Armed or not: piece 3 tags the edge word's fetch at
+        # the ARM's capture, before its writeback (Lean TagProv.iss does not ask for armed).
         pet = False
         tgt = B.issue_target(P_OF[0], A, sreq)
         if tgt is not None and t + 1 < len(rows):
             w_, _idx = tgt
-            pet = bool(A["armed"][w_] and gh["ft"][w_]
-                       and rows[t + 1]["paddr"] == gh["pc"][w_] + 2)
+            pa = rows[t + 1].get("paddr", -1)
+            hpc = r["pc"][w_] if "pc" in r else None
+            if pa is not None and pa >= 2 and hpc is not None and hpc >= 0:
+                a_ = pa - 2
+                try:
+                    wa = self.word(a_)
+                except KeyError:
+                    wa = None
+                if wa is not None and wa["op"] == self.op_arm and wa["mod"] & self.mod_ft:
+                    spare = x["actv"][w_][not x["sel"][w_]]
+                    pet = hpc == a_ or (hpc == a_ - 1 and spare)
         arm_pc = r["pc"][x["cur"]] if x["st"] == "wb" else None
         return {"is_arm": is_arm, "ftw": ftw, "pet": pet, "arm_pc": arm_pc}
 
@@ -457,7 +470,9 @@ def self_test(seeds=4, cycles=3000):
     rows2[777]["sel"][2] = not rows2[777]["sel"][2]
     rep = replay(P, rows2, OracleFacts())
     if not rep["divergence"] or rep["divergence"][0] != 777 or \
-            [b[0] for b in rep["divergence"][1]] != ["sel"]:
+            "sel" not in [b[0] for b in rep["divergence"][1]]:
+        # the spare tags are read through `sel` (compared by effect), so a sel flip can also
+        # name sedge; the check is that the flip is found at its row, by `sel`
         fails.append("planted sel flip at row 777 not reported there: %s" % (rep["divergence"],))
     # 2b. the slot tags by effect: a flipped HEAD tag is not a divergence; a flipped tag on a
     #     VALID SPARE is, at its row, as sedge
@@ -601,21 +616,24 @@ def _image_units():
         if f["is_arm"] != want_arm or f["ftw"][1] != want_ft:
             fails.append("image decode at word %d: is_arm %s ftw %s (want %s %s)"
                          % (pc, f["is_arm"], f["ftw"][1], want_arm, want_ft))
-    # pet: lane 2 armed by an FT ARM at word 40; an issue to lane 2 fetching word 42 is tagged,
-    # word 41 is not
-    for paddr, want in ((42, True), (41, False)):
+    # pet (12-05): lane 2 holds an FT ARM at word 10 (NOT armed: the tag comes at capture).
+    # Head = the ARM: fetching 12 is tagged, 11 is not. ARM in the spare (head word 9): fetching
+    # 12 is tagged. After the ARM retired (head = PC+1, word 11): fetching 12 is NOT tagged.
+    words2 = dict(words)
+    words2[9] = dec(I.act(I.OP_LEVEL, 2, 1, 30))
+    F2 = ImageFacts(words2)
+    for hpc, spare, paddr, want in ((10, False, 12, True), (10, False, 11, False),
+                                    (9, True, 12, True), (11, False, 12, False)):
         A = B.a0_k6()
         x = A["X"]["x"]
-        A["armed"][2] = True
-        A["armE"][2] = FAR
         x["prr"] = 2
-        x["actv"][2] = [True, False]
-        gh = {"nr": [0] * K, "ft": [False, False, True, False, False], "pc": [None, None, 40, None,
-                                                                             None]}
-        rows = [{"ret": True, "pc": [0] * K}, {"paddr": paddr}]
-        f = F.facts(0, rows, A, gh, None)
+        x["actv"][2] = [True, spare]
+        gh = {"nr": [0] * K, "ft": [False] * K, "pc": [None] * K}
+        rows = [{"ret": True, "pc": [0, 0, hpc, 0, 0]}, {"paddr": paddr}]
+        f = F2.facts(0, rows, A, gh, 2)            # the slot requester names lane 2
         if f["pet"] != want:
-            fails.append("pet at paddr %d: %s (want %s)" % (paddr, f["pet"], want))
+            fails.append("pet head %d spare %s paddr %d: %s (want %s)"
+                         % (hpc, spare, paddr, f["pet"], want))
     return fails
 
 
@@ -631,7 +649,10 @@ def main(argv):
     img = bytes.fromhex(raw.decode()) if argv[1].endswith(".hex") else raw
     I = _pe_isa()
     P = {"live": [bool(I.read_header(img, l).get("live", 1)) for l in range(K)],
-         "dly": [I.read_header(img, l)["t"] for l in range(K)], "pick": False}
+         "dly": [I.read_header(img, l)["t"] for l in range(K)], "pick": True}
+    # pick on (12-05, RTL-6 desk): the RTL's branch 1 serves the registered (b') pick pf_q (agent
+    # 1: 2,317 of 2,317 branch-1 issues on quick_b7); winq is computed from the trace's `pick`
+    # column (pf_w) through winqNext's pfPick, one cycle later
     rep = replay(P, rows, ImageFacts.from_image(img))
     print(format_report(rep))
     return 0 if rep["ok"] else 1

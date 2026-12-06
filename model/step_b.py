@@ -950,9 +950,39 @@ def a0_k6(usb_on=False, now=0):
 
 
 def k_kept(gh, A):
-    """The kept index per lane (OrderH.hidxA): the word after the ARM (index `nr` just after its
-    retirement), or after an FT ARM's edge the word after that (PC+2)."""
-    return [gh["nr"][l] + (1 if gh["ft"][l] and hit_a(A, l) else 0) for l in range(K)]
+    """The kept index per lane, in FETCH order (12-05, RTL-6 desk; K6Ord.Ord6 / OrderH: indices
+    number words as fetched, and on K6 the edge word may be fetched before PC+1):
+      * an FT edge (the hit) keeps the TAGGED word -- the edge word (K1 / FTKEEP): the valid
+        slot whose tag is set, else the tagged buffer, else the tagged in-flight fetch;
+      * otherwise (a timeout, Lean `keepT`) the head's index if the head is valid, else the
+        in-flight fetch of the lane (K5's survive), else the next index.
+    `gh` is kept for the call shape; the old program-order rule (nr + 1 on an FT edge) gave the
+    edge word PC+1's index on K6 and kept the wrong word."""
+    X = A["X"]
+    x = X["x"]
+    out = []
+    for l in range(K):
+        held = nslots(x, l) + (1 if x["buf"][l] else 0)
+        nxt = x["nr"][l] + held
+        if gh["ft"][l] and hit_a(A, l):
+            k = None
+            for s_ in (x["sel"][l], not x["sel"][l]):
+                if x["actv"][l][s_] and X["sedge"][l][s_]:
+                    k = x["sq"][l][s_]
+                    break
+            if k is None and x["buf"][l] and X["bedge"][l]:
+                k = x["bsq"][l]
+            if k is None and X["pedge"] and x["pst"] != "scan" and x["pl"] == l and not X["pkill"]:
+                k = x["psq"]
+            out.append(nxt if k is None else k)
+        else:
+            # Lean keepT: the head if valid; else the next word to retire (index nr) -- which,
+            # in flight, is K5's survive (Ord6.o4: an in-flight fetch carries nr + nslots)
+            if x["actv"][l][x["sel"][l]]:
+                out.append(x["sq"][l][x["sel"][l]])
+            else:
+                out.append(x["nr"][l])
+    return out
 
 
 def issue_target(P, A, sreq):
@@ -988,7 +1018,27 @@ def gh_track(gh, A, ext, A2):
             gh["ft"][l] = bool(_g(ext, "ftw", [False] * K)[l])
 
 
-def _rand_ext_k6(P, A, rng, gh, arm_rate, ft_rate):
+def _flush_ok(P, A, ext):
+    """Lean FlushKill.FlushOk part 2 (part 1 holds by winA): in a cycle that flushes lane l, the
+    port issues no fetch for l. The RTL meets it by its ft_flush mask; Ord6 / ord6_step assume it."""
+    fl = [ends_a(A, l, ext["win"]) for l in range(K)]
+    t = issue_target(P, A, ext["sreq"])
+    return t is None or not fl[t[0]]
+
+
+def _rand_ext_k6(P, A, rng, gh, arm_rate, ft_rate, tries=50):
+    """Random inputs that meet Lean's FlushOk (12-06): re-drawn until no fetch issues for a lane
+    flushed in the same cycle (the 12-05 finding: seed 5 broke Ord6 at cycle 81 by issuing for
+    a lane in its flush cycle). `_premise_broken` marks a draw that never met it."""
+    for _ in range(tries):
+        ext = _draw_ext_k6(P, A, rng, gh, arm_rate, ft_rate)
+        if _flush_ok(P, A, ext):
+            return ext
+    ext["_premise_broken"] = True
+    return ext
+
+
+def _draw_ext_k6(P, A, rng, gh, arm_rate, ft_rate):
     x = A["X"]["x"]
     rel = [l for l in range(K) if P["live"][l] and x["ts"][l] <= x["now"]]
     win = rng.choice(rel) if rel and rng.random() < 0.8 else None
@@ -1029,7 +1079,7 @@ def self_test_k6(seeds=10, cycles=20000):
     `nr` together, where the clean step relabels and the mutant does not."""
     global K6_MUT
     n = {"surv": 0, "flush": 0, "ftw": 0, "nwk": 0, "nwk_off": 0, "pet": 0,
-         "mf_nw_raw": 0, "mf_no_relabel": 0, "surv_id": 0}
+         "mf_nw_raw": 0, "mf_no_relabel": 0, "surv_id": 0, "broken": 0}
     for seed in range(seeds):
         for phase in ("quiet", "ft"):
             rng = random.Random(7000 + seed * 2 + (phase == "ft"))
@@ -1039,6 +1089,7 @@ def self_test_k6(seeds=10, cycles=20000):
             gh = {"nr": [0] * K, "ft": [False] * K}
             for _ in range(cycles):
                 ext = _rand_ext_k6(P, A, rng, gh, 0.25, 0.0 if phase == "quiet" else 0.6)
+                n["broken"] += bool(ext.get("_premise_broken"))
                 win = ext["win"]
                 fl = [ends_a(A, l, win) for l in range(K)]
                 tm = [tmo_a(A, l, win) for l in range(K)]
@@ -1103,9 +1154,10 @@ def self_test_k6(seeds=10, cycles=20000):
         return 1
     print("step_bt6 self-test: %d seeds x %d cycles x 2 phases: quiet == step_btr; FT writebacks "
           "%d (no-swap %d, swap %d), tagged issues %d, flushes %d, survives %d (relabel the identity at "
-          "all %d); must-fires RED: nw_raw on %d cycles, no_relabel (planted) on %d" % (
+          "all %d); must-fires RED: nw_raw on %d cycles, no_relabel (planted) on %d; inputs meet "
+          "FlushOk on all but %d draws" % (
               seeds, cycles, n["ftw"], n["nwk"], n["nwk_off"], n["pet"], n["flush"], n["surv"],
-              n["surv_id"], n["mf_nw_raw"], n["mf_no_relabel"]))
+              n["surv_id"], n["mf_nw_raw"], n["mf_no_relabel"], n["broken"]))
     return 0
 
 
