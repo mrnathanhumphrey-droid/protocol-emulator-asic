@@ -52,6 +52,7 @@ Must-fires (each RED somewhere in its image's sweep, by its assertion):
   M_TMO_TAG_KEEP   tag the K6 drop empties a slot, keeps its tag    TAGSTALE (slot; 11-24, loop)
   M_FT_TAG_LOST        the edge tag lost when its word moves           FTKEEP
   M_FT_SCAN_RACE   K9  the scan selects a flushing lane (11-14)        K9 (ScanOk)
+  M_FT_USB_NORAISE K9  the scan fetches in an FT timeout cycle (12-06) K9TMO (on fall_t3)
 Piece 4 (Wilson 11-20 / 11-22), the scheduler contracts, on the same images:
   M_K10_EARLY      K10 an edge acting in its arming writeback cycle   K10
   M_K11_EARLY      K11 an armed lane released before its deadline     K11 (reworded 11-22 (b))
@@ -100,14 +101,17 @@ FLIP_LO, FLIP_HI = -6, 150   # the flip, relative to the image's first arming (o
 #: PC+2 -- the usbdev / L*_seq placement the loader keeps legal -- loads and runs with SLOTORD / FTTMO /
 #: FTKEEP silent (the clean build below demands no asserts); timeout 40 and 2
 IMAGES = ("dw1", "fall", "loop", "spare", "quick", "quick_b7", "parkft", "parkqual", "dwrace", "dwrace2",
-          "parkpp", "fall_b2_t1", "plain1", "plain2", "plain1_t2", "plain2_t2")
+          "parkpp", "fall_b2_t1", "plain1", "plain2", "plain1_t2", "plain2_t2", "fall_t3")
 #: the flip window per image, relative to its first arming (the buffered case sits at wb + 1)
 WINDOW = {"dw1": (-6, 21), "dwrace": (-6, 21), "dwrace2": (-6, 21), "parkpp": (-6, 21),
           "fall_b2_t1": (-6, 21)}
 #: the V2E1 witnesses: dw_image(n, ds, wd) at their own timeout (found 11-24, 76 of 320 images)
 RACE = {"dwrace": (1, 2, 8, 2), "dwrace2": (2, 6, 4, 16)}
 #: an image at its own timeout: name -> (the image it is, the timeout)
-TMOS = {"fall_b2_t1": ("fall_b2", 1), "plain1_t2": ("plain1", 2), "plain2_t2": ("plain2", 2)}
+#: `fall_t3` (12-06, K9TMO's must-fire): fall at timeout 3 -- under M_FT_USB_NORAISE the lane's FT
+#: words come by refill and the scan fetches for it in its timeout cycle; clean, both are held first
+TMOS = {"fall_b2_t1": ("fall_b2", 1), "plain1_t2": ("plain1", 2), "plain2_t2": ("plain2", 2),
+        "fall_t3": ("fall", 3)}
 STATS = ("ftraise", "keepslot", "keepbuf", "keepcap", "keepnone", "fttmo", "tagmove")
 #: counted but NOT required: the edge word ABSENT at an FT edge (the refetch branch) -- 0 over
 #: 3,253 runs; agent 2's "never absent" lemma decides it (Wilson 11-22), so it is reported, not
@@ -159,6 +163,11 @@ MUTANTS = [
     # that keeps a dropped slot untagged
     ("M_TMO_TAG_KEEP", "tag", "the K6 drop empties a slot and keeps its tag", ("loop", "fall"),
      ("TAGSTALE",)),
+    # K9TMO (12-06, agent 2: K6's FlushOk covers timeout flushes): K9 widened to the FT timeout.
+    # Clean, both FT words are held before the ARM arms, so no scan fetch can meet the timeout;
+    # with no early raise (the words come by refill) the scan fetches for the lane in that cycle
+    ("M_FT_USB_NORAISE", "K9", "the scan fetches for a lane in its FT timeout cycle", ("fall_t3",),
+     ("K9TMO",)),
 ]
 
 #: THE PARK WITNESS (Wilson 11-23, item 2): lane 0 an open-drain clocked lane that WRITES, idles

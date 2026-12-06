@@ -3646,6 +3646,7 @@ module pe_engine #(
   // what its must-fire changes. K9 ScanOk: a flushed lane's scan issues no fetch for it.
   reg               ck_k9v = 1'b0;
   reg [N_LANES-1:0] ck_k9f;
+  reg [N_LANES-1:0] ck_k9t = {N_LANES{1'b0}};   // K9's timeout clause (12-06): the lane its FT timeout flushed
   // a decision cycle as the dispatcher reads it, and readiness recomputed from the release
   // term, the head and the flag enable (sched_names_ready's "some lane ready")
   wire              ck_dec = (st == ST_IDLE) && primed && !config_err;
@@ -3818,12 +3819,20 @@ module pe_engine #(
       ck_tl <= winner;
       ck_ta <= l_pc[winner] + ACT_BYTES[AW-1:0];
       // ---- piece 4: the scheduler contracts ----
-      // K9 (ScanOk): the scan of a cycle in which lane l is flushed issues no fetch for l
+      // K9 (ScanOk): the scan of a cycle in which lane l is flushed issues no fetch for l.
+      // Widened 12-06 (agent 2, K6's FlushOk covers timeout flushes): a flush is the FT
+      // EDGE or the FT TIMEOUT (`ck_tmo`, the K6 drop). At a timeout no scan guard is
+      // needed -- both FT words are captured before the ARM arms (measured 12-06: 54,891
+      // timeouts, PC+1 held at every one) -- so this clause checks that, every run.
       if (ck_k9v && pst != P_SCAN && ck_k9f[pl])
         if (ck_live) $display("*** ASSERT pe_engine K9: the scan issued a fetch for lane %0d in the cycle its FT edge flushed it, at %0t",
                  pl, $time);
+      if (ck_k9v && pst != P_SCAN && ck_k9t[pl])
+        if (ck_live) $display("*** ASSERT pe_engine K9TMO: the scan issued a fetch for lane %0d in the cycle its FT timeout flushed it, at %0t",
+                 pl, $time);
       ck_k9v <= hdr_done && (pst == P_SCAN);
       ck_k9f <= ft_edge_flush;
+      ck_k9t <= {{(N_LANES-1){1'b0}}, ck_tmo} << winner;
       for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1)
         // K10: an edge acts only from the arming writeback + 1
         if (arm_hit[ck_k] && st == ST_WB && cur == ck_k[LW-1:0] && cur_act[ACT_W-1 -: OP_W] == OP_ARM)

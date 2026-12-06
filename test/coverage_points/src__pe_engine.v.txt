@@ -1,4 +1,4 @@
-# uncovered toggle points of src/pe_engine.v: 2472 -- the list behind its TOGGLE_CEILING
+# uncovered toggle points of src/pe_engine.v: 2424 -- the list behind its TOGGLE_CEILING
 # data: probe_cov/merged.dat -- the 12-03 sweep at ebfa21e (508 arms x 3 reset modes, the modes run concurrently; pinned 5.053, local WSL); 12-03 re-record from CI 47247649844's cov shard (87b1f3d): +74 l_lpw (V2E6), -4 l_loop
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
@@ -201,7 +201,6 @@
 1 pe_engine g_rec[1].on.r_half[9]:1->0
 1 pe_engine g_rec[1].on.r_head[7]:0->1
 1 pe_engine g_rec[1].on.r_head[7]:1->0
-1 pe_engine g_rec[1].on.r_sjw[0]:1->0
 1 pe_engine g_rec[1].on.r_sjw[10]:0->1
 1 pe_engine g_rec[1].on.r_sjw[10]:1->0
 1 pe_engine g_rec[1].on.r_sjw[11]:0->1
@@ -214,17 +213,6 @@
 1 pe_engine g_rec[1].on.r_sjw[14]:1->0
 1 pe_engine g_rec[1].on.r_sjw[15]:0->1
 1 pe_engine g_rec[1].on.r_sjw[15]:1->0
-1 pe_engine g_rec[1].on.r_sjw[1]:1->0
-1 pe_engine g_rec[1].on.r_sjw[2]:1->0
-1 pe_engine g_rec[1].on.r_sjw[3]:1->0
-1 pe_engine g_rec[1].on.r_sjw[4]:0->1
-1 pe_engine g_rec[1].on.r_sjw[4]:1->0
-1 pe_engine g_rec[1].on.r_sjw[5]:0->1
-1 pe_engine g_rec[1].on.r_sjw[5]:1->0
-1 pe_engine g_rec[1].on.r_sjw[6]:0->1
-1 pe_engine g_rec[1].on.r_sjw[6]:1->0
-1 pe_engine g_rec[1].on.r_sjw[7]:0->1
-1 pe_engine g_rec[1].on.r_sjw[7]:1->0
 1 pe_engine g_rec[1].on.r_sjw[8]:0->1
 1 pe_engine g_rec[1].on.r_sjw[8]:1->0
 1 pe_engine g_rec[1].on.r_sjw[9]:0->1
@@ -249,7 +237,6 @@
 1 pe_engine g_rec[2].on.r_half[9]:1->0
 1 pe_engine g_rec[2].on.r_head[31]:0->1
 1 pe_engine g_rec[2].on.r_head[31]:1->0
-1 pe_engine g_rec[2].on.r_sjw[0]:1->0
 1 pe_engine g_rec[2].on.r_sjw[10]:0->1
 1 pe_engine g_rec[2].on.r_sjw[10]:1->0
 1 pe_engine g_rec[2].on.r_sjw[11]:0->1
@@ -262,17 +249,6 @@
 1 pe_engine g_rec[2].on.r_sjw[14]:1->0
 1 pe_engine g_rec[2].on.r_sjw[15]:0->1
 1 pe_engine g_rec[2].on.r_sjw[15]:1->0
-1 pe_engine g_rec[2].on.r_sjw[1]:1->0
-1 pe_engine g_rec[2].on.r_sjw[2]:1->0
-1 pe_engine g_rec[2].on.r_sjw[3]:1->0
-1 pe_engine g_rec[2].on.r_sjw[4]:0->1
-1 pe_engine g_rec[2].on.r_sjw[4]:1->0
-1 pe_engine g_rec[2].on.r_sjw[5]:0->1
-1 pe_engine g_rec[2].on.r_sjw[5]:1->0
-1 pe_engine g_rec[2].on.r_sjw[6]:0->1
-1 pe_engine g_rec[2].on.r_sjw[6]:1->0
-1 pe_engine g_rec[2].on.r_sjw[7]:0->1
-1 pe_engine g_rec[2].on.r_sjw[7]:1->0
 1 pe_engine g_rec[2].on.r_sjw[8]:0->1
 1 pe_engine g_rec[2].on.r_sjw[8]:1->0
 1 pe_engine g_rec[2].on.r_sjw[9]:0->1
@@ -301,7 +277,6 @@
 1 pe_engine g_rec[3].on.r_half[9]:1->0
 1 pe_engine g_rec[3].on.r_head[31]:0->1
 1 pe_engine g_rec[3].on.r_head[31]:1->0
-1 pe_engine g_rec[3].on.r_sjw[0]:1->0
 1 pe_engine g_rec[3].on.r_sjw[10]:0->1
 1 pe_engine g_rec[3].on.r_sjw[10]:1->0
 1 pe_engine g_rec[3].on.r_sjw[11]:0->1
@@ -314,17 +289,6 @@
 1 pe_engine g_rec[3].on.r_sjw[14]:1->0
 1 pe_engine g_rec[3].on.r_sjw[15]:0->1
 1 pe_engine g_rec[3].on.r_sjw[15]:1->0
-1 pe_engine g_rec[3].on.r_sjw[1]:1->0
-1 pe_engine g_rec[3].on.r_sjw[2]:1->0
-1 pe_engine g_rec[3].on.r_sjw[3]:1->0
-1 pe_engine g_rec[3].on.r_sjw[4]:0->1
-1 pe_engine g_rec[3].on.r_sjw[4]:1->0
-1 pe_engine g_rec[3].on.r_sjw[5]:0->1
-1 pe_engine g_rec[3].on.r_sjw[5]:1->0
-1 pe_engine g_rec[3].on.r_sjw[6]:0->1
-1 pe_engine g_rec[3].on.r_sjw[6]:1->0
-1 pe_engine g_rec[3].on.r_sjw[7]:0->1
-1 pe_engine g_rec[3].on.r_sjw[7]:1->0
 1 pe_engine g_rec[3].on.r_sjw[8]:0->1
 1 pe_engine g_rec[3].on.r_sjw[8]:1->0
 1 pe_engine g_rec[3].on.r_sjw[9]:0->1
@@ -361,7 +325,6 @@
 1 pe_engine g_rec[4].on.r_head[6]:1->0
 1 pe_engine g_rec[4].on.r_head[7]:0->1
 1 pe_engine g_rec[4].on.r_head[7]:1->0
-1 pe_engine g_rec[4].on.r_sjw[0]:1->0
 1 pe_engine g_rec[4].on.r_sjw[10]:0->1
 1 pe_engine g_rec[4].on.r_sjw[10]:1->0
 1 pe_engine g_rec[4].on.r_sjw[11]:0->1
@@ -374,17 +337,6 @@
 1 pe_engine g_rec[4].on.r_sjw[14]:1->0
 1 pe_engine g_rec[4].on.r_sjw[15]:0->1
 1 pe_engine g_rec[4].on.r_sjw[15]:1->0
-1 pe_engine g_rec[4].on.r_sjw[1]:1->0
-1 pe_engine g_rec[4].on.r_sjw[2]:1->0
-1 pe_engine g_rec[4].on.r_sjw[3]:1->0
-1 pe_engine g_rec[4].on.r_sjw[4]:0->1
-1 pe_engine g_rec[4].on.r_sjw[4]:1->0
-1 pe_engine g_rec[4].on.r_sjw[5]:0->1
-1 pe_engine g_rec[4].on.r_sjw[5]:1->0
-1 pe_engine g_rec[4].on.r_sjw[6]:0->1
-1 pe_engine g_rec[4].on.r_sjw[6]:1->0
-1 pe_engine g_rec[4].on.r_sjw[7]:0->1
-1 pe_engine g_rec[4].on.r_sjw[7]:1->0
 1 pe_engine g_rec[4].on.r_sjw[8]:0->1
 1 pe_engine g_rec[4].on.r_sjw[8]:1->0
 1 pe_engine g_rec[4].on.r_sjw[9]:0->1

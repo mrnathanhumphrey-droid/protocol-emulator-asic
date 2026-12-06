@@ -63,7 +63,7 @@ MUST_FIRE: dict = {
         'runner': 'test/run_ftflush.py',
         'build': 'ftflush_%s.vvp' % _m,
         'define': _m,
-        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTKEEP|FTDROP|FTREL|FTTMO|SLOTORD|K9|K10|K11|NAMES|BPRIME|TMOPICK|PARKFLAGS|PARKEND|PARKARM|STRETCHFALSE|TAGSTALE):',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTKEEP|FTDROP|FTREL|FTTMO|SLOTORD|K9|K9TMO|K10|K11|NAMES|BPRIME|TMOPICK|PARKFLAGS|PARKEND|PARKARM|STRETCHFALSE|TAGSTALE):',
         'why': "piece 3 / 4's planted case for %s (Wilson 11-22 / 11-23): the FT flush / scheduler / park checks must report it" % _w,
     } for _m, _w in (
         ('M_FT_DROP_EDGE', 'K1, the edge word not kept'),
@@ -87,7 +87,8 @@ MUST_FIRE: dict = {
         ('M_TMOPICK_DISPATCH', "TMOPICK, the timeout pick dispatching PC+1 in its own cycle (Wilson 11-24)"),
         ('M_PARKARM_MARK', "PARKARM, the park mark set on a push-pull clocked phase that never parks (Wilson 11-24)"),
         ('M_FT_TMO_CAPKEEP', "K6, the timeout's own slot capture left filed (4142, Wilson 11-24)"),
-        ('M_TMO_TAG_KEEP', "TAGSTALE's slot clause, the K6 drop emptying a slot that keeps its tag (11-24)"))},
+        ('M_TMO_TAG_KEEP', "TAGSTALE's slot clause, the K6 drop emptying a slot that keeps its tag (11-24)"),
+        ('M_FT_USB_NORAISE', "K9TMO, K9's timeout clause (12-06): the USB lane's FT words come by refill, and the scan fetches for the lane in its timeout cycle"))},
     # POS-4 (Wilson 12-01, OD-12 route (b)): run_usbaddr's FT must-fires on the device image.
     # M_FT_USB_NORAISE: the USB lane's FT ARM raises no slot request, so the handshake wait's
     # edge word is not ready (kept) at its edge -- FTUSB (and FTKEEP: an untagged copy held).
