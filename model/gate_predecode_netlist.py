@@ -42,6 +42,44 @@ from gate_rowmux_equiv import yosys_argv            # noqa: E402
 # while it takes 5-8 s in CI 47092978014 and locally. Each yosys call now has its own cap; at the cap the
 # gate is red and prints the tail of yosys's own output -- the next CI run names where it stalls.
 YOSYS_CAP_S = 300
+# ⭐ THE RUNNER'S STATE (12-06): CI 47647980106 hit the cap again -- ABC was at call 59 of 154 (~5 s a
+# call) where it takes ~0.01 s a call locally and 1-2 s for all 154 in CI 47668495588 / 47683930947 on
+# the same suite. Pinned to 4 cores under 8 busy loops it still takes 3.8 s, so CPU load is NOT it
+# (measured 12-06). Untested: temp-dir I/O, memory / swap, the yosys <-> yosys-abc pipe handshake.
+# So the gate prints the runner's state before yosys runs, and at the cap the live yosys / abc
+# processes (state, wait channel, age) BEFORE it kills them -- the next stall names its cause.
+STATE_SH = ('echo "nproc $(nproc)  load $(cut -d" " -f1-3 /proc/loadavg)"; '
+            'grep -E "^(MemTotal|MemAvailable|SwapTotal|SwapFree):" /proc/meminfo | tr -s " " | tr "\\n" " "; echo; '
+            'echo "tmp ${TMPDIR:-/tmp}: $(df -h "${TMPDIR:-/tmp}" | tail -1 | tr -s " ")"; '
+            'echo "processes $(ps -e --no-headers | wc -l); oldest:"; '
+            'ps -eo pid,stat,etimes,pcpu,rss,args --sort=-etimes --no-headers | grep -v "ps -eo" | head -4 | cut -c1-110')
+ABC_SH = ('ps -eo pid,ppid,stat,etimes,wchan:24,pcpu,rss,args --no-headers '
+          '| grep -E "yosys|abc" | grep -v grep | head -20 | cut -c1-140')
+
+
+def runner_state(how, label, script):
+    """Print a shell snapshot of the machine yosys runs on (WSL or native Linux). Diagnostic
+    only: it never changes the verdict, and a snapshot that cannot run says so."""
+    # the script goes in on stdin (`bash -s`): wsl.exe re-quotes a `bash -c` argument and mangles it
+    if how == "wsl":
+        argv = ["wsl.exe", "--", "bash", "-s"]
+    elif os.name != "nt":
+        argv = ["bash", "-s"]
+    else:
+        print("  runner %s: (no shell to snapshot on a native Windows suite)" % label)
+        return
+    try:
+        # bytes, not text: Windows text mode would send the script with CRLF line ends
+        r = subprocess.run(argv, input=(script + "\n").encode("utf-8"), capture_output=True,
+                           timeout=30)
+        text = (r.stdout + r.stderr).decode("utf-8", "replace")
+        lines = text.strip().splitlines() or ["(empty, rc %d)" % r.returncode]
+    except subprocess.TimeoutExpired:
+        lines = ["(the snapshot itself took over 30 s)"]
+    except OSError as e:
+        lines = ["(snapshot could not start: %s)" % e]
+    for ln in lines:
+        print("  runner %s: %s" % (label, ln))
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -74,21 +112,25 @@ def netlist(how, sby, work, text, tag):
         fh.write(SCRIPT.format(src=path(src), out=path(out), boxes=" ".join(
             "*%s*" % b for b in BOXES)))
     t0 = time.time()
+    if tag == "tree":
+        runner_state(how, "before", STATE_SH)
     print("  yosys %s ..." % tag)
+    p = subprocess.Popen(yosys_argv(how, sby, work, os.path.basename(ys)), cwd=work,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                         encoding="utf-8", errors="replace")
     try:
-        r = subprocess.run(yosys_argv(how, sby, work, os.path.basename(ys)), cwd=work,
-                           capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=YOSYS_CAP_S)
-    except subprocess.TimeoutExpired as e:
-        out_t = e.stdout or ""
-        if isinstance(out_t, bytes):
-            out_t = out_t.decode("utf-8", "replace")
-        tail = out_t.strip().splitlines()[-12:] or ["(no output)"]
+        r_out, r_err = p.communicate(timeout=YOSYS_CAP_S)
+    except subprocess.TimeoutExpired:
+        runner_state(how, "at cap", STATE_SH)        # BEFORE the kill: the stalled processes still live
+        runner_state(how, "at cap", ABC_SH)
+        p.kill()
+        out_t, _ = p.communicate()
+        tail = (out_t or "").strip().splitlines()[-12:] or ["(no output)"]
         raise RuntimeError("yosys %s TIMED OUT at its %d-s cap; its output tail:\n        %s"
                            % (tag, YOSYS_CAP_S, "\n        ".join(tail)))
     print("  yosys %s done in %.0f s" % (tag, time.time() - t0))
-    if r.returncode != 0 or not os.path.isfile(out):
-        raise RuntimeError("yosys failed: %s" % (r.stdout + r.stderr)[-600:])
+    if p.returncode != 0 or not os.path.isfile(out):
+        raise RuntimeError("yosys failed: %s" % (r_out + r_err)[-600:])
     with open(out, encoding="utf-8") as fh:
         return json.load(fh)
 
