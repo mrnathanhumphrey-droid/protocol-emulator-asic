@@ -1,6 +1,6 @@
 # S6 repoint map: the old armed run → K6's armed run
 
-> **STATUS 12-01 (agent 2): PAUSED for the chip to-do (Nathan).** The Lean arc stops at `f07968e` on `a2/q16a` (local). Proved on K6 since this map was written, and its rows not yet updated (they still read "none"): L1 / L2 (`K6StretchRun.stretch_firstA`, `stretch_after_flushA`, f040495), L3 + the restart window (`K6Head.head_valid_runBT6`, 4690466), K8 (`K6Spacing.spacing_runBT6`, be6301e), hZS (`K6Restart.start_relT6`, `hZS0_runBT6`, `hHS0_runBT6`, f07968e; a timeout restart carries a lag -- ruling point). On resume: B3 (L4 hR on a stretch), B4 (hidxA), B5 (this map's rows + the TagProv / timeout-restart spec for Wilson).
+> **STATUS 12-06 (agent 2): every "none" row has a K6 theorem** (below, with its commit). Measured against the RTL by the RTL-6 replay (section at the end). Owed: the **check** rows' one-line confirmations, TagProv.surv and KeepTag on a trace that exercises them, and the registry repoint (decisions with Nathan).
 
 Agent 2, S5a (2026-11-29). Input to S6, Wilson's ruling point. **Nothing here is repointed yet.**
 The registry (`model/rtl_contracts.py` COMPOSITION / RTL_CONTRACTS, `gate_lean_build.KEY` /
@@ -27,31 +27,31 @@ to state the same thing; **none** = no K6 counterpart yet (owed before the step 
 | step (old theorems) | K6 | K6 theorems |
 |---|---|---|
 | trajectory between flushes (`trajY_runBK`, `trajY_runBK_noflush`, `kill_prov_runBK`) | K6 | `K6Traj.k6_stretch_lift`, `K6Rdy.k6_lift` |
-| the restart (`restart_runBK`) | none | — |
+| the restart (`restart_runBK`) | K6 | `K6Head.buf_flushT6`, `spare_flushT6`, `head_flushT6`, `held12_of_head` (the restart window at `f + 3`: head valid, buffer empty, held 1 or 2), 4690466 |
 | certificate from either start (`head_late_gapT`, `pending_bound_gapT`) | check | trajectory-level; reached through `k6_stretch_lift` |
-| L1 cut at the last flush (`flush_cut`, `restart_head_runBK`, `stretch_after_flush`) | none | — |
-| L2 the first stretch (`stretch_first`) | none | — |
-| L3 `head_valid_runBK` (`head_of_cert`) | none | — |
-| L4 hR on a stretch (`hR_stretch`, `hstart_after_flush`) | none | — |
+| L1 cut at the last flush (`flush_cut`, `restart_head_runBK`, `stretch_after_flush`) | K6 | `K6StretchRun.stretch_after_flushA` (f040495; TagProv.ret narrowed 7e3c1eb), the cut in `K6Head.head_valid_runBT6` |
+| L2 the first stretch (`stretch_first`) | K6 | `K6StretchRun.stretch_firstA` (f040495; 7e3c1eb) |
+| L3 `head_valid_runBK` (`head_of_cert`) | K6 | `K6Head.head_valid_runBT6`: head valid OR armed at `t` (4690466) |
+| L4 hR on a stretch (`hR_stretch`, `hstart_after_flush`) | K6 | `K6HR.hR_stretchA`, `hR_stretchA_D` (f9c5e46): `CertT.hR` on ANY stretch from the run-wide bound `wb_closeA_D`; no start-release condition, so `hstart_after_flush` has no counterpart |
 | L4 hfree, non-ARM writebacks (`hrel_of_gap`, `hR_stretch_gap`, …) | K6 | `K6Free.hfree_runA`, `hrelA_of_gap` (first case) |
 | L4 hfree, ARM writebacks (`armed_after_arm`, `arm_no_dec`, `hrel_bridged`) | K6 | `K6Free.hrelA_of_gap` (second case) |
 | L4 hM part 2 (`hsep_bridged`) | superseded | the span form below (the certificate's rule) |
 | L4 hS, the K11 lemma (`winA_eq_of_K11`, …) | K6 | engine-level, used as is by `K6Close.noDec_pickO` |
 | L4 hM / hS closure in span form (`wb_closeBK_span_K11`, `noDec_zero_K11`, …) | K6 | `K6Close.wb_stepA` / `wb_closeA`; `K6Disarm.wb_closeA_D`. One bound `K y + 2` for every word; `hG: K y + K z ≤ G z`; the disarm count discharged through `hspanD` |
 | bridge (`runBA_proj`, `flushOk_runBA`) | check | not needed if K6's run is the run of record; ScanOk is `Ok6.flok`, carried by `K6Arm.invA_run` |
-| flush spacing K8 (`flush_spacing_runBA`, `flush_spacing_runBK`) | none | — |
+| flush spacing K8 (`flush_spacing_runBA`, `flush_spacing_runBK`) | K6 | `K6Spacing.spacing_runBT6`, `hit_spacing_runBT6`, `no_arms_flush1` (be6301e) |
 | hedge on the bridged run (`armed_origin`, `hedge_runBK`, …) | check | `K6Close.armed_originA` (the arming behind an edge) |
 | hword: the edge word in time (`slot_cap_index`, `held_persist_runBK`) | check | `K6Edge.inSlot_keepT6` |
 | fetch order (`ordBK_run`, `hord_runBK`, `ready_ft_edge_K`) | K6 | `K6Ord.inv6_run`, `K6Edge.ready_ft_edge_K6` |
 | keep premise (`keep_at_hit`, `keepOk_runBK`, `hkeep_runBK`, …) | check | `K6Edge.ts_at_edgeT6`, `K6Ready.edge_survives6` |
-| hidxA (`hidxA_of_head`, `hidxA_runBA`, `ready_ft_edge_head`) | none | — |
+| hidxA (`hidxA_of_head`, `hidxA_runBA`, `ready_ft_edge_head`) | K6 | `K6Keep.KeepTag`, `ready_ft_edge_tag6`, `ready_ft_edge_tagRun6` (18119df): the kept index names the TAGGED slot word, not "ARM + 1" (on K6 the edge word may be fetched before or after PC+1) |
 | contracts hedge-timing / ScanOk (K10, K9) | check | `Ok6` premises of `K6Arm.invA_run` |
 | spare-capture readiness (`ready_*_spare_T`) | K6 | `K6Rdy.ready_pc1_spare_K6`, `ready_pc2_plain_spare_K6`, `ready_pc2_arm_spare_K6` |
 | `ready_ft_edge_T` | K6 | `K6Edge.ready_ft_edge_K6` |
 | `ft_timeout`, the FT ARM at lane offset 0 (`OrderT.ready_ft_timeout_T` / `ft_timeout_captured_T`, on `runBK`) | K6 | `K6Ready.pc1_heldT6` (added 11-29, 4fb4f27): the writeback swapped, PC+1 already the head, held while armed, the head after the timeout's keep (`hkeep`, contract `k6_timeout_keep`) |
 | span_min ⇒ hspan, the release chain (`rel_chainBA_ge`, `rel_chainBK_ge`) | K6 | `K6Close.rel_chainA_ge`; `hspan` / `hspanD` stay the certificate's premises |
 | hRdy (`ready_*_BK`) | K6 | `K6Rdy.ready_pc1_plain_K6`, `ready_pc2_plain_K6`, `ready_pc2_arm_K6` |
-| hZS (`start_rel_runBK`, `hZS0_runBK`, `hHS0_runBK`) | none | — |
+| hZS (`start_rel_runBK`, `hZS0_runBK`, `hHS0_runBK`) | K6 | `K6Restart.start_relT6`, `hZS0_runBT6`, `hHS0_runBT6`, `hlag_hitT6` (f07968e; a timeout restart carries a lag, 0 after an edge) |
 
 The certificate items added on K6, with no old-run step to replace:
 
@@ -66,8 +66,7 @@ The certificate items added on K6, with no old-run step to replace:
 
 The owed step is "the spec engine under K5 per path". On K6 the step is the RTL's: `stepBK6` has
 K5's survive built in, relabelled (`K6Spec.stepBK6`, `K6Ord.surv_of_ord`). Repointing it to K6
-would close the step **without** the `hsurv` premise. That is a status change, so it goes to
-Wilson.
+would close the step **without** the `hsurv` premise. That is a status change: Nathan's call.
 
 ## RTL_CONTRACTS that exist only because of the renaming
 
@@ -93,11 +92,39 @@ read-only probe (11-29) ran the 89-image corpus with the option-3 rows on and of
 | hsrn | offset 1; or offset >= 2 with a port wait | offset 1: `ft_timeout_rr`; no swap -> `pc1_readyT6`, swap -> `pc1_heldT6`. Port wait: the edge request after the writeback leaves `ftk6` true, no swap, head empty -> `pc1_readyT6` | offset 1 `ft_edge_startup`, port wait: out of `ft_edge` (margin 0 < wait); both on the 25 + B floor, `K6Pc2.pc2_edge_headT6` (23 + B, no held-edge-word premise) | covered |
 | hsurv | T < FILL + 2 * wait + L: PC+1 in flight at the timeout | K6's step lets it land (`survK`); `K6Ord.surv_of_ord` derives `Ok6.surv`, no premise. Past offset 0: `pc1_readyT6`'s room puts PC+1 in the head before the deadline, or it is dropped from ready and charged (`xr`, `K6Tmo.wb_bound_tmoA`). Offset 0 with a port wait, T in [FILL + wait + L, FILL + 2 * wait + L): `ft_timeout`, on K6 `pc1_heldT6` | unchanged | covered; the offset-0 band is not reached by any corpus image (no port wait) |
 
-The probe and the per-shape read are the S6 input for Wilson. Nothing is deleted or regenerated
-before the ruling.
+The probe and the per-shape read are the S6 input for that decision (Nathan). Nothing is deleted
+or regenerated before it.
 
 ## Owed before S6 can repoint every step
 
-The **none** rows: the restart, L1–L4 on a stretch, flush spacing K8, hidxA, hZS. Each needs a K6
-statement, or a ruling that K6's run of record makes it unnecessary. The **check** rows each need
-a one-line confirmation that the K6 theorem states what the old step stated.
+- **The none rows: done (12-06).** The restart, L1–L4, K8, hidxA and hZS each have a K6 theorem
+  (table above, with commits). All build (`lake build`, 141 jobs) on Lean's standard axioms only
+  (`propext`, `Quot.sound`).
+- **The check rows** (certificate from either start, bridge, hedge on the bridged run, hword, keep
+  premise, contracts K10 / K9) each still need a one-line confirmation that the K6 theorem states
+  what the old step stated.
+- **The registry repoint** (`rtl_contracts` COMPOSITION / RTL_CONTRACTS, `gate_lean_build.KEY` /
+  PREMISES to the K6 names; the renaming files retired): Nathan's go.
+
+## Measured against the RTL (RTL-6, 12-06)
+
+The replay (`model/replay_k6.py`) steps the Lean-mirrored model (`model/step_b.step_bt6` =
+`K6Spec.stepBT6`, 1000-case differential) along a real RTL trace and compares every state field
+every cycle. Agent 1's `quick_b7` trace (`run_ftflush` on `tb_arm2`, `+K6COLS`, RTL 2f6d552,
+20,000 rows): **every field matches on every row** (223 FT writebacks, 223 tagged fetches, 222
+flushes: 221 timeouts, 1 edge).
+
+What the chip changed on the Lean side:
+
+- **TagProv.ret** failed at 222 of 223 FT writebacks: at the FT ARM's own writeback the edge
+  word's first fetch is in flight, the spare empty, no swap (K6's edge-first window). `ret` now
+  asks `ftw y = false` (it was written for the word ahead's retirement); `capW_run` /
+  `k6StretchW_run` carry "no FT writeback on the flight cycles", supplied by both stretch callers
+  from their existing premises (7e3c1eb). Restricted, `ret` holds at every firing.
+- **The kept index** is the tagged word at an edge and the head at a timeout (`keepT`), in fetch
+  order: K6Keep (18119df); the replay computes it the same way (c783c5b).
+- **TagProv.iss**: held at all 223 tagged issues.
+
+Not yet measured (quick_b7 does not exercise them): **TagProv.surv** (no timeout-survive in the
+trace) and **KeepTag** beyond one edge. Owed: a trace with many in-window edges and a
+timeout-survive.
