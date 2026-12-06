@@ -484,8 +484,12 @@ COMPOSITION = {
     # proved 11-22 (Nate's go): all 25 steps proved at the Lean gate. The Lean side only: the RTL
     # contracts it rests on (RTL_CONTRACTS) still have their must-fires owed (RTL batch, agent 1),
     # and the buffer's configuration of record also waits on the harden at 3 coefficients
+    # SUPERSEDED as the run of record by slot_on_composition_k6 (12-06): this milestone is the old
+    # spec engine through the renaming (runBK / runBA); its files still build and stay until their
+    # retirement is ruled (Nathan)
     "slot_on_composition": {
         "status": "proved",
+        "of_record": False,
         "steps": [
             {"step": "trajectory between flushes (3a-3c)", "status": "proved",
              "theorems": ("trajY_runBK", "trajY_runBK_noflush", "kill_prov_runBK")},
@@ -589,6 +593,69 @@ COMPOSITION = {
             # stretch start less 2 (restart_runBK + ts_monoT)
             {"step": "hZS", "status": "proved",
              "theorems": ("start_rel_runBK", "hZS0_runBK", "hHS0_runBK")},
+        ]},
+    # THE RUN OF RECORD (12-06, Nathan's go "repoint"): the composition on K6's armed run
+    # (runBT6, the RTL's own step -- K5's survive built in, no renaming). Every old step has its
+    # K6 theorem (docs/S6_K6_REPOINT_MAP.md), plus the K6-only steps. Measured against the RTL:
+    # the RTL-6 replay of quick_b7 matches the model on every field of every row (model/replay_k6.py)
+    "slot_on_composition_k6": {
+        "status": "proved",
+        "of_record": True,
+        "steps": [
+            {"step": 'trajectory between flushes (K6: the stretch lift)', "status": "proved",
+             "theorems": ('k6_stretch_lift', 'k6_lift')},
+            {"step": 'the restart (the window at f + 3: head valid, buffer empty, held 1 or 2)', "status": "proved",
+             "theorems": ('buf_flushT6', 'spare_flushT6', 'head_flushT6', 'held12_of_head')},
+            {"step": 'certificate from either start (the same theorems, on K6 trajectories)', "status": "proved",
+             "theorems": ('head_late_gapT', 'pending_bound_gapT', 'head_of_cert')},
+            {"step": 'L1 cut at the last end', "status": "proved",
+             "theorems": ('stretch_after_flushA', 'head_valid_runBT6')},
+            {"step": 'L2 the first stretch', "status": "proved",
+             "theorems": ('stretch_firstA',)},
+            {"step": 'L3 head valid or armed', "status": "proved",
+             "theorems": ('head_valid_runBT6',)},
+            {"step": 'L4 hR on any stretch (from the run-wide bound)', "status": "proved",
+             "theorems": ('hR_stretchA', 'hR_stretchA_D')},
+            {"step": 'L4 hfree: non-ARM and ARM writebacks', "status": "proved",
+             "theorems": ('hfree_runA', 'hrelA_of_gap')},
+            {"step": 'L4 hS: the K11 scheduler lemma (engine-level, as is) and the pick of another armed lane', "status": "proved",
+             "theorems": ('winA_eq_of_K11', 'winA_ne_none_of_K11', 'winA_bprime', 'winA_released', 'noDec_pickO')},
+            {"step": 'L4 hM / hS closure in span form, the disarm count discharged', "status": "proved",
+             "theorems": ('wb_stepA', 'wb_closeA', 'wb_closeA_D')},
+            {"step": 'K6 is the run of record: Wf6, Ord6 and the armed invariant along it (no bridge)', "status": "proved",
+             "theorems": ('invA_run', 'inv6_run')},
+            {"step": 'flush spacing (K8)', "status": "proved",
+             "theorems": ('spacing_runBT6', 'hit_spacing_runBT6', 'no_arms_flush1')},
+            {"step": 'hedge: the arming behind every armed cycle', "status": "proved",
+             "theorems": ('armed_originA',)},
+            {"step": 'hword: a held word keeps its slot and index', "status": "proved",
+             "theorems": ('inSlot_keep6', 'inSlot_keepT6')},
+            {"step": 'fetch order on K6 (shapes A / B)', "status": "proved",
+             "theorems": ('inv6_run', 'ready_ft_edge_K6')},
+            {"step": 'keep premise: the kept word present at every end (tag at an edge, head at a timeout)', "status": "proved",
+             "theorems": ('hasEdge_of_keep6', 'hedge_of_keep6', 'edge_survives6', 'ts_at_edgeT6')},
+            {"step": 'hidxA on K6: the kept index names the tagged slot word', "status": "proved",
+             "theorems": ('ready_ft_edge_tag6', 'ready_ft_edge_tagRun6')},
+            {"step": "the tag's provenance at a capture (TagProv, ret narrowed to the RTL)", "status": "proved",
+             "theorems": ('capW_run', 'k6StretchW_run')},
+            {"step": 'spare-capture readiness', "status": "proved",
+             "theorems": ('ready_pc1_spare_K6', 'ready_pc2_plain_spare_K6', 'ready_pc2_arm_spare_K6')},
+            {"step": 'ready_ft_edge', "status": "proved",
+             "theorems": ('ready_ft_edge_K6',)},
+            {"step": 'span_min => hspan, the release chain', "status": "proved",
+             "theorems": ('rel_chainA_ge',)},
+            {"step": 'hRdy', "status": "proved",
+             "theorems": ('ready_pc1_plain_K6', 'ready_pc2_plain_K6', 'ready_pc2_arm_K6')},
+            {"step": 'hZS (a timeout restart carries a lag, 0 after an edge)', "status": "proved",
+             "theorems": ('start_relT6', 'hZS0_runBT6', 'hHS0_runBT6', 'hlag_hitT6')},
+            {"step": "the FT timeout's extra response cycle (xr = 1)", "status": "proved",
+             "theorems": ('wb_bound_tmoA',)},
+            {"step": 'PC+1 after the no-swap writeback', "status": "proved",
+             "theorems": ('pc1_capturedT6', 'pc1_headT6', 'pc1_readyT6', 'pc1_heldT6')},
+            {"step": 'PC+2 after an edge flush', "status": "proved",
+             "theorems": ('pc2_edge_headT6',)},
+            {"step": "the timeout pick's lateness and the disarm count", "status": "proved",
+             "theorems": ('pick_boundA', 'pickZ_spaceA', 'disarmA', 'closeA_joint')},
         ]},
     # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
     # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;
