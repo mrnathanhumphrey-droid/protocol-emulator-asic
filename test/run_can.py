@@ -46,6 +46,8 @@ import run_within_mf as W     # noqa: E402
 
 LANE, P_RX, BITP = I.CAN_LANE, 3, 120
 GLITCH = (28, 55, 4, -15)     # wire bit, cycles into it, length, ERR per mille (see the docstring)
+DRIFT = -22                   # ERR per mille: inside SJW = d/4 (2.5 % at d = 120), outside a fixed
+                              # 15-cycle clamp (1.25 %) -- M_CAN_SJW_FIXED loses the frame here (12-06)
 PAYLOAD = 48                  # SOF 1 + 48 + CRC 15 = 64 destuffed bits = 8 bytes
 
 
@@ -69,9 +71,14 @@ def stuff(bits):
     return out
 
 
-def frame(seed=11, flip=None, sixrun=False):
+def frame(seed=11, flip=None, sixrun=False, worst=False):
     rnd = random.Random(seed)
     data = [0] + [rnd.getrandbits(1) for _ in range(PAYLOAD)]
+    if worst:   # 12-06: SOF + 0000 1111 0000 ... -> after stuffing a r->d edge every 10 wire bits,
+        pay = [0] * 4      # the longest gap CAN allows: the SJW-size case (PRICING section 1)
+        while len(pay) < PAYLOAD:
+            pay += [1] * 4 if ((len(pay) - 4) // 4) % 2 == 0 else [0] * 4
+        data = [0] + pay[:PAYLOAD]
     c = crc15(data)
     data += [(c >> (14 - k)) & 1 for k in range(15)]          # MSB first, as CAN sends it
     wire = stuff(data)
@@ -203,6 +210,18 @@ def main() -> int:
                  "ok" if ok else "*** got %s" % ["%02x" % g for g in got]))
         if not ok:
             probs.append("glitch frame: clamp did not hold")
+        w_data, w_wire = frame(worst=True)
+        w_want = expect(w_data)
+        gaps = [j for j in range(1, len(w_wire)) if w_wire[j - 1] == 1 and w_wire[j] == 0]
+        assert max(b - a for a, b in zip(gaps, gaps[1:])) == 10, "worst frame: r->d gap is not 10"
+        got, st = run(vvp, tmp, "drift", image(), w_wire, DRIFT)
+        want_d = w_want
+        ok = got == want_d and st.get("crc") == 1 and st.get("serr") == 0
+        print("  pass  drift ERR %d (SJW = d/4 holds): %d of %d bytes exact, CRC15_OK %s  %s"
+              % (DRIFT, sum(a == b for a, b in zip(got, want_d)), len(want_d), st.get("crc"),
+                 "ok" if ok else "*** got %s" % ["%02x" % g for g in got]))
+        if not ok:
+            probs.append("drift frame at ERR %d: SJW = d/4 did not hold" % DRIFT)
         # must-fires
         two = bad_wire + [1] * 8 + good_wire                   # a corrupt frame, then a good one
         for m, wire, img, red_if in (
@@ -223,6 +242,15 @@ def main() -> int:
                  sum(a == b for a, b in zip(g, want)), len(want), s.get("crc")))
         if not red:
             probs.append("M_CAN_NO_SJW: passed")
+        # the clamp's SIZE (12-06): the old fixed 15-cycle SJW loses the 2.2 % drift frame d/4 holds
+        v = RR.build(tmp, "M_CAN_SJW_FIXED", ("M_CAN_SJW_FIXED",))
+        g, s = run(v, tmp, "M_CAN_SJW_FIXED", image(), w_wire, DRIFT)
+        red = g != w_want or s.get("crc") != 1
+        print("  must-fire %-20s %s  (%d of %d bytes exact, CRC15_OK %s)"
+              % ("M_CAN_SJW_FIXED", "red  ok" if red else "*** MUST-FIRE FAILED",
+                 sum(a == b for a, b in zip(g, w_want)), len(w_want), s.get("crc")))
+        if not red:
+            probs.append("M_CAN_SJW_FIXED: passed")
         # the two-frame control on the CLEAN build: the second frame's CRC is good
         g, s = run(vvp, tmp, "two", image(2), two)
         ok = s.get("crc") == 1

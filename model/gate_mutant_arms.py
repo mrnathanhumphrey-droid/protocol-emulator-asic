@@ -367,6 +367,7 @@ EXPECT = {
     "M_CAN_STUFF_NOFLAG": (1, None),   # a 6th equal bit never raises STUFF_ERR
     "M_CAN_CRC_STALE":    (1, None),   # the CRC15 not cleared at the ARM
     "M_CAN_NO_SJW":       (2, None),   # the CAN resync takes the full phase error, no SJW clamp
+    "M_CAN_SJW_FIXED":    (2, None),   # 12-06: the clamp back to the fixed 15 cycles (was the RTL until the d/4 fix)
     # ruling CS1: silicon fix #6 undone -- the MISO enable's D unqualified
     "M_CS_RAW_D":        (2, None),
     # ruling PR2: the 94cebb7 form, the 5-way `l_clkpin[cur]` select feeding

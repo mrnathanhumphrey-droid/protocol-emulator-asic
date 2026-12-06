@@ -142,6 +142,7 @@ KILLERS = {
     "M_FT_USB_NORAISE": "test/run_usbaddr.py",   # POS-4: A8 via FTUSB
     "M_CAN_CRC_STALE": "test/run_can.py", "M_CAN_STUFF6": "test/run_can.py",
     "M_CAN_STUFF_NOFLAG": "test/run_can.py", "M_CAN_NO_SJW": "test/run_can.py",   # RTL-17 glitch
+    "M_CAN_SJW_FIXED": "test/run_can.py",   # 12-06: the worst-case drift frame (r->d every 10 bits, ERR -22)
     "M_RECV_NO_REANCHOR": "test/run_recv.py",
     "M_V2E2_NO_BACKSTOP": "test/run_v2e2_backstop.py",
     "M_WIN_LATE_PASS": "test/run_window.py", "M_WIN_NOTE_SIDE": "test/run_window.py",

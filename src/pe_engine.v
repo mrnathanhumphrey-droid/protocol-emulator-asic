@@ -526,7 +526,8 @@ module pe_engine #(
     // ⭐ CAN-COMPATIBLE RECEIVE WITH ACK (Wilson 11-26): ONE lane, CAN_LANE (never USB_LANE). On it a
     // recovered receive with mod[0] set is CAN MODE: NRZ destuffing after 5 equal bits (a 6th is
     // STUFF_ERR), CRC15 (0x4599, init 0) over the destuffed bits, and the re-anchor taken on
-    // recessive->dominant edges ONLY, its phase jump clamped to CAN_SJW cycles (ISO 11898-1).
+    // recessive->dominant edges ONLY, its phase jump clamped to SJW = d/4 cycles (ISO 11898-1; CAN_SJW below
+    // is no longer read -- retired with project.v's pass-through after W1 lands).
     // Verdicts: virtual pins 13 (CRC15_OK) / 14 (STUFF_ERR) read on CAN_LANE. The ACK is a program.
     // No error frames, no error-confinement counters. EN_CAN = 0 refuses CAN mode (config_err).
     parameter integer CAN_LANE   = 1,
@@ -3245,10 +3246,16 @@ module pe_engine #(
         wire             r_cap   = run & r_watch & r_edge & tf_diff(now_n, l_timestamp[gi]);
 `endif
         wire [TS_W-1:0]  r_half  = {{(TS_W-DLY_W+1){1'b0}}, r_head[LOWX+BQW+BPW+1 +: DLY_W-1]};
-        // the target, and in CAN mode its phase jump clamped to +-CAN_SJW (ISO 11898-1 resync)
+        // the target, and in CAN mode its phase jump clamped to +-SJW (ISO 11898-1 resync), SJW = d/4
+        // from the head word's own bit time (Wilson 12-01, docs/PRICING_CLKREC_CANACK.md section 4): r_half
+        // is d/2, so r_half >> 1. Was a fixed CAN_SJW = 15 cycles -- 1.25 % at 500 k, below ISO's 1.58 %.
         wire [TS_W-1:0]  r_tgt   = now + r_half;
         wire [TS_W-1:0]  r_err   = r_tgt - l_timestamp[gi];        // wrap-safe, signed in TS_W
-        wire [TS_W-1:0]  r_sjw   = CAN_SJW;
+`ifdef M_CAN_SJW_FIXED
+        wire [TS_W-1:0]  r_sjw   = CAN_SJW;                      // the mutant: the old fixed 15 cycles
+`else
+        wire [TS_W-1:0]  r_sjw   = {1'b0, r_half[TS_W-1:1]};     // d/4
+`endif
         wire [TS_W-1:0]  r_nerr  = l_timestamp[gi] - r_tgt;
         // the clamp's must-fire: run_can.py's glitch scenario; `M_CAN_NO_SJW` re-anchors fully
         wire [TS_W-1:0]  r_clamp = (!r_err[TS_W-1] && r_err > r_sjw) ? l_timestamp[gi] + r_sjw :
