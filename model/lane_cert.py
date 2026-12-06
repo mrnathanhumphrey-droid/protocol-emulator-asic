@@ -1071,13 +1071,10 @@ def _src_note(src):
     """the premise ID a declared source resolves to (stamp-usable), else 'image-only'"""
     if not (isinstance(src, tuple) and len(src) == 2 and src[0] == "datasheet" and src[1]):
         return None
-    try:
-        import premises as PM
-        pid = PM.datasheet_part(src[1])
-        if pid is not None and PM.stamp_usable(pid)[0]:
-            return "premise %s" % pid
-    except Exception:          # noqa: BLE001 -- a registry problem is the premise gate's
-        pass
+    import premises as PM      # a broken registry raises here, never hidden (gate_except)
+    pid = PM.datasheet_part(src[1])
+    if pid is not None and PM.stamp_usable(pid)[0]:
+        return "premise %s" % pid
     return "image-only (no registered source for datasheet %r)" % src[1]
 
 
