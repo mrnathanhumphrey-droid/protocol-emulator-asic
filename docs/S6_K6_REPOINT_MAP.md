@@ -28,7 +28,7 @@ to state the same thing; **none** = no K6 counterpart yet (owed before the step 
 |---|---|---|
 | trajectory between flushes (`trajY_runBK`, `trajY_runBK_noflush`, `kill_prov_runBK`) | K6 | `K6Traj.k6_stretch_lift`, `K6Rdy.k6_lift` |
 | the restart (`restart_runBK`) | K6 | `K6Head.buf_flushT6`, `spare_flushT6`, `head_flushT6`, `held12_of_head` (the restart window at `f + 3`: head valid, buffer empty, held 1 or 2), 4690466 |
-| certificate from either start (`head_late_gapT`, `pending_bound_gapT`) | check | trajectory-level; reached through `k6_stretch_lift` |
+| certificate from either start (`head_late_gapT`, `pending_bound_gapT`) | K6 (same theorem) | CONFIRMED 12-06: `K6Head.head_valid_runBT6` applies the same `head_of_cert` (K6Head.lean:216, :302) to K6 trajectories lifted by `k6_liftW` / `k6_stretch_lift`; it states the same thing by construction |
 | L1 cut at the last flush (`flush_cut`, `restart_head_runBK`, `stretch_after_flush`) | K6 | `K6StretchRun.stretch_after_flushA` (f040495; TagProv.ret narrowed 7e3c1eb), the cut in `K6Head.head_valid_runBT6` |
 | L2 the first stretch (`stretch_first`) | K6 | `K6StretchRun.stretch_firstA` (f040495; 7e3c1eb) |
 | L3 `head_valid_runBK` (`head_of_cert`) | K6 | `K6Head.head_valid_runBT6`: head valid OR armed at `t` (4690466) |
@@ -38,14 +38,14 @@ to state the same thing; **none** = no K6 counterpart yet (owed before the step 
 | L4 hM part 2 (`hsep_bridged`) | superseded | the span form below (the certificate's rule) |
 | L4 hS, the K11 lemma (`winA_eq_of_K11`, …) | K6 | engine-level, used as is by `K6Close.noDec_pickO` |
 | L4 hM / hS closure in span form (`wb_closeBK_span_K11`, `noDec_zero_K11`, …) | K6 | `K6Close.wb_stepA` / `wb_closeA`; `K6Disarm.wb_closeA_D`. One bound `K y + 2` for every word; `hG: K y + K z ≤ G z`; the disarm count discharged through `hspanD` |
-| bridge (`runBA_proj`, `flushOk_runBA`) | check | not needed if K6's run is the run of record; ScanOk is `Ok6.flok`, carried by `K6Arm.invA_run` |
+| bridge (`runBA_proj`, `flushOk_runBA`) | not needed | CONFIRMED 12-06: K6's theorems are stated on the armed run `runBT6` itself, so no projection. `FlushOk` is a per-cycle premise (`OkA.base.flok`), carried by `K6Arm.invA_run` -- BROADER than the old `ScanOk` (contract K9): it covers timeout flushes too (see K9 row) |
 | flush spacing K8 (`flush_spacing_runBA`, `flush_spacing_runBK`) | K6 | `K6Spacing.spacing_runBT6`, `hit_spacing_runBT6`, `no_arms_flush1` (be6301e) |
-| hedge on the bridged run (`armed_origin`, `hedge_runBK`, …) | check | `K6Close.armed_originA` (the arming behind an edge) |
-| hword: the edge word in time (`slot_cap_index`, `held_persist_runBK`) | check | `K6Edge.inSlot_keepT6` |
+| hedge on the bridged run (`armed_origin`, `hedge_runBK`, …) | K6 | CONFIRMED 12-06: `K6Close.armed_originA` -- every armed cycle has an arming `t0 < n` with `armE = edge t0` and armed throughout `(t0, n]`, the old statement on the armed run |
+| hword: the edge word in time (`slot_cap_index`, `held_persist_runBK`) | K6 | CONFIRMED 12-06: persistence = `K6Edge.inSlot_keepT6` (a held word keeps its slot and index while not flushed and not at its own writeback); the capture's index = `K6Ord.Ord6.o4` / `z_psq` (an in-flight fetch carries `nr + nslots`) |
 | fetch order (`ordBK_run`, `hord_runBK`, `ready_ft_edge_K`) | K6 | `K6Ord.inv6_run`, `K6Edge.ready_ft_edge_K6` |
-| keep premise (`keep_at_hit`, `keepOk_runBK`, `hkeep_runBK`, …) | check | `K6Edge.ts_at_edgeT6`, `K6Ready.edge_survives6` |
+| keep premise (`keep_at_hit`, `keepOk_runBK`, `hkeep_runBK`, …) | K6, one lemma owed | 12-06: at an edge `K6Keep.KeepTag` (tagged slot word, 18119df) with `edge_survives6` / `ts_at_edgeT6`; at a timeout `OkA.keepT` (the head). OWED: a lemma that KeepTag + keepT discharge `head_valid_runBT6`'s `hedge` premise (`hasEdge y (kt)` at every end), incl. a timeout with an empty head (K5's survive) |
 | hidxA (`hidxA_of_head`, `hidxA_runBA`, `ready_ft_edge_head`) | K6 | `K6Keep.KeepTag`, `ready_ft_edge_tag6`, `ready_ft_edge_tagRun6` (18119df): the kept index names the TAGGED slot word, not "ARM + 1" (on K6 the edge word may be fetched before or after PC+1) |
-| contracts hedge-timing / ScanOk (K10, K9) | check | `Ok6` premises of `K6Arm.invA_run` |
+| contracts hedge-timing / ScanOk (K10, K9) | K10 not needed; K9 BROADER on K6 | 12-06: **K10** (edge >= arming + 1) is not a premise of any K6 theorem: an edge at or before its arming is simply never hit (the lane times out), and the replay would show the mismatch. **K9** (`ScanOk`) covers EDGE flushes only; K6's `FlushOk` (`Ok6B.flok`) asks no issue for a lane in ANY flush cycle, timeouts included. Owed: measure it on the RTL (quick_b7 has 221 timeout flushes) and widen K9's text to timeouts, or prove the timeout half from the armed mask |
 | spare-capture readiness (`ready_*_spare_T`) | K6 | `K6Rdy.ready_pc1_spare_K6`, `ready_pc2_plain_spare_K6`, `ready_pc2_arm_spare_K6` |
 | `ready_ft_edge_T` | K6 | `K6Edge.ready_ft_edge_K6` |
 | `ft_timeout`, the FT ARM at lane offset 0 (`OrderT.ready_ft_timeout_T` / `ft_timeout_captured_T`, on `runBK`) | K6 | `K6Ready.pc1_heldT6` (added 11-29, 4fb4f27): the writeback swapped, PC+1 already the head, held while armed, the head after the timeout's keep (`hkeep`, contract `k6_timeout_keep`) |
