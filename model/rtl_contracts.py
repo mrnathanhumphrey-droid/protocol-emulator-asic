@@ -710,8 +710,12 @@ COMPOSITION = {
     # in-flight fetch of a flushed lane, so simK_step / simT_step carry `hsurv` (no timeout meets
     # its kept word in flight). A run where a PC+1 refill survives a timeout (4141) is not yet
     # covered by the composition
+    # CLOSED 12-06 (Nathan's go): on K6 the spec engine IS the RTL's step -- K6Spec.stepBK6 lets the
+    # surviving PC+1 refill land (survK, its ghost index relabelled), and K6Ord.surv_of_ord derives
+    # Ok6.surv from Wf6 / Ord6 / keepT, so the composition of record (slot_on_composition_k6) has no
+    # hsurv premise. On the chip a survive has not been seen (agent 1: 0 of ~1,900 FT timeouts).
     "k5_timeout_survive": {
-        "status": "owed",
+        "status": "proved",
         "steps": [
             {"step": "the RTL-side step follows K5 per path; the simulation premised on hsurv",
              "status": "proved",
@@ -720,8 +724,9 @@ COMPOSITION = {
             {"step": "the spec engine under K5 per path (a PC+1 refill surviving a timeout, "
                      "4141): stepBKK / runBK with the timeout flag, or a bound showing the "
                      "survivor's earlier capture never raises a certified figure",
-             "status": "owed",
-             "what": "discharges hsurv; agent 1 adds 4141 to the targeted images (Wilson 11-24)"},
+             "status": "proved",
+             # on K6's step (the RTL's): the survivor lands, Ok6.surv derived -- no hsurv
+             "theorems": ("surv_of_ord", "ord6_step", "inv6_step", "inv6_run")},
         ]},
 }
 

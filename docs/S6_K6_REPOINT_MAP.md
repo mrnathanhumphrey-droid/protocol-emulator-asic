@@ -106,9 +106,11 @@ or regenerated before it.
 - **The registry repoint: done (12-06).** `rtl_contracts.COMPOSITION` has
   `slot_on_composition_k6` (27 steps, 62 K6 theorems, all at the Lean gate), marked the run of
   record; the old `slot_on_composition` stays, marked superseded (`of_record: False`). Check 21
-  GREEN. Still owed: retiring the renaming files (their deletion is Nathan's go),
-  `k5_timeout_survive` (on K6 the survive is in the step, `surv_of_ord`: closing it is Nathan's
-  call), and K6 entries in `gate_lean_build.PREMISES` (the binder audit, check 6).
+  GREEN. `k5_timeout_survive` CLOSED 12-06 (Nathan): on K6 the survivor lands in the step and
+  `K6Ord.surv_of_ord` derives `Ok6.surv`, so the run of record has no `hsurv`. Still owed: K6
+  entries in `gate_lean_build.PREMISES` (the binder audit, check 6); then, once the K6 milestone
+  is merged and CI has run it (Nathan 12-06: "wait on old files until new are up"), retire the
+  renaming files and the old milestone together.
 
 ## Measured against the RTL (RTL-6, 12-06)
 
