@@ -279,6 +279,61 @@ theorem hedge_of_windows6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (
 
 end
 
+/-! ### The short route: the timeout waits for the head (12-06, measured)
+
+A timeout is the scheduler's pick (`EngBA.tmo`: `win e = some l`, ruling 1b), and the (b′)
+scheduler names only a lane with a valid head (`BPrimeWin`, Wilson 11-14). So at a timeout the
+head is valid, with no window and no timing condition. Measured on RTL-6 `quick_b7` (12-06):
+221 FT timeouts, PC+1 nowhere at 221 of the 222 writebacks, the head valid at all 221
+timeouts, and 112 of them fired on the very cycle PC+1 reached the head. -/
+
+/-- **A timeout's head is valid** under the (b′) scheduler. -/
+theorem head_of_tmo_bprime (win : Engine → Option Lane) (hb : BPrimeWin win) (A : EngBA)
+    (y : Lane) (htmo : A.tmo win y = true) : A.X.x.e.headValid y = true := by
+  have hw : win A.X.x.e = some y := by
+    unfold EngBA.tmo at htmo
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at htmo
+    exact htmo.1.2
+  exact hb _ _ hw
+
+section
+variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
+  (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
+
+/-- **`hedge_of_keep6`'s timeout premise from (b′)** and the timeout's keep (`k6_timeout_keep`). -/
+theorem hT_of_bprime6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (A0 : EngBA) (y : Lane) (t : Nat) (hb : BPrimeWin win)
+    (hkeep : ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y) :
+    ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true ∧
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+        = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y := by
+  intro f hf htmo
+  have hv := head_of_tmo_bprime win hb _ y htmo
+  exact ⟨hv, hkeep f hf htmo hv⟩
+
+/-- **`head_valid_runBT6`'s `hedge` from `KeepTag`, (b′) and the timeout's keep.** -/
+theorem hedge_of_bprime6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (A0 : EngBA) (y : Lane) (t : Nat)
+    (hK : KeepTag P win usb sreq isArm edge ftwt pett kt A0) (hb : BPrimeWin win)
+    (hkeep : ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).tmo win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y) :
+    ∀ f, f < t → (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).ends win y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.base.hasEdge y
+        (kt (runBT6 P win usb sreq isArm edge ftwt pett kt f A0).X.x.e.now y) = true :=
+  hedge_of_keep6 P win usb sreq isArm edge ftwt pett kt A0 y t hK
+    (hT_of_bprime6 P win usb sreq isArm edge ftwt pett kt A0 y t hb hkeep)
+
+end
+
 end JLane
 
 #print axioms JLane.pc1_head_atT6
@@ -287,3 +342,6 @@ end JLane
 #print axioms JLane.tmo_keep_swapT6
 #print axioms JLane.hT_of_windows6
 #print axioms JLane.hedge_of_windows6
+#print axioms JLane.head_of_tmo_bprime
+#print axioms JLane.hT_of_bprime6
+#print axioms JLane.hedge_of_bprime6
