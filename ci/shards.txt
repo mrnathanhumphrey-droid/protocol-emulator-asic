@@ -71,6 +71,7 @@ sim2 test/run_ckack.py
 sim2 test/run_i2c.py
 sim2 test/run_swd.py
 sim2 test/run_jtag.py
+sim2 test/run_ps2.py
 sim2 test/run_recert.py
 sim2 model/gate_mutant_kills.py
 sim2 model/gate_sda_hold.py

@@ -1099,6 +1099,9 @@ SPEC_SYMBOLS = {
     # run_jtag's FEED: the TMS walk (5Fh, 00h, 01h, LSB first) -- STIMULUS from 1149.1's
     # state diagram; the IDCODE read is judged live by the TAP, the host check and sigrok.
     ("test/run_jtag.py", "FEED"),
+    # run_ps2's FRAMES: the bytes the device peer sends (keyboard scan codes) -- STIMULUS; the
+    # chip's frames are judged live against the peer and sigrok every run.
+    ("test/run_ps2.py", "FRAMES"),
     # run_flags' T11_ARMS (RTL-10, timer T11): the POST's offset against the WAIT's release per
     # arm is STIMULUS; the WAIT's consume (FC = max(release, FP + 1)) is judged live from the
     # bench's FP / FC lines every run (12-02).

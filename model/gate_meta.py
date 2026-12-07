@@ -366,6 +366,9 @@ NOT_STUBBABLE = {
     "test/run_jtag.py": "verdicts in main() from host_judge (the chip's IDCODE bits), the TAP's "
                         "lines and sigrok's jtag decode; priced by its short / bypass "
                         "must-fire arms",
+    "test/run_ps2.py": "verdicts in main() from host_judge (the chip's frames vs the device's), "
+                       "and sigrok's ps2 decode per frame; priced by its late must-fire arm and "
+                       "the corrupted-parity frame both judges must flag",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",

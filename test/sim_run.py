@@ -300,6 +300,8 @@ for _g, _s, _p, _w in (
         # Track 0 (12-06): protocol images against tb_t0's independent peers
         ("run_jtag", "test/run_jtag.py", "jtag_*.hex",
          "JTAG IDCODE reads against tb_t0's TAP peer, judged by run_jtag and sigrok's jtag"),
+        ("run_ps2", "test/run_ps2.py", "ps2_*.hex",
+         "PS/2 frames from tb_t0's device peer, judged by run_ps2 and sigrok's ps2"),
         ("run_swd", "test/run_swd.py", "swd_*.hex",
          "SWD DPIDR reads against tb_t0's SW-DP peer, judged by run_swd and sigrok's swd"),
         ("run_v2e2_backstop", "test/run_v2e2_backstop.py", "v2e2_*.hex",
