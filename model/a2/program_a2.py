@@ -276,6 +276,11 @@ def gaps(h, a):
 #: ⭐ THE RULE: two or more delay-0 ARMs in one lane. One ARM that starts an
 #: internally timed frame (UART-rx, the edge images) is NOT edge-paced;
 #: checked 10-20 against all 49 universe images -- none has two.
+#: ⭐ A TWO-PIN LEVEL ARM (ARM_MOD_LEVEL2) IS NOT A PEER CLOCK (Nathan 12-06): the
+#: I2C repeated-start guard -- SDA + SCL high, delay 0, then a d no-op, then START
+#: (agent 3's measurement) -- waits for the bus to go idle / a stretch to end, as
+#: the clocked shifter's park waits for SCL's rise. It is not counted here, and its
+#: wait is priced the park's way: the clocked open-drain lane's L_JIT (`lane_rows`).
 #: ⛔ FAIL CLOSED: an edge-paced lane with no T_EXT entry is REFUSED, never
 #: given a period. Keyed by the image's SHA-256 (images carry no name; the
 #: content is the identity, as in v3_table): sha -> {lane: T_ext cycles}.
@@ -343,9 +348,15 @@ def usb_t_ext(rows):
     return {}
 
 
+def peer_arm(a):
+    """a delay-0 ARM released by a PEER's edge: not a two-pin LEVEL ARM (the bus-idle /
+    stretch wait, Nathan 12-06)"""
+    return (a["op"] == I.OP_ARM and a["delay"] == 0
+            and not a.get("mod", 0) & I.ARM_MOD_LEVEL2)
+
+
 def edge_paced(acts):
-    return sum(1 for a in acts
-               if a["op"] == I.OP_ARM and a["delay"] == 0) >= EDGE_PACED_MIN_ARMS
+    return sum(1 for a in acts if peer_arm(a)) >= EDGE_PACED_MIN_ARMS
 
 
 def image_sha(img):
@@ -505,13 +516,16 @@ def lane_set(img, t_ext=None, j=None, budget_path=None, lateness=True):
                     "release it) and has no T_ext -- its period is the peer's "
                     "claimed maximum clock, not its smallest action delay (%d); "
                     "add it to program_a2.T_EXT (image sha %s...)"
-                    % (ln, sum(1 for a in acts if a["op"] == I.OP_ARM
-                               and a["delay"] == 0), T, image_sha(img)[:12]))
+                    % (ln, sum(1 for a in acts if peer_arm(a)), T, image_sha(img)[:12]))
             from bursty import abs_tolerance
             T = int(t_ext[ln])
             dt = min(dt, abs_tolerance(T // 2, c9_at_completion=True,
                                        C=C_SHIPPED))
             ds = min(ds, dt)
+        # the observed-edge wait: a clocked open-drain lane's park on SCL's rise. The I2C
+        # repeated-start guard's two-pin LEVEL ARM sits on that same clocked open-drain lane,
+        # so its bus-idle / stretch wait is in this one L_JIT (Nathan 12-06). LEVEL2 ARMs on
+        # other lanes (the USB lane's SE0 / J waits) keep their own pricing (usb_t_ext)
         J = max(j_prog, br_j.get(ln, 0)) + (L_JIT if ck_od else 0)
         bl = BLane("lane%d%s" % (ln, " ckOD" if ck_od else ""), T=T,
                    C=C_SHIPPED, D_tol=dt, D_sched=ds, J=J)
