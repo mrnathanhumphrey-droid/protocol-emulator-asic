@@ -93,6 +93,7 @@ test/run_spiflash.py                ^\s*GATE spiflash: PASSED\s*$
 test/run_spimodes.py                ^\s*GATE spimodes: PASSED\s*$
 test/run_i2cread.py                 ^\s*GATE i2cread: PASSED\s*$
 test/run_irig.py                    ^\s*GATE irig: PASSED\s*$
+test/run_dmx.py                     ^\s*GATE dmx: PASSED\s*$
 test/run_recert.py                  ^\s*GATE recert: PASSED\s*$
 test/run_hold_rule.py               ^\s*GATE hold-rule: PASSED\s*$
 model/gate_lean_build.py            ^\s*GATE lean-build: PASSED\s*$

@@ -374,6 +374,7 @@ NOT_STUBBABLE = {
     "test/run_spimodes.py": "verdicts in main() per mode (the mode off the dump, run_spiflash.host_judge, sigrok at the mode and at the wrong CPHA); priced by its mismatch / noinv / nopark must-fire arms",
     "test/run_i2cread.py": "verdicts in main() per arm from host_judge, sigrok's i2c sequence and timing_judge (UM10204 Sm minima off the dump); priced by its wrongaddr / fast / noguard must-fire arms",
     "test/run_irig.py": "verdicts in main() per arm (the realtime spacing and lock latency, frame_judge's IRIG-B reader, sigrok's pwm duties); priced by its shortunit / badframe must-fire arms",
+    "test/run_dmx.py": "verdicts in main() per arm (wire_judge: slots, BREAK, MAB, every edge on grid; sigrok's dmx512; the busy arm's worst edge); priced by its loose / shortmab / shortbreak must-fire arms",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",

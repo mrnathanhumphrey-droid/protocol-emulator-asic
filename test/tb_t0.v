@@ -47,6 +47,7 @@
  *     7  A REFERENCE 1PPS SOURCE on uio[3]: rises at cycle +XPPS=<c> (default 2000) and
  *        stays high 6000 cycles; nothing else. For the IRIG-B / 1PPS outputs (uo_out[1],
  *        uo_out[2]). Dump: bit0 uo_out[1], bit1 uo_out[2], bit2 the reference.
+ *     8  NO PEER: the chip's own outputs observed. Dump: bits 0..3 = uo_out[0..3].
  *   +FEEDHEX=<file> +FN=<n>   instead of +F0..: TX queue 0 cycles through n bytes read
  *        from a $readmemh file (up to 256)
  *
@@ -572,6 +573,7 @@ module tb_t0;
           5: $fwrite(fd, "%c", {4'b0, uo_out[3], uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[2], uo_out[1]});
           6: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uio_in[1] === 1'b0 ? 1'b0 : 1'b1});
           7: $fwrite(fd, "%c", {5'b0, uio_in[3] === 1'b1, uo_out[2], uo_out[1]});
+          8: $fwrite(fd, "%c", {4'b0, uo_out[3:0]});
           default: ;
         endcase
         nd = nd + 1;
