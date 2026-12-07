@@ -426,6 +426,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ... the short route: a timeout is the (b') scheduler's pick, so its head is valid
        # (BPrimeWin); measured on RTL-6 quick_b7: 112 of 221 timeouts fire as PC+1 lands
        "head_of_tmo_bprime", "hT_of_bprime6", "hedge_of_bprime6",
+       # K6P.lean (12-06): K6's step with the ARM's latches (ArmP.stepBPR on stepBK6) -- the RTL
+       # flushes only at a FALLTHROUGH end (plain edge: rebase; plain timeout: halt). On a window
+       # where every armed lane is FT-latched (FTWin) the step IS stepBT6; the two cited K6 run
+       # theorems lifted onto the RTL-side run (usbdev: lane 0 mixes 2 FT with 21 plain ARMs)
+       "stepBPR6_A_eq", "runBPR6_add", "runBPR6_A_eq", "pc1_heldP6", "ready_ft_edge_tagP6",
        # K6Count.lean (S4c item 3, piece 1a): the closure's counting lemmas for cntA along any
        # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
        "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",

@@ -132,6 +132,7 @@ import JLane.K6Edge
 import JLane.K6Keep
 import JLane.K6HR
 import JLane.K6KeepTmo
+import JLane.K6P
 import JLane.K6Count
 import JLane.K6Tmo
 import JLane.K6Free
