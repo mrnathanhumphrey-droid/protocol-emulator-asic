@@ -44,10 +44,19 @@
  *        MSB first until the master NACKs. ACK only its own address. SDA changed only
  *        after SCL falls. +STRETCH=<n>: after each ACK clock it holds SCL low n cycles (a
  *        clock stretch). mem[10h..11h] = 5B E2. Dump: bit0 SCL, bit1 SDA (resolved).
+ *     9  SMBus / PMBus DEVICE with PEC (SMBus 3.x), 7-bit address +SMBA=<hex> (default 40).
+ *        SCL = uio[1], SDA = uio[2], open-drain. Its PEC is its own CRC-8 (x^8 + x^2 + x + 1,
+ *        MSB first, init 0) over EVERY byte of the transaction since START -- addresses,
+ *        the repeated START's address included. WRITE WORD (command 21h, VOUT_COMMAND): it
+ *        ACKs the PEC byte only if it equals its CRC (NACK otherwise). READ WORD (command
+ *        8Bh, READ_VOUT): sends 0CCCh low byte first, then its PEC (+BADPEC=1: inverted).
+ *        Prints SMB <c> W <cmd> <word> <pec> <ok> / SMB <c> R <cmd> <word> <pec sent>.
+ *        Dump: bit0 SCL, bit1 SDA (resolved).
  *     7  A REFERENCE 1PPS SOURCE on uio[3]: rises at cycle +XPPS=<c> (default 2000) and
  *        stays high 6000 cycles; nothing else. For the IRIG-B / 1PPS outputs (uo_out[1],
  *        uo_out[2]). Dump: bit0 uo_out[1], bit1 uo_out[2], bit2 the reference.
  *     8  NO PEER: the chip's own outputs observed. Dump: bits 0..3 = uo_out[0..3].
+ *   +CRCDBG=1   print the CRC unit's state on every change (CRCST lines), for diagnosis
  *   +FEEDHEX=<file> +FN=<n>   instead of +F0..: TX queue 0 cycles through n bytes read
  *        from a $readmemh file (up to 256)
  *
@@ -429,6 +438,87 @@ module tb_t0;
     end
   endtask
 
+  // ---- PEER 9: the SMBus / PMBus device with PEC --------------------------------
+  reg        sm_scl_p, sm_sda_p, sm_rd;
+  integer    sm_st, sm_n, sm_k, sm_a7, sm_badpec;
+  reg [7:0]  sm_sh, sm_out, sm_pec, sm_cmd;
+  reg [7:0]  sm_bytes [0:7];
+  reg [15:0] sm_vout;
+  function [7:0] crc8;                       // SMBus PEC: x^8 + x^2 + x + 1, MSB first
+    input [7:0] c, d;
+    integer b;
+    reg [7:0] r;
+    begin
+      r = c ^ d;
+      for (b = 0; b < 8; b = b + 1) r = r[7] ? ((r << 1) ^ 8'h07) : (r << 1);
+      crc8 = r;
+    end
+  endfunction
+  // sm_st: 0 idle, 1 address, 2 ACK after address, 3 written byte, 4 ACK after it,
+  //        5 read byte out, 6 master's ACK / NACK, 7 next read byte
+  task smb_step;
+    reg scl, sda;
+    begin
+      scl = (uio_in[1] !== 1'b0); sda = (uio_in[2] !== 1'b0);
+      if (scl && sm_scl_p && sm_sda_p && !sda) begin                   // START or Sr
+        if (sm_st == 0 || !sm_rd) ; // keep the transaction's PEC across a repeated START
+        sm_st = 1; sm_n = 0; sm_sh = 8'h00; uio_oe_tb[2] = 1'b0;
+      end else if (scl && sm_scl_p && !sm_sda_p && sda) begin          // STOP
+        sm_st = 0; sm_k = 0; sm_pec = 8'h00; uio_oe_tb[2] = 1'b0;
+      end else if (scl && !sm_scl_p) begin                             // SCL rising: sample
+        if (sm_st == 1 || sm_st == 3) begin
+          sm_sh = {sm_sh[6:0], sda}; sm_n = sm_n + 1;
+        end else if (sm_st == 6) begin
+          if (sda) sm_st = 0; else sm_st = 7;
+        end
+      end else if (!scl && sm_scl_p) begin                             // SCL falling: drive
+        if (sm_st == 1 && sm_n == 8) begin
+          sm_rd = sm_sh[0];
+          if (sm_sh[7:1] == sm_a7[6:0]) begin
+            sm_pec = crc8(sm_pec, sm_sh); sm_bytes[sm_k] = sm_sh; sm_k = sm_k + 1;
+            uio_oe_tb[2] = 1'b1; uio_drv[2] = 1'b0; sm_st = 2;
+          end else sm_st = 0;
+        end else if (sm_st == 3 && sm_n == 8) begin
+          sm_bytes[sm_k] = sm_sh;
+          if (sm_k == 4 && sm_bytes[1] == 8'h21) begin                 // the PEC byte
+            $display("SMB %0d W %02x %02x%02x %02x %0d", cyc, sm_bytes[1], sm_bytes[3],
+                     sm_bytes[2], sm_sh, sm_sh == sm_pec);
+            if (sm_sh == sm_pec) begin
+              sm_vout = {sm_bytes[3], sm_bytes[2]};
+              uio_oe_tb[2] = 1'b1; uio_drv[2] = 1'b0; sm_st = 4;
+            end else sm_st = 0;                                        // NACK: released
+          end else begin
+            if (sm_k == 1) sm_cmd = sm_sh;
+            sm_pec = crc8(sm_pec, sm_sh); sm_k = sm_k + 1;
+            uio_oe_tb[2] = 1'b1; uio_drv[2] = 1'b0; sm_st = 4;
+          end
+        end else if (sm_st == 2 || sm_st == 4) begin                    // end of our ACK clock
+          uio_oe_tb[2] = 1'b0;
+          if (sm_st == 2 && sm_rd) begin
+            sm_out = 8'hCC; sm_n = 1; sm_st = 5;                        // READ_VOUT 0CCCh, low first
+            sm_pec = crc8(sm_pec, sm_out);
+            uio_oe_tb[2] = !sm_out[7]; uio_drv[2] = 1'b0;
+          end else begin
+            sm_st = 3; sm_n = 0; sm_sh = 8'h00;
+          end
+        end else if (sm_st == 5) begin
+          if (sm_n < 8) begin uio_oe_tb[2] = !sm_out[7 - sm_n]; uio_drv[2] = 1'b0; sm_n = sm_n + 1; end
+          else begin uio_oe_tb[2] = 1'b0; sm_st = 6; end
+        end else if (sm_st == 7) begin                                 // after the master's ACK
+          sm_k = sm_k + 1;
+          if (sm_k == 4) begin
+            sm_out = 8'h0C; sm_pec = crc8(sm_pec, sm_out);
+          end else begin
+            $display("SMB %0d R %02x 0ccc %02x", cyc, sm_cmd, sm_pec ^ (sm_badpec ? 8'hFF : 8'h00));
+            sm_out = sm_pec ^ (sm_badpec ? 8'hFF : 8'h00);
+          end
+          uio_oe_tb[2] = !sm_out[7]; uio_drv[2] = 1'b0; sm_n = 1; sm_st = 5;
+        end
+      end
+      sm_scl_p = scl; sm_sda_p = sda;
+    end
+  endtask
+
   // ---- PEER 3: the PS/2 device ------------------------------------------------
   reg [7:0] ps_byte [0:7];
   integer   ps_n, ps_h, ps_bad;
@@ -456,6 +546,8 @@ module tb_t0;
   endtask
 
   reg run_started = 1'b0;
+  integer crcdbg;
+  reg [6:0] crc_prev = 7'h7f;
   integer xpps;
   reg [7:0] fbuf [0:255];
   reg [8*256-1:0] feedhex;
@@ -494,6 +586,8 @@ module tb_t0;
     if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
     if (!$value$plusargs("SMODE=%d", sp_mode)) sp_mode = 0;
     if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
+    if (!$value$plusargs("SMBA=%h", sm_a7)) sm_a7 = 'h40;
+    if (!$value$plusargs("BADPEC=%d", sm_badpec)) sm_badpec = 0;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     for (i = 0; i < 256; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;
     ic_mem[16] = 8'h5B; ic_mem[17] = 8'hE2;
@@ -518,6 +612,7 @@ module tb_t0;
       if (^img[i] !== 1'bx) img_bytes = i + 1;
     hf_init;
     if (!$value$plusargs("XPPS=%d", xpps)) xpps = 2000;
+    if (!$value$plusargs("CRCDBG=%d", crcdbg)) crcdbg = 0;
     if (fn > 0 && $value$plusargs("FEEDHEX=%s", feedhex)) begin
       $readmemh(feedhex, fbuf);
       hf_n(0, fn);
@@ -545,6 +640,7 @@ module tb_t0;
     md_reg2 = 16'h0141; md_reg16 = 16'h0000;
     sp_sck_prev = uo_out[1]; sp_cs_prev = uo_out[3]; sp_n = 0; sp_k = 0; sp_resp = 1'b0;
     ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
+    sm_scl_p = 1'b1; sm_sda_p = 1'b1; sm_st = 0; sm_n = 0; sm_k = 0; sm_pec = 8'h00; sm_rd = 1'b0;
     cyc = 0;
     run_started = 1'b1;
     prev_drv = {uo_out[3:0], uio_oe, uio_out};
@@ -556,6 +652,11 @@ module tb_t0;
       prev_drv = {uo_out[3:0], uio_oe, uio_out};
       if (dut.u_eng.rx_push === 1'b1)
         $display("RX %0d %0d %0d", cyc, dut.u_eng.rx_data, dut.u_eng.rx_lane);
+      if (crcdbg && {dut.u_eng.crc_acc, dut.u_eng.crc_chk, dut.u_eng.crc_n, dut.u_eng.crc_bad} !== crc_prev) begin
+        crc_prev = {dut.u_eng.crc_acc, dut.u_eng.crc_chk, dut.u_eng.crc_n, dut.u_eng.crc_bad};
+        $display("CRCST %0d acc=%0d chk=%0d n=%0d bad=%0d reg=%08x stg=%02x", cyc, dut.u_eng.crc_acc,
+                 dut.u_eng.crc_chk, dut.u_eng.crc_n, dut.u_eng.crc_bad, dut.u_eng.crc_reg, dut.u_eng.crc_stg);
+      end
       for (i = 0; i < 8; i = i + 1)
         // two drivers that DISAGREE (od_bus resolves them to X); two pulling an
         // open-drain line low together is the bus working (a clock stretch)
@@ -571,7 +672,7 @@ module tb_t0;
           3: $fwrite(fd, "%c", {6'b0, uio_in[5] === 1'b0 ? 1'b0 : 1'b1, uio_in[4] === 1'b0 ? 1'b0 : 1'b1});
           4: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uo_out[1]});
           5: $fwrite(fd, "%c", {4'b0, uo_out[3], uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[2], uo_out[1]});
-          6: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uio_in[1] === 1'b0 ? 1'b0 : 1'b1});
+          6, 9: $fwrite(fd, "%c", {4'b0, uo_out[3], 1'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uio_in[1] === 1'b0 ? 1'b0 : 1'b1});
           7: $fwrite(fd, "%c", {5'b0, uio_in[3] === 1'b1, uo_out[2], uo_out[1]});
           8: $fwrite(fd, "%c", {4'b0, uo_out[3:0]});
           default: ;
@@ -583,6 +684,7 @@ module tb_t0;
       else if (peer == 4) mdio_step;
       else if (peer == 5) spi_step;
       else if (peer == 6) i2c_step;
+      else if (peer == 9) smb_step;
     end
     if (fd != 0) $fclose(fd);
     $display("CONTN %0d", ncont);

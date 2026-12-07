@@ -115,6 +115,13 @@ SCRATCH_GENERATORS: dict = {
         "v3": ["run_ckack: ckack.hex", "run_ckack: ckack_half.hex"]},
     # Track 0 (12-06): the Standard-mode I2C read on tb_t0, which has no V3 layer (no
     # clocked_conform.vh); judged by tb_t0's target, sigrok's i2c and UM10204's table
+    "run_smbus": {
+        "script": "test/run_smbus.py", "pattern": "smb_*.hex",
+        "clocked": True,
+        "why": "the SMBus / PMBus PEC transactions (PEC generated and checked by the CRC unit) "
+               "against tb_t0's SMBus device: judged by the device, sigrok's i2c, an independent "
+               "CRC-8 and the chip's verdict pin, not by the A2 gap",
+        "v3": {"no_v3_layer": "test/tb_t0.v"}},
     "run_i2cread": {
         "script": "test/run_i2cread.py", "pattern": "i2cread_*.hex",
         "clocked": True,

@@ -188,6 +188,7 @@ RESOURCES = {
     "test/run_nec.py": _W,
     "test/run_manch.py": _W,
     "test/run_10baset.py": _W,
+    "test/run_smbus.py": _W,
 }
 #: a detected hit that is NOT a use, each with why (measured: the 11-14
 #: inventory ledger shows every one of these runs on the Windows side)

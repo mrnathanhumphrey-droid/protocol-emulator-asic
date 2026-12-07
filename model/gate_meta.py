@@ -383,6 +383,7 @@ NOT_STUBBABLE = {
                        "against crc_model; priced by its five M_CRC_* mutant builds, each red "
                        "on exactly its predicted arms",
     "test/run_10baset.py": "verdicts in main() from frame_judge (independent decoder + zlib.crc32 FCS and residue), tpidl and nlp_judge; priced by its M_CRC_EMIT_HOST / noemit / nlpfast must-fire arms",
+    "test/run_smbus.py": "verdicts in main() from the device's lines, sigrok's i2c sequences against an independent PEC CRC, the verdict pin and the Standard-mode timing judge; priced by its M_CRC_CHECK_ALWAYS_OK / noemit must-fire arms and the corrupted-PEC arm",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",

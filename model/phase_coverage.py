@@ -71,7 +71,7 @@ ROWS = {
                        "one receive case is functional, and the unclocked sample's sub-cycle "
                        "phase is walked by tb_uartrx and tb_usbrx (IN_SUITE)"),
     "test/tb_t0.v": ("CHIP_DRIVEN", "Track 0 (12-06): independent protocol peers (SW-DP, JTAG "
-                     "TAP, PS/2 device, MDIO PHY, SPI flash, I2C target) that REACT to the chip's own "
+                     "TAP, PS/2 device, MDIO PHY, SPI flash, I2C target, SMBus device) that REACT to the chip's own "
                      "clock edges or, for "
                      "PS/2, drive a slow clock (kHz) the chip samples by ARM; the claims are "
                      "protocol-level and also judged by sigrok; the synchroniser's sub-cycle "
