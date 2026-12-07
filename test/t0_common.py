@@ -91,8 +91,10 @@ def run(cmd, timeout=SIM_TIMEOUT_S):
                           encoding="utf-8", errors="replace", timeout=timeout)
 
 
-def build(out):
-    r = run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", TOP, BENCH] + RTL)
+def build(out, defines=()):
+    """`defines`: an RTL must-fire (`M_*`, an `ifdef` already in src/) -- src/ is not edited"""
+    r = run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", TOP]
+            + ["-D%s" % d for d in defines] + [BENCH] + RTL)
     if r.returncode != 0:
         raise RuntimeError("build %s failed: %s" % (out, (r.stdout + r.stderr)[-600:]))
 

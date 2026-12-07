@@ -1092,6 +1092,8 @@ SPEC_SYMBOLS = {
     # lengths, codes) are STIMULUS -- the generator's input extremes; the first edge (SG + LAT + 2)
     # and the waveform are judged live against symgen_model every run (12-02).
     ("test/run_symgen.py", "LAT_CASES"),
+    # run_spiflash's JEDEC: the ID the flash peer answers (EF 40 18, a W25Q128-class part) -- STIMULUS; the chip's reads are judged live against the peer and sigrok every run.
+    ("test/run_spiflash.py", "JEDEC"),
     # Track 0 (12-06): run_swd's FEED is the host STIMULUS (the switch sequence E79Eh and the
     # request A5h, LSB first, from the ADIv5 spec); the DPIDR read is judged live by the peer,
     # the host check and sigrok every run.

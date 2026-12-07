@@ -32,12 +32,19 @@
  *        (default 3): a read drives TA's second bit 0 and the data, each changed AT the MDC
  *        rise (802.3 allows 0 ns), released after; a write stores the data. Registers: 2 =
  *        0141h (PHY ID), 16 = 0000h until written. Dump: bit0 MDC, bit1 MDIO.
+ *     5  SPI FLASH, any mode (+SMODE=0..3: CPOL = bit 1, CPHA = bit 0). SCK = uo_out[1],
+ *        MOSI = uo_out[2], CS = uo_out[3], MISO = uio[0]. CS low starts a command, sampled
+ *        MSB first on the mode's sampling edge; 9Fh (READ JEDEC ID) is answered with
+ *        +JID=<hex> (default EF4018, three bytes) MSB first on the shifting edge, then
+ *        ones; any other command is not answered. MISO released at CS high.
+ *        Dump: bit0 SCK, bit1 MOSI, bit2 MISO, bit3 CS.
  *
  *   EV <c> <uo_out[3:0]> <uio_oe> <uio_out>    every change of the chip's drive
  *   RX <c> <data> <lane>                         every received byte
  *   CONT <c> <pin>                               chip and peer drive one uio pin at once
  *   SWDREQ <c> <req hex> <valid> | SWDSW <c> | SWDLR <c> | SWDRESP <c>
  *   JTAGCAP <c> <state> | PS2TX <c> <byte> <badpar> | MDIO <c> <op> <phy> <reg> <data hex>
+ *   SPICMD <c> <command hex>
  *   FLT cfg=<0|1> ovr=<0|1> | DUMPN <samples> | END
  */
 
@@ -308,6 +315,43 @@ module tb_t0;
     end
   endtask
 
+  // ---- PEER 5: the SPI flash (any mode) -----------------------------------------
+  reg        sp_sck_prev, sp_cs_prev, sp_cpol, sp_cpha, sp_resp;
+  integer    sp_mode, sp_n, sp_k;
+  reg [7:0]  sp_cmd;
+  reg [23:0] sp_id;
+
+  task spi_step;
+    reg sck, cs, lead, trail, samp, shft;
+    begin
+      sck = uo_out[1]; cs = uo_out[3];
+      if (cs && !sp_cs_prev) uio_oe_tb[0] = 1'b0;          // deselect: MISO released
+      if (!cs && sp_cs_prev) begin                         // select: a new command
+        sp_n = 0; sp_k = 0; sp_cmd = 8'h00; sp_resp = 1'b0;
+      end
+      lead  = !cs && (sck != sp_sck_prev) && (sp_sck_prev == sp_cpol);
+      trail = !cs && (sck != sp_sck_prev) && (sp_sck_prev != sp_cpol);
+      samp  = sp_cpha ? trail : lead;
+      shft  = sp_cpha ? lead : trail;
+      if (shft && sp_resp) begin                           // the next response bit, MSB first
+        uio_oe_tb[0] = 1'b1;
+        uio_drv[0] = (sp_k < 24) ? sp_id[23 - sp_k] : 1'b1;
+        sp_k = sp_k + 1;
+      end
+      if (samp) begin
+        if (sp_n < 8) begin
+          sp_cmd = {sp_cmd[6:0], uo_out[2]};
+          sp_n = sp_n + 1;
+          if (sp_n == 8) begin
+            sp_resp = (sp_cmd == 8'h9F);
+            $display("SPICMD %0d %02x", cyc, sp_cmd);
+          end
+        end
+      end
+      sp_sck_prev = sck; sp_cs_prev = cs;
+    end
+  endtask
+
   // ---- PEER 3: the PS/2 device ------------------------------------------------
   reg [7:0] ps_byte [0:7];
   integer   ps_n, ps_h, ps_bad;
@@ -356,6 +400,9 @@ module tb_t0;
     jt_id = sw_id;
     if (!$value$plusargs("BYPASS=%d", jt_bypass)) jt_bypass = 0;
     if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
+    if (!$value$plusargs("SMODE=%d", sp_mode)) sp_mode = 0;
+    sp_cpol = sp_mode[1]; sp_cpha = sp_mode[0];
+    if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
     if (!$value$plusargs("PN=%d", ps_n)) ps_n = 0;
     if (!$value$plusargs("PH=%d", ps_h)) ps_h = 2400;
     if (!$value$plusargs("PBAD=%d", ps_bad)) ps_bad = -1;
@@ -395,6 +442,7 @@ module tb_t0;
     jt_dr = 32'h0; jt_irsh = 4'h0;
     md_prev = uo_out[1]; md_ones = 0; md_n = -1; md_resp = -1;
     md_reg2 = 16'h0141; md_reg16 = 16'h0000;
+    sp_sck_prev = uo_out[1]; sp_cs_prev = uo_out[3]; sp_n = 0; sp_k = 0; sp_resp = 1'b0;
     cyc = 0;
     run_started = 1'b1;
     prev_drv = {uo_out[3:0], uio_oe, uio_out};
@@ -418,6 +466,7 @@ module tb_t0;
           2: $fwrite(fd, "%c", {4'b0, uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[3], uo_out[2], uo_out[1]});
           3: $fwrite(fd, "%c", {6'b0, uio_in[5] === 1'b0 ? 1'b0 : 1'b1, uio_in[4] === 1'b0 ? 1'b0 : 1'b1});
           4: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uo_out[1]});
+          5: $fwrite(fd, "%c", {4'b0, uo_out[3], uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[2], uo_out[1]});
           default: ;
         endcase
         nd = nd + 1;
@@ -425,6 +474,7 @@ module tb_t0;
       if (peer == 1) swd_step;
       else if (peer == 2) jtag_step;
       else if (peer == 4) mdio_step;
+      else if (peer == 5) spi_step;
     end
     if (fd != 0) $fclose(fd);
     $display("CONTN %0d", ncont);
