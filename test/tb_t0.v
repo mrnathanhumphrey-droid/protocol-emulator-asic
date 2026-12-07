@@ -44,6 +44,11 @@
  *        MSB first until the master NACKs. ACK only its own address. SDA changed only
  *        after SCL falls. +STRETCH=<n>: after each ACK clock it holds SCL low n cycles (a
  *        clock stretch). mem[10h..11h] = 5B E2. Dump: bit0 SCL, bit1 SDA (resolved).
+ *     7  A REFERENCE 1PPS SOURCE on uio[3]: rises at cycle +XPPS=<c> (default 2000) and
+ *        stays high 6000 cycles; nothing else. For the IRIG-B / 1PPS outputs (uo_out[1],
+ *        uo_out[2]). Dump: bit0 uo_out[1], bit1 uo_out[2], bit2 the reference.
+ *   +FEEDHEX=<file> +FN=<n>   instead of +F0..: TX queue 0 cycles through n bytes read
+ *        from a $readmemh file (up to 256)
  *
  *   EV <c> <uo_out[3:0]> <uio_oe> <uio_out>    every change of the chip's drive
  *   RX <c> <data> <lane>                         every received byte
@@ -87,10 +92,11 @@ module tb_t0;
   localparam integer PIN_WR   = 6;
 
   integer i, k, cyc, ncyc, peer, fn, fv, fd, nd, ncont;
-  reg [11:0] prev_drv;
+  reg [19:0] prev_drv;
   reg [15:0] prev_uio;
 
 `include "test/progress.vh"
+`define HF_PAT_N 256
 `include "test/host_feed.vh"
 
   task load_and_run;
@@ -449,6 +455,21 @@ module tb_t0;
   endtask
 
   reg run_started = 1'b0;
+  integer xpps;
+  reg [7:0] fbuf [0:255];
+  reg [8*256-1:0] feedhex;
+  initial begin : ref_pps
+    wait (run_started);
+    if (peer == 7) begin
+      @(negedge clk);
+      uio_oe_tb[3] = 1'b1; uio_drv[3] = 1'b0;          // the reference idles LOW
+      while (cyc < xpps) @(negedge clk);
+      uio_oe_tb[3] = 1'b1; uio_drv[3] = 1'b1;
+      $display("XPPS %0d", cyc);
+      while (cyc < xpps + 6000) @(negedge clk);
+      uio_drv[3] = 1'b0;
+    end
+  end
   initial begin : ps2_proc
     wait (run_started);
     if (peer == 3) begin
@@ -495,7 +516,12 @@ module tb_t0;
     for (i = 0; i < IMG_MAX; i = i + 1)
       if (^img[i] !== 1'bx) img_bytes = i + 1;
     hf_init;
-    if (fn > 0) begin
+    if (!$value$plusargs("XPPS=%d", xpps)) xpps = 2000;
+    if (fn > 0 && $value$plusargs("FEEDHEX=%s", feedhex)) begin
+      $readmemh(feedhex, fbuf);
+      hf_n(0, fn);
+      for (i = 0; i < fn; i = i + 1) hf_put(0, i, fbuf[i]);
+    end else if (fn > 0) begin
       hf_n(0, fn);
       if (fn > 0  && $value$plusargs("F0=%h", fv))  hf_put(0, 0, fv);
       if (fn > 1  && $value$plusargs("F1=%h", fv))  hf_put(0, 1, fv);
@@ -545,6 +571,7 @@ module tb_t0;
           4: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uo_out[1]});
           5: $fwrite(fd, "%c", {4'b0, uo_out[3], uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[2], uo_out[1]});
           6: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uio_in[1] === 1'b0 ? 1'b0 : 1'b1});
+          7: $fwrite(fd, "%c", {5'b0, uio_in[3] === 1'b1, uo_out[2], uo_out[1]});
           default: ;
         endcase
         nd = nd + 1;
