@@ -692,7 +692,12 @@ def tmo_a(A, l, win):
     dispatcher idle, the scheduler (unmasked, `win`) naming the lane, no edge this cycle"""
     x = A["X"]["x"]
     return (A["armed"][l] and x["ts"][l] <= x["now"] and x["st"] == "idle" and win == l
-            and not hit_a(A, l))
+            and (TIE_MUT or not hit_a(A, l)))
+
+
+#: must-fire (model/mf_tie.py, LATER-26): the timeout ignores an edge on its own pick cycle -- the
+#: pre-6eec010 plain-ARM tie (V2E5), the deadline exclusive
+TIE_MUT = False
 
 
 def ends_a(A, l, win):

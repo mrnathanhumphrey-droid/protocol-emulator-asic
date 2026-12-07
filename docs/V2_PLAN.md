@@ -225,7 +225,7 @@ lock tag, not failed.
 | LATER-22 | Jane Street write-up | Nathan | not started | - | - |
 | LATER-23 | run_poset_compile: 1800 s watchdog; whether a2/proofs-host has poset work this branch lacks (a2's P15, read-only git, awaiting Nathan's go to a2) | a2 | not started | - | - |
 | LATER-25 | Lean restart theorem (RestartB.restart_runBK) extended to POS-4 route (b) lifted words (edge word kept at the flush), then gate_lane_cert check 20's RESTART_EXEMPT removed (Wilson 12-01, option 3) | a1 | not started | POS-4 | - |
-| LATER-26 | lane-cert + Lean deadline model: deadline inclusive, matching V2E5's fix (Wilson 12-02) | a2 | not started | - | - |
+| LATER-26 | lane-cert + Lean deadline model: deadline inclusive, matching V2E5's fix (Wilson 12-02) | a2 | done | - | 12-07: the model was already inclusive (ArmT.EngBA.tmo carries `!hit`; step_b.tmo_a `not hit_a`); now named: ArmP.ph_hit, stepBPR_tie_edge (propext only); must-fire model/mf_tie.py (step_b.TIE_MUT, the pre-6eec010 halt-on-tie: differential vs Lean red, clean 0). The lane certificate has no plain timed ARM in the record (V2E5 scan), so no certificate figure moves |
 
 ---
 

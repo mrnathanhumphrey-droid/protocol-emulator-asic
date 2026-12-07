@@ -280,7 +280,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ArmP.lean (agent 1's replay 11-23): the plain ARM end, HALF, the plain timeout's halt
        "rebase_none", "haltP_none", "pe_not_fl", "stepBPR_nt_no_tmo", "winA_halt",
        "stepBPR_A_eq", "stepBPR_pe_ts", "stepBPR_pe_reb", "stepBPR_pe_rel", "stepBPR_ph_halt",
-       "stepBPR_halt_mono", "stepBPR_now",
+       "stepBPR_halt_mono", "ph_hit", "stepBPR_tie_edge", "stepBPR_now",
        # ArmP.lean, the clocked park (Wilson's ruling 11-23: it clears FALLTHROUGH) + watchdog
        "fl_of_not_ft", "stepBPR_park", "stepBPR_wd_halt",
        # the half-range bound, ahead side (11-23, agent 1's time-wrap question)

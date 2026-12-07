@@ -410,6 +410,8 @@ cycle 3311, as in CI before the fix), so neither reaches a tie.
 
 **Deferred.** After the lock (certificates): the lane-cert and Lean deadline model must treat the
 deadline as inclusive to match (docs/V2_PLAN.md LATER-26, a2).
+**Done 12-07 (a2):** the model already treated it as inclusive (`ArmT.EngBA.tmo` has `!hit`); it is now stated
+as `ArmP.ph_hit` / `stepBPR_tie_edge`, with the must-fire `model/mf_tie.py` (`step_b.TIE_MUT`).
 
 ## V2E6 — a FALLTHROUGH ARM as the last word of a LOOP body leaves the loop counter mid-count when its edge fires (found 2026-12-03) — FIXED (option 2, ruling 12-03)
 
