@@ -115,7 +115,17 @@ def netlist(how, sby, work, text, tag):
     if tag == "tree":
         runner_state(how, "before", STATE_SH)
     print("  yosys %s ..." % tag)
-    p = subprocess.Popen(yosys_argv(how, sby, work, os.path.basename(ys)), cwd=work,
+    # ⭐ ONE ABC JOB AT A TIME (12-06): CI 47647980106 and 47695895160 both hit the cap inside
+    # the abc pass. Yosys 0.6x runs abc through a pool of yosys-abc processes on pipes with no
+    # read timeout; upstream's pool stalls (YosysHQ/yosys#6448, fixed in 0.71) and its threaded
+    # nondeterminism (#6170, #6418) all go away at YOSYS_MAX_THREADS=1. Measured locally: 2.2 s
+    # vs 2.1 s threaded, same netlist checks. The runner-state lines stay, so a stall left
+    # after this still names its cause.
+    argv = yosys_argv(how, sby, work, os.path.basename(ys))
+    if how == "wsl":                                  # wsl.exe does not pass the environment
+        i = argv.index("--")
+        argv[i + 1:i + 1] = ["env", "YOSYS_MAX_THREADS=1"]
+    p = subprocess.Popen(argv, cwd=work, env=dict(os.environ, YOSYS_MAX_THREADS="1"),
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          encoding="utf-8", errors="replace")
     try:
