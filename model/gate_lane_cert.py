@@ -234,6 +234,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_CANACK_LEN_1M a bus 1 m longer than form A allows refused (CAN_ACK_MUT lets it through)
   M_LC_CANACK_EARLY  an ACK released before slot + e refused;  M_LC_CANACK_UNDECLARED no bus refused
   M_LC_CANACK_CLEAN_PASS / _EDGE_PASS  40 m and the longest certified length certify
+  M_LC_CANACK_OWNER_PASS  CAN_LANE as the CRC owner: a VPIN 13 branch after its START (the
+           unit's CRC_OK, lane_cert.crc_owned_words, 12-07) certified; M_LC_CANACK_OWNER_OFF the
+           rule off (CAN_ACK_OWNER_MUT) refuses it as CRC15; M_LC_CANACK_OWNER_PRESTART a branch
+           ahead of the START still refused
   check 30 THE WINDOW COUNTER (section 5): run_window's simulated B delays fall in the regions the
            certificate states; M_LC_WIN_ACCEPT_WIDE (accept one cycle wider, WIN_MUT lets it
            through), M_LC_WIN_EARLY_UNSEEN (EARLY claimed before WIN's writeback),
@@ -1713,6 +1717,20 @@ def _ack_image(I, d=V2_D, off=None, eps=None):
     return _v2_image(I, prog, I.CAN_LANE, p, d)
 
 
+def _crc_owner_image(I, before=False, d=V2_D):
+    """CAN_LANE as the CRC OWNER (no CAN-mode receive, as pe_isa.crc_problems requires): CRC-8
+    configured and STARTed, then a BRANCH_BIT on VPIN 13 -- the unit's CRC_OK, not CRC15 --
+    to a LEVEL pair. `before`: the branch placed ahead of the START (it then reads CRC15 on
+    the first pass, so the owner rule must not exempt it)."""
+    p, tx = 3, 2
+    cfg = I.act_crc_config(0x07, 8, False, False, False, 40)
+    br = I.act_branch_bit(I.VPIN_CRC_OK, 1, 5, 40)
+    head = [br] + cfg if before else cfg + [br]
+    prog = head + [I.act(I.OP_REARM, 0, 1, 12), I.act(I.OP_LEVEL, tx, 0, d),
+                   I.act(I.OP_LEVEL, tx, 1, d), I.act(I.OP_REARM, 0, 1, 12)]
+    return _v2_image(I, prog, I.CAN_LANE, p, d)
+
+
 def _rx_decl(lane, eps, N=10, asym_ns=25):
     return {"rx": {lane: {"N": N, "asym_ns": asym_ns, "eps": eps, "source": V2_SRC}}}
 
@@ -1832,6 +1850,25 @@ def check_v2_ack(LC, I):
                   any("no declared bus premise" in x
                       for x in LC.v2_problems(img, _rx_decl(I.CAN_LANE, eps))),
                   "a CAN ACK with no declared bus refused"))
+    # THE CRC OWNER RULE (Nathan 12-07, lane_cert.crc_owned_words): on a CAN_LANE that owns the
+    # CRC unit, a VPIN 13 branch after the START reads the unit's CRC_OK -- not an ACK
+    own = _crc_owner_image(I)
+    ro = LC.v2_problems(own, {})
+    owned = list(LC.can_ack_problems.crc_unit)
+    kills.append(("M_LC_CANACK_OWNER_PASS", not ro and 3 in owned,
+                  "a VPIN 13 branch after a CAN_LANE CRC START certified as the unit's verdict "
+                  "(owned words %s)" % owned))
+    LC.CAN_ACK_OWNER_MUT = True
+    try:
+        rmo = LC.v2_problems(own, {})
+    finally:
+        LC.CAN_ACK_OWNER_MUT = False
+    kills.append(("M_LC_CANACK_OWNER_OFF", any("CRC15_OK branch" in x for x in rmo),
+                  "the owner rule off: the same branch read as CRC15 and refused"))
+    pre = LC.v2_problems(_crc_owner_image(I, before=True), {})
+    kills.append(("M_LC_CANACK_OWNER_PRESTART", any("CRC15_OK branch not directly after" in x
+                                                    for x in pre),
+                  "a VPIN 13 branch ahead of the START (CRC15 on its first pass) still refused"))
     ok = not probs
     return ok, ("form A at 500 k, eps 0.5 %%, sp 0.75, L %s: e %.2f, release + %s, certifies "
                 "<= %d m (PRICING 48); 40 m certified" % (last.get("L"), float(e), last.get("off"),

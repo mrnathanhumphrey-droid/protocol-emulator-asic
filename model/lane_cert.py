@@ -981,6 +981,9 @@ OUT_REG = 1
 REC_DMIN_MUT = False
 REC_EPS_MUT = False
 CAN_ACK_MUT = False
+#: must-fire switch (gate_lane_cert check 29, M_LC_CANACK_OWNER_OFF): the CRC owner rule off --
+#: every VPIN 13 branch on CAN_LANE read as CRC15 again (crc_owned_words, 12-07)
+CAN_ACK_OWNER_MUT = False
 WIN_MUT = False
 
 
@@ -1144,6 +1147,37 @@ def rec_problems(img, decl=None, k=None):
     return out
 
 
+def crc_owned_words(g, I):
+    """THE OWNER RULE (Nathan 12-07): the words of lane graph `g` that run ONLY after one of the
+    lane's own CRC STARTs. The RTL reads VPIN 13 as `crc_mine ? crc_ok : (CAN lane ? can_crc_ok :
+    usb_crc_ok)`, `crc_mine = crc_own_v & (cur == crc_own)`, and a START sets crc_own_v / crc_own
+    to its lane until reset. So a VPIN 13 branch at such a word reads the CRC unit's verdict, not
+    CAN's CRC15 (pe_isa.crc_problems refuses a CAN-mode receive on a CAN_LANE owner, so the
+    two never share a lane). A word reachable from the lane's base WITHOUT passing a START is not
+    owned: there VPIN 13 is still CRC15, and the ACK check applies (fail closed). Words no path
+    reaches at all are not owned either."""
+    op = getattr(I, "OP_CRC", None)
+    if op is None or not g:
+        return set()
+    starts = {w for w in g if g[w][0]["op"] == op and g[w][0]["mod"] == I.CRC_START}
+    if not starts:
+        return set()
+
+    def reach(seeds, avoid):
+        seen, todo = set(), [s for s in seeds if s not in avoid]
+        while todo:
+            w = todo.pop()
+            if w in seen or w not in g:
+                continue
+            seen.add(w)
+            todo.extend(s for s in g[w][1] if s not in avoid and s not in seen)
+        return seen
+
+    pre = reach([min(g)], starts)                 # runs with VPIN 13 still CAN's on some path
+    post = reach([s for st in starts for s in g[st][1]], set())
+    return post - pre
+
+
 def can_ack_problems(img, decl=None, k=None):
     """[refusal] for the CAN ACK reflex (PRICING section 2, form A). An ACK is a BRANCH_BIT on
     VPIN 13 (CRC15_OK on CAN_LANE); its taken target is the ACK LEVEL (dominant, 0). Checked:
@@ -1155,16 +1189,21 @@ def can_ack_problems(img, decl=None, k=None):
     decl = decl or {}
     out = []
     can_ack_problems.last = []
+    can_ack_problems.crc_unit = []
     lane = getattr(I, "CAN_LANE", None)
     if lane is None:
         return out
     progs = I.lane_programs(img)
     g = lane_graph(img, lane, I)
     preds = {w: [p for p in g if w in g[p][1]] for w in g}
+    owned = crc_owned_words(g, I)
+    can_ack_problems.crc_unit = sorted(owned)
     for w in sorted(g):
         x = g[w][0]
         if not (x["op"] == I.OP_BRANCH_BIT and x["pin"] == I.VPIN_CRC_OK):
             continue
+        if w in owned and not CAN_ACK_OWNER_MUT:
+            continue                              # the CRC unit's verdict, not CRC15 (crc_owned_words)
         rx = [p for p in preds[w] if is_can_rx(g[p][0], I)]
         if not rx or len(rx) != len(preds[w]):
             out.append("word %d: CRC15_OK branch not directly after the CAN receive (the shape "

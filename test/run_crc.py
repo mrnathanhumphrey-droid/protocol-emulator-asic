@@ -28,8 +28,9 @@ One chip, test/tb_crc.v. Lane 0 owns the unit (its START); lanes 1-4 are parked.
     q_bad     owner lane 4 CHECKs a CRC-32K (MSB-first) frame with a flipped CRC bit (CRC_OK 0);
               then a RESET, and lane 2 CHECKs a good CRC-8/SMBUS frame (CRC_OK 1)
     Between them every polynomial bit is set and cleared, every width code is entered and left,
-    and the owner moves over lanes 3, 4 and 2. (Not lane 1: it is CAN_LANE, and lane_cert reads a
-    VPIN 13 branch there as CAN's CRC15 branch -- a pricing-model gap, 12-07, open.)
+    and the owner moves over lanes 3, 4 and 2. (Not lane 1 when these arms were written: lane_cert
+    then read every VPIN 13 branch on CAN_LANE as CAN's CRC15 branch. Closed 12-07 by the owner
+    rule, lane_cert.crc_owned_words: after the lane's own START, VPIN 13 is the unit's CRC_OK.)
   FAULTS: a CTRL from a lane that does not own the unit (config_err; pe_isa refuses it too);
     the EN_CRC = 0 build (the loader refuses opcode 15: bad_op, nothing runs -- runstart's
     declared must-fire); SER bytes 4 cycles apart, past pe_isa's spacing refusal (the CRCOVR
