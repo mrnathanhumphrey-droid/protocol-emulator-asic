@@ -639,3 +639,28 @@ lane's clocked action.* It is anchored on both lines, the advance and the
   (`d/2` + 4) and `t_LOW` 461 over 77 periods (period 700 cycles): an Sm clock
   meeting 200 / 235. That is the first live Sm measurement. `d = 240` now takes
   the colliding pair and is declared there.
+
+## A5 — The slot buffer changes P3 and P4; re-anchored to `portNextB` (2026-12-07, LATER-4)
+
+The slot buffer (Wilson 11-19 / 11-20 / 11-22, pieces 2-5) rewrote the port's `P_SCAN`. Wilson
+excused the two old P3 / P4 anchors on 11-22 until they were re-anchored to the Lean port with the
+slot, `BufEng.portNextB`. They are re-anchored now, and nothing in `gate_j_proof_anchors` or
+`gate_lean_anchors` is excused.
+
+| premise | before (A3, TF3, (b')) | now (slot buffer) |
+|---|---|---|
+| P3 | branch 1 serves the earliest released lane's empty head (`pf_q`) first | the same, unless a slot request is held and that lane is not USB receive's: `(!sq_v \|\| sq_yield[pf_q])` |
+| P3s (new) | -- | the slot: with branch 1 not taken, the oldest requester's next word (`sq_v`), before the round robin; like branch 1 it does not move `prr` |
+| P4 | the spare fill is the else-if, at `prr` | the spare fill is the last else-if, at `prr`, masked off a lane holding a buffered word (`rr_mask`) |
+
+**What this does to the derivation.** P4 holds as stated: a round-robin spare fill still never
+takes the port ahead of branch 1 or the slot. P3 no longer holds verbatim: on a lane that is not
+USB receive's, a held slot request goes ahead of a late head. The paper Theorem 1 above assumes
+winner-first, so it does not cover that order. The statement that covers it is the Lean theorem
+`BufEng.head_valid_when_readyB`: on the cycle-exact buffered engine (port `portNextB`), with the
+budget `hB` on the per-victim charge -- every slot fetch, first or second, charged to the other
+lanes -- a lane's head is valid at every cycle where it is ready.
+
+**Anchors.** `BufEng.portNextB`'s doc carries the three RTL lines (P3, P3s, P4), and
+`gate_j_proof_anchors` checks P3, P3s and P4 against `src/pe_engine.v`. `Step.br1` / `Step.portNext`
+remain the port without the slot: `portNextM` and `portNextB` are built on them.

@@ -74,7 +74,14 @@ def portNextM (P : Program) (x : EngB) : Port :=
   | _ => portNext P x.e
 
 /-- The port with the slot and the buffer: USB receive's branch 1, else the slot, else the
-masked port. -/
+masked port. The RTL's `P_SCAN`, in order (re-anchored 12-07, LATER-4; the J proof's P3 / P3s / P4,
+docs/J_LANE_PROOF.md A5):
+* branch 1, the late head, yielding to a held slot request except on USB receive's lane (`usbFirst`;
+  `br1` is `Step.br1`, the `ft_flush` term `FlushStep.liveFl`'s mask):
+  anchor `if (pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q] && (!sq_v || sq_yield[pf_q])) begin`
+* the slot, the oldest requester's next word (`sreq`): anchor `end else if (sq_v) begin`
+* the round robin, masked off a lane holding a buffered word (`portNextM`, `EngB.wantM`):
+  anchor `end else if (l_live[prr] && want_fetch(prr) && !rr_mask[prr] && !ft_flush[prr]) begin` -/
 def portNextB (P : Program) (usb : Option Lane) (sreq : EngB → Option Lane) (x : EngB) : Port :=
   match x.e.pst with
   | .scan =>
