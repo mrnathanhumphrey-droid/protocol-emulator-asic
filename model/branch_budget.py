@@ -885,16 +885,24 @@ def ft_window_drop(graphs, I):
     """{lane: {word}}: the FT words (PC+1, PC+2) whose run theorem's window premise can fail.
     K6P (12-06): pc1_heldP6 / pc1_readyP6 / ready_ft_edge_tagP6 hold on the RTL-side run
     (ArmP's latches on K6's step) over a window where every armed lane is FT-latched with a
-    timeout, nothing is halted, no lane parks and no watchdog fires (EngBP.FTWin, hpk, hwd). The
-    FT lane itself is armed by its FT ARM through the window; so the window holds wherever no
-    OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's halt) or a self-clocked
-    SHIFT / SHIFTIN (an open-drain HIGH phase parks; the watchdog fires only on a parked lane)."""
+    timeout and no edge offset, nothing is halted, no lane parks and no watchdog fires
+    (EngBP.FTWin, hpk, hwd). The FT lane itself is armed by its FT ARM through the window; so the
+    window holds wherever the ARM is not HALF (POS-4: its edge rebases to edge + l_t / 2) and no
+    OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's halt), a HALF FT ARM, or
+    a self-clocked SHIFT / SHIFTIN (an open-drain HIGH phase parks; the watchdog fires only on a
+    parked lane)."""
     if FT_WINDOW_MUT or "ft_window" in COND_OFF:
         return {}
+
+    def half_ft(x):
+        return bool(x["op"] == I.OP_ARM and x["mod"] & I.ARM_MOD_FT
+                    and x.get("count", 0) & I.ARM_CNT_HALF)
 
     def bad(z):
         for x, _s in graphs[z][0].values():
             if x["op"] == I.OP_ARM and not x["mod"] & I.ARM_MOD_FT:
+                return True
+            if half_ft(x):
                 return True
             if x["op"] in (I.OP_SHIFT, I.OP_SHIFTIN) and x.get("level") == I.SELF_CLOCKED:
                 return True
@@ -902,9 +910,15 @@ def ft_window_drop(graphs, I):
     badl = {z for z in graphs if bad(z)}
     out = {}
     for l in graphs:
-        fp = LC.ft_paths(graphs[l][0], I)
+        g = graphs[l][0]
+        fp = LC.ft_paths(g, I)
         if fp and badl - {l}:
             out[l] = {w for c1, c2 in fp.values() for w in (c1, c2)}
+        # an FT ARM with HALF (POS-4) rebases its edge past the flush (K6P.EngBP.pe6): its own
+        # window is not FTWin (offset 0), so its words are not under the K6P theorems
+        hw = {w for a, (c1, c2) in fp.items() if half_ft(g[a][0]) for w in (c1, c2)}
+        if hw:
+            out.setdefault(l, set()).update(hw)
     return out
 
 

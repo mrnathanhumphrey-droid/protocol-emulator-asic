@@ -16,8 +16,10 @@ K5's survive relabelled) in place of `stepBKKR`: the latches `ft` / `off` / `nt`
 flush set the FALLTHROUGH ends only, a plain edge's rebase, a plain timeout's halt, the clocked
 park and the watchdog -- all as `ArmP`.
 
+* `EngBP.pe6` -- the edge's rebase: a plain edge, or an FT edge with an offset (POS-4's HALF FT
+  on the USB lane rebases to `edge + l_t / 2` past the flush; measured on usbdev 12-06);
 * `stepBPR6_A_eq` -- **on a state where every ARMED lane is latched FALLTHROUGH with a timeout and
-  nothing is halted (`EngBP.FTWin`), with no park and no watchdog this cycle, the step IS K6's
+  no edge offset, and nothing is halted (`EngBP.FTWin`), with no park and no watchdog this cycle, the step IS K6's
   `stepBT6`.** Unarmed lanes' latches are not read (an end needs the lane armed), so a lane that
   ran plain ARMs earlier is no obstacle once it is disarmed;
 * `runBPR6_A_eq` -- the same over a window: while every state of the window is `FTWin`, the
@@ -29,16 +31,24 @@ park and the watchdog -- all as `ArmP`.
 -/
 namespace JLane
 
+/-- **The edge's rebase** (`ck_rebase`, every ARM's edge): `ts := now + off`. A plain edge
+rebases (`ArmP`'s `pe`); an FT edge flushes, and with an offset -- POS-4 (Wilson 12-01): a HALF
+FT ARM on the USB lane, `off = l_t / 2` -- also rebases past the flush (measured 12-06: usbdev's
+FT HALF ARM at word 90, `ts` = edge + 20 on lane 0, `l_t` 40). At offset 0 the FT edge's
+`ts := now` is the flush's own. -/
+def EngBP.pe6 (B : EngBP) (l : Lane) : Bool := B.A.hit l && (!B.ft l || decide (B.off l ≠ 0))
+
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
   (isFT : EngB → Bool) (offW : EngB → Nat) (ntW : EngB → Bool)
   (isPark : EngB → Bool) (hdW : EngB → Nat)
 
-/-- **One cycle of K6's armed run with the ARM's latches** (`ArmP.stepBPR` on `stepBK6`). -/
+/-- **One cycle of K6's armed run with the ARM's latches** (`ArmP.stepBPR` on `stepBK6`), the
+edge's rebase at `pe6`: a plain edge, or an FT edge with an offset (POS-4's HALF FT). -/
 def stepBPR6 (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) : EngBP where
   A :=
-    { X := EngBK.rebase B.pe B.A.X.x.e.now B.off
+    { X := EngBK.rebase B.pe6 B.A.X.x.e.now B.off
         (EngBK.keepTs (B.tmo win) B.A.X
           (stepBK6 (P.haltP B.halt) (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k
             B.A.X))
@@ -87,9 +97,11 @@ theorem runBPR6_add (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt
 
 end
 
-/-- **Every armed lane latched FALLTHROUGH with a timeout, nothing halted.** -/
+/-- **Every armed lane latched FALLTHROUGH with a timeout and no edge offset, nothing halted.**
+(A HALF FT ARM -- POS-4 -- rebases its edge past the flush: outside the window.) -/
 def EngBP.FTWin (B : EngBP) : Prop :=
-  (∀ l, B.A.armed l = true → B.ft l = true ∧ B.nt l = false) ∧ (∀ l, B.halt l = false)
+  (∀ l, B.A.armed l = true → B.ft l = true ∧ B.nt l = false ∧ B.off l = 0) ∧
+    (∀ l, B.halt l = false)
 
 theorem FTWin_tmo (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
     B.tmo win = B.A.tmo win := by
@@ -99,7 +111,7 @@ theorem FTWin_tmo (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
   | false =>
     have : B.A.tmo win l = false := by unfold EngBA.tmo; rw [ha]; simp
     rw [this]; simp
-  | true => rw [(h.1 l ha).2]; simp
+  | true => rw [(h.1 l ha).2.1]; simp
 
 theorem FTWin_ends (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
     B.ends win = B.A.ends win := by
@@ -119,14 +131,14 @@ theorem FTWin_fl (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
     rw [this]; simp
   | true => rw [(h.1 l ha).1]; simp
 
-theorem FTWin_pe (B : EngBP) (h : B.FTWin) : ∀ l, B.pe l = false := by
+theorem FTWin_pe6 (B : EngBP) (h : B.FTWin) : ∀ l, B.pe6 l = false := by
   intro l
-  unfold EngBP.pe
+  unfold EngBP.pe6
   cases ha : B.A.armed l with
   | false =>
     have : B.A.hit l = false := by unfold EngBA.hit; rw [ha]; simp
     rw [this]; simp
-  | true => rw [(h.1 l ha).1]; simp
+  | true => rw [(h.1 l ha).1, (h.1 l ha).2.2]; simp
 
 theorem FTWin_mask (B : EngBP) (h : B.FTWin) : B.mask = B.A.armed := by
   funext l
@@ -151,7 +163,7 @@ theorem stepBPR6_A_eq (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (
   unfold stepBPR6 stepBT6
   dsimp only
   simp only [hpk', hwd, Bool.or_false]
-  rw [rebase_none _ _ _ _ (FTWin_pe B hF), FTWin_tmo B win hF, FTWin_ends B win hF,
+  rw [rebase_none _ _ _ _ (FTWin_pe6 B hF), FTWin_tmo B win hF, FTWin_ends B win hF,
     FTWin_fl B win hF, FTWin_mask B hF, hP]
 
 /-- **Over an `FTWin` window the RTL-side run is K6's**, state by state. -/

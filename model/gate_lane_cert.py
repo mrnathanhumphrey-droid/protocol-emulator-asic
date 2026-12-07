@@ -1491,8 +1491,16 @@ def _run_thm_problems(BB, PC, I, rules, run):
                         return w0 in BB.ft_window_drop(gw, I).get(0, set())
                     quiet = not _dropped({0: (lvl, [1]), 1: (lvl, [0])})
                     broken = not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                    # ... and the rule's own FT ARM made HALF (POS-4: the edge rebased past the
+                    # flush, outside FTWin): dropped with no other lane armed
+                    aH = [a for a in g0 if g0[a][0]["op"] == I.OP_ARM][0]
+                    gH = dict(g0)
+                    gH[aH] = (dict(g0[aH][0], count=I.ARM_CNT_HALF), g0[aH][1])
+                    gwH = {0: (gH, None, gp0), 1: ({0: (lvl, [1]), 1: (lvl, [0])}, None, {})}
+                    broken = broken or w0 not in BB.ft_window_drop(gwH, I).get(0, set())
                     BB.COND_OFF = saved | {c}
-                    off = not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                    off = (not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                           and w0 not in BB.ft_window_drop(gwH, I).get(0, set()))
                     BB.COND_OFF = set(saved)
                     if not quiet or broken or not off:
                         probs.append("%s: condition %s not enforced (no other ARM %s, a plain "

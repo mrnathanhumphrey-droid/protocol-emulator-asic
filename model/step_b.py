@@ -941,6 +941,58 @@ def step_bt6(P, A, ext):
     return {"X": X2, "armed": armed, "armE": armE}
 
 
+def step_bpr6(P, Bs, ext):
+    """K6P.stepBPR6: ArmP.stepBPR's latches on K6's flush step (step_bk6). State
+    Bs = {"A": <step_bt6 state>, "ft", "off", "nt", "halt"}; ext as step_bpr's plus `ftw`. Only a
+    FALLTHROUGH end flushes; a plain edge rebases ts to now + off (reb only when off = 0); a plain
+    timeout halts; a no-timeout ARM never times out. With every armed lane FT-latched, nothing
+    halted, no park and no watchdog it IS step_bt6 (K6P.stepBPR6_A_eq)."""
+    A = Bs["A"]
+    x = A["X"]["x"]
+    ret = bool(_g(ext, "ret", True))
+    is_arm = bool(_g(ext, "is_arm", False))
+    edge = _g(ext, "edge", [0] * K)
+    k = _g(ext, "k", [0] * K)
+    ftw = _g(ext, "ftw", [False] * K)
+    win = _g(ext, "win")
+    L = range(K)
+    tm = [tmo_p(Bs, l, win) for l in L]
+    en = [hit_a(A, l) or tm[l] for l in L]
+    fl = [en[l] and Bs["ft"][l] for l in L]
+    # the edge's rebase (ck_rebase, every ARM): a plain edge, or an FT edge with an offset (POS-4's
+    # HALF FT on the USB lane: the flush, then ts := now + l_t / 2); an FT edge at offset 0 is
+    # the flush's own ts := now (K6P.EngBP.pe6)
+    pe = [hit_a(A, l) and (not Bs["ft"][l] or Bs["off"][l] != 0) for l in L]
+    ph = [tm[l] and not Bs["ft"][l] for l in L]
+    mask = [A["armed"][l] or Bs["halt"][l] for l in L]
+    ar = [arms_a(A, l, ret, is_arm) for l in L]
+    pk = [x["st"] == "wb" and l == x["cur"] and bool(_g(ext, "park", False)) for l in L]
+    wd = _g(ext, "wd", [False] * K)
+    P2 = dict(P)
+    P2["live"] = [P["live"][l] and not Bs["halt"][l] for l in L]      # Program.haltP
+    ext2 = dict(ext)
+    ext2["win"] = win_a(win, mask)
+    X2 = dict(step_bk6(P2, A["X"], ext2, ftw, fl, tm, k))
+    X2["x"] = dict(X2["x"])
+    ts0 = x["ts"]
+    reb0 = A["X"].get("reb", [False] * K)
+    ts = [ts0[l] if tm[l] else X2["x"]["ts"][l] for l in L]           # EngBK.keepTs
+    reb = [bool(reb0[l]) if tm[l] else X2["reb"][l] for l in L]
+    X2["x"]["ts"] = [x["now"] + Bs["off"][l] if pe[l] else ts[l] for l in L]  # EngBK.rebase
+    X2["reb"] = [(Bs["off"][l] == 0) if pe[l] else reb[l] for l in L]
+    armed = [False if (en[l] or wd[l]) else (True if (ar[l] or pk[l]) else A["armed"][l])
+             for l in L]
+    armE = [edge[l] if (ar[l] or pk[l]) else A["armE"][l] for l in L]
+    return {"A": {"X": X2, "armed": armed, "armE": armE},
+            "ft": [False if pk[l] else (bool(_g(ext, "is_ft", True)) if ar[l] else Bs["ft"][l])
+                   for l in L],
+            "off": [int(_g(ext, "hd_w", 0)) if pk[l] else
+                    (int(_g(ext, "off_w", 0)) if ar[l] else Bs["off"][l]) for l in L],
+            "nt": [True if pk[l] else (bool(_g(ext, "nt_w", False)) if ar[l] else Bs["nt"][l])
+                   for l in L],
+            "halt": [Bs["halt"][l] or ph[l] or bool(wd[l]) for l in L]}
+
+
 def a0_k6(usb_on=False, now=0):
     """The armed run's start: everything empty, nothing armed, no tags."""
     return {"X": {"x": empty_state(now=now, usb_on=usb_on), "pkill": False,
