@@ -90,10 +90,13 @@ FT_PREM_MUT = False
 #:            the spec engine (K6Ord shapes A / B, K6Arm), not a renamed BufEng head;
 #:   hsurv -- the timeout-surviving PC+1 fetch lands in K6's step (k5_timeout_survive proved:
 #:            K6Ord.surv_of_ord derives Ok6.surv).
-#: hnpf stays refused: its case (a no-prefetch edge word) is argued away on K6's placement (the
-#: edge word waits in the spare behind an EMPTY head, so wantFetch refills regardless of npf) but
-#: not yet measured on an RTL trace with a no-prefetch PC+2.
-FT_PREM_RETIRED = frozenset({"hsrn", "hsurv"})
+#:   hnpf  -- (12-07, item 6) a no-prefetch edge word: on K6's placement the edge word waits in
+#:            the spare behind an EMPTY head, so wantFetch refills regardless of npf. MEASURED on
+#:            the RTL: check 26's planted hnpf image (FT ARM w3, PC+2 op 8) traced on tb_arm2
+#:            (+K6COLS, a1/pitarea RTL) at 15 edge phases, every trace replayed against the K6
+#:            model (replay_k6) GREEN on every row -- 15 edges, 209 timeouts, 225 fetches blocked
+#:            behind the npf word, 0 asserts (record: docs/S6_K6_REPOINT_MAP.md, "hnpf measured").
+FT_PREM_RETIRED = frozenset({"hnpf", "hsrn", "hsurv"})
 #: must-fire switch (gate_lane_cert check 26): the retirement undone (every refusal enforced)
 FT_RETIRE_MUT = False
 

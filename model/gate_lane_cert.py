@@ -206,8 +206,9 @@ every must-fire must turn its check red, or the gate is not testing what it says
            12-06 K6 REPOINT (K6 the run of record): hsrn and hsurv RETIRED
            (branch_budget.FT_PREM_RETIRED) -- their planted images are no longer refused for
            them, and no run theorem behind READY_RULES (RUN_THM, gate_lean_build.PREMISES) may
-           cite them; hnpf stays enforced until measured on an RTL trace
-  M_LC_FT_HNPF      a planted FT ARM whose PC+2 is a BRANCH_BIT, refused citing hnpf
+           cite them. 12-07 (item 6): hnpf RETIRED too, measured on the RTL (the planted hnpf
+           image traced at 15 edge phases, replay_k6 GREEN on every row)
+  M_LC_FT_HNPF      a planted FT ARM whose PC+2 is a BRANCH_BIT: NOT refused citing hnpf (retired)
   M_LC_FT_HSRN      a planted FT ARM at offset 1: NOT refused citing hsrn (retired on K6)
   M_LC_FT_HSURV     a planted FT ARM with timeout 4 < FILL: NOT refused citing hsurv (retired)
   M_LC_FT_RETIRE_OFF the retirement undone (branch_budget.FT_RETIRE_MUT): the planted hsrn /
@@ -2031,7 +2032,9 @@ def main():
                       ("a planted image reaching the %s case is %s: %s"
                        % (case, "NOT refused for it (retired on K6)" if case in BB.FT_PREM_RETIRED
                           else "refused citing it", (why or "")[:60]))))
-    _ok, _m, _t, plm = check_ft_premises(BB, LC, I, mut=True)
+    # (on the un-retired set: with every premise retired the refusals have nothing to enforce,
+    # and this must-fire would be vacuous -- it keeps the refusal machinery shown live)
+    _ok, _m, _t, plm = check_ft_premises(BB, LC, I, mut=True, retire_mut=True)
     kills.append(("M_LC_FT_PREM_OFF", any(not v[0] for v in plm.values()),
                   "the refusals off: an enforced premise's planted image is not refused for it"))
     # 12-06 K6 repoint: the retirement undone re-refuses the retired cases (the planted images

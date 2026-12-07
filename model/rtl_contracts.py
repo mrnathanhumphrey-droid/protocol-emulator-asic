@@ -436,7 +436,10 @@ CONTRACT_PREMISES = {
         "why": "SwapRen.sim_step P3 / SwapRenK.simK_step / RtlRun.simT_step / simA_step: an armed "
                "no-swap lane's BufEng head (the edge word) is not a no-prefetch word (ruling 2b's "
                "case: the RTL refills past it, BufEng's wantFetch does not). Enforced per image by "
-               "lane-cert check 26 (PC+2 of every FT ARM not in BRANCH_OPS); retired with option 2"},
+               "lane-cert check 26 (PC+2 of every FT ARM not in BRANCH_OPS); retired with option 2. "
+               "RETIRED 12-07 (item 6): on K6 the edge word waits behind an empty head, so the "
+               "refill ignores its npf; measured on the RTL -- check 26's planted hnpf image traced "
+               "at 15 edge phases, replay_k6 GREEN on every row (15 edges, 209 timeouts)"},
     "hsrn": {
         "rtl": ("K6", "issue_at_capture"),
         "why": "SwapRen.sim_step P2 (and the sims above): the requester never picks a renamed lane "

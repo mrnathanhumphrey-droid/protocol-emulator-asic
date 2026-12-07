@@ -108,6 +108,21 @@ certificate at B = 0". The planted hsrn image now certifies. `quick_b7` is refus
 lateness certificate (lane 0, B = 0), not at hsrn. Gates: `gate_lane_cert` PASSED,
 `gate_lean_build` PASSED (155 s, 2.2 GB).
 
+**hnpf measured, and retired (12-07, item 6).** The case: an FT ARM whose PC+2 is a no-prefetch
+(branch) word. Agent 1's `rtl6/hnpf/` traces (fall, dwrace2 and 8 more) do not reach it -- every FT
+ARM there has PC+2 op 0 / 1 (`ft_premise_rows`: hnpf holds). Check 26's own planted hnpf image
+does (lane 0, FT ARM w3, offset 3, PC+2 op 8). It was traced on agent 1's `tr_arm2.vvp`
+(a1/pitarea RTL, tb_arm2 + tr_mon, `+K6COLS`, 4000 rows) with the edge on pin B at 15 phases (1-30),
+plus pin A 30, and every trace replayed against the K6 model (`model/replay_k6.py`): **GREEN on
+every row of all 16**. Totals over the 15-phase sweep: 15 edges (the edge word kept in its slot),
+209 FT timeouts, 225 fetches blocked behind the npf word (`npfblock`), 0 bench asserts. So
+K6's argument holds on the chip: the edge word waits in the spare behind an empty head, and the
+refill ignores its flag. `FT_PREM_RETIRED = {hnpf, hsrn, hsurv}`; check 26 GREEN, the planted
+hnpf image now certifies, no corpus verdict moves; `M_LC_FT_PREM_OFF` now runs on the un-retired
+set (with every premise retired it would be vacuous). Not reached by this image: the edge
+arriving before the edge word is in a slot (keepbuf / keepcap / keepnone all 0). Evidence
+(driver, image, 16 traces, log): `R:\claude_scratch\a2_hnpf\`.
+
 **K6P: the certificate on the RTL-side run (12-06, `ed546f8`, `ab0e926`, `3d6d3e0`).** K6's
 armed step flushes at EVERY arming end; the RTL flushes only at a FALLTHROUGH end. Found by the
 replay: agent 1's `trace_parkpp` left it at row 316 (a looping plain re-arm's edge, the RTL keeps
