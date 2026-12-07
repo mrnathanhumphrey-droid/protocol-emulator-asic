@@ -378,7 +378,8 @@ module tb_t0;
   reg        ic_scl_p, ic_sda_p, ic_rd, ic_addr_ok, ic_drv;
   integer    ic_st, ic_n, ic_str, ic_hold, ic_ptr, ic_a7;
   reg [7:0]  ic_sh, ic_out;
-  reg [7:0]  ic_mem [0:255];
+  localparam integer IC_MEM_N = 1 << 8;         // the 24C02-style target's memory (not the store)
+  reg [7:0]  ic_mem [0:IC_MEM_N-1];
   // ic_st: 0 idle, 1 address, 2 ACK after address, 3 write data, 4 ACK after data,
   //        5 read data out, 6 master's ACK/NACK
   task i2c_step;
@@ -549,7 +550,7 @@ module tb_t0;
   integer crcdbg;
   reg [6:0] crc_prev = 7'h7f;
   integer xpps;
-  reg [7:0] fbuf [0:255];
+  reg [7:0] fbuf [0:HF_PAT-1];
   reg [8*256-1:0] feedhex;
   initial begin : ref_pps
     wait (run_started);
@@ -589,7 +590,7 @@ module tb_t0;
     if (!$value$plusargs("SMBA=%h", sm_a7)) sm_a7 = 'h40;
     if (!$value$plusargs("BADPEC=%d", sm_badpec)) sm_badpec = 0;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
-    for (i = 0; i < 256; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;
+    for (i = 0; i < IC_MEM_N; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;
     ic_mem[16] = 8'h5B; ic_mem[17] = 8'hE2;
     sp_cpol = sp_mode[1]; sp_cpha = sp_mode[0];
     if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
