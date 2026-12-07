@@ -520,6 +520,14 @@ _TRAJ_CONTRACT = {"engine_model": ("hT",), "engine_wf": ("hWf",)}
 _PC2_SHAPE = ("ht", "hcap", "hcw", "hw12", "hw2t", "hw1", "hw2", "hfirst", "hmid", "hnr", "hrel")
 _PC2_SPARE_SHAPE = ("ht", "hcap", "hk", "hcw0", "hw01", "hw12", "hw2t", "hw0", "hw1", "hw2",
                     "hfirst", "hmid", "hnr", "hrel")
+#: Wf6 (K6Arm.invA_run) at a cycle of K6's armed run rests on OkA's contracts: one binder, the
+#: K6 contract set (as pc1_heldT6's hW)
+def _wf6_contract(b):
+    return {c: (b,) for c in ("slot_requester", "scan_ok", "ft_writeback", "branch1_unbuffered",
+                              "k6_same_cycle_capture", "k6_same_cycle_issue", "ft_arming",
+                              "k6_spare_after_arm", "edge_tag", "k6_timeout_keep")}
+
+
 PREMISES = {
     "ready_pc1_plain_T": {
         "applies": {"arm_capture_empty": ("hempty",), "plain_edge_arm": ("hgap",),
@@ -764,6 +772,104 @@ PREMISES = {
         "applies": {"arm_gap": ("hgw", "hge")},
         "contract": {"edge_timing": ("hedge",)},
         "shape": ("hA", "h0a", "hwa"),
+    },
+    # ---- item 5 (12-07): the K6 composition's endpoints (slot_on_composition_k6), the K6
+    # counterparts of the BK entries above plus K6's own timeout / edge / tag steps ----
+    # K6Rdy: the six rules lifted to K6's armed run. hS (K6Stretch) bundles Wf6 at every cycle
+    # (the K6 contracts, as pc1_heldT6's hW) and the stretch's QuietY / spare / buffer shape;
+    # the per-image premises are the _T theorem's own, inside Rdy* (listed under the _T entry)
+    **{t: {"applies": {}, "contract": _wf6_contract("hS"), "shape": ("hS",)}
+       for t in ("ready_pc1_plain_K6", "ready_pc2_plain_K6", "ready_pc2_arm_K6",
+                 "ready_pc1_spare_K6", "ready_pc2_plain_spare_K6", "ready_pc2_arm_spare_K6")},
+    # K6Edge: ft_edge with the edge word in a slot by c (hin: held by the edge is the
+    # certificate's ft_edge timing, FlushKeep.ft_edge_margin_scan; its index kt, fetch order)
+    "ready_ft_edge_K6": {
+        "applies": {"ft_edge_margin": ("hin",)},
+        "contract": dict(_wf6_contract("hW"), fetch_order=("hin",)),
+        "shape": ("hcf", "hnc", "harm", "hfl", "hhit"),
+    },
+    # K6Keep: ft_edge from the tag (hk: KeepTagAt, the edge tag and fetch order, as
+    # ready_ft_edge_tagRun6's hK; TagUniq.keepTagAt_unique: it names one index)
+    "ready_ft_edge_tag6": {
+        "applies": {},
+        "contract": dict(_wf6_contract("hW"), edge_tag=("hW", "hk"), fetch_order=("hk",)),
+        "shape": ("hnc", "hhit"),
+    },
+    # K6Disarm: the per-lane response bound on K6's run (wb_closeBK_span_K11's counterpart), the
+    # FALLTHROUGH disarms counted (piece 1d'): nD / GD / S are check 18's _disarm_S
+    "wb_closeA_D": {
+        "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                    "span_fixpoint": ("hG", "hK"), "disarm_s": ("hnD1", "hspanD", "hGD", "hSD")},
+        "contract": {"disp_released_only": ("hwin",), "sched_bprime": ("hb",),
+                     "sched_names_ready": ("hws",), "sched_k11": ("hK11",)},
+        "shape": ("hR", "h0", "h0rel", "h0a", "h0reb"),
+        # the conclusion's antecedents: P.live y, IsWB y (unnamed arrows)
+        "anon": 2,
+    },
+    # K6Close: the release chain (rel_chainBK_ge's counterpart); no edge-timing premise on K6
+    "rel_chainA_ge": {
+        "applies": {"arm_gap": ("hgw", "hge")},
+        "contract": {},
+        "shape": ("hR", "h0", "h0a", "hwa"),
+    },
+    # K6Restart: the restart's release and its two margins (start_rel_runBK / hZS0_runBK /
+    # hHS0_runBK); hlag, the timeout's lag behind the release, enters the restart margin
+    # (lane_cert.restart_margins), 0 after an edge (hlag_hitT6)
+    "start_relT6": {
+        "applies": {"restart_margin": ("hlag",)},
+        "contract": {},
+        "shape": ("he", "hlast"),
+    },
+    "hZS0_runBT6": {
+        "applies": {"restart_margin": ("hlag", "hzm")},
+        "contract": {},
+        "shape": ("hft", "he", "hlast"),
+        # the conclusion's antecedents (w0 < .., IsRet, cnt = 0, held = 1)
+        "anon": 4,
+    },
+    "hHS0_runBT6": {
+        "applies": {"restart_margin": ("hlag", "hhm")},
+        "contract": {},
+        "shape": ("hft", "he", "hlast"),
+        "anon": 4,
+    },
+    "hlag_hitT6": {
+        "applies": {},
+        "contract": {},
+        "shape": ("hh",),
+        # the conclusion's antecedent: the timeout (unnamed arrow)
+        "anon": 1,
+    },
+    # K6Tmo: the response bound across an FT timeout (xr = 1). hK is the fixpoint K = 3M + S + 3
+    # (branch_budget, Kn); hM the window's other-lane decisions (span counts), hS its no-decision
+    # cycles = the disarms (_disarm_S); hfree from the non-arm gap (K6Free.hfree_runA)
+    "wb_bound_tmoA": {
+        "applies": {"span_fixpoint": ("hK",), "span_min": ("hM",), "disarm_s": ("hS",),
+                    "nonarm_gap": ("hfree",)},
+        "contract": {},
+        "shape": ("hR", "h0m", "h0rel", "hwb", "harm", "hq", "htm", "hun"),
+    },
+    # K6Pc2 / K6Wait: PC+2's head after an edge and PC+1's capture, within 23 + B. hB the
+    # window's charges (the certificate's B: rr_room, as pc1_readyT6); hpet no tagged issue of y
+    # in the window (k6_pc1_first), hsp a tagged fetch of y finds its spare empty (edge_tag)
+    "pc2_edge_headT6": {
+        "applies": {"rr_room": ("hB",)},
+        "contract": dict(_wf6_contract("hW"), edge_tag=("hW", "hsp"), k6_pc1_first=("hpet",)),
+        "shape": ("hy", "h0", "hhit"),
+    },
+    "pc1_capturedT6": {
+        "applies": {"rr_room": ("hB",)},
+        "contract": _wf6_contract("hW"),
+        "shape": ("hy", "hfl", "hh", "hb"),
+    },
+    # TagUniq (item 4): at most one tagged word per lane along the run. hU the start's invariant
+    # (the reset: tagU_untagged); the per-step PetFresh is the conclusion's antecedent -- the
+    # edge_tag contract (pedge, the replay's pett), measured on 58 RTL-6 traces
+    "tagU_run": {
+        "applies": {},
+        "contract": {},
+        "shape": ("hU",),
+        "anon": 1,
     },
 }
 #: RestartZS (hZS, 11-22): the stretch after y's last flush (hft, hfl, hedge, hlast: shape) and

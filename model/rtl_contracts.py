@@ -358,7 +358,9 @@ CONTRACT_PREMISES = {
                "the run input pett set -- the model's copy of the RTL's pedge, checked against "
                "the trace by piece 5's replay. K6Wf.Ok6.tgi (wf6_step's hO): a tagged first-fetch "
                "issue targets an empty spare (the edge word fetched into the spare, cix = pedge ? "
-               "six)"},
+               "six). TagUniq.PetFresh (tagU_run's per-step antecedent, item 4 12-07): a tagged "
+               "issue goes to a lane holding no tagged word after the step -- measured on 58 RTL-6 "
+               "traces (701,073 rows, no lane-row with two tagged words)"},
     # K6Wf (11-24, option 2 S1a): wf6_step's hO (Ok6), the fields not listed above
     "ft_writeback": {
         "rtl": ("K6",),
