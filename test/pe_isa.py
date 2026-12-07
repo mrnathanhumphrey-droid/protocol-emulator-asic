@@ -387,8 +387,8 @@ def drive_sample_problems(img):
     open-drain lane names its own pin) -- clocked lanes keep SHIFT / SHIFTIN. And
     (compiler only, Wilson 11-20) pinb on an output-only `uo_out` pin (>= N_UIO)."""
     probs = []
-    for ln, (h, acts) in sorted(lane_programs(img).items()):
-        for i, x in enumerate(acts):
+    for ln, (h, acts) in sorted(lane_reach(img).items()):
+        for i, x in acts:
             if x["op"] != OP_DRIVE_SAMPLE:
                 continue
             if x["pin"] >= N_PINS or x["pinb"] >= N_PINS:
@@ -467,8 +467,8 @@ def flag_word_problems(img):
     """[problem]: an event-flag word with pinb[3] set -- the index is pinb[2:0]
     (8 flags); pinb[3] is reserved and must be 0."""
     out = []
-    for ln, (_h, acts) in sorted(lane_programs(img).items()):
-        for i, x in enumerate(acts):
+    for ln, (_h, acts) in sorted(lane_reach(img).items()):
+        for i, x in acts:
             if x["op"] in FLAG_OPS + (OP_OBSERVE,) and x["pinb"] >= N_FLAGS:
                 out.append("lane %d word %d: %s flag index pinb = %d -- pinb[3] must be 0 "
                            "(8 flags)" % (ln, i, {OP_FLAG_SET: "POST", OP_FLAG_WAIT: "WAIT",
@@ -1144,9 +1144,9 @@ def usb_problems(img):
     meant: outside the USB lane, or with the pair bit (the receive watches one
     pin; the bus turnaround is the pair's own SHIFTIN / READBIT)."""
     out = []
-    progs = lane_programs(img)
+    progs = lane_reach(img)
     for ln, (h, acts) in progs.items():
-        for i, x in enumerate(acts):
+        for i, x in acts:
             if x["op"] == OP_SHIFTIN and x["mod"] & MOD_SELF_TIMED and x["level"]:
                 w = h["base_word"] + i
                 if ln != USB_LANE and ln not in REC_LANES:
@@ -1170,9 +1170,9 @@ def usb_problems(img):
     # when the USB lane carries a USB receive; otherwise it is a plain queue)
     usb_live = USB_LANE in progs and any(
         x["op"] == OP_SHIFTIN and x["mod"] & MOD_SELF_TIMED and x["level"]
-        for x in progs[USB_LANE][1])
+        for _i, x in progs[USB_LANE][1])
     for ln, (h, acts) in progs.items():
-        for i, x in enumerate(acts):
+        for i, x in acts:
             w = h["base_word"] + i
             if x["op"] == OP_LEVEL and x["pin"] in (VPIN_CRC_OK, VPIN_STUFF_ERR):
                 out.append("word %d: LEVEL on virtual pin %d -- only READY (12) can be "
@@ -1212,7 +1212,7 @@ def usb_problems(img):
     # MUST-FIRES (run_usbrx U5): margin 16 refused, margin 17 accepted.
     uh = progs.get(USB_LANE)
     if uh and any(x["op"] == OP_SHIFTIN and x["mod"] & MOD_SELF_TIMED and x["level"]
-                  for x in uh[1]):
+                  for _i, x in uh[1]):
         margin = usb_deadline_margin()
         for ln, (h, _acts) in progs.items():
             if ln != USB_LANE and h["dsched"] < uh[0]["dsched"] + margin:
@@ -1244,7 +1244,7 @@ def pair_problems(img):
     lane's header pin; a self-timed count of 0; SHIFTI on a clocked lane or with
     level set."""
     out = []
-    progs = lane_programs(img)
+    progs = lane_reach(img)
     owner = {}
     for ln, (h, _acts) in progs.items():
         for f in ("pin", "clkpin"):
@@ -1252,7 +1252,7 @@ def pair_problems(img):
                 owner.setdefault(h[f], set()).add(ln)
     for ln, (h, acts) in progs.items():
         clocked = h["clkpin"] < N_PINS
-        for i, x in enumerate(acts):
+        for i, x in acts:
             w = h["base_word"] + i
             op, m = x["op"], x["mod"]
             if op in (OP_START, OP_STOP) and m:
@@ -1450,6 +1450,38 @@ def lane_programs(img):
                 break
             a += ACT_BYTES
         out[ln] = (h, acts)
+    return out
+
+
+def lane_reach(img):
+    """{lane: (header dict, [(offset, action dict), ...])}: EVERY word reachable from the
+    lane's base -- the next word, a branch's target, a FALLTHROUGH ARM's PC+2 (its edge), a
+    looping REARM back to the base (a chaining REARM parks) -- sorted, `offset` = word index
+    minus the header's base word, so for the first section it is `lane_programs`' index.
+    ⛔ (agent 2, 12-06) `lane_programs` stops at the FIRST REARM: on usbdev that hid lane
+    0's FT ARMs at words 90 and 102 from every per-word refusal built on it. The refusals
+    walk this instead; the walk is proof_constants.lane_words' (the certificates' graph)."""
+    nwords = (STORE_BYTES - ACT_BASE) // ACT_BYTES
+    out = {}
+    for ln in range(N_LANES):
+        h = read_header(img, ln)
+        seen, todo, words = set(), [h["base_word"]], []
+        while todo:
+            w = todo.pop()
+            a = ACT_BASE + w * ACT_BYTES
+            if w in seen or not 0 <= w < nwords or a + ACT_BYTES > len(img):
+                continue
+            seen.add(w)
+            x = _unpack(ACT_FIELDS, img[a:a + ACT_BYTES], ACT_BYTES)
+            words.append((w - h["base_word"], x))
+            if x["op"] == OP_REARM:
+                continue
+            todo.append(w + 1)
+            if x["op"] == OP_ARM and x["mod"] & ARM_MOD_FT:
+                todo.append(w + 2)
+            if x["op"] in BRANCH_OPS:
+                todo.append(branch_target(x))
+        out[ln] = (h, sorted(words, key=lambda p: p[0]))
     return out
 
 
@@ -1876,8 +1908,8 @@ def i2c_order_problems(img, exempt=()):
     """-> [str]: every lane whose program uses OP_START/OP_STOP but whose
     header is LSB-first. `exempt` names lanes excused BY NAME by the caller."""
     probs = []
-    for ln, (h, acts) in sorted(lane_programs(img).items()):
-        ops = [x["op"] for x in acts]
+    for ln, (h, acts) in sorted(lane_reach(img).items()):
+        ops = [x["op"] for _i, x in acts]
         if ln in exempt or order_for(ops) == h["order"]:
             continue
         if order_for(ops) == I2C_ORDER:
@@ -1901,7 +1933,7 @@ def flag_problems(img, d_star):
         HIGH phase is a dispatch gap, and J = 1 holds only for gaps >= D*.
     `d_star` is passed in, because D* belongs to the analysis, not here."""
     probs = []
-    for ln, (h, acts) in sorted(lane_programs(img).items()):
+    for ln, (h, acts) in sorted(lane_reach(img).items()):
         f = h["flags"]
         if f & FLAG_RESERVED:
             probs.append("lane %d sets RESERVED header flag bit(s) 0x%X"
@@ -1919,7 +1951,7 @@ def flag_problems(img, d_star):
                              "only a `uo_out` clock can be inverted before a "
                              "flop (F2)" % (ln, h["clkpin"]))
         if f & FLAG_HALF_HIGH:
-            for x in acts:
+            for _i, x in acts:
                 if (x["op"] in (OP_SHIFT, OP_SHIFTIN) and x["level"] == 1
                         and clocked and x["delay"] // 2 < d_star):
                     probs.append("lane %d: HALF_HIGH with a clocked action at "
@@ -1941,7 +1973,7 @@ def symgen_problems(img):
     (header FLAG_SYMGEN) per image, and SER / SYMDEF only on that lane -- the RTL
     raises config_err on either, the USB_LANE precedent; this refuses them first."""
     probs = []
-    lp = lane_programs(img)
+    lp = lane_reach(img)
     owners = [ln for ln, (h, _a) in sorted(lp.items()) if h["flags"] & FLAG_SYMGEN]
     if len(owners) > 1:
         probs.append("FLAG_SYMGEN on lanes %s -- the symbol generator has ONE owner"
@@ -1949,7 +1981,7 @@ def symgen_problems(img):
     for ln, (h, acts) in sorted(lp.items()):
         if h["flags"] & FLAG_SYMGEN:
             continue
-        for x in acts:
+        for _i, x in acts:
             if x["op"] in (OP_SER, OP_SYMDEF):
                 probs.append("lane %d: %s on a lane without FLAG_SYMGEN -- only the "
                              "owner lane drives the symbol generator"

@@ -912,7 +912,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
     prem = LC.premises(k)
     progs = I.lane_programs(img)
     lanes = sorted(progs)
-    usb = PC.usb_receive_live(progs, I)
+    usb = PC.usb_receive_live(I.lane_reach(img), I)
     if scheme == "edf" and usb:
         # one closure theorem per image: wb_close_edf needs EVERY lane, the USB lane included,
         # to meet its conditions; the USB lane's bound is PrioResp's, so a USB image is not

@@ -135,9 +135,11 @@ def usb_receive_live(progs, I=None):
     """the USB lane carries a USB receive (a self-timed SHIFTIN with level 1) -- the same
     predicate as pe_isa.usb_problems' `usb_live` (extraction into pe_isa requested, 11-12)"""
     I = I or _isa()
+    # takes lane_programs' {lane: (h, [x])} or lane_reach's {lane: (h, [(offset, x)])}; pass
+    # lane_reach (12-06): lane_programs stops at the first REARM and under-reads the lane
     return I.USB_LANE in progs and any(
         x["op"] == I.OP_SHIFTIN and x["mod"] & I.MOD_SELF_TIMED and x["level"]
-        for x in progs[I.USB_LANE][1])
+        for x in (e[1] if isinstance(e, tuple) else e for e in progs[I.USB_LANE][1]))
 
 
 def spacing_of(x, I=None, hdr=None):
@@ -248,7 +250,7 @@ def usb_coresident_problems(img, k=None):
     THE ONE CHECK: the compiler and gate_admissible_images both call this."""
     I = _isa()
     k = k or load()
-    progs = I.lane_programs(img)
+    progs = I.lane_reach(img)
     if not usb_receive_live(progs, I):
         return []
     lim, out = k["coresident_usb"], []
