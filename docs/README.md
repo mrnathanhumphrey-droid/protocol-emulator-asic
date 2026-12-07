@@ -21,6 +21,7 @@ one. The CI gates (`ci/run_gates.sh`) are the current truth.
 | [V2_STATUS.md](V2_STATUS.md) | **v2**, by evidence: built and verified / built and simulated, hardware pending / in progress |
 | [V2_PLAN.md](V2_PLAN.md) | **v2**, the project's plan and to-do list: what is done (with commits), what is left with owners and state, decisions and open decisions |
 | [SCOPE.md](SCOPE.md) | what v1 claims, each with its evidence, and what it does not claim |
+| [TRACK0_PLAN.md](TRACK0_PLAN.md) | **v2**, fourteen protocols as programs (JTAG, SWD, MDIO, 10BASE-T, SMBus, IRIG-B, DMX512 and more): each one's fit, gate, outside judge, limit and commit |
 | [HOST_INTERFACE.md](HOST_INTERFACE.md) | pins, the program-load protocol, serial framing and frame kinds (lane RX, USB reset, window verdict, readback), the readback contract |
 | [PORT_SPEC.md](PORT_SPEC.md) | the fetch port and dispatch pipeline, read from the RTL |
 | [J_LANE_PROOF.md](J_LANE_PROOF.md) | the per-lane jitter bound, argued from the RTL, and where the argument stops |
@@ -84,6 +85,7 @@ How each part of the design was specified, built and corrected.
 | [SPEC_V4_R0_PINMAP.md](SPEC_V4_R0_PINMAP.md) | the host data channel against the pin map |
 | [SPEC_V4_D1_D2.md](SPEC_V4_D1_D2.md) | the per-pin drive-class rule, which had never been built |
 | [SPEC_V4_RULING_AUDIT.md](SPEC_V4_RULING_AUDIT.md) | an audit of every design decision against the RTL |
+| [CRC_DESIGN.md](CRC_DESIGN.md) | v2: the programmable CRC unit (opcode 15), its word, its contract and its build log |
 
 ## Verification method
 

@@ -2,13 +2,21 @@
 
 # Protocol Emulator
 
-**One programmable engine that speaks UART, SPI, I²C, 1-Wire and USB low-speed —
+**One programmable engine that speaks UART, SPI, I²C, 1-Wire and USB low-speed,
+and is programmed for JTAG, SWD, MDIO, SMBus, IRIG-B, DMX512, 10BASE-T and more —
 with its worst-case timing analysed, not asserted.**
 
 An entry to the Jane Street ASIC competition, for the Tiny Tapeout `sg13cmos5l`
 shuttle (IHP 130 nm). A program loaded over the host pins decides which protocol
 the silicon speaks, so it can speak one nobody had written down at tape-out, as
 long as it fits the instruction set and the timing envelope.
+
+Fourteen protocols, most of them ones the chip was not designed around, are
+written as programs for the v2 chip and checked in simulation, each by a decoder
+or peer that is not part of the chip's own toolchain: JTAG, SWD, PS/2, MDIO, SPI NOR flash, SPI in all four
+modes, I²C at 100 kHz with a read, SMBus / PMBus with PEC, IRIG-B with 1PPS,
+DMX512, I²S, NEC IR, Manchester and 10BASE-T transmit
+([the table](#fourteen-protocols-as-programs-track-0), with each one's limit).
 
 Five protocol lanes share one engine under non-preemptive EDF. Their response
 times are bounded, the bound is cross-checked against an independent
@@ -38,9 +46,9 @@ v2 has been taped out.
 | **Die** | 6×4 tiles, 50 MHz | 8×4 tiles, 60 MHz |
 | **Program store** | flops | IHP SRAM macro (256 × 32) |
 | **Instruction set** | 8 opcodes | 20 opcodes, 32-bit action word |
-| **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT) |
-| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open, first routed numbers in** (GitHub `harden.yml`, RTL 4faf044, 12-03): the single-slot-buffer configuration (SPL=1) routed and signed off at 60 MHz -- detailed route 0 violations, slow-corner setup +3.07 ns, hold +0.111 ns at every corner, 55.1 % utilisation; full v2 reached global route at 60.9 % and stopped at the detailed-route progress gate. Hold sign-off re-based 12-03 to 0.15 ns hold uncertainty (5 % on-chip-variation derate kept); full v2 at that setting is routing now. No v2 harden of record yet ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-1 to PHY-6) |
-| **Verification** | every gate green at the tag | the same suite, grown to 146 gates; records that depend on the final layout are declared stale until the v2 lock |
+| **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT), + a programmable CRC unit; + 14 protocols as programs, simulated (Track 0) |
+| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open; full v2 routes and signs off at 60 MHz.** The confirming harden of 12-04 (GitHub `harden.yml`, RTL 9e16ccd) passed every gate: detailed route 0 violations, antenna 0, precheck and gate-level test pass, 55.8 % utilisation, slow-corner setup +3.89 ns, hold +0.049 / +0.270 / +0.180 ns (fast / slow / typical) at 0.10 ns hold uncertainty with the 5 % on-chip-variation derate. That run predates the CRC unit and the move to Tiny Tapeout's ttihp27a tooling (b37877e), so it is not the harden of record; the harden of record runs on the locked RTL and re-baselines on the new tooling ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-4 to PHY-6) |
+| **Verification** | every gate green at the tag | the same suite, grown to 162 gates; records that depend on the final layout are declared stale until the v2 lock |
 
 **v2, by how far each piece is verified.** The evidence behind every line is in
 [`docs/V2_STATUS.md`](docs/V2_STATUS.md).
@@ -52,14 +60,17 @@ v2 has been taped out.
    instruction set; the per-lane slot buffer and the FALLTHROUGH `ARM`, with
    the scheduler contracts checked on every simulation; inter-lane event
    flags; the symbol generator; `DRIVE_SAMPLE`; the window counter, with
-   its EARLY / LATE notice to the host.
+   its EARLY / LATE notice to the host; the programmable CRC unit; the audit
+   of every timer on the chip, each driven past its bound.
 2. **Built and simulated, hardware pending:** USB low-speed device reflexes,
    never yet run against a real host; clock recovery on lanes 1–4, bit-exact
    in simulation at ±5 % clock offset; CAN-compatible receive with ACK on one
-   lane, never yet run on a real bus; 60 MHz, with timing not yet closed.
-3. **In progress:** the last RTL items (the timer audit,
-   a planted fault for the CAN jump-width clamp, a batch of verification
-   fixes); the cycle-by-cycle replay of the RTL against the Lean engine model;
+   lane, never yet run on a real bus; the fourteen Track 0 protocols; 60 MHz,
+   routed and signed off but without a harden of record.
+3. **In progress:** the checks that close the RTL before its lock (one
+   coverage re-sweep on the finished RTL, running; a formal proof that the
+   chip is unchanged with the CRC unit switched off; the six CI-only
+   simulation gates on the CRC RTL); the cycle-by-cycle replay of the RTL against the Lean engine model;
    the poset language beyond `within` / `else`; the host-side validator; the
    USB keyboard demo. What is left, with owners and state, is in the project's
    plan and to-do list, [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
@@ -107,7 +118,7 @@ pins, drive mode, bit spacing, scheduling deadline and program address.
 | decide | `BRANCH_BIT` · `CMP_BRANCH` (byte vs immediate, under a mask) · `LOOP` (per-lane counter) |
 | coordinate | `POST` · `WAIT` (eight counted inter-lane event flags) · `OBSERVE` (read a flag's count without taking it) |
 | generate | `SER` · `SYMDEF` (a shared symbol generator: hardware-timed line codes such as NRZI, Manchester, biphase) |
-| check | `CRC` (one programmable CRC unit on one lane: any polynomial, 8 / 16 / 32 bits, either direction, init and output inversion; it folds the lane's transmitted and received bytes, appends the CRC on transmit and checks it on receive, the verdict read as virtual pin 13) |
+| check | `CRC` (one programmable CRC unit on one lane: any polynomial up to 32 bits, 8 / 16 / 32 bits wide, either direction, init and output inversion; it folds the lane's transmitted and received bytes, appends the CRC on transmit and checks it on receive, the verdict read as virtual pin 13) |
 
 Two choices carry most of the weight:
 
@@ -202,6 +213,22 @@ dispatch jitter. One `SER` dispatch per byte; `SYMDEF` configures the code.
 another at the same instant — SPI or JTAG style — with no new state and no new
 timed path.
 
+**A CRC unit.** One programmable CRC unit, owned by one lane (`CRC`, opcode 15):
+any polynomial up to 32 bits, 8, 16 or 32 bits wide, MSB-first or reflected,
+init zeros or ones, output inverted or not. It folds every byte the lane
+transmits or receives, one bit a cycle, so it costs no dispatch time. EMIT sends
+the CRC as the lane's next transmitted bytes, on a `SHIFT` or on the symbol
+generator's `SER`, in place of host bytes; CHECK compares the next received
+bytes with it, and the verdict is virtual pin 13, for `BRANCH_BIT`. Bytes on the
+owner lane must be at least 11 cycles apart; the loader refuses a program that
+could break that, and a part-byte word wherever accumulation may be on, found by
+a dataflow over every path of the lane. The gate, `test/run_crc.py`, judges every
+width, direction, init and inversion on the wire against a golden model that is
+itself checked on the published check values, with five planted faults; every v1
+program runs identically with the unit built (`gate_v2_equiv`). With it, the
+chip computes 10BASE-T's frame check sequence and SMBus's PEC itself
+([`docs/CRC_DESIGN.md`](docs/CRC_DESIGN.md); 9619d27 to b5b5c7d, 634e268).
+
 **USB low-speed device reflexes** on one lane: NRZI receive, bit unstuffing and
 re-anchoring on edges, CRC16 checked on chip and exposed as a virtual pin, a
 response buffer in the SRAM's spare half, bus reset, device address and token
@@ -230,6 +257,41 @@ nibble is not — it is sampled only on the synchronised write edge — and a
 yosys induction proof shows no flop changes on a raw qualified pin unless that
 edge is up: 11,640 of 11,641 flop bits proven, the one remaining being the
 declared synchroniser.
+
+### Fourteen protocols as programs (Track 0)
+
+The point of a programmable engine is the protocols it was not built around.
+Each of these is a program image for the v2 chip, built from source by the
+toolchain, run in simulation at 60 MHz against a peer model and judged by a
+decoder from outside the toolchain — sigrok where it has one. Each gate
+(`test/run_<name>.py`) contains a case that proves its judge is looking (a bad
+parity, a corrupted CRC, an address nobody answers) and planted faults that
+must turn it red. Twelve run on the RTL with nothing added for them; 10BASE-T
+and SMBus use the CRC unit. None has run on hardware yet. Gates, judges and
+measurements in detail: [`docs/TRACK0_PLAN.md`](docs/TRACK0_PLAN.md).
+
+| protocol | how it is built | outside judge | limit |
+|---|---|---|---|
+| JTAG IDCODE (`run_jtag`) | TAP walk and 32 TDO bits on the self-clocked shifter, 11 words, TCK 1 MHz | sigrok `jtag`, TAP peer | TCK ≤ 1.5 MHz (every delay ≥ 20 cycles) |
+| SWD DPIDR (`run_swd`) | SWCLK driven by `LEVEL` words, SWDIO sampled with the clock low, the turnaround by releasing the pin; 29 words | sigrok `swd`, SW-DP peer | SWCLK 488 kHz: sampling with the clock low avoids racing a target that changes data on the rising edge |
+| PS/2, device to host (`run_ps2`) | the chip as host: an `ARM` on each clock fall, then a sample of DATA; 23 words | sigrok `ps2`, keyboard peer; a bad-parity frame flagged | none at PS/2 rates (run at 12.5 kHz) |
+| MDIO clause 22 (`run_mdio`) | built as SWD: write a register, read it back, read the PHY ID; 33 words | sigrok `mdio`, PHY peer | MDC 488 kHz (802.3 sets only a 2.5 MHz maximum) |
+| SPI NOR flash JEDEC ID (`run_spiflash`) | CS, 9Fh, three bytes in; 8 words, SCK 1 MHz | sigrok `spi` + `spiflash`, flash peer | SCK ≤ 1.5 MHz |
+| SPI modes 0–3 (`run_spimodes`) | one program per clock phase, clock inversion for modes 1 and 2 | sigrok `spi` at each mode; at the wrong phase it must not find the ID | SCK ≤ 1.5 MHz |
+| I²C 100 kHz read (`run_i2cread`) | pointer write, repeated START, two bytes, STOP; plain and with a 50 µs clock stretch | sigrok `i2c`, 24C02-style target; the UM10204 standard-mode minima measured off the bus, all met | 98.8 kHz measured |
+| SMBus / PMBus with PEC (`run_smbus`) | WRITE WORD with its PEC emitted by the CRC unit; READ WORD with its PEC checked on chip and branched on | sigrok `i2c`, an independent CRC-8, SMBus device peer; a corrupted PEC caught on chip | standard mode, 100 kHz |
+| IRIG-B (B00x) + 1PPS (`run_irig`) | a 1 ms unit engine fed two bits a millisecond by the host; one `ARM` on an external PPS aligns it | the gate's own frame reader (sigrok has no IRIG decoder); pulse widths by sigrok `pwm` | timed by the chip's clock; locks once to an external PPS and cannot re-lock every second (one loop counter per lane); 1PPS 20 cycles (333 ns) after IRIG |
+| DMX512 (`run_dmx`) | break, mark-after-break, 513 slots at 250 kbaud by self-timed `SHIFT` in three `LOOP`s, 20 words, host-fed | sigrok `dmx512`, a wire reader | needs a tight EDF deadline on its lane: every edge within 2 cycles of its grid (E1.11 allows 4.8); a loose deadline puts start bits 12 cycles late |
+| I²S, low rate (`run_i2s`) | BCLK and SD from the symbol generator, WS by `LEVEL`; 16 words, 8.01 kHz stereo | sigrok `i2s`, receiver peer | on the generator path BCLK ≥ 238 kHz (bit ≤ 252 cycles) |
+| NEC IR (`run_nec`) | a host-fed 562.5 µs unit engine (baseband) and a 38 kHz carrier from one `SHIFT` every 790 cycles | sigrok `ir_nec` (baseband) | carrier 37.97 kHz (2 × 790 cycles); bursts quantised to 13.2 µs |
+| Manchester TX (`run_manch`) | the symbol generator's 802.3 Manchester path at 10 Mb/s and 1 Mb/s | an independent edge-interval decoder, sigrok `ook` | bit time 2–252 cycles on the generator |
+| 10BASE-T TX (`run_10baset`) | normal link pulses and a 64-byte frame on the generator's Manchester path; the CRC-32 frame check sequence emitted on chip | an independent decoder and `zlib.crc32` | transmit only; the host must feed one byte every 800 ns (48 cycles), and a late byte ends the frame |
+
+One finding came out of this work. The usual I²C repeated START (release SDA,
+release SCL, START) does not wait for a target that holds SCL low after its ACK:
+START lands with SCL still low, and the target reads it as data. The toolchain's
+repeated START now waits for both lines to be high first, by default (4b6132a,
+4025e71), with a planted fault that removes the wait.
 
 ---
 
@@ -348,9 +410,9 @@ the duplication removed as the must-fire.
 
 | | |
 |---|---|
-| `ci/run_gates.sh` — CI on the integration branches, 11 parallel shards | **146 gates** |
-| `.githooks/pre-push` — before anything leaves the machine | **73** of them, locally; a red gate refuses the push |
-| `model/gate_mutant_kills.py` — injected defects | **184** planted; **178** with a named killer; **6** declared survivors, each with the reason no check should see it |
+| `ci/run_gates.sh` — CI on the integration branches, 11 parallel shards | **162 gates** |
+| `.githooks/pre-push` — before anything leaves the machine | **75** of them, locally; a red gate refuses the push |
+| `model/gate_mutant_kills.py` — injected defects | **226** planted; **220** with a named killer; **6** declared survivors, each with the reason no check should see it |
 | `model/gate_meta.py` — every check stubbed to pass | the gate must still go red |
 | `model/gate_formal_miters.py` — SymbiYosys | **2** equivalence proofs; **4** mutants refuted |
 | `model/gate_cdc_qual.py` — yosys induction | no flop changes on a raw pin outside its strobe |
@@ -369,6 +431,12 @@ the duplication removed as the must-fire.
 - **A timing fix that only the real synthesis could undo.** Duplicated selects
   stayed separate in every generic synthesis we ran and merged back in the
   tool flow's own. Hence the check on the netlist that ships.
+- **A test bench that corrupted the program it loaded.** The round-trip
+  bench's I²C target ran from reset, so during the image load it read the
+  load's own data as SCL / SDA and pulled bits of three program bytes low; the
+  emulator then ran a different program. The target now waits until the
+  emulator runs, the bench compares the loaded store with the image, and a
+  planted fault restores the old wiring (4025e71).
 
 ---
 
@@ -434,21 +502,23 @@ The documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## Open items
 
-- **Finish the v2 RTL** by the 2026-12-18 soft lock: the timer audit, the
-  park-flag audit, a planted fault for the CAN jump-width clamp, and the
-  verification fix batch; then one coverage re-sweep on the finished RTL. The
-  full list, with owners and state, is the project's plan and to-do list,
+- **Close the v2 RTL** for the 2026-12-18 soft lock. The RTL items are built
+  (the timer audit, the park-flag audit and the CAN jump-width fault are done);
+  pending before the lock: the coverage re-sweep on the finished RTL (running),
+  the formal equivalence proof with the CRC unit switched off (`EN_CRC=0`), and
+  the six CI-only simulation gates on the CRC RTL. The full list, with owners
+  and state, is the project's plan and to-do list,
   [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
-- **60 MHz timing closure and the v2 harden of record**, on the finished RTL.
-  The last signed-off v2 reading was −1.882 ns against a bar of +2.4 ns (PIT's
-  GCD step); its fixes are in the RTL, bit-exact on 3,696 sets with zero added
-  cycles, and the RTL has grown since, so the next number comes from the
-  harden of record.
+- **The v2 harden of record**, on the locked RTL and the new ttihp27a tooling.
+  Full v2 passed every gate at 60 MHz on 12-04 (above), but that run predates
+  the CRC unit and the tooling move, so its numbers are not of record; the
+  first harden on the new tooling re-baselines them.
 - **Re-certify the timing analysis at 60 MHz**, including USB's data-dependent
   receive length.
 - **USB enumeration end to end** — as a keyboard, on a laptop.
 - **Bench runs of the v2 RTL** on the FPGA prototype; hardware runs of the SPI
-  target (simulation-witnessed in all four modes today).
+  target (simulation-witnessed in all four modes today) and of the Track 0
+  protocols (simulated only today).
 - **The trace corpus at gate level.** The cocotb suite runs on the hardened
   netlist; the corpus bench is ports-only and can, but has not yet.
 
