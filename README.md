@@ -411,7 +411,8 @@ PYRTA_SRC=/path/to/pyrta/src python model/a2/run_a2.py      # the timing analysi
 
 Tools: Icarus Verilog, Verilator 5.053 (pinned), Yosys, SymbiYosys, Python 3.11;
 CI pins the OSS CAD Suite by date. The harden uses Tiny Tapeout's flow at
-LibreLane 3.1.0.dev4 and runs only at deliberate checkpoints.
+LibreLane 3.1.0.dev8 (release ttihp27a, action commit c3bc88b) and runs only at
+deliberate checkpoints.
 
 ## Repository map
 

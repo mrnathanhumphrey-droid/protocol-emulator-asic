@@ -1,3 +1,5 @@
+# moved to ttihp27a @ c3bc88b (12-06): LibreLane 3.1.0.dev8's stock
+# pdn_cfg.tcl is the same blob as dev4's (git blob 5cdcfa6 at both tags).
 # LibreLane 3.1.0.dev4's scripts/openroad/common/pdn_cfg.tcl sans the
 # per-macro grid ("macro"). On the IHP SG13CMOS5L tile the PDN is a single
 # layer of vertical Metal4 stripes, the same layer as the SRAM's power pins,

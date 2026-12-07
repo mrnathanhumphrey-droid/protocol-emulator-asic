@@ -118,19 +118,20 @@
 
   "GRT_ALLOW_CONGESTION": 1,
 
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
+  "//": "moved to ttihp27a @ c3bc88b (12-06): FP_IO_HLENGTH / FP_IO_VLENGTH -> IO_PIN_H_LENGTH / IO_PIN_V_LENGTH and FP_PDN_VPITCH / VWIDTH / VSPACING / VOFFSET / MULTILAYER -> PDN_*, as TT's template renamed them 11-25. Names only, every value unchanged: LibreLane 3.1.0.dev4 and dev8 both list the FP_* names as deprecated_names of these variables.",
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
 
-  "FP_PDN_VPITCH": 44.96,
-  "FP_PDN_VWIDTH": 2.1,
-  "FP_PDN_VSPACING": 3.52,
-  "FP_PDN_VOFFSET": 6.15,
+  "PDN_VPITCH": 44.96,
+  "PDN_VWIDTH": 2.1,
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
 
   "//": "Clock",
   "RUN_CTS": 1,
 
   "//": "Don't generate power rings",
-  "FP_PDN_MULTILAYER": 0,
+  "PDN_MULTILAYER": 0,
 
   "//": "MAGIC_DEF_LABELS may cause issues with LVS",
   "MAGIC_DEF_LABELS": 0,

@@ -55,19 +55,20 @@
 
   "GRT_ALLOW_CONGESTION": 1,
 
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
+  "//": "moved to ttihp27a @ c3bc88b (12-06): FP_IO_* / FP_PDN_* renamed to IO_PIN_* / PDN_* as in src/config.json; values unchanged.",
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
 
-  "FP_PDN_VPITCH": 44.96,
-  "FP_PDN_VSPACING": 3.52,
-  "FP_PDN_VOFFSET": 6.15,
-  "FP_PDN_VWIDTH": 2.1,
+  "PDN_VPITCH": 44.96,
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
+  "PDN_VWIDTH": 2.1,
 
   "//": "Clock",
   "RUN_CTS": 1,
 
   "//": "Don't generate power rings",
-  "FP_PDN_MULTILAYER": 0,
+  "PDN_MULTILAYER": 0,
 
   "//": "MAGIC_DEF_LABELS may cause issues with LVS",
   "MAGIC_DEF_LABELS": 0,

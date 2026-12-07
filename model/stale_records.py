@@ -106,7 +106,9 @@ DECLARED = {
         "bitstream built from v1's RTL. At the v2 lock: re-run at the bench, or "
         "SCOPE.md says the board evidence is v1's (Wilson 10-25). The v2 bitstream "
         "it re-witnesses on must be built with the REGENERATED uart_rx_board.hex "
-        "(the unused-field zero-fill, Wilson 11-14)",
+        "(the unused-field zero-fill, Wilson 11-14). 12-06: the re-witness also "
+        "covers the clock-stretch-safe repeated START (the bus-high guard before "
+        "each Sr; the board image regenerated with it)",
     # Wilson 11-22 (slot buffer, piece 2, ruling 2): the two port lines the J proof's
     # P3/P4 and Step.lean quote are rewritten by the slot buffer. Each gate excuses
     # ONLY those two anchors (its STALE_ANCHORS), and only while they are missing

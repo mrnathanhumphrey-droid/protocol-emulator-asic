@@ -164,19 +164,32 @@ class ImageFacts:
     (`pc` = each lane's head word, `paddr` = the in-flight fetch's word; both absolute word
     indices into the action region, REPLAY_FIELD_MAP.md)."""
 
-    def __init__(self, words):
+    def __init__(self, words, lane_t=None):
         I = _pe_isa()
         self.op_arm, self.mod_ft = I.OP_ARM, I.ARM_MOD_FT
+        self.cnt_half = I.ARM_CNT_HALF
         self.words = words                       # {word index: action dict}
+        self.lane_t = lane_t or {}               # {lane: header t} (HALF's offset l_t / 2)
 
     @classmethod
     def from_image(cls, img):
+        """Every word of each lane's region, from its base to the next lane's (12-06: not
+        pe_isa.lane_programs, which ends a lane at its first REARM -- usbdev's lane 0 runs past
+        it to its FT ARMs at words 90 and 102)."""
         I = _pe_isa()
-        words = {}
-        for _ln, (h, acts) in I.lane_programs(img).items():
-            for i, x in enumerate(acts):
-                words[h["base_word"] + i] = x
-        return cls(words)
+        words, lane_t = {}, {}
+        hs = [I.read_header(img, ln) for ln in range(I.N_LANES)]
+        for ln, h in enumerate(hs):
+            lane_t[ln] = h.get("t", 0)
+            ends = [g["base"] for g in hs if g["base"] > h["base"]]
+            end = min(ends) if ends else len(img)
+            a, i = h["base"], 0
+            while a + I.ACT_BYTES <= end:
+                words.setdefault(h["base_word"] + i,
+                                 I._unpack(I.ACT_FIELDS, img[a:a + I.ACT_BYTES], I.ACT_BYTES))
+                a += I.ACT_BYTES
+                i += 1
+        return cls(words, lane_t)
 
     def word(self, a):
         if a not in self.words:
@@ -187,11 +200,16 @@ class ImageFacts:
         r = rows[t]
         x = A["X"]["x"]
         ret = bool(r["ret"])
-        is_arm, ft = False, False
+        is_arm, ft, off_w, nt_w = False, False, 0, False
         if x["st"] == "wb":
             w = self.word(r["pc"][x["cur"]])
             is_arm = w["op"] == self.op_arm
             ft = is_arm and bool(w["mod"] & self.mod_ft)
+            # the ARM's latches (K6P / ArmP): HALF rebases to edge + l_t / 2, a plain ARM to the
+            # edge; delay 0 is the no-timeout ARM (notmo)
+            if is_arm:
+                off_w = self.lane_t.get(x["cur"], 0) // 2 if w["count"] & self.cnt_half else 0
+                nt_w = w["delay"] == 0
         ftw = [bool(ft and B.arms_a(A, l, ret, True)) for l in range(K)]
         # the tag (12-05, RTL-6 desk): an issue is TAGGED when it fetches PC+2 of an FT ARM the
         # lane still holds -- the ARM in the head (pc == paddr - 2) or in the spare behind the
@@ -213,7 +231,8 @@ class ImageFacts:
                     spare = x["actv"][w_][not x["sel"][w_]]
                     pet = hpc == a_ or (hpc == a_ - 1 and spare)
         arm_pc = r["pc"][x["cur"]] if x["st"] == "wb" else None
-        return {"is_arm": is_arm, "ftw": ftw, "pet": pet, "arm_pc": arm_pc}
+        return {"is_arm": is_arm, "ftw": ftw, "pet": pet, "arm_pc": arm_pc,
+                "is_ft": ft, "off_w": off_w, "nt_w": nt_w}
 
 
 P_OF = [None]           # the program the facts' issue_target reads (set by replay)
@@ -332,6 +351,8 @@ def replay(P, rows, facts, usb_on=False, stop=True):
     if lack:
         return {"ok": False, "refused": "the trace lacks %s (REPLAY_FIELD_MAP.md)" % ", ".join(lack)}
     A = start_state(rows[0], usb_on)
+    # the ARM's latches (K6P.stepBPR6, 12-06): a lane armed at the trace's start is taken FT
+    lat = {"ft": [True] * K, "off": [0] * K, "nt": [False] * K, "halt": [False] * K}
     nh = next_hits(rows)
     gh = {"nr": [0] * K, "ft": [False] * K, "pc": [None] * K}
     rep = {"ok": True, "rows": len(rows), "divergence": None, "tagprov_bad": [],
@@ -350,7 +371,9 @@ def replay(P, rows, facts, usb_on=False, stop=True):
         ext = {"win": r["win"], "sreq": r["sreq"], "pick": r["pick"],
                "usb_rx": bool(r.get("usb_rx", False)), "ret": r["ret"], "xd": r["xd"],
                "fnpf": r["fnpf"], "is_arm": f["is_arm"], "ftw": f["ftw"], "pet": f["pet"],
-               "k": B.k_kept(gh, A), "edge": [nh[l][t + 1] for l in range(K)], "nw": [False] * K}
+               "k": B.k_kept(gh, A), "edge": [nh[l][t + 1] for l in range(K)], "nw": [False] * K,
+               "is_ft": f.get("is_ft", True), "off_w": f.get("off_w", 0),
+               "nt_w": f.get("nt_w", False), "park": False, "wd": [False] * K}
         for y in range(K):
             fired, badc = tagprov(P, A, ext, y)
             for c in fired:
@@ -358,8 +381,9 @@ def replay(P, rows, facts, usb_on=False, stop=True):
             for c in badc:
                 rep["tagprov_bad"].append((t, c, y))
         win = ext["win"]
-        fl = [B.ends_a(A, l, win) for l in range(K)]
-        tm = [B.tmo_a(A, l, win) for l in range(K)]
+        Bs = dict(lat, A=A)
+        tm = [B.tmo_p(Bs, l, win) for l in range(K)]
+        fl = [(B.hit_a(A, l) or tm[l]) and lat["ft"][l] for l in range(K)]
         rep["count"]["flush"] += any(fl)
         rep["count"]["tmo"] += any(tm)
         rep["count"]["surv"] += B.surv_k(A["X"], fl, tm, ext["k"])
@@ -368,7 +392,9 @@ def replay(P, rows, facts, usb_on=False, stop=True):
             if ext["ftw"][l]:
                 rep["count"]["ftw"] += 1
                 rep["count"]["nwk"] += B.nw_k(ext["ftw"], A["X"], l)
-        A2 = B.step_bt6(P, A, ext)
+        B2 = B.step_bpr6(P, Bs, ext)
+        A2 = B2["A"]
+        lat = {kk: B2[kk] for kk in ("ft", "off", "nt", "halt")}
         B.gh_track(gh, A, ext, A2)
         for l in range(K):
             if B.arms_a(A, l, ext["ret"], ext["is_arm"]):

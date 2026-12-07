@@ -144,7 +144,11 @@ PITCH = {"Metal2": 0.48, "Metal3": 0.48, "Metal4": 0.48, "TopMetal1": 2.28}
 PITCH_DISPUTED = {"TopMetal1": (2.28, "DEF TRACKS STEP 2280 (this flow's grid)",
                                 3.28, "my earlier read of the PDK tech LEF")}
 
-WANT = ("FP_PDN_MULTILAYER", "FP_PDN_VPITCH", "FP_PDN_VWIDTH",
+# moved to ttihp27a @ c3bc88b (12-06): src/config.json names these
+# PDN_MULTILAYER / PDN_VPITCH / PDN_VWIDTH now (LibreLane's names; FP_PDN_* are
+# its deprecated aliases). The text below keeps the FP_PDN_* names it was
+# written with; the reads follow the file.
+WANT = ("PDN_MULTILAYER", "PDN_VPITCH", "PDN_VWIDTH",
         "GRT_ALLOW_CONGESTION", "CLOCK_PERIOD")
 
 # ---- what a real harden must leave behind, per the ROUTED definition ----
@@ -210,9 +214,9 @@ def main() -> int:
             rc = 1
         else:
             print("    %-24s %s" % (k, cfg[k]))
-    multi = cfg.get("FP_PDN_MULTILAYER")
-    vpitch = float(cfg.get("FP_PDN_VPITCH", 0) or 0)
-    vwidth = float(cfg.get("FP_PDN_VWIDTH", 0) or 0)
+    multi = cfg.get("PDN_MULTILAYER")
+    vpitch = float(cfg.get("PDN_VPITCH", 0) or 0)
+    vwidth = float(cfg.get("PDN_VWIDTH", 0) or 0)
     cong = cfg.get("GRT_ALLOW_CONGESTION")
     print()
     print("    ⭐⭐ GRT_ALLOW_CONGESTION = %s, SO 'ROUTED' MUST BE DEFINED." % cong)

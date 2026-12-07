@@ -706,9 +706,9 @@ def split_counts(lanes):
     for ln in lanes:
         five[ln] = []
         for i, a in enumerate(lanes[ln]):
-            if len(a) not in (5, 6, 7):
+            if len(a) not in (5, 6, 7, 8):
                 raise Reject("lane %d action %d has %d fields; an action is "
-                             "(op, pin, level, delay, q[, count[, mod]])"
+                             "(op, pin, level, delay, q[, count[, mod[, pinb]]])"
                              % (ln, i, len(a)))
             # ⛔ THE DEFAULT IS 8 ONLY WHERE THE OP READS A BIT COUNT (SHIFT /
             # SHIFTIN): every other op gets 0 in a field it does not read (Wilson
@@ -734,25 +734,56 @@ def split_counts(lanes):
 MODS_MUT = ""
 
 
-def split_mods(lanes):
+def split_mods(lanes, pinbs=None):
     """The optional 7th field `mod` (poset compiler, `within ... else continue`, 11-15): the
     FALLTHROUGH ARM (pe_isa.ARM_MOD_FT: a timeout retires to PC+1, the edge goes to PC+2).
-    Accepted on an ARM only and only as 0 or ARM_MOD_FT -- every other modifier keeps its
-    own builder (the two-pin LEVEL ARM needs pinb, which a pe_asm action has no field for).
-    Returns ({(lane, index): mod}); the 5- / 6-field actions are unchanged (mod 0)."""
+    Accepted on an ARM only, as 0, ARM_MOD_FT, or the TWO-PIN LEVEL ARM below -- every other
+    modifier keeps its own builder.
+    ⭐ 12-06: THE TWO-PIN LEVEL ARM (pe_isa.act_arm2; ARM_MOD_LEVEL2, optionally | FT) takes
+    an 8th field `pinb`, its second pin. It used to have no field here ("the two-pin LEVEL
+    ARM needs pinb, which a pe_asm action has no field for"), so a front-end program could not
+    carry the guarded repeated START (pe_proto.sr_guard). Refused, by name: LEVEL2 without a
+    pinb; a pinb without LEVEL2; either pin outside the `uio` input bank, or the same pin
+    twice (pe_isa.arm_problems' own rules, checked here before anything is emitted).
+    Returns ({(lane, index): mod}); `pinbs`, when given, is filled {(lane, index): pinb}.
+    The 5- / 6-field actions are unchanged (mod 0, pinb 0)."""
     mods = {}
+    lvl2 = pe_isa.ARM_MOD_LEVEL2
     for ln in lanes:
         for i, a in enumerate(lanes[ln]):
             if len(a) < 7:
                 continue
             m = int(a[6])
+            pb = int(a[7]) if len(a) >= 8 else None
             bad_op = int(a[0]) != pe_isa.OP_ARM and MODS_MUT != "M_ASM_MOD_ANY_OP"
-            bad_val = m != pe_isa.ARM_MOD_FT and MODS_MUT != "M_ASM_MOD_ANY_VALUE"
-            if m and (bad_op or bad_val):
+            bad_val = (m not in (pe_isa.ARM_MOD_FT, lvl2, lvl2 | pe_isa.ARM_MOD_FT)
+                       and MODS_MUT != "M_ASM_MOD_ANY_VALUE")
+            if (m or pb is not None) and bad_op:
+                raise Reject("lane %d action %d: mod %d / pinb %s on op %d -- only an ARM "
+                             "takes a mod or a second pin" % (ln, i, m, pb, int(a[0])))
+            if m and bad_val:
                 raise Reject("lane %d action %d: mod %d -- a pe_asm action's mod is "
-                             "the FALLTHROUGH ARM's (ARM, mod %d) or 0"
-                             % (ln, i, m, pe_isa.ARM_MOD_FT))
+                             "the FALLTHROUGH ARM's (ARM, mod %d), the two-pin LEVEL "
+                             "ARM's (mod %d [| %d], with pinb), or 0"
+                             % (ln, i, m, pe_isa.ARM_MOD_FT, lvl2, pe_isa.ARM_MOD_FT))
+            if MODS_MUT != "M_ASM_MOD_ANY_VALUE":
+                if m & lvl2 and pb is None:
+                    raise Reject("lane %d action %d: a two-pin LEVEL ARM (mod %d) with no "
+                                 "pinb (the 8th field)" % (ln, i, m))
+                if pb is not None and not m & lvl2:
+                    raise Reject("lane %d action %d: pinb %d on an ARM that is not a "
+                                 "two-pin LEVEL ARM (mod %d)" % (ln, i, pb, m))
+                if m & lvl2:
+                    if int(a[1]) >= pe_isa.N_UIO or pb >= pe_isa.N_UIO:
+                        raise Reject("lane %d action %d: two-pin ARM pins %d / %d -- both "
+                                     "must be uio inputs (0..%d)"
+                                     % (ln, i, int(a[1]), pb, pe_isa.N_UIO - 1))
+                    if int(a[1]) == pb:
+                        raise Reject("lane %d action %d: two-pin ARM names pin %d twice"
+                                     % (ln, i, pb))
             mods[(ln, i)] = m
+            if pinbs is not None:
+                pinbs[(ln, i)] = pb or 0
     return mods
 
 
@@ -860,7 +891,8 @@ def check_park_overlap(lanes, headers, park_pins, engine_text=None):
 def assemble(lanes, headers, park_pins=None, timing_checks=True,
              exempt_as=None, t_ext=None):
     """Emit the image. `headers` is {lane: (pin, clkpin, mode, t, dsched, dtol
-    [, flags[, order]])}; an action is `(op, pin, level, delay, q[, count])`.
+    [, flags[, order]])}; an action is `(op, pin, level, delay, q[, count[, mod[,
+    pinb]]])` (`split_mods`: mod and pinb are an ARM's only).
 
     `park_pins` (SP2) is {lane: pin} for lanes with no program: the header pin
     of each parked lane, default `PARK_PIN`. ⭐ It is an IMAGE property, not a
@@ -878,7 +910,8 @@ def assemble(lanes, headers, park_pins=None, timing_checks=True,
         except nonadmissible.ExemptionError as exc:
             raise Reject(str(exc))
     park_pins = park_pins or {}
-    mods = split_mods(lanes)
+    pinbs = {}
+    mods = split_mods(lanes, pinbs)
     lanes, counts = split_counts(lanes)
     # ⛔⛔ DELAY-0 REARM RULING: `assemble` never called `compute_j`, and its
     # 1.6a verdict (`check_queue_slot`) read the same positive-delays-only
@@ -914,7 +947,8 @@ def assemble(lanes, headers, park_pins=None, timing_checks=True,
                         pin, (base[ln] - ACT_BASE) // ACT_BYTES + lvl, dly))
                 else:
                     prog.append(act(op, pin, lvl, dly, count=counts[(ln, i)],
-                                    q=q, mod=mods.get((ln, i), 0)))
+                                    q=q, pinb=pinbs.get((ln, i), 0),
+                                    mod=mods.get((ln, i), 0)))
                 off += ACT_BYTES
         lp = off
         prog.append(act(OP_REARM, 0, 0, 500))
@@ -1701,6 +1735,34 @@ def main(argv=None) -> int:
     print("    the same lane, order derived by order_for: %s  %s"
           % ("MSB" if order else "LSB", "ok" if order else "*** WRONG"))
     rc |= 0 if order else 1
+
+    # ---- MUST-FIRE: the two-pin LEVEL ARM's pinb field (12-06), both ways ---
+    # ⭐ The guarded repeated START (pe_proto.sr_guard) needs it: the well-formed one
+    # must come through with its pinb and mod, every malformed one must be refused.
+    print()
+    print("  --- must-fire: the two-pin LEVEL ARM (8th field pinb, 12-06) ---")
+    _L2 = pe_isa.ARM_MOD_LEVEL2
+    _pb = {}
+    try:
+        _m = split_mods({0: [(OP_ARM, 2, 1, 0, 0, 0, _L2, 1)]}, _pb)
+        ok = _m.get((0, 0)) == _L2 and _pb.get((0, 0)) == 1
+        print("    ARM2 SDA 2 + SCL 1 high -> accepted, mod %s pinb %s  %s"
+              % (_m.get((0, 0)), _pb.get((0, 0)), "ok" if ok else "*** WRONG"))
+        rc |= 0 if ok else 1
+    except Reject as e:
+        print("    *** a well-formed two-pin LEVEL ARM was REFUSED: %s" % e)
+        rc = 1
+    for name, a in (("LEVEL2 with no pinb", (OP_ARM, 2, 1, 0, 0, 0, _L2)),
+                    ("pinb without LEVEL2", (OP_ARM, 2, 1, 0, 0, 0, 0, 1)),
+                    ("the same pin twice", (OP_ARM, 2, 1, 0, 0, 0, _L2, 2)),
+                    ("pinb outside the uio bank", (OP_ARM, 2, 1, 0, 0, 0, _L2, 9)),
+                    ("pinb on a LEVEL", (pe_isa.OP_LEVEL, 2, 1, 70, 0, 0, _L2, 1))):
+        try:
+            split_mods({0: [a]})
+            print("    *** %s was ACCEPTED" % name)
+            rc = 1
+        except Reject as e:
+            print("    %s -> REJECTED: %s" % (name, str(e)[:60]))
 
     # ---- MUST-FIRES: RULING HDR -- the header mode bits, both ways --------
     # ⭐ Each arm goes through `assemble`, the path a user's program takes, and
