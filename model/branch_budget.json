@@ -740,6 +740,88 @@
         }
       }
     },
+    "ccan_vcrc.hex": {
+      "sha": "a4381c059753b53c187a10622e1687179bb730fa35461bf059c5a4ecbb7ab32e",
+      "branch_lanes": [
+        1
+      ],
+      "B": null,
+      "reason": "lane_cert v2: word 1 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified; word 2 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified",
+      "cert": {
+        "status": "uncertified",
+        "reason": "lane_cert v2: word 1 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified; word 2 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        }
+      }
+    },
+    "ccan_vserr.hex": {
+      "sha": "9ed0cda90ab98836b482a507c0121bfa62fc59bf76a24438260de8ab00a0db84",
+      "branch_lanes": [
+        1
+      ],
+      "B": null,
+      "reason": "lane_cert v2: word 1 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified; word 2 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified",
+      "cert": {
+        "status": "uncertified",
+        "reason": "lane_cert v2: word 1 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified; word 2 (lane 1): CAN receive with no declared bus premise (eps) -- its tolerance cannot be certified",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        }
+      }
+    },
     "census_image.hex": {
       "sha": "b31f469acf4f67c989e8270191882a6c846ec3504052955df8dd9ac7bbb9f371",
       "branch_lanes": [],
@@ -1283,6 +1365,168 @@
           "max_late": 0,
           "max_late_pin": 0,
           "R": 17
+        }
+      }
+    },
+    "crc_q_bad.hex": {
+      "sha": "502a2356f3d4c10ca820228ae5bb34275733bf15c56de78e7b609c9ba2185110",
+      "branch_lanes": [
+        4
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        }
+      }
+    },
+    "crc_q_bad_p2.hex": {
+      "sha": "a9a6e0c61b6a67bf83c242e0bce12f27769ee1f21e9774c78df5a94372e40337",
+      "branch_lanes": [
+        2
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_q_reconf.hex": {
+      "sha": "8126006996a3adb9b01b9ff59ab375c89478067bdc01a09e4d70c8bd931074a1",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_q_reconf_p2.hex": {
+      "sha": "80a571e3734f5edae1400e855161e7635abad194891ee304b6de2651440aa99b",
+      "branch_lanes": [
+        4
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
         }
       }
     },
@@ -1850,6 +2094,45 @@
     },
     "crc_t_maxim.hex": {
       "sha": "f5d69d2008c6deb779f809a110a9b879a6ace2c3cf10f77e7bddda9c4ed1e6e6",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_pause.hex": {
+      "sha": "09e83b1279844476570d0883ea09338ee64567b282c9a415ab5a5e4db058cb2b",
       "branch_lanes": [],
       "B": 0,
       "reason": "certified",

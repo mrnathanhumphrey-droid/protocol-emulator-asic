@@ -732,7 +732,16 @@ TOGGLE_CEILING = {
     # V2E6 arms now drive). The list is test/coverage_points/src__pe_engine.v.txt, updated row by row from the log.
     # ⚠ 2472 -> 2424 (-48) 12-06: CAN SJW = d/4 (f62fbe9) -- r_sjw is no longer a constant 15, so its
     # bits in lanes 1-4 now toggle (48 PAID, 0 NEW; local sweep, Verilator 5.053, 1,539 / 1,539 arms).
-    "src/pe_engine.v": 2424,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70; 12-06 SJW d/4 -48
+    # ⚠ 2424 -> 2280 (-144) 12-07: the CRC unit (opcode 15) and its coverage arms (run_crc SEQ arms
+    # t_pause / q_reconf / q_bad on owner lanes 0 / 3 / 4 / 2, run_can's VPIN 13/14 verdict images;
+    # local sweep, Verilator 5.053, 1,614 / 1,614 arms): 162 PAID, 18 NEW. PAID: the owner lanes'
+    # l_act / l_base / l_buf / ld_n / hc / hw / g_rec[4] head bits, rx_lane[2], pin_isck[5..6] and the
+    # symbol generator's byte bits, all driven by the multi-lane CRC images. NEW, every one a constant
+    # or a capped count, none a test owed: crc_initm[0..7]:1->0 (8) and crc_mask[0..7]:1->0 (8) --
+    # the low byte is 1 in every width (8 / 16 / 32), so those bits never fall; crc_n[3] both edges
+    # (2) -- pe_isa refuses an EMIT / CHECK count above width/8 (at most 4), so the count register's
+    # bit 3 is never set.
+    "src/pe_engine.v": 2280,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70; 12-06 SJW d/4 -48; 12-07 CRC arms -144
     # ⚠ 6 -> 28 (+22) for v2: the wide read's reserved bits (16), the row
     # index's top bits (4: v1 images fit rows 0..31) and wraddr bits 0-1 (4:
     # the engine writes whole words) -- same field-by-field check, 0 lost.
@@ -838,7 +847,10 @@ TOGGLE_CEILING = {
     # arms are OWED, 2688 / 2714 / 3195 / 3210 / 3266). NEW in the top (41): the window plumbing
     # (wn_early 9, wn_pend 8, e_win_fire 8, wn_sel / wn_sel3 12, e_win_early 4) on lanes no swept
     # program windows.
-    "src/project.v": 1926,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99
+    # ⚠ 1926 -> 1904 (-22) 12-07, same sweep as pe_engine's CRC re-record: 22 PAID, 0 NEW -- pe_pit
+    # bud_cfg[1..5] / mask_cfg[0..2,6] and the top's pit_bud / pit_mask copies (the CRC images' PIT
+    # settings), e_pin_isck[5..6], e_rx_lane[2], rx_pend_lane[2] (an RX push on lane 4).
+    "src/project.v": 1904,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -1205,6 +1217,19 @@ CLASSIFIED[('src/pe_engine.v', 4627, 'v_branch', 'if')] = (
 ANCHOR_TEXT.update({
     ('src/pe_engine.v', 3244): ': wcap[gi] ? now_n - WCAP_LATE          // V2E4: the lateness cap (see `wcap`)',
     ('src/pe_engine.v', 4627): 'if (wcap[i]) l_timestamp[i] <= now_n - WCAP_LATE;',
+})
+
+# 12-07: the CRC unit's byte-spacing monitor (CRCOVR, sim-only), the same three entries as every
+# monitor above: fire arm OWED (Q1), print gate IF UNREACHABLE, print gate ELSE OWED
+CLASSIFIED[('src/pe_engine.v', 3499, 'v_branch', 'if')] = (
+    OWED, "OWED, REACHABLE (Nathan 12-02, Q1): the assertion's condition can hold before the first reset, as for every monitor here (with rst_n high at power-up and the unit's timer and fold strobes in an arbitrary state), and then this arm IS taken, its report suppressed by the `ck_live` print gate at line 3500 (whose ELSE arm is OWED with it); after the first reset a passing run never reaches it. The CRCOVR assertion's fire arm (12-06, the byte-spacing contract: a byte reached the CRC unit inside its busy window; pe_isa refuses such a program, CRC_MIN_SPACING). It fires on the CLEAN build under run_crc's planted overrun image (four SERs 4 cycles apart, loaded past pe_isa), a declared clean-build must-fire in test/monitor_mustfire.py; the coverage sweep does not load refused images. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3500, 'v_branch', 'if')] = (
+    UNREACHABLE, "the CRCOVR monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3499 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3499's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the planted image that makes it fire (run_crc's overrun). A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3500, 'v_branch', 'else')] = (
+    OWED, "the CRCOVR monitor's print gate, ELSE arm: line 3499's condition true BEFORE the first reset, the report suppressed (3a8f49d). OWED, REACHABLE (Nathan 12-02, Q1), on the same basis as every monitor's ELSE arm here: under an arbitrary power-up state the monitored state can satisfy the condition before reset, and suppressing that is this arm's job. The swept benches start in reset and leave it dark. Owed to a swept arm that clocks the chip before its first reset; reaching it also takes line 3499's fire arm, OWED with it on the same basis.")
+ANCHOR_TEXT.update({
+    ('src/pe_engine.v', 3499): 'if (rst_n && (crc_fold | crc_take) && (crc_tmr != 4\'d0))',
+    ('src/pe_engine.v', 3500): 'if (ck_live) $display("*** ASSERT pe_engine CRCOVR: a byte reached the CRC unit on lane %0d with %0d busy cycle(s) left, at %0t",',
 })
 
 #: ⛔⛔ EVERY COVERAGE FIGURE IS LABELLED WITH THE TOOL THAT MEASURED IT

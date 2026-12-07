@@ -442,6 +442,34 @@ for _n in ("r_crc32_ok", "r_crc32_bad", "r_smbus_ok", "r_smbus_bad", "r_ccitt_ok
         "how": "SIMULATION, tb_crc: a peer frame on uio[2] into self-timed SHIFTINs -- every "
                "pushed byte == the peer's data, count exact; CRC_OK (VPIN 13 through "
                "BRANCH_BIT) == crc_model's verdict on the true or corrupted CRC"})
+# the unit's state after use (12-07): a PAUSE / RESUME frame, re-STARTs, and a reset onto a new
+# owner lane (tb_crc's +IMG2 phase; the _p2 images run after the reset)
+REGISTRY["crc_t_pause.hex"] = (WITNESS_SIM, {
+    "runner": "test/run_crc.py",
+    "how": "SIMULATION, tb_crc: a self-timed SHIFT frame with a PAUSE / RESUME around one byte -- "
+           "every data byte == the feed on the wire, the paused one not folded, the CRC == "
+           "crc_model's over the others; fold / emit events == the model's"})
+REGISTRY["crc_q_reconf.hex"] = (WITNESS_SIM, {
+    "runner": "test/run_crc.py",
+    "how": "SIMULATION, tb_crc: owner lane 3 re-STARTs the unit four times (CRC-32C, CRC-32K, "
+           "CRC-16/CCITT, CRC-8/SMBUS) -- every data byte == the feed, each frame's CRC == "
+           "crc_model's, byte for byte"})
+REGISTRY["crc_q_bad.hex"] = (WITNESS_SIM, {
+    "runner": "test/run_crc.py",
+    "how": "SIMULATION, tb_crc: owner lane 4 CHECKs a CRC-32K frame with one CRC bit flipped -- "
+           "every pushed byte == the peer's, CRC_OK (VPIN 13 through BRANCH_BIT) == 0"})
+for _n in ("q_reconf_p2", "q_bad_p2"):
+    REGISTRY["crc_%s.hex" % _n] = (WITNESS_SIM, {
+        "runner": "test/run_crc.py",
+        "how": "SIMULATION, tb_crc, after a reset: a new owner lane CHECKs a true-CRC frame -- "
+               "every pushed byte == the peer's, CRC_OK (VPIN 13 through BRANCH_BIT) == 1"})
+for _n in ("vcrc", "vserr"):
+    REGISTRY["ccan_%s.hex" % _n] = (WITNESS_SIM, {
+        "runner": "test/run_can.py",
+        "how": "SIMULATION, tb_recv: ccan_f1's CAN frame, then CAN_LANE BRANCHes on VPIN %d and "
+               "drives the verdict on uio[0] -- the pin == the engine's %s on a good frame and "
+               "on a %s" % ((13, "CRC15_OK", "flipped bit") if _n == "vcrc"
+                            else (14, "STUFF_ERR", "six-equal-bit frame"))})
 del _n
 
 

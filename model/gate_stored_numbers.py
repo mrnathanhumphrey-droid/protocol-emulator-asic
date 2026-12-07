@@ -1136,6 +1136,10 @@ SPEC_SYMBOLS = {
     ("test/pe_isa.py", "CRC_WIDTHS"),
     ("test/run_crc.py", "ARMS"),
     ("test/run_crc.py", "MUTANTS"),
+    # run_crc's SEQ (12-07, the unit's state after use): STIMULUS like ARMS -- each phase's owner
+    # lane, bit order and script (configurations, data bytes, PAUSE / RESUME, EMIT counts);
+    # judged live against crc_model on tb_crc each run, phase by phase.
+    ("test/run_crc.py", "SEQ"),
     # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
     # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
     ("model/gate_v2_plan.py", "PLANTED"),

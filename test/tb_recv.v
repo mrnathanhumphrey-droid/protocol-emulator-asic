@@ -7,7 +7,8 @@
 //   +START=<cycle the frame starts> +NCYC=<n>
 //   optional +GBIT=<k> +GOFF=<c> +GLEN=<c>: a GLITCH -- bit k's level inverted for GLEN cycles from
 //   GOFF cycles into it (run_can.py's SJW-clamp must-fire: a dominant spike off the bit grid).
-// Log: R <cycle> <lane> <byte>, and a final S cycles=<n> live1=<0|1> cfg=<0|1>.
+// Log: R <cycle> <lane> <byte>, and a final S cycles=<n> live1=<0|1> cfg=<0|1> crc=<0|1>
+// serr=<0|1> vo=<uio[0] out> voe=<uio[0] oe>.
 `timescale 1ns / 1ps
 
 `include "test/imgload.vh"
@@ -109,8 +110,10 @@ module tb_recv;
     running = 1'b1;
     while (cyc < ncyc) @(negedge clk);
     running = 1'b0;
-    $fdisplay(fd, "S cycles=%0d live1=%0d cfg=%0d crc=%0d serr=%0d", cyc, dut.u_eng.l_live[1],
-              dut.u_eng.config_err, dut.u_eng.can_crc_ok, dut.u_eng.can_serr);
+    // vo / voe: uio[0] as the program left it (run_can's verdict images branch on VPIN 13 / 14
+    // and drive the verdict there, 12-07)
+    $fdisplay(fd, "S cycles=%0d live1=%0d cfg=%0d crc=%0d serr=%0d vo=%0d voe=%0d", cyc, dut.u_eng.l_live[1],
+              dut.u_eng.config_err, dut.u_eng.can_crc_ok, dut.u_eng.can_serr, uio_out[0], uio_oe[0]);
     $fclose(fd);
     $finish;
   end

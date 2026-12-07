@@ -57,6 +57,8 @@ function integer v3_tab;
       32'h70fcbe22: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // branch_loop_image.hex
       32'h8c2331e6: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // branch_wbad_image.hex
       32'h473b7a46: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // ccan_f1.hex [WITNESS (sim)]
+      32'hd75b403b: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // ccan_vcrc.hex [WITNESS (sim)]
+      32'h9e90eb0a: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // ccan_vserr.hex [WITNESS (sim)]
       32'hab197030: case (field) 0: v3_tab = 0; 1: v3_tab = 9; 2: v3_tab = 9; 3: v3_tab = 16; 4: v3_tab = 16; 5: v3_tab = 16; 6: v3_tab = 75; 7: v3_tab = 75; 8: v3_tab = 240; 9: v3_tab = 240; 10: v3_tab = 240; endcase  // census_image.hex [INTERNAL]
       32'h06a7ece5: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // cfgerr_image.hex
       32'h6a80c478: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // chain_image.hex
@@ -77,6 +79,10 @@ function integer v3_tab;
       32'hbc31ea2b: case (field) 0: v3_tab = 1; 1: v3_tab = 16; 2: v3_tab = 38; 3: v3_tab = 38; 4: v3_tab = 38; 5: v3_tab = 38; 6: v3_tab = 18; 7: v3_tab = 240; 8: v3_tab = 240; 9: v3_tab = 240; 10: v3_tab = 240; endcase  // corpus_sptgt.hex
       32'h0d069668: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // corpus_uartrx.hex
       32'had698272: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_f_nonowner.hex
+      32'h60a79363: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_bad.hex [WITNESS (sim)]
+      32'h44d69c5a: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_bad_p2.hex [WITNESS (sim)]
+      32'h987a0575: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_reconf.hex [WITNESS (sim)]
+      32'h61b3de81: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_reconf_p2.hex [WITNESS (sim)]
       32'h7f0c689f: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_r_bzip2_ok.hex [WITNESS (sim)]
       32'h8735a8cd: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_r_ccitt_ok.hex [WITNESS (sim)]
       32'h6bd32208: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_r_crc32_bad.hex [WITNESS (sim)]
@@ -89,6 +95,7 @@ function integer v3_tab;
       32'h0a1e9b92: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_t_ccitt.hex [WITNESS (sim)]
       32'h3c7f318f: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_t_crc32.hex [WITNESS (sim)]
       32'hc3648c66: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_t_maxim.hex [WITNESS (sim)]
+      32'he2edfc5e: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_t_pause.hex [WITNESS (sim)]
       32'hb12ba8c6: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_t_smbus.hex [WITNESS (sim)]
       32'hfdf71ded: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_t_x25.hex [WITNESS (sim)]
       32'h947976b6: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crecv_lane1.hex [WITNESS (sim)]
@@ -271,6 +278,8 @@ task v3_tab_name;
       32'h70fcbe22: $display("  clocked_conform[V3] image: branch_loop_image.hex (by its loaded bytes)");
       32'h8c2331e6: $display("  clocked_conform[V3] image: branch_wbad_image.hex (by its loaded bytes)");
       32'h473b7a46: $display("  clocked_conform[V3] image: ccan_f1.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'hd75b403b: $display("  clocked_conform[V3] image: ccan_vcrc.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'h9e90eb0a: $display("  clocked_conform[V3] image: ccan_vserr.hex [WITNESS (sim)] (by its loaded bytes)");
       32'hab197030: $display("  clocked_conform[V3] image: census_image.hex [INTERNAL] (by its loaded bytes)");
       32'h06a7ece5: $display("  clocked_conform[V3] image: cfgerr_image.hex (by its loaded bytes)");
       32'h6a80c478: $display("  clocked_conform[V3] image: chain_image.hex (by its loaded bytes)");
@@ -291,6 +300,10 @@ task v3_tab_name;
       32'hbc31ea2b: $display("  clocked_conform[V3] image: corpus_sptgt.hex (by its loaded bytes)");
       32'h0d069668: $display("  clocked_conform[V3] image: corpus_uartrx.hex (by its loaded bytes)");
       32'had698272: $display("  clocked_conform[V3] image: crc_f_nonowner.hex (by its loaded bytes)");
+      32'h60a79363: $display("  clocked_conform[V3] image: crc_q_bad.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'h44d69c5a: $display("  clocked_conform[V3] image: crc_q_bad_p2.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'h987a0575: $display("  clocked_conform[V3] image: crc_q_reconf.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'h61b3de81: $display("  clocked_conform[V3] image: crc_q_reconf_p2.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h7f0c689f: $display("  clocked_conform[V3] image: crc_r_bzip2_ok.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h8735a8cd: $display("  clocked_conform[V3] image: crc_r_ccitt_ok.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h6bd32208: $display("  clocked_conform[V3] image: crc_r_crc32_bad.hex [WITNESS (sim)] (by its loaded bytes)");
@@ -303,6 +316,7 @@ task v3_tab_name;
       32'h0a1e9b92: $display("  clocked_conform[V3] image: crc_t_ccitt.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h3c7f318f: $display("  clocked_conform[V3] image: crc_t_crc32.hex [WITNESS (sim)] (by its loaded bytes)");
       32'hc3648c66: $display("  clocked_conform[V3] image: crc_t_maxim.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'he2edfc5e: $display("  clocked_conform[V3] image: crc_t_pause.hex [WITNESS (sim)] (by its loaded bytes)");
       32'hb12ba8c6: $display("  clocked_conform[V3] image: crc_t_smbus.hex [WITNESS (sim)] (by its loaded bytes)");
       32'hfdf71ded: $display("  clocked_conform[V3] image: crc_t_x25.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h947976b6: $display("  clocked_conform[V3] image: crecv_lane1.hex [WITNESS (sim)] (by its loaded bytes)");

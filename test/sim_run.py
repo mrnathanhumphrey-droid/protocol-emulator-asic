@@ -876,9 +876,10 @@ def images_in(args):
     ones the run will load. ⚠ An image a bench `$readmemh`s by a HARDCODED
     path, or binds at compile time, is not in any plusarg; such callers name
     it themselves."""
-    # +IMG= everywhere; tb_reload also reads +IMG0= (its first program)
+    # +IMG= everywhere; tb_reload also reads +IMG0= (its first program), tb_crc +IMG2= (its
+    # second phase, after a reset; 12-07)
     return [a.split("=", 1)[1] for a in args
-            if isinstance(a, str) and a.startswith(("+IMG=", "+IMG0="))]
+            if isinstance(a, str) and a.startswith(("+IMG=", "+IMG0=", "+IMG2="))]
 
 
 def hardcoded_images(bench):

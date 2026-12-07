@@ -18,6 +18,18 @@ One chip, test/tb_crc.v. Lane 0 owns the unit (its START); lanes 1-4 are parked.
     (fail): it must read the model's verdict; CF / CT as above.
   Across the arms: both directions, widths 8 / 16 / 32, init zeros and ones, xorout on and off,
     and both lane bit orders.
+  THE UNIT'S STATE AFTER USE (12-07: the coverage sweep showed every arm configured the unit
+    once, on lane 0, and never paused it):
+    t_pause   PAUSE / RESUME around one byte mid-frame: the byte is sent, not folded; the
+              emitted CRC is the model's over the other bytes
+    q_reconf  owner lane 3 re-STARTs the unit four times in one frame stream (CRC-32C, CRC-32K
+              reflected, CRC-16/CCITT, CRC-8/SMBUS), each frame EMITted and judged; then a
+              RESET, and lane 4 CHECKs a CRC-32C frame (tb_crc's +IMG2 phase)
+    q_bad     owner lane 4 CHECKs a CRC-32K (MSB-first) frame with a flipped CRC bit (CRC_OK 0);
+              then a RESET, and lane 2 CHECKs a good CRC-8/SMBUS frame (CRC_OK 1)
+    Between them every polynomial bit is set and cleared, every width code is entered and left,
+    and the owner moves over lanes 3, 4 and 2. (Not lane 1: it is CAN_LANE, and lane_cert reads a
+    VPIN 13 branch there as CAN's CRC15 branch -- a pricing-model gap, 12-07, open.)
   FAULTS: a CTRL from a lane that does not own the unit (config_err; pe_isa refuses it too);
     the EN_CRC = 0 build (the loader refuses opcode 15: bad_op, nothing runs -- runstart's
     declared must-fire); SER bytes 4 cycles apart, past pe_isa's spacing refusal (the CRCOVR
@@ -77,6 +89,9 @@ MAXIM = dict(width=8, poly=0x8C, reflected=True, init_ones=False, xorout=True)  
 BZIP2 = dict(width=32, poly=0x04C11DB7, reflected=False, init_ones=True, xorout=True)
 ARC_M = dict(width=16, poly=0x8005, reflected=False, init_ones=False, xorout=False)  # MSB-first on an LSB lane
 R16X = dict(width=16, poly=0x8408, reflected=True, init_ones=False, xorout=True)
+CRC32C = dict(width=32, poly=0x82F63B78, reflected=True, init_ones=True, xorout=True)     # iSCSI / SCTP
+CRC32K_R = dict(width=32, poly=0xEB31D82E, reflected=True, init_ones=True, xorout=True)   # Koopman, reflected
+CRC32K_M = dict(width=32, poly=0x741B8CD7, reflected=False, init_ones=True, xorout=False)  # Koopman, MSB-first
 
 DATA9 = b"123456789"
 DATA4 = bytes((0xA5, 0x3C, 0x96, 0x0F))
@@ -103,12 +118,52 @@ ARMS = {
     "r_bzip2_ok":  ("rx", BZIP2, DATA4, True, None),
 }
 
+#: THE STATE-AFTER-USE ARMS (12-07): name -> [phase, phase 2 after a reset (optional)].
+#: A phase is ("txs", owner lane, lane MSB-first, script) -- script items ("cfg", cfg),
+#: ("data", bytes), ("pause",), ("resume",), ("emit", n); the first item is a cfg -- or
+#: ("rx", owner lane, lane MSB-first, (cfg, data, flip)).
+SEQ = {
+    "t_pause": [("txs", 0, True, [("cfg", SMBUS), ("data", DATA6[:2]), ("pause",),
+                                  ("data", DATA6[2:3]), ("resume",), ("data", DATA6[3:]),
+                                  ("emit", 1)])],
+    "q_reconf": [("txs", 3, False, [("cfg", CRC32C), ("data", DATA4), ("emit", 4),
+                                    ("cfg", CRC32K_R), ("data", DATA6[:4]), ("emit", 4),
+                                    ("cfg", CCITT), ("data", bytes((0x5A, 0xC3))), ("emit", 2),
+                                    ("cfg", SMBUS), ("data", bytes((0x42, 0x99))), ("emit", 1)]),
+                 ("rx", 4, False, (CRC32C, DATA6, None))],
+    "q_bad": [("rx", 4, True, (CRC32K_M, DATA4, (1, 0x04))),
+              ("rx", 2, True, (SMBUS, DATA4, None))],
+}
+NAMES = list(ARMS) + list(SEQ)
+
+
+def phases(name):
+    """every arm as its list of phases (an ARMS arm is one phase on lane 0)"""
+    if name in SEQ:
+        return SEQ[name]
+    kind, cfg, data, msb, extra = ARMS[name]
+    if kind == "rx":
+        return [("rx", 0, msb, (cfg, data, extra))]
+    if kind == "ser":
+        return [("ser", 0, msb, (cfg, data, extra))]
+    return [("txs", 0, msb, [("cfg", cfg), ("data", data), ("emit", cfg["width"] // 8)])]
+
+
+def arm_cfgs(name):
+    out = []
+    for kind, _o, _m, body in phases(name):
+        out += [it[1] for it in body if it[0] == "cfg"] if kind == "txs" else [body[0]]
+    return out
+
+
 MUTANTS = [
-    ("M_CRC_NO_INIT", "START loads zeros", lambda a: ARMS[a][1]["init_ones"]),
-    ("M_CRC_POLY_BIT", "polynomial bit 5 stuck at 0", lambda a: bool(ARMS[a][1]["poly"] & 0x20)),
-    ("M_CRC_EMIT_HOST", "EMIT falls through to the host queue", lambda a: ARMS[a][0] in ("tx", "ser")),
-    ("M_CRC_CHECK_ALWAYS_OK", "CRC_OK reads 1", lambda a: ARMS[a][0] == "rx" and ARMS[a][4] is not None),
-    ("M_CRC_DIR", "the direction ignored", lambda a: ARMS[a][1]["reflected"]),
+    ("M_CRC_NO_INIT", "START loads zeros", lambda a: any(c["init_ones"] for c in arm_cfgs(a))),
+    ("M_CRC_POLY_BIT", "polynomial bit 5 stuck at 0", lambda a: any(c["poly"] & 0x20 for c in arm_cfgs(a))),
+    ("M_CRC_EMIT_HOST", "EMIT falls through to the host queue",
+     lambda a: any(p[0] in ("txs", "ser") for p in phases(a))),
+    ("M_CRC_CHECK_ALWAYS_OK", "CRC_OK reads 1",
+     lambda a: any(p[0] == "rx" and p[3][2] is not None for p in phases(a))),
+    ("M_CRC_DIR", "the direction ignored", lambda a: any(c["reflected"] for c in arm_cfgs(a))),
 ]
 
 
@@ -144,6 +199,74 @@ def tx_image(cfg, data, msb, bt=D):
     return I.join_image([lane0_hdr(msb)] + hdrs, prog)
 
 
+def place(owner, h_owner, prog):
+    """the image with `h_owner` on lane `owner` and every other lane parked on the shared REARM
+    (lane n on pin n + 2; lane 0, when parked, on the owner's pin) -- park()'s layout when the
+    owner is lane 0"""
+    lp = I.ACT_BASE + len(prog) * I.ACT_BYTES
+    prog = prog + [I.act(I.OP_REARM, 0, 0, 500)]
+    hdrs = []
+    for n in range(I.N_LANES):
+        if n == owner:
+            hdrs.append(h_owner)
+        else:
+            p = (n if n else owner) + 2
+            hdrs.append(I.hdr(p, p, 0, 500, 0, 200, 240, lp))
+    return I.join_image(hdrs, prog)
+
+
+def txs_model(script, msb):
+    """the script against the model -> (feed bytes, [(cycles from the marker's fall, wire
+    byte)], folded wire bytes, emitted wire bytes, cycles from the marker to the end). The
+    first item's cfg STARTs the unit ahead of the marker; every later cfg is a re-START."""
+    feed, wire, cf, ct = [], [], [], []
+    t, c = D, C.Crc(**script[0][1])
+    for it in script[1:]:
+        op = it[0]
+        if op == "cfg":
+            c = C.Crc(**it[1])
+            t += 3 * D
+        elif op == "data":
+            for b, w in zip(it[1], C.lane_wire(it[1], msb)):
+                feed.append(b)
+                wire.append((t, w))
+                if c.acc:
+                    cf.append(w)
+                    c.fold_wire_byte(w)
+                t += 8 * D
+        elif op in ("pause", "resume"):
+            c.acc = op == "resume"
+            t += D
+        else:
+            t += D
+            for w in c.emit(it[1]):
+                ct.append(w)
+                wire.append((t, w))
+                t += 8 * D
+    return feed, wire, cf, ct, t + D
+
+
+def txs_image(owner, msb, script):
+    """a TX frame stream from a script: the first cfg ahead of the start marker, then the
+    script's words, each SHIFT a self-timed byte (8 D), each CRC word one bit time (D)"""
+    prog = cfg_words(script[0][1], D) + [I.act(I.OP_LEVEL, PTX, 1, D), I.act(I.OP_LEVEL, PTX, 0, D)]
+    for it in script[1:]:
+        op = it[0]
+        if op == "cfg":
+            prog += cfg_words(it[1], D)
+        elif op == "data":
+            prog += [I.act_shift_timed(PTX, D) for _ in it[1]]
+        elif op == "pause":
+            prog += [I.act_crc_ctrl(I.CRC_PAUSE, D)]
+        elif op == "resume":
+            prog += [I.act_crc_ctrl(I.CRC_RESUME, D)]
+        else:
+            prog += [I.act_crc_ctrl(I.CRC_EMIT, D, it[1])] + [I.act_shift_timed(PTX, D)
+                                                               for _ in range(it[1])]
+    prog += [I.act(I.OP_LEVEL, PTX, 1, D)]
+    return place(owner, lane0_hdr(msb), prog)
+
+
 def acc_image(kind):
     """the whole-byte rule's static must-fires (agent 1's ruling 12-06): lane 0 STARTs the unit,
     then a 1-bit unclocked SHIFT. `skip`: a BRANCH_BIT whose taken path jumps over the PAUSE
@@ -163,7 +286,7 @@ def acc_image(kind):
     return I.join_image([lane0_hdr(True)] + hdrs, prog)
 
 
-def rx_image(cfg, data, msb):
+def rx_image(cfg, data, msb, owner=0):
     nb = cfg["width"] // 8
     prog = cfg_words(cfg, DR) + [I.act_arm(PRX, 0, 0, half=True), I.act(I.OP_READBIT, PRX, 0, DR)]
     prog += [I.act_shiftin_timed(PRX, DR) for _ in data]
@@ -173,8 +296,7 @@ def rx_image(cfg, data, msb):
     prog += [I.act_branch_bit(I.VPIN_CRC_OK, 1, k + 3, BR_W),
              I.act(I.OP_LEVEL, PVD, 0, DR), I.act(I.OP_REARM, 0, 0, 500),
              I.act(I.OP_LEVEL, PVD, 1, DR)]
-    hdrs, prog = park(prog)
-    return I.join_image([lane0_hdr(msb, t=DR)] + hdrs, prog)
+    return place(owner, lane0_hdr(msb, t=DR), prog)
 
 
 def sg_cfg(kind, msb):
@@ -392,7 +514,7 @@ def rx_stream(cfg, data, msb, flip):
     return wire_d, wire_c, sent_c, len(bits), v
 
 
-def judge_rx(name, cfg, data, msb, flip, out, ncyc):
+def judge_rx(name, cfg, data, msb, flip, out, ncyc, owner=0):
     wire_d, wire_c, _s, _n, _v = rx_stream(cfg, data, msb, flip)
     probs = common(name, out, wire_d, wire_c)
     if probs and "did not finish" in probs[0]:
@@ -403,11 +525,106 @@ def judge_rx(name, cfg, data, msb, flip, out, ncyc):
     got = pin(w, t, PVD)[1] if t is not None else None
     if got != want:
         probs.append("%s: CRC_OK verdict on uio[1] = %s, want %d" % (name, got, want))
-    rx = [int(d) for _c, d, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M) if ln == "0"]
+    rx = [int(d) for _c, d, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M) if int(ln) == owner]
     n = len(data)
     host_d = list(data)
     if rx[:n] != host_d:
         probs.append("%s: received %s, want %s" % (name, rx[:n], host_d))
+    return probs
+
+
+def uart_byte(w, t0):
+    """the self-timed byte whose first bit starts at cycle t0 (LSB-first in time), or None"""
+    v = 0
+    for j in range(8):
+        oe, o = pin(w, t0 + j * D + D // 2, PTX)
+        if not oe:
+            return None
+        v |= o << j
+    return v
+
+
+def judge_txs(name, owner, msb, script, out, ncyc):
+    _feed, wire, cf, ct, _end = txs_model(script, msb)
+    probs = common(name, out, cf, ct)
+    if probs and "did not finish" in probs[0]:
+        return probs
+    w = wave(out, ncyc)
+    ts = next((t for t in range(1, ncyc) if pin(w, t - 1, PTX) == (1, 1) and pin(w, t, PTX) == (1, 0)), None)
+    if ts is None:
+        return probs + ["%s: no start marker on uio[0]" % name]
+    got = [uart_byte(w, ts + off) for off, _b in wire]
+    want = [b for _off, b in wire]
+    if got != want:
+        k = next(i for i in range(len(want)) if got[i] != want[i])
+        probs.append("%s: wire byte %d of %d = %s, want 0x%02x" % (name, k, len(want), got[k], want[k]))
+    f = flt(out)
+    if f and f[2][-1 - owner] != "0":
+        probs.append("%s: lane %d underran" % (name, owner))
+    return probs
+
+
+def phase_image(ph):
+    kind, owner, msb, body = ph
+    if kind == "txs":
+        return txs_image(owner, msb, body)
+    cfg, data, _flip = body
+    return rx_image(cfg, data, msb, owner)
+
+
+def phase_ncyc(ph):
+    kind, _owner, msb, body = ph
+    if kind == "txs":
+        return 400 + txs_model(body, msb)[4]
+    cfg, data, _flip = body
+    return RXT + ((len(data) + cfg["width"] // 8) * 8 + 2) * DR + 600
+
+
+def phase_args(ph, sfx=""):
+    """the plusargs of one phase; phase 2 (sfx "2") is RX-only -- tb_crc feeds no host there"""
+    kind, _owner, msb, body = ph
+    if kind == "rx":
+        cfg, data, flip = body
+        _wd, _wc, _s, nbits, v = rx_stream(cfg, data, msb, flip)
+        return ["+NCYC%s=%d" % (sfx, phase_ncyc(ph)), "+RXN%s=%d" % (sfx, nbits),
+                "+RXH%s=%x" % (sfx, v), "+RXT%s=%d" % (sfx, RXT), "+RXD%s=%d" % (sfx, DR)]
+    assert not sfx, "a TX phase 2: tb_crc feeds the host in phase 1 only"
+    return ["+NCYC=%d" % phase_ncyc(ph)] + feed_args(txs_model(body, msb)[0])
+
+
+def judge_phase(name, ph, out):
+    kind, owner, msb, body = ph
+    if kind == "txs":
+        return judge_txs(name, owner, msb, body, out, phase_ncyc(ph))
+    cfg, data, flip = body
+    return judge_rx(name, cfg, data, msb, flip, out, phase_ncyc(ph), owner)
+
+
+def seq_images(name):
+    return [phase_image(ph) for ph in SEQ[name]]
+
+
+def seq_args(name, paths):
+    """the plusargs of SEQ arm `name` given its phase images' paths (the first is +IMG)"""
+    phs = SEQ[name]
+    args = ["+IMG=%s" % paths[0]] + phase_args(phs[0])
+    if len(phs) > 1:
+        args += ["+IMG2=%s" % paths[1]] + phase_args(phs[1], "2")
+    return args
+
+
+def run_seq(vvp, tmp, name):
+    phs = SEQ[name]
+    paths = [write(tmp, name if k == 0 else "%s_p2" % name, img)
+             for k, img in enumerate(seq_images(name))]
+    r = run(sim_run.vvp([vvp] + seq_args(name, paths), images=paths))
+    out = r.stdout + r.stderr
+    parts = re.split(r"^PHASE 2$", out, flags=re.M)
+    if len(parts) != len(phs):
+        return ["%s: %d phase(s) in the output, want %d: %s" % (name, len(parts), len(phs), out[-300:])]
+    probs = []
+    for k, (ph, part) in enumerate(zip(phs, parts)):
+        probs += judge_phase("%s/%d" % (name, k + 1), ph, part)
     return probs
 
 
@@ -455,13 +672,17 @@ WITNESSED = ("crc_t_crc32.hex", "crc_t_smbus.hex", "crc_t_ccitt.hex", "crc_t_x25
              "crc_t_maxim.hex", "crc_t_bzip2.hex", "crc_t_arc_m.hex",
              "crc_r_crc32_ok.hex", "crc_r_crc32_bad.hex", "crc_r_smbus_ok.hex",
              "crc_r_smbus_bad.hex", "crc_r_ccitt_ok.hex", "crc_r_r16x_ok.hex",
-             "crc_r_r16x_bad.hex", "crc_r_bzip2_ok.hex")
+             "crc_r_r16x_bad.hex", "crc_r_bzip2_ok.hex",
+             # the state-after-use arms (12-07): each phase's image, the _p2 after the reset
+             "crc_t_pause.hex", "crc_q_reconf.hex", "crc_q_reconf_p2.hex", "crc_q_bad.hex",
+             "crc_q_bad_p2.hex")
 
 
 def coverage_arms():
     """[(label, plusargs)] for test/benchset.py's tb_crc; images under COV_DIR, "crc_"-prefixed"""
     os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
-    assert set(WITNESSED) <= {"crc_%s.hex" % n for n in ARMS}
+    assert set(WITNESSED) <= ({"crc_%s.hex" % n for n in ARMS} | {"crc_%s.hex" % n for n in SEQ}
+                              | {"crc_%s_p2.hex" % n for n in SEQ if len(SEQ[n]) > 1})
     out = []
     for name in ARMS:
         img, _p = arm_image(None, name)
@@ -469,6 +690,14 @@ def coverage_arms():
         I.write_image(os.path.join(ROOT, f), img)
         sim_run.cov_image(GEN, os.path.join(ROOT, f))
         out.append(("crc_" + name, ["+IMG=" + f] + arm_args(name)))
+    for name in SEQ:
+        fs = []
+        for k, img in enumerate(seq_images(name)):
+            f = "%s/crc_%s%s.hex" % (COV_DIR, name, "" if k == 0 else "_p2")
+            I.write_image(os.path.join(ROOT, f), img)
+            sim_run.cov_image(GEN, os.path.join(ROOT, f))
+            fs.append(f)
+        out.append(("crc_" + name, seq_args(name, fs)))
     f = "%s/crc_f_nonowner.hex" % COV_DIR
     I.write_image(os.path.join(ROOT, f), nonowner_image(clean=True))
     sim_run.cov_image(GEN, os.path.join(ROOT, f))
@@ -478,6 +707,8 @@ def coverage_arms():
 
 
 def run_arm(vvp, tmp, name):
+    if name in SEQ:
+        return run_seq(vvp, tmp, name)
     kind, cfg, data, msb, extra = ARMS[name]
     _img, p = arm_image(tmp, name)
     ncyc = ncyc_of(name)
@@ -491,7 +722,7 @@ def run_arm(vvp, tmp, name):
 
 def run_all(vvp, tmp, names=None):
     rep = {}
-    for name in (names or ARMS):
+    for name in (names or NAMES):
         rep[name] = run_arm(vvp, tmp, name)
     return rep
 
@@ -516,6 +747,11 @@ def main() -> int:
     print("\n  the arms (clean build)")
     rep = run_all(vvp, tmp)
     for name, pr in rep.items():
+        if name in SEQ:
+            print("    %-12s %s: %s" % (name, " | ".join("%s lane %d" % (p[0], p[1]) for p in SEQ[name]),
+                                        "matches the model" if not pr else "*** " + pr[0]))
+            probs += pr
+            continue
         kind, cfg, data, msb, extra = ARMS[name]
         print("    %-12s %-3s w%-2d %s init %d xo %d %s lane: %s"
               % (name, kind, cfg["width"], "refl" if cfg["reflected"] else "msb ", cfg["init_ones"],
@@ -524,11 +760,12 @@ def main() -> int:
         probs += pr
 
     print("\n  the faults (RTL) and the refusals (pe_isa)")
-    for name in ARMS:
-        img, _p = arm_image(tmp, name)
-        sp = I.branch_problems(img)
-        if sp:
-            probs.append("pe_isa refused the clean arm %s: %s" % (name, sp))
+    for name in NAMES:
+        imgs = seq_images(name) if name in SEQ else [arm_image(tmp, name)[0]]
+        for img in imgs:
+            sp = I.branch_problems(img)
+            if sp:
+                probs.append("pe_isa refused the clean arm %s: %s" % (name, sp))
     print("    pe_isa accepts every clean arm image: %s"
           % ("yes" if not any("pe_isa refused" in x for x in probs) else "*** NO"))
     # the whole-byte rule's dataflow (agent 1's ruling 12-06): a non-byte word is refused iff
@@ -587,7 +824,7 @@ def main() -> int:
         build(mv, [d])
         mrep = run_all(mv, tmp)
         red = sorted(a for a, pr in mrep.items() if pr)
-        want = sorted(a for a in ARMS if pred(a))
+        want = sorted(a for a in NAMES if pred(a))
         print("    %-22s %-38s RED on %d: %s" % (d, what, len(red), ", ".join(red) or "*** NONE"))
         if red != want:
             probs.append("%s: red on %s, predicted %s" % (d, red, want))

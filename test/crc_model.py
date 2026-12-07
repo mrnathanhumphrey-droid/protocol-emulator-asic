@@ -27,6 +27,7 @@ table-free reference and the published check values over "123456789":
     CRC-32 (reflected 0xEDB88320, init ones, xorout ones)     0xCBF43926
     CRC-8/SMBUS (0x07, MSB-first, init 0, no xorout)          0xF4
     CRC-16/CCITT-FALSE (0x1021, MSB-first, init FFFF, none)   0x29B1
+    CRC-32C (reflected 0x82F63B78, init ones, xorout ones)    0xE3069283
 and that emit-then-check of a frame through the model round-trips.
 """
 from __future__ import annotations
@@ -151,6 +152,9 @@ CHECKS = (
     ("CRC-16/CCITT-FALSE", dict(width=16, poly=0x1021, reflected=False, init_ones=True,
                                 xorout=False),
      True, (16, 0x1021, False, False, 0xFFFF, 0x0000), 0x29B1),
+    # 12-07: run_crc's q_reconf arm uses it (iSCSI / SCTP / ext4)
+    ("CRC-32C", dict(width=32, poly=0x82F63B78, reflected=True, init_ones=True, xorout=True),
+     False, (32, 0x1EDC6F41, True, True, 0xFFFFFFFF, 0xFFFFFFFF), 0xE3069283),
 )
 CHECK_DATA = b"123456789"
 

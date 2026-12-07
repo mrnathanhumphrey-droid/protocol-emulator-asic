@@ -1,5 +1,5 @@
-# uncovered toggle points of src/project.v: 1926 -- the list behind its TOGGLE_CEILING
-# data: probe_cov/merged.dat -- the 12-03 sweep at ebfa21e (508 arms x 3 reset modes, the modes run concurrently; pinned 5.053, local WSL)
+# uncovered toggle points of src/project.v: 1904 -- the list behind its TOGGLE_CEILING
+# data: probe_cov/merged.dat -- the 12-07 sweep on a1/pitarea with the CRC coverage arms (538 arms x 3 reset modes, 1,614 / 1,614 ok; pinned 5.053, local WSL)
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
@@ -90,11 +90,6 @@
 1 pe_pit bsel[2]:1->0
 1 pe_pit bsel[3]:1->0
 1 pe_pit bsel[4]:1->0
-1 pe_pit bud_cfg[1]:1->0
-1 pe_pit bud_cfg[2]:1->0
-1 pe_pit bud_cfg[3]:1->0
-1 pe_pit bud_cfg[4]:1->0
-1 pe_pit bud_cfg[5]:1->0
 1 pe_pit bud_cfg[6]:1->0
 1 pe_pit bud_cnt[23]:1->0
 1 pe_pit bud_cnt[24]:1->0
@@ -267,10 +262,6 @@
 1 pe_pit l_gr[6]:1->0
 1 pe_pit l_rec[6]:0->1
 1 pe_pit l_rec[6]:1->0
-1 pe_pit mask_cfg[0]:1->0
-1 pe_pit mask_cfg[1]:1->0
-1 pe_pit mask_cfg[2]:1->0
-1 pe_pit mask_cfg[6]:1->0
 1 pe_pit mean[15]:1->0
 1 pe_pit mean[16]:0->1
 1 pe_pit mean[16]:1->0
@@ -1695,8 +1686,6 @@
 1 tt_um_protocol_emulator e_pin_inv[9]:1->0
 1 tt_um_protocol_emulator e_pin_isck[10]:1->0
 1 tt_um_protocol_emulator e_pin_isck[11]:1->0
-1 tt_um_protocol_emulator e_pin_isck[5]:1->0
-1 tt_um_protocol_emulator e_pin_isck[6]:1->0
 1 tt_um_protocol_emulator e_pin_isck[7]:1->0
 1 tt_um_protocol_emulator e_pin_isck[9]:1->0
 1 tt_um_protocol_emulator e_pin_oe[10]:1->0
@@ -1711,7 +1700,6 @@
 1 tt_um_protocol_emulator e_raddr[7]:1->0
 1 tt_um_protocol_emulator e_raddr[8]:0->1
 1 tt_um_protocol_emulator e_raddr[8]:1->0
-1 tt_um_protocol_emulator e_rx_lane[2]:1->0
 1 tt_um_protocol_emulator e_under[0]:1->0
 1 tt_um_protocol_emulator e_under[1]:1->0
 1 tt_um_protocol_emulator e_under[2]:1->0
@@ -1775,11 +1763,6 @@
 1 tt_um_protocol_emulator pin_rise[8]:1->0
 1 tt_um_protocol_emulator pin_rise[9]:0->1
 1 tt_um_protocol_emulator pin_rise[9]:1->0
-1 tt_um_protocol_emulator pit_bud[1]:1->0
-1 tt_um_protocol_emulator pit_bud[2]:1->0
-1 tt_um_protocol_emulator pit_bud[3]:1->0
-1 tt_um_protocol_emulator pit_bud[4]:1->0
-1 tt_um_protocol_emulator pit_bud[5]:1->0
 1 tt_um_protocol_emulator pit_bud[6]:1->0
 1 tt_um_protocol_emulator pit_cap_lv0[0]:1->0
 1 tt_um_protocol_emulator pit_cap_lv0[1]:1->0
@@ -1801,10 +1784,6 @@
 1 tt_um_protocol_emulator pit_cap_n[8]:1->0
 1 tt_um_protocol_emulator pit_cap_n[9]:0->1
 1 tt_um_protocol_emulator pit_cap_n[9]:1->0
-1 tt_um_protocol_emulator pit_mask[0]:1->0
-1 tt_um_protocol_emulator pit_mask[1]:1->0
-1 tt_um_protocol_emulator pit_mask[2]:1->0
-1 tt_um_protocol_emulator pit_mask[6]:1->0
 1 tt_um_protocol_emulator rb_addr[6]:1->0
 1 tt_um_protocol_emulator rb_addr[7]:0->1
 1 tt_um_protocol_emulator rb_addr[7]:1->0
@@ -1822,7 +1801,6 @@
 1 tt_um_protocol_emulator rb_ptr[8]:0->1
 1 tt_um_protocol_emulator rb_ptr[8]:1->0
 1 tt_um_protocol_emulator rx_drop_sticky:1->0
-1 tt_um_protocol_emulator rx_pend_lane[2]:1->0
 1 tt_um_protocol_emulator short_load:1->0
 1 tt_um_protocol_emulator sniff:1->0
 1 tt_um_protocol_emulator sniff_hi:1->0

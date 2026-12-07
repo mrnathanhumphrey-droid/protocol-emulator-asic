@@ -11,6 +11,11 @@
  *   +RXN=<n>        drive n bits on uio[2] (idle HIGH) from cycle +RXT, +RXD cycles a
  *   +RXH=<hex>        bit, the FIRST bit the MOST significant of the n-bit value
  *   +QUIESCENT      nothing is meant to retire (a refusal arm)
+ *   +IMG2=<hex>     OPTIONAL SECOND PHASE (12-07, the coverage of the unit's state after use):
+ *                   after the first window the host feed stops, the chip is RESET (rst_n low,
+ *                   the image reloaded -- the reset is the only way the unit's owner and
+ *                   configuration return to 0) and this image runs for +NCYC2 cycles, with an
+ *                   RX peer from +RXN2 / +RXH2 / +RXT2 / +RXD2 (no host feed in phase 2)
  *
  * Prints, cycles counted from run entry:
  *   EV <c> <oe3..0> <out3..0>   every change of uio[3:0]'s drive
@@ -21,6 +26,7 @@
  *   FLT cfg=<0|1> ovr=<0|1> und=<lane mask> badop=<0|1>   the fault flags at the end
  *   CRC reg=<hex> bad=<0|1> n=<n>             the unit at the end
  *   END
+ * and, with +IMG2, a line `PHASE 2` and the same lines again for the second window.
  */
 
 `default_nettype none
@@ -58,6 +64,7 @@ module tb_crc;
   integer i, k, cyc, ncyc, feedn, rxn, rxt, rxd, rb;
   reg [127:0] feedh;
   reg [511:0] rxh;
+  reg [8*256-1:0] imgfile2;
   reg [7:0]   prev_drv;
 
 `include "test/progress.vh"
@@ -113,6 +120,35 @@ module tb_crc;
     end
     load_and_run;
     if (feedn > 0) hf_en = 1'b1;
+    run_window;
+    if ($value$plusargs("IMG2=%s", imgfile2)) begin
+      // phase 2: stop the feed (the feeder pushes only into masked-in queues), let a push in
+      // flight finish, then reset, reload and run the second image
+      hf_mask = 4'b0000;
+      repeat (40) @(negedge clk);
+      hf_en = 1'b0;
+      if (!$value$plusargs("NCYC2=%d", ncyc)) ncyc = 4000;
+      if (!$value$plusargs("RXN2=%d", rxn)) rxn = 0;
+      if (!$value$plusargs("RXH2=%h", rxh)) rxh = 512'h0;
+      if (!$value$plusargs("RXT2=%d", rxt)) rxt = 400;
+      if (!$value$plusargs("RXD2=%d", rxd)) rxd = 24;
+      for (i = 0; i < IMG_MAX; i = i + 1) img[i] = 8'hxx;
+      $readmemh(imgfile2, img);
+      begin : phase2_img
+        `PE_REQUIRE_IMG_LOADED(imgfile2)
+      end
+      img_bytes = 0;
+      for (i = 0; i < IMG_MAX; i = i + 1)
+        if (^img[i] !== 1'bx) img_bytes = i + 1;
+      $display("PHASE 2");
+      load_and_run;
+      run_window;
+    end
+    $finish;
+  end
+
+  task run_window;
+    begin
     cyc = 0;
     prev_drv = {uio_oe[3:0], uio_out[3:0]};
     for (k = 0; k < ncyc; k = k + 1) begin
@@ -140,8 +176,8 @@ module tb_crc;
              dut.u_eng.lane_underrun_m, dut.bad_op);
     $display("CRC reg=%h bad=%0d n=%0d", dut.u_eng.crc_reg, dut.u_eng.crc_bad, dut.u_eng.crc_n);
     $display("END");
-    $finish;
-  end
+    end
+  endtask
 
   parameter integer SPL_CFG = 2;
   // the fallback rung (run_crc's EN_CRC = 0 arm: the loader refuses opcode 15)
