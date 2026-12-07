@@ -328,7 +328,7 @@ READY_RULES = {
     # 12-06 K6 repoint: the run theorem is K6Ready.pc1_heldT6 (the swap case: PC+1 the valid
     # head from the writeback, held while armed, kept at the timeout); the old OrderT pair needed
     # the renaming (check 26). The timeout_room drop still runs (stricter than pc1_heldT6 asks)
-    "ft_timeout": {"status": "proved", "theorems": ("K6Ready.pc1_heldT6",
+    "ft_timeout": {"status": "proved", "theorems": ("K6P.pc1_heldP6", "K6Ready.pc1_heldT6",
                                                      "Buf.p1b2_margin_timeout_scan",
                                                      "ContendB.slot_wait_fcfs_two"),
                    "what": "FALLTHROUGH PC+1 (timeout, fetched second); T >= FILL + wait + L "
@@ -339,7 +339,8 @@ READY_RULES = {
                            "only for an FT ARM at lane offset 0 -- past the primed prefix the "
                            "no-swap writeback can empty the head before PC+1's request (hq2 / "
                            "sq_ok): past it PC+1 is ft_timeout_rr's (ft_timeout_rule)"},
-    "ft_timeout_rr": {"status": "proved", "theorems": ("K6Ready.pc1_readyT6", "K6Ready.pc1_headT6",
+    "ft_timeout_rr": {"status": "proved", "theorems": ("K6P.pc1_readyP6",
+                                                        "K6Ready.pc1_readyT6", "K6Ready.pc1_headT6",
                                                         "K6Wait.pc1_capturedT6",
                                                         "K6Wait.chargeB_split",
                                                         "K6Resp.wb_bound_relA",
@@ -353,7 +354,8 @@ READY_RULES = {
     # 12-06 K6 repoint: K6Keep.ready_ft_edge_tagRun6 (the kept index names the tagged slot word,
     # KeepTag -- measured on RTL-6 quick_b7) via K6Edge.ready_ft_edge_K6 / edge_survives6
     "ft_edge": {"status": "proved",
-                "theorems": ("Slot.p1b_margin_scan", "K6Keep.ready_ft_edge_tagRun6",
+                "theorems": ("Slot.p1b_margin_scan", "K6P.ready_ft_edge_tagP6",
+                             "K6Keep.ready_ft_edge_tagRun6",
                              "K6Edge.ready_ft_edge_K6", "K6Edge.edge_survives6",
                              "ContendB.slot_wait_fcfs_two"),
                 "what": "FALLTHROUGH PC+2 (edge, fetched first): captured by the edge, held to "
@@ -426,18 +428,24 @@ RUN_THM = {
     # word = the ARM's next fetch) holds only outside the primed prefix: an FT ARM captured at
     # start-up is tagged ft_edge_startup (owed) instead, by shape, before this rule applies
     # 12-06 K6 repoint: ready_ft_edge_tagRun6 -- no per-image condition (KeepTag, Wf6 contracts)
-    "ft_edge": {"run_thm": "ready_ft_edge_tagRun6", "run_status": "proved", "applies": ()},
+    # 12-06 K6P (the ARM's latches): the RTL flushes only at an FT end, so the K6 run theorems
+    # hold on the RTL-side run over a window where every armed lane is FT-latched (FTWin) --
+    # ready_ft_edge_tagP6 / pc1_heldP6 / pc1_readyP6; ft_window: no OTHER lane can be armed plain
+    # or parked inside the window (ft_window_drop)
+    "ft_edge": {"run_thm": "ready_ft_edge_tagP6", "run_status": "proved",
+                "applies": ("ft_window",)},
     # ready_ft_timeout_T (OrderT, Wilson 11-20): per-image conditions -- the timeout's room,
     # T >= FILL + wait + L, and (S3, Wilson 11-25) req_before_wb: hq2 / hold2 hold only where both
     # slot requests precede the ARM's writeback, the FT ARM at lane offset 0 (slot_timeout_drop,
     # each tested by check 13 with its switch)
     # 12-06 K6 repoint: pc1_heldT6 -- its one per-image condition is the swap (hv: PC+1 the head
     # at the writeback), which holds where both words precede it (lane offset 0, req_before_wb)
-    "ft_timeout": {"run_thm": "pc1_heldT6", "run_status": "proved",
-                   "applies": ("req_before_wb",)},
+    "ft_timeout": {"run_thm": "pc1_heldP6", "run_status": "proved",
+                   "applies": ("req_before_wb", "ft_window")},
     # pc1_readyT6 (K6Ready, Wilson 11-29): its per-image condition is the room from the ARM's
     # writeback to the deadline, T >= Rr + 26 + B (hd with K6Resp.ft_window_margin; hB the charges)
-    "ft_timeout_rr": {"run_thm": "pc1_readyT6", "run_status": "proved", "applies": ("rr_room",)},
+    "ft_timeout_rr": {"run_thm": "pc1_readyP6", "run_status": "proved",
+                      "applies": ("rr_room", "ft_window")},
     "pc1_spare": {"run_thm": "ready_pc1_spare_T", "run_status": "proved",
                   "applies": ("plain_edge_arm", "wait_in_margin")},
     "pc2_plain_spare": {"run_thm": "ready_pc2_plain_spare_T", "run_status": "proved",
@@ -869,6 +877,37 @@ def _graphs(img, lanes, premise_gaps, prem, I):
     return graphs
 
 
+#: must-fire switch (gate_lane_cert M_LC_FT_WINDOW_OFF): the K6P window not checked
+FT_WINDOW_MUT = False
+
+
+def ft_window_drop(graphs, I):
+    """{lane: {word}}: the FT words (PC+1, PC+2) whose run theorem's window premise can fail.
+    K6P (12-06): pc1_heldP6 / pc1_readyP6 / ready_ft_edge_tagP6 hold on the RTL-side run
+    (ArmP's latches on K6's step) over a window where every armed lane is FT-latched with a
+    timeout, nothing is halted, no lane parks and no watchdog fires (EngBP.FTWin, hpk, hwd). The
+    FT lane itself is armed by its FT ARM through the window; so the window holds wherever no
+    OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's halt) or a self-clocked
+    SHIFT / SHIFTIN (an open-drain HIGH phase parks; the watchdog fires only on a parked lane)."""
+    if FT_WINDOW_MUT or "ft_window" in COND_OFF:
+        return {}
+
+    def bad(z):
+        for x, _s in graphs[z][0].values():
+            if x["op"] == I.OP_ARM and not x["mod"] & I.ARM_MOD_FT:
+                return True
+            if x["op"] in (I.OP_SHIFT, I.OP_SHIFTIN) and x.get("level") == I.SELF_CLOCKED:
+                return True
+        return False
+    badl = {z for z in graphs if bad(z)}
+    out = {}
+    for l in graphs:
+        fp = LC.ft_paths(graphs[l][0], I)
+        if fp and badl - {l}:
+            out[l] = {w for c1, c2 in fp.values() for w in (c1, c2)}
+    return out
+
+
 def _slot_sets(graphs, I, k, ready):
     """the guaranteed slot's readiness (SLOT set) -> (cw, pre, rf, rentry, ready): the port's
     wait per lane, the slot-ready words (+ the counterfactual `ready`), the K6 refetch drops,
@@ -877,8 +916,9 @@ def _slot_sets(graphs, I, k, ready):
     # after the premise gaps: slot_ready's d is the release distance the certificate uses;
     # the port's wait behind older slot requesters (ContendB, FCFS by capture)
     cw = {l: slot_wait(graphs, I, l, k) for l in lanes}
-    pre = {l: set(ready.get(l, ())) | slot_ready(graphs[l][0], I, SLOT, graphs[l][2], k,
-                                                 contend=cw[l])
+    fw = ft_window_drop(graphs, I)
+    pre = {l: set(ready.get(l, ())) | (slot_ready(graphs[l][0], I, SLOT, graphs[l][2], k,
+                                                  contend=cw[l]) - fw.get(l, set()))
            for l in lanes}
     rf = {l: refetch_drop(graphs[l][0], I) for l in lanes}
     # K6 (Wilson 11-20): PC+2 ready on its edge entry only, where the timeout path reaches it

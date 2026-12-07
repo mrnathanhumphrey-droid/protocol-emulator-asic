@@ -213,6 +213,9 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_FT_RETIRE_OFF the retirement undone (branch_budget.FT_RETIRE_MUT): the planted hsrn /
                     hsurv images refused citing them again (they still reach the cases)
   M_LC_FT_RETIRED_CITED a run theorem planted citing hsrn -> check 26 red
+  M_LC_FT_WINDOW_OFF the K6P window unchecked (branch_budget.FT_WINDOW_MUT) -> check 13 red: the
+                    FT run theorems (pc1_heldP6 / pc1_readyP6 / ready_ft_edge_tagP6) hold on the
+                    RTL-side run only where no other lane is armed plain or parks (ft_window)
   M_LC_FT_NESTED_PC1 / _PC2  a planted FT ARM at another FT ARM's PC+1 / PC+2, refused citing the
                     nesting (check 27; agent 1 11-24: the RTL mishandles a nested FT ARM)
   M_LC_FT_NEST_OFF  the nesting refusal off (branch_budget.FT_NEST_MUT): the planted images are not
@@ -1475,6 +1478,29 @@ def _run_thm_problems(BB, PC, I, rules, run):
                                                              "KEPT" if broken else "dropped",
                                                              "kept" if off else "DROPPED"))
                     continue
+                if c == "ft_window":
+                    # K6P (12-06): the FT words of lane 0 (this rule's case) beside a lane 1 that
+                    # carries a plain ARM (it can be armed plain inside the window): dropped;
+                    # beside a lane 1 with no ARM: kept; with the switch set: kept
+                    g0, gp0, _cw0, w0 = _cond_case(BB, I, k, rid, None)
+                    lvl = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+                    parm = {"op": I.OP_ARM, "mod": 0, "delay": 0}
+
+                    def _dropped(z1):
+                        gw = {0: (g0, None, gp0), 1: (z1, None, {0: [5], 1: [5]})}
+                        return w0 in BB.ft_window_drop(gw, I).get(0, set())
+                    quiet = not _dropped({0: (lvl, [1]), 1: (lvl, [0])})
+                    broken = not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                    BB.COND_OFF = saved | {c}
+                    off = not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                    BB.COND_OFF = set(saved)
+                    if not quiet or broken or not off:
+                        probs.append("%s: condition %s not enforced (no other ARM %s, a plain "
+                                     "ARM beside %s, switch off %s)"
+                                     % (rid, c, "kept" if quiet else "DROPPED",
+                                        "KEPT" if broken else "dropped",
+                                        "kept" if off else "DROPPED"))
+                    continue
                 if (rid, c) in BB.IMPLIED:
                     if I.OP_ARM in I.BRANCH_OPS:
                         probs.append("%s: %s not implied (OP_ARM is no-prefetch)" % (rid, c))
@@ -2004,9 +2030,17 @@ def main():
                   "the retirement undone: the planted %s images are refused citing them again"
                   % " / ".join(sorted(BB.FT_PREM_RETIRED))))
     # ... and a run theorem citing a retired premise turns check 26 red
-    okc, _m, _t, _p = check_ft_premises(BB, LC, I, cite=("pc1_heldT6", "hsrn"))
+    okc, _m, _t, _p = check_ft_premises(BB, LC, I, cite=("pc1_heldP6", "hsrn"))
     kills.append(("M_LC_FT_RETIRED_CITED", not okc,
-                  "pc1_heldT6 planted citing hsrn: check 26 red"))
+                  "pc1_heldP6 planted citing hsrn: check 26 red"))
+    # 12-06 K6P: the window condition unchecked turns check 13 red (each FT rule's ft_window)
+    BB.FT_WINDOW_MUT = True
+    try:
+        okw, msgw = check_registry(BB, PC, I)
+    finally:
+        BB.FT_WINDOW_MUT = False
+    kills.append(("M_LC_FT_WINDOW_OFF", not okw and "ft_window" in msgw,
+                  "the K6P window unchecked (branch_budget.FT_WINDOW_MUT): check 13 red"))
     # check 27: no nested FT ARM certified (agent 1 / Wilson 11-24)
     ok27, msg27, pl27 = check_ft_nested(BB, LC, I)
     print("  check 27 %s  %s" % ("GREEN" if ok27 else "RED  ", msg27))

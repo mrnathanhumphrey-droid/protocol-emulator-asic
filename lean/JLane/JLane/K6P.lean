@@ -224,6 +224,52 @@ theorem pc1_heldP6 (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt 
   rw [hE (d + 1) (by omega)]
   exact pc1_heldT6 P win usb sreq isArm edge ftwt pett kt y B.A d hW' hnc harm hfl' hend' hv hkeep'
 
+/-- **`ft_timeout_rr` on the RTL-side run** (`K6Ready.pc1_readyT6` through `runBPR6_A_eq`): over
+an `FTWin` window from `B` to `y`'s end at `d`, PC+1 heads the lane at `d + 1`. K6's premises are
+read on K6's run from `B.A`, which over the window IS the RTL-side run (`runBPR6_A_eq`); the
+conclusion is the RTL-side run's. -/
+theorem pc1_readyP6 (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
+    (y : Lane) (hy : P.live y = true) (B : EngBP) (b d : Nat) (hd : 23 + b < d)
+    (hF : ∀ j, j ≤ d →
+      (runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt j B).FTWin)
+    (hpk : ∀ j, j ≤ d → isPark
+      (runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt j B).A.X.base
+        = false)
+    (hwd : ∀ j, j ≤ d → ∀ l, wdt
+      (runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt j B).A.X.x.e.now l
+        = false)
+    (hW : ∀ j, j ≤ d → Wf6 (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X)
+    (hnc : ArmNCA B.A) (harm : B.A.armed y = true)
+    (hfl : ∀ j, j < d → (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).ends win y = false)
+    (hend : (runBT6 P win usb sreq isArm edge ftwt pett kt d B.A).ends win y = true)
+    (hh : B.A.X.x.e.headValid y = false)
+    (hb0 : B.A.X.x.buf y = true → B.A.X.bedge y = false)
+    (hpet : ∀ j, j < 23 + b →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.x.e.pst = .scan →
+      (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.base).pst
+        ≠ .scan →
+      (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.base).pl = y →
+      pett (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.x.e.now = false)
+    (hsp : ∀ j, j < 23 + b →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.pedge = true →
+      Hit y (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.x.e →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.x.e.spareValid y = false)
+    (hB : chargeSumT6 P win usb sreq isArm edge ftwt pett kt y (23 + b) B.A ≤ b)
+    (hkeep : (runBT6 P win usb sreq isArm edge ftwt pett kt d B.A).X.x.e.headValid y = true →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt d B.A).X.x.sq y
+        ((runBT6 P win usb sreq isArm edge ftwt pett kt d B.A).X.x.e.sel y)
+      = kt (runBT6 P win usb sreq isArm edge ftwt pett kt d B.A).X.x.e.now y) :
+    (runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt (d + 1) B).A.X.x.e.headValid y
+        = true ∧
+      (runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt (d + 1) B).A.X.x.sq y
+        ((runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt (d + 1) B).A.X.x.e.sel y)
+      = (runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt (d + 1) B).A.X.x.nr y := by
+  have hE := runBPR6_A_eq P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B (d + 1)
+    (fun j hj => hF j (by omega)) (fun j hj => hpk j (by omega)) (fun j hj => hwd j (by omega))
+  rw [hE (d + 1) (by omega)]
+  exact pc1_readyT6 P win usb sreq isArm edge ftwt pett kt y hy B.A b d hd hW hnc harm hfl hend hh
+    hb0 hpet hsp hB hkeep
+
 /-- **`ft_edge` on the RTL-side run** (`K6Keep.ready_ft_edge_tag6` through `stepBPR6_A_eq`): at
 an edge of `y` on an `FTWin` state whose kept index names a tagged slot, the next state's head is
 valid, holds the next retirement index, and `ts + 1 = now`. -/
