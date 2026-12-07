@@ -113,6 +113,15 @@ SCRATCH_GENERATORS: dict = {
                "(ruling ACK): judged by chip bytes == sigrok bytes at every "
                "stretch, and by its v3_table row",
         "v3": ["run_ckack: ckack.hex", "run_ckack: ckack_half.hex"]},
+    # Track 0 (12-06): the Standard-mode I2C read on tb_t0, which has no V3 layer (no
+    # clocked_conform.vh); judged by tb_t0's target, sigrok's i2c and UM10204's table
+    "run_i2cread": {
+        "script": "test/run_i2cread.py", "pattern": "i2cread_*.hex",
+        "clocked": True,
+        "why": "the 100 kHz I2C read (pointer write, Sr, two bytes, NACK) against tb_t0's "
+               "UM10204 target: judged by chip bytes == target == sigrok and by the "
+               "Standard-mode timing table measured off the bus, not by the A2 gap",
+        "v3": {"no_v3_layer": "test/tb_t0.v"}},
     "run_cktx": {
         "script": "test/run_cktx.py", "pattern": "cktx.hex",
         "clocked": True,

@@ -58,11 +58,12 @@ EXCLUDED = {
     # gate_coverage's to report and waive, line by line.
     "tb_t0.v": (
         "TRACK 0 PROTOCOL PEERS (12-06). One chip against one independent peer per run, "
-        "selected by +PEER (SW-DP, JTAG TAP, PS/2 device), each written from its protocol's "
+        "selected by +PEER (SW-DP, JTAG TAP, PS/2 device, MDIO PHY, SPI flash, I2C "
+        "target), each written from its protocol's "
         "standard. Its arms are a peer plus a host feed and a dump for sigrok, judged by "
         "the runners: `test/run_swd.py` (token `GATE swd: PASSED`), `test/run_jtag.py` "
         "(token `GATE jtag: PASSED`) and `test/run_ps2.py` (token `GATE ps2: PASSED`), in "
-        "ci/run_gates.sh; also `test/run_mdio.py` (`GATE mdio: PASSED`), `test/run_spiflash.py` (`GATE spiflash: PASSED`), `test/run_spimodes.py` (`GATE spimodes: PASSED`)."),
+        "ci/run_gates.sh; also `test/run_mdio.py` (`GATE mdio: PASSED`), `test/run_spiflash.py` (`GATE spiflash: PASSED`), `test/run_spimodes.py` (`GATE spimodes: PASSED`), `test/run_i2cread.py` (`GATE i2cread: PASSED`)."),
     "tb_rt.v": (
         "THE PIT ROUND-TRIP BENCH (11-12): capture -> stage 0..3 -> the emitted "
         "spec, judged by `test/run_pit_rt.py` in `ci/run_gates.sh`. Its arms "

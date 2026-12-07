@@ -75,6 +75,7 @@ ci-only test/run_ps2.py shard sim2: sigrok (pinned in sim2 only), ~60 s
 ci-only test/run_mdio.py shard sim2: sigrok (pinned in sim2 only), ~40 s
 ci-only test/run_spiflash.py shard sim2: sigrok (pinned in sim2 only), ~20 s
 ci-only test/run_spimodes.py shard sim2: sigrok (pinned in sim2 only), ~60 s
+ci-only test/run_i2cread.py shard sim2: sigrok (pinned in sim2 only), ~90 s
 ci-only test/run_recert.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_hold_rule.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only model/gate_slang_lint.py RED-AT-ORIGIN (1eee995): ArithOpMismatch x4, pinned at 2; owner agent 1; clears: the W1 lint item (V2_MASTER_LIST)

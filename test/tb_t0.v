@@ -38,13 +38,19 @@
  *        +JID=<hex> (default EF4018, three bytes) MSB first on the shifting edge, then
  *        ones; any other command is not answered. MISO released at CS high.
  *        Dump: bit0 SCK, bit1 MOSI, bit2 MISO, bit3 CS.
+ *     6  I2C TARGET (UM10204), a 24C02-style memory at 7-bit address +I2CA=<hex> (default
+ *        50). SCL = uio[1], SDA = uio[2], both open-drain. START / STOP / repeated START
+ *        from the bus; a write's first data byte sets the pointer; a read sends mem[ptr++]
+ *        MSB first until the master NACKs. ACK only its own address. SDA changed only
+ *        after SCL falls. +STRETCH=<n>: after each ACK clock it holds SCL low n cycles (a
+ *        clock stretch). mem[10h..11h] = 5B E2. Dump: bit0 SCL, bit1 SDA (resolved).
  *
  *   EV <c> <uo_out[3:0]> <uio_oe> <uio_out>    every change of the chip's drive
  *   RX <c> <data> <lane>                         every received byte
- *   CONT <c> <pin>                               chip and peer drive one uio pin at once
+ *   CONT <c> <pin>                               chip and peer drive one uio pin to different levels
  *   SWDREQ <c> <req hex> <valid> | SWDSW <c> | SWDLR <c> | SWDRESP <c>
  *   JTAGCAP <c> <state> | PS2TX <c> <byte> <badpar> | MDIO <c> <op> <phy> <reg> <data hex>
- *   SPICMD <c> <command hex>
+ *   SPICMD <c> <command hex> | I2CEV <c> <S|P|ADDR hex|W hex|R hex|NACK>
  *   FLT cfg=<0|1> ovr=<0|1> | DUMPN <samples> | END
  */
 
@@ -352,6 +358,70 @@ module tb_t0;
     end
   endtask
 
+  // ---- PEER 6: the I2C target --------------------------------------------------
+  reg        ic_scl_p, ic_sda_p, ic_rd, ic_addr_ok, ic_drv;
+  integer    ic_st, ic_n, ic_str, ic_hold, ic_ptr, ic_a7;
+  reg [7:0]  ic_sh, ic_out;
+  reg [7:0]  ic_mem [0:255];
+  // ic_st: 0 idle, 1 address, 2 ACK after address, 3 write data, 4 ACK after data,
+  //        5 read data out, 6 master's ACK/NACK
+  task i2c_step;
+    reg scl, sda;
+    begin
+      scl = (uio_in[1] !== 1'b0); sda = (uio_in[2] !== 1'b0);
+      if (ic_hold > 0) begin                      // clock stretch in progress
+        ic_hold = ic_hold - 1;
+        if (ic_hold == 0) uio_oe_tb[1] = 1'b0;
+      end
+      if (scl && ic_scl_p && ic_sda_p && !sda) begin           // START (or repeated)
+        ic_st = 1; ic_n = 0; ic_sh = 8'h00; uio_oe_tb[2] = 1'b0;
+        $display("I2CEV %0d S", cyc);
+      end else if (scl && ic_scl_p && !ic_sda_p && sda) begin  // STOP
+        ic_st = 0; uio_oe_tb[2] = 1'b0;
+        $display("I2CEV %0d P", cyc);
+      end else if (scl && !ic_scl_p) begin                     // SCL rising: sample
+        if (ic_st == 1 || ic_st == 3) begin
+          ic_sh = {ic_sh[6:0], sda}; ic_n = ic_n + 1;
+        end else if (ic_st == 6) begin
+          if (sda) begin ic_st = 0; $display("I2CEV %0d NACK", cyc); end
+          else ic_st = 7;                                       // ACK: next byte
+        end
+      end else if (!scl && ic_scl_p) begin                     // SCL falling: drive
+        if (ic_st == 1 && ic_n == 8) begin
+          ic_addr_ok = (ic_sh[7:1] == ic_a7[6:0]); ic_rd = ic_sh[0];
+          $display("I2CEV %0d ADDR %02x", cyc, ic_sh);
+          if (ic_addr_ok) begin uio_oe_tb[2] = 1'b1; uio_drv[2] = 1'b0; ic_st = 2; end
+          else ic_st = 0;
+        end else if (ic_st == 3 && ic_n == 8) begin
+          $display("I2CEV %0d W %02x", cyc, ic_sh);
+          if (ic_ptr < 0) ic_ptr = ic_sh; else begin ic_mem[ic_ptr] = ic_sh; ic_ptr = (ic_ptr + 1) % 256; end
+          uio_oe_tb[2] = 1'b1; uio_drv[2] = 1'b0; ic_st = 4;
+        end else if (ic_st == 2 || ic_st == 4) begin            // end of our ACK clock
+          uio_oe_tb[2] = 1'b0;
+          if (ic_str > 0) begin uio_oe_tb[1] = 1'b1; uio_drv[1] = 1'b0; ic_hold = ic_str; end
+          if (ic_st == 2 && ic_rd) begin
+            ic_st = 5; ic_n = 0; ic_out = ic_mem[ic_ptr];
+            $display("I2CEV %0d R %02x", cyc, ic_out);
+            ic_ptr = (ic_ptr + 1) % 256;
+            uio_oe_tb[2] = !ic_out[7]; uio_drv[2] = 1'b0; ic_n = 1;
+          end else begin
+            if (ic_st == 2) ic_ptr = -1;                        // a write: the pointer next
+            ic_st = 3; ic_n = 0; ic_sh = 8'h00;
+          end
+        end else if (ic_st == 5) begin
+          if (ic_n < 8) begin uio_oe_tb[2] = !ic_out[7 - ic_n]; uio_drv[2] = 1'b0; ic_n = ic_n + 1; end
+          else begin uio_oe_tb[2] = 1'b0; ic_st = 6; end        // release for the master's ACK
+        end else if (ic_st == 7) begin                          // after the master's ACK
+          ic_out = ic_mem[ic_ptr];
+          $display("I2CEV %0d R %02x", cyc, ic_out);
+          ic_ptr = (ic_ptr + 1) % 256;
+          uio_oe_tb[2] = !ic_out[7]; uio_drv[2] = 1'b0; ic_n = 1; ic_st = 5;
+        end
+      end
+      ic_scl_p = scl; ic_sda_p = sda;
+    end
+  endtask
+
   // ---- PEER 3: the PS/2 device ------------------------------------------------
   reg [7:0] ps_byte [0:7];
   integer   ps_n, ps_h, ps_bad;
@@ -401,6 +471,10 @@ module tb_t0;
     if (!$value$plusargs("BYPASS=%d", jt_bypass)) jt_bypass = 0;
     if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
     if (!$value$plusargs("SMODE=%d", sp_mode)) sp_mode = 0;
+    if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
+    if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
+    for (i = 0; i < 256; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;
+    ic_mem[16] = 8'h5B; ic_mem[17] = 8'hE2;
     sp_cpol = sp_mode[1]; sp_cpha = sp_mode[0];
     if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
     if (!$value$plusargs("PN=%d", ps_n)) ps_n = 0;
@@ -443,6 +517,7 @@ module tb_t0;
     md_prev = uo_out[1]; md_ones = 0; md_n = -1; md_resp = -1;
     md_reg2 = 16'h0141; md_reg16 = 16'h0000;
     sp_sck_prev = uo_out[1]; sp_cs_prev = uo_out[3]; sp_n = 0; sp_k = 0; sp_resp = 1'b0;
+    ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
     cyc = 0;
     run_started = 1'b1;
     prev_drv = {uo_out[3:0], uio_oe, uio_out};
@@ -455,7 +530,9 @@ module tb_t0;
       if (dut.u_eng.rx_push === 1'b1)
         $display("RX %0d %0d %0d", cyc, dut.u_eng.rx_data, dut.u_eng.rx_lane);
       for (i = 0; i < 8; i = i + 1)
-        if (uio_oe[i] === 1'b1 && uio_oe_tb[i] === 1'b1) begin
+        // two drivers that DISAGREE (od_bus resolves them to X); two pulling an
+        // open-drain line low together is the bus working (a clock stretch)
+        if (uio_oe[i] === 1'b1 && uio_oe_tb[i] === 1'b1 && uio_out[i] !== uio_drv[i]) begin
           ncont = ncont + 1;
           if (ncont <= 8) $display("CONT %0d %0d", cyc, i);
         end
@@ -467,6 +544,7 @@ module tb_t0;
           3: $fwrite(fd, "%c", {6'b0, uio_in[5] === 1'b0 ? 1'b0 : 1'b1, uio_in[4] === 1'b0 ? 1'b0 : 1'b1});
           4: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uo_out[1]});
           5: $fwrite(fd, "%c", {4'b0, uo_out[3], uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[2], uo_out[1]});
+          6: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uio_in[1] === 1'b0 ? 1'b0 : 1'b1});
           default: ;
         endcase
         nd = nd + 1;
@@ -475,6 +553,7 @@ module tb_t0;
       else if (peer == 2) jtag_step;
       else if (peer == 4) mdio_step;
       else if (peer == 5) spi_step;
+      else if (peer == 6) i2c_step;
     end
     if (fd != 0) $fclose(fd);
     $display("CONTN %0d", ncont);
