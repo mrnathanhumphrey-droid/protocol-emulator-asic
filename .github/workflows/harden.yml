@@ -276,9 +276,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: TinyTapeout/tt-gds-action/precheck@e7a50f8f46f9f8df4b2c9935bfeb1cbc6b6ae4f6
+      # moved to ttihp27a @ c3bc88b (12-06): precheck PDK pin e73adb40, tools-ref 53ac72e
+      - uses: TinyTapeout/tt-gds-action/precheck@c3bc88b5690120c76e1dbd802544452cd36fa40c
         with:
-          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
+          tools-ref: 53ac72e47ea11d042505263ca35e0a7683d12a86
 
   gl_test:
     needs: j4
@@ -287,7 +288,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with: {ref: "${{ inputs.sha }}", submodules: recursive}
-      - uses: TinyTapeout/tt-gds-action/gl_test@e7a50f8f46f9f8df4b2c9935bfeb1cbc6b6ae4f6
+      # moved to ttihp27a @ c3bc88b (12-06)
+      - uses: TinyTapeout/tt-gds-action/gl_test@c3bc88b5690120c76e1dbd802544452cd36fa40c
         with:
           test-dir: ${{ env.WD == '.' && 'test' || format('{0}/test', env.WD) }}
       # ⛔ ZERO TESTS IS NOT A PASS (Wilson 11-10): the chip's every declared test must be in results.xml

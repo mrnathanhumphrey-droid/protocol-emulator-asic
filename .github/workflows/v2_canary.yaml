@@ -34,8 +34,10 @@ jobs:
       # 11-10 (Wilson): TT's release ttihp27a -- tt-support-tools main SHA,
       # LibreLane 3.1.0.dev4; the PDK comes through Ciel at LibreLane's pin,
       # which is ci/pdk.sha (89d42ee6), checked after the harden below
-      TT_REF: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
-      LL_VER: 3.1.0.dev4
+      # moved to ttihp27a @ c3bc88b (12-06): tt-support-tools 53ac72e,
+      # LibreLane 3.1.0.dev8, whose own PDK pin is ci/pdk.sha (e73adb40)
+      TT_REF: 53ac72e47ea11d042505263ca35e0a7683d12a86
+      LL_VER: 3.1.0.dev8
       PDK_ROOT: /home/runner/pdk
       PDK: ihp-sg13cmos5l
       TO_STEP: OpenROAD.STAPostPNR

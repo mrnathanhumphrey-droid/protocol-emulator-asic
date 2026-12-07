@@ -26,7 +26,12 @@ jobs:
         with:
           submodules: recursive
 
+      # moved to ttihp27a @ c3bc88b (12-06): action c3bc88b, tools-ref
+      # 53ac72e. The docs action gained a `pdk` input at this tag (default
+      # sky130A: info.yaml would be checked against sky130's tile sizes), so
+      # it is set to the chip's PDK, as TT's template does.
       - name: Build docs
-        uses: TinyTapeout/tt-gds-action/docs@e7a50f8f46f9f8df4b2c9935bfeb1cbc6b6ae4f6
+        uses: TinyTapeout/tt-gds-action/docs@c3bc88b5690120c76e1dbd802544452cd36fa40c
         with:
-          tools-ref: 9d13ff3e3e6202090740110438c6a10c1d62ca0f
+          pdk: ihp-sg13cmos5l
+          tools-ref: 53ac72e47ea11d042505263ca35e0a7683d12a86
