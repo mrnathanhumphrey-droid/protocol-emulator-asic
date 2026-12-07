@@ -176,3 +176,12 @@ Agent 1's builder (a1/crc), 12-06. Append-only; each step's commit is named in t
   reset-audit (on a fresh generic yosys netlist: 21 s, 0.5 GB, 1 core; 101 new CRC flops, all
   reset). `GATE crc: PASSED` again after the arm-timing changes (83 s). gate_sim_runs is red on
   `trace_completed (shell)` at the base commit too (not this change).
+- **S4 commit:** bdf6589.
+- **S5 -- nothing moved for existing images.** gate_v2_equiv PASSED (344 s: every v1 program runs
+  identically on v2 with the unit built; the reserved-opcode refusal now injects 14, still the
+  lowest unbuilt). Primitive gates on the CRC RTL: run_symgen PASSED (22 s), run_uarttx PASSED
+  (171 s), run_usbcrc PASSED (71 s), run_can PASSED (31 s), run_flags PASSED (208 s); iverilog,
+  one at a time, 1 core. EN_CRC = 0 itself is exercised by run_crc (the loader refuses opcode 15).
+  NOT RUN (agent 1 sizes them with Nathan): the coverage sweep (and so the classification of the
+  CRC block's new points), the eqsplit formal equivalence at EN_CRC = 0, the six CI-only gates,
+  any harden (area, timing on the tx_bit / host_ord mux, hold).
