@@ -79,6 +79,7 @@ sim2 test/run_i2cread.py
 sim2 test/run_irig.py
 sim2 test/run_dmx.py
 sim2 test/run_i2s.py
+sim2 test/run_nec.py
 sim2 test/run_recert.py
 sim2 model/gate_mutant_kills.py
 sim2 model/gate_sda_hold.py

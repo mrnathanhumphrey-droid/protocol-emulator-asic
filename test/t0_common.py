@@ -86,9 +86,40 @@ def write(gen, tmp, name, img):
     return p
 
 
+def _kill_tree(pid):
+    """the child AND its children: sim_run's judge wrapper runs vvp as its own child, and
+    killing only the wrapper left vvp running (measured 12-06, an orphan after a timeout)"""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(pid)], capture_output=True)
+    else:
+        import signal
+        try:
+            os.killpg(os.getpgid(pid), signal.SIGKILL)
+        except OSError:
+            pass
+
+
 def run(cmd, timeout=SIM_TIMEOUT_S):
-    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
-                          encoding="utf-8", errors="replace", timeout=timeout)
+    """subprocess.run's contract, with the whole process tree killed on a timeout"""
+    kw = {} if os.name == "nt" else {"start_new_session": True}
+    p = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         text=True, encoding="utf-8", errors="replace", **kw)
+    try:
+        out, err = p.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(p.pid)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+#: the simulation's measured speed on this bench (~8,000 cycles a second, 12-06); a run is
+#: given three times its expected wall time, and never less than SIM_TIMEOUT_S
+SIM_CPS = 8000
+
+
+def sim_timeout(ncyc):
+    return max(SIM_TIMEOUT_S, 3 * ncyc // SIM_CPS)
 
 
 def build(out, defines=()):
@@ -112,7 +143,7 @@ def sim(vvp, img, ncyc, plus=(), feed=(), dump=None):
     args = [vvp, "+IMG=%s" % img, "+NCYC=%d" % ncyc] + feed_args(feed) + list(plus)
     if dump:
         args.append("+DUMP=%s" % dump)
-    r = run(sim_run.vvp(args, images=[img]))
+    r = run(sim_run.vvp(args, images=[img]), timeout=sim_timeout(ncyc))
     out = r.stdout + r.stderr
     rx = [(int(c), int(d), int(ln)) for c, d, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M)]
     f = re.search(r"^FLT cfg=(\d) ovr=(\d)$", out, re.M)
