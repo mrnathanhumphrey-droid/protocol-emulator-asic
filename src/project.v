@@ -155,6 +155,7 @@ module tt_um_protocol_emulator #(
     parameter integer EN_FLAGS   = 1,
     parameter integer EN_DS      = 1,
     parameter integer EN_WIN     = 1,           // the window counter: WIN (24) + the windowed ARM
+    parameter integer EN_CRC     = 1,           // the CRC unit: CRC (15)
     parameter integer REC_MASK   = 30,          // clock recovery: the recovered-receive lanes (bit i = lane i)
     parameter integer CAN_LANE   = 1,           // CAN mode's one lane (never the USB lane)
     parameter integer CAN_SJW    = 15,          // CAN resync jump limit, cycles -- count-ok: the SJW clamp (RTL-5 / RTL-17), not a protocol tolerance
@@ -480,11 +481,12 @@ module tt_um_protocol_emulator #(
   // It was `N_BUILT_OPS = 12` ("below this is built"); the batch builds 13 and 22
   // with 12, 14 and 18..21 still reserved, so the refusal tests membership.
   localparam integer OP_W_T      = 5;
-  localparam [(1 << OP_W_T)-1:0] BUILT_OPS = 32'h01c3_3fff   // 0..11, DRIVE_SAMPLE 12, SER 13, POST 16, WAIT 17, SYMDEF 22, OBSERVE 23, WIN 24
+  localparam [(1 << OP_W_T)-1:0] BUILT_OPS = 32'h01c3_bfff   // 0..11, DRIVE_SAMPLE 12, SER 13, CRC 15, POST 16, WAIT 17, SYMDEF 22, OBSERVE 23, WIN 24
       & ~((EN_DS     != 0) ? 32'h0 : 32'h0000_1000)           // the fallback ladder: DRIVE_SAMPLE
       & ~((EN_SYMGEN != 0) ? 32'h0 : 32'h0040_2000)           //   SER, SYMDEF
       & ~((EN_FLAGS  != 0) ? 32'h0 : 32'h0083_0000)           //   POST, WAIT, OBSERVE
-      & ~((EN_WIN    != 0) ? 32'h0 : 32'h0100_0000);          //   WIN
+      & ~((EN_WIN    != 0) ? 32'h0 : 32'h0100_0000)           //   WIN
+      & ~((EN_CRC    != 0) ? 32'h0 : 32'h0000_8000);          //   CRC
   localparam integer ACT_BASE_T  = MAGIC_AT + 2;
   localparam [AW-1:0] ACT_BASE_A = ACT_BASE_T[AW-1:0];
   localparam [AW-1:0] ACT_MASK_A = ACT_BYTES_T[AW-1:0] - {{(AW-1){1'b0}}, 1'b1};
@@ -1028,7 +1030,7 @@ module tt_um_protocol_emulator #(
       .N_LANES(N_LANES), .AW(AW), .N_PINS(N_PINS), .N_UIO(8),
       .TS_W(TS_W), .DLY_W(DLY_W), .D_W(D_W), .SPL(SPL),
       .EN_SLOTBUF(EN_SLOTBUF), .EN_SYMGEN(EN_SYMGEN), .EN_FLAGS(EN_FLAGS), .EN_DS(EN_DS),
-      .EN_WIN(EN_WIN), .REC_MASK(REC_MASK), .CAN_LANE(CAN_LANE), .CAN_SJW(CAN_SJW), .EN_CAN(EN_CAN),
+      .EN_WIN(EN_WIN), .EN_CRC(EN_CRC), .REC_MASK(REC_MASK), .CAN_LANE(CAN_LANE), .CAN_SJW(CAN_SJW), .EN_CAN(EN_CAN),
       // ⭐ PASSED THROUGH so a bench can shorten the prescaler and reach the
       // bus-fault bound in hundreds of cycles instead of 1.75 million.
       .CK_STRETCH_PRE(CK_STRETCH_PRE), .CK_STRETCH_TO(CK_STRETCH_TO),
