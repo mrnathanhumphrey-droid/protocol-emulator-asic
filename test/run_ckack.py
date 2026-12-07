@@ -37,6 +37,10 @@ MUST-FIRES:
     are never read.
   * `M_CK_WDOG_GT` (RTL-12, timer T3): the watchdog compare as `>` -- the
     wd_p1 park (bound + 1) completes instead of halting.
+  * `sr_noguard` (12-06, an IMAGE must-fire, clean build): the target holds SCL
+    low after each of its ACKs (tb_ckack SR_STRETCH); the OLD repeated START
+    (SDA 1, SCL 1, START, no bus-high guard) must lose the random read, while the
+    guarded one (`pe_proto.sr_guard`, every other arm's image) reads 5B E2.
 
 TIMER T3, THE STRETCH WATCHDOG (RTL-12, the timer audit). A REAL stretch past
 the bound -- the peer holds SCL, not a stuck park (the false halt, erratum E2,
@@ -133,6 +137,20 @@ def commanded_rise_subs():
 #: 12-01: LATE 400 -> park 229, 686 -> 515), and the far arm's LATE
 WD_PRE, WD_OFS, WD_FAR = 4, 171, 5000
 
+#: ⛔ 12-06, THE Sr STRETCH (tb_ckack SR_STRETCH): the target holds SCL low this many
+#: cycles (50 us at 60 MHz, agent 3's figure) after each of its ACKs, the one before the
+#: repeated START among them -- against which the bare Sr is red, the guarded one green
+SR_STRETCH, SR_NCYC = 3000, 120000
+
+
+def workers(default):
+    """the arms' thread count: `default` (CI's), or PE_CKACK_WORKERS to serialize a
+    run on a shared machine (1 = one simulation at a time)"""
+    try:
+        return max(1, int(os.environ.get("PE_CKACK_WORKERS", default)))
+    except ValueError:
+        return default
+
 
 def stretch_timeout():
     """CK_STRETCH_PRE * CK_STRETCH_TO at the chip's clock, from model/clock.py
@@ -143,10 +161,13 @@ def stretch_timeout():
     return clock.ck_stretch_cycles()
 
 
-def image(path, d=D, flags=0):
+def image(path, d=D, flags=0, guard=True):
     """The part's random read. `flags` = FLAG_HALF_HIGH builds ruling CE1's
-    Fm image (at `D_HALF`): the same program, the HIGH phase d/2."""
+    Fm image (at `D_HALF`): the same program, the HIGH phase d/2. `guard`
+    (12-06): the Sr waits for the bus (pe_proto.sr_guard); False only for the
+    `sr_noguard` must-fire."""
     import pe_isa
+    import pe_proto as P
     from pe_isa import (ACT_BASE, ACT_BYTES, OP_LEVEL, OP_REARM, OP_START,
                         OP_STOP, ORDER_MSB, act, act_shift_clocked,
                         act_shiftin_clocked, hdr, write_image)
@@ -166,7 +187,12 @@ def image(path, d=D, flags=0):
         act_shift_clocked(sda, d, nbits=8, q=0),     # 23
         act_shiftin_clocked(sda, d, nbits=1),
         # Sr after a clocked SHIFTIN (SCL low): SDA high, SCL high, START
-        act(OP_LEVEL, sda, 1, d), act(OP_LEVEL, scl, 1, d),
+        act(OP_LEVEL, sda, 1, d), act(OP_LEVEL, scl, 1, d)] + (
+        # ⛔ 12-06: + the bus-high guard (pe_proto.sr_guard, the ONE definition): agent
+        # 3's measurement -- without it a target stretching SCL after the ACK before
+        # the Sr is not waited for and reads the START as data. `guard=False` is the
+        # old sequence, kept only for the `sr_noguard` must-fire.
+        P.words(P.sr_guard(sda, scl, d)) if guard else []) + [
         act(OP_START, sda, 0, d),
         act_shift_clocked(sda, d, nbits=8, q=0),     # A1
         act_shiftin_clocked(sda, d, nbits=1),        # peer ACK
@@ -204,15 +230,18 @@ def engine(kind):
     return out
 
 
-def build(kind, late, skip, once, pre=None):
+def build(kind, late, skip, once, pre=None, sr=0):
     os.makedirs(SCRATCH, exist_ok=True)
-    out = os.path.join(SCRATCH, "ck_%s_%d_%d_%d%s.vvp"
-                       % (kind, late, skip, once, "_p%d" % pre if pre else ""))
+    out = os.path.join(SCRATCH, "ck_%s_%d_%d_%d%s%s.vvp"
+                       % (kind, late, skip, once, "_p%d" % pre if pre else "",
+                          "_sr%d" % sr if sr else ""))
     cmd = [tool("iverilog"), "-g2012", "-o", out, "-s", "tb_ckack",
            "-Ptb_ckack.LATE=%d" % late, "-Ptb_ckack.LATE_SKIP=%d" % skip,
            "-Ptb_ckack.LATE_ONCE=%d" % once]
     if pre:
         cmd.append("-Ptb_ckack.CK_PRE=%d" % pre)
+    if sr:
+        cmd.append("-Ptb_ckack.SR_STRETCH=%d" % sr)
     if kind == "wdgt":
         cmd.append("-DM_CK_WDOG_GT")
     if kind == "noalt":
@@ -236,9 +265,9 @@ def build(kind, late, skip, once, pre=None):
 
 
 def run_arm(name, kind, late, skip, once, ncyc, devw="A0", devr="A1",
-            img_name="ckack.hex", pre=None):
+            img_name="ckack.hex", pre=None, sr=0):
     img = os.path.join(SCRATCH, img_name)
-    vvp = build(kind, late, skip, once, pre)
+    vvp = build(kind, late, skip, once, pre, sr)
     dump = os.path.join(ROOT, "probe_ckack_%s.bin" % name)
     with open(img, encoding="ascii") as fh:
         nb = len(fh.read().split())
@@ -378,7 +407,7 @@ def main() -> int:
             ("mut_under", "commanded", under, 16, 1, under + 60000),
             ("noalt", "noalt", 0, 0, 0, 50000),
             ("oldtx", "oldtx", 0, 0, 0, 50000)]
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(workers(3)) as ex:
         res = dict((a[0], r) for a, r in zip(arms, ex.map(
             lambda a: run_arm(*a), arms)))
     res["nack"] = run_arm("nack", "good", 0, 0, 0, 50000, devw="A2",
@@ -445,6 +474,38 @@ def main() -> int:
     say(bool(good) and all(b == 0 for b in good),
         "... where an answered address records ACK (0): %s" % good[:8])
 
+    # ---- 12-06: THE Sr STRETCH -- the guarded repeated START waits ----------
+    # ⛔ agent 3's measurement (run_i2cread `noguard`), here on the part's random read:
+    # the target holds SCL low SR_STRETCH cycles after each of its ACKs. The guarded Sr
+    # (pe_proto.sr_guard, the image every other arm runs) must read 5B E2 every loop; the
+    # old one (LEVEL SDA 1, LEVEL SCL 1, START) must not -- its START lands while SCL is
+    # still held low.
+    print("  --- 12-06: the Sr stretch (target holds SCL %d cycles after its ACK) ---"
+          % SR_STRETCH)
+    image(os.path.join(SCRATCH, "ckack_noguard.hex"), guard=False)
+    sres = {"sr_stretch": run_arm("sr_stretch", "good", 0, 0, 0, SR_NCYC,
+                                  sr=SR_STRETCH),
+            "sr_noguard": run_arm("sr_noguard", "good", 0, 0, 0, SR_NCYC,
+                                  img_name="ckack_noguard.hex", sr=SR_STRETCH)}
+    a = sres["sr_stretch"]
+    rr, sd, cd = random_reads(a), sigrok_data_reads(a), chip_data_reads(a)
+    print("      sr_stretch (guarded): sigrok random reads %s; chip %s"
+          % (["%02X %02X" % p for p in rr[:4]], " ".join(cd[:8])))
+    say(len(rr) >= 2 and all(p == WANT for p in rr),
+        "guarded Sr, stretched target: every random read 5B E2 (%d)" % len(rr))
+    say([int(v, 16) if "x" not in v else -1 for v in cd] == sd,
+        "guarded Sr: the chip's received bytes == sigrok's Data read bytes")
+    say(not a["fails"] and a["sticky"].get("clk_stretch_err") == 0
+        and a["sticky"].get("config_err") == 0,
+        "guarded Sr: no bench FAIL line, no stretch fault, no config error")
+    m = sres["sr_noguard"]
+    mrr = random_reads(m)
+    print("    MUST-FIRE sr_noguard (the old Sr, same target): sigrok random reads %s; "
+          "chip %s" % (["%02X %02X" % p for p in mrr[:4]],
+                       " ".join(chip_data_reads(m)[:8])))
+    say(not mrr or any(p != WANT for p in mrr),
+        "sr_noguard: RED -- no well-formed 5B E2 random read without the guard")
+
     # ---- TIMER T3 (RTL-12): a real stretch at the watchdog bound -----------
     bound = WD_PRE * clock.ck_stretch_to()
     print("  --- T3 (RTL-12): the stretch watchdog, CK_PRE %d: bound %d x %d = %d "
@@ -455,7 +516,7 @@ def main() -> int:
              ("wd_p1", "good", bound + 1 + WD_OFS, 16, 1, 60000),
              ("wd_far", "good", WD_FAR, 16, 1, 60000),
              ("mut_wd_p1", "wdgt", bound + 1 + WD_OFS, 16, 1, 60000)]
-    with ThreadPoolExecutor(2) as ex:
+    with ThreadPoolExecutor(workers(2)) as ex:
         wres = dict((a[0], r) for a, r in zip(warms, ex.map(
             lambda a: run_arm(*a, pre=WD_PRE), warms)))
 
@@ -516,7 +577,7 @@ def main() -> int:
     harms = [("fm_half", "good", 0, 0, 0, 60000),
              ("fm_half_long", "good", 5000, 0, 0, 260000),
              ("mut_half", "halfign", 0, 0, 0, 60000)]
-    with ThreadPoolExecutor(3) as ex:
+    with ThreadPoolExecutor(workers(3)) as ex:
         hres = dict((a[0], r) for a, r in zip(harms, ex.map(
             lambda a: run_arm(*a, img_name="ckack_half.hex"), harms)))
     um_fm = um.UM10204["Fm  400 kHz"]

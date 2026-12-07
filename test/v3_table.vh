@@ -136,8 +136,9 @@ function integer v3_tab;
       32'h89b36759: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // probe_cov_ds20.hex
       32'h7e3b3294: case (field) 0: v3_tab = 0; 1: v3_tab = 9; 2: v3_tab = 12; 3: v3_tab = 6; 4: v3_tab = 17; 5: v3_tab = 15; 6: v3_tab = 90; 7: v3_tab = 120; 8: v3_tab = 69; 9: v3_tab = 210; 10: v3_tab = 150; endcase  // probe_cov_pindiv.hex [INTERNAL]
       32'h6c03f252: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // probe_cov_sim40.hex
-      32'hed15ded8: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_ckack: ckack.hex
-      32'h2c1c0396: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_ckack: ckack_half.hex
+      32'hae40d49e: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_ckack: ckack.hex
+      32'h51f7bfe5: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_ckack: ckack_half.hex
+      32'hed15ded8: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_ckack: ckack_noguard.hex
       32'hdb08ab91: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_cktx: cktx.hex
       32'h11a1b7f8: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: --five d=21..25
       32'h38f6809d: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: --five d=22..26
@@ -334,8 +335,9 @@ task v3_tab_name;
       32'h89b36759: $display("  clocked_conform[V3] image: probe_cov_ds20.hex (by its loaded bytes)");
       32'h7e3b3294: $display("  clocked_conform[V3] image: probe_cov_pindiv.hex [INTERNAL] (by its loaded bytes)");
       32'h6c03f252: $display("  clocked_conform[V3] image: probe_cov_sim40.hex (by its loaded bytes)");
-      32'hed15ded8: $display("  clocked_conform[V3] image: run_ckack: ckack.hex (by its loaded bytes)");
-      32'h2c1c0396: $display("  clocked_conform[V3] image: run_ckack: ckack_half.hex (by its loaded bytes)");
+      32'hae40d49e: $display("  clocked_conform[V3] image: run_ckack: ckack.hex (by its loaded bytes)");
+      32'h51f7bfe5: $display("  clocked_conform[V3] image: run_ckack: ckack_half.hex (by its loaded bytes)");
+      32'hed15ded8: $display("  clocked_conform[V3] image: run_ckack: ckack_noguard.hex (by its loaded bytes)");
       32'hdb08ab91: $display("  clocked_conform[V3] image: run_cktx: cktx.hex (by its loaded bytes)");
       32'h11a1b7f8: $display("  clocked_conform[V3] image: run_dstar_check: --five d=21..25 (by its loaded bytes)");
       32'h38f6809d: $display("  clocked_conform[V3] image: run_dstar_check: --five d=22..26 (by its loaded bytes)");

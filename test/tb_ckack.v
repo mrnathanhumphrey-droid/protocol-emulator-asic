@@ -41,6 +41,12 @@ module tb_ckack;
   // ⭐ TIMER T3 (RTL-12): the stretch watchdog's prescaler, shipped by default; the
   // boundary arms shorten it so the SAME tick bound (CK_STRETCH_TO) is ~500 cycles
   parameter integer CK_PRE = 16384;
+  // ⭐ 12-06 -- THE Sr STRETCH: SR_STRETCH > 0 makes the target hold SCL low that
+  // many cycles after each of ITS ACKs (the fall that ends the ACK clock) -- among
+  // them the ACK just before the repeated START. A clocked SHIFT / SHIFTIN parks on
+  // the observed rise and waits it out; the Sr's LEVELs do not, unless the program
+  // carries the bus-high guard (pe_proto.sr_guard). Off (0) on every other arm.
+  parameter integer SR_STRETCH = 0;
 
   reg        clk = 0, rst_n = 0, ena = 1;
   reg  [7:0] ui_in = 8'h00;
@@ -60,8 +66,25 @@ module tb_ckack;
   wire dut_sda_low = uio_oe[P_SDA] && !uio_out[P_SDA];
   wire dut_scl_low = uio_oe[P_SCL] && !uio_out[P_SCL];
   wire peer_sda_low, peer_scl_low;
+  wire sr_hold;
   wire sda = !(dut_sda_low || peer_sda_low);
-  wire scl = !(dut_scl_low || peer_scl_low);
+  wire scl = !(dut_scl_low || peer_scl_low || sr_hold);
+
+  // the Sr stretch (SR_STRETCH, above): the peer's ACK seen at the ACK clock's
+  // rise, the hold started at that clock's fall, counted on `clk`
+  reg     sr_ack_seen = 1'b0, sr_req = 1'b0, sr_req_seen = 1'b0;
+  integer sr_n = 0;
+  always @(posedge scl) sr_ack_seen <= peer.ack_low;
+  always @(negedge scl) if (SR_STRETCH != 0 && sr_ack_seen) sr_req <= ~sr_req;
+  always @(posedge clk) begin
+    if (sr_req != sr_req_seen) begin
+      sr_req_seen <= sr_req;
+      sr_n        <= SR_STRETCH;
+    end else if (sr_n != 0) begin
+      sr_n <= sr_n - 1;
+    end
+  end
+  assign sr_hold = (sr_n != 0);
 
   reg  [7:0] uio_drv;
   wire [7:0] uio_in = uio_drv;

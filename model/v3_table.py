@@ -169,9 +169,10 @@ def _gen_spim(mode0, clkinv):
     return f
 
 
-def _gen_ckack(half):
+def _gen_ckack(half, guard=True):
     """run_ckack's random read (`ckack.hex`), or its CE1 HALF_HIGH variant at
-    the derived Fm delay (`ckack_half.hex`): the same calls it makes."""
+    the derived Fm delay (`ckack_half.hex`): the same calls it makes. `guard`
+    False: the `sr_noguard` must-fire's image (12-06, the old repeated START)."""
     def f():
         import tempfile
         import gate_degenerate_fields as dgf
@@ -181,7 +182,7 @@ def _gen_ckack(half):
         if half:
             run_ckack.image(p, d=run_ckack.d_half_fm(), flags=FLAG_HALF_HIGH)
         else:
-            run_ckack.image(p)
+            run_ckack.image(p, guard=guard)
         return bytes(dgf.load(p))
     return f
 
@@ -249,6 +250,8 @@ GENERATED = (
      "the clocked random read (ruling ACK), sigrok-judged"),
     ("run_ckack: ckack_half.hex", _gen_ckack(True), 0,
      "the same read at CE1's HALF_HIGH Fm delay"),
+    ("run_ckack: ckack_noguard.hex", _gen_ckack(False, guard=False), 0,
+     "the sr_noguard must-fire (12-06): the old repeated START, no bus-high guard"),
     # ⛔ FOUND 10-22 (S1g): unregistered since V3-ID went fatal (3133e4c,
     # 10-13), so both CE1 half arms stopped at 34 us and gate_um10204 passed
     # on zero lanes. Nothing was red because phases_run checked only that a

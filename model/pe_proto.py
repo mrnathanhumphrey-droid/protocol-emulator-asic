@@ -18,6 +18,8 @@ wire. Here the level is TRACKED and the sequence chosen from it:
 
     rSTART from SCL low  : SDA rel, SCL rel, START
     rSTART from SCL high : SCL low, SDA rel, SCL rel, START
+      (12-06: guarded -- `sr_guard`'s bus-high ARM + a d no-op before START, so a
+      target stretching SCL after its ACK is waited for; GUARDED_RSTART_RULES)
     STOP   from SCL low  : SDA low, SCL rel, STOP
     STOP   from SCL high : SCL low, SDA low, SCL rel, STOP
 
@@ -52,7 +54,7 @@ import clock                                                      # noqa: E402  
 from pe_isa import d_fields                                # noqa: E402  Wilson 11-03
 from pe_isa import (OP_ARM, OP_LEVEL, OP_READBIT, OP_REARM,  # noqa: E402
                     OP_SHIFT, OP_SHIFTIN, OP_START, OP_STOP, ORDER_LSB,
-                    ORDER_MSB, PIN_NONE, SELF_CLOCKED)
+                    ORDER_MSB, PIN_NONE, SELF_CLOCKED, ARM_MOD_LEVEL2)
 
 SCL_LOW, SCL_HIGH = 0, 1
 
@@ -100,6 +102,8 @@ class I2C:
                 L.append(self._a(OP_LEVEL, self.scl, 0))
             elif step == "SCL1":
                 L.append(self._a(OP_LEVEL, self.scl, 1))
+            elif step == "GUARD":
+                L += sr_guard(self.sda, self.scl, self.d, self.nc)
             elif step == "START":
                 L.append(self._a(OP_START, self.sda, 0))
             elif step == "STOP":
@@ -163,12 +167,57 @@ class I2C:
         return (self.sda, self.scl, 0, d, *d_fields(d), flags)
 
 
+def sr_guard(sda, scl, d, nc=0):
+    """THE GUARDED REPEATED START's two words, in pe_asm form -- the ONE definition
+    (pe_proto's "GUARD" step and run_ckack.image both take it from here):
+        ARM  SDA + SCL both HIGH   the two-pin LEVEL ARM (pe_isa.act_arm2), delay 0 =
+                                   no timeout; a level, so it fires at once when the
+                                   bus is already released
+        LEVEL PIN_NONE, d          a no-op: START's t_SU;STA is timed from the bus
+                                   being seen high, not from our own release
+    placed after `SDA 1, SCL 1` and before START.
+    ⛔ MEASURED 12-06 (agent 3, test/run_i2cread's `noguard` must-fire): WITHOUT it a
+    target that stretches SCL after its ACK -- the ACK just before the Sr -- is not
+    waited for. `LEVEL SCL 1` is not a clocked action and does not park on the observed
+    rise, so START lands while the target still holds SCL low and the target reads the
+    Sr as data. The bare idiom (SDA 1, SCL 1, START) is the RC1 / TX8 framing; it is
+    correct on a bus nobody stretches, which is every bench it had met."""
+    return [(OP_ARM, sda, 1, 0, 0, 0, ARM_MOD_LEVEL2, scl),
+            (OP_LEVEL, PIN_NONE, 0, d, 0, nc)]
+
+
+def words(actions):
+    """pe_asm-form action tuples -> pe_isa action words (bytes), for the hand-built
+    images (run_ckack) that do not go through `pe_asm.assemble`."""
+    from pe_isa import act
+    out = []
+    for a in actions:
+        op, pin, lvl, dly, q = a[:5]
+        cnt = a[5] if len(a) > 5 else 0
+        mod = a[6] if len(a) > 6 else 0
+        pinb = a[7] if len(a) > 7 else 0
+        out.append(act(op, pin, lvl, dly, count=cnt, q=q, pinb=pinb, mod=mod))
+    return out
+
+
 DEFAULT_I2C_RULES = {
     ("start", SCL_HIGH): ("START",),
     ("rstart", SCL_LOW): ("SDA1", "SCL1", "START"),
     ("rstart", SCL_HIGH): ("SCL0", "SDA1", "SCL1", "START"),
     ("stop", SCL_LOW): ("SDA0", "SCL1", "STOP"),
     ("stop", SCL_HIGH): ("SCL0", "SDA0", "SCL1", "STOP"),
+}
+
+#: ⭐ 12-06: the repeated START WAITS FOR THE BUS (`sr_guard`). ⚠ Not yet the default:
+#: two guards in one lane are two delay-0 ARMs, which program_a2 reads as an EDGE-PACED
+#: lane and pe_asm refuses without a T_ext (the board's i2c_fram image has two Sr). The
+#: ruled fix -- two-pin LEVEL ARMs are a bus-idle / stretch wait, priced like the clocked
+#: shifter's stretch park, not an external clock -- is the A2 model's; this becomes the
+#: default (and the board image is regenerated) when it lands. Until then the one-Sr
+#: random read (`i2c_fram_random_read`, run_ckack's image) takes it explicitly.
+GUARDED_RSTART_RULES = {
+    ("rstart", SCL_LOW): ("SDA1", "SCL1", "GUARD", "START"),
+    ("rstart", SCL_HIGH): ("SCL0", "SDA1", "SCL1", "GUARD", "START"),
 }
 
 #: the must-fire mutation: a STOP followed by a START in place of the
@@ -388,9 +437,10 @@ def i2c_fram_write(d=None, sda=2, scl=1):
 def i2c_fram_random_read(d=None, flags=0, sda=2, scl=1, rules=None):
     """`run_ckack.image`: the MB85RC random read
     S A0 A 01 A 23 A Sr A1 A data A data NACK P -- written as a 3-byte write
-    then a 2-byte read; the Sr and the P are generated."""
+    then a 2-byte read; the Sr and the P are generated. The Sr is the guarded one
+    (GUARDED_RSTART_RULES, 12-06); `rules` (a must-fire's mutation) applies on top."""
     d = _d_fm() if d is None else d
-    m = I2C(sda, scl, d, nc_count=0, rules=rules)
+    m = I2C(sda, scl, d, nc_count=0, rules={**GUARDED_RSTART_RULES, **(rules or {})})
     lanes = {0: m.transaction([("write", 3), ("read", 2)])}
     return lanes, {0: m.header(flags)}, {1: 0, 2: 3, 3: 4, 4: 5}
 
