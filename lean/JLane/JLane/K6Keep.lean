@@ -22,8 +22,9 @@ flushes) computes the kept index by exactly this rule (`model/step_b.k_kept`: th
 an edge, the head at a timeout, Lean `keepT`) and matches the RTL on every field.
 
 Not here: that the tagged word is in a SLOT by the edge (rather than in the buffer or in flight)
-is the certificate's `ft_edge` timing (`FlushKeep.ft_edge_margin_scan`); that a lane holds at most
-one tagged slot word is not stated (the premise asks for one, not the only one).
+is the certificate's `ft_edge` timing (`FlushKeep.ft_edge_margin_scan`). That a lane holds at
+most one tagged word -- so the premise's tagged slot word is the only one, and `KeepTagAt` names one
+index -- is `TagUniq` (item 4, 12-07): `tagU_run`, `slot_tag_unique`, `keepTagAt_unique`.
 -/
 namespace JLane
 

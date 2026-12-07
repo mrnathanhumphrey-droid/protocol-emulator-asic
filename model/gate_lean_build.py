@@ -414,6 +414,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6Keep.lean (S6 B4, 12-06): the kept index on K6 names the TAGGED slot word (the edge
        # word) -- hidxA's K6 form; ft_edge from it at every edge (measured: RTL-6 quick_b7)
        "ready_ft_edge_tag6", "ready_ft_edge_tagRun6", "hasEdge_of_keep6", "hedge_of_keep6",
+       # TagUniq.lean (item 4, 12-07): a lane holds at most one tagged word (slots, buffer, the
+       # fetch in flight) on every step of the run, given the pet contract; so KeepTagAt names
+       # one index (measured: 58 RTL-6 traces, 701,073 rows, no lane-row with two)
+       "tagU_step", "tagU_T6", "tagU_run", "slot_tag_unique", "keepTagAt_unique",
        # K6HR.lean (S6 B3, 12-06): L4 hR on ANY stretch of K6's run, from the run-wide
        # response bound (wb_closeA_D); no start-release condition on K6
        "hR_stretchA", "hR_stretchA_D",
