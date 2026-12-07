@@ -293,6 +293,8 @@ for _g, _s, _p, _w in (
          "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
         ("run_window_top", "test/run_window_top.py", "win_*.hex",
          "the window counter at the top of its range (hi 1023 at x4096), judged by run_window"),
+        ("run_crc", "test/run_crc.py", "crc_*.hex",
+         "the CRC unit's arms (TX append on SHIFT / SER, RX check), judged by run_crc against crc_model"),
         ("run_can", "test/run_can.py", "can_*.hex",
          "CAN-shaped frames into CAN mode (destuff, CRC15, verdicts), judged by run_can"),
         ("run_recv", "test/run_recv.py", "recv_*.hex",
