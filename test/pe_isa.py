@@ -473,11 +473,16 @@ def crc_problems(img):
       * the owner is not the USB lane with a USB receive / buffer send, nor CAN_LANE with a
         CAN-mode receive (VPIN 13 is theirs there, and their bytes are not the unit's);
       * the owner's byte words fold WHOLE BYTES: SHIFT / SHIFTIN self-timed or clocked, 8
-        bits (SHIFT / SER count 7, SHIFTIN count 8); DRIVE_SAMPLE is refused there;
+        bits (SHIFT / SER count 7, SHIFTIN count 8) -- WHEREVER ACCUMULATION MAY BE ON
+        (`crc_acc_may_on`, a dataflow over `lane_reach`: agent 1's ruling 12-06). A non-byte
+        word (an I2C ACK slot) is allowed only where every path to it has a CTRL PAUSE in
+        effect: the RTL folds a byte event only while accumulation is on (`crc_fold =
+        crc_acc & ...`), measured by test/run_smbus.py; DRIVE_SAMPLE is refused there;
       * THE BYTE-SPACING CONTRACT (CRC_MIN_SPACING): a byte word's byte time >= 11 cycles,
         and from a SHIFTIN's push (its last bit) to the next TX byte's load >= 11."""
     lp = lane_programs(img)
     has = {ln: [x for x in acts if x["op"] == OP_CRC] for ln, (_h, acts) in lp.items()}
+    reach = lane_reach(img)
     if not any(has.values()):
         return []
     probs = []
@@ -547,16 +552,6 @@ def crc_problems(img):
                          "its bytes" % w)
         bt = _crc_byte_time(x, h)
         if bt is not None:
-            if op in (OP_SHIFT, OP_SHIFTIN):
-                ck = clocked and x["level"] == 1
-                if not ck and not x["mod"] & MOD_SELF_TIMED:
-                    probs.append("word %d: a single-bit %s on the CRC owner lane -- the unit "
-                                 "folds whole bytes (self-timed or clocked only)"
-                                 % (w, "SHIFT" if op == OP_SHIFT else "SHIFTIN"))
-            want = 8 if op == OP_SHIFTIN else 7
-            if op != OP_SHIFTI and x["count"] != want:
-                probs.append("word %d: a byte word on the CRC owner lane must carry 8 bits "
-                             "(count %d, want %d)" % (w, x["count"], want))
             if bt < CRC_MIN_SPACING:
                 probs.append("word %d: byte time %d cycles on the CRC owner lane -- the unit "
                              "needs >= %d between bytes" % (w, bt, CRC_MIN_SPACING))
@@ -566,7 +561,72 @@ def crc_problems(img):
             last_rx = x["delay"] if op == OP_SHIFTIN else None
         elif last_rx is not None:
             last_rx += dispatch_delay(x, h)
+    # the whole-byte rule, over EVERY reachable word, where accumulation may be on
+    rh, rwords = reach[owner]
+    may_on = crc_acc_may_on(rh, rwords)
+    for off, x in rwords:
+        op = x["op"]
+        if op not in (OP_SHIFT, OP_SHIFTIN, OP_SER) or not may_on.get(off):
+            continue
+        w = rh["base_word"] + off
+        if op in (OP_SHIFT, OP_SHIFTIN):
+            ck = clocked and x["level"] == 1
+            if not ck and not x["mod"] & MOD_SELF_TIMED:
+                probs.append("word %d: a single-bit %s on the CRC owner lane where accumulation "
+                             "may be on -- the unit folds whole bytes (self-timed or clocked), "
+                             "or PAUSE it on every path first" % (w, "SHIFT" if op == OP_SHIFT
+                                                                   else "SHIFTIN"))
+        want = 8 if op == OP_SHIFTIN else 7
+        if x["count"] != want:
+            probs.append("word %d: a byte word on the CRC owner lane must carry 8 bits where "
+                         "accumulation may be on (count %d, want %d) -- or PAUSE it on every "
+                         "path first" % (w, x["count"], want))
     return probs
+
+
+def crc_acc_may_on(h, rwords):
+    """{offset: True if accumulation MAY be on when that word executes}, a forward dataflow
+    over the lane's reachable words (`lane_reach`: next word, branch / LOOP targets, an FT
+    ARM's PC+2, a looping REARM back to the base). Accumulation is off at reset; START and
+    CTRL RESUME turn it on, CTRL PAUSE off; every other word passes it through; at a join it
+    is on if it may be on along ANY predecessor (agent 1's ruling, 12-06)."""
+    base = h["base_word"]
+    words = dict(rwords)
+
+    def succ(off, x):
+        op = x["op"]
+        if op == OP_REARM:
+            return [0] if x["level"] else [off]          # looping -> base; chaining parks
+        out = [off + 1]
+        if op == OP_ARM and x["mod"] & ARM_MOD_FT:
+            out.append(off + 2)
+        if op in BRANCH_OPS:
+            out.append(branch_target(x) - base)
+        return [o for o in out if o in words]
+
+    def after(x, on):
+        if x["op"] == OP_CRC:
+            if x["mod"] == CRC_START:
+                return True
+            if x["mod"] == CRC_CTRL:
+                sub = x["pin"] & 3
+                if sub == CRC_RESUME:
+                    return True
+                if sub == CRC_PAUSE:
+                    return False
+        return on
+
+    may = {off: False for off in words}
+    changed = True
+    while changed:
+        changed = False
+        for off in sorted(words):
+            out = after(words[off], may[off])
+            for s2 in succ(off, words[off]):
+                if out and not may[s2]:
+                    may[s2] = True
+                    changed = True
+    return may
 
 
 def act_drive_sample(pin, pinb, delay, level=0, tx=False, nbits=8, q=0) -> bytes:

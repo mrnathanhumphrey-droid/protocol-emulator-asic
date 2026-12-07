@@ -19,16 +19,10 @@ THE PROGRAM (lane 0: SDA = uio[2], SCL = uio[1], open-drain, MSB first, d = 302 
   REARM
 Every I2C ACK slot / master ACK is a 1-bit word, bracketed by CRC PAUSE / RESUME so the unit
 folds whole bytes only: the addresses (the repeated START's too), the command, the data.
-The guarded Sr is the same two words as model/pe_proto.sr_guard (a1/pitarea 4b6132a), built
-here from pe_isa's encoders (act_arm2 + a PIN_NONE no-op) because this image is assembled from
-pe_isa words, not pe_asm tuples; the helper was not merged.
-
-⛔ TOOLCHAIN NOTE (measured 12-06): pe_isa.crc_problems refuses every non-byte word on the
-CRC owner lane (design decision 7, "byte words must carry 8 bits"), PAUSED or not -- so it
-refuses this image's ACK slots. The RTL folds a word's byte only while accumulation is on
-(`crc_fold = crc_acc & ...`, src/pe_engine.v), and this gate MEASURES that the bracketed image
-computes and checks the right PEC. The refusal is reported here and to agent 1; the gate runs
-crc_problems and requires that its ONLY complaints are those 1-bit words.
+The guarded Sr is model/pe_proto.sr_guard (the ONE definition, merged from a1/pitarea),
+through pe_proto.words. The whole-byte rule (pe_isa.crc_problems) admits the PAUSEd ACK slots:
+a non-byte word is refused only where accumulation MAY be on (crc_acc_may_on, agent 1's ruling
+12-06), so this image is accepted with no exemption -- the gate requires pe_isa clean.
 
 THE JUDGES
   DEVICE   it ACKs the write's PEC only if it equals its own CRC-8 (NACKs otherwise) and
@@ -60,6 +54,8 @@ import pe_isa as I                      # noqa: E402
 import t0_common as T                   # noqa: E402
 import make_smoke_image as M            # noqa: E402
 import run_i2cread as R2                # noqa: E402  (UM10204 timing judge, sigrok i2c parse)
+sys.path.insert(0, os.path.join(ROOT, "model"))
+import pe_proto as P                    # noqa: E402  (sr_guard: the guarded repeated START)
 from toolchain import banner            # noqa: E402
 
 try:
@@ -113,8 +109,8 @@ def program(emit=True):
           a(I.OP_LEVEL, SCL, 0), a(I.OP_LEVEL, SDA, 0), a(I.OP_LEVEL, SCL, 1), a(I.OP_STOP, SDA, 1)]
     # the read word with PEC
     p += [cfg(), a(I.OP_START, SDA, 0), tx(), pause(), ack_in(), resume(), tx(), pause(), ack_in(),
-          a(I.OP_LEVEL, SDA, 1), a(I.OP_LEVEL, SCL, 1), I.act_arm2(SDA, SCL, 1, 0),
-          a(I.OP_LEVEL, I.PIN_NONE, 0), a(I.OP_START, SDA, 0),
+          a(I.OP_LEVEL, SDA, 1), a(I.OP_LEVEL, SCL, 1)] + P.words(P.sr_guard(SDA, SCL, D)) + [
+          a(I.OP_START, SDA, 0),
           resume(), tx(), pause(), ack_in(), resume(), rx(), pause(), tx1(), resume(), rx(),
           pause(), tx1(), I.act_crc_ctrl(I.CRC_CHECK, D, 1), rx(), tx1(),
           a(I.OP_LEVEL, SCL, 0), a(I.OP_LEVEL, SDA, 0), a(I.OP_LEVEL, SCL, 1), a(I.OP_STOP, SDA, 1)]
@@ -138,10 +134,8 @@ def feed(emit=True):
 
 
 def static(img):
-    """(the refusals other than the owner lane's 1-bit words, the 1-bit word refusals)"""
-    q = sorted(set(T.static_problems(img)))        # branch_problems carries crc_problems
-    onebit = [x for x in q if "must carry 8 bits" in x or "single-bit" in x]
-    return [x for x in q if x not in onebit], onebit
+    """pe_isa's refusals (branch_problems carries crc_problems) and every delay >= D*"""
+    return sorted(set(T.static_problems(img)))
 
 
 def sigrok_events(dump):
@@ -190,11 +184,10 @@ def main() -> int:
     tmp = tempfile.mkdtemp(prefix="pe_t0smb_")
     vvp = os.path.join(tmp, "t0.vvp")
     T.build(vvp)
-    other, onebit = static(image())
+    other = static(image())
     print("\n  static: %s; %d words" % ("clean" if not other else "*** " + "; ".join(other[:3]),
                                        len(program())))
-    print("    pe_isa.crc_problems refuses %d owner-lane 1-bit words (the ACK slots, PAUSED): "
-          "the toolchain finding, measured below" % len(onebit))
+    print("    pe_isa.crc_problems: the 11 PAUSEd ACK-slot words accepted, no exemption")
     probs += ["static: %s" % x for x in other]
     print("    expected PEC: write %02X, read %02X (independent CRC-8)" % (PEC_W, PEC_R))
 

@@ -144,6 +144,25 @@ def tx_image(cfg, data, msb, bt=D):
     return I.join_image([lane0_hdr(msb)] + hdrs, prog)
 
 
+def acc_image(kind):
+    """the whole-byte rule's static must-fires (agent 1's ruling 12-06): lane 0 STARTs the unit,
+    then a 1-bit unclocked SHIFT. `skip`: a BRANCH_BIT whose taken path jumps over the PAUSE
+    (refused); `none`: no PAUSE (refused); `paused`: PAUSE, the 1-bit word, RESUME, a byte
+    (accepted)"""
+    one = I.act(I.OP_SHIFT, PTX, 0, D, count=0)
+    prog = cfg_words(SMBUS, D)
+    if kind == "skip":
+        k = len(prog)
+        prog += [I.act_branch_bit(PRX, 1, k + 2, BR_W), I.act_crc_ctrl(I.CRC_PAUSE, D), one]
+    elif kind == "none":
+        prog += [one]
+    else:
+        prog += [I.act_crc_ctrl(I.CRC_PAUSE, D), one, I.act_crc_ctrl(I.CRC_RESUME, D),
+                 I.act_shift_timed(PTX, D)]
+    hdrs, prog = park(prog)
+    return I.join_image([lane0_hdr(True)] + hdrs, prog)
+
+
 def rx_image(cfg, data, msb):
     nb = cfg["width"] // 8
     prog = cfg_words(cfg, DR) + [I.act_arm(PRX, 0, 0, half=True), I.act(I.OP_READBIT, PRX, 0, DR)]
@@ -512,6 +531,21 @@ def main() -> int:
             probs.append("pe_isa refused the clean arm %s: %s" % (name, sp))
     print("    pe_isa accepts every clean arm image: %s"
           % ("yes" if not any("pe_isa refused" in x for x in probs) else "*** NO"))
+    # the whole-byte rule's dataflow (agent 1's ruling 12-06): a non-byte word is refused iff
+    # accumulation MAY be on there (crc_acc_may_on over lane_reach)
+    for name, img, want_refused in (("pause_skipped", acc_image("skip"), True),
+                                    ("no_pause", acc_image("none"), True),
+                                    ("paused", acc_image("paused"), False)):
+        sp = [x for x in I.branch_problems(img) if "accumulation may be on" in x]
+        ok = bool(sp) == want_refused
+        print("    %-13s a 1-bit SHIFT on the owner lane, %s: pe_isa %s"
+              % (name, {"pause_skipped": "after a branch whose one path skips the PAUSE",
+                        "no_pause": "with no PAUSE at all",
+                        "paused": "with a PAUSE on every path"}[name],
+                 ("refuses" if sp else "accepts") + ("" if ok else " ***")))
+        if not ok:
+            probs.append("whole-byte dataflow: %s %s" % (name, "accepted" if want_refused
+                                                         else "refused: %s" % sp))
     # a non-owner CTRL: config_err (RTL), refused (pe_isa)
     p = write(tmp, "f_nonowner", nonowner_image())
     out = sim(vvp, p, ["+NCYC=1500", "+QUIESCENT"])

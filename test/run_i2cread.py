@@ -42,6 +42,8 @@ sys.path.insert(0, HERE)
 import pe_isa as I                      # noqa: E402
 import t0_common as T                   # noqa: E402
 import make_smoke_image as M            # noqa: E402  (D_SM_SHIPPABLE)
+sys.path.insert(0, os.path.join(ROOT, "model"))
+import pe_proto as P                    # noqa: E402  (sr_guard: the guarded repeated START)
 from toolchain import banner            # noqa: E402
 
 try:
@@ -73,7 +75,7 @@ def program(d=D, guard=True):
     a = lambda op, pin, lvl: I.act(op, pin, lvl, d)
     sr = [a(I.OP_LEVEL, SDA, 1), a(I.OP_LEVEL, SCL, 1)]
     if guard:
-        sr += [I.act_arm2(SDA, SCL, 1, 0), a(I.OP_LEVEL, I.PIN_NONE, 0)]
+        sr += P.words(P.sr_guard(SDA, SCL, d))        # the ONE definition (model/pe_proto.py)
     return [a(I.OP_START, SDA, 0),
             I.act_shift_clocked(SDA, d, 8), I.act_shiftin_clocked(SDA, d, 1),
             I.act_shift_clocked(SDA, d, 8), I.act_shiftin_clocked(SDA, d, 1)] + sr + [
