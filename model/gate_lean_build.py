@@ -417,6 +417,21 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6HR.lean (S6 B3, 12-06): L4 hR on ANY stretch of K6's run, from the run-wide
        # response bound (wb_closeA_D); no start-release condition on K6
        "hR_stretchA", "hR_stretchA_D",
+       # K6KeepTmo.lean (S6 keep premise, timeout half, 12-06): the head valid at an FT timeout,
+       # holding the kept index -- S3b's step exported (no swap: 23 + B < d; swap: held)
+       "pc1_head_atT6", "pc1_head_heldAtT6", "tmo_keep_noswapT6", "tmo_keep_swapT6",
+       # ... wired over the run: each timeout's window from its arming (armed_originA);
+       # head_valid_runBT6's hedge with no head premise at a timeout
+       "hT_of_windows6", "hedge_of_windows6",
+       # ... the short route: a timeout is the (b') scheduler's pick, so its head is valid
+       # (BPrimeWin); measured on RTL-6 quick_b7: 112 of 221 timeouts fire as PC+1 lands
+       "head_of_tmo_bprime", "hT_of_bprime6", "hedge_of_bprime6",
+       # K6P.lean (12-06): K6's step with the ARM's latches (ArmP.stepBPR on stepBK6) -- the RTL
+       # flushes only at a FALLTHROUGH end (plain edge: rebase; plain timeout: halt). On a window
+       # where every armed lane is FT-latched (FTWin) the step IS stepBT6; the two cited K6 run
+       # theorems lifted onto the RTL-side run (usbdev: lane 0 mixes 2 FT with 21 plain ARMs)
+       "stepBPR6_A_eq", "runBPR6_add", "runBPR6_A_eq", "pc1_heldP6", "pc1_readyP6",
+       "ready_ft_edge_tagP6",
        # K6Count.lean (S4c item 3, piece 1a): the closure's counting lemmas for cntA along any
        # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
        "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",
@@ -618,6 +633,60 @@ PREMISES = {
                      "k6_spare_after_arm": ("hW",), "edge_tag": ("hW", "hsp", "hb0"),
                      "k6_timeout_keep": ("hW", "hkeep"), "k6_pc1_first": ("hpet",)},
         "shape": ("hy", "hnc", "harm", "hfl", "hend", "hh"),
+    },
+    # 12-06 K6 repoint (READY_RULES ft_timeout, lane offset 0): the swap case. req_before_wb: hv
+    # (PC+1 the valid head at the writeback -- both words loaded before it, offset 0); hW is Wf6
+    # along the armed run (K6Arm.invA_run under OkA's contracts); hkeep the timeout's keep
+    "pc1_heldT6": {
+        "applies": {"req_before_wb": ("hv",)},
+        "contract": {"slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "edge_tag": ("hW",),
+                     "k6_timeout_keep": ("hW", "hkeep")},
+        "shape": ("hnc", "harm", "hfl", "hend"),
+    },
+    # 12-06 K6 repoint (READY_RULES ft_edge): the edge word on K6's armed run. No per-image
+    # condition: hK is KeepTag (the kept index names the tagged slot word -- the edge tag and
+    # K6's fetch order; measured on RTL-6 quick_b7), hW Wf6 at the edge, hnc / hhit the run's shape
+    "ready_ft_edge_tagRun6": {
+        "applies": {},
+        "contract": {"edge_tag": ("hK", "hW"), "fetch_order": ("hK",),
+                     "slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "k6_timeout_keep": ("hW",)},
+        "shape": ("hnc", "hhit"),
+    },
+    # 12-06 K6P (the ARM's latches): the three FT run theorems on the RTL-side run. ft_window:
+    # hF (every armed lane FT-latched, nothing halted), hpk (no park), hwd (no watchdog) over the
+    # window -- branch_budget.ft_window_drop; every other premise as the K6 theorem's
+    "pc1_heldP6": {
+        "applies": {"req_before_wb": ("hv",), "ft_window": ("hF", "hpk", "hwd")},
+        "contract": {"slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "edge_tag": ("hW",),
+                     "k6_timeout_keep": ("hW", "hkeep")},
+        "shape": ("hnc", "harm", "hfl", "hend"),
+    },
+    "pc1_readyP6": {
+        "applies": {"rr_room": ("hd", "hB"), "ft_window": ("hF", "hpk", "hwd")},
+        "contract": {"slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "edge_tag": ("hW", "hsp", "hb0"),
+                     "k6_timeout_keep": ("hW", "hkeep"), "k6_pc1_first": ("hpet",)},
+        "shape": ("hy", "hnc", "harm", "hfl", "hend", "hh"),
+    },
+    "ready_ft_edge_tagP6": {
+        "applies": {"ft_window": ("hF", "hpk", "hwd")},
+        "contract": {"edge_tag": ("hk", "hW"), "fetch_order": ("hk",),
+                     "slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "k6_timeout_keep": ("hW",)},
+        "shape": ("hnc", "hhit"),
     },
     # CloseBKSpan (Wilson 11-21, span ruling; PREMISES widening): the per-lane bound closed on
     # the bridged run in span form -- the composition's L4 closure. Per-image: the non-arming

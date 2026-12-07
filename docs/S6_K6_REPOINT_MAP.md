@@ -43,7 +43,7 @@ to state the same thing; **none** = no K6 counterpart yet (owed before the step 
 | hedge on the bridged run (`armed_origin`, `hedge_runBK`, …) | K6 | CONFIRMED 12-06: `K6Close.armed_originA` -- every armed cycle has an arming `t0 < n` with `armE = edge t0` and armed throughout `(t0, n]`, the old statement on the armed run |
 | hword: the edge word in time (`slot_cap_index`, `held_persist_runBK`) | K6 | CONFIRMED 12-06: persistence = `K6Edge.inSlot_keepT6` (a held word keeps its slot and index while not flushed and not at its own writeback); the capture's index = `K6Ord.Ord6.o4` / `z_psq` (an in-flight fetch carries `nr + nslots`) |
 | fetch order (`ordBK_run`, `hord_runBK`, `ready_ft_edge_K`) | K6 | `K6Ord.inv6_run`, `K6Edge.ready_ft_edge_K6` |
-| keep premise (`keep_at_hit`, `keepOk_runBK`, `hkeep_runBK`, …) | K6 | 12-06: `K6Keep.hasEdge_of_keep6` / `hedge_of_keep6` discharge `head_valid_runBT6`'s `hedge` -- at an edge from `KeepTag`, at a timeout from a valid head holding the kept index (measured on quick_b7: all 221 timeouts). A timeout with an empty head (K5's survive) stays a premise; not seen on the chip |
+| keep premise (`keep_at_hit`, `keepOk_runBK`, `hkeep_runBK`, …) | K6 | 12-06: `K6Keep.hasEdge_of_keep6` / `hedge_of_keep6` discharge `head_valid_runBT6`'s `hedge` -- at an edge from `KeepTag`, at a timeout from a valid head holding the kept index (measured on quick_b7: all 221 timeouts). A timeout with an empty head (K5's survive) stays a premise; not seen on the chip (agent 1 12-06: 1,056 images, 54,891 FT timeouts, PC+1 in the head at every one). Timeout half PROVED per window (12-06): `K6KeepTmo.tmo_keep_noswapT6` (no swap: S3b refill, given `23 + B < d`, `k6_pc1_first`, `edge_tag`, charges `B`) and `tmo_keep_swapT6` (swap: head held). Wired over the run (12-06): `hT_of_windows6` (each timeout's window from its arming, `armed_originA`) and `hedge_of_windows6` (`hedge` from `KeepTag` + the windows; no head premise at a timeout). **Closed by the short route (12-06):** a timeout is the scheduler's pick (`EngBA.tmo`, ruling 1b) and (b′) names only a lane with a valid head (`BPrimeWin`), so `head_of_tmo_bprime` / `hT_of_bprime6` / `hedge_of_bprime6` give `hedge` from `KeepTag`, `BPrimeWin` and the timeout's keep -- no window, no `23 + B < d`. Measured (RTL-6 quick_b7): PC+1 nowhere at 221 of 222 FT writebacks, the head valid at all 221 timeouts, 112 of them firing on the cycle PC+1 lands (the timeout waits for the head). The window route stays as a second proof. Open, separate: the lateness of a timeout that waits (certificate `rr_room`) |
 | hidxA (`hidxA_of_head`, `hidxA_runBA`, `ready_ft_edge_head`) | K6 | `K6Keep.KeepTag`, `ready_ft_edge_tag6`, `ready_ft_edge_tagRun6` (18119df): the kept index names the TAGGED slot word, not "ARM + 1" (on K6 the edge word may be fetched before or after PC+1) |
 | contracts hedge-timing / ScanOk (K10, K9) | K10 not needed; K9 BROADER on K6 | 12-06: **K10** (edge >= arming + 1) is not a premise of any K6 theorem: an edge at or before its arming is simply never hit (the lane times out), and the replay would show the mismatch. **K9** (`ScanOk`) covers EDGE flushes only; K6's `FlushOk` (`Ok6B.flok`) asks no issue for a lane in ANY flush cycle, timeouts included. MEASURED 12-06 on quick_b7: 222 flushes (1 edge, 221 timeouts), a fetch issued in 78 of those cycles, none for the flushed lane -- the RTL meets the broader premise; K9's text should widen to timeouts (agent 1's contract) |
 | spare-capture readiness (`ready_*_spare_T`) | K6 | `K6Rdy.ready_pc1_spare_K6`, `ready_pc2_plain_spare_K6`, `ready_pc2_arm_spare_K6` |
@@ -95,6 +95,19 @@ read-only probe (11-29) ran the 89-image corpus with the option-3 rows on and of
 The probe and the per-shape read are the S6 input for that decision (Nathan). Nothing is deleted
 or regenerated before it.
 
+**Certificate repointed (12-06, Nathan "Go 1").** `branch_budget.READY_RULES` cites K6:
+`ft_edge` -> `K6Keep.ready_ft_edge_tagRun6` (+ `K6Edge.ready_ft_edge_K6`, `edge_survives6`),
+`ft_timeout` -> `K6Ready.pc1_heldT6`; `RUN_THM` names both as the run theorems.
+`FT_PREM_RETIRED = {hsrn, hsurv}`: check 26 no longer refuses those shapes, and checks that no
+cited run theorem's `PREMISES` contract lists a retired premise (must-fires
+`M_LC_FT_RETIRE_OFF`, `M_LC_FT_RETIRED_CITED`). **`hnpf` stays refused** until measured on an RTL
+trace with a no-prefetch PC+2 behind an FT ARM. `gate_lean_build.PREMISES` has `pc1_heldT6`
+(7 binders) and `ready_ft_edge_tagRun6` (4). Effect on the corpus: no verdict or B moved; 2
+uncertified images (`cv2e2_ctrl`, `ftf_quick`) change reason from hsrn to "lane 0: no lateness
+certificate at B = 0". The planted hsrn image now certifies. `quick_b7` is refused at the real
+lateness certificate (lane 0, B = 0), not at hsrn. Gates: `gate_lane_cert` PASSED,
+`gate_lean_build` PASSED (155 s, 2.2 GB).
+
 ## Owed before S6 can repoint every step
 
 - **The none rows: done (12-06).** The restart, L1–L4, K8, hidxA and hZS each have a K6 theorem
@@ -103,8 +116,14 @@ or regenerated before it.
 - **The check rows** (certificate from either start, bridge, hedge on the bridged run, hword, keep
   premise, contracts K10 / K9) each still need a one-line confirmation that the K6 theorem states
   what the old step stated.
-- **The registry repoint** (`rtl_contracts` COMPOSITION / RTL_CONTRACTS, `gate_lean_build.KEY` /
-  PREMISES to the K6 names; the renaming files retired): Nathan's go.
+- **The registry repoint: done (12-06).** `rtl_contracts.COMPOSITION` has
+  `slot_on_composition_k6` (27 steps, 62 K6 theorems, all at the Lean gate), marked the run of
+  record; the old `slot_on_composition` stays, marked superseded (`of_record: False`). Check 21
+  GREEN. `k5_timeout_survive` CLOSED 12-06 (Nathan): on K6 the survivor lands in the step and
+  `K6Ord.surv_of_ord` derives `Ok6.surv`, so the run of record has no `hsurv`. Still owed: K6
+  entries in `gate_lean_build.PREMISES` (the binder audit, check 6); then, once the K6 milestone
+  is merged and CI has run it (Nathan 12-06: "wait on old files until new are up"), retire the
+  renaming files and the old milestone together.
 
 ## Measured against the RTL (RTL-6, 12-06)
 

@@ -202,10 +202,20 @@ every must-fire must turn its check red, or the gate is not testing what it says
            (a) hnpf: PC+2 not a no-prefetch word; (b) hsrn: offset 0 (never renamed) or beyond
            the primed prefix at a free port; (c) hsurv: T >= FILL + 2 * wait + L (or no timeout)
            -- every certified image's armings pass all three, and each planted image is refused
-           with its reason. Vacuous (no FT arming) is red
+           with its reason. Vacuous (no FT arming) is red.
+           12-06 K6 REPOINT (K6 the run of record): hsrn and hsurv RETIRED
+           (branch_budget.FT_PREM_RETIRED) -- their planted images are no longer refused for
+           them, and no run theorem behind READY_RULES (RUN_THM, gate_lean_build.PREMISES) may
+           cite them; hnpf stays enforced until measured on an RTL trace
   M_LC_FT_HNPF      a planted FT ARM whose PC+2 is a BRANCH_BIT, refused citing hnpf
-  M_LC_FT_HSRN      a planted FT ARM at offset 1, refused citing hsrn
-  M_LC_FT_HSURV     a planted FT ARM with timeout 4 < FILL, refused citing hsurv
+  M_LC_FT_HSRN      a planted FT ARM at offset 1: NOT refused citing hsrn (retired on K6)
+  M_LC_FT_HSURV     a planted FT ARM with timeout 4 < FILL: NOT refused citing hsurv (retired)
+  M_LC_FT_RETIRE_OFF the retirement undone (branch_budget.FT_RETIRE_MUT): the planted hsrn /
+                    hsurv images refused citing them again (they still reach the cases)
+  M_LC_FT_RETIRED_CITED a run theorem planted citing hsrn -> check 26 red
+  M_LC_FT_WINDOW_OFF the K6P window unchecked (branch_budget.FT_WINDOW_MUT) -> check 13 red: the
+                    FT run theorems (pc1_heldP6 / pc1_readyP6 / ready_ft_edge_tagP6) hold on the
+                    RTL-side run only where no other lane is armed plain or parks (ft_window)
   M_LC_FT_NESTED_PC1 / _PC2  a planted FT ARM at another FT ARM's PC+1 / PC+2, refused citing the
                     nesting (check 27; agent 1 11-24: the RTL mishandles a nested FT ARM)
   M_LC_FT_NEST_OFF  the nesting refusal off (branch_budget.FT_NEST_MUT): the planted images are not
@@ -734,16 +744,24 @@ def check_ft_nested(BB, LC, I, mut=False):
                   "images (PC+1, PC+2) refused" % nft), planted
 
 
-def check_ft_premises(BB, LC, I, mut=False):
-    """check 26 (Wilson 11-24, option 3 ENFORCED): the renaming's premises hnpf / hsrn / hsurv per
-    image. -> (ok, message, table rows, {case: (refused, reason)})."""
+def check_ft_premises(BB, LC, I, mut=False, retire_mut=False, cite=None):
+    """check 26 (Wilson 11-24, option 3 ENFORCED; 12-06 K6 repoint): the renaming's premises
+    hnpf / hsrn / hsurv per image. A premise in branch_budget.FT_PREM_RETIRED (K6 run of record)
+    is no longer refused -- its planted image must NOT be refused citing it, and no run theorem
+    the certificate cites (RUN_THM's, via gate_lean_build.PREMISES) may list it as a contract
+    premise; the others are enforced as before. `mut`: FT_PREM_MUT; `retire_mut`: FT_RETIRE_MUT;
+    `cite` (thm, premise): plant a retired premise in a run theorem's contracts (must-fire).
+    -> (ok, message, table rows, {case: (as expected, reason)})."""
     import gen_branch_budget as GB
+    import gate_lean_build as LB
     import proof_constants as PC
     k = PC.load()
-    saved = (BB.SLOT, BB.FT_PREM_MUT)
+    saved = (BB.SLOT, BB.FT_PREM_MUT, BB.FT_RETIRE_MUT)
     table, bad, planted = [], [], {}
     try:
-        BB.SLOT, BB.FT_PREM_MUT = None, mut
+        BB.SLOT, BB.FT_PREM_MUT, BB.FT_RETIRE_MUT = None, mut, retire_mut
+        need = [c for c in ("hnpf", "hsrn", "hsurv")
+                if c not in BB.FT_PREM_RETIRED or BB.FT_RETIRE_MUT]
         for name, img in GB.corpus():
             r = BB.image_budget(img)
             rows = r.get("ft_premises")
@@ -753,22 +771,35 @@ def check_ft_premises(BB, LC, I, mut=False):
                 rows = BB.ft_premise_rows(BB._graphs(img, lanes, {}, LC.premises(k), I), I, k)
             for row in rows:
                 table.append(dict(row, image=name, certified=cert))
-                if cert and not (row["hnpf"] and row["hsrn"] and row["hsurv"]):
+                if cert and any(row[c] is False for c in need):
                     bad.append("%s lane %d w%d" % (name, row["lane"], row["arm"]))
         for case in ("hnpf", "hsrn", "hsurv"):
             r = BB.image_budget(_ft_prem_image(I, case))
-            planted[case] = (r["B"] is None and ("contract premise %s" % case) in (r["reason"] or ""),
-                             r["reason"])
+            refused = r["B"] is None and ("contract premise %s" % case) in (r["reason"] or "")
+            planted[case] = (refused == (case in need), r["reason"])
+        # a retired premise cited by no run theorem behind READY_RULES
+        cited = []
+        for rid, rt in sorted(BB.RUN_THM.items()):
+            if rt.get("run_status") != "proved":
+                continue
+            thm = rt["run_thm"]
+            keys = set(LB.PREMISES.get(thm, {}).get("contract", {}))
+            if cite and cite[0] == thm:
+                keys.add(cite[1])
+            cited += ["%s (%s) cites %s" % (thm, rid, p)
+                      for p in sorted(keys & set(BB.FT_PREM_RETIRED))]
     finally:
-        BB.SLOT, BB.FT_PREM_MUT = saved
+        BB.SLOT, BB.FT_PREM_MUT, BB.FT_RETIRE_MUT = saved
     if not table:
         return False, "no FT arming in the corpus: the check is vacuous", table, planted
     miss = [c for c, (ok, _r) in planted.items() if not ok]
-    if bad or miss:
-        return False, ("certified armings failing a premise %s; planted images not refused "
-                       "for their premise %s" % (bad[:3], miss)), table, planted
-    return True, ("%d FT armings: every certified one passes hnpf / hsrn / hsurv; planted "
-                  "images refused (%s)" % (len(table), ", ".join(sorted(planted)))), table, planted
+    if bad or miss or cited:
+        return False, ("certified armings failing a premise %s; planted images not as expected "
+                       "%s; retired premises cited %s" % (bad[:3], miss, cited[:3])), table, planted
+    return True, ("%d FT armings: every certified one passes %s; planted images refused (%s), "
+                  "retired (%s) not refused and cited by no run theorem"
+                  % (len(table), " / ".join(need), ", ".join(c for c in sorted(planted) if c in need),
+                     ", ".join(sorted(BB.FT_PREM_RETIRED)))), table, planted
 
 
 def check_ft_edge_order(BB, LC, I, startup_mut=False):
@@ -1463,6 +1494,37 @@ def _run_thm_problems(BB, PC, I, rules, run):
                                      "%s, switch off %s)" % (rid, c, "kept" if good else "DROPPED",
                                                              "KEPT" if broken else "dropped",
                                                              "kept" if off else "DROPPED"))
+                    continue
+                if c == "ft_window":
+                    # K6P (12-06): the FT words of lane 0 (this rule's case) beside a lane 1 that
+                    # carries a plain ARM (it can be armed plain inside the window): dropped;
+                    # beside a lane 1 with no ARM: kept; with the switch set: kept
+                    g0, gp0, _cw0, w0 = _cond_case(BB, I, k, rid, None)
+                    lvl = {"op": I.OP_LEVEL, "mod": 0, "delay": 0}
+                    parm = {"op": I.OP_ARM, "mod": 0, "delay": 0}
+
+                    def _dropped(z1):
+                        gw = {0: (g0, None, gp0), 1: (z1, None, {0: [5], 1: [5]})}
+                        return w0 in BB.ft_window_drop(gw, I).get(0, set())
+                    quiet = not _dropped({0: (lvl, [1]), 1: (lvl, [0])})
+                    broken = not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                    # ... and the rule's own FT ARM made HALF (POS-4: the edge rebased past the
+                    # flush, outside FTWin): dropped with no other lane armed
+                    aH = [a for a in g0 if g0[a][0]["op"] == I.OP_ARM][0]
+                    gH = dict(g0)
+                    gH[aH] = (dict(g0[aH][0], count=I.ARM_CNT_HALF), g0[aH][1])
+                    gwH = {0: (gH, None, gp0), 1: ({0: (lvl, [1]), 1: (lvl, [0])}, None, {})}
+                    broken = broken or w0 not in BB.ft_window_drop(gwH, I).get(0, set())
+                    BB.COND_OFF = saved | {c}
+                    off = (not _dropped({0: (parm, [1]), 1: (lvl, [0])})
+                           and w0 not in BB.ft_window_drop(gwH, I).get(0, set()))
+                    BB.COND_OFF = set(saved)
+                    if not quiet or broken or not off:
+                        probs.append("%s: condition %s not enforced (no other ARM %s, a plain "
+                                     "ARM beside %s, switch off %s)"
+                                     % (rid, c, "kept" if quiet else "DROPPED",
+                                        "KEPT" if broken else "dropped",
+                                        "kept" if off else "DROPPED"))
                     continue
                 if (rid, c) in BB.IMPLIED:
                     if I.OP_ARM in I.BRANCH_OPS:
@@ -2217,13 +2279,32 @@ def main():
                                 r["edge_op"], r["hnpf"], r["hsrn"],
                                 "n/a" if r["hsurv"] is None else r["hsurv"],
                                 "certified" if r["certified"] else "not certified"))
-    for case, (refused, why) in sorted(pl26.items()):
-        kills.append(("M_LC_FT_%s" % case.upper(), refused,
-                      "a planted image reaching the %s case is refused citing it: %s"
-                      % (case, (why or "")[:70])))
+    for case, (as_exp, why) in sorted(pl26.items()):
+        kills.append(("M_LC_FT_%s" % case.upper(), as_exp,
+                      ("a planted image reaching the %s case is %s: %s"
+                       % (case, "NOT refused for it (retired on K6)" if case in BB.FT_PREM_RETIRED
+                          else "refused citing it", (why or "")[:60]))))
     _ok, _m, _t, plm = check_ft_premises(BB, LC, I, mut=True)
     kills.append(("M_LC_FT_PREM_OFF", any(not v[0] for v in plm.values()),
-                  "the three refusals off: the planted images are not refused for their premise"))
+                  "the refusals off: an enforced premise's planted image is not refused for it"))
+    # 12-06 K6 repoint: the retirement undone re-refuses the retired cases (the planted images
+    # still reach them -- the retirement is not vacuous) ...
+    _ok, _m, _t, plr = check_ft_premises(BB, LC, I, retire_mut=True)
+    kills.append(("M_LC_FT_RETIRE_OFF", all(plr[c][0] for c in BB.FT_PREM_RETIRED),
+                  "the retirement undone: the planted %s images are refused citing them again"
+                  % " / ".join(sorted(BB.FT_PREM_RETIRED))))
+    # ... and a run theorem citing a retired premise turns check 26 red
+    okc, _m, _t, _p = check_ft_premises(BB, LC, I, cite=("pc1_heldP6", "hsrn"))
+    kills.append(("M_LC_FT_RETIRED_CITED", not okc,
+                  "pc1_heldP6 planted citing hsrn: check 26 red"))
+    # 12-06 K6P: the window condition unchecked turns check 13 red (each FT rule's ft_window)
+    BB.FT_WINDOW_MUT = True
+    try:
+        okw, msgw = check_registry(BB, PC, I)
+    finally:
+        BB.FT_WINDOW_MUT = False
+    kills.append(("M_LC_FT_WINDOW_OFF", not okw and "ft_window" in msgw,
+                  "the K6P window unchecked (branch_budget.FT_WINDOW_MUT): check 13 red"))
     # check 27: no nested FT ARM certified (agent 1 / Wilson 11-24)
     ok27, msg27, pl27 = check_ft_nested(BB, LC, I)
     print("  check 27 %s  %s" % ("GREEN" if ok27 else "RED  ", msg27))
