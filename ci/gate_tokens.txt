@@ -97,6 +97,7 @@ test/run_dmx.py                     ^\s*GATE dmx: PASSED\s*$
 test/run_i2s.py                     ^\s*GATE i2s: PASSED\s*$
 test/run_nec.py                     ^\s*GATE nec: PASSED\s*$
 test/run_manch.py                   ^\s*GATE manch: PASSED\s*$
+test/run_10baset.py                 ^\s*GATE 10baset: PASSED\s*$
 test/run_recert.py                  ^\s*GATE recert: PASSED\s*$
 test/run_hold_rule.py               ^\s*GATE hold-rule: PASSED\s*$
 model/gate_lean_build.py            ^\s*GATE lean-build: PASSED\s*$

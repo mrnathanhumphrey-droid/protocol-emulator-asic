@@ -382,6 +382,7 @@ NOT_STUBBABLE = {
     "test/run_crc.py": "verdicts made inline in main() per arm, each judged on the wire "
                        "against crc_model; priced by its five M_CRC_* mutant builds, each red "
                        "on exactly its predicted arms",
+    "test/run_10baset.py": "verdicts in main() from frame_judge (independent decoder + zlib.crc32 FCS and residue), tpidl and nlp_judge; priced by its M_CRC_EMIT_HOST / noemit / nlpfast must-fire arms",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",

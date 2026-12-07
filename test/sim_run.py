@@ -315,6 +315,9 @@ for _g, _s, _p, _w in (
          "MDIO clause-22 frames against tb_t0's PHY peer, judged by run_mdio and sigrok's mdio"),
         ("run_spiflash", "test/run_spiflash.py", "spiflash_*.hex",
          "READ JEDEC ID against tb_t0's SPI flash peer, judged by run_spiflash and sigrok's spiflash"),
+        ("run_10baset", "test/run_10baset.py", "eth_*.hex",
+         "10BASE-T NLPs + a frame with its on-chip CRC-32 observed on tb_t0, judged by an "
+         "independent Manchester decoder and zlib.crc32"),
         ("run_manch", "test/run_manch.py", "manch_*.hex",
          "Manchester frames from the symbol generator observed on tb_t0, judged by run_manch's "
          "edge-interval decoder and sigrok's ook, not by the generator's golden model"),
