@@ -127,14 +127,13 @@ OPCODES = {
 #: limit would un-refuse those; the loader now tests membership.
 #: 0..11 (SHIFTI, 11, was the last built in order); SER 13 and SYMDEF 22, the
 #: symbol generator (Wilson 11-17)
-BUILT_OPS = frozenset(range(12)) | {12, 13, 16, 17, 22, 23, 24}   # + DRIVE_SAMPLE 12, POST 16, WAIT 17, OBSERVE 23, WIN 24
+BUILT_OPS = frozenset(range(12)) | {12, 13, 15, 16, 17, 22, 23, 24}   # + DRIVE_SAMPLE 12, CRC 15, POST 16, WAIT 17, OBSERVE 23, WIN 24
 BUILT_MASK = sum(1 << _o for _o in BUILT_OPS)
 #: the opcode the refusal must-fires inject: the LOWEST one not built
 OP_UNBUILT = min(set(range(1 << OP_W)) - BUILT_OPS)
 RESERVED_OPCODES = {
     # 11 was ARM2: built instead as ARM's mod[0] (primitive 3 bundle 1); 11 is SHIFTI
     14: ("FRAC_TX", "pin, delay = integer bit time, {count, mod} = fraction"),
-    15: ("CRC_RX", "count = CRC kind, q = which accumulator"),
     18: ("RESP", "q = response buffer, count = length"),
     19: ("WAITQ", "q = the TX queue awaited, delay = timeout"),
     20: ("NIBBLE_LOAD", "q = queue, count = nibble lane"),
@@ -155,7 +154,29 @@ OP_OBSERVE = 23
 OP_WIN = 24
 WIN_PRESCALE = (1, 16, 256, 4096)
 WIN_W = 10
-N_OPCODES = 1 << OP_W                     # 32; 25..31 unassigned (22 SYMDEF, 23 OBSERVE, 24 WIN)
+#: CRC (opcode 15, Nathan 12-06, docs/CRC_DESIGN.md): the programmable CRC unit, built in the
+#: slot reserved as CRC_RX. ONE unit, bound to ONE lane (the OWNER: the lane of its START word).
+#: An ordinary timed word with no pin effect (a real delay, PC+1). `mod` is the sub-op and the 15
+#: bits {pin, level, count, q, pinb} the payload: 0 POLY_LO poly[14:0], 1 POLY_HI poly[29:15],
+#: 2 START (poly[31:30], width, direction, init, xorout; binds the owner, loads init, accumulates),
+#: 3 CTRL (pin[1:0]: 0 PAUSE, 1 RESUME, 2 EMIT `count` bytes, 3 CHECK `count` bytes). The owner's
+#: transmitted (SHIFT / SHIFTI / SER) and received (SHIFTIN) bytes fold in serially, 1 bit per
+#: cycle; EMIT puts the CRC's bytes on the wire in place of the queue's, CHECK compares the
+#: received ones and VPIN 13 (CRC_OK) reads the verdict on the owner lane. See act_crc_* and
+#: crc_problems; test/crc_model.py is the golden model.
+OP_CRC = 15
+CRC_POLY_LO, CRC_POLY_HI, CRC_START, CRC_CTRL = 0, 1, 2, 3
+CRC_PAUSE, CRC_RESUME, CRC_EMIT, CRC_CHECK = 0, 1, 2, 3
+CRC_WIDTHS = {8: 0, 16: 1, 32: 2}           # START's width code
+#: ⭐ THE BYTE-SPACING CONTRACT, in cycles between two byte events on the owner lane (a TX
+#: byte's load at its first bit, an RX byte's push at its last). The fold takes 8 cycles and the
+#: staged output byte is one more register; an emitted byte's first bit is read at its DRIVE, a
+#: cycle before its writeback -- so a byte event must come >= 8 + 1 + 1 + 1 = 11 cycles after the
+#: one before it (the design draft said 9; corrected at the build, 12-06, docs/CRC_DESIGN.md
+#: build log). The RTL's busy window is the same 10 cycles, and its CRCOVR monitor fires on a
+#: byte event inside it.
+CRC_MIN_SPACING = 11
+N_OPCODES = 1 << OP_W                     # 32; 25..31 unassigned (15 CRC, 22 SYMDEF, 23 OBSERVE, 24 WIN)
 MOD_TIMEOUT_FALLTHROUGH, MOD_UNDERRUN_FILL1 = 0x1, 0x2   # reserved modifiers
 
 # pin indices: 0..7 = uio, 8..11 = uo_out[0..3]
@@ -367,6 +388,185 @@ def act_win(lo, prescale, delay, pin=0, level=0) -> bytes:
 def win_lo(x):
     """A WIN word's lo (ticks), from its unpacked fields."""
     return (x["count"] << (BQW + PINB_W)) | (x["q"] << PINB_W) | x["pinb"]
+
+
+# ---- the CRC unit's words (opcode 15, Nathan 12-06; see OP_CRC) -----------------------------
+#: the payload: 15 bits {pin, level, count, q, pinb}, MSB first (the RTL's `crc_payload`)
+CRC_PAYLOAD_W = PINW + 1 + CNT_W + BQW + PINB_W
+
+
+def _crc_word(sub, payload, delay) -> bytes:
+    p = int(payload)
+    if not 0 <= p < (1 << CRC_PAYLOAD_W):
+        raise ValueError("CRC payload 0x%X wider than %d bits" % (p, CRC_PAYLOAD_W))
+    return act(OP_CRC, p >> (1 + CNT_W + BQW + PINB_W), (p >> (CNT_W + BQW + PINB_W)) & 1,
+               int(delay), count=(p >> (BQW + PINB_W)) & ((1 << CNT_W) - 1),
+               q=(p >> PINB_W) & ((1 << BQW) - 1), pinb=p & ((1 << PINB_W) - 1), mod=int(sub))
+
+
+def crc_payload(x):
+    """a CRC word's 15-bit payload, from its unpacked fields"""
+    return ((((((x["pin"] << 1) | x["level"]) << CNT_W | x["count"]) << BQW | x["q"])
+             << PINB_W) | x["pinb"])
+
+
+def act_crc_poly_lo(poly, delay) -> bytes:
+    """CRC POLY_LO: poly[14:0] into the unit's polynomial register."""
+    return _crc_word(CRC_POLY_LO, int(poly) & 0x7FFF, delay)
+
+
+def act_crc_poly_hi(poly, delay) -> bytes:
+    """CRC POLY_HI: poly[29:15] into the unit's polynomial register."""
+    return _crc_word(CRC_POLY_HI, (int(poly) >> 15) & 0x7FFF, delay)
+
+
+def act_crc_start(poly, width, reflected, init_ones, xorout, delay) -> bytes:
+    """CRC START: poly[31:30], the width (8 / 16 / 32), the direction (reflected =
+    right-shift, the reflected polynomial; else MSB-first, the normal one), the initial value
+    (all ones or zeros) and the output inversion. Binds the unit to THIS word's lane, loads the
+    initial value and turns accumulation on. Fields: pinb[1:0] poly[31:30], pinb[3:2] width,
+    count[0] reflected, count[1] init ones, count[2] xorout; pin, level, q, count[3] zero."""
+    if width not in CRC_WIDTHS:
+        raise ValueError("CRC width %r: one of 8, 16, 32" % (width,))
+    if int(poly) >> width:
+        raise ValueError("CRC poly 0x%X wider than %d bits" % (int(poly), width))
+    return act(OP_CRC, 0, 0, int(delay),
+               count=int(bool(reflected)) | (int(bool(init_ones)) << 1) | (int(bool(xorout)) << 2),
+               q=0, pinb=((int(poly) >> 30) & 3) | (CRC_WIDTHS[width] << 2), mod=CRC_START)
+
+
+def act_crc_ctrl(sub, delay, count=0) -> bytes:
+    """CRC CTRL: sub-command `sub` in pin[1:0] -- CRC_PAUSE / CRC_RESUME accumulation, CRC_EMIT
+    the next `count` transmitted bytes from the CRC, CRC_CHECK the next `count` received ones."""
+    if sub not in (CRC_PAUSE, CRC_RESUME, CRC_EMIT, CRC_CHECK):
+        raise ValueError("CRC CTRL sub-command %r" % (sub,))
+    if not 0 <= int(count) < (1 << CNT_W):
+        raise ValueError("CRC CTRL count %r" % (count,))
+    return act(OP_CRC, int(sub), 0, int(delay), count=int(count), mod=CRC_CTRL)
+
+
+def act_crc_config(poly, width, reflected, init_ones, xorout, delay) -> list:
+    """the three words that configure and START the unit (POLY_LO, POLY_HI, START)"""
+    return [act_crc_poly_lo(poly, delay), act_crc_poly_hi(poly, delay),
+            act_crc_start(poly, width, reflected, init_ones, xorout, delay)]
+
+
+def _crc_byte_time(x, h):
+    """the fewest cycles one byte of this owner-lane word takes, or None if it carries no byte"""
+    op = x["op"]
+    if op == OP_SER:
+        return x["delay"]
+    if op == OP_SHIFTI:
+        return 8 * (x["delay"] & 0xFF)
+    if op in (OP_SHIFT, OP_SHIFTIN):
+        return 8 * x["delay"]
+    return None
+
+
+def crc_problems(img):
+    """[problem]: the CRC unit's refusals (docs/CRC_DESIGN.md). The RTL raises config_err on
+    a CTRL from a lane that does not own the unit; the rest are the contract the RTL assumes:
+      * ONE owner (every START on one lane), every CRC word on it, a START before any CTRL;
+      * the must-be-zero fields (START: pin, level, q, count[3]; CTRL: pin[3:2], level, q,
+        pinb; PAUSE / RESUME: count), a width code of 3, a polynomial wider than the width
+        or zero, an EMIT / CHECK count of 0 or past the width's bytes;
+      * the owner is not the USB lane with a USB receive / buffer send, nor CAN_LANE with a
+        CAN-mode receive (VPIN 13 is theirs there, and their bytes are not the unit's);
+      * the owner's byte words fold WHOLE BYTES: SHIFT / SHIFTIN self-timed or clocked, 8
+        bits (SHIFT / SER count 7, SHIFTIN count 8); DRIVE_SAMPLE is refused there;
+      * THE BYTE-SPACING CONTRACT (CRC_MIN_SPACING): a byte word's byte time >= 11 cycles,
+        and from a SHIFTIN's push (its last bit) to the next TX byte's load >= 11."""
+    lp = lane_programs(img)
+    has = {ln: [x for x in acts if x["op"] == OP_CRC] for ln, (_h, acts) in lp.items()}
+    if not any(has.values()):
+        return []
+    probs = []
+    owners = sorted(ln for ln, ws in has.items() if any(x["mod"] == CRC_START for x in ws))
+    if len(owners) != 1:
+        probs.append("CRC: START on lanes %s -- the unit has ONE owner, bound by its START"
+                     % owners)
+    owner = owners[0] if owners else None
+    for ln, ws in sorted(has.items()):
+        if ws and ln != owner:
+            probs.append("lane %d: CRC words on a lane that does not own the unit (owner %s)"
+                         % (ln, owner))
+    if owner is None:
+        return probs
+    h, acts = lp[owner]
+    if owner == USB_LANE and any(is_usb_rx(x) or (x["op"] == OP_SHIFT and x["q"] == USB_BUF_Q
+                                                 and x["mod"] & MOD_SELF_TIMED) for x in acts):
+        probs.append("lane %d: the CRC owner is the USB lane in USB mode -- its CRC_OK and its "
+                     "bytes belong to the USB receive" % owner)
+    if owner == CAN_LANE and any(x["op"] == OP_SHIFTIN and x["level"] and x["mod"] & MOD_PAIR
+                                 and x["mod"] & MOD_SELF_TIMED for x in acts):
+        probs.append("lane %d: the CRC owner is CAN_LANE in CAN mode -- its CRC_OK is CRC15's"
+                     % owner)
+    clocked = h["clkpin"] < N_PINS and h["clkpin"] != h["pin"]
+    poly, width, started = 0, None, False
+    last_rx = None                     # cycles since the last SHIFTIN's push, or None
+    for i, x in enumerate(acts):
+        w = h["base_word"] + i
+        op = x["op"]
+        if op == OP_CRC:
+            m = x["mod"]
+            if m == CRC_POLY_LO:
+                poly = (poly & ~0x7FFF) | crc_payload(x)
+            elif m == CRC_POLY_HI:
+                poly = (poly & ~(0x7FFF << 15)) | (crc_payload(x) << 15)
+            elif m == CRC_START:
+                poly = (poly & 0x3FFFFFFF) | ((x["pinb"] & 3) << 30)
+                wc = x["pinb"] >> 2
+                if x["pin"] or x["level"] or x["q"] or x["count"] & 8:
+                    probs.append("word %d: CRC START sets a must-be-zero field (pin, level, q, "
+                                 "count[3])" % w)
+                if wc not in CRC_WIDTHS.values():
+                    probs.append("word %d: CRC START width code %d (0: 8, 1: 16, 2: 32)" % (w, wc))
+                    width = 32
+                else:
+                    width = {v: k for k, v in CRC_WIDTHS.items()}[wc]
+                if poly == 0 or poly >> width:
+                    probs.append("word %d: CRC START polynomial 0x%X is zero or wider than %d "
+                                 "bits" % (w, poly, width))
+                started = True
+            else:
+                sub = x["pin"] & 3
+                if x["pin"] >> 2 or x["level"] or x["q"] or x["pinb"]:
+                    probs.append("word %d: CRC CTRL sets a must-be-zero field (pin[3:2], level, "
+                                 "q, pinb)" % w)
+                if not started:
+                    probs.append("word %d: CRC CTRL before the lane's START" % w)
+                elif sub in (CRC_EMIT, CRC_CHECK):
+                    if not 1 <= x["count"] <= width // 8:
+                        probs.append("word %d: CRC %s count %d -- 1..%d for a %d-bit CRC"
+                                     % (w, "EMIT" if sub == CRC_EMIT else "CHECK", x["count"],
+                                        width // 8, width))
+                elif x["count"]:
+                    probs.append("word %d: CRC PAUSE / RESUME with a nonzero count" % w)
+        if op == OP_DRIVE_SAMPLE:
+            probs.append("word %d: DRIVE_SAMPLE on the CRC owner lane -- the unit does not see "
+                         "its bytes" % w)
+        bt = _crc_byte_time(x, h)
+        if bt is not None:
+            if op in (OP_SHIFT, OP_SHIFTIN):
+                ck = clocked and x["level"] == 1
+                if not ck and not x["mod"] & MOD_SELF_TIMED:
+                    probs.append("word %d: a single-bit %s on the CRC owner lane -- the unit "
+                                 "folds whole bytes (self-timed or clocked only)"
+                                 % (w, "SHIFT" if op == OP_SHIFT else "SHIFTIN"))
+            want = 8 if op == OP_SHIFTIN else 7
+            if op != OP_SHIFTI and x["count"] != want:
+                probs.append("word %d: a byte word on the CRC owner lane must carry 8 bits "
+                             "(count %d, want %d)" % (w, x["count"], want))
+            if bt < CRC_MIN_SPACING:
+                probs.append("word %d: byte time %d cycles on the CRC owner lane -- the unit "
+                             "needs >= %d between bytes" % (w, bt, CRC_MIN_SPACING))
+            if op != OP_SHIFTIN and last_rx is not None and last_rx < CRC_MIN_SPACING:
+                probs.append("word %d: a TX byte %d cycles after the last received byte's push "
+                             "-- the unit needs >= %d" % (w, last_rx, CRC_MIN_SPACING))
+            last_rx = x["delay"] if op == OP_SHIFTIN else None
+        elif last_rx is not None:
+            last_rx += dispatch_delay(x, h)
+    return probs
 
 
 def act_drive_sample(pin, pinb, delay, level=0, tx=False, nbits=8, q=0) -> bytes:
@@ -1933,6 +2133,7 @@ def flag_problems(img, d_star):
     probs += flag_lag_problems(img)
     probs += observe_rx_problems(img)
     probs += drive_sample_problems(img)
+    probs += crc_problems(img)
     return probs
 
 
