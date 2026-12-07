@@ -219,6 +219,8 @@ GUARDED_RSTART_RULES = {
     ("rstart", SCL_LOW): ("SDA1", "SCL1", "GUARD", "START"),
     ("rstart", SCL_HIGH): ("SCL0", "SDA1", "SCL1", "GUARD", "START"),
 }
+# HELD (lands with the A2 two-pin LEVEL ARM change): the guarded Sr becomes the default
+DEFAULT_I2C_RULES.update(GUARDED_RSTART_RULES)
 
 #: the must-fire mutation: a STOP followed by a START in place of the
 #: repeated START (the bus is released between the two address phases, which

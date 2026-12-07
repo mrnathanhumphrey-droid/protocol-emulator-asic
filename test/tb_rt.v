@@ -10,7 +10,9 @@
 // The emulator starts first; `snf` leaves load mode WARM cycles later, so its
 // capture opens on a settled line (its start-levels byte reads the idle).
 // The sniffer side logs and dumps EXACTLY tb_pit's format (L / E / K / M / P /
-// X / S lines), so the pit gates' readers parse it unchanged.
+// X / S lines), so the pit gates' readers parse it unchanged. Two lines are
+// tb_rt's own: H (the host feed) and B (emulator store bytes that differ from
+// its image after the load -- must be 0).
 `timescale 1ns / 1ps
 
 `include "test/imgload.vh"
@@ -25,7 +27,21 @@ module tb_rt;
   // SDA low over each 9th bit after a START (the original buses' ACK = 0);
   // without it the master's ACK slot reads the pull-up, a NACK
   reg  [7:0] ack_mask = 8'h00;
-  wire [7:0] uio_in = (uio_oe & uio_out) | (~uio_oe & uio_drv & ~ack_mask);
+  // THE TARGET IS ON THE BUS ONLY WHILE THE EMULATOR RUNS (`ack_run`). During the
+  // image load the uio pins carry the IMAGE BYTES, so a target watching them from
+  // reset counts their SCL-bit / SDA-bit changes as SCL falls / STARTs and pulls the
+  // SDA bit low into the load: measured 12-06 on i2c_sr (guarded Sr), store bytes
+  // 121 / 125 / 126 loaded with bit 2 cleared (two SHIFT / SHIFTIN words' delay and
+  // count fields), so the emulator ran a different program from its image. The load
+  // check below makes that loud; `M_RT_ACK_IN_LOAD` restores the old wiring (its
+  // must-fire).
+  reg        ack_run = 1'b0;
+`ifdef M_RT_ACK_IN_LOAD
+  wire       ack_live = 1'b1;
+`else
+  wire       ack_live = ack_run;
+`endif
+  wire [7:0] uio_in = (uio_oe & uio_out) | (~uio_oe & uio_drv & ~(ack_live ? ack_mask : 8'h00));
   // the SNIFFER
   reg  [7:0] s_ui = 8'h00, s_drv = 8'h00;
   reg        s_load = 1'b1;
@@ -55,7 +71,7 @@ module tb_rt;
     snap <= 1'b1;
     for (sa = 0; sa < IMG_MAX; sa = sa + 1) pre[sa] <= snf.u_store.g_mem.peek(sa[8:0]);
   end
-  integer    img_bytes, i, ncyc, fd, ffd, pc = -1, a, r, warm, nfeed;
+  integer    img_bytes, i, ncyc, fd, ffd, pc = -1, a, r, warm, nfeed, loadbad;
   reg [8*256-1:0] imgfile, eimgfile, outfile, feedfile;
   reg [7:0]  prevq, mk, fb;
   reg        done = 1'b0;
@@ -81,7 +97,7 @@ module tb_rt;
   reg        ack_on = 1'b0, ack_pscl = 1'b1, ack_psda = 1'b1;
   reg  [7:0] ack_cfg = 8'h00;
   integer    ack_n = 0;
-  always @(posedge clk) if (ack_on && rst_n === 1'b1) begin
+  always @(posedge clk) if (ack_on && ack_live && rst_n === 1'b1) begin
     // a START (SDA falls with SCL high, not our own pull): bit count from 0
     if (ack_pscl && uio_in[ack_cfg[6:4]] && ack_psda && !uio_in[ack_cfg[2:0]] && ack_mask == 8'h00)
       ack_n <= 0;
@@ -171,9 +187,21 @@ module tb_rt;
       s_ui[PIN_WR] = 1'b0;
       @(negedge clk);
     end
+    // the EMULATOR's store holds exactly its image: nothing on the board wrote into
+    // the load (the ACK target above once did)
+    // (the count is the dump's B line; run_pit_rt fails the round trip on it)
+    loadbad = 0;
+    for (i = 0; i < img_bytes; i = i + 1)
+      if (dut.u_store.g_mem.peek(i[8:0]) !== eimg[i]) begin
+        loadbad = loadbad + 1;
+        $display("tb_rt: emulator store byte %0d loaded %h, image %h", i,
+                 dut.u_store.g_mem.peek(i[8:0]), eimg[i]);
+      end
+    $fdisplay(fd, "B %0d", loadbad);
     // run the emulator: the bus pulled up, the host feeding queue 0
     ui_in[PIN_PROG] = 1'b0;
     uio_drv = 8'hFF;
+    ack_run = 1'b1;
     hf_en = (nfeed > 0);
     repeat (warm) @(negedge clk);
     // the sniffer sees the board's wires from here on, then starts

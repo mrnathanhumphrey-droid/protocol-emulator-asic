@@ -93,6 +93,9 @@ KILLERS = {
     # a second SNIFF run without a reset (Wilson 11-17): st_done left set across
     # !run -- killed by pit-clk's two-run checks (store and table cycle)
     "M_PIT_STALE_DONE": "test/run_pit_clk.py",
+    # the round-trip bench's load check (12-06): tb_rt's I2C ACK target live during the
+    # emulator's image load rewrites program bytes -- i2c_sr's round trip red on the B line
+    "M_RT_ACK_IN_LOAD": "test/run_pit_rt.py",
     "M_PIT_K_OFF1": "test/run_pit_capture.py", "M_PIT_MASK_DROP": "test/run_pit_capture.py",
     "M_PIT_NO_OVERRUN": "test/run_pit_capture.py", "M_PIT_WHY_DROP": "test/run_pit_capture.py",
     "M_PIT_NO_SAT": "test/run_pit_capture.py",

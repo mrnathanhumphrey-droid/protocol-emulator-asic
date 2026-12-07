@@ -2696,7 +2696,7 @@
       }
     },
     "i2c_fram_fpga.hex": {
-      "sha": "c01816499318fae22f6364669cf2ec2a6828d5620bf79d22f66155cb630f3855",
+      "sha": "4b62a234513ac3a09e5fd8e00fcbdbb8019da059183e302a5f8ef4386ff93612",
       "branch_lanes": [],
       "B": 0,
       "reason": "certified",
@@ -2715,22 +2715,22 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         },
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         }
       }
     },

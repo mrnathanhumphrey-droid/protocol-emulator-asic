@@ -356,10 +356,11 @@ def emulation(cl, rng, nbytes=4000):
 # ---------------------------------------------------------------------------
 # the run
 # ---------------------------------------------------------------------------
-def build(out):
+def build(out, defines=()):
     if RP.SIM == "verilator":
-        return RP.vl_build(out, bench=BENCH, top=TOP)
-    r = RP.run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", TOP, BENCH] + RP.RTL)
+        return RP.vl_build(out, defines, bench=BENCH, top=TOP)
+    r = RP.run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", TOP]
+               + ["-D%s" % d for d in defines] + [BENCH] + RP.RTL)
     if r.returncode != 0:
         raise RuntimeError("build failed: %s" % (r.stdout + r.stderr)[-400:])
 
@@ -384,7 +385,7 @@ def sim(vvp, tmp, tag, simg, eimg, feed, route, ncyc, warm, ack=None):
         cmd = [a.split("=", 1)[0] + "=" + RP.wsl_path(a.split("=", 1)[1])
                if isinstance(a, str) and a.startswith(("+EIMG=", "+FEED=")) else a for a in cmd]
     r = RP.run(cmd)
-    mem, st, h, lv0, log = {}, None, None, None, []
+    mem, st, h, lv0, log, loadbad = {}, None, None, None, [], None
     if not os.path.isfile(op):
         raise RuntimeError("tb_rt wrote no dump: %s" % (r.stdout + r.stderr)[-600:])
     with open(op, encoding="ascii") as fh:
@@ -400,8 +401,10 @@ def sim(vvp, tmp, tag, simg, eimg, feed, route, ncyc, warm, ack=None):
                 log.append((int(t[1]), int(t[2], 16)))
             elif t and t[0] == "H":
                 h = dict(kv.split("=") for kv in t[1:])
+            elif t and t[0] == "B":
+                loadbad = int(t[1])
     if h is not None:
-        h["lv0"], h["log"] = lv0, log
+        h["lv0"], h["log"], h["loadbad"] = lv0, log, loadbad
     return mem, st, h
 
 
@@ -534,7 +537,7 @@ def main() -> int:
     build(vr)
     tol16 = 1                    # 1/16 cycle; the scheduler-jitter bound if larger (measured below)
     probs, counts, seen = [], {"PASS": 0, "FAIL": 0, "NOT EMULABLE": 0}, set()
-    def one(name, kind, case, emit=E.emit, label=""):
+    def one(name, kind, case, emit=E.emit, label="", vbin=None):
         """one round trip; the regenerated record is compared with the ORIGINAL
         RECORD's claims (E.claims of its bytes), never with the spec: a wrong
         spec would be emulated and 'reproduced' (the must-fire)."""
@@ -573,7 +576,7 @@ def main() -> int:
             if not ok:
                 probs.append("%s: %s" % (name, e))
             return "REFUSED"
-        mem, st, h = sim(vr, tmp, name, simg, eimg, feed, route, R0.NCYC_MAX * 40, warm, ack)
+        mem, st, h = sim(vbin or vr, tmp, name, simg, eimg, feed, route, R0.NCYC_MAX * 40, warm, ack)
         regen = results_of(mem)
         bad, notes = [], []
         if regen is None:
@@ -607,6 +610,10 @@ def main() -> int:
         idle = sum(1 << w for w, v in cl["wires"].items() if v.get("idle") == 1)
         if h and h.get("lv0") is not None and (h["lv0"] & idle) != idle:
             bad.append("the sniffer opened on a non-idle line (start levels %02x)" % h["lv0"])
+        # the emulator must run ITS image: tb_rt compares the loaded store with it (B line;
+        # 12-06: the I2C ACK target pulled SDA into the load and rewrote program words)
+        if h and h.get("loadbad") != 0:
+            bad.append("the emulator's store did not load its image (%s byte(s) differ)" % h.get("loadbad"))
         if h and (h.get("underrun") != "00000" or h.get("full") != "0"):
             bad.append("host feed: underrun %s, overrun %s -- the emulation was starved" % (h["underrun"], h["full"]))
         verdict = "FAIL" if bad else "PASS"
@@ -657,6 +664,24 @@ def main() -> int:
             if not red:
                 keep[0].append("must-fire: %s passed the round trip on %s" % (lab, n))
         probs[:], counts = keep[0], keep[1]
+    # ⛔ THE LOAD CHECK'S MUST-FIRE (12-06): tb_rt's I2C ACK target live during the
+    # emulator's load (M_RT_ACK_IN_LOAD, the old wiring) pulls SDA into the image bytes;
+    # i2c_sr's round trip must go red on the load check (the B line), not pass
+    if not only and os.environ.get("PE_RT_MUTANTS", "1") == "1":
+        vm = os.path.join(tmp, "rt_ack_in_load.vvp")
+        build(vm, ["M_RT_ACK_IN_LOAD"])
+        cs = {n: (k, c) for n, k, c in originals()}
+        keep = (list(probs), dict(counts))
+        before = len(probs)
+        one("i2c_sr", cs["i2c_sr"][0], cs["i2c_sr"][1], vbin=vm, label=" [mutant: M_RT_ACK_IN_LOAD]")
+        why = probs[before:]
+        red = any("did not load its image" in w for w in why)
+        print("    %-16s %-13s %s%s" % ("i2c_sr", "ACK in load", "red (fires)" if red else "*** stayed GREEN",
+                                     "".join("\n        : " + w for w in why)))
+        probs[:], counts = keep[0], keep[1]
+        if not red:
+            probs.append("must-fire: M_RT_ACK_IN_LOAD (the ACK target live in the load) did not fail "
+                         "i2c_sr's load check")
     miss = sorted(RULED - seen) if not only else []
     for n in miss:
         probs.append("%s: a ruled case that never ran" % n)
