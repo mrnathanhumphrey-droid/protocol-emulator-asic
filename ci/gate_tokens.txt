@@ -158,6 +158,7 @@ host/poset/run_poset_compile.py     ^\s*GATE poset_compile: PASSED\b
 model/gate_lane_cert.py             ^\s*GATE lane-cert: PASSED\s*$
 test/run_within_mf.py               ^\s*GATE within_mf: PASSED\s*$
 test/run_window.py                  ^\s*GATE window: PASSED\s*$
+test/run_crc.py                     ^\s*GATE crc: PASSED\s*$
 test/run_window_top.py              ^\s*GATE window-top: PASSED\s*$
 test/run_v2e2_backstop.py           ^\s*GATE v2e2_backstop: PASSED\s*$
 test/run_recv.py                    ^\s*GATE recv: PASSED\s*$

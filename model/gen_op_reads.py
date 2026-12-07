@@ -68,7 +68,7 @@ FIELDS = ("pin", "level", "delay", "count", "q", "pinb", "mod")
 FULL = {"pin": 0xF, "level": 0x1, "delay": 0x3FF, "count": 0xF, "q": 0x3, "pinb": 0xF, "mod": 0x3}
 OPS = ("LEVEL", "SHIFT", "SHIFTIN", "READBIT", "START", "STOP", "ARM", "REARM",
        "BRANCH_BIT", "CMP_BRANCH", "LOOP", "SHIFTI", "SER", "SYMDEF", "FLAG_SET", "FLAG_WAIT",
-       "OBSERVE", "DRIVE_SAMPLE", "WIN")
+       "OBSERVE", "DRIVE_SAMPLE", "WIN", "CRC")
 ALL = OPS
 
 #: base decode tokens -> (field, mask). A bit-select `a_cnt[0]` reads only that bit.
@@ -112,10 +112,13 @@ DERIVED = {
     "lp_n": {"pin": ("LOOP",), "delay": ("LOOP",), "level": ("LOOP",)},
     "usb_send": {"q": ("SHIFT",)}, "uc_hold": {"level": ("SHIFT", "SHIFTI")},
     "tx_bit": {"count": ("SHIFTI",), "q": ("SHIFT", "SHIFTI"), "delay": ("SHIFTI",)},
+    # the CRC unit (opcode 15, 12-06): CRC's payload -- the 15 bits {pin, level, count, q, pinb},
+    # DATA (polynomial bits / START's fields / CTRL's sub-command and count), never a pin index
+    "crc_payload": {f: ("CRC",) for f in ("pin", "level", "count", "q", "pinb")},
 }
 
 #: derived wires through which `pin` is an IMMEDIATE (a number), never a pin index
-IMMEDIATE_WIRES = ("cmp_imm", "lp_n", "br_cmp_take", "sg_payload")
+IMMEDIATE_WIRES = ("cmp_imm", "lp_n", "br_cmp_take", "sg_payload", "crc_payload")
 
 #: ⛔⛔ THE DEFINED MEANINGS OF PIN_NONE (Wilson 11-14), each with the RTL it rests
 #: on: every anchor must match exactly one engine line, or the table is not
@@ -204,7 +207,7 @@ SITES = [
     ("& (a_dly <= SDA_HOLD[DLY_W-1:0]);", ("LEVEL", "START", "STOP") + C_SHIFT + ("SHIFTIN", "READBIT"),
      "the SDA hold rule on driving / sampling ops"),
     ("wire act_retire = ~ck_hold_eff & (~cur_cls[C_REARM] | a_lvl);", ("REARM",), "REARM's level: loop vs chain"),
-    (": cur_cls[C_SHI] ? shi_imm[0] : (host_valid & host_ord[0]);", "DEF", "tx_bit"),
+    (": cur_cls[C_SHI] ? shi_imm[0]", "DEF", "tx_bit"),
     ("wire       rx_vpin    = (a_pin == VPIN_READY)", "DEF", "virtual pins"),
     ("(a_pin == VPIN_CRC_OK)", "DEF", "virtual pins"),
     ("(a_pin == VPIN_STUFF_ERR)", "DEF", "virtual pins"),
@@ -341,6 +344,32 @@ SITES = [
     ("usb_prev <= rx_bit;", ("SHIFTIN",), "USB NRZI tracker"),
     ("if (ck_shiftin & ck_is_high) begin", ("SHIFTIN",), "clocked capture"),
     ("if (usb_send && act_retire) begin", ("SHIFT",), "USB send retire"),
+    # the CRC unit (opcode 15, Nathan 12-06): its payload, START's fields, CTRL's sub-command, and
+    # the owner lane's byte events (a SHIFT / SHIFTI load, a SHIFTIN push)
+    ("crc_payload = {a_pin, a_lvl, a_cnt, a_q, a_pinb};", "DEF", "CRC's payload: the 15 bits between delay and mod"),
+    ("wire          crc_emit_tx = crc_emit_on & cur_cls[C_SHIFT] & ~cur_cls[C_SHI] & ~usb_send;", C_SHIFT,
+     "CRC EMIT replaces a SHIFT's queue byte (never the USB buffer send: SHIFT's q)"),
+    ("wire       crc_txld  = (st == ST_WB) & crc_mine & cur_cls[C_SHIFT] & (~ck_shift | ck_is_low) &", C_SHIFT,
+     "CRC: a SHIFT / SHIFTI byte load (a clocked SHIFT's LOW phase: level)"),
+    ("~l_txv[cur] & ~usb_send;", ("SHIFT",), "CRC: the USB buffer send is not a byte the unit sees (SHIFT's q)"),
+    ("wire [7:0] crc_txb   = cur_cls[C_SHI] ? shi_imm : host_valid ? host_ord : 8'h00;", ("SHIFTI",),
+     "CRC: SHIFTI's immediate is the byte folded"),
+    ("(~ck_shiftin | ck_consume) & ~xs_stuff &", ("SHIFTIN",), "CRC: a SHIFTIN's push (a clocked SHIFTIN: level)"),
+    ("(rx_bitp[cur] == a_cnt - {{(BPW-1){1'b0}}, 1'b1});", ("SHIFTIN",), "CRC: a SHIFTIN's push at bit count - 1"),
+    ("wire [31:0] crc_initm = (a_pinb[3:2] == 2'd0) ? 32'h0000_00FF :", ("CRC",), "CRC START: the width (pinb[3:2]) sizes the init"),
+    ("(a_pinb[3:2] == 2'd1) ? 32'h0000_FFFF : 32'hFFFF_FFFF;", ("CRC",), "CRC START: the width sizes the init"),
+    ("if (crc_wb && a_mod == 2'd0) crc_poly[14:0]  <= crc_payload[14:0];", ("CRC",), "CRC POLY_LO (mod 0)"),
+    ("if (crc_wb && a_mod == 2'd1) crc_poly[29:15] <= crc_payload[14:0];", ("CRC",), "CRC POLY_HI (mod 1)"),
+    ("if (crc_wb && a_mod == 2'd2) begin", ("CRC",), "CRC START (mod 2)"),
+    ("crc_poly[31:30] <= a_pinb[1:0];", ("CRC",), "CRC START: poly[31:30] = pinb[1:0]"),
+    ("crc_wsel  <= a_pinb[3:2];", ("CRC",), "CRC START: width = pinb[3:2]"),
+    ("crc_dir   <= a_cnt[0];", ("CRC",), "CRC START: reflected = count[0]"),
+    ("crc_reg   <= a_cnt[1] ? crc_initm : 32'h0000_0000;", ("CRC",), "CRC START: init ones = count[1]"),
+    ("crc_xo    <= a_cnt[2];", ("CRC",), "CRC START: xorout = count[2]"),
+    ("if (crc_wb && a_mod == 2'd3 && crc_mine) begin", ("CRC",), "CRC CTRL (mod 3)"),
+    ("case (crc_payload[1+BPW+BQW+PINB_W +: 2])", ("CRC",), "CRC CTRL: the sub-command, pin[1:0]"),
+    ("2'd2: begin crc_n <= a_cnt; crc_chk <= 1'b0; crc_idx <= 2'd0; end", ("CRC",), "CRC EMIT: count bytes"),
+    ("default: begin crc_n <= a_cnt; crc_chk <= 1'b1;", ("CRC",), "CRC CHECK: count bytes"),
 ]
 #: lines that move or declare a word without reading a field
 IGNORE = ("l_act[i]  <= {ACT_W{1'b0}};", "reg [ACT_W-1:0] l_act ", "reg [CLS_W-1:0] l_cls ",

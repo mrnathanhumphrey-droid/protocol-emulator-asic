@@ -391,6 +391,24 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* (?:FAIL\\ progress\\.vh)',
         'why': "the symbol generator's non-owner refusal arm: lane 1's SER is the first dispatch, config_err halts the engine, so nothing retires",
     },
+    'run_crc:crc:crc_f_overrun:FEEDH=a53c960f,FEEDN=4,NCYC=3000': {
+        'runner': 'test/run_crc.py',
+        'build': 'crc.vvp',
+        'define': None,
+        'plusargs': ['+FEEDH=a53c960f', '+FEEDN=4', '+NCYC=3000'],
+        'image': 'crc_f_overrun.hex',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine CRCOVR:',
+        'why': "the CRC unit's byte-spacing monitor's planted case (12-06): four SERs 4 cycles apart on the owner lane, packed past pe_isa's spacing refusal -- a byte reaches the unit inside the last one's fold",
+    },
+    'run_crc:crc_en0:crc_t_crc32:FEEDH=313233343536373839,FEEDN=9,NCYC=2000': {
+        'runner': 'test/run_crc.py',
+        'build': 'crc_en0.vvp',
+        'define': None,
+        'plusargs': ['+FEEDH=313233343536373839', '+FEEDN=9', '+NCYC=2000'],
+        'image': 'crc_t_crc32.hex',
+        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ progress\\.vh|FAIL\\ runstart\\.vh)',
+        'why': 'the EN_CRC = 0 fallback build (12-06): the loader refuses opcode 15 (bad_op), so the engine never starts and nothing retires; the clean build runs the same image as a control',
+    },
     'run_branch_check:brchk:brchk_w_below_min:BRCHECK=1,BRDBG=1': {
         'runner': 'test/run_branch_check.py',
         'build': 'brchk.vvp',
@@ -1284,6 +1302,8 @@ MUST_FIRE: dict = {
 CLEAN_BUILD_EXCEPTIONS: dict = {
     'gate_corpus_trace:tr:spim_d4:RX_PLANT_HANG=20000': 'APPROVED Wilson 11-14 (a clean-build must-fire): +RX_PLANT_HANG=20000 plants a receive hang so rx_e2e DL1 must fire; the unplanted spim_d4 arm is the clean control',
     'run_symgen:symgen:symgen_f_nonowner:FEED=1,NCYC=3000': "the symbol generator's non-owner refusal arm (a clean-build must-fire): config_err halts the engine, so nothing retires; the five configurations are the clean controls",
+    'run_crc:crc:crc_f_overrun:FEEDH=a53c960f,FEEDN=4,NCYC=3000': "the CRC unit's CRCOVR planted case: bytes packed past pe_isa's spacing refusal on the clean build; every other run_crc arm is the clean control",
+    'run_crc:crc_en0:crc_t_crc32:FEEDH=313233343536373839,FEEDN=9,NCYC=2000': 'the EN_CRC = 0 fallback build: the loader refuses opcode 15, the engine never starts; the default build runs the same image clean',
     'run_branch_check:brchk:brchk_w_below_min:BRCHECK=1,BRDBG=1': 'a B3 runtime refusal arm: the image is packed past the encoder, config_err halts the branching lane, so nothing retires',
     'run_branch_check:brchk:brchk_tgt_past_store:BRCHECK=1,BRDBG=1': 'a B3 runtime refusal arm: the image is packed past the encoder, config_err halts the branching lane, so nothing retires',
     'run_mutants:mut_ck_base:corpus_spim:FEEDN=17': 'APPROVED Wilson 11-14 (a clean-build must-fire beyond the four): +FEEDN=17 -- a 17-byte feed past the 16-byte host buffer must be refused FATAL, so the engine never starts (runstart / progress vacuity); +FEEDN=16 is the clean control',

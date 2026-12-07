@@ -1247,6 +1247,724 @@
       },
       "lanes": {}
     },
+    "crc_f_nonowner.hex": {
+      "sha": "011b92498215b010eb3891f81896589d2d3735f642e4fe0c7e6289b5bea62a39",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_bzip2_ok.hex": {
+      "sha": "cf9dc801948b9a4a2ded472acbf0734bd30b0a8c37b7483b2369f3c886bc7edf",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_ccitt_ok.hex": {
+      "sha": "5e7d84f973d589d9b90155e20fd8d6d9d5f2351106810da0e44aa1f6e3553d36",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_crc32_bad.hex": {
+      "sha": "23fae268a2efc5ea37e7a675884876a69b0a2e75fb21942ccf103112108db5f8",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_crc32_ok.hex": {
+      "sha": "23fae268a2efc5ea37e7a675884876a69b0a2e75fb21942ccf103112108db5f8",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_r16x_bad.hex": {
+      "sha": "5ab2a465c0c2cdaddd943dcfd39832928635039e0609156f779ff1ce1a23e670",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_r16x_ok.hex": {
+      "sha": "5ab2a465c0c2cdaddd943dcfd39832928635039e0609156f779ff1ce1a23e670",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_smbus_bad.hex": {
+      "sha": "53e1d0fe2b740dad125eeccc5302322ce2dbc88efc79b0048d28e8e57a025ea7",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_r_smbus_ok.hex": {
+      "sha": "53e1d0fe2b740dad125eeccc5302322ce2dbc88efc79b0048d28e8e57a025ea7",
+      "branch_lanes": [
+        0
+      ],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 40,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_s_manch32.hex": {
+      "sha": "2daff6334937656d270a73c79ea1c69a6220f4aa297878c6b2425bd94fed6c8f",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_s_nrz16.hex": {
+      "sha": "3a8302a6eeb49df67c54ad4cbb153c8c4ecc71dc463f02f48ef84638de9a9b20",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_arc_m.hex": {
+      "sha": "383804d55914c577d40fb145c6f9b0b32ade8fda794c009314014be8c4893ac1",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_bzip2.hex": {
+      "sha": "a0cd5bd3cd24a13d55723f65c198269bd73fc32fd5ce6ef94104b242ab429aec",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_ccitt.hex": {
+      "sha": "c1414fb00ffb76eb9510ee445ca2cc3bd91f536c63067b41c04e4ae9adcc85ec",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_crc32.hex": {
+      "sha": "0efd5c2b0685ef66bfb39479fff86623254f26f4b674e574c0d540baa3ab7263",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_maxim.hex": {
+      "sha": "f5d69d2008c6deb779f809a110a9b879a6ace2c3cf10f77e7bddda9c4ed1e6e6",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_smbus.hex": {
+      "sha": "d04fb29b5535dcaebea691503f3bd42e377436551818b045b0977553057f27f3",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
+    "crc_t_x25.hex": {
+      "sha": "5fde2dc4ddc46dd634f7b9b16f87bd831ece8f7caa6c7781dcc1812a29597351",
+      "branch_lanes": [],
+      "B": 0,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 24,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
+    },
     "crecv_lane1.hex": {
       "sha": "d03994811353e434ab33d868a08f3e16a1b1fc98e363963fb2fca5db125f88a8",
       "branch_lanes": [],

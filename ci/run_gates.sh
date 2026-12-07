@@ -293,6 +293,9 @@ GATES=(
   test/run_recv.py
   # CAN-compatible receive with ACK (Wilson 11-26): destuff, CRC15, verdicts -- ~25 s
   test/run_can.py
+  # the CRC unit (opcode 15, Nathan 12-06): TX append on SHIFT / SER, RX check, every width /
+  # direction / init / xorout against crc_model, the faults, 5 RTL must-fires -- ~80 s, < 50 MB
+  test/run_crc.py
   # the canonical plan (Nathan 12-01): docs/V2_PLAN.md -- unique IDs, done rows carry a commit,
   # blocked rows name what they wait on (< 1 s)
   model/gate_v2_plan.py

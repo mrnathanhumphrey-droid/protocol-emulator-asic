@@ -302,6 +302,8 @@ for _g, _s, _p, _w in (
          "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
         ("run_window_top", "test/run_window_top.py", "win_*.hex",
          "the window counter at the top of its range (hi 1023 at x4096), judged by run_window"),
+        ("run_crc", "test/run_crc.py", "crc_*.hex",
+         "the CRC unit's arms (TX append on SHIFT / SER, RX check), judged by run_crc against crc_model"),
         ("run_can", "test/run_can.py", "can_*.hex",
          "CAN-shaped frames into CAN mode (destuff, CRC15, verdicts), judged by run_can"),
         ("run_recv", "test/run_recv.py", "recv_*.hex",
@@ -396,6 +398,9 @@ COV_WRITERS = {
     "run_v2e2_backstop": ("probe_cov_v2e2", "test/tb_within.v"),
     "run_recv": ("probe_cov_recv", "test/tb_recv.v"),
     "run_can": ("probe_cov_can", "test/tb_recv.v"),
+    # the CRC unit (opcode 15, Nathan 12-06): run_crc's clean arms and its non-owner refusal on
+    # tb_crc -- reach only, run_crc judges
+    "run_crc": ("probe_cov_crc", "test/tb_crc.v"),
 }
 COV_SUFFIX = ".coverage_arms"
 for _m, (_d, _b) in COV_WRITERS.items():

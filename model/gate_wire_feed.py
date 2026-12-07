@@ -425,6 +425,25 @@ REGISTRY = {
                "clean on the clean build, M_PARKARM_MARK red on it (PARKARM)"}),
 }
 
+# the CRC unit (opcode 15, Nathan 12-06): run_crc's coverage-arm images (probe_cov_crc), the same
+# programs its gate judges on tb_crc. TX (crc_t_*): every data byte on the wire == the feed, in
+# order, count exact, then the unit's CRC bytes == test/crc_model.py's; RX (crc_r_*): every pushed
+# byte == the peer's data, count exact, and CRC_OK == the model's verdict (true / corrupted CRC).
+for _n in ("t_crc32", "t_smbus", "t_ccitt", "t_x25", "t_maxim", "t_bzip2", "t_arc_m"):
+    REGISTRY["crc_%s.hex" % _n] = (WITNESS_SIM, {
+        "runner": "test/run_crc.py",
+        "how": "SIMULATION, tb_crc: a self-timed SHIFT frame decoded at mid-bit -- every data byte "
+               "== the feed, count exact, then the CRC the unit appends == crc_model's, byte "
+               "for byte; the unit's fold / emit events == the model's"})
+for _n in ("r_crc32_ok", "r_crc32_bad", "r_smbus_ok", "r_smbus_bad", "r_ccitt_ok", "r_r16x_ok",
+           "r_r16x_bad", "r_bzip2_ok"):
+    REGISTRY["crc_%s.hex" % _n] = (WITNESS_SIM, {
+        "runner": "test/run_crc.py",
+        "how": "SIMULATION, tb_crc: a peer frame on uio[2] into self-timed SHIFTINs -- every "
+               "pushed byte == the peer's data, count exact; CRC_OK (VPIN 13 through "
+               "BRANCH_BIT) == crc_model's verdict on the true or corrupted CRC"})
+del _n
+
 
 #: ⛔⛔ THE FIVE PUBLISHED LANES (Wilson, WF2 ruling 2): each needs an ACCEPTED
 #: image, at or inside its published rating, that a CI check witnesses EXACT

@@ -249,6 +249,21 @@
       end \
       l_bufv     <= {N_LANES{1'b0}}; \
       win_pre    <= 12'd0; \
+      crc_poly   <= 32'd0; \
+      crc_reg    <= 32'd0; \
+      crc_wsel   <= 2'd0; \
+      crc_dir    <= 1'b0; \
+      crc_xo     <= 1'b0; \
+      crc_acc    <= 1'b0; \
+      crc_own_v  <= 1'b0; \
+      crc_own    <= {LW{1'b0}}; \
+      crc_n      <= 4'd0; \
+      crc_chk    <= 1'b0; \
+      crc_idx    <= 2'd0; \
+      crc_bad    <= 1'b0; \
+      crc_sh     <= 8'd0; \
+      crc_tmr    <= 4'd0; \
+      crc_stg    <= 8'd0; \
       sq_old     <= {(N_LANES*N_LANES){1'b0}}; \
       tg_s       <= {NSLOT{1'b0}}; \
       tg_b       <= {N_LANES{1'b0}}; \
@@ -517,6 +532,8 @@ module pe_engine #(
     parameter integer EN_DS      = 1,
     // EN_WIN = 0: no window counter; WIN (24) and a windowed ARM (count[2]) are refused
     parameter integer EN_WIN     = 1,
+    // EN_CRC = 0: no CRC unit; every CRC (15) word is refused (config_err, the lane halts)
+    parameter integer EN_CRC     = 1,
     // ⭐ CLOCK RECOVERY (Wilson 11-26 ruling 2): the lanes, bit i = lane i, on which a USB-class
     // receive (self-timed SHIFTIN with `level` set) is the RECOVERED RECEIVE -- NRZ, re-anchored
     // at every edge of its pin to now + d/2 (bundle 3's rule). Lane USB_LANE keeps the USB meaning
@@ -775,6 +792,10 @@ module pe_engine #(
   // both take the ARM's existing timeout path (FALLTHROUGH: PC+1; plain: halt, l_timeout).
   localparam [OP_W-1:0] OP_WIN        = 24;
   localparam integer    WCW = 10;            // window counter width (lo / hi fields are 10 bits)
+  // ⭐ THE CRC UNIT (Nathan 12-06, docs/CRC_DESIGN.md; the slot reserved as CRC_RX). CRC (15) is an
+  // ordinary timed word with no pin effect: mod 0 POLY_LO / 1 POLY_HI / 2 START / 3 CTRL, the 15
+  // bits {pin, level, count, q, pinb} its payload (`crc_payload`). See the `crc_*` block.
+  localparam [OP_W-1:0] OP_CRC        = 15;
 
   // ---- image layout, all derived -------------------------------------
   // ⛔⛔ `base` IS A THIRD FIELD THE S2 FREEZE DID NOT HAVE. Without it every
@@ -2761,6 +2782,90 @@ module pe_engine #(
   wire [1:0] ack_drv = 2'b00;             // release: oe = 0, both phases
 `endif
 
+  // =====================================================================
+  // ⭐ THE CRC UNIT (opcode 15, Nathan 12-06, docs/CRC_DESIGN.md). ONE unit, bound to ONE lane
+  // (the OWNER: the lane of the last START). It takes each byte at its LOAD POINT, in WIRE
+  // order -- a SHIFT / SHIFTI's lazy load, a SER's load, a SHIFTIN's push -- and folds it in
+  // SERIALLY, one bit per cycle over 8 cycles (`crc_tmr` 10..3), so the symbol generator's
+  // one-byte lookahead never sees a CRC that is not final. The CRC's output byte is REGISTERED
+  // (`crc_stg`, wire order, xorout applied), so the transmit source mux sees a flop:
+  //   reflected (crc_dir 1): byte k = crc[8k +: 8];  MSB-first: bit-reverse of crc[W-1-8k -: 8].
+  // EMIT: the owner's next `crc_n` TX loads (SHIFT's lazy load, SER's) take `crc_stg` instead of
+  // the queue head, with no pop. CHECK: its next `crc_n` RX pushes compare with `crc_stg`; a
+  // mismatch sets the sticky `crc_bad`; VPIN 13 on the owner lane reads CRC_OK = !crc_bad once
+  // the count is done. Bytes emitted or checked are not folded. The USB buffer send is not a
+  // byte the unit sees (`usb_send`, map H6).
+  // ⛔ THE BYTE-SPACING CONTRACT: byte events on the owner lane at least 11 cycles apart -- 8 fold
+  // cycles, 1 for `crc_stg`, 1 because an emitted byte's first bit is read at its DRIVE, a cycle
+  // before the writeback (`crc_tmr` = 10 after a fold, 2 after an emit / check: the staged byte
+  // moves to the next index). pe_isa refuses a program that could be faster; the sim-only
+  // CRCOVR monitor fires on a byte event inside the busy window.
+  // EN_CRC = 0: `crc_mine` is 0, so no byte reaches the unit, and every CRC word is refused.
+  reg  [31:0]   crc_poly;      // the polynomial (reflected form for a reflected CRC)
+  reg  [31:0]   crc_reg;       // the CRC, its low W bits
+  reg  [1:0]    crc_wsel;      // the width: 0 8, 1 16, 2 (3) 32
+  reg           crc_dir;       // 1 = reflected (right-shift), 0 = MSB-first (left-shift)
+  reg           crc_xo;        // the output inversion
+  reg           crc_acc;       // accumulation on
+  reg           crc_own_v;     // a START has bound the unit ...
+  reg  [LW-1:0] crc_own;       // ... to this lane
+  reg  [3:0]    crc_n;         // EMIT / CHECK bytes left
+  reg           crc_chk;       // crc_n counts CHECK (1) or EMIT (0) bytes
+  reg  [1:0]    crc_idx;       // the next output byte's index
+  reg           crc_bad;       // a CHECK byte mismatched (sticky to the next CHECK / START)
+  reg  [7:0]    crc_sh;        // the byte being folded, its next bit at [0]
+  reg  [3:0]    crc_tmr;       // busy: 10..3 fold a bit each, 2..1 the staged byte settles
+  reg  [7:0]    crc_stg;       // the staged output byte, wire order
+  wire          crc_mine = (EN_CRC != 0) & crc_own_v & (cur == crc_own);
+  // `M_CRC_DIR`: the direction ignored (always MSB-first)
+`ifdef M_CRC_DIR
+  wire          crc_dir_e  = 1'b0;
+`else
+  wire          crc_dir_e  = crc_dir;
+`endif
+  // `M_CRC_POLY_BIT`: polynomial bit 5 stuck at 0
+`ifdef M_CRC_POLY_BIT
+  wire [31:0]   crc_poly_e = crc_poly & ~32'h0000_0020;
+`else
+  wire [31:0]   crc_poly_e = crc_poly;
+`endif
+  wire [31:0]   crc_mask = (crc_wsel == 2'd0) ? 32'h0000_00FF :
+                           (crc_wsel == 2'd1) ? 32'h0000_FFFF : 32'hFFFF_FFFF;
+  wire          crc_top  = (crc_wsel == 2'd0) ? crc_reg[7] :
+                           (crc_wsel == 2'd1) ? crc_reg[15] : crc_reg[31];
+  wire          crc_fb   = (crc_dir_e ? crc_reg[0] : crc_top) ^ crc_sh[0];
+  wire [31:0]   crc_next = ((crc_dir_e ? {1'b0, crc_reg[31:1]} : {crc_reg[30:0], 1'b0}) ^
+                            (crc_fb ? crc_poly_e : 32'h0000_0000)) & crc_mask;
+  // the output byte: index k from the low end (reflected) or from the top (MSB-first)
+  wire [1:0]    crc_nb1  = (crc_wsel == 2'd0) ? 2'd0 : (crc_wsel == 2'd1) ? 2'd1 : 2'd3;
+  wire [1:0]    crc_sel  = crc_dir_e ? crc_idx : (crc_nb1 - crc_idx);
+  wire [7:0]    crc_seg  = (crc_sel == 2'd0) ? crc_reg[7:0]   : (crc_sel == 2'd1) ? crc_reg[15:8] :
+                           (crc_sel == 2'd2) ? crc_reg[23:16] : crc_reg[31:24];
+  wire [7:0]    crc_segr = {crc_seg[0], crc_seg[1], crc_seg[2], crc_seg[3],
+                            crc_seg[4], crc_seg[5], crc_seg[6], crc_seg[7]};
+  wire [7:0]    crc_obyte = (crc_dir_e ? crc_seg : crc_segr) ^ {8{crc_xo}};
+  wire [7:0]    crc_stg_rev = {crc_stg[0], crc_stg[1], crc_stg[2], crc_stg[3],
+                               crc_stg[4], crc_stg[5], crc_stg[6], crc_stg[7]};
+  // EMIT pending on the dispatching (owner) lane. `M_CRC_EMIT_HOST`: never -- the bytes fall
+  // through to the host queue
+`ifdef M_CRC_EMIT_HOST
+  wire          crc_emit_on = 1'b0;
+`else
+  wire          crc_emit_on = crc_mine & (crc_n != 4'd0) & ~crc_chk;
+`endif
+  wire          crc_chk_on  = crc_mine & (crc_n != 4'd0) & crc_chk;
+  // the SHIFT (queue) byte a pending EMIT replaces: not SHIFTI's immediate, not DRIVE_SAMPLE
+  // (pe_isa refuses it on the owner lane), not the USB buffer send
+  wire          crc_emit_tx = crc_emit_on & cur_cls[C_SHIFT] & ~cur_cls[C_SHI] & ~usb_send;
+  // CRC_OK, read through VPIN 13 on the owner lane. `M_CRC_CHECK_ALWAYS_OK`: every check passes
+`ifdef M_CRC_CHECK_ALWAYS_OK
+  wire          crc_ok = 1'b1;
+`else
+  wire          crc_ok = ~crc_bad & ~crc_chk_on;
+`endif
+  // CRC's payload: the word's 15 bits between `delay` and `mod`, skipping `delay` (DATA)
+  wire [PINW+1+BPW+BQW+PINB_W-1:0] crc_payload = {a_pin, a_lvl, a_cnt, a_q, a_pinb};
+
   // ---- the bit-order reversals (ruling 1) ------------------------------
   // SPELLED OUT AS A CONCATENATION, NOT A FUNCTION OR A LOOP. A Verilog
   // function here is the "non-constant function call in constant expression"
@@ -2787,7 +2892,7 @@ module pe_engine #(
   wire tx_bit   = l_tx[cur][0];
 `else
   wire tx_bit   = l_txv[cur] ? l_tx[cur][0]
-                : cur_cls[C_SHI] ? shi_imm[0] : (host_valid & host_ord[0]);
+                : cur_cls[C_SHI] ? shi_imm[0] : crc_emit_tx ? crc_stg[0] : (host_valid & host_ord[0]);
 `endif
   // ⛔⛔⛔ THE SAMPLE IS RANGE-GUARDED, AND IT IS ONE WIRE SO THERE IS ONE
   // GUARD. `a_pin` is a 4-bit PROGRAM-CONTROLLED field addressing 0..15 while
@@ -2854,7 +2959,8 @@ module pe_engine #(
   wire       usb_aok_v   = usb_l0 & usb_tok;
 `endif
   wire       rx_vpin    = (a_pin == VPIN_READY)     ? usb_ready_v :
-                          (a_pin == VPIN_CRC_OK)    ? ((CAN_ON && cur == CAN_L) ? can_crc_ok : usb_crc_ok) :
+                          (a_pin == VPIN_CRC_OK)    ? (crc_mine ? crc_ok :
+                                                       (CAN_ON && cur == CAN_L) ? can_crc_ok : usb_crc_ok) :
                           (a_pin == VPIN_STUFF_ERR) ? ((CAN_ON && cur == CAN_L) ? can_serr   : usb_serr)   :
                           (a_pin == VPIN_ADDR_OK)   ? usb_aok_v  : 1'b0;
   // ⭐ BUNDLE 5: READY CLEARS ON ACK, BY THE PROGRAM (Wilson 11-08). The clear
@@ -3363,6 +3469,37 @@ module pe_engine #(
     .pa(sg_pa_g), .pb(sg_pb_g), .busy(sg_busy_g), .ovr(sg_ovr_g));
   assign {sg_pa, sg_pb, sg_busy, sg_ovr} = (EN_SYMGEN != 0) ? {sg_pa_g, sg_pb_g, sg_busy_g, sg_ovr_g}
                                                           : 4'b0000;
+  // ---- the CRC unit's BYTE EVENTS on the owner lane (see `crc_mine`), all at writeback ----
+  // TX: a SHIFT / SHIFTI's lazy byte load (the `!l_txv` arm of the OP_SHIFT case), never the
+  // USB buffer send; its byte is what goes on the wire (an underrun's is 0x00)
+  wire       crc_txld  = (st == ST_WB) & crc_mine & cur_cls[C_SHIFT] & (~ck_shift | ck_is_low) &
+                         ~l_txv[cur] & ~usb_send;
+  wire [7:0] crc_txb   = cur_cls[C_SHI] ? shi_imm : host_valid ? host_ord : 8'h00;
+  // SER: the owner's load into the symbol generator (a queue byte, or the CRC's under EMIT)
+  wire       crc_serld = (st == ST_WB) & crc_mine & (a_op == OP_SER) & sg_mine;
+  // RX: a SHIFTIN's byte push (the OP_SHIFTIN case's push condition)
+  wire       crc_rxld  = (st == ST_WB) & crc_mine & (a_op == OP_SHIFTIN) &
+                         (~ck_shiftin | ck_consume) & ~xs_stuff &
+                         (rx_bitp[cur] == a_cnt - {{(BPW-1){1'b0}}, 1'b1});
+  // a byte taken from the CRC (EMIT) or compared with it (CHECK) -- not folded
+  wire       crc_take  = (crc_txld & crc_emit_tx) | (crc_serld & crc_emit_on) | (crc_rxld & crc_chk_on);
+  // a byte folded in: accumulation on and not taken
+  wire       crc_fold  = crc_acc & ((crc_txld & ~crc_emit_tx) | (crc_serld & ~crc_emit_on & host_valid) |
+                                    (crc_rxld & ~crc_chk_on));
+  wire [7:0] crc_fbyte = crc_rxld ? rx_asm : crc_serld ? host_ord : crc_txb;
+  // a CRC word's writeback
+  wire       crc_wb    = (EN_CRC != 0) & (st == ST_WB) & (a_op == OP_CRC);
+  wire [31:0] crc_initm = (a_pinb[3:2] == 2'd0) ? 32'h0000_00FF :
+                          (a_pinb[3:2] == 2'd1) ? 32'h0000_FFFF : 32'hFFFF_FFFF;
+`ifndef SYNTHESIS
+  // ⭐ CRCOVR (the byte-spacing contract, sim-only): a byte reached the unit inside its busy
+  // window -- the fold of the last one, or its staged byte, not finished. pe_isa refuses such a
+  // program (CRC_MIN_SPACING); this catches one that bypasses it.
+  always @(posedge clk)
+    if (rst_n && (crc_fold | crc_take) && (crc_tmr != 4'd0))
+      if (ck_live) $display("*** ASSERT pe_engine CRCOVR: a byte reached the CRC unit on lane %0d with %0d busy cycle(s) left, at %0t",
+                            cur, crc_tmr, $time);
+`endif
   // (`winner_q` / `winner_v_q`, TF3's registered winner, are declared ahead,
   // before the block that writes them)
   reg                   pslot;        // which slot this refill is filling
@@ -4103,6 +4240,61 @@ module pe_engine #(
         host_pop <= 1'b0;   // one-cycle pulse; the consume site re-asserts
       sg_ld     <= 1'b0;    // the generator's load / config strobes: one cycle
       sg_cfg_we <= 1'b0;
+      // ⭐ THE CRC UNIT (see `crc_mine`): its only writer. The staged output byte follows the
+      // register every cycle; a CRC word's writeback configures / commands it; otherwise a byte
+      // event (`crc_fold` / `crc_take`) or the busy countdown moves it. START restarts it whole,
+      // abandoning any fold in flight. `M_CRC_NO_INIT`: START loads zeros whatever the init bit.
+      if (EN_CRC != 0) begin
+        crc_stg <= crc_obyte;
+        if (crc_wb && a_mod == 2'd0) crc_poly[14:0]  <= crc_payload[14:0];
+        if (crc_wb && a_mod == 2'd1) crc_poly[29:15] <= crc_payload[14:0];
+        if (crc_wb && a_mod == 2'd2) begin
+          crc_poly[31:30] <= a_pinb[1:0];
+          crc_wsel  <= a_pinb[3:2];
+          crc_dir   <= a_cnt[0];
+`ifdef M_CRC_NO_INIT
+          crc_reg   <= 32'h0000_0000;
+`else
+          crc_reg   <= a_cnt[1] ? crc_initm : 32'h0000_0000;
+`endif
+          crc_xo    <= a_cnt[2];
+          crc_acc   <= 1'b1;
+          crc_own_v <= 1'b1;
+          crc_own   <= cur;
+          crc_n     <= 4'd0;
+          crc_chk   <= 1'b0;
+          crc_idx   <= 2'd0;
+          crc_bad   <= 1'b0;
+          crc_tmr   <= 4'd0;
+        end else begin
+          if (crc_tmr != 4'd0) begin
+            crc_tmr <= crc_tmr - 4'd1;
+            if (crc_tmr >= 4'd3) begin
+              crc_reg <= crc_next;
+              crc_sh  <= {1'b0, crc_sh[7:1]};
+            end
+          end
+          if (crc_fold) begin
+            crc_sh  <= crc_fbyte;
+            crc_tmr <= 4'd10;
+          end
+          if (crc_take) begin
+            crc_n   <= crc_n - 4'd1;
+            crc_idx <= crc_idx + 2'd1;
+            crc_tmr <= 4'd2;
+            if (crc_rxld && (rx_asm != crc_stg)) crc_bad <= 1'b1;
+          end
+          // CTRL from the owner (a non-owner's is refused in the writeback case)
+          if (crc_wb && a_mod == 2'd3 && crc_mine) begin
+            case (crc_payload[1+BPW+BQW+PINB_W +: 2])                     // CTRL's sub-command: pin[1:0]
+              2'd0: crc_acc <= 1'b0;                                   // PAUSE
+              2'd1: crc_acc <= 1'b1;                                   // RESUME
+              2'd2: begin crc_n <= a_cnt; crc_chk <= 1'b0; crc_idx <= 2'd0; end            // EMIT
+              default: begin crc_n <= a_cnt; crc_chk <= 1'b1; crc_idx <= 2'd0; crc_bad <= 1'b0; end  // CHECK
+            endcase
+          end
+        end
+      end
       // bundle 6: the commit is a one-cycle pulse; a bus reset ends the last
       // token's verdict and the PID copy (Default state, step 7a §2)
       usb_acmt <= 1'b0;
@@ -4968,6 +5160,8 @@ module pe_engine #(
             OP_FLAG_SET, OP_FLAG_WAIT, OP_OBSERVE: ;
             // WIN moves no pin (it opens the window at writeback)
             OP_WIN: ;
+            // CRC moves no pin (it configures / commands the CRC unit at writeback)
+            OP_CRC: ;
             // BRANCH_BIT moves no pin; a target outside the store is refused
             OP_BRANCH_BIT, OP_CMP_BRANCH, OP_LOOP: if (br_bad) begin
               config_err_m <= 1'b1;
@@ -5270,6 +5464,8 @@ module pe_engine #(
               end else begin
                 if (cur_cls[C_SHI]) begin
                   l_tx[cur] <= {1'b0, shi_imm[7:1]};   // SHIFTI: the word's byte, no pop
+                end else if (crc_emit_tx) begin
+                  l_tx[cur] <= {1'b0, crc_stg[7:1]};   // CRC EMIT: the staged byte, no pop
                 end else if (host_valid) begin
                   l_tx[cur] <= {1'b0, host_ord[7:1]};
                   host_pop  <= 1'b1;        // consumed: advance the host FIFO
@@ -5372,7 +5568,12 @@ module pe_engine #(
               sg_pin_a <= a_pin;
               sg_pin_b <= a_pinb;
               sg_drv   <= 1'b1;
-              if (host_valid) begin
+              if (crc_emit_on) begin
+                // CRC EMIT: the staged byte, in the queue's (host) order, no pop
+                sg_ld    <= 1'b1;
+                sg_byte  <= l_order[cur] ? crc_stg_rev : crc_stg;
+                sg_nb    <= a_cnt[2:0];
+              end else if (host_valid) begin
                 sg_ld    <= 1'b1;
                 sg_byte  <= host_data;
                 sg_nb    <= a_cnt[2:0];
@@ -5412,6 +5613,12 @@ module pe_engine #(
             end
             // WIN: the window opens in the lane block below (`win_ld`); switched off, refused
             OP_WIN: if (EN_WIN == 0) begin
+              config_err_m <= 1'b1;
+              live_n[cur]  = 1'b0;
+            end
+            // CRC: the unit's registers move in the CRC block above (`crc_wb`). Refused: switched
+            // off, or a CTRL (mod 3) from a lane that does not own the unit (the SER precedent)
+            OP_CRC: if ((EN_CRC == 0) || ((a_mod == 2'd3) && !crc_mine)) begin
               config_err_m <= 1'b1;
               live_n[cur]  = 1'b0;
             end

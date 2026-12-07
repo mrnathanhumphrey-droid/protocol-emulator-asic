@@ -1123,6 +1123,19 @@ SPEC_SYMBOLS = {
     # run_pair's T12_ARMS (RTL-10, timer T12): the start bit's cycle per hold (past 2^15 / 2^16 /
     # 3 x 2^15) is STIMULUS; the samples are judged live against P2's own control run (12-02).
     ("test/run_pair.py", "T12_ARMS"),
+    # 12-06 (the CRC unit, opcode 15): crc_model's CHECKS are the PUBLISHED check values of
+    # three catalogue CRCs (CRC-32, CRC-8/SMBUS, CRC-16/CCITT-FALSE over "123456789") with
+    # their Rocksoft parameters -- external specifications the self-test recomputes against an
+    # independent reference every run, not readings of the design; WIDTHS / CRC_WIDTHS are
+    # START's width encoding (0 / 1 / 2 -> 8 / 16 / 32 bits, the RTL's crc_wsel), the ISA's own
+    # definition. run_crc's ARMS (which configuration, which data bytes, which bit to corrupt)
+    # and MUTANTS (each mutant's predicate) are STIMULUS; every verdict is measured live
+    # against crc_model on tb_crc each run.
+    ("test/crc_model.py", "CHECKS"),
+    ("test/crc_model.py", "WIDTHS"),
+    ("test/pe_isa.py", "CRC_WIDTHS"),
+    ("test/run_crc.py", "ARMS"),
+    ("test/run_crc.py", "MUTANTS"),
     # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
     # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
     ("model/gate_v2_plan.py", "PLANTED"),

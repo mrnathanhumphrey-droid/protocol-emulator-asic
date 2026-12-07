@@ -378,6 +378,10 @@ NOT_STUBBABLE = {
     "test/run_i2s.py": "verdicts in main() from receiver_judge (the words and the WS placement) and sigrok's i2s; priced by its wslate / sdrise must-fire arms",
     "test/run_nec.py": "verdicts in main() from nec_judge (sigrok's ir_nec: leader, address, command, no error) and carrier_judge (period, envelope); priced by its badcmd / fastcarrier must-fire arms",
     "test/run_manch.py": "verdicts in main() from decoder_judge (an edge-interval Manchester decoder, independent of symgen_model) and sigrok's ook; priced by its thomas / skew must-fire arms",
+    # a1/crc (merged into a3/track0 12-06): run_crc was in the suite but in neither table
+    "test/run_crc.py": "verdicts made inline in main() per arm, each judged on the wire "
+                       "against crc_model; priced by its five M_CRC_* mutant builds, each red "
+                       "on exactly its predicted arms",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",
