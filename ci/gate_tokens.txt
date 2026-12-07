@@ -90,6 +90,7 @@ test/run_jtag.py                    ^\s*GATE jtag: PASSED\s*$
 test/run_ps2.py                     ^\s*GATE ps2: PASSED\s*$
 test/run_mdio.py                    ^\s*GATE mdio: PASSED\s*$
 test/run_spiflash.py                ^\s*GATE spiflash: PASSED\s*$
+test/run_spimodes.py                ^\s*GATE spimodes: PASSED\s*$
 test/run_recert.py                  ^\s*GATE recert: PASSED\s*$
 test/run_hold_rule.py               ^\s*GATE hold-rule: PASSED\s*$
 model/gate_lean_build.py            ^\s*GATE lean-build: PASSED\s*$

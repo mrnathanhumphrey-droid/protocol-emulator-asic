@@ -304,6 +304,9 @@ for _g, _s, _p, _w in (
          "MDIO clause-22 frames against tb_t0's PHY peer, judged by run_mdio and sigrok's mdio"),
         ("run_spiflash", "test/run_spiflash.py", "spiflash_*.hex",
          "READ JEDEC ID against tb_t0's SPI flash peer, judged by run_spiflash and sigrok's spiflash"),
+        ("run_spimodes", "test/run_spimodes.py", "spimodes_*.hex",
+         "the READ JEDEC ID transaction in SPI modes 0-3 against tb_t0's flash peer, judged by "
+         "run_spimodes and sigrok's spi + spiflash per mode"),
         ("run_ps2", "test/run_ps2.py", "ps2_*.hex",
          "PS/2 frames from tb_t0's device peer, judged by run_ps2 and sigrok's ps2"),
         ("run_swd", "test/run_swd.py", "swd_*.hex",

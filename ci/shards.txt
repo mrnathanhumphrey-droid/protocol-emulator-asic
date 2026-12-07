@@ -74,6 +74,7 @@ sim2 test/run_jtag.py
 sim2 test/run_ps2.py
 sim2 test/run_mdio.py
 sim2 test/run_spiflash.py
+sim2 test/run_spimodes.py
 sim2 test/run_recert.py
 sim2 model/gate_mutant_kills.py
 sim2 model/gate_sda_hold.py
