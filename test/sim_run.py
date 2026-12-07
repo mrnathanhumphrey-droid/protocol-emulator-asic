@@ -297,6 +297,9 @@ for _g, _s, _p, _w in (
          "CAN-shaped frames into CAN mode (destuff, CRC15, verdicts), judged by run_can"),
         ("run_recv", "test/run_recv.py", "recv_*.hex",
          "the recovered receive (clock recovery) against an off-nominal peer, judged by run_recv"),
+        # Track 0 (12-06): protocol images against tb_t0's independent peers
+        ("run_swd", "test/run_swd.py", "swd_*.hex",
+         "SWD DPIDR reads against tb_t0's SW-DP peer, judged by run_swd and sigrok's swd"),
         ("run_v2e2_backstop", "test/run_v2e2_backstop.py", "v2e2_*.hex",
          "raw images past pe_isa (FT ARM at an FT ARM's PC+1 / PC+2), judged by the V2E2 backstop gate"),
         ("gate_sda_hold", "model/gate_sda_hold.py", "i2cframe_d*.hex",

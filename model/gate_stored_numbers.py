@@ -1092,6 +1092,10 @@ SPEC_SYMBOLS = {
     # lengths, codes) are STIMULUS -- the generator's input extremes; the first edge (SG + LAT + 2)
     # and the waveform are judged live against symgen_model every run (12-02).
     ("test/run_symgen.py", "LAT_CASES"),
+    # Track 0 (12-06): run_swd's FEED is the host STIMULUS (the switch sequence E79Eh and the
+    # request A5h, LSB first, from the ADIv5 spec); the DPIDR read is judged live by the peer,
+    # the host check and sigrok every run.
+    ("test/run_swd.py", "FEED"),
     # run_flags' T11_ARMS (RTL-10, timer T11): the POST's offset against the WAIT's release per
     # arm is STIMULUS; the WAIT's consume (FC = max(release, FP + 1)) is judged live from the
     # bench's FP / FC lines every run (12-02).

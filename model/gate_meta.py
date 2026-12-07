@@ -358,6 +358,11 @@ NOT_STUBBABLE = {
     "test/run_v2e2_backstop.py": "verdict made inline in main() from the bench's S line (live0 / "
                                  "timeout0) and pe_isa's V2E2 refusal per image; priced by its "
                                  "M_V2E2_NO_BACKSTOP arm (the pc1 lane runs on, or the run wedges)",
+    # Track 0 (12-06): judged by a host check AND sigrok, which is pinned in sim2 only -- a
+    # stubbed run would be red for the missing decoder, not for the stub
+    "test/run_swd.py": "verdicts in main() from host_judge (the chip's 40 samples), the peer's "
+                       "lines and sigrok's swd decode; priced by its noswitch / highsample / "
+                       "badpar must-fire arms (and noswitch against sigrok)",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",

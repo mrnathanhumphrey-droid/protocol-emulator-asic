@@ -418,6 +418,10 @@ GATES=(
   # iverilog-only today; sigrok decodes natively on Linux.
   test/run_i2c.py
   test/run_recert.py
+  # Track 0 (12-06): protocol images on the chip as built against tb_t0's independent
+  # peers, each also judged by sigrok's own decoder (pinned 0.7.2 / 0.5.3)
+  # SWD: a DPIDR read (line reset, JTAG-to-SWD, request, ACK, data, parity) -- ~40 s
+  test/run_swd.py
   # HOLD RULE (Wilson 11-11): FW-1's 5 cycles proven at the worst phase --
   # a 4-cycle host fails with a late synchroniser, a 5-cycle host does not.
   test/run_hold_rule.py
@@ -838,7 +842,7 @@ can_run() {
       { command -v "$VL" >/dev/null 2>&1 || [ -n "${PE_VERILATOR:-}" ] \
         || command -v wsl.exe >/dev/null 2>&1; } \
         || { echo "no verilator and no wsl.exe to reach one"; return 1; } ;;
-    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py)
+    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py)
       command -v "$IV" >/dev/null 2>&1 || { echo "iverilog not found (PE_IVERILOG unset and not on PATH)"; return 1; } ;;
     model/gate_reset_audit.py|model/gate_share_coupling.py)
       [ -n "${PE_NETLIST_JSON:-}" ] && [ -f "${PE_NETLIST_JSON:-}" ] \

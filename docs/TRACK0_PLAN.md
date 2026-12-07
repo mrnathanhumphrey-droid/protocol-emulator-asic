@@ -429,3 +429,4 @@ carrier off, so the polarity is chosen so an underrun is silence.
 
 - 2026-12-06: Phase A desk verdicts for all 14 protocols of the re-scoped list (above); no
   gates yet.
+- 2026-12-06: SWD DPIDR -- built: `test/run_swd.py` on `test/tb_t0.v` (SW-DP peer), `GATE swd: PASSED`. Two DPIDR reads (0x2BA01477): host samples == peer == sigrok `swd` (LINERESET, JTAG->SWD, IDCODE, OK, value); non-vacuity: the peer refuses the second loop's switch sequence as a malformed request. Must-fires red: noswitch (ACK 111, and sigrok red), highsample (the clock-high sample race: ACK 001 shifted), badpar (parity). Limit as Phase A: SWCLK 488 kHz (123-cycle LEVEL-driven period), 29 of 120 words.

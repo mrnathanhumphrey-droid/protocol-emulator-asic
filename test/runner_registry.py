@@ -75,6 +75,10 @@ DECLARED = {
     # gated -- by test/run_usbaddr.py and test/run_usbrst.py, both in CI. This
     # file is their shared golden + program + bench driver (it has no verdict
     # of its own), so it is registered as their helper; reported to Wilson.
+    # Track 0 (12-06): the shared driver of the protocol gates (it has no verdict)
+    "test/t0_common.py": ("helper", "test/run_swd.py",
+                          "the protocol bench's build, run and sigrok call, shared by the "
+                          "Track Zero protocol gates (each a CI gate with its own verdict)"),
     "test/usbdev.py": ("helper", "test/run_usbaddr.py",
                        "the USB device's golden, program and bench driver, "
                        "shared by run_usbaddr and run_usbrst (both CI gates)"),
@@ -169,6 +173,9 @@ RESOURCES = {
     "model/gate_store_full.py": _W,
     "test/run_usbaddr.py": _W,
     "test/usbdev.py": _W,
+    # Track 0 (12-06): sigrok runs in WSL off-Linux (t0_common.sigrok)
+    "test/t0_common.py": _W,
+    "test/run_swd.py": _W,
 }
 #: a detected hit that is NOT a use, each with why (measured: the 11-14
 #: inventory ledger shows every one of these runs on the Windows side)

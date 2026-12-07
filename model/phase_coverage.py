@@ -70,6 +70,11 @@ ROWS = {
                        "pair waveform (D+/D-, SHIFTI, self-timed bytes) cycle for cycle; its "
                        "one receive case is functional, and the unclocked sample's sub-cycle "
                        "phase is walked by tb_uartrx and tb_usbrx (IN_SUITE)"),
+    "test/tb_t0.v": ("CHIP_DRIVEN", "Track 0 (12-06): independent protocol peers (SW-DP, JTAG "
+                     "TAP, PS/2 device) that REACT to the chip's own clock edges or, for "
+                     "PS/2, drive a slow clock (kHz) the chip samples by ARM; the claims are "
+                     "protocol-level and also judged by sigrok; the synchroniser's sub-cycle "
+                     "phase is walked by tb_uartrx and tb_usbrx (IN_SUITE), the same pin_in path"),
     "test/tb_recv.v": ("CHIP_DRIVEN", "clock recovery + CAN mode (Wilson 11-26): the chip samples a "
                        "peer's NRZ / CAN frame at the recovered phase; the peer drives in real time "
                        "and does not sample the chip's pins"),

@@ -56,6 +56,11 @@ EXCLUDED = {
     # the swept images do not (the USB lane, the PIT, ARM2, the TX pair):
     # that is said, not hidden -- what the sweep leaves uncovered there is
     # gate_coverage's to report and waive, line by line.
+    "tb_t0.v": (
+        "TRACK 0 PROTOCOL PEERS (12-06). One chip against one independent peer per run, "
+        "selected by +PEER (SW-DP, JTAG TAP, PS/2 device), each written from its protocol's "
+        "standard. Its arms are a peer plus a host feed and a dump for sigrok, judged by "
+        "the runners: `test/run_swd.py` (token `GATE swd: PASSED`), in ci/run_gates.sh."),
     "tb_rt.v": (
         "THE PIT ROUND-TRIP BENCH (11-12): capture -> stage 0..3 -> the emitted "
         "spec, judged by `test/run_pit_rt.py` in `ci/run_gates.sh`. Its arms "
