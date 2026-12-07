@@ -190,6 +190,13 @@ SCRATCH_GENERATORS: dict = {
                " the edge swept cycle by cycle on tb_arm2, judged by pe_engine's FT"
                " flush assertions (K1-K6) and their must-fires, not by the A2 gap",
         "v3": {"no_v3_layer": "test/tb_arm2.v"}},
+    "gate_replay_k6": {
+        "script": "model/gate_replay_k6.py", "pattern": "replayk6_*.hex",
+        "clocked": True,
+        "why": "item 7 (12-07): run_ftflush's FALLTHROUGH images and gate_lane_cert check 26's"
+               " hnpf image traced on tb_arm2 (+K6COLS), judged by the K6 model replay"
+               " (replay_k6: every field, TagProv) and pe_engine's assertions, not by the A2 gap",
+        "v3": {"no_v3_layer": "test/tb_arm2.v"}},
     "run_drive_sample": {
         "script": "test/run_drive_sample.py", "pattern": "ds_*.hex",
         "clocked": True,

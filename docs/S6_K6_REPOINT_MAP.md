@@ -194,3 +194,28 @@ What the chip changed on the Lean side:
 Not yet measured (quick_b7 does not exercise them): **TagProv.surv** (no timeout-survive in the
 trace) and **KeepTag** beyond one edge. Owed: a trace with many in-window edges and a
 timeout-survive.
+
+### On every push: `model/gate_replay_k6.py` (item 7b, 12-07)
+
+The replay now runs in CI on traces simulated from the commit under test: run_ftflush's 16 images
+at five edge phases and check 26's hnpf image at seven (87 runs × 4,000 cycles, 348,000 rows).
+Widening it past `quick_b7` found three places where the replay or the Lean had not caught up with
+the chip; the RTL is canon, and each was fixed on our side:
+
+- **The tag** (`replay_k6.ImageFacts`): the 12-05 rule read the ARM's place off the head's PC and
+  missed a looping lane whose FT ARM sits in the spare behind a head at a higher address (`fall`,
+  `loop`, `plain1`, `dwrace2`: head at word 4, ARM at word 0). The replay now tracks the RTL's own
+  `ft_ne` / `ft_ea` (set at an FT ARM's capture, cleared at the edge word's capture and at the
+  lane's flush; at start-up seeded from the head or spare).
+- **The clocked park**: the replay always passed `park = False`, so `parkft` / `parkqual` could
+  not match. It now decodes it as `l_ckpark` is set: a self-clocked SHIFT / SHIFTIN writing back
+  in its clock's HIGH phase on an open-drain lane with a real clock pin; `hd_w` = the word's delay.
+- **`TagProv.iss`** (Lean, K6Tag): the chip issues an FT ARM's edge word in the same cycle the word
+  ahead of the ARM retires, the ARM in the spare (`dwrace2` row 3005). `iss` now allows a retiring
+  head when the spare is valid and no no-swap writeback; `pbNext_full` shows such an issue is a
+  second fetch, and `capW_run` takes the new case (its capture lands in the new spare, as the RTL's
+  does). Axioms unchanged ({propext, Quot.sound}).
+
+After them: agent 1's 20 `rtl6/surv` traces and all 87 gate runs replay with every field equal
+and TagProv holding. Still owed, unchanged: **a timeout-survive** (0 in all 87 runs; the gate
+reports it, does not require it) and KeepTag beyond one edge.

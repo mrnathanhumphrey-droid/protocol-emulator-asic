@@ -1057,12 +1057,17 @@ def issue_target(P, A, sreq):
 
 
 def pet_index(P, A, sreq, gh):
-    """The tag, in index form: the issue fetches an FT-armed lane's PC+2 (its edge word)."""
+    """The tag, in index form: the issue fetches an FT-armed lane's PC+2 (its edge word), while
+    the lane's head is valid. 12-07 (item 7a): the RTL tags only while the ARM is still in the
+    lane (in the head, or in the spare behind a valid head), so the head is valid. The index
+    form alone tagged issues to K6's flush-keep state (head empty, kept edge word in the spare;
+    legal by Wf6.hf), which broke TagProv.iss on synthetic seeds 0, 1, 3."""
     t = issue_target(P, A, sreq)
     if t is None:
         return False
     w, idx = t
-    return bool(A["armed"][w] and gh["ft"][w] and idx == gh["nr"][w] + 1)
+    return bool(A["armed"][w] and gh["ft"][w] and idx == gh["nr"][w] + 1
+                and head_valid(A["X"]["x"], w))
 
 
 def gh_track(gh, A, ext, A2):
