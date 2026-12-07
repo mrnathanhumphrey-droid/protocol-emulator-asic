@@ -377,6 +377,7 @@ NOT_STUBBABLE = {
     "test/run_dmx.py": "verdicts in main() per arm (wire_judge: slots, BREAK, MAB, every edge on grid; sigrok's dmx512; the busy arm's worst edge); priced by its loose / shortmab / shortbreak must-fire arms",
     "test/run_i2s.py": "verdicts in main() from receiver_judge (the words and the WS placement) and sigrok's i2s; priced by its wslate / sdrise must-fire arms",
     "test/run_nec.py": "verdicts in main() from nec_judge (sigrok's ir_nec: leader, address, command, no error) and carrier_judge (period, envelope); priced by its badcmd / fastcarrier must-fire arms",
+    "test/run_manch.py": "verdicts in main() from decoder_judge (an edge-interval Manchester decoder, independent of symgen_model) and sigrok's ook; priced by its thomas / skew must-fire arms",
     "test/run_recv.py": "verdict made inline in main() (the pushed bytes == the frame, live, "
                         "config_err); priced by its M_RECV_NO_REANCHOR arm and the REC_MASK "
                         "refusal arm",

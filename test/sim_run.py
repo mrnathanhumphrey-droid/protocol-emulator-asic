@@ -313,6 +313,9 @@ for _g, _s, _p, _w in (
          "MDIO clause-22 frames against tb_t0's PHY peer, judged by run_mdio and sigrok's mdio"),
         ("run_spiflash", "test/run_spiflash.py", "spiflash_*.hex",
          "READ JEDEC ID against tb_t0's SPI flash peer, judged by run_spiflash and sigrok's spiflash"),
+        ("run_manch", "test/run_manch.py", "manch_*.hex",
+         "Manchester frames from the symbol generator observed on tb_t0, judged by run_manch's "
+         "edge-interval decoder and sigrok's ook, not by the generator's golden model"),
         ("run_nec", "test/run_nec.py", "nec_*.hex",
          "NEC IR frames (the unit engine and the 38 kHz carrier) observed on tb_t0, judged by "
          "sigrok's ir_nec and run_nec's carrier / envelope reader"),

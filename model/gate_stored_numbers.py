@@ -1092,6 +1092,8 @@ SPEC_SYMBOLS = {
     # lengths, codes) are STIMULUS -- the generator's input extremes; the first edge (SG + LAT + 2)
     # and the waveform are judged live against symgen_model every run (12-02).
     ("test/run_symgen.py", "LAT_CASES"),
+    # run_manch's FEED is the host's frame (preamble, SFD, payload) -- STIMULUS; the decode is measured live every run.
+    ("test/run_manch.py", "FEED"),
     # run_i2s's FEED / WORDS are the host's samples (STIMULUS) and SLOTS the generator's chosen slot lengths (design); the words and WS placement are judged live every run.
     ("test/run_i2s.py", "FEED"),
     ("test/run_i2s.py", "SLOTS"),
