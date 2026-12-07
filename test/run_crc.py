@@ -12,7 +12,7 @@ One chip, test/tb_crc.v. Lane 0 owns the unit (its START); lanes 1-4 are parked.
   TX ON SER (the symbol generator): a 10BASE-T-like Manchester arm (CRC-32, 48 cycles a byte)
     and an NRZ arm (CRC-16 MSB-first): the generator's loads (SG) must be the data bytes then the
     CRC's, and the pins must equal test/symgen_model.py fed those bytes, cycle for cycle.
-  RX CHECK (self-timed SHIFTIN on uio[2] after an edge ARM, D cycles a bit): the bench sends a
+  RX CHECK (self-timed SHIFTIN on uio[2] after an edge ARM, DR cycles a bit): the bench sends a
     start bit, the data, one pad bit (the CTRL CHECK), then the CRC -- true, or with one bit
     flipped (non-vacuity). BRANCH_BIT on VPIN 13 (CRC_OK) drives uio[1] high (pass) or low
     (fail): it must read the model's verdict; CF / CT as above.
@@ -22,7 +22,8 @@ One chip, test/tb_crc.v. Lane 0 owns the unit (its START); lanes 1-4 are parked.
     the EN_CRC = 0 build (the loader refuses opcode 15: bad_op, nothing runs -- runstart's
     declared must-fire); SER bytes 4 cycles apart, past pe_isa's spacing refusal (the CRCOVR
     monitor must fire: a declared must-fire).
-  STATIC: pe_isa accepts every clean arm image and refuses the fault images.
+  STATIC: pe_isa's refusal aggregate (branch_problems, crc_problems in it) accepts every clean
+    arm image and refuses the fault images.
   MUST-FIRES (each a planted RTL mutant; its predicted arms must go RED, the rest stay green):
     M_CRC_NO_INIT          START loads zeros: every init-ones arm
     M_CRC_POLY_BIT         polynomial bit 5 stuck at 0: every arm whose polynomial has it
@@ -58,9 +59,11 @@ BENCH = "test/tb_crc.v"
 RTL = ["src/pe_engine.v", "src/pe_store.v", "src/project.v"]
 GEN = "run_crc"
 PTX, PVD, PRX = 0, 1, 2             # uio[0] TX / symbol-generator A, uio[1] verdict / B, uio[2] RX
-D = 24                              # SHIFT / SHIFTIN bit time (8 D = 192 >= CRC_MIN_SPACING)
+D = 24                              # SHIFT bit time (8 D = 192 >= CRC_MIN_SPACING)
+DR = 48                             # SHIFTIN bit time: the RX lane's period (the branch lane's
+                                    # response r 28 fits T 48; at 24 it is a 1.6a QUEUE refusal)
 T_SYMDEF = 40                       # the SER arms' header period (SYMDEF's delay)
-DELTA = 8                           # the SER arms' CTRL EMIT delay, taken off the SER before it
+DELTA = 24                          # the SER arms' CTRL EMIT delay (>= D*), taken off the SER before it
 BR_W = 40                           # BRANCH_BIT's wait (>= BR_W_MIN)
 RXT = 300                           # the RX stream's first cycle
 SIM_TIMEOUT = 600                   # seconds per simulation
@@ -143,16 +146,16 @@ def tx_image(cfg, data, msb, bt=D):
 
 def rx_image(cfg, data, msb):
     nb = cfg["width"] // 8
-    prog = cfg_words(cfg, D) + [I.act_arm(PRX, 0, 0, half=True), I.act(I.OP_READBIT, PRX, 0, D)]
-    prog += [I.act_shiftin_timed(PRX, D) for _ in data]
-    prog += [I.act_crc_ctrl(I.CRC_CHECK, D, nb)] + [I.act_shiftin_timed(PRX, D) for _ in range(nb)]
+    prog = cfg_words(cfg, DR) + [I.act_arm(PRX, 0, 0, half=True), I.act(I.OP_READBIT, PRX, 0, DR)]
+    prog += [I.act_shiftin_timed(PRX, DR) for _ in data]
+    prog += [I.act_crc_ctrl(I.CRC_CHECK, DR, nb)] + [I.act_shiftin_timed(PRX, DR) for _ in range(nb)]
     k = len(prog)
     # BRANCH_BIT on CRC_OK: taken (1) -> word k + 3 (uio[1] HIGH), else uio[1] LOW
     prog += [I.act_branch_bit(I.VPIN_CRC_OK, 1, k + 3, BR_W),
-             I.act(I.OP_LEVEL, PVD, 0, D), I.act(I.OP_REARM, 0, 0, 500),
-             I.act(I.OP_LEVEL, PVD, 1, D)]
+             I.act(I.OP_LEVEL, PVD, 0, DR), I.act(I.OP_REARM, 0, 0, 500),
+             I.act(I.OP_LEVEL, PVD, 1, DR)]
     hdrs, prog = park(prog)
-    return I.join_image([lane0_hdr(msb)] + hdrs, prog)
+    return I.join_image([lane0_hdr(msb, t=DR)] + hdrs, prog)
 
 
 def sg_cfg(kind, msb):
@@ -180,13 +183,16 @@ def ser_image(cfg, data, msb, kind):
     return I.join_image([h0] + hdrs, prog)
 
 
-def nonowner_image():
-    """lane 0 owns the unit (START); lane 1 sends a CTRL -- refused (config_err)"""
+def nonowner_image(clean=False):
+    """lane 0 owns the unit (START); lane 1 sends a CTRL -- refused (config_err). `clean`: lane
+    1's CTRL is a LEVEL on PIN_NONE instead -- the admissible twin the coverage sweep loads, the
+    CTRL planted at load (test/imgpatch.vh)"""
     prog = cfg_words(CRC32, D) + [I.act(I.OP_LEVEL, PTX, 1, D)]
     lp = I.ACT_BASE + len(prog) * I.ACT_BYTES
     prog += [I.act(I.OP_REARM, 0, 0, 500)]
     l1 = I.ACT_BASE + len(prog) * I.ACT_BYTES
-    prog += [I.act_crc_ctrl(I.CRC_PAUSE, 200), I.act(I.OP_REARM, 0, 0, 500)]
+    prog += [I.act(I.OP_LEVEL, I.PIN_NONE, 0, 200) if clean else I.act_crc_ctrl(I.CRC_PAUSE, 200),
+             I.act(I.OP_REARM, 0, 0, 500)]
     hdrs = [lane0_hdr(False)]
     for n in range(1, I.N_LANES):
         hdrs.append(I.hdr(n + 2, n + 2, 1 if n == 1 else 0, 500, 0, 200, 240, l1 if n == 1 else lp))
@@ -394,10 +400,11 @@ def ncyc_of(name):
     if kind == "ser":
         c = sg_cfg(extra, msb)
         return 600 + nbytes * c.byte_cycles + 8 * c.bit_cycles
-    return RXT + (nbytes * 8 + 2) * D + 600
+    return RXT + (nbytes * 8 + 2) * DR + 600
 
 
 def arm_image(tmp, name):
+    """(image, its scratch path under `tmp`; None when `tmp` is None)"""
     kind, cfg, data, msb, extra = ARMS[name]
     if kind == "tx":
         img = tx_image(cfg, data, msb)
@@ -405,7 +412,50 @@ def arm_image(tmp, name):
         img = ser_image(cfg, data, msb, extra)
     else:
         img = rx_image(cfg, data, msb)
-    return img, write(tmp, name, img)
+    return img, (write(tmp, name, img) if tmp else None)
+
+
+def arm_args(name):
+    """the plusargs of arm `name` (its image aside)"""
+    kind, cfg, data, msb, extra = ARMS[name]
+    ncyc = ncyc_of(name)
+    if kind == "rx":
+        _wd, _wc, _s, nbits, v = rx_stream(cfg, data, msb, extra)
+        return ["+NCYC=%d" % ncyc, "+RXN=%d" % nbits, "+RXH=%x" % v, "+RXT=%d" % RXT, "+RXD=%d" % DR]
+    return ["+NCYC=%d" % ncyc] + feed_args(data)
+
+
+#: THE COVERAGE SWEEP'S CRC ARMS: this gate's own clean arms on tb_crc, and the non-owner
+#: refusal (its clean twin on disk, the CTRL planted at load). The sweep measures REACH; every
+#: verdict stays judged here. Left out: the EN_CRC = 0 build (DEAD_CONFIG), the CRCOVR planted
+#: case and the mutants (red on purpose).
+COV_DIR = "probe_cov_crc"
+#: the images model/gate_wire_feed.py registers as WITNESS (sim), by the names written below (its
+#: rule: the runner names each image it witnesses)
+WITNESSED = ("crc_t_crc32.hex", "crc_t_smbus.hex", "crc_t_ccitt.hex", "crc_t_x25.hex",
+             "crc_t_maxim.hex", "crc_t_bzip2.hex", "crc_t_arc_m.hex",
+             "crc_r_crc32_ok.hex", "crc_r_crc32_bad.hex", "crc_r_smbus_ok.hex",
+             "crc_r_smbus_bad.hex", "crc_r_ccitt_ok.hex", "crc_r_r16x_ok.hex",
+             "crc_r_r16x_bad.hex", "crc_r_bzip2_ok.hex")
+
+
+def coverage_arms():
+    """[(label, plusargs)] for test/benchset.py's tb_crc; images under COV_DIR, "crc_"-prefixed"""
+    os.makedirs(os.path.join(ROOT, COV_DIR), exist_ok=True)
+    assert set(WITNESSED) <= {"crc_%s.hex" % n for n in ARMS}
+    out = []
+    for name in ARMS:
+        img, _p = arm_image(None, name)
+        f = "%s/crc_%s.hex" % (COV_DIR, name)
+        I.write_image(os.path.join(ROOT, f), img)
+        sim_run.cov_image(GEN, os.path.join(ROOT, f))
+        out.append(("crc_" + name, ["+IMG=" + f] + arm_args(name)))
+    f = "%s/crc_f_nonowner.hex" % COV_DIR
+    I.write_image(os.path.join(ROOT, f), nonowner_image(clean=True))
+    sim_run.cov_image(GEN, os.path.join(ROOT, f))
+    out.append(("crc_f_nonowner", ["+IMG=" + f, "+NCYC=1500", "+QUIESCENT"]
+                + I.patch_plusargs(nonowner_image(clean=True), nonowner_image())))
+    return out
 
 
 def run_arm(vvp, tmp, name):
@@ -413,10 +463,8 @@ def run_arm(vvp, tmp, name):
     _img, p = arm_image(tmp, name)
     ncyc = ncyc_of(name)
     if kind == "rx":
-        _wd, _wc, _s, nbits, v = rx_stream(cfg, data, msb, extra)
-        args = ["+NCYC=%d" % ncyc, "+RXN=%d" % nbits, "+RXH=%x" % v, "+RXT=%d" % RXT, "+RXD=%d" % D]
-        return judge_rx(name, cfg, data, msb, extra, sim(vvp, p, args), ncyc)
-    out = sim(vvp, p, ["+NCYC=%d" % ncyc] + feed_args(data))
+        return judge_rx(name, cfg, data, msb, extra, sim(vvp, p, arm_args(name)), ncyc)
+    out = sim(vvp, p, arm_args(name))
     if kind == "tx":
         return judge_tx(name, cfg, data, msb, out, ncyc)
     return judge_ser(name, cfg, data, msb, extra, out, ncyc)
@@ -459,7 +507,7 @@ def main() -> int:
     print("\n  the faults (RTL) and the refusals (pe_isa)")
     for name in ARMS:
         img, _p = arm_image(tmp, name)
-        sp = I.crc_problems(img)
+        sp = I.branch_problems(img)
         if sp:
             probs.append("pe_isa refused the clean arm %s: %s" % (name, sp))
     print("    pe_isa accepts every clean arm image: %s"
@@ -469,7 +517,7 @@ def main() -> int:
     out = sim(vvp, p, ["+NCYC=1500", "+QUIESCENT"])
     f = flt(out)
     ok = f is not None and f[0] == 1
-    sp = I.crc_problems(nonowner_image())
+    sp = I.branch_problems(nonowner_image())
     print("    nonowner   CTRL on lane 1 (lane 0 owns the unit): config_err %s, pe_isa %s"
           % (f[0] if f else None, "refuses" if sp else "*** ACCEPTS"))
     if not ok:
@@ -480,7 +528,7 @@ def main() -> int:
     p = write(tmp, "f_overrun", overrun_image())
     out = sim(vvp, p, ["+NCYC=3000"] + feed_args(DATA4))
     fired = "*** ASSERT pe_engine CRCOVR" in out
-    sp = I.crc_problems(overrun_image())
+    sp = I.branch_problems(overrun_image())
     print("    overrun    four SERs 4 cycles apart: CRCOVR %s, pe_isa %s"
           % ("fires" if fired else "*** SILENT", "refuses" if sp else "*** ACCEPTS"))
     if not fired:

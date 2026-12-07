@@ -168,6 +168,7 @@ fast test/run_window.py
 fast test/run_v2e2_backstop.py
 fast test/run_recv.py
 fast test/run_can.py
+fast test/run_crc.py
 fast model/gate_v2_plan.py
 fast model/gate_lean_anchors.py
 fast model/gate_live_price.py

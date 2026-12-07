@@ -37,7 +37,7 @@ v2 has been taped out.
 |---|---|---|
 | **Die** | 6×4 tiles, 50 MHz | 8×4 tiles, 60 MHz |
 | **Program store** | flops | IHP SRAM macro (256 × 32) |
-| **Instruction set** | 8 opcodes | 19 opcodes, 32-bit action word |
+| **Instruction set** | 8 opcodes | 20 opcodes, 32-bit action word |
 | **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT) |
 | **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open, first routed numbers in** (GitHub `harden.yml`, RTL 4faf044, 12-03): the single-slot-buffer configuration (SPL=1) routed and signed off at 60 MHz -- detailed route 0 violations, slow-corner setup +3.07 ns, hold +0.111 ns at every corner, 55.1 % utilisation; full v2 reached global route at 60.9 % and stopped at the detailed-route progress gate. Hold sign-off re-based 12-03 to 0.15 ns hold uncertainty (5 % on-chip-variation derate kept); full v2 at that setting is routing now. No v2 harden of record yet ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-1 to PHY-6) |
 | **Verification** | every gate green at the tag | the same suite, grown to 146 gates; records that depend on the final layout are declared stale until the v2 lock |
@@ -107,6 +107,7 @@ pins, drive mode, bit spacing, scheduling deadline and program address.
 | decide | `BRANCH_BIT` · `CMP_BRANCH` (byte vs immediate, under a mask) · `LOOP` (per-lane counter) |
 | coordinate | `POST` · `WAIT` (eight counted inter-lane event flags) · `OBSERVE` (read a flag's count without taking it) |
 | generate | `SER` · `SYMDEF` (a shared symbol generator: hardware-timed line codes such as NRZI, Manchester, biphase) |
+| check | `CRC` (one programmable CRC unit on one lane: any polynomial, 8 / 16 / 32 bits, either direction, init and output inversion; it folds the lane's transmitted and received bytes, appends the CRC on transmit and checks it on receive, the verdict read as virtual pin 13) |
 
 Two choices carry most of the weight:
 

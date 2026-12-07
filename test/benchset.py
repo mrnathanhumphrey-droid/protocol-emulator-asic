@@ -400,6 +400,10 @@ CONFIG = {
                   "pygen": [("run_window", "coverage_arms"), ("run_v2e2_backstop", "coverage_arms")]},
     "tb_recv": {"srcs": [], "arms": "FROM_PYGEN",
                 "pygen": [("run_recv", "coverage_arms"), ("run_can", "coverage_arms")]},
+    # the CRC unit (opcode 15, Nathan 12-06): run_crc's 17 clean arms (SHIFT / SER TX append, RX
+    # check pass and fail) and its non-owner refusal (planted at load, +QUIESCENT). Reach only;
+    # run_crc judges. Left out: EN_CRC = 0 (DEAD_CONFIG), the CRCOVR planted case, the mutants.
+    "tb_crc": {"srcs": [], "arms": "FROM_PYGEN", "pygen": ("run_crc", "coverage_arms")},
     "tb_arm2": {"srcs": [], "arms": "FROM_PYGEN",
                 "pygen": [("run_arm2", "coverage_arms"), ("run_ftflush", "coverage_arms"),
                           ("run_arm2", "v2e6_coverage_arms")]},   # V2E6 (12-03): the l_lpw clear

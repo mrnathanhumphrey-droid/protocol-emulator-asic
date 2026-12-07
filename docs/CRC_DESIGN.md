@@ -150,3 +150,29 @@ Agent 1's builder (a1/crc), 12-06. Append-only; each step's commit is named in t
   model; faults (non-owner CTRL, EN_CRC = 0, the CRCOVR planted case); every mutant red on
   exactly its predicted arms. `GATE crc: PASSED` (76 s, iverilog, 1 core). Registered:
   sim_run scratch generator, the two declared must-fire runs in test/monitor_mustfire.py.
+- **Commits:** S1 9619d27, S2 8540acd, S3 34efc9e.
+- **S4 -- the registries and the static gates.** pe_isa: `crc_problems` moved into
+  `branch_problems` (the refusal aggregate gen_op_reads' filler-flip must-fire reads: a REARM
+  filler with its opcode bit 3 flipped is now a lone CRC POLY word, and only the aggregate refuses
+  it). gen_op_reads: CRC in the op list, `crc_payload` an immediate wire (CRC reads no pin index),
+  21 SITES; op_reads.json regenerated. The CTRL sub-command is read through `crc_payload`, not
+  `a_pin`, and `tx_bit` kept to two lines (M_TX_PRELOAD's arm budget). gate_mutant_arms EXPECT and
+  gate_mutant_kills KILLERS for the five mutants; run_crc in ci/run_gates.sh, prepush, the fast
+  shard and gate_tokens; gate_stored_numbers: crc_model CHECKS / WIDTHS, pe_isa CRC_WIDTHS,
+  run_crc ARMS / MUTANTS classified. Coverage: run_crc.coverage_arms (17 clean arms + the
+  non-owner refusal planted at load) on tb_crc in benchset (531 arms), sim_run COV_WRITERS,
+  gate_wire_feed WITNESS (sim) rows for the 15 TX / RX images, v3_table.vh regenerated,
+  branch_budget.json regenerated (+18 images, all certified, nothing else moved). To make the
+  sweep's images admissible the RX arms run at 48 cycles a bit (at 24 the branch lane's r 28 > T
+  24 is a 1.6a QUEUE refusal) and the SER arms' CTRL EMIT at 24 cycles (>= D*). gate_coverage:
+  the 121 anchors re-keyed by the exact difflib map from c77d2f2 (model/reanchor.py's
+  global-shift heuristic stopped on six duplicated texts -- several shifts in one edit), EN_CRC
+  in FALLBACK_SWITCHES / FALLBACK_PASS_MORE and one DEAD_CONFIG point (`if (EN_CRC != 0)`'s
+  else). The CRC block's own branch points are new and UNCLASSIFIED until the sweep reads them.
+  README / V2_STATUS (20 opcodes) and HOST_INTERFACE (opcode 15's row). GREEN: one-encoder,
+  op-reads, mutant-arms, mutant-kills, stored-numbers, gates-complete, except, v2_plan,
+  runner-registry, benchset, wire-feed, admissible-images, gen_branch_budget --check,
+  bench-lint, bench-race, tb-elaborates, rtl-lint (Verilator 5.053, PDK models), slang-lint,
+  reset-audit (on a fresh generic yosys netlist: 21 s, 0.5 GB, 1 core; 101 new CRC flops, all
+  reset). `GATE crc: PASSED` again after the arm-timing changes (83 s). gate_sim_runs is red on
+  `trace_completed (shell)` at the base commit too (not this change).

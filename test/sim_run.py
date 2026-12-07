@@ -360,6 +360,9 @@ COV_WRITERS = {
     "run_v2e2_backstop": ("probe_cov_v2e2", "test/tb_within.v"),
     "run_recv": ("probe_cov_recv", "test/tb_recv.v"),
     "run_can": ("probe_cov_can", "test/tb_recv.v"),
+    # the CRC unit (opcode 15, Nathan 12-06): run_crc's clean arms and its non-owner refusal on
+    # tb_crc -- reach only, run_crc judges
+    "run_crc": ("probe_cov_crc", "test/tb_crc.v"),
 }
 COV_SUFFIX = ".coverage_arms"
 for _m, (_d, _b) in COV_WRITERS.items():

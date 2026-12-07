@@ -22,6 +22,7 @@
   },
   "immediate_ops": [
    "CMP_BRANCH",
+   "CRC",
    "LOOP",
    "SYMDEF"
   ],
@@ -73,6 +74,15 @@
    "q": 0
   },
   "CMP_BRANCH": {
+   "count": 15,
+   "delay": 1023,
+   "level": 1,
+   "mod": 3,
+   "pin": 15,
+   "pinb": 15,
+   "q": 3
+  },
+  "CRC": {
    "count": 15,
    "delay": 1023,
    "level": 1,

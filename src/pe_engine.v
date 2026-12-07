@@ -2892,8 +2892,7 @@ module pe_engine #(
   wire tx_bit   = l_tx[cur][0];
 `else
   wire tx_bit   = l_txv[cur] ? l_tx[cur][0]
-                : cur_cls[C_SHI] ? shi_imm[0]
-                : crc_emit_tx ? crc_stg[0] : (host_valid & host_ord[0]);   // CRC EMIT: the staged byte
+                : cur_cls[C_SHI] ? shi_imm[0] : crc_emit_tx ? crc_stg[0] : (host_valid & host_ord[0]);
 `endif
   // ⛔⛔⛔ THE SAMPLE IS RANGE-GUARDED, AND IT IS ONE WIRE SO THERE IS ONE
   // GUARD. `a_pin` is a 4-bit PROGRAM-CONTROLLED field addressing 0..15 while
@@ -4287,7 +4286,7 @@ module pe_engine #(
           end
           // CTRL from the owner (a non-owner's is refused in the writeback case)
           if (crc_wb && a_mod == 2'd3 && crc_mine) begin
-            case (a_pin[1:0])
+            case (crc_payload[1+BPW+BQW+PINB_W +: 2])                     // CTRL's sub-command: pin[1:0]
               2'd0: crc_acc <= 1'b0;                                   // PAUSE
               2'd1: crc_acc <= 1'b1;                                   // RESUME
               2'd2: begin crc_n <= a_cnt; crc_chk <= 1'b0; crc_idx <= 2'd0; end            // EMIT

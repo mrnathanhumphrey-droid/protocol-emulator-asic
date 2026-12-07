@@ -1719,7 +1719,7 @@ def branch_problems(img):
                     out.append("word %d: LOOP field %s = %d must be zero" % (w, f, x[f]))
     return (out + cmp_byte_problems(img) + loop_problems(img) + arm_problems(img)
             + arm_lane_problems(img) + pair_problems(img) + usb_problems(img)
-            + unread_problems(img) + pin_none_problems(img))
+            + unread_problems(img) + pin_none_problems(img) + crc_problems(img))
 
 
 # ---------------------------------------------------------------------------
@@ -2133,7 +2133,6 @@ def flag_problems(img, d_star):
     probs += flag_lag_problems(img)
     probs += observe_rx_problems(img)
     probs += drive_sample_problems(img)
-    probs += crc_problems(img)
     return probs
 
 

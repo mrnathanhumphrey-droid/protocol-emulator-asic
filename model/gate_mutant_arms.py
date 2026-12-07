@@ -366,6 +366,12 @@ EXPECT = {
     "M_CAN_STUFF6":       (2, None),   # the stuff check at 6 equal bits, USB's count
     "M_CAN_STUFF_NOFLAG": (1, None),   # a 6th equal bit never raises STUFF_ERR
     "M_CAN_CRC_STALE":    (1, None),   # the CRC15 not cleared at the ARM
+    # the CRC unit, opcode 15 (Nathan 12-06): run_crc.py's must-fires
+    "M_CRC_NO_INIT":      (2, None),   # START loads zeros whatever the init bit
+    "M_CRC_POLY_BIT":     (2, None),   # the polynomial's bit 5 stuck at 0
+    "M_CRC_EMIT_HOST":    (2, None),   # crc_emit_on tied to 0: EMIT falls through to the queue
+    "M_CRC_CHECK_ALWAYS_OK": (2, None),  # CRC_OK tied to 1
+    "M_CRC_DIR":          (2, None),   # the direction ignored (always MSB-first)
     "M_CAN_NO_SJW":       (2, None),   # the CAN resync takes the full phase error, no SJW clamp
     "M_CAN_SJW_FIXED":    (2, None),   # 12-06: the clamp back to the fixed 15 cycles (was the RTL until the d/4 fix)
     # ruling CS1: silicon fix #6 undone -- the MISO enable's D unqualified

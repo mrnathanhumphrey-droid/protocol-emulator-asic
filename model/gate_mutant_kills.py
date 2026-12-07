@@ -148,6 +148,10 @@ KILLERS = {
     "M_WIN_LATE_PASS": "test/run_window.py", "M_WIN_NOTE_SIDE": "test/run_window.py",
     "M_WIN_NO_BLIND": "test/run_window.py", "M_WIN_NO_EARLY": "test/run_window.py",
     "M_WIN_PRESCALE_X1": "test/run_window.py", "M_WIN_STALE": "test/run_window.py",
+    # -- the CRC unit, opcode 15 (Nathan 12-06): each red on exactly its predicted arms --
+    "M_CRC_NO_INIT": "test/run_crc.py", "M_CRC_POLY_BIT": "test/run_crc.py",
+    "M_CRC_EMIT_HOST": "test/run_crc.py", "M_CRC_CHECK_ALWAYS_OK": "test/run_crc.py",
+    "M_CRC_DIR": "test/run_crc.py",
     "M_WIN_HI_GT": "test/run_window_top.py",     # top_never x4096 hi 1023 (RTL-15, timer T8)
     "M_FT_HALTS": "test/run_usbaddr.py",         # A7 pending
     "M_FT_NOSKIP": "test/run_usbaddr.py",        # A13b OUT to 7
