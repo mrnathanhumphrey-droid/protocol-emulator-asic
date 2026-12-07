@@ -1092,6 +1092,10 @@ SPEC_SYMBOLS = {
     # lengths, codes) are STIMULUS -- the generator's input extremes; the first edge (SG + LAT + 2)
     # and the waveform are judged live against symgen_model every run (12-02).
     ("test/run_symgen.py", "LAT_CASES"),
+    # run_i2s's FEED / WORDS are the host's samples (STIMULUS) and SLOTS the generator's chosen slot lengths (design); the words and WS placement are judged live every run.
+    ("test/run_i2s.py", "FEED"),
+    ("test/run_i2s.py", "SLOTS"),
+    ("test/run_i2s.py", "WORDS"),
     # run_irig's TIME is the time of day the host encodes into the frame (STIMULUS); the decode, the pulse widths and the unit spacing are measured live every run.
     ("test/run_irig.py", "TIME"),
     # run_i2cread's FEED (A0 10 A1 00 FF: the host's address, pointer and ACK / NACK bytes) and WANT (the target's mem[10h..11h]) are STIMULUS; SM_NS is UM10204 Table 10's Standard-mode minima -- a specification. The verdicts are measured live every run.
