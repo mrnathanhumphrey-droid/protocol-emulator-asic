@@ -432,6 +432,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # theorems lifted onto the RTL-side run (usbdev: lane 0 mixes 2 FT with 21 plain ARMs)
        "stepBPR6_A_eq", "runBPR6_add", "runBPR6_A_eq", "pc1_heldP6", "pc1_readyP6",
        "ready_ft_edge_tagP6",
+       # ... POS-4 (Wilson 12-01) in Lean: a HALF FT edge is K6's step then the rebase past the
+       # flush (ts = edge + l_t / 2); FTWin = FTWinE + no edge rebase this cycle
+       "FTWin_of_off", "stepBPR6_A_reb", "stepBT6_ts_hit", "ready_ft_edge_tagP6H",
        # K6Count.lean (S4c item 3, piece 1a): the closure's counting lemmas for cntA along any
        # run of K6's armed step (CountBK's / CloseBK's, each cycle with its own masked winner)
        "cntA_shift", "cntA_add", "cntA_mono", "cntA_le", "cntA_reach", "cntA_zero_of",
@@ -678,6 +681,17 @@ PREMISES = {
                      "k6_spare_after_arm": ("hW",), "edge_tag": ("hW", "hsp", "hb0"),
                      "k6_timeout_keep": ("hW", "hkeep"), "k6_pc1_first": ("hpet",)},
         "shape": ("hy", "hnc", "harm", "hfl", "hend", "hh"),
+    },
+    # POS-4 (12-06): ft_edge's run theorem -- hF is FTWinE (every armed lane FT, nothing halted);
+    # the edge's own rebase is in the conclusion (ts = edge + off)
+    "ready_ft_edge_tagP6H": {
+        "applies": {"ft_window": ("hF", "hpk", "hwd")},
+        "contract": {"edge_tag": ("hk", "hW"), "fetch_order": ("hk",),
+                     "slot_requester": ("hW",), "scan_ok": ("hW",), "ft_writeback": ("hW",),
+                     "branch1_unbuffered": ("hW",), "k6_same_cycle_capture": ("hW",),
+                     "k6_same_cycle_issue": ("hW",), "ft_arming": ("hW",),
+                     "k6_spare_after_arm": ("hW",), "k6_timeout_keep": ("hW",)},
+        "shape": ("hnc", "hhit"),
     },
     "ready_ft_edge_tagP6": {
         "applies": {"ft_window": ("hF", "hpk", "hwd")},

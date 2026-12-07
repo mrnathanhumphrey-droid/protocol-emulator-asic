@@ -117,18 +117,23 @@ the spare), and on usbdev under host traffic 205 of lane 0's 234 armings are pla
 |---|---|
 | `K6P.stepBPR6` | ArmP's latches (`ft`, `off`, `nt`, `halt`, park, watchdog) on K6's flush step: the flush set is the FT ends only; a plain edge rebases `ts := now + off`; a plain timeout halts; a no-timeout ARM never times out; an FT edge with an offset (`pe6`) also rebases past the flush |
 | `stepBPR6_A_eq`, `runBPR6_A_eq` | on a window where every ARMED lane is FT-latched with a timeout and offset 0, nothing halted, no park and no watchdog (`EngBP.FTWin`), the step IS `stepBT6`, state by state |
-| `pc1_heldP6`, `pc1_readyP6`, `ready_ft_edge_tagP6` | the three cited K6 run theorems on the RTL-side run; RUN_THM for `ft_timeout`, `ft_timeout_rr`, `ft_edge` |
-| `ft_window` (branch_budget.ft_window_drop) | the FT words are slot-ready only where no OTHER lane carries a plain ARM, a HALF FT ARM or a self-clocked SHIFT / SHIFTIN, and the ARM itself is not HALF. Check 13 tests it both ways; must-fire `M_LC_FT_WINDOW_OFF` |
+| `pc1_heldP6`, `pc1_readyP6`, `ready_ft_edge_tagP6H` | the three cited K6 run theorems on the RTL-side run; RUN_THM for `ft_timeout`, `ft_timeout_rr`, `ft_edge` (`ready_ft_edge_tagP6`, offset 0 only, stays as a corollary) |
+| `ft_window` (branch_budget.ft_window_drop) | the FT words are slot-ready only where no OTHER lane carries a plain ARM, a HALF FT ARM or a self-clocked SHIFT / SHIFTIN (the ARM's own HALF is covered by `ready_ft_edge_tagP6H`). Check 13 tests it both ways; must-fire `M_LC_FT_WINDOW_OFF` |
 
-Effect: 2 words on 2 images leave slot-ready (usbdev_dev / usbdev_fpga words 91, 92 -- the HALF
-FT ARM at word 90); usbdev certifies at B 8 with the slot off and on; the record is unchanged.
+Effect: usbdev certifies at B 8 with the slot off and on; the record is unchanged. (Before the
+POS-4 lift below, `ft_window` kept usbdev's words 91, 92 -- the HALF FT ARM at word 90 -- out of
+slot-ready; with it, `ft_window` drops nothing in the corpus.)
 
 **POS-4 (Wilson 12-01) is outside every Lean model so far.** A HALF FALLTHROUGH ARM on the USB
 lane flushes at its edge and then rebases `ts` to edge + `l_t`/2 (measured: usbdev lane 0, `ts` =
 edge + 20, `l_t` 40). K6, ArmFT, ArmP and the first K6P all set `ts := now` at an FT edge; the 8
-usbdev traces that diverged were exactly these edges. K6P now models it (`pe6`), and `FTWin` keeps
-it out of the K6 theorems' window; POS-4's ready-by-edge claim rests on `usbdev.hs_edge_bound`, a
-measured bound. A Lean proof of the HALF FT edge is the next build.
+usbdev traces that diverged were exactly these edges. **Now in Lean (12-06):** K6P models it
+(`pe6`); `stepBPR6_A_reb` -- on an FT-armed state the RTL-side step is K6's step then the edge's
+rebase, which moves only `ts` and the rebase bit -- and `ready_ft_edge_tagP6H`: head valid, the next
+retirement index, `ts` = edge + offset. `ft_edge` cites it; `FTWin` is every armed lane FT, nothing
+halted and no edge rebase this cycle, so the HALF FT ARM's timeout path is K6's step and its PC+1
+stays under `pc1_readyP6`. The edge word's lead over the host's earliest SOP is still
+`usbdev.hs_edge_bound` (measured, 44 cycles against 78).
 
 **The replay (RTL-6, 12-06): 36 of 36 traces GREEN** on `step_b.step_bpr6`, every field of every
 row: quick_b7, parkpp, and all 34 usbdev traces (agent 1's tr_mon on tb_usbdev, fb8bd31, image of
