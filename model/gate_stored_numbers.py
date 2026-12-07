@@ -1096,6 +1096,9 @@ SPEC_SYMBOLS = {
     # request A5h, LSB first, from the ADIv5 spec); the DPIDR read is judged live by the peer,
     # the host check and sigrok every run.
     ("test/run_swd.py", "FEED"),
+    # run_jtag's FEED: the TMS walk (5Fh, 00h, 01h, LSB first) -- STIMULUS from 1149.1's
+    # state diagram; the IDCODE read is judged live by the TAP, the host check and sigrok.
+    ("test/run_jtag.py", "FEED"),
     # run_flags' T11_ARMS (RTL-10, timer T11): the POST's offset against the WAIT's release per
     # arm is STIMULUS; the WAIT's consume (FC = max(release, FP + 1)) is judged live from the
     # bench's FP / FC lines every run (12-02).
