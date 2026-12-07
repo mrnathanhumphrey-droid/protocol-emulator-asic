@@ -178,6 +178,7 @@ RESOURCES = {
     "test/run_swd.py": _W,
     "test/run_jtag.py": _W,
     "test/run_ps2.py": _W,
+    "test/run_mdio.py": _W,
 }
 #: a detected hit that is NOT a use, each with why (measured: the 11-14
 #: inventory ledger shows every one of these runs on the Windows side)

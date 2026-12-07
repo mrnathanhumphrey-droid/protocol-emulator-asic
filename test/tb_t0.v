@@ -26,12 +26,18 @@
  *        odd parity, stop 1), clock half period +PH=<cycles> (default 2400: 12.5 kHz),
  *        DATA changed in the middle of CLK high; frame +PBAD=<i> carries a wrong parity
  *        bit. Dump: bit0 CLK, bit1 DATA.
+ *     4  MDIO PHY (IEEE 802.3 clause 22). MDC = uo_out[1], MDIO = uio[2]. A frame starts
+ *        at the first 0 after >= 32 ones: ST 01, OP (10 read, 01 write), PHYAD, REGAD, TA,
+ *        16 data bits, MSB first, all sampled on MDC rising. Answers PHYAD +PHYAD=<n>
+ *        (default 3): a read drives TA's second bit 0 and the data, each changed AT the MDC
+ *        rise (802.3 allows 0 ns), released after; a write stores the data. Registers: 2 =
+ *        0141h (PHY ID), 16 = 0000h until written. Dump: bit0 MDC, bit1 MDIO.
  *
  *   EV <c> <uo_out[3:0]> <uio_oe> <uio_out>    every change of the chip's drive
  *   RX <c> <data> <lane>                         every received byte
  *   CONT <c> <pin>                               chip and peer drive one uio pin at once
  *   SWDREQ <c> <req hex> <valid> | SWDSW <c> | SWDLR <c> | SWDRESP <c>
- *   JTAGCAP <c> <state> | PS2TX <c> <byte> <badpar>
+ *   JTAGCAP <c> <state> | PS2TX <c> <byte> <badpar> | MDIO <c> <op> <phy> <reg> <data hex>
  *   FLT cfg=<0|1> ovr=<0|1> | DUMPN <samples> | END
  */
 
@@ -258,6 +264,50 @@ module tb_t0;
     end
   endtask
 
+  // ---- PEER 4: the MDIO PHY -----------------------------------------------------
+  reg        md_prev;
+  integer    md_ones, md_n, md_resp, md_phy;
+  reg [31:0] md_sh;
+  reg [15:0] md_reg2, md_reg16, md_out;
+  reg [1:0]  md_op;
+  reg [4:0]  md_pa, md_ra;
+
+  task mdio_step;
+    reg b;
+    begin
+      if (uo_out[1] & ~md_prev) begin
+        b = uio_in[2];
+        if (md_resp >= 0) begin                       // a read: drive at this rise
+          md_resp = md_resp + 1;
+          if (md_resp == 1) begin uio_oe_tb[2] = 1'b1; uio_drv[2] = 1'b0; end      // TA bit 2
+          else if (md_resp <= 17) uio_drv[2] = md_out[17 - md_resp];
+          else begin uio_oe_tb[2] = 1'b0; md_resp = -1; md_ones = 0; end
+        end else if (md_n < 0) begin                  // preamble / idle
+          if (!b && md_ones >= 32) begin md_n = 1; md_sh = 32'h0; end
+          md_ones = b ? md_ones + 1 : 0;
+        end else begin
+          md_sh = {md_sh[30:0], b};
+          md_n = md_n + 1;
+          if (md_n == 14) begin                      // ST(2nd) OP PHYAD REGAD in
+            md_op = md_sh[11:10]; md_pa = md_sh[9:5]; md_ra = md_sh[4:0];
+            if (md_op == 2'b10 && md_pa == md_phy[4:0]) begin
+              md_out = (md_ra == 5'd2) ? md_reg2 : (md_ra == 5'd16) ? md_reg16 : 16'hFFFF;
+              $display("MDIO %0d R %0d %0d %04x", cyc, md_pa, md_ra, md_out);
+              md_resp = 0; md_n = -1;
+            end else if (md_op != 2'b01 || md_pa != md_phy[4:0]) begin
+              md_n = -1; md_ones = 0;                // not ours: wait for a preamble
+            end
+          end else if (md_n == 32) begin              // a write: TA (2) + 16 data bits in
+            if (md_ra == 5'd16) md_reg16 = md_sh[15:0];
+            $display("MDIO %0d W %0d %0d %04x", cyc, md_pa, md_ra, md_sh[15:0]);
+            md_n = -1; md_ones = 0;
+          end
+        end
+      end
+      md_prev = uo_out[1];
+    end
+  endtask
+
   // ---- PEER 3: the PS/2 device ------------------------------------------------
   reg [7:0] ps_byte [0:7];
   integer   ps_n, ps_h, ps_bad;
@@ -305,6 +355,7 @@ module tb_t0;
     if (!$value$plusargs("ID=%h", sw_id)) sw_id = (peer == 2) ? 32'h4BA00477 : 32'h2BA01477;
     jt_id = sw_id;
     if (!$value$plusargs("BYPASS=%d", jt_bypass)) jt_bypass = 0;
+    if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
     if (!$value$plusargs("PN=%d", ps_n)) ps_n = 0;
     if (!$value$plusargs("PH=%d", ps_h)) ps_h = 2400;
     if (!$value$plusargs("PBAD=%d", ps_bad)) ps_bad = -1;
@@ -342,6 +393,8 @@ module tb_t0;
     sw_ones = 0; sw_cap = 0; sw_reqn = -1; sw_resp = -1; sw_pend_at = -1; sw_sh = 16'h0;
     jt_prev = uo_out[1]; jt_st = J_TLR; jt_ir = jt_bypass ? IR_BYPASS : IR_IDCODE;
     jt_dr = 32'h0; jt_irsh = 4'h0;
+    md_prev = uo_out[1]; md_ones = 0; md_n = -1; md_resp = -1;
+    md_reg2 = 16'h0141; md_reg16 = 16'h0000;
     cyc = 0;
     run_started = 1'b1;
     prev_drv = {uo_out[3:0], uio_oe, uio_out};
@@ -364,12 +417,14 @@ module tb_t0;
           1: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uo_out[1]});
           2: $fwrite(fd, "%c", {4'b0, uio_in[0] === 1'b0 ? 1'b0 : 1'b1, uo_out[3], uo_out[2], uo_out[1]});
           3: $fwrite(fd, "%c", {6'b0, uio_in[5] === 1'b0 ? 1'b0 : 1'b1, uio_in[4] === 1'b0 ? 1'b0 : 1'b1});
+          4: $fwrite(fd, "%c", {6'b0, uio_in[2] === 1'b0 ? 1'b0 : 1'b1, uo_out[1]});
           default: ;
         endcase
         nd = nd + 1;
       end
       if (peer == 1) swd_step;
       else if (peer == 2) jtag_step;
+      else if (peer == 4) mdio_step;
     end
     if (fd != 0) $fclose(fd);
     $display("CONTN %0d", ncont);
