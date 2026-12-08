@@ -1,5 +1,5 @@
-# uncovered toggle points of src/project.v: 1813 -- the list behind its TOGGLE_CEILING
-# data: probe_cov/merged.dat -- the 12-08 VER-3 sweep on a1/pitarea with run_pit_s12's three new cases (541 arms x 3 reset modes, 1,623 / 1,623 ok; pinned 5.053, local WSL)
+# uncovered toggle points of src/project.v: 1796 -- the list behind its TOGGLE_CEILING
+# data: probe_cov/merged.dat -- the second 12-08 VER-3 sweep on a1/pitarea with run_pit_s12's four new cases (542 arms x 3 reset modes, 1,626 / 1,626 ok; pinned 5.053, local WSL)
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
@@ -317,7 +317,6 @@
 1 pe_pit s_unit[2]:0->1
 1 pe_pit s_unit[2]:1->0
 1 pe_pit s_unit[3]:1->0
-1 pe_pit sum[13]:1->0
 1 pe_pit sum[19]:1->0
 1 pe_pit sum_n[19]:1->0
 1 pe_pit unary[0]:0->1
@@ -1391,12 +1390,6 @@
 1 pe_pit_s12 cnt_w[7][7]:1->0
 1 pe_pit_s12 cnt_w[7][8]:0->1
 1 pe_pit_s12 cnt_w[7][8]:1->0
-1 pe_pit_s12 dv_d[14]:0->1
-1 pe_pit_s12 dv_d[14]:1->0
-1 pe_pit_s12 dv_d[15]:0->1
-1 pe_pit_s12 dv_d[15]:1->0
-1 pe_pit_s12 dv_d[16]:0->1
-1 pe_pit_s12 dv_d[16]:1->0
 1 pe_pit_s12 dv_d[21]:0->1
 1 pe_pit_s12 dv_d[21]:1->0
 1 pe_pit_s12 dv_d[22]:0->1
@@ -1455,20 +1448,10 @@
 1 pe_pit_s12 g_skip:1->0
 1 pe_pit_s12 n1[8]:0->1
 1 pe_pit_s12 n1[8]:1->0
-1 pe_pit_s12 p16[10]:0->1
-1 pe_pit_s12 p16[10]:1->0
 1 pe_pit_s12 p16[11]:0->1
 1 pe_pit_s12 p16[11]:1->0
-1 pe_pit_s12 p16[12]:0->1
-1 pe_pit_s12 p16[12]:1->0
 1 pe_pit_s12 p16[13]:0->1
 1 pe_pit_s12 p16[13]:1->0
-1 pe_pit_s12 p16[14]:0->1
-1 pe_pit_s12 p16[14]:1->0
-1 pe_pit_s12 p16[15]:0->1
-1 pe_pit_s12 p16[15]:1->0
-1 pe_pit_s12 p16[16]:0->1
-1 pe_pit_s12 p16[16]:1->0
 1 pe_pit_s12 p16[17]:0->1
 1 pe_pit_s12 p16[17]:1->0
 1 pe_pit_s12 p[14]:0->1

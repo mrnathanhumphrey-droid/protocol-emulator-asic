@@ -830,8 +830,9 @@ TOGGLE_CEILING = {
     # dv_d / dv_r, and err latches err_c (a function of dv_d / dv_r) every cycle, so stage 3's
     # values toggled those high bits. No stage-1/2 divide in the suite has a divisor or remainder
     # of 2^14 or more, so the old count was carried by scratch data, not by the divider. Whether a
-    # real divide can reach those bits was settled 12-08 (VER-3): 22 are UNREACHABLE by the SM bound
-    # (check_divider_bound), 48 were paid by s12_phat_top / s12_sm_top, 8 remain (see 12-08 below).
+    # real divide can reach those bits was settled 12-08 (VER-3): 24 are UNREACHABLE (check_divider_bound:
+    # the SM bound, and the remainder bound for dv_r[20]); the other 54 are paid by s12_phat_top /
+    # s12_sm_top / s12_p16_mid (see the two 12-08 entries below).
     # ⚠ 1827 -> 1926 (+99) RE-RECORDED 12-03 with pe_engine's (same sweep, ebfa21e), measured name by
     # name: 160 NEW, 61 PAID. PAID: pe_pit_s12's old divider-side scratch (p_dm 43, w_p16 14, p_sx 2,
     # p_sh 2), gone with the stage-3 store build (pieces 3 + 1, Wilson 12-02). NEW in pe_pit_s12 (119):
@@ -847,11 +848,12 @@ TOGGLE_CEILING = {
     # run_pit_s12's s12_phat_top / s12_sm_top / s12_long_gap: 91 PAID, 0 NEW. pe_pit_s12 51: the
     # divider side dv_d[17..20] 8, dv_r[14..19] 12, err / err_c[13..19] 28, p16[18] 2, s3_d[18] 1.
     # pe_pit_s0 36 (high bits of four_h / half / two_h / med0 / med1 / med_l / m_ans),
-    # pe_pit acc[17] / acc_d[25] 4. Still dark on the divider side: the
-    # 22 points of check_divider_bound (UNREACHABLE by the SM bound), dv_d[14..16] (no swept p16 sets
-    # bits 14..16: s12_phat_top's p16 is 262,144..268,800) and dv_r[20] (a remainder of 2^20 or more
-    # needs SM above 2^20 and a quotient whose partial remainder tops 2^20 -- not yet settled).
-    "src/project.v": 1813,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91
+    # pe_pit acc[17] / acc_d[25] 4.
+    # ⚠ 1813 -> 1796 (-17) 12-08, second VER-3 sweep (542 arms x 3 modes, 1,626 / 1,626 ok) with
+    # s12_p16_mid (p16 120,272): 17 PAID, 0 NEW -- pe_pit_s12 dv_d[14..16] 6, p16[10,12,14..16] 10,
+    # pe_pit sum[13] 1. The divider side is now closed: its 24 dark points are check_divider_bound's
+    # (dv_r[20] by D4, the remainder bound, red-teamed 12-08).
+    "src/project.v": 1796,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -2409,8 +2411,9 @@ def check_capacity_bound(agg, texts=None) -> int:
 
 #: ⭐ VER-3 (12-08): THE DIVIDER'S TOP BITS, UNREACHABLE BY A PROVEN BOUND. pe_pit_s12's shared divider
 #: (stages 1-2 only, b2-i) is 29 / 23 bits; its top bits went dark at b2-i (11-30), when stage 3's
-#: scratch left it. 78 points were dark; 56 are reachable and are swept by run_pit_s12's s12_phat_top
-#: (the divisor p16 past 2^18) and s12_sm_top (the divisor SM past 2^20). These 22 cannot be reached:
+#: scratch left it. 78 points were dark; 54 are reachable and are swept by run_pit_s12's s12_phat_top
+#: (the divisor p16 past 2^18), s12_p16_mid (p16 bits 14..16) and s12_sm_top (the divisor SM past
+#: 2^20). These 24 cannot be reached (22 by D1-D3, dv_r[20] by D4):
 #:   D1 (the writers): dv_d is loaded at exactly 4 sites, plus reset: {8'd0, p} / {4'd0, p16} (the walk),
 #:      {8'd0, min(p, bp)} (S_RIVAL), acc_bk[74:52] = SM (S_RB, S_REF2). p <= 16207 (the bank's last P:
 #:      P_FIRST 4, P_LAST 16384, step max(1, p >> 5)); p16 is 19 bits. So only SM can pass 2^19.
@@ -2422,7 +2425,17 @@ def check_capacity_bound(agg, texts=None) -> int:
 #:   D3 (the divider): dv_r is cleared at every load and stays < dv_d (restoring; dv_try's borrow is
 #:      exact because dv_d < 2^23), so dv_r < 2^21. err_c = rnd ? dv_d - dv_r : dv_r <= dv_d / 2 < 2^20,
 #:      and err is err_c registered.
-#: ⛔ THE BOUND HOLDS ONLY FOR THE PINNED SOURCE. check_divider_bound turns all 22 red on any change.
+#:   D4 (dv_r[20], the remainder bound, 12-08): dv_r >= 2^19 only in the two SM divides (every other
+#:      divisor is < 2^19). There D = 16 SI + floor(SM / 2) and each partial remainder is
+#:      floor(D / 2^s) mod SM <= SM * frac(Q / 2^s), Q = D / SM. The hits are judged against
+#:      A = 16 bp (RB, dv_d = bp) or A = p16 (REF2): |16 x - m A| * 8 <= A, so 16 SI = A SM + E with
+#:      |E| <= hits * A / 8 and Q = A + 1/2 + eta, |eta| <= (|E| + 1) / SM. REF1's p16 is 16 bp exactly
+#:      for bp <= 7 (8 err <= bp forces err 0) and >= 112 for bp 8 (E >= -SM), >= 128 for bp >= 9; at
+#:      A >= 122 SM's own knapsack (m <= 16 x / A + 1/8) stays <= 2^20. Over A in {64, 80, 96} and
+#:      112..121 the worst is A 119: remainder < 1,008,298, margin 40,278 under 2^20. Break point:
+#:      CAP_BITS 3200 (tighter than D2's 3328). Covered by s12_sm_top: dv_r[19]; s12_p16_mid:
+#:      dv_d[14..16] (p16 120,272).
+#: ⛔ THE BOUND HOLDS ONLY FOR THE PINNED SOURCE. check_divider_bound turns all 24 red on any change.
 _DIV_WHY = ("the divisor passes 2^19 only as SM, the bank's hit sum, and SM <= 1,998,726 < 2^21 by the "
             "capacity bound (F1, CAP_BITS 3072, the hit rule m <= x/4 + 1/8, OVF dropped)")
 DIVIDER_BOUND_POINTS = {}
@@ -2435,6 +2448,12 @@ for _b in (21, 22, 23):
         DIVIDER_BOUND_POINTS["pe_pit_s12 dv_r[%d]:%s" % (_b, _e)] = (
             "dv_r bit %d: the remainder stays below the divisor (restoring, cleared at every load)%s; %s"
             % (_b, " and the divisor is 23 bits" if _b == 23 else "", _DIV_WHY))
+for _e in ("0->1", "1->0"):
+    DIVIDER_BOUND_POINTS["pe_pit_s12 dv_r[20]:%s" % _e] = (
+        "dv_r bit 20: only the two SM divides have a divisor past 2^20, and there every partial "
+        "remainder is <= SM * frac(Q / 2^s) with Q = 16 SI / SM + 1/2 near A + 1/2, A = 16 bp or "
+        "REF1's p16 (16 bp exactly for bp <= 7, >= 112 for bp 8); the worst case, A 119, stays below "
+        "1,008,298 < 2^20 at CAP_BITS 3072 (D4; breaks at 3200)")
 for _sig in ("err", "err_c"):
     for _b in (20, 21, 22):
         for _e in ("0->1", "1->0"):
@@ -2461,10 +2480,20 @@ DIVIDER_PINS = [
     ("src/project.v", "load: S_RIVAL", "dv_q <= {14'd0, (p > bp) ? p : bp}; dv_d <= {8'd0, (p > bp) ? bp : p};", 1),
     ("src/project.v", "load: S_RB and S_REF2 (SM)",
      "dv_q <= {acc_bk[51:27], 4'd0} + {7'd0, acc_bk[74:53]}; dv_d <= acc_bk[74:52];", 2),
+    # D4 (dv_r[20]): the rounded quotient, SI, the RB walk at bp, and where p16 comes from
+    ("src/project.v", "m rounds to nearest", "wire [28:0] m_r_c  = dv_q + {28'd0, rnd_c};", 1),
+    ("src/project.v", "SI adds x once per hit", "acc_bk[51:27] <= acc_bk[51:27] + {9'd0, x_iv};", 1),
+    ("src/project.v", "the RB walk runs at bp (each of the 3 entries to S_RB)",
+     "p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end", 3),
+    ("src/project.v", "REF2's p16 is REF1's quotient",
+     "p16 <= dv_q[18:0]; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_REF2;", 1),
 ]
-#: every write of dv_d / dv_r in pe_pit_s12's code text: reset 1 + the 4 loads (dv_d); reset 1 + 2 steps
-#: + 4 loads (dv_r). A new writer is a new divisor (or remainder) the bound has not seen.
-DIVIDER_WRITERS = {"dv_d": 5, "dv_r": 7}
+#: every write of dv_d / dv_r / p16 in pe_pit_s12's code text: reset 1 + the 4 loads (dv_d); reset 1 +
+#: 2 steps + 4 loads (dv_r); 2 clears + REF1 + REF2D (p16). A new writer is a new divisor (or
+#: remainder, or refine-2 period) the bound has not seen.
+DIVIDER_WRITERS = {"dv_d": 5, "dv_r": 7, "p16": 4}
+#: and every entry to S_RB (a 4th entry could start the RB walk at a p other than bp)
+DIVIDER_ENTRIES = {"st <= S_RB;": 3}
 
 
 def _divider_problems(texts=None):
@@ -2489,11 +2518,15 @@ def _divider_problems(texts=None):
         got = len(re.findall(r"\b%s\s*<=" % reg, joined))
         if got != n:
             bad.append("%s has %d writers, want %d" % (reg, got, n))
+    for txt, n in DIVIDER_ENTRIES.items():
+        got = joined.count(txt)
+        if got != n:
+            bad.append("'%s' appears %d times, want %d" % (txt, got, n))
     return bad
 
 
 def check_divider_bound(agg, texts=None) -> int:
-    """VER-3's 22 divider UNREACHABLE toggle points: every pin matches, the writers are the known
+    """VER-3's 24 divider UNREACHABLE toggle points: every pin matches, the writers are the known
     ones, every point is still dark, every reason substantive. `texts`: planted sources (must-fire)."""
     print()
     print("  --- the divider's top bits, UNREACHABLE by the SM bound (VER-3, 12-08) ---")
@@ -2504,7 +2537,7 @@ def check_divider_bound(agg, texts=None) -> int:
     if bad:
         print("    *** THE BOUND NO LONGER DESCRIBES THE SOURCE -- ALL %d ENTRIES ARE STALE."
               % len(DIVIDER_BOUND_POINTS))
-        print("        Re-derive D1-D3 (and the SM knapsack) before keeping them.")
+        print("        Re-derive D1-D4 (the SM knapsack, the remainder bound) before keeping them.")
         rc = 1
     if agg is not None:
         unc = uncovered_points(agg, "src/project.v")
@@ -2807,6 +2840,15 @@ def main() -> int:
     for _lbl, _txt, _want in (
             ("CAP_BITS 3328", {"src/project.v": _pv.replace("CAP_BITS = 384 * 8;", "CAP_BITS = 416 * 8;")},
              "capacity pin: CAP_BITS = 3072 (the capture's bit budget)"),
+            ("CAP_BITS 3200", {"src/project.v": _pv.replace("CAP_BITS = 384 * 8;", "CAP_BITS = 400 * 8;")},
+             "capacity pin: CAP_BITS = 3072 (the capture's bit budget)"),
+            ("p16 not REF1's", {"src/project.v": _pv.replace(
+                "p16 <= dv_q[18:0]; acc_bk <= 75'd0;", "p16 <= dv_q[18:0] - 19'd5; acc_bk <= 75'd0;", 1)},
+             "REF2's p16 is REF1's quotient (0 copies, want 1)"),
+            ("RB not at bp", {"src/project.v": _pv.replace(
+                "begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB;",
+                "begin p <= p; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB;", 1)},
+             "the RB walk runs at bp (each of the 3 entries to S_RB) (2 copies, want 3)"),
             ("p16 20 bits", {"src/project.v": _pv.replace("reg  [18:0] p16;", "reg  [19:0] p16;")},
              "p16 is 19 bits (0 copies, want 1)"),
             ("a 5th divisor", {"src/project.v": _pv.replace(

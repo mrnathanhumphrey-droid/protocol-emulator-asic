@@ -160,10 +160,14 @@ S12_WAVES = {
   # p16 (refine) or SM (the bank's hit sum); its bits 21-22 are UNREACHABLE by the capacity bound
   # (gate_coverage's DIVIDER_BOUND_POINTS).
   #   s12_phat_top: 40 intervals of 16 400 -> P_best 16207 (the bank's last P), p16 262 400:
-  #   the divisor's bits 14..18 (dv_d / dv_r 14..18, err / err_c 13..17)
+  #   dv_d[18] and the remainder / err bits below it (p16 262 144..268 800 leaves dv_d 14..16 clear)
   "s12_phat_top": {0: ivs_wave([16400] * 40)},
-  #   s12_sm_top: P_best 4, SM past 2^20 -> the divisor's bits 19..20 (dv_d / dv_r 19..20,
-  #   err / err_c 18..19)
+  #   s12_p16_mid: 40 intervals P x (1,2,1,3,1,1,2,3,2,1), P = 7517 (a bank grid point) -> p16
+  #   120 272: dv_d[14..16] rise on refine 2's walk and fall on its divide (SM2 67). A constant
+  #   interval near 7 500 is a non-harmonic rival for stage 1; the mixed multiples are not.
+  "s12_p16_mid": {0: ivs_wave([7517 * (1, 2, 1, 3, 1, 1, 2, 3, 2, 1)[j % 10] for j in range(40)])},
+  #   s12_sm_top: P_best 4, SM past 2^20 -> dv_d 19..20, dv_r 19, err / err_c 18..19
+  #   (dv_r[20] is UNREACHABLE by the remainder bound: gate_coverage's DIVIDER_BOUND_POINTS)
   "s12_sm_top": {0: ivs_wave(sm_top())},
   #   s12_long_gap: a UART with one 70 000-cycle idle gap -> one OVF interval walked by PRE, the
   #   bank, refine 2, stage 2 and the ASYNC pass (the walk's OVF branches)
