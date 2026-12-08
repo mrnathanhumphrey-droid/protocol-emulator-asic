@@ -35,8 +35,9 @@ MUST-FIRES, on a temporary copy of the tree:
   M_LEAN_EDGE_BUFFERED  BufEng's buffered word never loads and the buffer never clears: the edge
                  word left in the buffer (Wilson 11-22, K3's buffer clause; EdgeBuf rests on
                  WfB.bh and OrdB.o3, which no longer build)                 -> check 1 red
-  M_LEAN_SWAP_ALWAYS  SwapRen's RTL step flips the select at every retiring writeback (the
-                 no-swap ignored): sim_step no longer builds              -> check 1 red
+  M_LEAN_SWAP_ALWAYS  the RTL's step (RtlStep.selR) flips the select at every retiring writeback
+                 (the no-swap ignored): K6Wf no longer builds (hf6_step, zsel_nowb,
+                 zsel_cases; checked 12-08 -- sim_step until the renaming retired) -> check 1 red
   M_LEAN_K6_UNTAGGED  EngBK.ftk6 ignores the spare's tag (no swap with an untagged word in the
                  spare): K6Wf.hf6_step no longer builds                    -> check 1 red
   M_LEAN_K6_SURV_INDEX  stepBK6 without K5's survive relabel (the surviving fetch keeps its
@@ -248,10 +249,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "oldest_not_buffered", "edge_word_not_buffered_runBK", "edge_word_held_runBK",
        # SecondB.lean (K12 model premise 5, 11-22): a second fetch never lands on an empty lane
        "secB_step", "secB_run", "second_head_valid", "capSlot_second",
-       # SwapRen.lean (K12 Part A, 11-22): the RTL no-swap writeback is BufEng up to a renaming
-       "ren_portNextB", "ren_capTo", "ren_capBuf", "ren_loadToR", "sim_step",
-       # SwapRenK.lean (Part A lift L1 + L2, 11-22): through the flush and the armed step
-       "renK_base", "ren_keepSlot", "simK_step", "winA_not_armed", "renA_arms", "simA_step",
+       # (SwapRen / SwapRenK, the renaming, retired 12-08: stage 2; K6Quiet.stepBR_none is
+       # sim_step's content at the empty renaming)
+       "winA_not_armed",
        # ArmRel.lean (K11 derived, Wilson 11-22): an armed lane is not released before its edge
        "K11At_of_unreleased", "edgeFirst_step", "edgeFirst_runBA", "armed_unreleased_runBA",
        "K11At_runBA",
@@ -259,8 +259,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "hit_tmo_excl", "picked_armed_ends", "K11At_unless_ending", "stepBT_eq_stepBA",
        "armInvT_step", "armInvT_runBT", "arming_cover", "ends_at_edge",
        "keepTs_none", "stepBT_tmo_ts", "stepBT_tmo_reb",
-       # RtlRun.lean (piece 5's reference, 11-22): the RTL-side armed run, both FT paths
-       "renA_tmo", "renA_ends", "renK_keepTs", "simT_step",
+       # (RtlRun retired 12-08: stepBTR, the RTL-side armed run, moved to ArmP)
        # ArmP.lean (agent 1's replay 11-23): the plain ARM end, HALF, the plain timeout's halt
        "rebase_none", "haltP_none", "pe_not_fl", "stepBPR_nt_no_tmo", "winA_halt",
        "stepBPR_A_eq", "stepBPR_pe_ts", "stepBPR_pe_reb", "stepBPR_pe_rel", "stepBPR_ph_halt",
@@ -315,8 +314,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "stepBQ2_arm2_keep", "armOK_arm2", "armOK_plain", "armEdges_qual", "armEdges_level",
        # K6Spec.lean (11-24, Wilson option 2, stage S0): the spec engine's step on K6's placement
        # (the RTL's flush / armed step with the no-swap computed on the state, ft_k6) and its quiet
-       # lemma -- off K6's cases it is BufEng's step; the empty renaming is the identity
-       "renE_of_false", "ren_of_false", "renK_of_false", "renA_of_false", "nwK_false",
+       # lemma -- off K6's cases it is BufEng's step (K6Quiet, 12-08: through stepBR_none, the
+       # RTL's step with no no-swap = BufEng's, no renaming)
+       "loadToR_none", "stepBR_none", "nwK_false",
        "stepBK6_quiet", "stepBT6_quiet",
        # K6Wf.lean (11-24, option 2, stage S1a): well-formedness on K6's placement (Wf6) kept by
        # the new step -- HeadFirst / the buffer / SpareFill weakened exactly where the no-swap
@@ -888,7 +888,7 @@ SCRATCH_MUTANTS = {
     "M_LEAN_CONST": "proof_constants.json's pending_slack moved by one, in a temp copy of the tree",
     "M_LEAN_PREMISE_UNLISTED": "an extra hypothesis planted in ready_pc1_plain_BK's signature, "
                                "in a temp copy of the tree",
-    "M_LEAN_SWAP_ALWAYS": "SwapRen's RTL step flips the select at every retiring writeback (the "
+    "M_LEAN_SWAP_ALWAYS": "the RTL's step (RtlStep) flips the select at every retiring writeback (the "
                           "no-swap ignored), in a temp copy of the tree",
     "M_LEAN_EDGE_BUFFERED": "BufEng's buffered word never loads and the buffer never clears (the "
                             "edge word left in the buffer), in a temp copy of the tree",

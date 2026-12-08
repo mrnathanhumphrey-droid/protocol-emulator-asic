@@ -1,4 +1,5 @@
-import JLane.RtlRun
+import JLane.ArmT
+import JLane.RtlStepK
 /-!
 # Brick R6 — the plain ARM end and HALF on the RTL-side armed run (agent 1's replay, 11-23)
 
@@ -153,6 +154,16 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
   (isFT : EngB → Bool) (offW : EngB → Nat) (ntW : EngB → Bool)
   (isPark : EngB → Bool) (hdW : EngB → Nat)
+
+/-- **One cycle of the RTL-side armed run, both FT paths** (moved from `RtlRun` 12-08, when the
+renaming retired: `stepBPR` with every latch FALLTHROUGH is this step, `stepBPR_A_eq`).
+`model/step_b.py`'s `step_btr` transcribes it. -/
+def stepBTR (nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : EngBA) : EngBA :=
+  { X := EngBK.keepTs (A.tmo win) A.X
+      (stepBKKR P (winA win A.armed) usb sreq nw (A.ends win) (A.tmo win) pet k A.X)
+    armed := fun l => if A.ends win l = true then false
+      else if A.arms P isArm l = true then true else A.armed l
+    armE := fun l => if A.arms P isArm l = true then edge A.X.x.e.now l else A.armE l }
 
 /-- **One cycle of the RTL-side armed run with the plain end.** -/
 def stepBPR (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) : EngBP where

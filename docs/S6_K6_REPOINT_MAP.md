@@ -20,8 +20,15 @@ PREMISES) still names the old run's theorems, and those still build.
   and the superseded COMPOSITION `slot_on_composition`; 819 theorems at the gate. Contract prose
   repointed to K6 (`K6Close.noDec_pickO`, `K6Tag.TagProv`, `K6Keep.KeepTag`). No listed theorem now
   uses `ft_placement`, `ft_startup_order` or `edge_timing` (K10): K6 runs the RTL's own placement and
-  needs no K10. Stage 2 (owed): SwapRen, SwapRenK, RtlRun -- still imported by K6P, K6Quiet, FtDrop,
-  ArmQ, ArmQInv, ArmL2. Kept: ArmP/ArmW, ComposeB, OrderK, FlushHeld, HfreeB (live dependents).
+  needs no K10.
+- **Stage 2 (12-08): the renaming retired.** SwapRen, SwapRenK and RtlRun deleted. Their users took
+  what they needed: `ArmP` holds `stepBTR` (Python `step_btr` vs Lean: 100 random cases, 0
+  mismatches, `model/diff_step_btr.py`); `FtDrop` imports `RtlStepK`; `K6Quiet`'s quiet lemmas
+  rest on `stepBR_none` (with no no-swap the RTL's step IS BufEng's -- `sim_step` at the empty
+  renaming, the renaming taken out). 803 theorems. `M_LEAN_SWAP_ALWAYS` is now killed by K6Wf
+  (`hf6_step`, `zsel_nowb`, `zsel_cases`). `k5_timeout_survive` step 1 cites FtDrop's three
+  theorems (the sims that carried `hsurv` are gone). Kept: ArmP/ArmW, ComposeB, OrderK, FlushHeld,
+  HfreeB (live dependents).
 
 ## COMPOSITION `slot_on_composition`, step by step
 

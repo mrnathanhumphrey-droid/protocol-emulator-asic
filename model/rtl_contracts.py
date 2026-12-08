@@ -73,7 +73,7 @@ RTL_CONTRACTS = {
                 "REQ / WAIT",
         "issue_path": "(A) scan issue (Wilson 11-20)",
         "lean": "FlushKill.kill_files_nothing, RestartB.kill_prov_runBK; RTL-side step "
-                "SwapRenK.stepBKKR (tm, per path): FtDrop.ft_tmo_kill / ft_tmo_spare / "
+                "RtlStepK.stepBKKR (tm, per path): FtDrop.ft_tmo_kill / ft_tmo_spare / "
                 "ft_edge_kill / kill_files_nothingR; model must-fires model/mf_k5.py (overkill, "
                 "underkill)",
         "must_fire": {"status": PRESENT, "name": "M_FT_NO_PKILL"}},
@@ -88,11 +88,11 @@ RTL_CONTRACTS = {
                 "PC+2 is invalidated. At the edge the select flips to the spare-held edge word "
                 "(K3: only the select moves); a buffered or capturing edge word goes into the "
                 "head. This is hord: the edge word is never the head a retirement consumes. The "
-                "fetch order stays edge word first. The model's spec engine (BufEng / OrderT) "
-                "describes the same run with head and spare exchanged on a no-swap lane: the "
-                "renaming (SwapRen / SwapRenK / RtlRun) maps the RTL-side run onto it, and its "
-                "keep-flush at the timeout (the select moving to PC+1) is that mirror, not a "
-                "swap in the RTL. If the path reaches PC+2 it is refetched normally (11-20 1a). "
+                "fetch order stays edge word first. The old spec engine (BufEng / OrderT) "
+                "described the same run with head and spare exchanged on a no-swap lane, through "
+                "a renaming (retired 12-08); K6's spec engine is the RTL's step (K6Spec.stepBK6), "
+                "and the keep-flush at the timeout (the select moving to PC+1) is no swap in "
+                "the RTL. If the path reaches PC+2 it is refetched normally (11-20 1a). "
                 "PC+1 captured by the deadline is a lemma (from T >= FILL + L, ruling 1b), so no "
                 "late PC+1 exists to kill. THE DROP COVERS A WORD THAT LEAVES THE BUFFER IN THAT SAME CYCLE (V2E1, "
                 "Wilson 11-24): a buffered PC+2 the load moves into the emptied spare that cycle is "
@@ -609,7 +609,7 @@ COMPOSITION = {
              "theorems": ("decListR_len", "mem_decListR", "pair_decListR", "grid_run", "hM_grid",
                           "wb_close_mixed")},
         ]},
-    # K5 per path (Wilson 11-24): the RTL-side step follows the RTL (SwapRenK.stepBKKR with tm);
+    # K5 per path (Wilson 11-24): the RTL-side step follows the RTL (RtlStepK.stepBKKR with tm);
     # the spec engine FlushKill.stepBKK -- every composition theorem's -- still kills every
     # in-flight fetch of a flushed lane, so simK_step / simT_step carry `hsurv` (no timeout meets
     # its kept word in flight). A run where a PC+1 refill survives a timeout (4141) is not yet
@@ -621,10 +621,11 @@ COMPOSITION = {
     "k5_timeout_survive": {
         "status": "proved",
         "steps": [
-            {"step": "the RTL-side step follows K5 per path; the simulation premised on hsurv",
+            # 12-08: the renaming's simulations (simK_step / simT_step, which carried hsurv) retired
+            # with SwapRenK / RtlRun (stage 2, Nathan's go); the step's content is FtDrop's
+            {"step": "the RTL-side step follows K5 per path",
              "status": "proved",
-             "theorems": ("simK_step", "simT_step", "ft_tmo_kill", "ft_tmo_spare",
-                          "ft_edge_kill")},
+             "theorems": ("ft_tmo_kill", "ft_tmo_spare", "ft_edge_kill")},
             {"step": "the spec engine under K5 per path (a PC+1 refill surviving a timeout, "
                      "4141): stepBKK / runBK with the timeout flag, or a bound showing the "
                      "survivor's earlier capture never raises a certified figure",

@@ -12,14 +12,14 @@ and its quiet lemma; nothing downstream is re-pointed yet (S1-S5).
   1's tagged filing (`rule1`), K5 per path (`tm`) -- with the no-swap decision no longer a free run
   input: `nwK ftw X l = ftw l && X.ftk6 l`, agent 1's `ft_k6` computed on the state at an FT ARM's
   writeback (`ftw`, abstract like `isArm`). `stepBT6` is the same on the armed run (`stepBTR`).
-* **The quiet lemma** (in `K6Quiet` since S5a, 11-29: it goes through the renaming's
-  simulations; nothing else in K6 imports the renaming). Where nothing K6-specific fires this cycle -- no FT writeback chooses the
+* **The quiet lemma** (in `K6Quiet` since S5a, 11-29; through `stepBR_none` since the renaming
+  retired 12-08). Where nothing K6-specific fires this cycle -- no FT writeback chooses the
   no-swap (`nwK` all false), no timeout meets its kept word in flight (K5's survive case), no
   tagged filing differs from BufEng's (`R1Quiet`) -- on a well-formed state (`WfBK`: in particular
   a buffered word only behind a valid head) the new step IS BufEng's flush step `stepBKK` (resp.
   `stepBT`), the ghost tags aside. Proofs about the spec engine's non-FT behaviour carry over
-  through this one lemma: `stepBK6_quiet`, `stepBT6_quiet`. They are the simulations
-  `simK_step` / `simT_step` at the empty renaming, where every renaming premise is vacuous.
+  through this one lemma: `stepBK6_quiet`, `stepBT6_quiet` (until 12-08 the renaming's simulations
+  at the empty renaming; now `K6Quiet.stepBR_none`: with no no-swap the RTL's step is BufEng's).
 
 What is NOT quiet -- an armed no-swap lane (its head empty while the spare holds the edge word),
 2b's refill past it, 3b's requester on it, K5's survive -- is S1's invariants and S2's layers.

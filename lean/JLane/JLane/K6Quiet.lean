@@ -1,35 +1,76 @@
 import JLane.K6Spec
-import JLane.RtlRun
 /-!
 # K6's quiet lemmas (S0), apart from K6's step (S5a, 11-29)
 
 Where nothing K6-specific fires, K6's step is BufEng's flush step (`stepBK6_quiet`) and armed step
-(`stepBT6_quiet`) -- the simulations `simK_step` / `simT_step` at the empty renaming. They are the
-only K6 results that go through the renaming, so they sit here and the rest of K6 imports the
-RTL's step alone (`RtlStepK`).
+(`stepBT6_quiet`). Until 12-08 these went through the renaming's simulations (`SwapRen.sim_step`,
+`SwapRenK.simK_step`) at the empty renaming; the renaming is retired (stage 2, Nathan's go), and
+they rest on `stepBR_none` here: with no no-swap writeback the RTL's buffered step IS BufEng's
+(`sim_step`'s content at the empty renaming, the renaming taken out).
 -/
 namespace JLane
 
-/-! ### The empty renaming is the identity -/
+/-- The armed state with the ghost tags cleared. -/
+def EngBA.untagA (A : EngBA) : EngBA := { A with X := A.X.untag }
 
-theorem renE_of_false (ns : Lane → Bool) (e : Engine) (h : ∀ l, ns l = false) : renE ns e = e := by
-  cases e
-  unfold renE
-  congr
-  funext l
-  simp [h l]
+/-! ### With no no-swap, the RTL's step is BufEng's -/
 
-theorem ren_of_false (ns : Lane → Bool) (x : EngB) (h : ∀ l, ns l = false) : ren ns x = x := by
-  unfold ren
-  rw [renE_of_false ns x.e h]
+/-- The RTL's head-first load is BufEng's spare load: a buffered word sits behind a valid head
+(`WfB.bh`), so the empty slot it loads into is the spare. -/
+theorem loadToR_none (x : EngB) (hW : WfB x) (l : Lane) (s : Slot) :
+    loadToR x l s = loadTo x l s := by
+  unfold loadToR loadTo
+  cases hb : x.buf l with
+  | false => simp
+  | true =>
+    have hv : x.e.headValid l = true := hW.bh l hb
+    rw [hv]
+    cases hs : decide (s = !x.e.sel l) <;> simp_all
 
-theorem renK_of_false (ns : Lane → Bool) (X : EngBK) (h : ∀ l, ns l = false) : renK ns X = X := by
-  unfold renK
-  rw [ren_of_false ns X.x h]
-
-theorem renA_of_false (ns : Lane → Bool) (A : EngBA) (h : ∀ l, ns l = false) : renA ns A = A := by
-  unfold renA
-  rw [renK_of_false ns A.X h]
+/-- **The RTL's step with no no-swap writeback is BufEng's step.** -/
+theorem stepBR_none (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
+    (sreq : EngB → Option Lane) (x : EngB) (hW : WfB x) :
+    stepBR P win usb sreq (fun _ => false) x = stepB P win usb sreq x := by
+  have hld := fun l s => loadToR_none x hW l s
+  apply EngB.ext'
+  · apply Engine.ext'
+    · rfl
+    · funext l s
+      show actvR P x l s = actvB P x l s
+      unfold actvR actvB
+      rw [hld l s]
+    · funext l
+      show selR P (fun _ => false) x l = selNext P x.e l
+      simp [selR]
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · rfl
+    · funext l s
+      show npfR P x l s = npfB P x l s
+      unfold npfR npfB
+      rw [hld l s]
+  · funext l
+    show bufR x l = bufB x l
+    unfold bufR bufB
+    rw [hld l true, hld l false]
+    congr 1
+    unfold loadTo Engine.spareValid
+    cases hq : x.e.sel l <;> cases x.buf l <;> simp
+  · rfl
+  · rfl
+  · funext l s
+    show sqR x l s = sqB x l s
+    unfold sqR sqB
+    rw [hld l s]
+  · rfl
+  · rfl
+  · rfl
 
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
@@ -50,19 +91,38 @@ theorem stepBK6_quiet (ftw fl tm : Lane → Bool) (pet : Bool) (k : Lane → Nat
     (hW : WfBK X) (hQ : X.Quiet6 P win usb sreq ftw fl tm pet k) :
     (stepBK6 P win usb sreq ftw fl tm pet k X).untag = (stepBKK P win usb sreq fl k X).untag := by
   obtain ⟨hn, hsurv, hq⟩ := hQ
-  have hns : ∀ l, (fun _ : Lane => false) l = false := fun _ => rfl
-  have hK := simK_step P win usb sreq (fun _ => false) (fun _ => false) fl tm pet k X hW
-    (fun _ h => by simp at h) (fun _ h => by simp at h) (fun _ h => by simp at h)
-    (fun _ h => by simp at h) (fun _ h => by simp at h)
-    (by rw [ren_of_false _ _ hns]) (fun _ h => by simp at h)
-    (by rw [renE_of_false _ _ hns]) (fun _ h => by simp at h)
-    (fun f _ => ⟨by rw [renE_of_false _ _ hns], fun _ h => by simp at h⟩)
-    (by rw [renE_of_false _ _ hns]) (fun _ _ h => by simp at h) hsurv
-    (by rw [renK_of_false _ _ hns]; exact hq)
-  rw [renK_of_false _ _ hns] at hK
-  have hns' : ∀ l, (((fun _ : Lane => false) l || (fun _ : Lane => false) l) && !fl l) = false :=
-    fun _ => by simp
-  rw [renK_of_false _ _ hns'] at hK
+  have hr := rule1_quiet P win usb sreq (fun _ => false) X pet hq
+  have hb := stepBR_none P win usb sreq X.base hW.wf
+  have hK : (stepBKKR P win usb sreq (fun _ => false) fl tm pet k X).untag
+      = (stepBKK P win usb sreq fl k X).untag := by
+    apply EngBK.ext'
+    · show (stepBKKR P win usb sreq (fun _ => false) fl tm pet k X).x
+          = (stepBKK P win usb sreq fl k X).x
+      unfold stepBKKR stepBKK
+      simp only []
+      rw [hr, hb]
+    · show (if X.x.e.pst = .cap then false
+          else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait))
+            && !(tm X.x.e.pl && decide (X.x.psq = k X.x.e.pl))))
+        = (if X.x.e.pst = .cap then false
+          else X.pkill || (fl X.x.e.pl && (decide (X.x.e.pst = .req) || decide (X.x.e.pst = .wait))))
+      by_cases hc : X.x.e.pst = .cap
+      · rw [if_pos hc, if_pos hc]
+      · rw [if_neg hc, if_neg hc]
+        cases hfl : fl X.x.e.pl
+        · simp
+        · cases htm : tm X.x.e.pl
+          · simp
+          · by_cases hrw : X.x.e.pst = .req ∨ X.x.e.pst = .wait
+            · have hne := hsurv _ hfl htm rfl hrw
+              simp [hne]
+            · have h1 : X.x.e.pst ≠ .req := fun h => hrw (Or.inl h)
+              have h2 : X.x.e.pst ≠ .wait := fun h => hrw (Or.inr h)
+              simp [h1, h2]
+    · rfl
+    · rfl
+    · rfl
+    · rfl
   have hs : X.survK fl tm k = false := by
     cases h : X.survK fl tm k
     · rfl

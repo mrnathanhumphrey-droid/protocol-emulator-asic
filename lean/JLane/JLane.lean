@@ -94,11 +94,8 @@ import JLane.EdgeBuf
 import JLane.SecondB
 import JLane.RtlStep
 import JLane.RtlStepK
-import JLane.SwapRen
-import JLane.SwapRenK
 import JLane.ArmRel
 import JLane.ArmT
-import JLane.RtlRun
 import JLane.ArmP
 import JLane.ArmW
 import JLane.ArmQ

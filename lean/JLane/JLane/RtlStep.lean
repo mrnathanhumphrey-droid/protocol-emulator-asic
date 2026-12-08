@@ -4,9 +4,9 @@ import JLane.SecondB
 
 `stepBR` -- the RTL's buffered engine (piece 3's rules: no swap at a no-swap FT ARM writeback, the
 load into an empty head first, the buffer clearing exactly when it loads) -- and its parts, moved
-out of `SwapRen` unchanged (every name kept). K6's step (`K6Spec.stepBK6`) is built on it; the
-renaming (`SwapRen`, `SwapRenK`, `RtlRun`) still relates it to BufEng's step for the old armed run
-until S6 repoints the registry.
+out of `SwapRen` unchanged (every name kept). K6's step (`K6Spec.stepBK6`) is built on it. The
+renaming that related it to BufEng's step (`SwapRen`, `SwapRenK`, `RtlRun`) retired 12-08; with no
+no-swap writeback it IS BufEng's step (`K6Quiet.stepBR_none`).
 
 Must-fire `M_LEAN_SWAP_ALWAYS` (gate_lean_build) plants here: the select flipped at every
 retiring writeback.

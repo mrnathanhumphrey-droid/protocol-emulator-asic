@@ -357,8 +357,8 @@ SCRATCH = {
     # K3's buffer clause (Wilson 11-22): a planted step leaving the edge word in the buffer --
     # the invariants EdgeBuf rests on no longer build, gate lean-build reds (CI, lean shard)
     "M_LEAN_EDGE_BUFFERED": "model/gate_lean_build.py",
-    # K12 Part A (11-22): the RTL step swapping at every writeback -- SwapRen.sim_step no longer
-    # builds, gate lean-build reds (CI, lean shard)
+    # K12 Part A (11-22): the RTL step swapping at every writeback -- K6Wf (hf6_step, zsel_*) no
+    # longer builds (sim_step until the renaming retired 12-08), gate lean-build reds (CI, lean shard)
     "M_LEAN_SWAP_ALWAYS": "model/gate_lean_build.py",
     # option 2, S1a (11-24): ft_k6 ignoring the spare's tag -- K6Wf.hf6_step no longer builds,
     # gate lean-build reds (CI, lean shard)

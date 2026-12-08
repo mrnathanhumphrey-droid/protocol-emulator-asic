@@ -1,4 +1,4 @@
-"""Differential sign-off: model/step_b.py's step_btr against Lean RtlRun.stepBTR via #eval.
+"""Differential sign-off: model/step_b.py's step_btr against Lean ArmP.stepBTR via #eval.
 
 Random states and inputs (every field random, reachable or not); each case is written as Lean
 definitions, stepBTR is evaluated by Lean (`lake env lean`, a temp file outside the library),

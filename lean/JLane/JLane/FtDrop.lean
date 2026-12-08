@@ -1,4 +1,5 @@
-import JLane.SwapRenK
+import JLane.RtlStepK
+import JLane.FlushHeld
 /-!
 # Lemma (b) restated: what a FALLTHROUGH timeout leaves (11-24, agent 1's probe; K5 per path)
 
