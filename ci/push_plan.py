@@ -1,7 +1,8 @@
 """THE PUSH PLAN -- which test shards a push needs, from what it changed (Nathan + Wilson 11-25).
 
 The 11-15 account suspension coincided with 63-64 test jobs per push (11 shards + 47 meta-seams, all at
-once). A push now runs ONE runner at a time, and only the shards its changes call for:
+once). A push now runs at most MAX_PARALLEL runners at a time (Nathan 12-07: 3), and only the shards its
+changes call for:
 
     docs/** or *.md only            -> no shard (docs.yaml builds the datasheet)
     src/** or info.yaml (the RTL)   -> fast only ("fast-only go", Nathan 12-03; was every shard from 11-25):
@@ -14,8 +15,10 @@ once). A push now runs ONE runner at a time, and only the shards its changes cal
                                        (a file no shard owns -> fast)
     anything else (ci/, .github/, scripts)
                                     -> fast
-The chosen shards run IN SEQUENCE. If their measured minutes (ci/ci_chunks.json "minutes") exceed one job's
-budget they are split into consecutive chunks, still one runner at a time (test.yaml: max-parallel 1).
+The chosen shards are spread over up to MAX_PARALLEL chunks (longest first, each onto the least-loaded chunk
+it fits under job_budget_min), and the chunks run side by side (test.yaml: max-parallel 3, Nathan 12-07 --
+"no need to go 4 but it gets the pipeline free faster"). A shard that fits no chunk opens another, which
+queues behind the first three. Until 12-07 the chunks ran one runner at a time, so a cov push took cov + the rest.
 The 47 slow meta-seams never run on a push; they are the dispatched full suite's.
 
     python ci/push_plan.py <base_sha> <head_sha>     -> prints  shards=[...]  and  chunks=[...]  (GitHub output)
@@ -28,6 +31,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+MAX_PARALLEL = 3          # test.yaml's `test` matrix max-parallel; model/gate_ci_budget.py holds both to it
 ROOT = os.path.dirname(HERE)
 
 
@@ -65,15 +69,15 @@ def plan(files):
 def chunks(shards):
     c = json.load(open(os.path.join(HERE, "ci_chunks.json"), encoding="utf-8"))
     mins, budget = c["minutes"], c["job_budget_min"]
-    out, cur, t = [], [], 0
+    bins = []                                   # [[shards], minutes]
     for s in sorted(shards, key=lambda s: -mins.get(s, 60)):
         m = mins.get(s, 60)
-        if cur and t + m > budget:
-            out.append(cur); cur, t = [], 0
-        cur.append(s); t += m
-    if cur:
-        out.append(cur)
-    return [{"name": "push-%d" % (i + 1), "shards": " ".join(ch)} for i, ch in enumerate(out)]
+        fit = [b for b in bins if b[1] + m <= budget]
+        if len(bins) < MAX_PARALLEL or not fit:
+            bins.append([[s], m])
+        else:
+            b = min(fit, key=lambda b: b[1]); b[0].append(s); b[1] += m
+    return [{"name": "push-%d" % (i + 1), "shards": " ".join(b[0])} for i, b in enumerate(bins)]
 
 
 def changed(base, head):

@@ -8,10 +8,13 @@ hours a day, at most 11 jobs at once -- and that is the activity GitHub said is 
 looked reasonable; nothing totalled it. This gate totals it, before every push.
 
 ⇒ B1  A harden never runs on a push: harden.yml has no push / pull_request / schedule trigger.
-⇒ B2  In a workflow a push or pull request can start, every matrix job runs ONE leg at a time
-      (strategy.max-parallel: 1) unless the job itself runs only on a manual dispatch.
+⇒ B2  In a workflow a push or pull request can start, every matrix job runs at most MAX_PARALLEL legs at a
+      time (strategy.max-parallel: 1..3) unless the job itself runs only on a manual dispatch. Was 1 from
+      11-25; 3 from 12-07 (Nathan: "go to 3 runners ... no need to go 4") -- the incident was ~40-70 at
+      once for hours, and Nathan 11-25 ruled a few parallel jobs fine, fan-out per push not. test.yaml's
+      `test` max-parallel must equal ci/push_plan.py's MAX_PARALLEL (the plan spreads shards over that many).
 ⇒ B3  A push or pull request starts at most MAX_PUSH_JOBS jobs per workflow (jobs restricted to a manual
-      dispatch do not count). A matrix job counts once here; B2 already holds it to one leg at a time.
+      dispatch do not count). A matrix job counts once here; B2 already holds it to MAX_PARALLEL legs.
 ⇒ B4  test.yaml plans its push through ci/push_plan.py (the shards a change calls for, run in sequence), and
       the plan itself behaves: a docs-only change runs nothing, an RTL change runs `fast` only ("fast-only
       go", Nathan 12-03; the full set is a manual dispatch), and every
@@ -33,6 +36,7 @@ import yaml
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAX_PUSH_JOBS = 6
+MAX_PARALLEL = 3          # Nathan 12-07; never 4+ without his word
 PUSHY = ("push", "pull_request", "pull_request_target")
 SETUP_MARGIN_MIN = 15
 
@@ -68,9 +72,10 @@ def audit(name, text):
                 continue
             counted += 1
             st = j.get("strategy") or {}
-            if "matrix" in st and str(st.get("max-parallel", "")) != "1":
-                out.append("B2 %s: job `%s` is a matrix a push can start with max-parallel %s (must be 1)"
-                           % (base, jn, st.get("max-parallel", "unset")))
+            mp = str(st.get("max-parallel", ""))
+            if "matrix" in st and not (mp.isdigit() and 1 <= int(mp) <= MAX_PARALLEL):
+                out.append("B2 %s: job `%s` is a matrix a push can start with max-parallel %s (must be 1..%d)"
+                           % (base, jn, st.get("max-parallel", "unset"), MAX_PARALLEL))
         if counted > MAX_PUSH_JOBS:
             out.append("B3 %s: a push can start %d jobs (> %d)" % (base, counted, MAX_PUSH_JOBS))
     return out
@@ -109,6 +114,7 @@ def plan_checks(root):
     out += dispatch_problems(c)
     if os.path.exists(t):
         out += timeout_check(open(t, encoding="utf-8").read(), c["job_budget_min"])
+        out += parallel_match(open(t, encoding="utf-8").read(), getattr(m, "MAX_PARALLEL", None))
     return out
 
 
@@ -142,6 +148,15 @@ def timeout_check(text, budget):
     return []
 
 
+def parallel_match(text, plan_mp):
+    """B2 (12-07): the `test` matrix runs as many legs at once as the push plan spreads shards over."""
+    job = ((yaml.safe_load(text) or {}).get("jobs", {}) or {}).get("test") or {}
+    mp = (job.get("strategy") or {}).get("max-parallel")
+    if plan_mp is None or str(mp) != str(plan_mp):
+        return ["B2 test.yaml: `test` max-parallel %s != ci/push_plan.py MAX_PARALLEL %s" % (mp, plan_mp)]
+    return []
+
+
 PLANT_FANOUT = """on:
   push:
     branches: [main]
@@ -156,6 +171,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps: [{run: echo}]
 """
+PLANT_FOUR = PLANT_FANOUT.replace("max-parallel: 8", "max-parallel: 4")
+PLANT_THREE = PLANT_FANOUT.replace("max-parallel: 8", "max-parallel: 3")
 PLANT_MANY = "on: [push]\njobs:\n" + "".join("  j%d: {runs-on: ubuntu-24.04, steps: [{run: echo}]}\n" % i for i in range(8))
 PLANT_DISPATCH = {"job_budget_min": 300, "minutes": {"cov": 200, "sim1": 88, "trace": 28, "gcd": 20},
                   "dispatch": [{"name": "full-1", "shards": "cov sim1 trace gcd"}]}
@@ -187,7 +204,7 @@ jobs:
 
 def main() -> int:
     print("=" * 78)
-    print("  B -- THE CI BUDGET: no push fans out on GitHub (11-25)")
+    print("  B -- THE CI BUDGET: no push fans out on GitHub (11-25; 3 at a time from 12-07)")
     print("=" * 78)
     rc = 0
     files = sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.y*ml")))
@@ -204,6 +221,8 @@ def main() -> int:
     print("  --- must-fire ---")
     cases = [
         ("the 11-15 shape: a push-fired 11-way matrix", any(p.startswith("B2") for p in audit("test.yaml", PLANT_FANOUT))),
+        ("a push matrix at max-parallel 4 (one past Nathan's 3)", any(p.startswith("B2") for p in audit("test.yaml", PLANT_FOUR))),
+        ("test.yaml max-parallel out of step with the push plan", any(p.startswith("B2") for p in parallel_match(PLANT_THREE, 2))),
         ("8 jobs started by one push", any(p.startswith("B3") for p in audit("x.yaml", PLANT_MANY))),
         ("the 3f18e0e shape: a 120-min push timeout under 300-min chunks", any(p.startswith("B5") for p in timeout_check(PLANT_TMO, 300))),
         ("the 11-26 shape: dispatch chunks summing past the budget", any(p.startswith("B4 dispatch") for p in dispatch_problems(PLANT_DISPATCH))),
@@ -211,6 +230,7 @@ def main() -> int:
             lambda fs: ["cov", "sim2", "sim1", "fast"] if any(f.startswith("src/") for f in fs) else ["fast"]))),
         ("a harden started by a push", any(p.startswith("B1") for p in audit("harden.yml", PLANT_HARDEN))),
         ("a 1-at-a-time push matrix + dispatch-only fan-out is accepted", not audit("x.yaml", PLANT_OK)),
+        ("a 3-at-a-time push matrix is accepted", not [p for p in audit("x.yaml", PLANT_THREE) if p.startswith("B2")]),
     ]
     for label, hit in cases:
         print("    %-62s %s" % (label, "red" if hit and "accepted" not in label else ("accepted" if hit else "*** MISSED")))
