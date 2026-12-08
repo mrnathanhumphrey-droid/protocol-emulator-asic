@@ -99,6 +99,28 @@ def span_long(bit=20, nfr=6, gap=40, pairs=4):
     for f in range(nfr):
         segs += [(0, bit * 12)] + [(1, bit), (0, bit)] * pairs + [(1, bit), (0, bit * (1 + f % 3)), (1, bit * gap)]
     return segs
+def ivs_wave(ivs, lead=100, tail=100):
+    """one wire whose intervals are exactly `ivs`, levels alternating from 0 (the lead and the
+    tail are the first and last segments, not intervals)"""
+    return [(0, lead)] + [((i + 1) & 1, iv) for i, iv in enumerate(ivs)] + [((len(ivs) + 1) & 1, tail)]
+def sm_top(n=118, long_iv=65532, every=5):
+    """VER-3 (12-08): the bank's hit sum SM (acc_bk[74:52]) past 2^20. Long intervals (4 x 16383)
+    on both levels, and every `every`-th odd-index interval short (12 / 20 / 28 in turn): only
+    P = 4 hits all of them, so P_best = 4 and SM = sum of x / 4"""
+    return [[12, 20, 28][(j // 2) % 3] if (j % 2 == 1 and (j // 2) % every == 0) else long_iv
+            for j in range(n)]
+def uart_gaps(bit=16, data=(0x55, 0x31, 0xA7, 0x0F, 0xC3, 0x5A, 0x99, 0x42, 0xE1, 0x17),
+              gaps=(400, 700, 70000, 500, 900, 300, 600, 800, 450, 400)):
+    """uart() with a gap per frame: one idle gap past 0xFFFF cycles is an OVF interval"""
+    segs = [(1, 400)]
+    def put(l, c):
+        if segs[-1][0] == l: segs[-1] = (l, segs[-1][1] + c)
+        else: segs.append((l, c))
+    for d, g in zip(data, gaps):
+        put(0, bit)
+        for k in range(8): put(d >> k & 1, bit)
+        put(1, bit); put(1, g)
+    return segs
 def noise(n=60, seed=3):
     r = random.Random(seed); return [(i & 1, r.randint(17, 400)) for i in range(n)]
 def nrzi(bit=10, n=80, seed=4):
@@ -134,6 +156,18 @@ S12_WAVES = {
   "s12_many": {0: clock(half=30, n=180, j=3, seed=9)},
   #   s12_span_long: the span pass's longest run reaches 22..24 -> acc_s2[34:22] bits 2 and 3
   "s12_span_long": {0: span_long()},
+  # VER-3 (12-08): the divider's high bits and the long-gap arm. The divisor passes 2^14 only by
+  # p16 (refine) or SM (the bank's hit sum); its bits 21-22 are UNREACHABLE by the capacity bound
+  # (gate_coverage's DIVIDER_BOUND_POINTS).
+  #   s12_phat_top: 40 intervals of 16 400 -> P_best 16207 (the bank's last P), p16 262 400:
+  #   the divisor's bits 14..18 (dv_d / dv_r 14..18, err / err_c 13..17)
+  "s12_phat_top": {0: ivs_wave([16400] * 40)},
+  #   s12_sm_top: P_best 4, SM past 2^20 -> the divisor's bits 19..20 (dv_d / dv_r 19..20,
+  #   err / err_c 18..19)
+  "s12_sm_top": {0: ivs_wave(sm_top())},
+  #   s12_long_gap: a UART with one 70 000-cycle idle gap -> one OVF interval walked by PRE, the
+  #   bank, refine 2, stage 2 and the ASYNC pass (the walk's OVF branches)
+  "s12_long_gap": {0: uart_gaps()},
 }
 
 #: from gate pit-s0's set: the empty walk, and stage 0 refusing the bus

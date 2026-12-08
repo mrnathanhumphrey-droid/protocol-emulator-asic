@@ -495,18 +495,10 @@ CLASSIFIED[('src/pe_store.v', 529, 'v_branch', 'if')] = (
 # PAID 11-18 (Wilson 11-18 ruling, removed): project.v 1728 / 1729 (dirty-rise / dirty-fall data
 # edge), 2062 (CS active high), 2064 (CS level unclear). Pinned 5.053, three-mode sweeps: count 0
 # at fdb3074, 144 / 151 / 2 / 2 with the st_done batch's run_pit_clk cases.
-CLASSIFIED[('src/project.v', 2928, 'v_branch', 'else')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval (an edge gap longer than the interval counter) in the PRE pass, which skips it for n / n1 / IVMAX.")
-CLASSIFIED[('src/project.v', 2935, 'v_line', 'elsif')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval reaching the stage-1 division pass (div_ip), which drops it -- a long idle gap inside the capture.")
-CLASSIFIED[('src/project.v', 2936, 'v_line', 'elsif')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval reaching refine 2 (S_REF2), which drops it -- a long idle gap inside the capture.")
-CLASSIFIED[('src/project.v', 2939, 'v_line', 'if')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval in stage 2 outside the phase walk: an idle run, which takes no divide.")
-CLASSIFIED[('src/project.v', 2979, 'v_branch', 'cond_then')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_ASYNC's run length of an OVF interval (saturated at 16) -- a long idle gap in an async capture.")
-CLASSIFIED[('src/project.v', 3053, 'v_line', 'if')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_HARM reaching the end of the period walk with every rival harmonic (p_end): the best period accepted after the harmonic check.")
+# PAID 12-08 (removed): project.v 2928 / 2935 / 2936 / 2939 / 2979 (an OVF interval in PRE, at the
+# stage-1 divide, at refine 2, as a stage-2 idle run, and S_ASYNC's saturated run length) by
+# run_pit_s12's s12_long_gap (UART, one 70000-clock gap); 3053 (S_HARM's p_end) by the same sweep.
+# Pinned 5.053, three-mode sweep 12-08: counts 1 / 499 / 1 / 5 / 4 / 1 at reset +0.
 CLASSIFIED[('src/project.v', 3067, 'v_branch', 'else')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2 with NO hit at refine 1's P_hat (acc_bk[74:52] == 0): no divide is started.")
 CLASSIFIED[('src/project.v', 3075, 'v_branch', 'else')] = (
@@ -838,7 +830,8 @@ TOGGLE_CEILING = {
     # dv_d / dv_r, and err latches err_c (a function of dv_d / dv_r) every cycle, so stage 3's
     # values toggled those high bits. No stage-1/2 divide in the suite has a divisor or remainder
     # of 2^14 or more, so the old count was carried by scratch data, not by the divider. Whether a
-    # real divide can reach those bits is an open question (a long-gap PIT arm), not settled here.
+    # real divide can reach those bits was settled 12-08 (VER-3): 22 are UNREACHABLE by the SM bound
+    # (check_divider_bound), 48 were paid by s12_phat_top / s12_sm_top, 8 remain (see 12-08 below).
     # ⚠ 1827 -> 1926 (+99) RE-RECORDED 12-03 with pe_engine's (same sweep, ebfa21e), measured name by
     # name: 160 NEW, 61 PAID. PAID: pe_pit_s12's old divider-side scratch (p_dm 43, w_p16 14, p_sx 2,
     # p_sh 2), gone with the stage-3 store build (pieces 3 + 1, Wilson 12-02). NEW in pe_pit_s12 (119):
@@ -850,7 +843,15 @@ TOGGLE_CEILING = {
     # ⚠ 1926 -> 1904 (-22) 12-07, same sweep as pe_engine's CRC re-record: 22 PAID, 0 NEW -- pe_pit
     # bud_cfg[1..5] / mask_cfg[0..2,6] and the top's pit_bud / pit_mask copies (the CRC images' PIT
     # settings), e_pin_isck[5..6], e_rx_lane[2], rx_pend_lane[2] (an RX push on lane 4).
-    "src/project.v": 1904,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22
+    # ⚠ 1904 -> 1813 (-91) 12-08, the VER-3 sweep (541 arms x 3 modes, 1,623 / 1,623 ok) with
+    # run_pit_s12's s12_phat_top / s12_sm_top / s12_long_gap: 91 PAID, 0 NEW. pe_pit_s12 51: the
+    # divider side dv_d[17..20] 8, dv_r[14..19] 12, err / err_c[13..19] 28, p16[18] 2, s3_d[18] 1.
+    # pe_pit_s0 36 (high bits of four_h / half / two_h / med0 / med1 / med_l / m_ans),
+    # pe_pit acc[17] / acc_d[25] 4. Still dark on the divider side: the
+    # 22 points of check_divider_bound (UNREACHABLE by the SM bound), dv_d[14..16] (no swept p16 sets
+    # bits 14..16: s12_phat_top's p16 is 262,144..268,800) and dv_r[20] (a remainder of 2^20 or more
+    # needs SM above 2^20 and a quotient whose partial remainder tops 2^20 -- not yet settled).
+    "src/project.v": 1813,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -972,12 +973,6 @@ ANCHOR_TEXT.update({
     ('src/pe_store.v', 499): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && wre === 1'b1 && (wr === 1'b1 || re === 1'b1 || (pw === 1'b1 && pa[AWW-1] !== 1'b1))) begin",
     ('src/pe_store.v', 515): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && (wr === 1'b1 || bwe === 1'b1) && pw === 1'b1 && rd_now === 1'b1) begin",
     ('src/pe_store.v', 529): "if (pw && pa == {{(AWW-(AW-WB_W)){1'b0}}, a[AW-1:WB_W]}) wd = (wd & ~pbm) | (pd & pbm);",
-    ('src/project.v', 2928): 'if (x_iv != OVF) begin',
-    ('src/project.v', 2935): "if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF",
-    ('src/project.v', 2936): "else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end",
-    ('src/project.v', 2939): 'else if (x_iv == OVF) begin                                         // stage 2: an idle run',
-    ('src/project.v', 2979): "acc_s2[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN",
-    ('src/project.v', 3053): "end else if (p_end) begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end",
     ('src/project.v', 3067): "if (acc_bk[74:52] != 23'd0) begin",
     ('src/project.v', 3075): "if (acc_bk[74:52] != 23'd0) p16 <= dv_q[18:0];",
     ('src/project.v', 3107): "if (acc_s2[21:9] != 13'd0) begin",
@@ -2412,6 +2407,122 @@ def check_capacity_bound(agg, texts=None) -> int:
     return rc
 
 
+#: ⭐ VER-3 (12-08): THE DIVIDER'S TOP BITS, UNREACHABLE BY A PROVEN BOUND. pe_pit_s12's shared divider
+#: (stages 1-2 only, b2-i) is 29 / 23 bits; its top bits went dark at b2-i (11-30), when stage 3's
+#: scratch left it. 78 points were dark; 56 are reachable and are swept by run_pit_s12's s12_phat_top
+#: (the divisor p16 past 2^18) and s12_sm_top (the divisor SM past 2^20). These 22 cannot be reached:
+#:   D1 (the writers): dv_d is loaded at exactly 4 sites, plus reset: {8'd0, p} / {4'd0, p16} (the walk),
+#:      {8'd0, min(p, bp)} (S_RIVAL), acc_bk[74:52] = SM (S_RB, S_REF2). p <= 16207 (the bank's last P:
+#:      P_FIRST 4, P_LAST 16384, step max(1, p >> 5)); p16 is 19 bits. So only SM can pass 2^19.
+#:   D2 (the bound on SM): every hit has m <= x / 4 + 1 / 8 (|x - m p| <= p >> 3 with p >= 4 -- p 4..7
+#:      hit exactly, so P_hat >= 4 and p16 >= 64 at refine 2 too) and x <= 0xFFFE (OVF intervals are
+#:      dropped before the bank and refine 2). With F1 (a coded record costs >= 10 + floor(log2 x)
+#:      bits for every k) and CAP_BITS 3072 (15 raw intervals of 24 bits, the k field), the exhaustive
+#:      knapsack gives SM <= 1,998,726 < 2^21 (margin 98,426). Break point: CAP_BITS ~3328 (3200 holds).
+#:   D3 (the divider): dv_r is cleared at every load and stays < dv_d (restoring; dv_try's borrow is
+#:      exact because dv_d < 2^23), so dv_r < 2^21. err_c = rnd ? dv_d - dv_r : dv_r <= dv_d / 2 < 2^20,
+#:      and err is err_c registered.
+#: ⛔ THE BOUND HOLDS ONLY FOR THE PINNED SOURCE. check_divider_bound turns all 22 red on any change.
+_DIV_WHY = ("the divisor passes 2^19 only as SM, the bank's hit sum, and SM <= 1,998,726 < 2^21 by the "
+            "capacity bound (F1, CAP_BITS 3072, the hit rule m <= x/4 + 1/8, OVF dropped)")
+DIVIDER_BOUND_POINTS = {}
+for _b in (21, 22):
+    for _e in ("0->1", "1->0"):
+        DIVIDER_BOUND_POINTS["pe_pit_s12 dv_d[%d]:%s" % (_b, _e)] = (
+            "dv_d bit %d needs a divisor >= 2^%d; %s" % (_b, _b, _DIV_WHY))
+for _b in (21, 22, 23):
+    for _e in ("0->1", "1->0"):
+        DIVIDER_BOUND_POINTS["pe_pit_s12 dv_r[%d]:%s" % (_b, _e)] = (
+            "dv_r bit %d: the remainder stays below the divisor (restoring, cleared at every load)%s; %s"
+            % (_b, " and the divisor is 23 bits" if _b == 23 else "", _DIV_WHY))
+for _sig in ("err", "err_c"):
+    for _b in (20, 21, 22):
+        for _e in ("0->1", "1->0"):
+            DIVIDER_BOUND_POINTS["pe_pit_s12 %s[%d]:%s" % (_sig, _b, _e)] = (
+                "%s bit %d: the rounding distance is at most half the divisor, < 2^20; %s"
+                % (_sig, _b, _DIV_WHY))
+#: (file, what, exact code text, how many copies). The record-length and CAP pins are CAPACITY_PINS'.
+DIVIDER_PINS = [
+    ("src/project.v", "the divider's widths: remainder 24", "reg  [23:0] dv_r;", 1),
+    ("src/project.v", "the divider's widths: divisor 23", "reg  [22:0] dv_d;", 1),
+    ("src/project.v", "dv_try (the borrow)", "wire [23:0] dv_try = {dv_r[22:0], dv_q[28]} - {1'b0, dv_d};", 1),
+    ("src/project.v", "err_c (the rounding distance)", "wire [22:0] err_c  = rnd_c ? (dv_d - dv_r[22:0]) : dv_r[22:0];", 1),
+    ("src/project.v", "rnd_c", "wire        rnd_c  = ({dv_r[22:0], 1'b0} >= {1'b0, dv_d});", 1),
+    ("src/project.v", "the hit rule (err * 8 <= divisor)",
+     "hit <= (m_r_c != 29'd0) && ({err_c, 3'b000} <= {3'b000, dv_d});", 1),
+    ("src/project.v", "the bank: P_FIRST 4, P_LAST 16384", "localparam [14:0] P_FIRST = 15'd4, P_LAST = 15'd16384;", 1),
+    ("src/project.v", "the bank's step", "wire [14:0] p_step = (p[14:5] == 10'd0) ? 15'd1 : {5'd0, p[14:5]};", 1),
+    ("src/project.v", "p16 is 19 bits", "reg  [18:0] p16;", 1),
+    ("src/project.v", "the interval saturates at OVF", "wire [15:0] x_iv = (p1_civ > {9'd0, OVF}) ? OVF : p1_civ[15:0];", 1),
+    ("src/project.v", "OVF dropped in the bank", "if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end", 1),
+    ("src/project.v", "OVF dropped at refine 2", "else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end", 1),
+    ("src/project.v", "SM adds m once per hit", "acc_bk[74:52] <= acc_bk[74:52] + m_r[22:0];", 1),
+    ("src/project.v", "load: the walk", "dv_d <= div_ip ? {8'd0, p} : {4'd0, p16};", 1),
+    ("src/project.v", "load: S_RIVAL", "dv_q <= {14'd0, (p > bp) ? p : bp}; dv_d <= {8'd0, (p > bp) ? bp : p};", 1),
+    ("src/project.v", "load: S_RB and S_REF2 (SM)",
+     "dv_q <= {acc_bk[51:27], 4'd0} + {7'd0, acc_bk[74:53]}; dv_d <= acc_bk[74:52];", 2),
+]
+#: every write of dv_d / dv_r in pe_pit_s12's code text: reset 1 + the 4 loads (dv_d); reset 1 + 2 steps
+#: + 4 loads (dv_r). A new writer is a new divisor (or remainder) the bound has not seen.
+DIVIDER_WRITERS = {"dv_d": 5, "dv_r": 7}
+
+
+def _divider_problems(texts=None):
+    src = {}
+    for fn in sorted({p[0] for p in DIVIDER_PINS} | {p[0] for p in CAPACITY_PINS}):
+        if texts is not None and fn in texts:
+            src[fn] = texts[fn]
+        else:
+            with open(os.path.join(ROOT, fn), encoding="utf-8", errors="replace") as fh:
+                src[fn] = fh.read()
+    code = {fn: [ln.split("//")[0].strip() for ln in s.splitlines()] for fn, s in src.items()}
+    bad = []
+    for fn, what, line in CAPACITY_PINS:
+        if sum(1 for c in code[fn] if c == line.split("//")[0].strip()) != 1:
+            bad.append("capacity pin: " + what)
+    for fn, what, line, n in DIVIDER_PINS:
+        got = sum(1 for c in code[fn] if c.endswith(line) or c == line)
+        if got != n:
+            bad.append("%s (%d copies, want %d)" % (what, got, n))
+    joined = "\n".join(code["src/project.v"])
+    for reg, n in DIVIDER_WRITERS.items():
+        got = len(re.findall(r"\b%s\s*<=" % reg, joined))
+        if got != n:
+            bad.append("%s has %d writers, want %d" % (reg, got, n))
+    return bad
+
+
+def check_divider_bound(agg, texts=None) -> int:
+    """VER-3's 22 divider UNREACHABLE toggle points: every pin matches, the writers are the known
+    ones, every point is still dark, every reason substantive. `texts`: planted sources (must-fire)."""
+    print()
+    print("  --- the divider's top bits, UNREACHABLE by the SM bound (VER-3, 12-08) ---")
+    rc = 0
+    bad = _divider_problems(texts)
+    for b in bad:
+        print("    *** CHANGED: %s" % b)
+    if bad:
+        print("    *** THE BOUND NO LONGER DESCRIBES THE SOURCE -- ALL %d ENTRIES ARE STALE."
+              % len(DIVIDER_BOUND_POINTS))
+        print("        Re-derive D1-D3 (and the SM knapsack) before keeping them.")
+        rc = 1
+    if agg is not None:
+        unc = uncovered_points(agg, "src/project.v")
+        for p in sorted(DIVIDER_BOUND_POINTS):
+            if unc.get(p, 0) == 0:
+                print("    *** THE REASON WAS FALSE: %s is covered (or gone) in this data" % p)
+                rc = 1
+    for p, why in sorted(DIVIDER_BOUND_POINTS.items()):
+        if len(why) < 60:
+            print("    *** REASON TOO SHORT  %s" % p)
+            rc = 1
+    if rc == 0:
+        print("    %d points, %d pins + %d capacity pins, writers %s: every pin matches, every point dark"
+              % (len(DIVIDER_BOUND_POINTS), len(DIVIDER_PINS), len(CAPACITY_PINS),
+                 ", ".join("%s %d" % kv for kv in sorted(DIVIDER_WRITERS.items()))))
+    return rc
+
+
 def selftest(agg) -> int:
     """⛔ PRICE THE GATE. Each arm is the failure it is meant to catch."""
     rc = 0
@@ -2688,6 +2799,22 @@ def main() -> int:
         _planted = next(iter(_txt.values())) != (_pv if "src/project.v" in _txt else _pg)
         _red = _planted and check_capacity_bound(None, _txt) != 0
         print("    must-fire: %-14s turns the capacity-bound entries red   %s"
+              % (_lbl, "red  ok" if _red else "*** MISSED"))
+        rc |= 0 if _red else 1
+    rc |= check_divider_bound(agg)
+    # must-fire (VER-3): each plant must produce ITS OWN problem, absent from the base
+    _dbase = _divider_problems()
+    for _lbl, _txt, _want in (
+            ("CAP_BITS 3328", {"src/project.v": _pv.replace("CAP_BITS = 384 * 8;", "CAP_BITS = 416 * 8;")},
+             "capacity pin: CAP_BITS = 3072 (the capture's bit budget)"),
+            ("p16 20 bits", {"src/project.v": _pv.replace("reg  [18:0] p16;", "reg  [19:0] p16;")},
+             "p16 is 19 bits (0 copies, want 1)"),
+            ("a 5th divisor", {"src/project.v": _pv.replace(
+                "S_REF1: if (!dv_busy) begin", "S_REF1: if (!dv_busy) begin dv_d <= acc_bk[74:52] + 23'd1;", 1)},
+             "dv_d has 6 writers, want 5")):
+        _planted = _txt["src/project.v"] != _pv
+        _red = _planted and _want in _divider_problems(_txt) and _want not in _dbase
+        print("    must-fire: %-14s turns the divider-bound entries red    %s"
               % (_lbl, "red  ok" if _red else "*** MISSED"))
         rc |= 0 if _red else 1
     rc |= check_toggle(agg)
