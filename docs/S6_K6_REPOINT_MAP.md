@@ -15,9 +15,13 @@ PREMISES) still names the old run's theorems, and those still build.
 - **Only K6Quiet still imports the renaming.** It holds S0's quiet lemmas, which go through
   `simK_step` / `simT_step`, and nothing else uses them. No other K6 file imports SwapRen,
   SwapRenK or RtlRun, directly or transitively.
-- **The renaming files and the old run are intact** (SwapRen, SwapRenK, RtlRun, ArmA, ArmP/ArmW,
-  ComposeB, ChainBK, CloseBK(Span), OrderH/K, FlushHeld, HfreeB/R), because the registry names
-  them.
+- **The old run, retirement stage 1 (12-08, Nathan's go):** ArmA, ChainBK, CloseBK, CloseBKSpan,
+  OrderH and HfreeR deleted (no Lean dependents), with their 51 KEY names, four PREMISES entries
+  and the superseded COMPOSITION `slot_on_composition`; 819 theorems at the gate. Contract prose
+  repointed to K6 (`K6Close.noDec_pickO`, `K6Tag.TagProv`, `K6Keep.KeepTag`). No listed theorem now
+  uses `ft_placement`, `ft_startup_order` or `edge_timing` (K10): K6 runs the RTL's own placement and
+  needs no K10. Stage 2 (owed): SwapRen, SwapRenK, RtlRun -- still imported by K6P, K6Quiet, FtDrop,
+  ArmQ, ArmQInv, ArmL2. Kept: ArmP/ArmW, ComposeB, OrderK, FlushHeld, HfreeB (live dependents).
 
 ## COMPOSITION `slot_on_composition`, step by step
 

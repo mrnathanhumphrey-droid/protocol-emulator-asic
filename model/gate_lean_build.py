@@ -212,10 +212,6 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # words retiring first
        "wb_after_wb_T", "arm_wb_spare_T", "cnt_two_hits", "ready_pc1_spare_T",
        "ready_pc2_plain_spare_T", "ready_pc2_arm_spare_T",
-       # OrderH.lean (Nate 11-20 option 1): hidxA from the head premise hidxH, order and keep
-       # proved together by strong induction on the arming time
-       "keep_at_hit_lt", "keepOk_runBK_lt", "hidxA_of_head", "hidxA_runBA",
-       "ready_ft_edge_head", "keep_at_hit_edge", "hidxA_at",
        # OrderT.lean (Wilson 11-20 rulings 1a / 1b): the K6 timeout swap as the keep-flush that
        # keeps PC+1; PC+1 captured by the deadline proved, not assumed
        "ft_timeout_captured_T", "ready_ft_timeout_T",
@@ -233,15 +229,6 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # CountBK.lean (closure step 2): the counting lemmas along runBK
        "cntBK_succ_back", "cntBK_add", "cntBK_mono", "cntBK_reach", "cntBK_le_one_sep",
        "cntBK_sparse_g", "cntBK_decOther_split",
-       # HfreeR.lean (closure step 3): hnf on every runBK; hfree in run coordinates
-       "ts_flush_stepBK", "rel_flush_runBK", "rel_after_flushBK", "hnf_runBK", "flush_or_clearBK",
-       "hfree_runBK",
-       "hrelR_bridged",
-       # CloseBK.lean (closure step 4b): wb_closeBK; hS = 0 under K11 + (b′) on the bridged run
-       "cntBK_decAny_split", "cntBK_zero_of", "wb_closeBK", "armed_persist", "unarmed_in_window",
-       "noDec_zero_K11", "wb_closeBK_K11",
-       # CloseBKSpan.lean (Wilson 11-21 span ruling): the closure in the certificate's span form
-       "dec_sepBK", "wb_iff_decBK", "cntBK_wb_shift", "wb_closeBK_span", "wb_closeBK_span_K11",
        # CloseFSpan.lean (Wilson 11-21 usbdev ruling): the span closure on the flush run (usbdev stamps)
        "cntF_add", "cntF_mono", "cntF_reach", "cntF_zero_of", "cntF_decOther_split", "cntF_decAny_split",
        "dec_sepF", "wb_iff_decF", "cntF_wb_shift", "wb_close_spanF", "wb_close_spanT",
@@ -251,9 +238,6 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "dec_tsF1", "hpri_bF", "prio_resp_edfF", "prio_resp_edfT",
        # FlushChain.lean (hspan flush lemma, runF half): the release chain across flushes
        "ts_chainF_ge", "ts_chainT_ge",
-       # ChainBK.lean (hspan flush lemma, runBK half): the chain with an ARM's gap counted as the checker's
-       "gsumBA_skip", "tsBA_hit", "tsBA_nohit", "relBA_hit", "relBA_le", "relBA_wb", "relBA_flat",
-       "rel_chainBA_ge", "rel_chainBK_ge",
        # UsbOn.lean (K13, Wilson 11-22): the slot yields to lane 0 only once usb_on is set
        "usbFirst_off", "runBU_on", "runBU_off", "wfBU_run", "ordBU_run", "heldBU_step",
        # ReadyBK.lean (hRdy, 11-22): the ready theorems on the flush run, stretch by stretch
@@ -319,15 +303,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # ... K5 per path (Wilson 11-24): the timeout spares PC+1, the edge kills whatever is in
        # flight
        "pkillR", "ft_tmo_spare", "ft_edge_kill",
-       # ArmA.lean (11-24, Wilson's lemma (a) on K6's placement): while FT-armed the edge word is
-       # never in the head slot, on the RTL-side run (runBTR) with rule 1 in the engine
-       # (SwapRenK.rule1: the edge-tagged fetch / capture / load never into the head; Nate 11-24
-       # route 1); the tag's correctness (pett = the RTL's pedge) premised, checked by the replay
-       "armNCA_of_unarmed", "disp_ne_armed", "stepBTR_disp", "arms_wb", "armNCA_step",
-       "armNCA_run", "not_wb_armed", "stepBTR_sel", "sel_armed", "head_after_arm", "not_self",
-       "rule1_quiet", "tag_step", "tagInv_run", "tgtHead_of_cap", "head_step_tag", "port_cap",
-       "port_mid", "psq_mid", "baseA_psq", "baseA_bsq", "baseA_sq", "baseA_nokill",
-       "lemma_a_tag",
+       # RtlStepK.lean (moved from ArmA in S5a, 11-29; ArmA itself retired 12-08): the armed-run
+       # basics K6 uses -- an armed lane is not in its own dispatch, the arming writeback, rule 1's
+       # quiet step, and the base step's slot facts
+       "armNCA_of_unarmed", "disp_ne_armed", "arms_wb",
+       "rule1_quiet",
+       "baseA_psq", "baseA_bsq", "baseA_sq", "baseA_nokill",
        # ArmL2.lean (11-24, Wilson: every arming kind in the model; the park clears l_arm2): the
        # two-pin level ARM latch over the QUAL run, and its hit condition (QUAL ignored on it)
        "stepBQ2_Q", "runBQ2_Q", "runBQ2_B", "stepBQ2_park_arm2", "stepBQ2_arm_arm2",
@@ -573,19 +554,6 @@ PREMISES = {
                          disp_released_only=("hwin",)),
         "shape": _PC2_SPARE_SHAPE,
     },
-    # OrderH (Wilson 11-20, K9 / K10): the FT edge word on the armed run. Every premise is a
-    # contract or the run's shape (its start from reset -- order, nothing armed -- the flush at
-    # f, and L3's valid head there, ComposeB.head_valid_runBK); no per-image condition
-    # ArmA (Wilson 11-24, lemma (a)): K6's placement on the RTL-side run with rule 1 in the
-    # engine; the no-swap writeback (ft_k6) and the edge tag (pett = the RTL's pedge) premised
-    "lemma_a_tag": {
-        "applies": {},
-        "contract": {"ft_placement": ("hnwk",), "edge_tag": ("htag",),
-                     "ft_startup_order": ("hk6",)},
-        "shape": ("h0", "harm", "hT0"),
-        # the conclusion's antecedent: y armed through cycle t0 + 1 + i
-        "anon": 1,
-    },
     # K6Wf (11-24, option 2 S1a): Wf6 kept by the spec step on K6's placement. hO bundles Ok6; each
     # field is a contract premise (Ok6's header names the RTL fact behind each)
     "wf6_step": {
@@ -616,13 +584,6 @@ PREMISES = {
                      "k6_timeout_keep": ("hO",), "ft_arming": ("hO",),
                      "k6_spare_after_arm": ("hO",)},
         "shape": ("hW", "hR", "hA"),
-    },
-    "ready_ft_edge_head": {
-        "applies": {},
-        "contract": {"engine_wf": ("hI",), "slot_requester": ("hok",),
-                     "edge_timing": ("hedge",), "scan_ok": ("hscan",),
-                     "fetch_order": ("hidxH",)},
-        "shape": ("hO", "hA", "h0", "hfl", "hv"),
     },
     # OrderT (Wilson 11-20, K6 rulings 1a / 1b): the timeout word on the timeout path. Its one
     # per-image condition is the timeout's room (the waits and the fill under T)
@@ -714,21 +675,6 @@ PREMISES = {
                      "k6_spare_after_arm": ("hW",), "k6_timeout_keep": ("hW",)},
         "shape": ("hnc", "hhit"),
     },
-    # CloseBKSpan (Wilson 11-21, span ruling; PREMISES widening): the per-lane bound closed on
-    # the bridged run in span form -- the composition's L4 closure. Per-image: the non-arming
-    # writebacks' R + 3 gap (lane-cert check 22), the span checker's premise and the
-    # certificate's fixpoint (branch_budget._decisions, lane_cert.span_min); hS = 0 rests on
-    # the three scheduler contracts
-    "wb_closeBK_span_K11": {
-        "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
-                    "span_fixpoint": ("hG", "hK")},
-        "contract": {"edge_timing": ("hedge",), "disp_released_only": ("hwin",),
-                     "sched_bprime": ("hb",), "sched_names_ready": ("hws",),
-                     "sched_k11": ("hK11",)},
-        "shape": ("hA", "h0", "h0ts", "h0reb"),
-        # the conclusion's antecedents: t < T, P.live y, IsWB y (unnamed arrows)
-        "anon": 3,
-    },
     # ReadyBK (hRdy, 11-22): the six ready_*_T on the flush run. Their per-image premises are the
     # _T theorem's own (inside Rdy*, listed under the _T entry above); here the lift's: the
     # requester, the start's well-formedness, the flushes' FlushOk, and the stretch t lies in
@@ -761,17 +707,6 @@ PREMISES = {
         "applies": {},
         "contract": {"slot_requester": ("hok",), "engine_wf": ("hI",), "scan_ok": ("hF",)},
         "shape": ("hstr",),
-    },
-    # ChainBK (11-22, the runBK flush lemma; on EngBK.rel since K4): the release chain with an
-    # arming writeback counted as the checker's ARM gap gA. hgw (gA <= dly + ext, less the rebase's
-    # cycle; the timeout path) and hge (release + gA <= edge + 1, the edge path) are the ARM gap's
-    # per-image facts -- the earliest edge after a
-    # release is the peer premise lane_cert prices (premises: arm_floor / arm_j), NOT contract
-    # K10 (edge_timing is hedge: the edge after the ARM's writeback)
-    "rel_chainBK_ge": {
-        "applies": {"arm_gap": ("hgw", "hge")},
-        "contract": {"edge_timing": ("hedge",)},
-        "shape": ("hA", "h0a", "hwa"),
     },
     # ---- item 5 (12-07): the K6 composition's endpoints (slot_on_composition_k6), the K6
     # counterparts of the BK entries above plus K6's own timeout / edge / tag steps ----

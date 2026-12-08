@@ -79,19 +79,14 @@ import JLane.SlotReadyB
 import JLane.ComposeB
 import JLane.OrderK
 import JLane.SpareB
-import JLane.OrderH
 import JLane.OrderT
 import JLane.HfreeB
 import JLane.SchedK11
 import JLane.CountBK
-import JLane.HfreeR
-import JLane.CloseBK
-import JLane.CloseBKSpan
 import JLane.CloseFSpan
 import JLane.PrioRespF
 import JLane.EdfBF
 import JLane.FlushChain
-import JLane.ChainBK
 import JLane.UsbOn
 import JLane.ReadyBK
 import JLane.RestartZS
@@ -109,7 +104,6 @@ import JLane.ArmW
 import JLane.ArmQ
 import JLane.ArmQInv
 import JLane.FtDrop
-import JLane.ArmA
 import JLane.ArmL2
 import JLane.K6Spec
 import JLane.K6Quiet

@@ -105,9 +105,10 @@ RTL_CONTRACTS = {
                 "OrderT.ready_ft_timeout_T / ft_timeout_captured_T (READY_RULES ft_timeout): "
                 "the swap is the keep-flush keeping PC+1; FtDrop.ft_tmo_one_word / "
                 "ft_tmo_buf_empty (the flushed lane rebuilt from the start-of-cycle state, so the "
-                "drop wins over the load by construction); lemma (a) ArmA.lemma_a_tag "
-                "(placement on the RTL-side run with rule 1 in the engine; premises "
-                "ft_placement, edge_tag); model must-fires model/mf_rule1.py and "
+                "drop wins over the load by construction); the placement is the RTL's own step "
+                "on K6 (no renaming; lemma (a) on the old run retired 12-08), the edge tag "
+                "checked by K6Tag.TagProv in the RTL-6 replay (model/gate_replay_k6.py); "
+                "model must-fires model/mf_rule1.py and "
                 "model/mf_v2e1.py "
                 "(--fixed: one hand-built V2E1 state, caught every run; random: 42 / 1000)",
         "must_fire": {"status": PRESENT, "name": "M_FT_TMO_KEEP"}},
@@ -202,8 +203,8 @@ RTL_CONTRACTS = {
                 "confirm): the 11-14 scan fix -- the scan never selects a lane whose slots are "
                 "being flushed. Must-fire (agent 1): a planted scan selection of a flushed lane, "
                 "caught",
-        "lean": "FlushHeld.ScanOk; premise of ComposeB.flushOk_runBA / flush_spacing_runBA, "
-                "OrderH.ready_ft_edge_head",
+        "lean": "FlushHeld.ScanOk; premise of ComposeB.flushOk_runBA / flush_spacing_runBA "
+                "(old run); on K6 the broader FlushOk (Ok6B.flok), docs/S6_K6_REPOINT_MAP.md",
         "must_fire": {"status": OWED, "name": None}},
     "K10": {
         "what": "edge timing (Wilson 11-20 ruling 3): a lane's edge detector fires only when its "
@@ -212,8 +213,8 @@ RTL_CONTRACTS = {
                 "hardware property, separate from the peer-side 'armed before the earliest SOP' "
                 "premise. Must-fire (agent 1): a planted edge recognised in the arming writeback "
                 "cycle itself, caught",
-        "lean": "hedge (ComposeB.flushOk_runBA / flush_spacing_runBA / armInvB_runBA, "
-                "OrderH.ready_ft_edge_head)",
+        "lean": "hedge (ComposeB.flushOk_runBA / flush_spacing_runBA / armInvB_runBA, old "
+                "run); no K6 theorem premises it (S6_K6_REPOINT_MAP, K10 row)",
         "must_fire": {"status": OWED, "name": None}},
     "K11": {
         "what": "the scheduler never chooses an armed lane before its deadline (Wilson 11-22 "
@@ -240,15 +241,16 @@ RTL_CONTRACTS = {
                 "input pett (SwapRenK.rule1); piece 5's replay compares pett with the trace's "
                 "pedge cycle by cycle. Must-fire (agent 1): a planted edge-word fetch issued "
                 "untagged, caught",
-        "lean": "premise htag of ArmA.lemma_a_tag (with TagInv at the start, hT0)",
+        "lean": "K6Tag.TagProv (the tag's provenance, checked every cycle by the RTL-6 replay, "
+                "model/gate_replay_k6.py); K6Wf.Ok6.tgi (wf6_step's hO)",
         "must_fire": {"status": OWED, "name": None}},
-    # Wilson 11-21 (closure ruling, ask 1): the two scheduler premises wb_closeBK_K11 rests on
+    # Wilson 11-21 (closure ruling, ask 1): the two scheduler premises the closure rests on
     "sched_bprime": {
         "what": "(b') the dispatcher's winner always has a valid head -- the (b') readiness fix in "
                 "RTL since 9c0df0c. Must-fire (agent 1): a planted dispatcher that can pick a "
                 "lane with an empty head, caught",
-        "lean": "BPrime.BPrimeWin; premise hb of CloseBK.noDec_zero_K11 / wb_closeBK_K11 "
-                "(through the mask: SchedK11.winA_bprime)",
+        "lean": "BPrime.BPrimeWin; premise of K6Close.noDec_pickO (through the mask: "
+                "SchedK11.winA_bprime)",
         "must_fire": {"status": OWED, "name": None}},
     # Wilson 11-29 (S3 lift, item 3): agent 1's case C reading, as an RTL contract
     "pc1_first": {
@@ -264,7 +266,7 @@ RTL_CONTRACTS = {
     "sched_names_ready": {
         "what": "in an idle cycle with some lane ready, the dispatcher names a lane. Must-fire "
                 "(agent 1): a planted idle cycle with a ready lane and no decision, caught",
-        "lean": "premise hws of CloseBK.noDec_zero_K11 / wb_closeBK_K11 (LemmaA's hws)",
+        "lean": "premise of K6Close.noDec_pickO (LemmaA's hws)",
         "must_fire": {"status": OWED, "name": None}},
 }
 
@@ -314,10 +316,10 @@ CONTRACT_PREMISES = {
     "sched_bprime": {
         "rtl": ("sched_bprime",),
         "why": "hb: the winner's head is valid (BPrimeWin), so with an unarmed ready lane no idle "
-               "cycle goes undecided (CloseBK.noDec_zero_K11: hS = 0)"},
+               "cycle goes undecided (K6Close.noDec_pickO: hS = 0)"},
     "sched_names_ready": {
         "rtl": ("sched_names_ready",),
-        "why": "hws: an idle cycle with a ready lane names one (CloseBK.noDec_zero_K11: hS = 0)"},
+        "why": "hws: an idle cycle with a ready lane names one (K6Close.noDec_pickO: hS = 0)"},
     "flush_spacing": {
         "rtl": ("K8",),
         "proof": "contract K8; proof (b) proved on the armed run (ComposeB.flush_spacing_runBA, "
@@ -336,25 +338,27 @@ CONTRACT_PREMISES = {
         "rtl": ("K10",),
         "why": "hedge: an arming's edge is at least one cycle after its writeback, so the armed "
                "invariant holds (armInvB_runBA) and the ARM has retired before its edge"},
-    # Wilson 11-24 (lemma (a), agent 1's rules 1-3 at pe_engine.v): ArmA.lemma_a_latch's premises
+    # Wilson 11-24 (lemma (a), agent 1's rules 1-3 at pe_engine.v): lemma (a)'s premises on the old
+    # run. ArmA retired 12-08: no listed theorem uses ft_placement / ft_startup_order now (K6 runs
+    # the RTL's own placement); the entries stay as the RTL contract K6's record
     "ft_placement": {
         "rtl": ("K6",),
-        "why": "ArmA.lemma_a_tag (the edge word never in the head while FT-armed, on the "
-               "RTL-side run): hnwk -- the run input nw equals ft_k6 at the FT ARM's writeback "
+        "why": "lemma (a) (ArmA.lemma_a_tag, retired 12-08: the edge word never in the head "
+               "while FT-armed, on the RTL-side run): hnwk -- the run input nw equals ft_k6 at the FT ARM's writeback "
                "(EngBK.ftk6 on the state: not ft_spt = the spare holds a valid untagged word or "
                "an untagged first fetch is in flight into it; per-slot tag sedge = the RTL's "
                "tg_s), checked by piece 5's replay. The filing (rule 1: never into the head) is "
                "in the engine since 11-24 (SwapRenK.rule1), so it is proved, not premised"},
     "ft_startup_order": {
         "rtl": ("K6",),
-        "why": "ArmA.lemma_a_tag's hk6: at the arming writeback ftk6 holds -- the spare neither "
+        "why": "lemma (a)'s hk6 (old run, retired 12-08): at the arming writeback ftk6 holds -- the spare neither "
                "holds nor is receiving an untagged word, i.e. not the inverted start-up order "
                "(offset 0, PC+1 primed into the spare; agent 1's dw_image). OWED as a model "
                "proof with K12 / EdgeBuf (the model starts primed); the certificate already "
                "refuses that case (READY_RULES ft_edge_startup)"},
     "edge_tag": {
         "rtl": ("pedge",),
-        "why": "ArmA.lemma_a_tag's htag: a fetch of y carrying the edge word's index issues with "
+        "why": "TagProv.iss (K6Tag; lemma (a)'s htag on the old run): a fetch of y carrying the edge word's index issues with "
                "the run input pett set -- the model's copy of the RTL's pedge, checked against "
                "the trace by piece 5's replay. K6Wf.Ok6.tgi (wf6_step's hO): a tagged first-fetch "
                "issue targets an empty spare (the edge word fetched into the spare, cix = pedge ? "
@@ -474,8 +478,8 @@ CONTRACT_PREMISES = {
                "(hord_runBK) and hidx is not needed (ready_ft_edge_K). Proved from the arming "
                "chain (Nate 11-20 option 1, OrderK keep_at_hit / keepOk_runBK / hkeep_runBK: the "
                "ARM retires at its arming and the armed lane is frozen) down to one premise per "
-               "arming, hidxA, itself proved (OrderH.hidxA_of_head: order and keep together, by "
-               "strong induction on the arming time) from the hardware's part, hidxH: AT AN FT "
+               "arming, hidxA, itself proved (on the old run, OrderH.hidxA_of_head, retired 12-08; "
+               "on K6 the kept index names the tagged word, K6Keep.KeepTag) from the hardware's part, hidxH: AT AN FT "
                "EDGE THE FLUSH KEEPS THE WORD FETCHED IMMEDIATELY AFTER THE ARM (kept index = "
                "the ARM's fetch index + 1) -- K1 made exact, with K7 (one fetch pointer per "
                "lane, consecutive indices) and the edge-first order (the requester fetches the "
@@ -490,119 +494,10 @@ CONTRACT_PREMISES = {
 #: owes. gate_lane_cert check 21 turns red on a proved milestone with an owed step, a proved step
 #: with a theorem not at the Lean gate or none, or an owed step with no "what".
 COMPOSITION = {
-    # proved 11-22 (Nate's go): all 25 steps proved at the Lean gate. The Lean side only: the RTL
-    # contracts it rests on (RTL_CONTRACTS) still have their must-fires owed (RTL batch, agent 1),
-    # and the buffer's configuration of record also waits on the harden at 3 coefficients
-    # SUPERSEDED as the run of record by slot_on_composition_k6 (12-06): this milestone is the old
-    # spec engine through the renaming (runBK / runBA); its files still build and stay until their
-    # retirement is ruled (Nathan)
-    "slot_on_composition": {
-        "status": "proved",
-        "of_record": False,
-        "steps": [
-            {"step": "trajectory between flushes (3a-3c)", "status": "proved",
-             "theorems": ("trajY_runBK", "trajY_runBK_noflush", "kill_prov_runBK")},
-            {"step": "the restart (3c part 2)", "status": "proved",
-             "theorems": ("restart_runBK",)},
-            {"step": "certificate from either start (3b)", "status": "proved",
-             "theorems": ("head_late_gapT", "pending_bound_gapT")},
-            {"step": "L1 cut at the last flush", "status": "proved",
-             "theorems": ("flush_cut", "restart_head_runBK", "stretch_after_flush")},
-            {"step": "L2 the first stretch", "status": "proved",
-             "theorems": ("stretch_first",)},
-            {"step": "L3 head_valid_runBK", "status": "proved",
-             "theorems": ("head_of_cert", "head_valid_runBK")},
-            {"step": "L4 hR on a stretch", "status": "proved",
-             "theorems": ("hR_stretch", "hstart_after_flush")},
-            # L4 hfree split 11-21: the induction and the gap case proved; HrelS for an ARM
-            # writeback (by its edge, not its gap) on runBK owed
-            {"step": "L4 hfree: the stretch induction and non-ARM writebacks (gap >= Rr + 3, "
-                     "lane-cert check 22)", "status": "proved",
-             "theorems": ("hpre_after_flush", "hrel_of_gap", "hR_stretch_gap",
-                          "hR_stretch_nofree")},
-            {"step": "L4 hfree: ARM writebacks on runBK (vacuous: armed until the edge, which "
-                     "flushes y)", "status": "proved",
-             "theorems": ("armed_after_arm", "arm_no_dec", "flS_runBK", "hrel_bridged")},
-            # L4 hM / hS split 11-21 (Wilson ruling: wb_closeBK in four parts; part 4 by K11)
-            {"step": "L4 hM part 2: decision spacing on the bridged run (hsepBK)",
-             "status": "proved",
-             "theorems": ("ts_wb_bridged", "ts_mono_bridged", "hsep_bridged")},
-            {"step": "L4 hS: the K11 scheduler lemma (contract K11, must-fire owed by agent 1)",
-             "status": "proved",
-             "theorems": ("winA_eq_of_K11", "winA_ne_none_of_K11", "winA_bprime",
-                          "winA_released", "winS_eq_of_K11")},
-            # closure 11-21: counting on runBK (CountBK), hnf / hfree in run coordinates
-            # (HfreeR), hS handed the decision + no-flush (4a), the closure + hS = 0 (CloseBK)
-            # Wilson 11-21 (span ruling): the certificate counts other-lane decisions by the span
-            # rule (branch_budget._decisions: span_min(m) >= K + 1 + R_z), so the closure that
-            # backs it is the span form (CloseBKSpan), not the sigma form (wb_closeBK_K11, kept
-            # proved but not the backing theorem). hspan on runBK (anchored at a writeback) is
-            # the span checker's premise, as under RespSpan.wb_close_span; nonarm_gap is the R + 3
-            # part only (check 22) -- no sigma + R <= gap condition remains.
-            {"step": "L4 hM / hS closure in span form: wb_closeBK_span; hS = 0 under K11 + (b')",
-             "status": "proved",
-             "theorems": ("cntBK_add", "cntBK_reach", "cntBK_decOther_split",
-                          "cntBK_decAny_split", "hnf_runBK", "hfree_runBK", "hrelR_bridged",
-                          "dec_sepBK", "cntBK_wb_shift", "wb_closeBK_span", "unarmed_in_window",
-                          "noDec_zero_K11", "wb_closeBK_span_K11")},
-            {"step": "bridge: the armed run is a runBK run", "status": "proved",
-             "theorems": ("runBA_proj", "flushOk_runBA")},
-            {"step": "flush spacing (K8), proof (b)", "status": "proved",
-             "theorems": ("flush_spacing_runBA", "flush_spacing_runBK")},
-            {"step": "hedge on the bridged run", "status": "proved",
-             "theorems": ("armed_origin", "hedge_runBK", "hedge_runBK_armed")},
-            {"step": "hword: the edge word in time", "status": "proved",
-             "theorems": ("slot_cap_index", "held_persist_runBK")},
-            {"step": "fetch order on the flushed run (K6 steps 1-2)", "status": "proved",
-             "theorems": ("ordBK_run", "hord_runBK", "ready_ft_edge_K")},
-            {"step": "keep premise KeepOk / hkeep", "status": "proved",
-             "theorems": ("keep_at_hit", "keepOk_runBK", "hkeep_runBK", "ready_ft_edge_armed")},
-            {"step": "hidxA: the edge word is the ARM's next fetch", "status": "proved",
-             "theorems": ("hidxA_of_head", "hidxA_runBA", "ready_ft_edge_head")},
-            {"step": "contracts for hedge-timing and ScanOk (K10, K9; Wilson 11-20)",
-             "status": "proved",
-             "theorems": ("flushOk_runBA", "flush_spacing_runBA", "ready_ft_edge_head")},
-            {"step": "spare-capture readiness (ready_*_spare_T)", "status": "proved",
-             "theorems": ("ready_pc1_spare_T", "ready_pc2_plain_spare_T",
-                          "ready_pc2_arm_spare_T")},
-            {"step": "ready_ft_edge_T", "status": "proved",
-             "theorems": ("ready_ft_edge_T",)},
-            # Wilson 11-21 (hspan ruling): on run hspan stays the span checker's premise; on runBK a
-            # flush can lower a timestamp (FT deadline D, then edge + 1 < D), so span_min =>
-            # hspan there is its own lemma, owed
-            # 11-21 (flush lemma): on runF flushes only add (FlushChain, proved). On runBK there is
-            # no view: an arming writeback sets ts + dly + ext (ts_wb_bridged), and the edge's
-            # flush sets ts to the edge cycle and releases at now + 1 (K4: ts_flush_stepBK,
-            # rel_flush_runBK) -- an FT ARM whose edge precedes its deadline D drops the release
-            # from D to edge + 1. "Flushes only add" does not hold there.
-            # proved 11-22 (ChainBK, Nate's go): the release chain on the bridged run with an
-            # arming writeback counted as the checker's ARM gap gA, not dly + ext: hgw (gA <=
-            # dly + ext, the timeout path) is the checker's per-word gap fact, the standing the
-            # per-word gaps have on run; hge (release + gA <= edge + 1, the edge path) is the
-            # same gap's other half: the earliest edge after a release, the peer premise lane_cert
-            # prices (arm_floor / arm_j) -- a per-image fact, NOT contract K10 (corrected 11-22:
-            # edge_timing is hedge, the edge after the ARM's writeback; gate_lean_build.PREMISES
-            # rel_chainBK_ge lists hgw / hge as applies arm_gap). armed_origin ties each flush to
-            # its ARM; the chain is anchored
-            # at a writeback of the lane, so it never starts inside an armed stretch.
-            {"step": "span_min => hspan on runBK (the flush lemma)", "status": "proved",
-             "theorems": ("gsumBA_skip", "relBA_hit", "relBA_le", "relBA_wb", "relBA_flat",
-                          "rel_chainBA_ge", "rel_chainBK_ge")},
-            # proved 11-22 (ReadyBK, Nate's go): each ready_*_T on y's stretch of the flush run
-            # (from the start, or from f + 3 after the last flush with the edge word present;
-            # the restart window is the kept edge word, K1); a capture before the stretch is
-            # not covered (a flush clears the slots but the edge word)
-            {"step": "hRdy", "status": "proved",
-             "theorems": ("stretch_lift", "ready_pc1_plain_BK", "ready_pc2_plain_BK",
-                          "ready_pc2_arm_BK", "ready_pc1_spare_BK", "ready_pc2_plain_spare_BK",
-                          "ready_pc2_arm_spare_BK")},
-            # proved 11-22 (RestartZS, Nate's go): hZS0 / hHS0 derived on the flush run from
-            # check 20's margins at the stretch's first retirement (the margins stay the
-            # checker's, applies restart_margin): the release after the flush is never below the
-            # stretch start less 2 (restart_runBK + ts_monoT)
-            {"step": "hZS", "status": "proved",
-             "theorems": ("start_rel_runBK", "hZS0_runBK", "hHS0_runBK")},
-        ]},
+    # slot_on_composition (the old run through the renaming, runBK / runBA; proved 11-22, 25 steps)
+    # was superseded as the run of record by slot_on_composition_k6 (12-06) and retired 12-08
+    # (Nathan's go, stage 1 of the renaming retirement): its step-by-step K6 counterparts are
+    # docs/S6_K6_REPOINT_MAP.md; the entry is in git history before d189cf9's successor
     # THE RUN OF RECORD (12-06, Nathan's go "repoint"): the composition on K6's armed run
     # (runBT6, the RTL's own step -- K5's survive built in, no renaming). Every old step has its
     # K6 theorem (docs/S6_K6_REPOINT_MAP.md), plus the K6-only steps. Measured against the RTL:
