@@ -1,0 +1,10 @@
+{
+ "why": "VER-7 (12-07): with EN_CRC = 0 the chip refuses a dispatched opcode-15 word at writeback (config_err, lane dead; src/pe_engine.v OP_CRC arm), where the pre-CRC RTL let it fall to `default: ;`. The loader refuses opcode 15 in both (BUILT_OPS bit 15 clear), so no image reaches that arm, but induction starts from any state. The first run (gold = the pre-CRC RTL unchanged) was NOT PROVEN on exactly those 16 cells: config_err_m, l_live[0..4], rel_due[0..4], rel_q[0..4]. This plant adds the same refusal to the GOLD copy only, so the proof states the exact claim: the chip with the CRC unit off is the pre-CRC chip plus this one refusal.",
+ "subs": [
+  {
+   "file": "pe_engine.v",
+   "old": "            // SYMDEF's payload (`sg_payload`): every field between the opcode and `mod`\n            OP_SYMDEF: if (!sg_mine || sg_busy) begin\n",
+   "new": "            // VER-7 GOLD PLANT (staging only): opcode 15 refused at writeback, as the CRC-off chip does\n            15: begin\n              config_err_m <= 1'b1;\n              live_n[cur]  = 1'b0;\n            end\n            // SYMDEF's payload (`sg_payload`): every field between the opcode and `mod`\n            OP_SYMDEF: if (!sg_mine || sg_busy) begin\n"
+  }
+ ]
+}

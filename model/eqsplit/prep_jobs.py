@@ -4,8 +4,15 @@
   manifest.json : sha256 of every staged source + rtl_equiv.py (runbox_eq.py's preflight refuses any mismatch)
   + rtl_equiv.py (its YS is the recipe), the eqsplit runner files, toy.tgz (the toy must-fire)
 Line endings are normalised to LF on both sides. The yosys bundle (ybin.tgz) is built separately by make_bundle.sh.
-  python model/eqsplit/prep_jobs.py --base <rev> [--work DIR]"""
-import argparse, hashlib, json, os, shutil, subprocess, sys, tarfile
+  --gate-param NAME=VALUE (repeatable; VER-7, 12-07): the GATE side's top-level `parameter integer NAME = <n>` in
+  project.v rewritten to VALUE in both jobs -- e.g. EN_CRC=0 proves the chip with the CRC unit off equals <base>.
+  Exactly one declaration must match, or nothing is staged; the manifest records the overrides.
+  --gold-sub SPEC.json (VER-7, 12-07): exact substitutions on the GOLD side only, both jobs -- {"why": ..., "subs":
+  [{"file", "old", "new"}]}; each "old" must occur exactly once (after LF normalisation) or nothing is staged. For a
+  claim of the form "the gate is gold PLUS a stated change": the change is planted into gold, recorded in the
+  manifest (spec sha + why), and the proof then shows nothing else differs.
+  python model/eqsplit/prep_jobs.py --base <rev> [--work DIR] [--gate-param NAME=VALUE ...] [--gold-sub SPEC.json]"""
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tarfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, "model"))
 import rtl_equiv as R
@@ -21,7 +28,21 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", required=True)
     ap.add_argument("--work", default=os.path.join(ROOT, "formal", "build", "eqsplit"))
+    ap.add_argument("--gate-param", action="append", default=[], metavar="NAME=VALUE")
+    ap.add_argument("--gold-sub", default=None, metavar="SPEC.json")
     a = ap.parse_args()
+    gsubs, gspec = [], None
+    if a.gold_sub:
+        gspec = json.load(open(a.gold_sub, encoding="utf-8"))
+        gsubs = gspec["subs"]
+        if not gsubs or not all(set(s) == {"file", "old", "new"} for s in gsubs):
+            raise SystemExit("--gold-sub %s: want subs = [{file, old, new}, ...]" % a.gold_sub)
+    gparams = []
+    for s in a.gate_param:
+        m = re.fullmatch(r"([A-Za-z_]\w*)=(\d+)", s)
+        if not m:
+            raise SystemExit("--gate-param %r: want NAME=<non-negative integer>" % s)
+        gparams.append((m.group(1), m.group(2)))
     W = a.work; J = os.path.join(W, "jobs")
     shutil.rmtree(J, ignore_errors=True)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
@@ -30,6 +51,11 @@ def main():
         raise SystemExit("cannot resolve --base %s" % a.base)
     dirty = subprocess.run(["git", "status", "--porcelain", "--", "src"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     man = dict(base=base, head=head, src_dirty=bool(dirty), files={})
+    if gparams:
+        man["gate_params"] = dict(gparams)
+    if gspec is not None:
+        man["gold_sub"] = dict(spec=os.path.basename(a.gold_sub), sha256=sha(a.gold_sub), why=gspec.get("why", ""),
+                               n=len(gsubs))
     for job in ("eq", "mf"):
         for side in ("gold", "gate"):
             os.makedirs(os.path.join(J, job, side))
@@ -38,7 +64,20 @@ def main():
                                text=True, encoding="utf-8").stdout
             if not g:
                 raise SystemExit("cannot read %s:src/%s" % (base, f))
+            g = g.replace("\r\n", "\n")
+            for s in gsubs:
+                if s["file"] == f:
+                    n = g.count(s["old"])
+                    if n != 1:
+                        raise SystemExit("--gold-sub: %d matches in gold %s, want 1" % (n, f))
+                    g = g.replace(s["old"], s["new"], 1)
             cur = open(os.path.join(ROOT, "src", f), encoding="utf-8", newline="").read()
+            if f == "project.v":
+                for name, val in gparams:
+                    cur, n = re.subn(r"(\bparameter\s+integer\s+%s\s*=\s*)\d+" % re.escape(name),
+                                     lambda mm: mm.group(1) + val, cur)
+                    if n != 1:
+                        raise SystemExit("--gate-param %s: %d declarations in src/project.v, want 1" % (name, n))
             if job == "mf" and f == "project.v":
                 if R.PLANT[0] not in cur:
                     raise SystemExit("must-fire plant site not found in src/project.v")
