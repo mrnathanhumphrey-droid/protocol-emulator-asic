@@ -68,10 +68,11 @@ v2 has been taped out.
    in simulation at ±5 % clock offset; CAN-compatible receive with ACK on one
    lane, never yet run on a real bus; the fourteen Track 0 protocols; 60 MHz,
    routed and signed off but without a harden of record.
-3. **In progress:** the checks that close the RTL before its lock (one
-   coverage re-sweep on the finished RTL, running; a formal proof that the
-   chip is unchanged with the CRC unit switched off; the six CI-only
-   simulation gates on the CRC RTL); the cycle-by-cycle replay of the RTL against the Lean engine model
+3. **In progress:** closing the RTL before its lock. Done locally, not yet
+   through GitHub CI: the coverage re-sweep on the finished RTL, a formal
+   proof that the chip is unchanged with the CRC unit switched off, and the
+   six CI-only simulation gates on the CRC RTL; next, the harden with the
+   CRC unit. Also in progress: the cycle-by-cycle replay of the RTL against the Lean engine model
    (36 of 36 RTL traces match on every field, run locally; its CI gate is next);
    the poset language beyond `within` / `else`; the host-side validator; the
    USB keyboard demo. What is left, with owners and state, is in the project's

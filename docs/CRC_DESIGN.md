@@ -182,6 +182,8 @@ Agent 1's builder (a1/crc), 12-06. Append-only; each step's commit is named in t
   lowest unbuilt). Primitive gates on the CRC RTL: run_symgen PASSED (22 s), run_uarttx PASSED
   (171 s), run_usbcrc PASSED (71 s), run_can PASSED (31 s), run_flags PASSED (208 s); iverilog,
   one at a time, 1 core. EN_CRC = 0 itself is exercised by run_crc (the loader refuses opcode 15).
-  NOT RUN (agent 1 sizes them with Nathan): the coverage sweep (and so the classification of the
-  CRC block's new points), the eqsplit formal equivalence at EN_CRC = 0, the six CI-only gates,
-  any harden (area, timing on the tx_bit / host_ord mux, hold).
+  Run since (12-07 / 12-08, V2_PLAN VER-3 / VER-7 / VER-8): the coverage sweep (a5bddb1: the CRC
+  block's lines covered, the CRCOVR monitor classified; GATE coverage PASSED on the finished RTL,
+  6e05832); the eqsplit formal equivalence at EN_CRC = 0 (ffed851: PROVEN against 4025e71, the
+  must-fire NOT PROVEN); the six CI-only gates (all PASSED locally on 6e05832). NOT RUN: any
+  harden (area, timing on the tx_bit / host_ord mux, hold) -- PHY-5, after the push.

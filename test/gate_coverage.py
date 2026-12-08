@@ -2062,7 +2062,7 @@ def check_full_case() -> int:
     # recorded text re-read on its new line); model/reanchor.py stopped on its global-shift
     # heuristic (several shifts in one edit, and project.v's +2 under pe_engine's median), so the
     # map replaced it. Reason prose that cites line numbers was not rewritten (already older).
-    # The CRC block's own branch points are NEW and unclassified until the sweep reads them.
+    # The CRC block's own branch points were read by the 12-07 sweep (a5bddb1): covered, or classified.
     for line in (4619, 5170, 5869):
         sel, arms = _case_arms(lines, line)
         if sel is None:
