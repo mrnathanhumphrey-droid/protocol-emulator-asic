@@ -278,6 +278,9 @@ GATES=(
   # ⭐ agent 2's lane certificate (gate_lane_cert: spacing, FT, co-resident USB,
   # the budget record current) and the Lean library's RTL anchors (static, < 1 s).
   model/gate_lane_cert.py
+  # agent 2's K6 replay (item 7, 12-07): the K6 model against tb_arm2 + tr_mon (+K6COLS) traces
+  # simulated from this commit, field by field, K6Tag.TagProv every cycle
+  model/gate_replay_k6.py
   # agent 2's `within` / `else` simulation must-fires (Wilson 11-15): ran in no suite until 11-26
   # (runner registry, CI run 45752936005) -- ~12 s
   test/run_within_mf.py
@@ -395,8 +398,8 @@ GATES=(
   # Must-fire: verilator_trace.sh as it stood at f8f952c.
   model/gate_tool_pinning.py
   # ⛔⛔ B -- THE CI BUDGET (Nathan + Wilson 11-25): no push fans out on GitHub; a harden never runs on a
-  # push; test.yaml plans each push through ci/push_plan.py. Must-fire: the 11-15 shape (a push-fired
-  # 11-way matrix) and a push-started harden.
+  # push; test.yaml plans each push through ci/push_plan.py; at most 3 runners at once (Nathan 12-07).
+  # Must-fire: the 11-15 shape (a push-fired 11-way matrix), max-parallel 4, and a push-started harden.
   model/gate_ci_budget.py
   # ⭐ MU -- F2 face 3 on the real design, priced by building M_COMB_OUT. That
   # mutant was killed only by hand until now.
@@ -871,7 +874,7 @@ can_run() {
       { command -v "$VL" >/dev/null 2>&1 || [ -n "${PE_VERILATOR:-}" ] \
         || command -v wsl.exe >/dev/null 2>&1; } \
         || { echo "no verilator and no wsl.exe to reach one"; return 1; } ;;
-    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py|test/run_jtag.py|test/run_ps2.py|test/run_mdio.py|test/run_spiflash.py|test/run_spimodes.py|test/run_i2cread.py|test/run_irig.py|test/run_dmx.py|test/run_i2s.py|test/run_nec.py|test/run_manch.py|test/run_10baset.py|test/run_smbus.py)
+    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|model/gate_replay_k6.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py|test/run_jtag.py|test/run_ps2.py|test/run_mdio.py|test/run_spiflash.py|test/run_spimodes.py|test/run_i2cread.py|test/run_irig.py|test/run_dmx.py|test/run_i2s.py|test/run_nec.py|test/run_manch.py|test/run_10baset.py|test/run_smbus.py)
       command -v "$IV" >/dev/null 2>&1 || { echo "iverilog not found (PE_IVERILOG unset and not on PATH)"; return 1; } ;;
     model/gate_reset_audit.py|model/gate_share_coupling.py)
       [ -n "${PE_NETLIST_JSON:-}" ] && [ -f "${PE_NETLIST_JSON:-}" ] \

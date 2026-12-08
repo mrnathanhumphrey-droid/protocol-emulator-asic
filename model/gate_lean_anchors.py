@@ -30,13 +30,11 @@ PENDING = {
     # (retired 11-14: Step.br1's branch-1 anchor now quotes the batch's pf_q line -- item 3)
 }
 
-#: Wilson 11-22 (slot buffer piece 2, ruling 2): the port lines Step.lean quotes are rewritten
-#: by the slot buffer; agent 2 re-anchors them to `portNextB` at piece 5. While these -- and ONLY
-#: these -- are missing, the gate reads STALE (model/stale_records.py), not PASSED.
-STALE_ANCHORS = (
-    "if (pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q]) begin",
-    "end else if (l_live[prr] && want_fetch(prr) && !ft_flush[prr]) begin",
-)
+#: Wilson 11-22 (slot buffer piece 2, ruling 2): the port lines Step.lean quoted were rewritten
+#: by the slot buffer and excused here until the re-anchor. Re-anchored 12-07 (LATER-4) on
+#: BufEng.portNextB, the port with the slot: nothing is excused. A future excusal goes here and in
+#: model/stale_records.py together.
+STALE_ANCHORS = ()
 GATE = "model/gate_lean_anchors.py"
 
 

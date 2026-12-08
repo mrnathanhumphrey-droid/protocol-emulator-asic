@@ -1041,6 +1041,14 @@ SPEC_SYMBOLS = {
     # recording: the coverage check's value is that it does not care whose file
     # it is, and it has now never once been triggered by someone else.
     ("model/gate_j_proof_anchors.py", "PREMISES"),
+    # The Lean premise lists (Wilson 11-19, item 5 12-07): their numbers are each theorem's
+    # count of unnamed Pi-conclusion arrows (`anon`), a specification of the signature, not a
+    # reading -- gate_lean_build check 6 compares every count EXACTLY with the build's
+    # binder walk (a count off by one is its must-fire), so a stale one is red there.
+    ("model/gate_lean_build.py", "PREMISES"),
+    # The K6 replay's edge phases (item 7b, 12-07): cycles after arming at which the bench flips
+    # uio[0] -- inputs the gate simulates with, a specification of the run set, not a reading.
+    ("model/gate_replay_k6.py", "PHA_RUNS"),
     # ⭐ THE BENCH-RACE ALLOWLIST'S NUMBERS ARE SOURCE TEXT: each entry is
     # matched by a bench line (`ui_in[4:1] = n; ui_in[5] = 1'b0; ...`), so its
     # digits are Verilog literals, a specification like PREMISES. ⚠ Caught by

@@ -56,7 +56,8 @@ v2 has been taped out.
 1. **Built and verified:** the Protocol Inference Tile, from capture through
    CRC recovery, the clocked-bus path included; the two-chip round trip, 16 / 16;
    the spec emitter; the SRAM program store; clock-domain crossing, proved; the
-   Lean scheduler proofs, now including the buffered fetch engine; the v2
+   Lean scheduler proofs, now including the buffered fetch engine and the
+   FALLTHROUGH path on the RTL's own placement (K6, with each `ARM`'s latches); the v2
    instruction set; the per-lane slot buffer and the FALLTHROUGH `ARM`, with
    the scheduler contracts checked on every simulation; inter-lane event
    flags; the symbol generator; `DRIVE_SAMPLE`; the window counter, with
@@ -70,7 +71,8 @@ v2 has been taped out.
 3. **In progress:** the checks that close the RTL before its lock (one
    coverage re-sweep on the finished RTL, running; a formal proof that the
    chip is unchanged with the CRC unit switched off; the six CI-only
-   simulation gates on the CRC RTL); the cycle-by-cycle replay of the RTL against the Lean engine model;
+   simulation gates on the CRC RTL); the cycle-by-cycle replay of the RTL against the Lean engine model
+   (36 of 36 RTL traces match on every field, run locally; its CI gate is next);
    the poset language beyond `within` / `else`; the host-side validator; the
    USB keyboard demo. What is left, with owners and state, is in the project's
    plan and to-do list, [`docs/V2_PLAN.md`](docs/V2_PLAN.md).

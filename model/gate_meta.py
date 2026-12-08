@@ -193,6 +193,7 @@ SEAMS = (
     ("model/gate_rowmux_equiv.py", "gate_rowmux_equiv.verdict", "slow", "OK"),
     ("model/gate_rtl_lint.py", "gate_rtl_lint.judge", "slow", "E0"),
     ("model/gate_hold_offset.py", "gate_hold_offset.judge", "slow", "E0"),
+    ("model/gate_replay_k6.py", "gate_replay_k6.judge", "slow", "E"),
     ("test/run_uartrx.py", "uart_rx.build", "slow", "NORAISE"),
     ("test/run_wirefeed_mf.py", "zero_spacing.find", "slow", "E"),
     ("test/run_onewire.py", "run_onewire.judge", "slow", "ALLOK"),

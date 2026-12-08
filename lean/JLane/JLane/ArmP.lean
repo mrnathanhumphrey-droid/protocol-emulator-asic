@@ -259,6 +259,33 @@ theorem stepBPR_halt_mono (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat
   rw [h]
   simp
 
+/-- **The deadline is inclusive for a plain ARM too** (V2E5, Wilson 12-02, option 1; LATER-26):
+an edge on the timeout pick's own cycle is not a plain timeout. -/
+theorem ph_hit (B : EngBP) (l : Lane) (h : B.A.hit l = true) : B.ph win l = false := by
+  unfold EngBP.ph EngBP.tmo
+  rw [hit_tmo_excl B.A win l h]
+  simp
+
+/-- **The tie, on the step**: an edge on an armed lane's pick cycle (the deadline reached or not)
+does not halt the lane -- it stays halted only if it already was or the watchdog fires -- and the
+arming ends (the RTL's 6eec010: the ST_IDLE halt nested under `!arm_hit[winner]`). For a plain ARM
+the edge rebases `ts` (`stepBPR_pe_ts`); a FALLTHROUGH ARM flushes. -/
+theorem stepBPR_tie_edge (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
+    (h : B.A.hit l = true) :
+    (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).halt l
+        = (B.halt l || wd l) ∧
+      (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).A.armed l = false := by
+  have he : (B.ends win l || wd l) = true := by
+    unfold EngBP.ends
+    rw [h]
+    simp
+  constructor
+  · show (B.halt l || B.ph win l || wd l) = (B.halt l || wd l)
+    rw [ph_hit win B l h]
+    simp
+  · show (if (B.ends win l || wd l) = true then false else _) = false
+    rw [if_pos he]
+
 /-- **The watchdog halts the lane and disarms it** (`CK_STRETCH_TO`, `clk_stretch_err`). -/
 theorem stepBPR_wd_halt (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : wd l = true) :

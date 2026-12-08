@@ -109,13 +109,8 @@ DECLARED = {
         "(the unused-field zero-fill, Wilson 11-14). 12-06: the re-witness also "
         "covers the clock-stretch-safe repeated START (the bus-high guard before "
         "each Sr; the board image regenerated with it)",
-    # Wilson 11-22 (slot buffer, piece 2, ruling 2): the two port lines the J proof's
-    # P3/P4 and Step.lean quote are rewritten by the slot buffer. Each gate excuses
-    # ONLY those two anchors (its STALE_ANCHORS), and only while they are missing
-    "model/gate_j_proof_anchors.py":
-        "port changing under the slot buffer; re-anchored to `portNextB` at piece 5",
-    "model/gate_lean_anchors.py":
-        "port changing under the slot buffer; re-anchored to `portNextB` at piece 5",
+    # (retired 12-07, LATER-4: gate_j_proof_anchors / gate_lean_anchors, the slot buffer's port
+    # lines, re-anchored to BufEng.portNextB -- both gates PASSED)
     # Wilson 12-01: b6's slack record predates the PIT acc split (46e7a52) and b2-i (4974402);
     # it is re-measured ONCE, by the harden of record on the finished RTL (Nathan 11-26)
     "model/b6_slack.py":
@@ -151,10 +146,6 @@ DEBT = {
                                          _V2_LOCK),
     "model/gate_i2c_hw_witness.py": ("the bench re-witness on the v2 bitstream",
                                      _V2_LOCK),
-    "model/gate_j_proof_anchors.py": ("agent 2's re-anchor of P3/P4 to portNextB "
-                                      "(Wilson 11-22)", "slot buffer piece 5"),
-    "model/gate_lean_anchors.py": ("agent 2's re-anchor of Step.lean to portNextB "
-                                   "(Wilson 11-22)", "slot buffer piece 5"),
 }
 
 
@@ -179,8 +170,6 @@ AFTER_LOCK = {
     "ci/ln1_replay.py": "LATER-5",
     "model/gate_onewire_hw_witness.py": "HW-2",
     "model/gate_i2c_hw_witness.py": "HW-2",
-    "model/gate_j_proof_anchors.py": "LATER-4",
-    "model/gate_lean_anchors.py": "LATER-4",
 }
 
 

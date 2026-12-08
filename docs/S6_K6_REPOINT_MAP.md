@@ -108,6 +108,53 @@ certificate at B = 0". The planted hsrn image now certifies. `quick_b7` is refus
 lateness certificate (lane 0, B = 0), not at hsrn. Gates: `gate_lane_cert` PASSED,
 `gate_lean_build` PASSED (155 s, 2.2 GB).
 
+**hnpf measured, and retired (12-07, item 6).** The case: an FT ARM whose PC+2 is a no-prefetch
+(branch) word. Agent 1's `rtl6/hnpf/` traces (fall, dwrace2 and 8 more) do not reach it -- every FT
+ARM there has PC+2 op 0 / 1 (`ft_premise_rows`: hnpf holds). Check 26's own planted hnpf image
+does (lane 0, FT ARM w3, offset 3, PC+2 op 8). It was traced on agent 1's `tr_arm2.vvp`
+(a1/pitarea RTL, tb_arm2 + tr_mon, `+K6COLS`, 4000 rows) with the edge on pin B at 15 phases (1-30),
+plus pin A 30, and every trace replayed against the K6 model (`model/replay_k6.py`): **GREEN on
+every row of all 16**. Totals over the 15-phase sweep: 15 edges (the edge word kept in its slot),
+209 FT timeouts, 225 fetches blocked behind the npf word (`npfblock`), 0 bench asserts. So
+K6's argument holds on the chip: the edge word waits in the spare behind an empty head, and the
+refill ignores its flag. `FT_PREM_RETIRED = {hnpf, hsrn, hsurv}`; check 26 GREEN, the planted
+hnpf image now certifies, no corpus verdict moves; `M_LC_FT_PREM_OFF` now runs on the un-retired
+set (with every premise retired it would be vacuous). Not reached by this image: the edge
+arriving before the edge word is in a slot (keepbuf / keepcap / keepnone all 0). Evidence
+(driver, image, 16 traces, log): `R:\claude_scratch\a2_hnpf\`.
+
+**K6P: the certificate on the RTL-side run (12-06, `ed546f8`, `ab0e926`, `3d6d3e0`).** K6's
+armed step flushes at EVERY arming end; the RTL flushes only at a FALLTHROUGH end. Found by the
+replay: agent 1's `trace_parkpp` left it at row 316 (a looping plain re-arm's edge, the RTL keeps
+the spare), and on usbdev under host traffic 205 of lane 0's 234 armings are plain.
+
+| piece | what it says |
+|---|---|
+| `K6P.stepBPR6` | ArmP's latches (`ft`, `off`, `nt`, `halt`, park, watchdog) on K6's flush step: the flush set is the FT ends only; a plain edge rebases `ts := now + off`; a plain timeout halts; a no-timeout ARM never times out; an FT edge with an offset (`pe6`) also rebases past the flush |
+| `stepBPR6_A_eq`, `runBPR6_A_eq` | on a window where every ARMED lane is FT-latched with a timeout and offset 0, nothing halted, no park and no watchdog (`EngBP.FTWin`), the step IS `stepBT6`, state by state |
+| `pc1_heldP6`, `pc1_readyP6`, `ready_ft_edge_tagP6H` | the three cited K6 run theorems on the RTL-side run; RUN_THM for `ft_timeout`, `ft_timeout_rr`, `ft_edge` (`ready_ft_edge_tagP6`, offset 0 only, stays as a corollary) |
+| `ft_window` (branch_budget.ft_window_drop) | the FT words are slot-ready only where no OTHER lane carries a plain ARM, a HALF FT ARM or a self-clocked SHIFT / SHIFTIN (the ARM's own HALF is covered by `ready_ft_edge_tagP6H`). Check 13 tests it both ways; must-fire `M_LC_FT_WINDOW_OFF` |
+
+Effect: usbdev certifies at B 8 with the slot off and on; the record is unchanged. (Before the
+POS-4 lift below, `ft_window` kept usbdev's words 91, 92 -- the HALF FT ARM at word 90 -- out of
+slot-ready; with it, `ft_window` drops nothing in the corpus.)
+
+**POS-4 (Wilson 12-01) is outside every Lean model so far.** A HALF FALLTHROUGH ARM on the USB
+lane flushes at its edge and then rebases `ts` to edge + `l_t`/2 (measured: usbdev lane 0, `ts` =
+edge + 20, `l_t` 40). K6, ArmFT, ArmP and the first K6P all set `ts := now` at an FT edge; the 8
+usbdev traces that diverged were exactly these edges. **Now in Lean (12-06):** K6P models it
+(`pe6`); `stepBPR6_A_reb` -- on an FT-armed state the RTL-side step is K6's step then the edge's
+rebase, which moves only `ts` and the rebase bit -- and `ready_ft_edge_tagP6H`: head valid, the next
+retirement index, `ts` = edge + offset. `ft_edge` cites it; `FTWin` is every armed lane FT, nothing
+halted and no edge rebase this cycle, so the HALF FT ARM's timeout path is K6's step and its PC+1
+stays under `pc1_readyP6`. The edge word's lead over the host's earliest SOP is still
+`usbdev.hs_edge_bound` (measured, 44 cycles against 78).
+
+**The replay (RTL-6, 12-06): 36 of 36 traces GREEN** on `step_b.step_bpr6`, every field of every
+row: quick_b7, parkpp, and all 34 usbdev traces (agent 1's tr_mon on tb_usbdev, fb8bd31, image of
+record cc83bc61; 33 scenarios + the tb_arm2 control). Lane-0 lateness against the certificate's
+25: FT timeouts fire 0 late (11 of 11), PC+1 3 late (11 of 11), the worst lane-0 action 5.
+
 ## Owed before S6 can repoint every step
 
 - **The none rows: done (12-06).** The restart, L1–L4, K8, hidxA and hZS each have a K6 theorem
@@ -147,3 +194,28 @@ What the chip changed on the Lean side:
 Not yet measured (quick_b7 does not exercise them): **TagProv.surv** (no timeout-survive in the
 trace) and **KeepTag** beyond one edge. Owed: a trace with many in-window edges and a
 timeout-survive.
+
+### On every push: `model/gate_replay_k6.py` (item 7b, 12-07)
+
+The replay now runs in CI on traces simulated from the commit under test: run_ftflush's 16 images
+at five edge phases and check 26's hnpf image at seven (87 runs × 4,000 cycles, 348,000 rows).
+Widening it past `quick_b7` found three places where the replay or the Lean had not caught up with
+the chip; the RTL is canon, and each was fixed on our side:
+
+- **The tag** (`replay_k6.ImageFacts`): the 12-05 rule read the ARM's place off the head's PC and
+  missed a looping lane whose FT ARM sits in the spare behind a head at a higher address (`fall`,
+  `loop`, `plain1`, `dwrace2`: head at word 4, ARM at word 0). The replay now tracks the RTL's own
+  `ft_ne` / `ft_ea` (set at an FT ARM's capture, cleared at the edge word's capture and at the
+  lane's flush; at start-up seeded from the head or spare).
+- **The clocked park**: the replay always passed `park = False`, so `parkft` / `parkqual` could
+  not match. It now decodes it as `l_ckpark` is set: a self-clocked SHIFT / SHIFTIN writing back
+  in its clock's HIGH phase on an open-drain lane with a real clock pin; `hd_w` = the word's delay.
+- **`TagProv.iss`** (Lean, K6Tag): the chip issues an FT ARM's edge word in the same cycle the word
+  ahead of the ARM retires, the ARM in the spare (`dwrace2` row 3005). `iss` now allows a retiring
+  head when the spare is valid and no no-swap writeback; `pbNext_full` shows such an issue is a
+  second fetch, and `capW_run` takes the new case (its capture lands in the new spare, as the RTL's
+  does). Axioms unchanged ({propext, Quot.sound}).
+
+After them: agent 1's 20 `rtl6/surv` traces and all 87 gate runs replay with every field equal
+and TagProv holding. Still owed, unchanged: **a timeout-survive** (0 in all 87 runs; the gate
+reports it, does not require it) and KeepTag beyond one edge.

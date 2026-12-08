@@ -223,8 +223,8 @@ lock tag, not failed.
 |---|---|---|---|---|---|
 | LATER-1 | A2 re-certified at 60 MHz, incl. USB's data-dependent receive length | a2 | not started | PHY-4 | - |
 | LATER-2 | Each image's certified J (incl. the branch-image lift) | a2 | not started | PHY-4 | - |
-| LATER-3 | Lean `hold`: the self-timed case | a2 | not started | - | - |
-| LATER-4 | portNextB anchors (J proof P3 / P4, Step.lean) | a2 | not started | RTL-6 | - |
+| LATER-3 | Lean `hold`: the self-timed case | a2 | done | - | 11-14 `1a5a6e2` (row updated 12-07): HoldSt.dstar39_hold_st -- D* with SDA holds and self-timed words (StFragW), in gate_lean_build's KEY. The buffered / K6 engines carry no hold counter: their head-valid conclusions are at release (`ts <= now`), which the hold does not narrow; its dispatch delay enters through the lateness premise (hR) |
+| LATER-4 | portNextB anchors (J proof P3 / P4, Step.lean) | a2 | done | RTL-6 | 12-07: P3 / P3s (new, the slot) / P4 re-anchored to today's P_SCAN lines; BufEng.portNextB's doc carries them (Step.lean points there); STALE_ANCHORS empty in gate_j_proof_anchors and gate_lean_anchors, both declarations retired from stale_records; both gates PASSED. docs/J_LANE_PROOF.md A5: P4 holds as stated; P3 now yields to a held slot request off USB receive's lane, covered by BufEng.head_valid_when_readyB (slot fetches charged), not by the paper Theorem 1 -- 47becb3 |
 | LATER-5 | LN1 record re-run + LN1 replay rework | a1, a2 | not started | PHY-4 | - |
 | LATER-6 | W sweep (run_w_sweep --full) | a1 | not started | PHY-4 | - |
 | LATER-7 | CE5 re-certified, freeze re-pinned | a1 | not started | PHY-4 | - |
@@ -246,7 +246,7 @@ lock tag, not failed.
 | LATER-22 | Jane Street write-up | Nathan | not started | - | - |
 | LATER-23 | run_poset_compile: 1800 s watchdog; whether a2/proofs-host has poset work this branch lacks (a2's P15, read-only git, awaiting Nathan's go to a2) | a2 | not started | - | - |
 | LATER-25 | Lean restart theorem (RestartB.restart_runBK) extended to POS-4 route (b) lifted words (edge word kept at the flush), then gate_lane_cert check 20's RESTART_EXEMPT removed (Wilson 12-01, option 3) | a1 | not started | POS-4 | - |
-| LATER-26 | lane-cert + Lean deadline model: deadline inclusive, matching V2E5's fix (Wilson 12-02) | a2 | not started | - | - |
+| LATER-26 | lane-cert + Lean deadline model: deadline inclusive, matching V2E5's fix (Wilson 12-02) | a2 | done | - | 12-07: the model was already inclusive (ArmT.EngBA.tmo carries `!hit`; step_b.tmo_a `not hit_a`); now named: ArmP.ph_hit, stepBPR_tie_edge (propext only); must-fire model/mf_tie.py (step_b.TIE_MUT, the pre-6eec010 halt-on-tie: differential vs Lean red, clean 0). The lane certificate has no plain timed ARM in the record (V2E5 scan), so no certificate figure moves |
 
 ---
 

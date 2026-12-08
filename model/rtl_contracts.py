@@ -358,7 +358,9 @@ CONTRACT_PREMISES = {
                "the run input pett set -- the model's copy of the RTL's pedge, checked against "
                "the trace by piece 5's replay. K6Wf.Ok6.tgi (wf6_step's hO): a tagged first-fetch "
                "issue targets an empty spare (the edge word fetched into the spare, cix = pedge ? "
-               "six)"},
+               "six). TagUniq.PetFresh (tagU_run's per-step antecedent, item 4 12-07): a tagged "
+               "issue goes to a lane holding no tagged word after the step -- measured on 58 RTL-6 "
+               "traces (701,073 rows, no lane-row with two tagged words)"},
     # K6Wf (11-24, option 2 S1a): wf6_step's hO (Ok6), the fields not listed above
     "ft_writeback": {
         "rtl": ("K6",),
@@ -434,7 +436,10 @@ CONTRACT_PREMISES = {
         "why": "SwapRen.sim_step P3 / SwapRenK.simK_step / RtlRun.simT_step / simA_step: an armed "
                "no-swap lane's BufEng head (the edge word) is not a no-prefetch word (ruling 2b's "
                "case: the RTL refills past it, BufEng's wantFetch does not). Enforced per image by "
-               "lane-cert check 26 (PC+2 of every FT ARM not in BRANCH_OPS); retired with option 2"},
+               "lane-cert check 26 (PC+2 of every FT ARM not in BRANCH_OPS); retired with option 2. "
+               "RETIRED 12-07 (item 6): on K6 the edge word waits behind an empty head, so the "
+               "refill ignores its npf; measured on the RTL -- check 26's planted hnpf image traced "
+               "at 15 edge phases, replay_k6 GREEN on every row (15 edges, 209 timeouts)"},
     "hsrn": {
         "rtl": ("K6", "issue_at_capture"),
         "why": "SwapRen.sim_step P2 (and the sims above): the requester never picks a renamed lane "

@@ -45,6 +45,9 @@ one. The CI gates (`ci/run_gates.sh`) are the current truth.
 | [SPEC_V4_J_SOUND.md](SPEC_V4_J_SOUND.md) | the jitter-sound analysis pipeline |
 | [SPEC_V4_J_LANE_AND_SPL.md](SPEC_V4_J_LANE_AND_SPL.md) | the per-lane jitter term and the slot count |
 | [SPEC_V4_C_SATURATION.md](SPEC_V4_C_SATURATION.md) | the service time `C` under saturation |
+| [A2_STATUS.md](A2_STATUS.md) | agent 2's rows of the plan (the Lean model, the lane certificate, the replay), with commits |
+| [S6_K6_REPOINT_MAP.md](S6_K6_REPOINT_MAP.md) | every step of the slot-on composition and its K6 theorem; the certificate's FALLTHROUGH rules on K6P; what the RTL replay measured |
+| [REPLAY_FIELD_MAP.md](REPLAY_FIELD_MAP.md) | the field map between the Lean engine model's state and the RTL trace columns, for the cycle-by-cycle replay |
 | [TA01_RESULTS.md](TA01_RESULTS.md) | UART conformance as a decidable timed-automata query |
 | [TA01bc_RESULTS.md](TA01bc_RESULTS.md) | the infinite run, and a timing band computed rather than tested |
 | [TA02_RESULTS.md](TA02_RESULTS.md) | a generic table interpreter as timed automata, and two defects it found |

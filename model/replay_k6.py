@@ -122,6 +122,8 @@ def parse_row(h, vals):
         o["xd"] = r["xd"]
     if "pc0" in r:
         o["pc"] = [r["pc%d" % l] for l in range(K)]
+    if "ckph0" in r:
+        o["ckph"] = [r["ckph%d" % l] for l in range(K)]
     if "paddr" in r:
         o["paddr"] = r["paddr"]
     return o
@@ -164,12 +166,15 @@ class ImageFacts:
     (`pc` = each lane's head word, `paddr` = the in-flight fetch's word; both absolute word
     indices into the action region, REPLAY_FIELD_MAP.md)."""
 
-    def __init__(self, words, lane_t=None):
+    def __init__(self, words, lane_t=None, lane_od=None):
         I = _pe_isa()
         self.op_arm, self.mod_ft = I.OP_ARM, I.ARM_MOD_FT
         self.cnt_half = I.ARM_CNT_HALF
+        self.op_ck, self.self_clocked = (I.OP_SHIFT, I.OP_SHIFTIN), I.SELF_CLOCKED
         self.words = words                       # {word index: action dict}
         self.lane_t = lane_t or {}               # {lane: header t} (HALF's offset l_t / 2)
+        self.lane_od = lane_od or {}             # {lane: a real clock pin, open-drain} (park)
+        self.ne, self.ea = {}, {}                # the RTL's ft_ne / ft_ea per lane (the tag)
 
     @classmethod
     def from_image(cls, img):
@@ -177,10 +182,11 @@ class ImageFacts:
         pe_isa.lane_programs, which ends a lane at its first REARM -- usbdev's lane 0 runs past
         it to its FT ARMs at words 90 and 102)."""
         I = _pe_isa()
-        words, lane_t = {}, {}
+        words, lane_t, lane_od = {}, {}, {}
         hs = [I.read_header(img, ln) for ln in range(I.N_LANES)]
         for ln, h in enumerate(hs):
             lane_t[ln] = h.get("t", 0)
+            lane_od[ln] = h.get("clkpin", I.N_PINS) < I.N_PINS and h.get("mode", 1) == 0
             ends = [g["base"] for g in hs if g["base"] > h["base"]]
             end = min(ends) if ends else len(img)
             a, i = h["base"], 0
@@ -189,12 +195,44 @@ class ImageFacts:
                                  I._unpack(I.ACT_FIELDS, img[a:a + I.ACT_BYTES], I.ACT_BYTES))
                 a += I.ACT_BYTES
                 i += 1
-        return cls(words, lane_t)
+        return cls(words, lane_t, lane_od)
 
     def word(self, a):
         if a not in self.words:
             raise KeyError("no word at %r in the image" % (a,))
         return self.words[a]
+
+    def _ne_init(self, r):
+        """start-up: a head captured before the trace's first row -- an FT ARM there still owes
+        its edge word (the bench primes each lane's first word before row 0)."""
+        self.ne, self.ea = {}, {}
+        if "sel" not in r or "actv" not in r or "pc" not in r:
+            return
+        for l in range(K):
+            # the head holds word pc; at start-up the spare holds the next word, pc + 1 (quick /
+            # spare: a short word, then the FT ARM in the spare)
+            for off, s in ((0, int(r["sel"][l])), (1, int(not r["sel"][l]))):
+                a = r["pc"][l] + off
+                w = self.words.get(a)
+                if r["actv"][l][s] and w is not None and \
+                        w["op"] == self.op_arm and w["mod"] & self.mod_ft:
+                    self.ne[l], self.ea[l] = True, a + 2
+
+    def _ne_step(self, rows, t):
+        """ft_ne / ft_ea from row t to row t + 1 (pe_engine: set at an FT ARM's capture, cleared
+        at the edge word's capture and at the lane's flush, the flush last)."""
+        r = rows[t]
+        if r.get("pst") == "cap" and not r.get("pkill"):
+            l, a = r["pl"], r["paddr"]
+            w = self.words.get(a)
+            if w is not None and w["op"] == self.op_arm and w["mod"] & self.mod_ft:
+                self.ne[l], self.ea[l] = True, a + 2
+            elif self.ne.get(l) and a == self.ea.get(l):
+                self.ne[l] = False
+        if t + 1 < len(rows) and "armed" in r and "armed" in rows[t + 1]:
+            for l in range(K):
+                if r["armed"][l] and not rows[t + 1]["armed"][l]:
+                    self.ne[l] = False
 
     def facts(self, t, rows, A, gh, sreq):
         r = rows[t]
@@ -210,29 +248,35 @@ class ImageFacts:
             if is_arm:
                 off_w = self.lane_t.get(x["cur"], 0) // 2 if w["count"] & self.cnt_half else 0
                 nt_w = w["delay"] == 0
-        ftw = [bool(ft and B.arms_a(A, l, ret, True)) for l in range(K)]
-        # the tag (12-05, RTL-6 desk): an issue is TAGGED when it fetches PC+2 of an FT ARM the
-        # lane still holds -- the ARM in the head (pc == paddr - 2) or in the spare behind the
-        # head (pc == paddr - 3, spare valid). Armed or not: piece 3 tags the edge word's fetch at
-        # the ARM's capture, before its writeback (Lean TagProv.iss does not ask for armed).
+        # the clocked park (12-07, item 7b; pe_engine `l_ckpark`, Wilson 11-23): a writeback of a
+        # self-clocked SHIFT / SHIFTIN in its clock's HIGH phase on an open-drain lane with a real
+        # clock pin arms the lane on the clock's rise, no timeout, FALLTHROUGH cleared; the rise
+        # rebases ts to rise + the word's delay (`hd_w`). The trace's ckph is the phase.
+        park, hd_w = False, 0
+        if x["st"] == "wb" and "ckph" in r and self.lane_od.get(x["cur"]):
+            w = self.word(r["pc"][x["cur"]])
+            if w["op"] in self.op_ck and w["level"] == self.self_clocked and \
+                    r["ckph"][x["cur"]] == 1:
+                park, hd_w = True, w["delay"]
+        ftw =[bool(ft and B.arms_a(A, l, ret, True)) for l in range(K)]
+        # the tag, as the RTL computes it (12-07, item 7b; pe_engine `pedge`): capturing an FT
+        # ARM sets the lane's ft_ne with the edge address ft_ea = the ARM's word + 2; an issue is
+        # TAGGED when ft_ne is set and it fetches ft_ea; capturing that fetch clears ft_ne, and so
+        # does the lane's flush (timeout or edge: `armed` falls). The 12-05 rule read the ARM's
+        # place off the head's PC (pc == paddr - 2, or - 3 with the spare valid) and missed a
+        # looping lane whose ARM sits in the spare behind a head at a HIGHER address (fall /
+        # loop / plain1 / dwrace2: the head at word 4, the ARM at word 0).
+        if t == 0:
+            self._ne_init(r)
         pet = False
         tgt = B.issue_target(P_OF[0], A, sreq)
         if tgt is not None and t + 1 < len(rows):
             w_, _idx = tgt
-            pa = rows[t + 1].get("paddr", -1)
-            hpc = r["pc"][w_] if "pc" in r else None
-            if pa is not None and pa >= 2 and hpc is not None and hpc >= 0:
-                a_ = pa - 2
-                try:
-                    wa = self.word(a_)
-                except KeyError:
-                    wa = None
-                if wa is not None and wa["op"] == self.op_arm and wa["mod"] & self.mod_ft:
-                    spare = x["actv"][w_][not x["sel"][w_]]
-                    pet = hpc == a_ or (hpc == a_ - 1 and spare)
+            pet = bool(self.ne.get(w_)) and rows[t + 1].get("paddr", -1) == self.ea.get(w_)
+        self._ne_step(rows, t)
         arm_pc = r["pc"][x["cur"]] if x["st"] == "wb" else None
         return {"is_arm": is_arm, "ftw": ftw, "pet": pet, "arm_pc": arm_pc,
-                "is_ft": ft, "off_w": off_w, "nt_w": nt_w}
+                "is_ft": ft, "off_w": off_w, "nt_w": nt_w, "park": park, "hd_w": hd_w}
 
 
 P_OF = [None]           # the program the facts' issue_target reads (set by replay)
@@ -262,7 +306,10 @@ def tagprov(P, A, ext, y):
     # iss: a tagged issue to y finds y's head valid, not branch 1's, not retiring, not ending
     if ext["pet"] and x["pst"] == "scan" and np_[0] != "scan" and np_[1] == y:
         fired["iss"] = True
-        if not (B.head_valid(x, y) and B.br1(P, x) != y and not _retl(x, y, ret)
+        # (12-07: retiring is allowed with the spare valid and no no-swap writeback -- K6Tag
+        # TagProv.iss, measured on dwrace2 row 3005)
+        if not (B.head_valid(x, y) and B.br1(P, x) != y
+                and (not _retl(x, y, ret) or (B.spare_valid(x, y) and not B.nw_k(ftw, X, y)))
                 and not B.ends_a(A, y, win)):
             bad.append("iss")
     # ret: a tagged unkilled fetch of y in flight at y's retirement: a second fetch, the spare
@@ -373,7 +420,8 @@ def replay(P, rows, facts, usb_on=False, stop=True):
                "fnpf": r["fnpf"], "is_arm": f["is_arm"], "ftw": f["ftw"], "pet": f["pet"],
                "k": B.k_kept(gh, A), "edge": [nh[l][t + 1] for l in range(K)], "nw": [False] * K,
                "is_ft": f.get("is_ft", True), "off_w": f.get("off_w", 0),
-               "nt_w": f.get("nt_w", False), "park": False, "wd": [False] * K}
+               "nt_w": f.get("nt_w", False), "park": f.get("park", False),
+               "hd_w": f.get("hd_w", 0), "wd": [False] * K}
         for y in range(K):
             fired, badc = tagprov(P, A, ext, y)
             for c in fired:
@@ -450,6 +498,7 @@ def _row_of(A, ext, oracle):
         for k_ in ("win", "sreq", "pick", "usb_rx", "ret", "xd", "fnpf"):
             r[k_] = ext[k_]
         r["_oracle"] = oracle
+        r["_premise_broken"] = bool(ext.get("_premise_broken"))
     return r
 
 
@@ -484,13 +533,19 @@ def synth_trace(seed, cycles, ft_rate=0.6, mut=None, decoder_bug=False):
 
 def self_test(seeds=4, cycles=3000):
     fails = []
-    # 1. a clean trace replays GREEN on every compared field (TagProv: reported, not judged --
-    #    random inputs need not meet it)
+    # 1. a clean trace replays GREEN on every compared field AND meets TagProv (12-07, item 7a:
+    #    synth_trace re-draws inputs that break it, so a TagProv failure here is a real signal)
     for s in range(seeds):
         P, rows = synth_trace(s, cycles)
-        rep = replay(P, rows, OracleFacts())
+        rep = replay(P, rows, OracleFacts(), stop=False)
         if rep["divergence"]:
             fails.append("clean trace seed %d diverges: %s" % (s, rep["divergence"]))
+        if rep["tagprov_bad"]:
+            fails.append("clean trace seed %d breaks TagProv: first %s"
+                         % (s, rep["tagprov_bad"][:3]))
+        nb = sum(1 for r in rows[:-1] if r.get("_premise_broken"))
+        if nb:
+            fails.append("clean trace seed %d: %d draws never met TagProv" % (s, nb))
     # 2. a corrupted field is found, at its row, by name
     P, rows = synth_trace(0, cycles)
     rows2 = copy.deepcopy(rows)
@@ -553,7 +608,7 @@ def self_test(seeds=4, cycles=3000):
         for f in fails:
             print("FAIL replay_k6: " + f)
         return 1
-    print("replay_k6 self-test: %d clean traces x %d cycles GREEN; planted field flip found at its "
+    print("replay_k6 self-test: %d clean traces x %d cycles GREEN, TagProv met; planted field flip found at its "
           "row; head tag by effect (flip ignored), valid spare tag flip found; no-swap-raw RTL RED on %d/%d seeds; FT-decoder-bug RTL RED on %d/%d; TagProv iss/ret/surv planted breaks caught "
           "and holds passed; image decode == pe_isa encoder; missing columns refused"
           % (seeds, cycles, red, seeds, red_dec, seeds))
@@ -586,6 +641,19 @@ def _tagprov_units():
     f, bad = tagprov(P, A, ext, 1)
     if "iss" not in f or bad:
         fails.append("iss: a tagged issue behind a valid head flagged (%s, %s)" % (f, bad))
+    # iss (12-07): lane 1 retiring at the issue -- spare EMPTY -> break; the spare holding the
+    # ARM and the slot issuing (dwrace2 row 3005) -> holds
+    x["st"], x["cur"] = "wb", 1
+    ext["ret"] = True
+    f, bad = tagprov(P, A, ext, 1)
+    if "iss" not in bad:
+        fails.append("iss: a tagged issue to a retiring lane with its spare empty not caught")
+    x["actv"][1] = [True, True]
+    ext["sreq"] = 1
+    f, bad = tagprov(P, A, ext, 1)
+    if "iss" not in f or bad:
+        fails.append("iss: a slot issue at the retirement, spare valid, flagged (%s, %s)"
+                     % (f, bad))
     # ret: a tagged first fetch in flight at y's retirement -> break; second fetch, spare full,
     # swap taken -> holds
     A, ext = _unit_state()
@@ -656,7 +724,11 @@ def _image_units():
         x["prr"] = 2
         x["actv"][2] = [True, spare]
         gh = {"nr": [0] * K, "ft": [False] * K, "pc": [None] * K}
-        rows = [{"ret": True, "pc": [0, 0, hpc, 0, 0]}, {"paddr": paddr}]
+        actv = [[False, False] for _ in range(K)]
+        actv[2] = [True, spare]
+        rows = [{"ret": True, "pc": [0, 0, hpc, 0, 0], "sel": [False] * K, "actv": actv},
+                {"paddr": paddr}]
+        F2 = ImageFacts(words2)                    # a fresh tag tracker per case (row 0 seeds it)
         f = F2.facts(0, rows, A, gh, 2)            # the slot requester names lane 2
         if f["pet"] != want:
             fails.append("pet head %d spare %s paddr %d: %s (want %s)"
@@ -684,10 +756,19 @@ def main(argv):
     if len(argv) != 2:
         print(__doc__)
         return 2
-    _meta, rows = read_trace(argv[0])
-    with open(argv[1], "rb") as f:
+    rep = replay_file(argv[0], argv[1])
+    print(format_report(rep))
+    return 0 if rep["ok"] else 1
+
+
+def replay_file(trace, image, rows=None, stop=True):
+    """Replay an RTL trace file (or `rows` already read from it, e.g. with a planted edit)
+    against the image it ran. The one path the CLI and model/gate_replay_k6.py share."""
+    if rows is None:
+        _meta, rows = read_trace(trace)
+    with open(image, "rb") as f:
         raw = f.read()
-    img = bytes.fromhex(raw.decode()) if argv[1].endswith(".hex") else raw
+    img = bytes.fromhex(raw.decode()) if image.endswith(".hex") else raw
     I = _pe_isa()
     P = {"live": [bool(I.read_header(img, l).get("live", 1)) for l in range(K)],
          "dly": [I.read_header(img, l)["t"] for l in range(K)], "pick": True}
@@ -695,9 +776,7 @@ def main(argv):
     # 1: 2,317 of 2,317 branch-1 issues on quick_b7); winq is computed from the trace's `pick`
     # column (pf_w) through winqNext's pfPick, one cycle later
     rows = with_pf_q(rows) if P["pick"] else rows
-    rep = replay(P, rows, ImageFacts.from_image(img))
-    print(format_report(rep))
-    return 0 if rep["ok"] else 1
+    return replay(P, rows, ImageFacts.from_image(img), stop=stop)
 
 
 if __name__ == "__main__":

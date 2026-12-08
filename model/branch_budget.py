@@ -90,10 +90,13 @@ FT_PREM_MUT = False
 #:            the spec engine (K6Ord shapes A / B, K6Arm), not a renamed BufEng head;
 #:   hsurv -- the timeout-surviving PC+1 fetch lands in K6's step (k5_timeout_survive proved:
 #:            K6Ord.surv_of_ord derives Ok6.surv).
-#: hnpf stays refused: its case (a no-prefetch edge word) is argued away on K6's placement (the
-#: edge word waits in the spare behind an EMPTY head, so wantFetch refills regardless of npf) but
-#: not yet measured on an RTL trace with a no-prefetch PC+2.
-FT_PREM_RETIRED = frozenset({"hsrn", "hsurv"})
+#:   hnpf  -- (12-07, item 6) a no-prefetch edge word: on K6's placement the edge word waits in
+#:            the spare behind an EMPTY head, so wantFetch refills regardless of npf. MEASURED on
+#:            the RTL: check 26's planted hnpf image (FT ARM w3, PC+2 op 8) traced on tb_arm2
+#:            (+K6COLS, a1/pitarea RTL) at 15 edge phases, every trace replayed against the K6
+#:            model (replay_k6) GREEN on every row -- 15 edges, 209 timeouts, 225 fetches blocked
+#:            behind the npf word, 0 asserts (record: docs/S6_K6_REPOINT_MAP.md, "hnpf measured").
+FT_PREM_RETIRED = frozenset({"hnpf", "hsrn", "hsurv"})
 #: must-fire switch (gate_lane_cert check 26): the retirement undone (every refusal enforced)
 FT_RETIRE_MUT = False
 
@@ -354,7 +357,8 @@ READY_RULES = {
     # 12-06 K6 repoint: K6Keep.ready_ft_edge_tagRun6 (the kept index names the tagged slot word,
     # KeepTag -- measured on RTL-6 quick_b7) via K6Edge.ready_ft_edge_K6 / edge_survives6
     "ft_edge": {"status": "proved",
-                "theorems": ("Slot.p1b_margin_scan", "K6P.ready_ft_edge_tagP6",
+                "theorems": ("Slot.p1b_margin_scan", "K6P.ready_ft_edge_tagP6H",
+                             "K6P.ready_ft_edge_tagP6",
                              "K6Keep.ready_ft_edge_tagRun6",
                              "K6Edge.ready_ft_edge_K6", "K6Edge.edge_survives6",
                              "ContendB.slot_wait_fcfs_two"),
@@ -432,7 +436,7 @@ RUN_THM = {
     # hold on the RTL-side run over a window where every armed lane is FT-latched (FTWin) --
     # ready_ft_edge_tagP6 / pc1_heldP6 / pc1_readyP6; ft_window: no OTHER lane can be armed plain
     # or parked inside the window (ft_window_drop)
-    "ft_edge": {"run_thm": "ready_ft_edge_tagP6", "run_status": "proved",
+    "ft_edge": {"run_thm": "ready_ft_edge_tagP6H", "run_status": "proved",
                 "applies": ("ft_window",)},
     # ready_ft_timeout_T (OrderT, Wilson 11-20): per-image conditions -- the timeout's room,
     # T >= FILL + wait + L, and (S3, Wilson 11-25) req_before_wb: hq2 / hold2 hold only where both
@@ -887,10 +891,10 @@ def ft_window_drop(graphs, I):
     (ArmP's latches on K6's step) over a window where every armed lane is FT-latched with a
     timeout and no edge offset, nothing is halted, no lane parks and no watchdog fires
     (EngBP.FTWin, hpk, hwd). The FT lane itself is armed by its FT ARM through the window; so the
-    window holds wherever the ARM is not HALF (POS-4: its edge rebases to edge + l_t / 2) and no
-    OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's halt), a HALF FT ARM, or
-    a self-clocked SHIFT / SHIFTIN (an open-drain HIGH phase parks; the watchdog fires only on a
-    parked lane)."""
+    window holds wherever no OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's
+    halt), a HALF FT ARM (its edge rebases inside the window), or a self-clocked SHIFT / SHIFTIN
+    (an open-drain HIGH phase parks; the watchdog fires only on a parked lane). The ARM's own
+    HALF (POS-4) is covered: ready_ft_edge_tagP6H (12-06)."""
     if FT_WINDOW_MUT or "ft_window" in COND_OFF:
         return {}
 
@@ -914,11 +918,9 @@ def ft_window_drop(graphs, I):
         fp = LC.ft_paths(g, I)
         if fp and badl - {l}:
             out[l] = {w for c1, c2 in fp.values() for w in (c1, c2)}
-        # an FT ARM with HALF (POS-4) rebases its edge past the flush (K6P.EngBP.pe6): its own
-        # window is not FTWin (offset 0), so its words are not under the K6P theorems
-        hw = {w for a, (c1, c2) in fp.items() if half_ft(g[a][0]) for w in (c1, c2)}
-        if hw:
-            out.setdefault(l, set()).update(hw)
+        # an FT ARM with HALF (POS-4) on its own lane is in: its edge is ready_ft_edge_tagP6H
+        # (K6's step, then the rebase past the flush), its timeout path is K6's step (no edge,
+        # no rebase: FTWin). Another lane's HALF FT edge inside the window rebases: bad above
     return out
 
 
