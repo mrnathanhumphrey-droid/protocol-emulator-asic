@@ -566,7 +566,7 @@ CLASSIFIED[('src/pe_engine.v', 5147, 'v_branch', 'else')] = (
 # ---- the slot buffer's points (Wilson 11-24: every assertion gets a must-fire; a point a
 # lemma proves is UNREACHABLE citing it; the rest OWED). Lines measured 11-24 against ab4d2fc's
 # uncovered list (probe_cov_1124b) and mapped to this tree; each fire arm's mutant was RUN and seen
-# to print THIS line's message (R:/claude_scratch/s12c/park1/assertmap.out -- scratch evidence; the
+# to print THIS line's message (assertmap.out -- scratch evidence, not in the repo; the
 # gated kill is the runner named).
 CLASSIFIED[('src/pe_engine.v', 3855, 'v_branch', 'if')] = (
     OWED, "OWED, REACHABLE (Nathan 12-02, Q1): the assertion's condition can hold before the first reset -- a corpus run (3a8f49d's corpus_trace) saw six monitors fire pre-reset (FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE) -- and then this arm IS taken, its report suppressed by the `ck_live` print gate at line 3706 (whose ELSE arm is OWED with it); after the first reset a passing run never reaches it. The sweep's benches start in reset and leave it dark. the SLOTRAISE assertion's fire arm (issue at capture: an ARM captured last cycle has its slot request raised). After the first reset a passing run never reaches it. It fires under `M_SLOT_RAISE_LATE`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
@@ -725,7 +725,7 @@ TOGGLE_CEILING = {
     # ⚠ 2472 -> 2424 (-48) 12-06: CAN SJW = d/4 (f62fbe9) -- r_sjw is no longer a constant 15, so its
     # bits in lanes 1-4 now toggle (48 PAID, 0 NEW; local sweep, Verilator 5.053, 1,539 / 1,539 arms).
     # ⚠ 2424 -> 2280 (-144) 12-07: the CRC unit (opcode 15) and its coverage arms (run_crc SEQ arms
-    # t_pause / q_reconf / q_bad on owner lanes 0 / 3 / 4 / 2, run_can's VPIN 13/14 verdict images;
+    # t_pause / q_reconf / q_bad on owner lanes 0 / 3 / 4 / 2 (q_bad's second owner lane 1 since 12-08), run_can's VPIN 13/14 verdict images;
     # local sweep, Verilator 5.053, 1,614 / 1,614 arms): 162 PAID, 18 NEW. PAID: the owner lanes'
     # l_act / l_base / l_buf / ld_n / hc / hw / g_rec[4] head bits, rx_lane[2], pin_isck[5..6] and the
     # symbol generator's byte bits, all driven by the multi-lane CRC images. NEW, every one a constant
@@ -779,7 +779,7 @@ TOGGLE_CEILING = {
     # ⚠ 173 -> 888 (+715) FOR v2 PIT CHUNK 1 (Wilson 10-28: named design
     # growth, as LOOP's). `pe_pit` adds 1,772 toggle points and 714 are dark;
     # ⛔ ZERO points that were covered went dark, in any file (name by name
-    # against the CMP baseline's own sweep, R:/claude_scratch/toggle_diff.py).
+    # against the CMP baseline's own sweep, by a scratch toggle-diff script not in the repo).
     # The dark ones are STRUCTURAL to a packer: the high bits of fixed-width
     # record wires a small k and short intervals never set (kmask 124,
     # v_raw 81, unary 66, v_esc 65, v_gr / v_all / v_rec 136, acc / acc_d

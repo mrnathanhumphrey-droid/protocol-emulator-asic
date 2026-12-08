@@ -26,11 +26,12 @@ One chip, test/tb_crc.v. Lane 0 owns the unit (its START); lanes 1-4 are parked.
               reflected, CRC-16/CCITT, CRC-8/SMBUS), each frame EMITted and judged; then a
               RESET, and lane 4 CHECKs a CRC-32C frame (tb_crc's +IMG2 phase)
     q_bad     owner lane 4 CHECKs a CRC-32K (MSB-first) frame with a flipped CRC bit (CRC_OK 0);
-              then a RESET, and lane 2 CHECKs a good CRC-8/SMBUS frame (CRC_OK 1)
+              then a RESET, and lane 1 (CAN_LANE) CHECKs a good CRC-8/SMBUS frame (CRC_OK 1)
     Between them every polynomial bit is set and cleared, every width code is entered and left,
-    and the owner moves over lanes 3, 4 and 2. (Not lane 1 when these arms were written: lane_cert
-    then read every VPIN 13 branch on CAN_LANE as CAN's CRC15 branch. Closed 12-07 by the owner
-    rule, lane_cert.crc_owned_words: after the lane's own START, VPIN 13 is the unit's CRC_OK.)
+    and the owner moves over lanes 3, 4 and 1. (q_bad's second owner was lane 2 until 12-08: lane_cert
+    read every VPIN 13 branch on CAN_LANE as CAN's CRC15 branch until the 12-07 owner rule,
+    lane_cert.crc_owned_words -- after the lane's own START, VPIN 13 is the unit's CRC_OK. Lane 1
+    now runs it, so the swept arms put the owner on CAN_LANE.)
   FAULTS: a CTRL from a lane that does not own the unit (config_err; pe_isa refuses it too);
     the EN_CRC = 0 build (the loader refuses opcode 15: bad_op, nothing runs -- runstart's
     declared must-fire); SER bytes 4 cycles apart, past pe_isa's spacing refusal (the CRCOVR
@@ -133,7 +134,7 @@ SEQ = {
                                     ("cfg", SMBUS), ("data", bytes((0x42, 0x99))), ("emit", 1)]),
                  ("rx", 4, False, (CRC32C, DATA6, None))],
     "q_bad": [("rx", 4, True, (CRC32K_M, DATA4, (1, 0x04))),
-              ("rx", 2, True, (SMBUS, DATA4, None))],
+              ("rx", 1, True, (SMBUS, DATA4, None))],
 }
 NAMES = list(ARMS) + list(SEQ)
 

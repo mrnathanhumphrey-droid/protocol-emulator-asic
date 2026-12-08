@@ -1,5 +1,5 @@
 # uncovered toggle points of test/fram_i2c.v: 98 -- the list behind its TOGGLE_CEILING
-# data: D:/ProtocolEmulator/wt_s12c/probe_cov/merged.dat
+# data: probe_cov/merged.dat (an earlier local sweep; unchanged since)
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
