@@ -11,7 +11,7 @@
 # `timeout` wrapper took runbox with it). Keep this script's WSL session open for the whole run --
 # WSL can shut an idle VM down, and that would end the run.
 # On exit: run.rc, status.json, result.json, run.log copied back to the staged folder.
-set -u
+set -uo pipefail
 S="$(cd "$1" && pwd)"; B="$(basename "$S")"; D="${2:-$HOME/eqrun_${B#eqrun_}}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 [ -f "$S/CAP_H" ] || echo 8 > "$S/CAP_H"

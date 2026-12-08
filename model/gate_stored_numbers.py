@@ -753,6 +753,15 @@ SPEC_SYMBOLS = {
     # with three must-fires (CAP_BITS 3200, RTL floor 4, golden floor 4).
     ("test/gate_coverage.py", "CAPACITY_BOUND_POINTS"),
     ("test/gate_coverage.py", "CAPACITY_PINS"),
+    # ⭐ THE DIVIDER BOUND'S CITATION (VER-3, 12-08): `DIVIDER_PINS` is VERBATIM RTL
+    # text with its copy count (the widths, the hit rule, the four divisor loads,
+    # where refine 2's p16 comes from) and `DIVIDER_WRITERS` counts the writers of
+    # dv_d / dv_r / p16; `check_divider_bound` re-finds both in the source on every
+    # run. Not measurements: a change turns all 24 DIVIDER_BOUND_POINTS red there,
+    # with six must-fires (CAP_BITS 3328 / 3200, p16 20 bits, a 5th divisor,
+    # p16 not REF1's, the RB walk not at bp).
+    ("test/gate_coverage.py", "DIVIDER_PINS"),
+    ("test/gate_coverage.py", "DIVIDER_WRITERS"),
     # ⭐ THE FALLBACK LADDER'S DEAD_CONFIG KEYS (81e1088; ruled (c), Wilson
     # 11-29): five (file, line, kind, arm) coverage keys, each with the switch
     # it belongs to. Line ANCHORS like CLASSIFIED's, drift caught by

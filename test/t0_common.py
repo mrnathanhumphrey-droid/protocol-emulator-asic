@@ -27,7 +27,7 @@ for _p in (HERE, os.path.join(ROOT, "model")):
 import pe_isa as I                      # noqa: E402
 import sim_run                          # noqa: E402
 import clock                            # noqa: E402
-from toolchain import tool              # noqa: E402
+from toolchain import banner, tool      # noqa: E402
 
 BENCH, TOP = "test/tb_t0.v", "tb_t0"
 RTL = ["src/pe_engine.v", "src/pe_store.v", "src/project.v"]
@@ -124,6 +124,7 @@ def sim_timeout(ncyc):
 
 def build(out, defines=()):
     """`defines`: an RTL must-fire (`M_*`, an `ifdef` already in src/) -- src/ is not edited"""
+    banner("iverilog", "vvp")            # ruling V2: the log names the binaries
     r = run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", TOP]
             + ["-D%s" % d for d in defines] + [BENCH] + RTL)
     if r.returncode != 0:
