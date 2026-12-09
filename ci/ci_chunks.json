@@ -1,33 +1,37 @@
 {
- "_doc": "test.yaml job shape (Wilson + Nate 11-25, option 1: no fan-out). push = the shards ci/push_plan.py picks, spread over at most 3 chunks run side by side (max-parallel 3, Nathan 12-07; was 1 from 11-25). dispatch = the full suite as 3 chunks, also side by side, each under the 6 h job limit, sized from CI runs 45274153446 / 45299564569 (11-23/24): cov 101-103 min, sim2 55-58, sim1 27-39, fpga 32-35, uart 25-29, rxbw 25-28, fast 27, trace 19-23, gcd 12-15, cdcq 11-12, lean 6-8. The shards job checks that the dispatch chunks cover ci/shards.py's list exactly. The 47 slow meta-seams (327-408 min summed) run as meta_parts sequential parts after the shards. A push runs the shards ci/push_plan.py picks from the changed files (minutes below, measured 11-23/24 + ~5 min setup), split into consecutive jobs under job_budget_min.",
+ "_doc": "test.yaml job shape (Wilson + Nate 11-25, option 1: no fan-out). push = the shards ci/push_plan.py picks, spread over at most 3 chunks run side by side (max-parallel 3, Nathan 12-07; was 1 from 11-25). dispatch = the full suite as 4 chunks (12-09; was 3), at most 3 side by side, the 4th when a runner frees, each under the 6 h job limit, sized from CI runs 45274153446 / 45299564569 (11-23/24): cov 101-103 min, sim2 55-58, sim1 27-39, fpga 32-35, uart 25-29, rxbw 25-28, fast 27, trace 19-23, gcd 12-15, cdcq 11-12, lean 6-8. The shards job checks that the dispatch chunks cover ci/shards.py's list exactly. The 47 slow meta-seams (327-408 min summed) run as meta_parts sequential parts after the shards. A push runs the shards ci/push_plan.py picks from the changed files (minutes below, measured 11-23/24 + ~5 min setup), split into consecutive jobs under job_budget_min.",
  "dispatch": [
   {
    "name": "full-1",
-   "shards": "cov cdcq gcd lean"
+   "shards": "cov"
   },
   {
    "name": "full-2",
-   "shards": "sim2 sim1 fast"
+   "shards": "sim2 cdcq lean"
   },
   {
    "name": "full-3",
-   "shards": "fpga trace uart rxbw"
+   "shards": "sim1 fpga trace"
+  },
+  {
+   "name": "full-4",
+   "shards": "uart rxbw gcd fast"
   }
  ],
  "meta_parts": 2,
  "minutes": {
-  "cov": 240,
-  "sim2": 135,
-  "sim1": 88,
+  "cov": 300,
+  "sim2": 255,
+  "sim1": 120,
   "fpga": 80,
   "uart": 68,
   "rxbw": 66,
   "fast": 32,
   "trace": 73,
-  "gcd": 20,
+  "gcd": 60,
   "cdcq": 25,
   "lean": 13
  },
  "job_budget_min": 300,
- "_minutes_src": "12-03: cov 200 -> 240 [ESTIMATED until a CI cov run] (dispatch chunks rebalanced to 298 / 255 / 287): push 3's cov shard (CI 46964965205) measured builds 80 min + three reset modes at 112 min EACH, serial, and hit the 330-min job limit 17 min into mode +2; the modes now run concurrently (test/coverage_sweep.sh), so ~6 netlists + 80 builds + ~115 modes + the shard's gates. 11-26 re-measure (Nate: 'make the fixes so we can get this done'): CI run 45752936005 on 5492ffd ran each shard in sequence on one runner -- cov 195 min (table had 108), sim2 129 (63), fast 20, trace 23, gcd 9; values = measured + ~5 min setup, never below the old row. sim1 / fpga / uart / rxbw did not run to their end there (cut, or red before their sims), so they are the 11-23/24 rows x2 [ESTIMATED -- the two measured sim shards grew ~2x with the RTL]; cdcq = cdc_qual 8.5 + gate_macro_inputs under its CI cap. Re-measure from the next full run and replace every [ESTIMATED] row. 12-01: trace 28 -> 73 = + test/run_window_top.py (the RTL-15 top-of-range arms, moved out of the fast shard's run_window; 2,688 s locally at a71c061) [ESTIMATED until a CI trace run]."
+ "_minutes_src": "12-03: cov 200 -> 240 [ESTIMATED until a CI cov run] (dispatch chunks rebalanced to 298 / 255 / 287): push 3's cov shard (CI 46964965205) measured builds 80 min + three reset modes at 112 min EACH, serial, and hit the 330-min job limit 17 min into mode +2; the modes now run concurrently (test/coverage_sweep.sh), so ~6 netlists + 80 builds + ~115 modes + the shard's gates. 11-26 re-measure (Nate: 'make the fixes so we can get this done'): CI run 45752936005 on 5492ffd ran each shard in sequence on one runner -- cov 195 min (table had 108), sim2 129 (63), fast 20, trace 23, gcd 9; values = measured + ~5 min setup, never below the old row. sim1 / fpga / uart / rxbw did not run to their end there (cut, or red before their sims), so they are the 11-23/24 rows x2 [ESTIMATED -- the two measured sim shards grew ~2x with the RTL]; cdcq = cdc_qual 8.5 + gate_macro_inputs under its CI cap. Re-measure from the next full run and replace every [ESTIMATED] row. 12-01: trace 28 -> 73 = + test/run_window_top.py (the RTL-15 top-of-range arms, moved out of the fast shard's run_window; 2,688 s locally at a71c061) [ESTIMATED until a CI trace run]. 12-09: CI run 48298820527 (dispatch on fb011c6) cut full-1 and full-2 at the 330-min job limit: measured shard minutes there (excluding ~3 min setup) cov 299, sim2 253, cdcq 12, fpga 45, trace 71, uart 30, rxbw 32; sim1 ran 4 of its 5 gates in 65 min and was cut 10 min into run_spitgt; gcd ran 1 of its 5 gates and was cut 17 min into run_pit_s3; lean and fast never started. Rows raised: cov 240 -> 300, sim2 135 -> 255, sim1 88 -> 120 [ESTIMATED], gcd 20 -> 60 [ESTIMATED]; no row lowered. The dispatch chunks re-split into 4 (300 / 293 / 273 / 226). A dispatch's `shards` input runs only the named shards (one job)."
 }

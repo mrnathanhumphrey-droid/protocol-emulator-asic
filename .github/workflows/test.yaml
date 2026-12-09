@@ -20,6 +20,12 @@ on:
       ln1_rows:
         description: "LN1 rows per arm (200000 = the full run)"
         default: "200000"
+      # 12-09: empty = the full suite. Names (space-separated, from ci/shards.txt) = ONLY those shards, as one
+      # job, and no meta-seams / ln1 / cocotb -- to finish the shards a cut full run left without a verdict
+      # (run 48298820527). A picked run is a partial verdict; it never stands for the full suite on its own.
+      shards:
+        description: "Shards to run, space-separated (empty = the full suite)"
+        default: ""
 # ⭐ A NEWER PUSH TO THE SAME BRANCH CANCELS THE OLDER RUN (Nate 11-23): one
 # result per branch head, never a queue of superseded runs. A dispatch has its
 # own group, so the full LN1 run is never cancelled by a push.
@@ -36,7 +42,7 @@ jobs:
   ln1:
     # 11-25 option 1: part of the dispatched full suite, after the meta-seams (no push run, no parallel lane)
     needs: [meta-slow]
-    if: always() && github.event_name == 'workflow_dispatch'
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -139,7 +145,7 @@ jobs:
   # here: a seam added to the table is in CI with no workflow edit, and none
   # can drop out of CI silently.
   meta-seams:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -340,6 +346,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
+          PICK: ${{ inputs.shards }}
         run: |
           set -euo pipefail
           python ci/shards.py check
@@ -347,7 +354,7 @@ jobs:
           python ci/prepush.py check
           all="$(python ci/shards.py list)"
           python3 - "$all" "$EVENT" <<'PY2' >> "$GITHUB_OUTPUT"
-          import json, sys
+          import json, os, sys
           allsh = json.loads(sys.argv[1]); ev = sys.argv[2]
           c = json.load(open("ci/ci_chunks.json"))
           full = [x for ch in c["dispatch"] for x in ch["shards"].split()]
@@ -360,6 +367,13 @@ jobs:
                                    capture_output=True, text=True, check=True).stdout
               sys.stderr.write(out)
               chunks = json.loads(out.split("chunks=", 1)[1].strip())
+          elif os.environ.get("PICK", "").strip():
+              # 12-09: a dispatch naming shards runs only those, as one job (each name must be a real shard)
+              pick = os.environ["PICK"].split()
+              bad = [x for x in pick if x not in allsh] + sorted({x for x in pick if pick.count(x) > 1})
+              if bad or not pick:
+                  sys.stderr.write(f"*** the shards input names {bad or pick}: not shards, or twice" + chr(10)); sys.exit(1)
+              chunks = [{"name": "pick", "shards": " ".join(pick)}]
           else:
               chunks = c["dispatch"]
           run = [x for ch in chunks for x in ch["shards"].split()]
@@ -376,7 +390,7 @@ jobs:
     runs-on: ubuntu-24.04
     # ⛔⛔ NO FAN-OUT (Wilson + Nate 11-25): the 11-15 suspension was 11 shards + 47 seams running at once,
     # ~12 runner-hours per push. Now a push runs the shards its changes call for (ci/push_plan.py), spread
-    # over at most 3 chunks run side by side; the full suite is a manual dispatch of 3 chunks (ci/ci_chunks.json).
+    # over at most 3 chunks run side by side; the full suite is a manual dispatch of 4 chunks (ci/ci_chunks.json; 3 at once, 12-09).
     # max-parallel 3 (Nathan 12-07: "go to 3 runners ... no need to go 4"); was 1 from 11-25. gate_ci_budget B2
     # caps it at 3 and holds it equal to push_plan.py's MAX_PARALLEL.
     # One limit for push and dispatch: a push chunk is planned up to job_budget_min (300) like a dispatch
@@ -660,7 +674,7 @@ jobs:
   cocotb:
     # 11-25 option 1: full-suite dispatch only, last in the chain
     needs: [ln1]
-    if: always() && github.event_name == 'workflow_dispatch'
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
