@@ -23,8 +23,9 @@ on:
       # 12-09: empty = the full suite. Names (space-separated, from ci/shards.txt) = ONLY those shards, as one
       # job, and no meta-seams / ln1 / cocotb -- to finish the shards a cut full run left without a verdict
       # (run 48298820527). A picked run is a partial verdict; it never stands for the full suite on its own.
+      # The name `ln1` picks the LN1 job too (it is not a shard); `ln1` alone runs LN1 and nothing else.
       shards:
-        description: "Shards to run, space-separated (empty = the full suite)"
+        description: "Shards to run, space-separated; `ln1` adds the LN1 job (empty = the full suite)"
         default: ""
 # ⭐ A NEWER PUSH TO THE SAME BRANCH CANCELS THE OLDER RUN (Nate 11-23): one
 # result per branch head, never a queue of superseded runs. A dispatch has its
@@ -42,9 +43,11 @@ jobs:
   ln1:
     # 11-25 option 1: part of the dispatched full suite, after the meta-seams (no push run, no parallel lane)
     needs: [meta-slow]
-    if: always() && github.event_name == 'workflow_dispatch' && inputs.shards == ''
+    if: always() && github.event_name == 'workflow_dispatch' && (inputs.shards == '' || contains(format(' {0} ', inputs.shards), ' ln1 '))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 12-09: 30 -> 120. Run 48298820527 (fb011c6, 200000 rows) was cut at 30 min still replaying, with no
+    # verdict; 10-25 took 15 min on fewer arms. Re-measure from the next full LN1 and size this from it.
+    timeout-minutes: 120
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -369,11 +372,12 @@ jobs:
               chunks = json.loads(out.split("chunks=", 1)[1].strip())
           elif os.environ.get("PICK", "").strip():
               # 12-09: a dispatch naming shards runs only those, as one job (each name must be a real shard)
-              pick = os.environ["PICK"].split()
-              bad = [x for x in pick if x not in allsh] + sorted({x for x in pick if pick.count(x) > 1})
-              if bad or not pick:
-                  sys.stderr.write(f"*** the shards input names {bad or pick}: not shards, or twice" + chr(10)); sys.exit(1)
-              chunks = [{"name": "pick", "shards": " ".join(pick)}]
+              raw = os.environ["PICK"].split()
+              bad = [x for x in raw if x not in allsh and x != "ln1"] + sorted({x for x in raw if raw.count(x) > 1})
+              if bad:
+                  sys.stderr.write(f"*** the shards input names {bad}: not shards (or ln1), or twice" + chr(10)); sys.exit(1)
+              pick = [x for x in raw if x != "ln1"]   # ln1 is its own job (its `if` reads the input), not a shard
+              chunks = [{"name": "pick", "shards": " ".join(pick)}] if pick else []
           else:
               chunks = c["dispatch"]
           run = [x for ch in chunks for x in ch["shards"].split()]
@@ -643,6 +647,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHARDS: ${{ needs.shards.outputs.shards }}
+          PICK: ${{ inputs.shards }}
         run: |
           set -uo pipefail
           echo "shards: ${{ needs.shards.result }}  test: ${{ needs.test.result }}"
@@ -650,6 +655,9 @@ jobs:
           [ "${{ needs.shards.result }}" = "success" ] || { echo "*** the shard list job did not succeed"; rc=1; }
           if [ "$(echo "${SHARDS:-[]}" | tr -d '[]", ')" = "" ] && [ "${{ github.event_name }}" = "push" ]; then
             echo "  this push changed nothing a shard tests (ci/push_plan.py): nothing to run"; exit 0
+          fi
+          if [ "$(echo "${SHARDS:-[]}" | tr -d '[]", ')" = "" ] && [ "$(echo "${PICK:-}" | tr -d ' ')" = "ln1" ]; then
+            echo "  this dispatch picked ln1 only: no shards to check (LN1 reports in its own job)"; exit 0
           fi
           [ "${{ needs.test.result }}" = "success" ] || { echo "*** not every shard job succeeded"; rc=1; }
           gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -p 'shard-*' -D verdicts || true
