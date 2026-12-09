@@ -725,7 +725,7 @@ TOGGLE_CEILING = {
     # ⚠ 2472 -> 2424 (-48) 12-06: CAN SJW = d/4 (f62fbe9) -- r_sjw is no longer a constant 15, so its
     # bits in lanes 1-4 now toggle (48 PAID, 0 NEW; local sweep, Verilator 5.053, 1,539 / 1,539 arms).
     # ⚠ 2424 -> 2280 (-144) 12-07: the CRC unit (opcode 15) and its coverage arms (run_crc SEQ arms
-    # t_pause / q_reconf / q_bad on owner lanes 0 / 3 / 4 / 2 (q_bad's second owner lane 1 since 12-08), run_can's VPIN 13/14 verdict images;
+    # t_pause / q_reconf / q_bad on owner lanes 0 / 3 / 4 / 2, run_can's VPIN 13/14 verdict images;
     # local sweep, Verilator 5.053, 1,614 / 1,614 arms): 162 PAID, 18 NEW. PAID: the owner lanes'
     # l_act / l_base / l_buf / ld_n / hc / hw / g_rec[4] head bits, rx_lane[2], pin_isck[5..6] and the
     # symbol generator's byte bits, all driven by the multi-lane CRC images. NEW, every one a constant

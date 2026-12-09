@@ -80,7 +80,7 @@ function integer v3_tab;
       32'h0d069668: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // corpus_uartrx.hex
       32'had698272: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_f_nonowner.hex
       32'h60a79363: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_bad.hex [WITNESS (sim)]
-      32'h5031e3fe: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_bad_p2.hex [WITNESS (sim)]
+      32'h44d69c5a: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_bad_p2.hex [WITNESS (sim)]
       32'h987a0575: case (field) 0: v3_tab = 0; 1: v3_tab = 16; 2: v3_tab = 16; 3: v3_tab = 16; 4: v3_tab = 6; 5: v3_tab = 16; 6: v3_tab = 240; 7: v3_tab = 240; 8: v3_tab = 240; 9: v3_tab = 72; 10: v3_tab = 240; endcase  // crc_q_reconf.hex [WITNESS (sim)]
       32'h61b3de81: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_q_reconf_p2.hex [WITNESS (sim)]
       32'h7f0c689f: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // crc_r_bzip2_ok.hex [WITNESS (sim)]
@@ -301,7 +301,7 @@ task v3_tab_name;
       32'h0d069668: $display("  clocked_conform[V3] image: corpus_uartrx.hex (by its loaded bytes)");
       32'had698272: $display("  clocked_conform[V3] image: crc_f_nonowner.hex (by its loaded bytes)");
       32'h60a79363: $display("  clocked_conform[V3] image: crc_q_bad.hex [WITNESS (sim)] (by its loaded bytes)");
-      32'h5031e3fe: $display("  clocked_conform[V3] image: crc_q_bad_p2.hex [WITNESS (sim)] (by its loaded bytes)");
+      32'h44d69c5a: $display("  clocked_conform[V3] image: crc_q_bad_p2.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h987a0575: $display("  clocked_conform[V3] image: crc_q_reconf.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h61b3de81: $display("  clocked_conform[V3] image: crc_q_reconf_p2.hex [WITNESS (sim)] (by its loaded bytes)");
       32'h7f0c689f: $display("  clocked_conform[V3] image: crc_r_bzip2_ok.hex [WITNESS (sim)] (by its loaded bytes)");

@@ -1410,9 +1410,9 @@
       }
     },
     "crc_q_bad_p2.hex": {
-      "sha": "3ca628cc2d5a6bf469d234c8dbc2c0705331214a84ce331dce83c4815525334f",
+      "sha": "a9a6e0c61b6a67bf83c242e0bce12f27769ee1f21e9774c78df5a94372e40337",
       "branch_lanes": [
-        1
+        2
       ],
       "B": 0,
       "reason": "certified",
@@ -1431,12 +1431,12 @@
         "1": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         },
         "2": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 14
         },
         "3": {
           "max_late": 0,
