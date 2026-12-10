@@ -263,7 +263,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: tt_submission
-          retention-days: 3
+          retention-days: 90   # the submission artifact must outlive review (12-10); the run dirs keep 3
           path: |
             ${{ env.WD }}/src/*
             ${{ env.WD }}/docs/*

@@ -16,6 +16,10 @@
   "//": "v2: a PLACEHOLDER until the canary sweep picks it (59/60/61, the median read). ci/make_canary.py builds a canary by changing ONLY the value below; the canary check refuses any other difference.",
   "PL_TARGET_DENSITY_PCT": 60,
 
+  "//": "SUBMISSION FLOW = HARDEN FLOW (12-10): every harden of record ran with these two, set by harden.yml's setup step. Stated here too so TT's single-job gds.yaml builds the same layout; harden.yml still writes the same values.",
+  "PL_WIRE_LENGTH_COEF": 0.025,
+  "OPENROAD_THREADS": 3,
+
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds: 16.667 ns == 60 MHz (info.yaml clock_hz; gate_clock_consistency holds the two to 1 ps).",
   "CLOCK_PERIOD": 16.667,

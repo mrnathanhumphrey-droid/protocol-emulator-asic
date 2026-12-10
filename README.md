@@ -37,18 +37,19 @@ every check has been shown to fail on a deliberately broken design.
 
 ## Status
 
-Pre-submission, for the March 2027 `sg13cmos5l` shuttle. The v2 RTL soft lock
-is 2026-12-18; the v2 harden of record follows on the finished RTL. Nothing at
-v2 has been taped out.
+Pre-submission, for the March 2027 `sg13cmos5l` shuttle. v2 is locked: the
+tag `v2-lock` (ff9fb2f) is the design of record and has passed its harden of
+record. v2.1 adds one feature behind a switch and is in its own harden
+([below](#v21--the-reach)). Nothing has been taped out.
 
-| | v1 — tagged `v1-lock` | v2 — in development |
+| | v1 — tagged `v1-lock` | v2 — tagged `v2-lock` |
 |---|---|---|
 | **Die** | 6×4 tiles, 50 MHz | 8×4 tiles, 60 MHz |
 | **Program store** | flops | IHP SRAM macro (256 × 32) |
 | **Instruction set** | 8 opcodes | 20 opcodes, 32-bit action word |
 | **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT), + a programmable CRC unit; + 14 protocols as programs, simulated (Track 0) |
-| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **open; full v2 routes and signs off at 60 MHz.** The confirming harden of 12-04 (GitHub `harden.yml`, RTL 9e16ccd) passed every gate: detailed route 0 violations, antenna 0, precheck and gate-level test pass, 55.8 % utilisation, slow-corner setup +3.89 ns, hold +0.049 / +0.270 / +0.180 ns (fast / slow / typical) at 0.10 ns hold uncertainty with the 5 % on-chip-variation derate. That run predates the CRC unit and the move to Tiny Tapeout's ttihp27a tooling (b37877e), so it is not the harden of record; the harden of record runs on the locked RTL and re-baselines on the new tooling ([`docs/V2_PLAN.md`](docs/V2_PLAN.md), PHY-4 to PHY-6) |
-| **Verification** | every gate green at the tag | the same suite, grown to 162 gates; records that depend on the final layout are declared stale until the v2 lock |
+| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **closed at 60 MHz**: harden of record on the locked RTL (GitHub `harden.yml` run 48554562883, ff9fb2f, Tiny Tapeout's ttihp27a tooling): 57.97 % utilisation, global-route usage 56.57 %, detailed route 36,807 → 0 violations, antenna 0, worst setup +3.54 ns, worst hold +0.066 ns; precheck and gate-level test pass. Two flow settings were changed to get there, neither touching the design: the post-route hold report can no longer stop its step, and the IR-drop report is off, because this tooling's power analysis rejects stripes that cross the SRAM macro's obstruction band. The GDS was checked: there is no metal in that band and no short |
+| **Verification** | every gate green at the tag | the same suite, grown to 162 gates, every pre-push gate green at the tag; the coverage re-sweep, the `EN_CRC=0` equivalence proof and the six CI-only gates run locally on the CRC RTL. A complete GitHub run of the whole suite on the locked RTL is still owed: the last two were cancelled, and later runs dispatched only the parts that changed |
 
 **v2, by how far each piece is verified.** The evidence behind every line is in
 [`docs/V2_STATUS.md`](docs/V2_STATUS.md).
@@ -62,24 +63,60 @@ v2 has been taped out.
    the scheduler contracts checked on every simulation; inter-lane event
    flags; the symbol generator; `DRIVE_SAMPLE`; the window counter, with
    its EARLY / LATE notice to the host; the programmable CRC unit; the audit
-   of every timer on the chip, each driven past its bound.
+   of every timer on the chip, each driven past its bound; the full chip at
+   60 MHz, through its harden of record.
 2. **Built and simulated, hardware pending:** USB low-speed device reflexes,
    never yet run against a real host; clock recovery on lanes 1–4, bit-exact
    in simulation at ±5 % clock offset; CAN-compatible receive with ACK on one
-   lane, never yet run on a real bus; the fourteen Track 0 protocols; 60 MHz,
-   routed and signed off but without a harden of record.
-3. **In progress:** closing the RTL before its lock. Done locally, not yet
-   through GitHub CI: the coverage re-sweep on the finished RTL, a formal
-   proof that the chip is unchanged with the CRC unit switched off, and the
-   six CI-only simulation gates on the CRC RTL; next, the harden with the
-   CRC unit. Also in progress: the cycle-by-cycle replay of the RTL against the Lean engine model
-   (36 of 36 RTL traces match on every field, run locally; its CI gate is next);
-   the poset language beyond `within` / `else`; the host-side validator; the
-   USB keyboard demo. What is left, with owners and state, is in the project's
-   plan and to-do list, [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
+   lane, never yet run on a real bus; the fourteen Track 0 protocols.
+3. **Locked, with work still owed:** the RTL is locked at `v2-lock`. Done
+   locally on the CRC RTL: the coverage re-sweep, a formal proof that the chip
+   is unchanged with the CRC unit switched off, and the six CI-only simulation
+   gates. Still owed: one complete GitHub run of the suite on the locked RTL.
+   In progress: the cycle-by-cycle replay of the RTL against the Lean engine
+   model (36 of 36 RTL traces match on every field); the poset language beyond
+   `within` / `else`; the host-side validator; the USB keyboard demo. What is
+   left, with owners and state, is in the project's plan and to-do list,
+   [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
 
-v1 is the fallback and stays locked. v2 replaces it only when it closes to the
-same bar: a harden of record, the full gate suite, and bench witnesses.
+v1 stays locked as the fallback for v1, and v2 stays locked as the fallback
+for v2.1. A fix to v2 becomes `v2-lock.1`; the tag is never moved.
+
+### v2.1 — the reach
+
+v2.1 is v2 plus a **pulse-width class** for the Protocol Inference Tile,
+behind the build switch `EN_PITW`. With the switch off, the chip is v2.
+
+- **The prescaler.** The PIT's capture can now count in ticks of 2^s cycles,
+  where s is 0 to 15 and is set by the host in byte 2 of the SNIFF image, so slow buses
+  (servo frames, IR remotes) fit in its counters. The tick is written into the
+  results, and the spec emitter writes times in cycles (`tick N cycles;`).
+- **The width class.** Some wires look like a constant level, or like
+  nothing in particular, to v2's classifier, and are really time-encoded: the
+  information is in how long each pulse lasts. v2.1 recognises two kinds:
+  - **pulse width:** two pulse lengths standing for 0 and 1 (DShot, NEC IR).
+    The PIT finds the two lengths, each one's mean, and how many pulses fit
+    neither. WS2812 LED data is not yet recognised: it keeps its v2 class.
+  - **pulse value:** one pulse per frame whose length is the value (RC servo,
+    PWM). The PIT finds the shortest and longest pulse and the frame period.
+
+  The record is class 6 ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md)),
+  and the emitter writes it as `PULSE_WIDTH` or `PULSE_VALUE`.
+- **Evidence, locally on 1 core, before the push:** the capture with
+  prescale, bit for bit against a golden encoder (`run_pit_capture`, 4 planted
+  faults); the width class against a golden model (`run_pit_s12`): DShot and
+  NEC must come out as pulse width, servo and a value stream read from its
+  other level must come out as pulse value, a three-length signal and WS2812
+  must stay out, and every v2 case keeps its v2 result except two reviewed
+  ones. 8 planted faults, every one caught; the emitter on prescaled and width records, both directions
+  (`run_pit_emit`); and every v2 gate in pre-push. A formal proof that
+  `EN_PITW=0` equals v2 holds for the prescaler; repeating it with the width
+  class added is next.
+- **Harden: passed.** GitHub run 48603956968 on 5ecd779: 60.56 %
+  utilisation (limit 61 %; v2 is 57.97 %), global-route usage 63.06 % (limit
+  67 %; v2 56.57 %), detailed route 43,724 → 0 violations, worst setup
+  +3.87 ns, worst hold +0.069 ns; precheck and gate-level test pass. Its
+  complete GitHub suite is running.
 
 ---
 
@@ -505,17 +542,12 @@ The documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## Open items
 
-- **Close the v2 RTL** for the 2026-12-18 soft lock. The RTL items are built
-  (the timer audit, the park-flag audit and the CAN jump-width fault are done);
-  pending before the lock: the coverage re-sweep on the finished RTL (running),
-  the formal equivalence proof with the CRC unit switched off (`EN_CRC=0`), and
-  the six CI-only simulation gates on the CRC RTL. The full list, with owners
-  and state, is the project's plan and to-do list,
-  [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
-- **The v2 harden of record**, on the locked RTL and the new ttihp27a tooling.
-  Full v2 passed every gate at 60 MHz on 12-04 (above), but that run predates
-  the CRC unit and the tooling move, so its numbers are not of record; the
-  first harden on the new tooling re-baselines them.
+- **One complete GitHub run of the suite on the locked v2 RTL.** Every gate
+  is green locally at the tag; the last two complete runs on GitHub were
+  cancelled. The full list, with owners and state, is the project's plan and
+  to-do list, [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
+- **v2.1:** its complete GitHub suite (running; the harden passed), and
+  the `EN_PITW=0` equivalence proof repeated with the width class added.
 - **Re-certify the timing analysis at 60 MHz**, including USB's data-dependent
   receive length.
 - **USB enumeration end to end** — as a keyboard, on a laptop.

@@ -155,6 +155,33 @@ The chip **refuses** an image (the engine never runs, CONFIG_ERR) when:
   tests each opcode against the BUILT set (`BUILT_OPS`, a set since the v2 final
   batch, not a limit).
 
+### SNIFF: the prescale and the width record (v2.1, `EN_PITW`)
+
+Built only when `EN_PITW` is set; with it at 0, byte 2's low nibble is ignored
+and no width record is written, so the chip reads and writes exactly as v2.
+
+* **SNIFF image byte 2, low nibble = s.** The capture counts in ticks of 2^s
+  cycles (0 = every cycle, 15 = 32,768 cycles). The results echo s in results
+  byte 2's low nibble (bit 7 there is still the partial-capture flag). Every
+  time in the results is in ticks; a reader multiplies by 2^s.
+* **The width record.** A wire's 10-byte record (results bytes 40 + 10·w) with
+  class 6 and why 0 is a width record. v2 never writes why 0 with class 6, and
+  the record's period field (p16) is 0, so a v2 reader sees an UNKNOWN wire
+  with no rate. Byte 0 bit 1 is the "all wires sniffed" condition, as in every
+  record; byte 0 bit 0 is the kind; byte 1 bit 7 is L, the carrier level the
+  pulses were measured on.
+
+| byte | pulse width (kind 0) | pulse value (kind 1) |
+|---|---|---|
+| 1 | bit 7 = L | bit 7 = L, bit 3 = read from the other level, bit 1 = Tmin bit 16 |
+| 4–5 | the short pulse's mean × 16, bits 15..0 | Wmin, the shortest pulse |
+| 6–7 | the long pulse's mean × 16, bits 15..0 | Wmax, the longest pulse |
+| 8 | bits 7..5 = short mean bits 18..16, bits 4..2 = long mean bits 18..16 | Tmin bits 15..8 (the shortest frame) |
+| 9 | pulses in neither band | Tmin bits 7..0 |
+
+Big-endian within each field. The golden is `model/pit_pw_golden.py`; the
+emitter's reader is `model/pit_emit.py` (`_pw`).
+
 ### The v2 final batch's opcodes (11-19, 11-20)
 
 | op | name | fields | |

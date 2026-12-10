@@ -190,7 +190,7 @@ One fix batch, pushed as soon as it passes pre-push, independent of the window c
 | VER-3 | One coverage re-sweep on the finished RTL: the long-gap arm (the 5 OVF branch points of pe_pit_s12's walk), the 78 divider-side toggle points of pe_pit_s12 (a reaching test or a written proof each), the new blocks' points (incl. the CRC unit's branch points). The earlier "32-point" and "46 divider-bit" counts traced to no record; the record shows 5 and 78 | a1 | done | - | a5bddb1 (12-07: CRC and CAN-verdict arms; the CRC lines covered, the CRCOVR monitor classified per the 12-02 Q1 ruling); 81934b4 and 6e05832 (12-08: run_pit_s12 gains s12_phat_top, s12_sm_top, s12_long_gap, s12_p16_mid; the 5 long-gap points and S_HARM's p_end paid; 54 divider points covered, 24 UNREACHABLE by pinned bounds in gate_coverage.check_divider_bound -- SM <= 1,998,726 < 2^21, and a remainder bound for dv_r[20], red-teamed against the RTL -- with 6 must-fires). Sweep 542 arms x 3 reset modes, 1,626 / 1,626 ok, Verilator 5.053; GATE coverage PASSED; project.v toggle limit 1904 -> 1796; OWED 103 -> 97 |
 | VER-7 | Formal equivalence at EN_CRC=0: the chip with the CRC unit switched off equals the pre-CRC RTL (model/eqsplit, as DEF-7 / W1), must-fire NOT PROVEN | a1 | done | - | ffed851 (12-08): PROVEN against 4025e71, 15,924 cells (slices 3,318; stage C the other 12,606 in one induction pass, 2,121 s). The one rule stated on the gold side: with EN_CRC = 0 a dispatched opcode-15 word is refused at writeback, where the pre-CRC RTL let it fall to `default: ;`; the loader refuses opcode 15 in both, so no image reaches that arm. Must-fire (a plant in project.v): 1 unproven, NOT PROVEN as required. model/eqsplit/results/ver7_en_crc0_vs_4025e71.json |
 | VER-8 | The six CI-only simulation gates on the CRC RTL, locally before the push (mutant_kills, batch_equiv, branch_check, usbrx, usbaddr, lockstep; Decisions 12-03 "fast-only go") | a1 | done | - | 12-08 on 6e05832, one gate at a time, each rc 0 with its PASSED token: mutant-kills 2 s, batch-equiv 392 s, branch-check 215 s, usbrx 32 s, usbaddr 196 s, lockstep 418 s |
-| VER-4 | One full dispatch | a1 | not started | VER-3 | - |
+| VER-4 | One full dispatch | a1 | not started | - | - -- owed on the locked RTL: the complete dispatches on fb011c6 and 4a1c1ca were cancelled; later runs were picks (ln1, part1-params) |
 | VER-5 | ft_k6 probe, in a gap | a1 | not started | - | - |
 | VER-6 | run_i2c and run_recert ported to Verilator when next touched (Wilson 11-12b) | a1 | not started | - | - |
 
@@ -198,16 +198,32 @@ One fix batch, pushed as soon as it passes pre-push, independent of the window c
 
 | ID | Item | Owner | State | Blocked by | Evidence |
 |---|---|---|---|---|---|
-| PHY-1 | Congestion gate on the finished RTL; if it fails: density, then a switch-off rung (EN_PIT is Nathan's call, OD-8) | a1 | not started | RTL finished | - |
-| PHY-2 | Clock-recovery lanes decided by the ONE congestion gate on the finished RTL (Nathan 12-01: finish the RTL first): two configs (lanes 1-4; CAN lane only) vs the V0 control; default lanes 1-4 if it passes with room for CAN, the window counter and the hot-strip fixes. Window-counter lane mask sized the same way | a1 | not started | PHY-1 | - |
-| PHY-3 | PIT placement constraints, only if PHY-1 needs them | a1 | not started | PHY-1 | - |
-| PHY-4 | Soft lock of the RTL: 2026-12-18 (Nathan 12-01; replaces the 12-11 freeze in Wilson's 11-24 ruling) | a1 | not started | PHY-1, VER-3, VER-7, VER-8 | - |
-| PHY-5 | Harden of record on GitHub harden.yml: coefficient, full route, sign-off (setup / hold all corners, DRC 0, LVS, precheck, gate-level sim). The first harden on the ttihp27a tooling (PHY-10): a re-baseline, not comparable number for number with the 12-04 runs | a1 | not started | PHY-4 | - |
+| PHY-1 | Congestion gate on the finished RTL; if it fails: density, then a switch-off rung (EN_PIT is Nathan's call, OD-8) | a1 | done | - | ff9fb2f -- the harden of record's J2 congestion gate passed on the locked RTL: GRT usage 56.57 % (limit 67 %), harden 48554562883; no switch-off rung needed |
+| PHY-2 | Clock-recovery lanes decided by the ONE congestion gate on the finished RTL (Nathan 12-01: finish the RTL first): two configs (lanes 1-4; CAN lane only) vs the V0 control; default lanes 1-4 if it passes with room for CAN, the window counter and the hot-strip fixes. Window-counter lane mask sized the same way | a1 | done | - | ff9fb2f -- the default held: lanes 1-4 with the CAN lane and the window counter, through J2 at 56.57 % and the full harden 48554562883 |
+| PHY-3 | PIT placement constraints, only if PHY-1 needs them | a1 | done | - | ff9fb2f -- not needed: PHY-1 passed without them |
+| PHY-4 | Soft lock of the RTL: 2026-12-18 (Nathan 12-01; replaces the 12-11 freeze in Wilson's 11-24 ruling) | a1 | done | - | ff9fb2f -- locked 2026-12-10 ahead of the 12-18 date: annotated tag `v2-lock` (object 79a08f03) on ff9fb2f, pushed; never moved, a fix becomes v2-lock.1 |
+| PHY-5 | Harden of record on GitHub harden.yml: coefficient, full route, sign-off (setup / hold all corners, DRC 0, LVS, precheck, gate-level sim). The first harden on the ttihp27a tooling (PHY-10): a re-baseline, not comparable number for number with the 12-04 runs | a1 | done | - | ff9fb2f -- run 48554562883 PASSED: util 57.11 / 57.95 / 57.97 %, GRT 56.57 %, DRT 36807 -> 0, antenna 0, worst setup +3.54 ns, worst hold +0.066 ns, precheck and gl_test pass. Flow fixes on the way: 3b4a92c (hold report non-fatal; no sta::corners in this OpenROAD), ff9fb2f (IR-drop report off: PSM rejects 17 stripes over the SRAM OBS band; GDS checked, no metal there) |
 | PHY-6 | Timing re-measured on the harden of record: clears b6_slack and the flow-config / timing records. watch: the V2E4 WAIT lateness cap (ts_n mux -> rel_q / key_q), Wilson 12-01 | a1 | not started | PHY-5 | - |
 | PHY-7 | Measured headroom recorded | a1 | not started | PHY-5 | - |
 | PHY-8 | Structural checks (CDC-Q, macro inputs) also on the LibreLane netlist; any difference from the generic netlist is a stop-and-report (Wilson 11-12) | a1 | not started | PHY-5 | - |
 | PHY-9 | Tiny Tapeout GDS action + submission | a1, Nathan | not started | PHY-6 | - |
 | PHY-10 | Tooling moved to Tiny Tapeout ttihp27a (Nathan 12-06): tt-gds-action c3bc88b, tt-support-tools 53ac72e, LibreLane 3.1.0.dev4 -> 3.1.0.dev8, PDK 89d42ee6 -> e73adb40 (harden and precheck on one PDK again); FP_PDN_* -> PDN_*, FP_IO_* -> IO_PIN_* with every value unchanged; no design value changed | a1 | done | - | b37877e -- action-pins, except PASSED; flow-config and harden-record STALE (declared). The first harden on it is pending and re-baselines (PHY-5): tools and the antenna diode cell changed |
+
+### v2.1: the pulse-width class (EN_PITW)
+
+v2.1 = `v2-lock` + the PIT's time-encoded additions behind `EN_PITW`; v2 is its fallback. Branch a1/v21.
+
+| ID | Item | Owner | State | Blocked by | Evidence |
+|---|---|---|---|---|---|
+| V21-1 | Package A, the capture prescaler: SNIFF image byte 2 low nibble = s, tick = 2^s cycles, echoed in results byte 2; run_pit_capture with 4 must-fires; EN_PITW=0 split equivalence against v2 (eq PROVEN, the leak mutant NOT PROVEN) | a1 | done | - | 5ecd779 |
+| V21-2 | Package B, the width class in pe_pit_s12 (S_PW0..S_PW2D): pulse width (BIN) and pulse value (VAL) on LEVEL / UNKNOWN wires with why 2..4; class 6 why 0 record; golden model/pit_pw_golden.py; run_pit_s12 pw cases, 8 must-fires, two reviewed flips (s12_p16_mid, s12_sm_top) | a1 | done | - | 5ecd779 |
+| V21-3 | Emitter: `tick N cycles;`, PULSE_WIDTH / PULSE_VALUE, parser refusals; run_pit_emit | a1 | done | - | 5ecd779 |
+| V21-4 | J1 placement limit 58 -> 61 % on a1/v21 only (Nathan 12-10) | a1 | done | - | 5ecd779 |
+| V21-5 | Harden of v2.1 on harden.yml (chip, coef 0.025, to J4) | a1 | done | - | 5ecd779 -- run 48603956968 on 5ecd779 PASSED: utilisation 59.42 / 60.56 / 60.56 % at the three placement gates (limit 61 %), global-route usage 63.06 % (limit 67 %), detailed route 43,724 → 0 violations, worst setup +3.87 ns, worst hold +0.069 ns; precheck and gate-level test pass |
+| V21-6 | One full dispatch of the suite on a1/v21, after V21-5 (at most 3 runners) | a1 | in progress | - | - -- run 48632088609 |
+| V21-7 | EN_PITW=0 split equivalence repeated with package B, and the M_PITW_LEAK must-fire | a1 | not started | - | - |
+| V21-8 | The prepared Q8 patch (sniff_image refuses a prescale outside 0..15; image_universe high-nibble check) and s > 0 cases in run_pit_s12 | a1 | not started | - | - |
+| V21-9 | Tier 1 placement: WS2812, SENT, DShot150 / DShot300 (v2's rules take them first) | a1 | not started | - | - |
 
 ### Hardware / bench
 
