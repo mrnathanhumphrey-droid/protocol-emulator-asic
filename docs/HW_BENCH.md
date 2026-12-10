@@ -159,6 +159,33 @@ HW-1 (the v2 FPGA build) comes before all of them; HW-4 (TT board clock) needs s
   more than J11's two pins, and the SD slot is the only other way out.
 - Small parts, likely on hand: 120 Ω per CAN bus end, the Ethernet series resistors, jumper wires.
 
+## 6b. Execution plan (Nathan 12-09)
+
+**Decided:** (A) ONE "bench switchboard" bitstream: the glue gets a routing table, set over the board UART,
+that connects any chip pin to any of the 8 confirmed board pins (J11 B20/A20 + SD AA20 AB21 AB18 AA18 AB22 AA21)
+at run time, so rows 1-14 below need one build, not one per protocol. (B) Protocol programs are worked ahead
+by a subagent (inventory, then validate in simulation before the bench needs them); agent 2 + Nathan do the
+hardware.
+
+| # | Test | Row | Program | Parts | State |
+|---|---|---|---|---|---|
+| 0 | Switchboard glue + rebuild on current RTL | HW-1 | - | - | design next |
+| 1 | 1-Wire + I2C on v2 | HW-2 | exist | DS18B20, FRAM | on hand |
+| 2 | Board clock accuracy (divided clock out) | HW-5 | none | DSLogic, Pico | on hand |
+| 3 | UART + clock recovery at 0 / ±3 / ±5 % | HW-15 | exist | Pico | on hand |
+| 4 | USB keyboard on a real PC | HW-3 | exist (check POS-4) | USB breakout, 1.5 kΩ | on hand |
+| 5 | 10BASE-T Ethernet TX | HW-8 | to build (frame + link pulses) | MagJack, resistors | on hand |
+| 6 | SPI master to SPI FRAM (MB85RS64V) | HW-10 | exist (corpus_spim) | SPI FRAM | on hand |
+| 7 | SPI target from the Pico | HW-6 | to check | Pico | on hand |
+| 8 | WS2812 NeoPixel Stick 8 | new | exist (ws2812_sub3_rearm21) | stick, MOSFET level shift | on hand |
+| 9 | Power (INA233) during the others | HW-14 | any | INA233EVM | on hand |
+| 10 | CAN receive + ACK | HW-9 | to check | USB-CAN, SN65HVD230 | arriving |
+| 11 | SPI flash W25Q128 | HW-10 | exist | W25Q128 | arriving |
+| 12 | RS-485 / IR / I2S | HW-11/12/13 | to check | MAX3485, TSOP/TSAL, PCM5102 | arriving |
+| 13 | ESC (DShot / servo PWM) | new | to build | salvaged ESCs (props off) | salvaging |
+| 14 | Window bench peer | HW-7 | exist | Pico | on hand |
+| 15 | Everything again on the locked RTL (12-18): the results of record | all | | | after lock |
+
 ## 7. Open items
 
 - Ethernet (Nathan 12-08: "we will handle it"):
