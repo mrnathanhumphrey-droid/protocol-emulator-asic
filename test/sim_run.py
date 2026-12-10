@@ -310,8 +310,10 @@ for _g, _s, _p, _w in (
         ("run_w_sweep", "test/run_w_sweep.py", "w_*.hex",
          "W1's five-lane families (make_smoke_image.build_five), judged by the sweep's kill audit"),
         ("run_within_mf", "test/run_within_mf.py",
-         ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex"),
-         "the poset compiler's WITHIN arms, judged by their frames and the lane's final status"),
+         ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex",
+          "wf_*.hex"),
+         "the poset compiler's WITHIN arms (wf_*: the WIN form, POS-1), judged by their frames, "
+         "notices and the lane's final status"),
         ("run_window", "test/run_window.py", "win_*.hex",
          "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
         ("run_window_top", "test/run_window_top.py", "win_*.hex",

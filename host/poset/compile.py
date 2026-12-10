@@ -273,9 +273,15 @@ def win_ticks(lo, hi, dw, sync=None, prescales=None):
     after the open the count is in [floor(tau / P), ceil(tau / P)]. EARLY: an edge while
     count < lo_t; LATE: count >= hi_t (the windowed ARM's delay).
 
+    THE COUNT (POS-1 12-10, read off the RTL: WIN's writeback clears w_cnt, the first tick is a
+    cycle after it and shows the cycle after that -- run_window: "the count is k one cycle after
+    the k-th tick"; lane_cert.win_verdict_bounds' m = c - t_W - 1): a B seen tau cycles after
+    WIN's writeback shows a count in [floor((tau - 1) / P), ceil((tau - 1) / P)]. Draft 1 counted
+    from tau, one high: its lo_t rounded INWARD by a tick at x1 (a legal B at lo could read EARLY),
+    and its checker win_verdicts shared the slip, so C16 could not see it.
     OUTWARD rounding (OD-3: a legal B is never flagged):
-      lo_t = floor((lo + SYNC_MIN - dW_max) / P)      (the least count a B at lo can show)
-      hi_t = ceil((hi + SYNC_MAX - dW_min) / P) + 1   (one past the most a B at hi can show)
+      lo_t = floor((lo + SYNC_MIN - dW_max - 1) / P)      (the least count a B at lo can show)
+      hi_t = ceil((hi + SYNC_MAX - dW_min - 1) / P) + 1   (one past the most a B at hi can show)
     P (P2) is the smallest prescale whose 10-bit field holds hi_t.
     What the chip GUARANTEES to flag: EARLY for a B at or before `early_by` cycles, LATE from
     `late_from` cycles on. The band at each end (band_lo = lo - early_by, band_hi = late_from - hi)
@@ -285,8 +291,8 @@ def win_ticks(lo, hi, dw, sync=None, prescales=None):
     lim = (1 << getattr(I, "WIN_W", 10)) - 1
     out = None
     for p in prescales or getattr(I, "WIN_PRESCALE", (1, 16, 256, 4096)):
-        a = lo + s_min - dw_max
-        b = hi + s_max - dw_min
+        a = lo + s_min - dw_max - 1
+        b = hi + s_max - dw_min - 1
         if MUT == "M_PC_WIN_INWARD":
             lo_t, hi_t = -(-a // p), b // p              # rounded inward: the must-fire
         else:
@@ -295,8 +301,8 @@ def win_ticks(lo, hi, dw, sync=None, prescales=None):
             lo_t = 0                                     # no lower bound: nothing is early
         if lo_t < 0 or hi_t > lim:
             continue
-        early_by = (lo_t - 1) * p - s_max + dw_min if lo_t > 0 else None
-        late_from = hi_t * p - s_min + dw_max
+        early_by = (lo_t - 1) * p - s_max + dw_min + 1 if lo_t > 0 else None
+        late_from = hi_t * p - s_min + dw_max + 1
         out = {"P": p, "lo_t": lo_t, "hi_t": hi_t, "early_by": early_by, "late_from": late_from,
                "band_lo": (lo - early_by) if early_by is not None else None,
                "band_hi": late_from - hi}
@@ -324,7 +330,9 @@ def win_verdicts(w, lo, hi, dw, sync=(1, 2)):
     probs = []
 
     def count(tau, t1):
-        return 0 if tau < t1 else (tau - t1) // p + 1
+        # ticks at WIN's writeback + t1 + k P (t1 in 1..P, the shared prescaler's phase); a tick
+        # shows the cycle after it, so the count at tau is the ticks in [1, tau - 1]
+        return 0 if tau - 1 < t1 else (tau - 1 - t1) // p + 1
 
     span = range(max(0, (w["early_by"] if w["early_by"] is not None else lo) - 2 * p),
                  w["late_from"] + 2 * p + 1)
@@ -393,6 +401,80 @@ def _block(a, nxt, p, pre, T, dstar):
     return new, iarm
 
 
+def _win_block(a, nxt, p, ticks, dstar):
+    """POS-1 (12-10): the WIN form of A's word -> (words, A's offset, the ARM's offset).
+    WIN, then A's LEVEL, then the windowed ARM (Wilson 12-01: the window and B's snapshot open
+    before A moves its pin, so the whole blind interval from A to the arming is covered). WIN's
+    delay is D*: A moves D* later than in the plain lowering, never earlier (the word before A
+    is already at D* in the corpus lowerings, so nothing can be borrowed from it). A's delay to
+    the ARM is D* (armed as early as the dispatch allows: a legal B must not land before the
+    arming, where the snapshot would call it EARLY). The tail is the ARM-only form's: abort =
+    a plain windowed ARM, continue = a FALLTHROUGH windowed ARM, its PC+1 no-op and the join."""
+    P, lo_t, hi_t = ticks
+    win = (I.OP_WIN, p["B_pin"], p["B_level"], dstar,
+           (lo_t >> I.PINB_W) & ((1 << I.BQW) - 1), lo_t >> (I.BQW + I.PINB_W),
+           I.WIN_PRESCALE.index(P), lo_t & ((1 << I.PINB_W) - 1))
+    new = [win, a[:3] + (dstar,) + a[4:]]
+    arm = (I.OP_ARM, p["B_pin"], p["B_level"], hi_t, 0, I.ARM_CNT_WIN)
+    if p["else"] == "abort":
+        new.append(arm)
+    else:
+        new += [arm + (I.ARM_MOD_FT,), (I.OP_LEVEL, I.PIN_NONE, 0, dstar, 0, 0)]
+        if nxt is not None and nxt[0] in (I.OP_SHIFT, I.OP_SHIFTIN, I.OP_SHIFTI):
+            new.append((I.OP_LEVEL, I.PIN_NONE, 0, dstar, 0, 0))     # the join (PC+2)
+    return new, 1, 2
+
+
+def _win_decl(img, where):
+    """lane_cert.win_problems' declaration for every WIN-form window: the spec's legal interval
+    [lo, hi] (cycles after A's pin move) must lie inside the window's CERTAIN hits"""
+    out = {}
+    for s_, (_ia, iarm, _pre, _T, p_) in where.items():
+        if p_["form"] != "win":
+            continue
+        w0 = (I.read_header(img, s_[0])["base"] - I.ACT_BASE) // I.ACT_BYTES
+        out[w0 + iarm] = {"accept": (p_["lo"], p_["hi"]), "anchor": "A"}
+    return {"win": out} if out else None
+
+
+def _refine_ticks(st, cur, p, site):
+    """the ticks the certificate's bounds call for -> (P, lo_t, hi_t), or Refused by name.
+    lane_cert states, for the ticks `cur`: accept = (max(lo_t P, Bmax) - dmin,
+    (hi_t - 1) P - 1 - dmax) relative to A's pin; dmin / dmax (A's pin against WIN's writeback)
+    and the blind interval do not depend on the ticks, so they are read back and the ticks
+    solved for: the least prescale (P2) whose 10-bit field holds hi_t with
+      lo_t = floor((lo + dmin) / P)            (lo_t P - dmin <= lo: a B at lo is a hit)
+      hi_t = ceil((hi + 1 + dmax) / P) + 1     ((hi_t - 1) P - 1 - dmax >= hi)
+    and the blind interval over before lo (Bmax - dmin <= lo; else the snapshot would call a
+    legal B EARLY at the arming): "window too tight", by name. P3: lo_t >= hi_t is refused."""
+    if st is None:
+        raise Refused("within: lane %d word %d: the certificate states no bounds for its window"
+                      % site)
+    P0, lo0, hi0 = cur
+    bmax = st["blind"][1]
+    dmin = max(lo0 * P0, bmax) - st["accept"][0]
+    dmax = (hi0 - 1) * P0 - 1 - st["accept"][1]
+    lo, hi = p["lo"], p["hi"]
+    if bmax - dmin > lo:
+        raise Refused("within: window too tight -- after lane %d word %d the windowed ARM is "
+                      "armed as late as A + %d, but a legal B can come from A + %d: B before "
+                      "the arming reads EARLY (the blind interval's snapshot)"
+                      % (site[0], site[1], bmax - dmin, lo))
+    lim = (1 << I.WIN_W) - 1
+    for P in I.WIN_PRESCALE:
+        lo_t = max(0, (lo + dmin) // P) if lo > 0 else 0
+        hi_t = -(-(hi + 1 + dmax) // P) + 1
+        if MUT == "M_PC_WIN_INWARD":
+            lo_t, hi_t = lo_t + 1, hi_t - 1
+        if hi_t <= lim:
+            if lo_t >= hi_t:
+                raise Refused("within (%d, %d) cycles: narrower than the window counter's band "
+                              "(P3) at prescale %d: lo_t %d, hi_t %d" % (lo, hi, P, lo_t, hi_t))
+            return (P, lo_t, hi_t)
+    raise Refused("within (%d, %d) cycles: hi needs more than %d ticks at every prescale"
+                  % (lo, hi, lim))
+
+
 def drain_max(k=None):
     """the drain search's ceiling, GENERATED: the post-ARM term the drain pays for is at most
     the ARM's own response (R_base) plus the refill bound (head_slack) for any next word, cap
@@ -406,15 +488,15 @@ def drain_max(k=None):
 _BB_CACHE = {}
 
 
-def _budget(img, pg, rd):
+def _budget(img, pg, rd, decl=None):
     import branch_budget as BB
     import lane_cert as LC
-    key = (img, repr(sorted((l, sorted(v.items())) for l, v in pg.items())),
+    key = (img, repr(decl), repr(sorted((l, sorted(v.items())) for l, v in pg.items())),
            repr(sorted((l, sorted(v)) for l, v in rd.items())), LC.ARM_RETIRE, BB.EDF_MUT,
            BB.ARMGATE_MUT, BB.NOPIN_MUT, BB.UART_FRAME_MUT, BB.QUEUE_MUT, BB.SLOT,
            BB.SLOT_PER_ARM)
     if key not in _BB_CACHE:
-        _BB_CACHE[key] = BB.image_budget(img, premise_gaps=pg, ready=rd)
+        _BB_CACHE[key] = BB.image_budget(img, premise_gaps=pg, ready=rd, win_decl=decl)
     return _BB_CACHE[key]
 
 
@@ -652,12 +734,12 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
                 raise Refused("within: %s is %s; a window's events are Rise / Fall (one pin, "
                               "one direction: an ARM's edge)" % (nm, kd))
         lo_ns, hi_ns = (float(x) for x in st["within"])
-        if (lo_ns > 0 and MUT != "M_PC_WITHIN_LO_PASS"
-                and not (isinstance(st["source"], tuple) and st["source"][0] == "datasheet")):
-            raise Refused("within (%s ns, %s ns): an arrival before lo would be the program's "
-                          "to catch -- %s; a lower bound the peer guarantees is written with "
-                          "`source datasheet`" % (st["within"] + (NEEDS_COUNTER,)))
-        want.append((st, ka, wa[0], kb, wb[0], lo_ns, hi_ns))
+        # POS-1 (12-10): lo > 0 with no peer premise is the PROGRAM's to catch -- the WIN form
+        # (docs/P1_WINDOW_LOWERING.md). M_PC_WITHIN_LO_PASS plants "the WIN dropped": the ARM-only
+        # form compiles and an early B goes unseen (the gate's C17 reads the WIN back: red).
+        ds = isinstance(st["source"], tuple) and st["source"][0] == "datasheet"
+        form = "win" if (lo_ns > 0 and not ds and MUT != "M_PC_WITHIN_LO_PASS") else "arm"
+        want.append((st, ka, wa[0], kb, wb[0], lo_ns, hi_ns, form))
     if not want:
         return lanes0, route, None
     touched = _touched(lanes0, hdr)
@@ -665,7 +747,7 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
     pk = dict(kw.get("park_pins") or (a_[0] if a_ else None) or {})
     touched |= {pk.get(ln, pe_asm.PARK_PIN) for ln in range(I.N_LANES) if ln not in lanes0}
     plan = []
-    for st, ka, wa, kb, wb, lo_ns, hi_ns in want:
+    for st, ka, wa, kb, wb, lo_ns, hi_ns, form in want:
         pa = _route_pin(route, wa)
         if pa is None or pa not in touched:
             raise Refused("within: A = %s(uio%d) is not a wire the lowering drives" % (ka, wa))
@@ -697,7 +779,12 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
                                               else None),
                      "B_level": 1 if kb == "Rise" else 0, "else": st["else"],
                      "lo": math.floor(lo_ns * hz / 1e9), "hi": math.ceil(hi_ns * hz / 1e9),
-                     "sites": sites})
+                     "sites": sites, "form": form})
+    for p in plan:
+        # P2: the ARM-only form's timeout past the 10-bit field becomes the WIN form's prescale
+        if (p["form"] == "arm" and p["hi"] + ARMED_BY + LC.SYNC_MAX - dstar > T_MAX
+                and MUT != "M_PC_WITHIN_LO_PASS"):
+            p["form"] = "win"
     site_plan = {}
     for p in plan:
         for s in p["sites"]:
@@ -705,7 +792,15 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
                 raise Refused("within: two windows after lane %d word %d" % s)
             site_plan[s] = p
     late = {s: (0, 0) for s in site_plan}       # site -> (L of A's word, L of the ARM)
-    for _round in range(8):
+    # the WIN form's ticks per site, (P, lo_t, hi_t): a first guess from win_ticks, then refined
+    # from the certificate's own window bounds (lane_cert.win_problems, the RTL's count) until
+    # they settle -- the certificate is the authority, never this file's arithmetic
+    ticks = {}
+    for s, p in site_plan.items():
+        if p["form"] == "win":
+            w0 = win_ticks(p["lo"], p["hi"], (-(dstar + 8), -dstar), (LC.SYNC_MIN, LC.SYNC_MAX))
+            ticks[s] = (w0["P"], w0["lo_t"], w0["hi_t"])
+    for _round in range(12):
         lanes, where = {}, {}
         for ln, acts in sorted(lanes0.items()):
             out = []
@@ -715,6 +810,12 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
                 p = site_plan.get((ln, i))
                 if p is None:
                     out.append(a)
+                    continue
+                if p["form"] == "win":
+                    new, ia_, iarm = _win_block(a, acts[i + 1] if i + 1 < len(acts) else None, p,
+                                                ticks[(ln, i)], dstar)
+                    where[(ln, i)] = (len(out) + ia_, len(out) + iarm, dstar, ticks[(ln, i)][2], p)
+                    out += new
                     continue
                 la, larm = late[(ln, i)]
                 pre = p["lo"] + WB_MIN + LC.SYNC_MIN - (ARMED_BY + 1) - larm
@@ -773,17 +874,35 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
             img = _assemble(lanes, hdr, a_, kw)
         except pe_asm.Reject as e:
             raise Refused("within: pe_asm refused the windowed program: %s" % e)
+        decl, moved = _win_decl(img, where), False
+        if decl:
+            LC.win_problems(img, decl)
+            for s_, (ia, iarm, _pre, _T, p_) in where.items():
+                if p_["form"] != "win":
+                    continue
+                w0 = (I.read_header(img, s_[0])["base"] - I.ACT_BASE) // I.ACT_BYTES
+                nt = _refine_ticks(LC.win_problems.last.get(w0 + iarm), ticks[s_], p_, s_)
+                if nt != ticks[s_]:
+                    ticks[s_], moved = nt, True
+            if moved:
+                continue
+            bad = LC.win_problems(img, decl)
+            if bad:
+                raise Refused("within: the window certificate refuses the WIN form: %s"
+                              % "; ".join(bad[:3]))
         pg, used, rd = {}, set(), {}
         for s_, (ia, iarm, pre_, _T, p_) in where.items():
             w0 = (I.read_header(img, s_[0])["base"] - I.ACT_BASE) // I.ACT_BYTES
-            if (premise == "datasheet" and p_["premise"]) or premise == "spec":
+            if p_["form"] == "win":
+                pass        # the WIN form rests on no peer premise: the chip catches an early B
+            elif (premise == "datasheet" and p_["premise"]) or premise == "spec":
                 pg.setdefault(s_[0], {})[w0 + iarm] = (p_["lo"] + WB_MIN + LC.SYNC_MIN + 1 - pre_)
                 used.add(p_["premise"] or "SPEC_LO(%s)" % p_["part"])
             if ready:
                 g_ = LC.lane_graph(img, s_[0], I)
                 rd.setdefault(s_[0], set()).update(g_[w0 + iarm][1])
         LC.ARM_RETIRE = MUT != "M_PC_ARMRETIRE_OFF"
-        bb = _budget(img, pg, rd)
+        bb = _budget(img, pg, rd, decl)
         LC.ARM_RETIRE = True
         fti = BB.ft_edge_inputs(img, pg, rd)
         # the closed forms assume the lane certifies at J 1 apart from its windows: read from
@@ -798,6 +917,15 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
         info["budget"] = bb
         # the certificate's inputs: A2's line reads the same (Wilson 11-16: one input, one verdict)
         info["premise_gaps"], info["ready"] = pg, rd
+        info["decl"] = decl
+        for x in info["windows"]:
+            s_ = (x["lane"], [k_ for k_, v_ in where.items() if v_[1] == x["ARM_word"]
+                              and k_[0] == x["lane"]][0][1])
+            x["form"] = where[s_][4]["form"]
+            if x["form"] == "win":
+                w0 = (I.read_header(img, x["lane"])["base"] - I.ACT_BASE) // I.ACT_BYTES
+                x["ticks"] = dict(zip(("P", "lo_t", "hi_t"), ticks[s_]))
+                x["bounds"] = LC.win_problems.last.get(w0 + x["ARM_word"])
         if bb["B"] is None:
             return lanes, route, dict(info, cert="UNCERTIFIED: the arming check needs the "
                                       "lateness certificate (%s)" % bb["reason"])
@@ -822,7 +950,8 @@ def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet"
                                                                             now[s][1], now[s][0])
                                           for s in sorted(now))))
         late = {s: (max(now[s][0], late[s][0]), max(now[s][1], late[s][1])) for s in now}
-    return lanes, route, dict(info, cert="UNCERTIFIED: the arming lead did not settle in 8 rounds")
+    return lanes, route, dict(info, cert="UNCERTIFIED: the arming lead / the window's ticks did "
+                                         "not settle in 12 rounds")
 
 
 def _win(where, fti=None, plain_j1=None, plain_reason=""):
@@ -852,7 +981,7 @@ def _win(where, fti=None, plain_j1=None, plain_reason=""):
     return {"windows": out}
 
 
-def finish(img, require_cert=False, premises=()):
+def finish(img, require_cert=False, premises=(), decl=None):
     """the image's certification stamp (model/cert_stamp.stamp: compute_j on the image's
     lanes) -- the SAME field pe_asm's command line prints. require_cert: an uncertified
     stamp is Refused with the stamp's reason (cert_stamp.Uncertified's text)."""
@@ -860,7 +989,7 @@ def finish(img, require_cert=False, premises=()):
     if MUT == "M_PC_JFLOOR_HEAD":
         st = CS.stamp_lanes({k: v[:1] for k, v in CS.image_lanes(img).items()})
     else:
-        st = CS.stamp(img)
+        st = CS.stamp(img, win_decl=decl)
     if premises:
         # Wilson 11-15: a certificate resting on a peer premise names it in the stamp
         st = dict(st, premises=sorted(premises))
@@ -901,7 +1030,8 @@ def a2_budget(img, win=None):
     import branch_budget as BB
     if win is None or MUT == "M_PC_A2_NOPREM":
         return BB.image_budget(img), []
-    return _budget(img, win["premise_gaps"], win["ready"]), list(win["premises"])
+    return (_budget(img, win["premise_gaps"], win["ready"], win.get("decl")),
+            list(win["premises"]))
 
 
 def _prem_note(win, prem):
@@ -979,7 +1109,7 @@ def compile_spec(text, seed=1, hz=None, require_cert=False, **win_opts):
             raise Refused("within: %s" % win["cert"])
     used, usb = target_check(img)
     st = finish(img, False, [x for x in (win or {}).get("premises", ())
-                             if not x.startswith("SPEC_LO")])
+                             if not x.startswith("SPEC_LO")], (win or {}).get("decl"))
     if win and win.get("nodrain"):
         need = win.get("nodrain_need") or {}
         st = dict(st, status="uncertified",

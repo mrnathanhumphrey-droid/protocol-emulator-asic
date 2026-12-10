@@ -1367,6 +1367,50 @@ def win_problems(img, decl=None, k=None):
     return out
 
 
+#: must-fire switch (POS-1): the window counter's edge floor not applied (a plain windowed ARM's
+#: successor priced from the early fire's floor, as before 12-10)
+WIN_FLOOR_MUT = False
+
+
+def win_edge_floors(img, lane, k=None):
+    """{ARM word: cycles} -- POS-1 (12-10): THE COUNTER'S FLOOR on a PLAIN windowed ARM's release
+    gap. A plain windowed ARM continues only on its edge path (a fire, early or late, takes the
+    timeout path: the lane halts), and the edge is a HIT only once the count reaches lo
+    (pe_engine.v arm_hit = arm_raw & ~win_early & ~win_late). The count at cycle c is at most
+    ceil((c - t_W - 1) / P), so a hit needs c >= t_W + (lo - 1) P + 2; the ARM is released by
+    its arming, at most t_W + Bmax (win_verdict_bounds' blind interval). So the successor's
+    release gap is at least (lo - 1) P + 2 - Bmax -- the chip's guarantee, not a peer premise.
+    A FALLTHROUGH windowed ARM gets none: an early fire releases PC+1 from the arming on."""
+    I = _isa()
+    k = k or PC.load()
+    out = {}
+    if WIN_FLOOR_MUT or not hasattr(I, "OP_WIN"):
+        return out
+    progs = I.lane_programs(img)
+    g = lane_graph(img, lane, I)
+    preds = {w: [p for p in g if w in g[p][1]] for w in g}
+    for w in sorted(g):
+        x = g[w][0]
+        if not arm_win(x, I) or PC.arm_is_ft(x, I):
+            continue
+        pw, mid = preds[w], None
+        if len(pw) == 1 and g[pw[0]][0]["op"] == I.OP_LEVEL:
+            mid = pw[0]
+            pw = preds[mid]
+        if len(pw) != 1 or g[pw[0]][0]["op"] != I.OP_WIN:
+            continue                      # win_problems refuses it; no floor
+        xw = g[pw[0]][0]
+        P = I.WIN_PRESCALE[xw["mod"] & 3]
+        lo, hi = I.win_lo(xw), x["delay"]
+        gap = _price(xw, I) + (_price(g[mid][0], I) if mid is not None else 0)
+        b = win_verdict_bounds(P, lo, hi, gap, lane_R(I, lane, progs, k),
+                               2 if mid is not None else 1, k["dispatch_cycles"])
+        f = (lo - 1) * P + 2 - b["Bmax"]
+        if lo > 0 and f > 0:
+            out[w] = f
+    return out
+
+
 def v2_problems(img, decl=None):
     """every DEF-16 refusal for the image: recovered / CAN receive, CAN ACK, windowed ARMs"""
     return rec_problems(img, decl) + can_ack_problems(img, decl) + win_problems(img, decl)

@@ -22,9 +22,9 @@
      uio input, plain (abort) or FALLTHROUGH with a no-op PC+1 and a non-SHIFT PC+2 (continue);
      on the certified lateness, armed before B can be seen and a deadline covering a B at hi;
      the recorded lanes re-assemble to the image; a WINDOW predicate for the bound. Static
-     must-fires, each refused BY NAME: too tight, a timeout over the 10-bit field and lo > 0
-     without a datasheet bound ("needs window counter"), B on a wire we drive, A not ours, B
-     not one edge; a window inside a LOOP body keeps every LOOP head on its action (UART TX)
+     must-fires, each refused BY NAME: too tight, B on a wire we drive, A not ours, B not one
+     edge (POS-1 12-10: a timeout over the 10-bit field and lo > 0 without a datasheet bound
+     are no longer refusals -- they lower onto the window counter, C17); a window inside a LOOP body keeps every LOOP head on its action (UART TX)
      `else continue` is UNCERTIFIED by name (Wilson 11-16): the 1.6a queue check with the
      lateness in J -- FlushLate's PC+2 floor plus B accumulating on D*-spaced bit words; needs
      the FALLTHROUGH PC+2 prefetch (F1; Wilson 11-16, was "1b") -- each part generated from the
@@ -57,6 +57,13 @@
      over every B time, WIN open, sync and tick phase -- a legal B reads HIT, a B past the band
      reads EARLY / LATE; the prescale is the smallest that holds hi (P2); a window narrower than
      the band is refused by name (P3) (must-fire M_PC_WIN_INWARD: rounded inward -> red)
+  C17 POS-1 (12-10): lo > 0 with no peer premise lowers onto the window counter -- WIN, A's
+     LEVEL, the windowed ARM -- READ BACK FROM THE IMAGE (lo ticks, prescale, B's pin in WIN; the
+     windowed ARM's hi, plain or FALLTHROUGH); the window certificate's certain hits cover the
+     spec's lo; `else abort` certified with no premise in the stamp (the counter's floor,
+     lane_cert.win_edge_floors -- with it off the window is uncertified); `else continue`
+     UNCERTIFIED until its early-fire release is priced (LATER-10); a 1800-cycle hi takes a
+     prescale (P2), certified (must-fire M_PC_WITHIN_LO_PASS: the WIN dropped -> red)
 Must-fires added 11-15: M_PC_WITHIN_LO_PASS (lo > 0 without a datasheet compiles), and pe_asm's
 M_ASM_MOD_ANY_OP / M_ASM_MOD_ANY_VALUE (the mod field's two refusals), each killed by C10
 Must-fires: every compile.MUTANTS entry, run IN-PROCESS through the same judge, turns this gate red.
@@ -91,7 +98,7 @@ SCRATCH_MUTANTS = {
     "M_PC_USB_NOCHECK": "killed in-process by this gate",
     "M_PC_JFLOOR_HEAD": "killed in-process by this gate",
     "M_PC_WITHIN_NOARM": "killed in-process by this gate",
-    "M_PC_WITHIN_LO_PASS": "killed in-process by this gate",
+    "M_PC_WITHIN_LO_PASS": "killed in-process by this gate (C17: no WIN read back)",
     "M_PC_ARMRETIRE_OFF": "killed in-process by this gate (C12)",
     "M_PC_DRAIN_OFFBY1": "killed in-process by this gate (C13)",
     "M_PC_ARM3_PASS": "killed in-process by this gate (C14)",
@@ -175,15 +182,12 @@ def refused_with(text, needle):
 
 
 WIN = "pattern Fall(uio3) -> Fall(uio5) within (2000 ns, 10000 ns) else %s source datasheet \"X\";"
+#: POS-1 (12-10): the same window with NO peer premise -- lo is the chip's to catch (the WIN form)
+WIN_LO = "pattern Fall(uio3) -> Fall(uio5) within (2000 ns, 10000 ns) else %s observed 3;"
 #: the static must-fires (Wilson 11-15 item (b)/(c), the proposal's three, and the shape rules)
 WIN_REFUSE = {
     "window too tight": ("pattern Fall(uio3) -> Fall(uio5) within (300 ns, 10000 ns) else abort "
                          "source datasheet \"X\";", "window too tight"),
-    "timeout over the 10-bit field": ("pattern Fall(uio3) -> Fall(uio5) within (2000 ns, 30000 ns) "
-                                      "else abort source datasheet \"X\";", "needs window counter"),
-    "lo > 0 the program would have to catch": ("pattern Fall(uio3) -> Fall(uio5) within "
-                                               "(2000 ns, 10000 ns) else abort observed 3;",
-                                               "needs window counter"),
     "B on a wire we drive": ("pattern Fall(uio3) -> Fall(uio1) within (2000 ns, 10000 ns) else abort "
                              "source datasheet \"X\";", "on a wire we drive"),
     "A not a wire we drive": ("pattern Fall(uio5) -> Fall(uio6) within (2000 ns, 10000 ns) else abort "
@@ -650,6 +654,109 @@ def c16():
     return probs
 
 
+#: C17's long window: hi 30 us = 1800 cycles at 60 MHz, past x1's 10-bit field (P2: a prescale)
+WIN_LONG = ("pattern Fall(uio3) -> Fall(uio5) within (2000 ns, 30000 ns) else abort "
+            "source datasheet \"X\";")
+
+
+def c17_readback(tag, r, kind):
+    """the WIN form READ BACK FROM THE IMAGE, against the compile's own record of each window"""
+    import pe_asm
+    import proof_constants as PC
+    I, probs = C.I, []
+    lanes, hdr, a_, kw = r["lowered"]
+    if bytes(pe_asm.assemble(lanes, hdr, *a_, **kw)) != r["image"]:
+        probs.append("%s: the recorded lanes do not re-assemble to the image" % tag)
+    if not r["windows"]:
+        probs.append("%s: no windows" % tag)
+    b_pin = C._route_pin(r["route"], 5)
+    a_pin = C._route_pin(r["route"], 3)
+    lo_c = 2000 * HZ // 10 ** 9
+    for x in r["windows"]:
+        if x.get("form") != "win":
+            probs.append("%s lane %d word %d: not the WIN form (%s) -- lo > 0 with no peer premise "
+                         "is the chip's to catch" % (tag, x["lane"], x["ARM_word"], x.get("form")))
+            continue
+        words = dict(PC.lane_words(r["image"], x["lane"], I))
+        base = (I.read_header(r["image"], x["lane"])["base"] - I.ACT_BASE) // I.ACT_BYTES
+        wa = base + x["ARM_word"]
+        win, lvl, arm = words.get(wa - 2), words.get(wa - 1), words.get(wa)
+        tk = x["ticks"]
+        if not (win and win["op"] == I.OP_WIN and I.win_lo(win) == tk["lo_t"]
+                and I.WIN_PRESCALE[win["mod"] & 3] == tk["P"]
+                and (win["pin"], win["level"]) == (b_pin, 0)):
+            probs.append("%s word %d: WIN %s, want lo %d at x%d naming B pin %d fall"
+                         % (tag, wa - 2, win, tk["lo_t"], tk["P"], b_pin))
+        if not (lvl and lvl["op"] == I.OP_LEVEL and lvl["pin"] == a_pin and lvl["level"] == 0):
+            probs.append("%s word %d: %s, want A's LEVEL (CS fall) between WIN and the ARM"
+                         % (tag, wa - 1, lvl))
+        ft = bool(arm and arm["mod"] & I.ARM_MOD_FT)
+        if not (arm and arm["op"] == I.OP_ARM and arm["count"] & I.ARM_CNT_WIN
+                and arm["delay"] == tk["hi_t"] and arm["pin"] == b_pin and ft == (kind == "continue")):
+            probs.append("%s word %d: %s, want a %s windowed ARM, hi %d" % (
+                tag, wa, arm, "FALLTHROUGH" if kind == "continue" else "plain", tk["hi_t"]))
+        bd = x.get("bounds") or {}
+        acc = bd.get("accept")
+        if not acc or not (acc[0] <= lo_c and acc[1] >= x.get("hi_c", acc[1])):
+            probs.append("%s: the certificate's certain hits %s do not cover lo %d" % (tag, acc, lo_c))
+    return probs
+
+
+def c17():
+    """POS-1 (12-10): `within (lo, hi)` with lo > 0 and no peer premise lowers onto the window
+    counter -- WIN, A's LEVEL, the windowed ARM -- read back from the image; `else abort`
+    certified with no premise (the counter's floor, lane_cert.win_edge_floors); `else continue`
+    stamped UNCERTIFIED until its early-fire release is priced (LATER-10); a hi past x1's field
+    takes a prescale (P2). Must-fire M_PC_WITHIN_LO_PASS (the WIN dropped) -> red."""
+    import lane_cert as LC
+    probs = []
+    for kind in ("abort", "continue"):
+        tag = "C17 else %s" % kind
+        try:
+            r = C.compile_spec(body(WIN_LO % kind), seed=7)
+        except C.Refused as e:
+            probs.append("%s refused: %s" % (tag, e))
+            continue
+        probs += c17_readback(tag, r, kind)
+        if kind == "abort":
+            if r["stamp"]["status"] != "certified" or not r["cert"]["within"].startswith("certified"):
+                probs.append("%s: stamp %s, within %r" % (tag, r["stamp"]["status"],
+                                                         r["cert"]["within"][:120]))
+            if r["stamp"].get("premises"):
+                probs.append("%s: a premise in the stamp %s -- the WIN form rests on none"
+                             % (tag, r["stamp"]["premises"]))
+        else:
+            say("  C17 else continue: stamp %s (owed: the windowed FALLTHROUGH ARM's early-fire "
+                "release, LATER-10)" % r["stamp"]["status"])
+            if r["stamp"]["status"] == "certified":
+                probs.append("%s: certified before its early-fire release is priced" % tag)
+    try:
+        r = C.compile_spec(body(WIN_LONG), seed=7)
+        probs += c17_readback("C17 long window", r, "abort")
+        if any((x.get("ticks") or {}).get("P", 1) == 1 for x in r["windows"]):
+            probs.append("C17 long window: x1 (P2: hi past the 10-bit field needs a prescale)")
+        if r["stamp"]["status"] != "certified":
+            probs.append("C17 long window: stamp %s (%s)" % (r["stamp"]["status"],
+                                                            r["stamp"].get("reason", "")[:100]))
+    except C.Refused as e:
+        probs.append("C17 long window refused: %s" % e)
+    # the counter's floor is what certifies the abort window: off -> uncertified
+    if not C.MUT:
+        LC.WIN_FLOOR_MUT = True
+        try:
+            C._BB_CACHE.clear()
+            r = C.compile_spec(body(WIN_LO % "abort"), seed=7)
+            if r["stamp"]["status"] == "certified":
+                probs.append("C17 with lane_cert's counter floor off the abort window still "
+                             "certifies -- the floor is not what carries it")
+        except C.Refused:
+            pass
+        finally:
+            LC.WIN_FLOOR_MUT = False
+            C._BB_CACHE.clear()
+    return probs
+
+
 def refused_with_exc(f, needle):
     try:
         f()
@@ -679,7 +786,7 @@ def c15():
 #: the must-fire runs' section order (judge(first_red=True)): the static checks first, the
 #: slot-off/on C13 windows last (11-22: ~140 s of each ~150 s judge)
 FAST_FIRST = ("C16", "C2", "C3", "C4", "C5", "C6", "C8", "C7", "C9", "C1", "C12", "C14", "C15",
-              "C10", "C11", "C13")
+              "C17", "C10", "C11", "C13")
 
 
 def judge(first_red=False):
@@ -838,7 +945,7 @@ def judge(first_red=False):
         return probs
 
     sections = [("C1", s_c1), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
-                ("C14", c14), ("C15", c15), ("C16", c16), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
+                ("C14", c14), ("C15", c15), ("C16", c16), ("C17", c17), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
                 ("C2", s_c2), ("C3", s_c3), ("C4", s_c4), ("C5", s_c5), ("C6", s_c6)]
     if first_red:
         sections.sort(key=lambda s: FAST_FIRST.index(s[0]))
@@ -900,7 +1007,7 @@ def main() -> int:
     if probs:
         print("GATE poset_compile: FAILED (%d)" % len(probs))
         return 1
-    print("GATE poset_compile: PASSED (C1-C16; %d / %d mutants killed)" % (len(C.MUTANTS) + len(ASM_MUTANTS), len(C.MUTANTS) + len(ASM_MUTANTS)))
+    print("GATE poset_compile: PASSED (C1-C17; %d / %d mutants killed)" % (len(C.MUTANTS) + len(ASM_MUTANTS), len(C.MUTANTS) + len(ASM_MUTANTS)))
     return 0
 
 

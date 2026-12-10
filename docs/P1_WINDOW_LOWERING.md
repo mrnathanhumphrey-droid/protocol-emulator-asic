@@ -165,3 +165,33 @@ compare.
    halts the lane; the edge path is today's). `else continue` needs those bounds priced: that is
    LATER-10's "release bounds both fail sides". **Until then the WIN form of `else continue` is
    refused by name** (fail-closed), and `else abort` ships.
+
+## Built (agent 1, POS-1, 12-10, a1/v21)
+
+Agent 2's order of work, items 1-4, done on top of DEF-16's window certificate:
+
+- **The WIN form** (`compile._win_block`): WIN (B's pin and edge, lo ticks, prescale), A's LEVEL, the
+  windowed ARM. WIN's delay is D\*, so A moves D\* later, never earlier (the corpus word before A is
+  already at D\*). It's used when lo > 0 with no peer premise, or when hi is past x1's field (P2).
+- **The ticks come from the certificate, not this note's arithmetic.** `compile._refine_ticks` reads
+  `lane_cert.win_problems`' bounds and solves for the least prescale holding hi_t, with the spec's
+  [lo, hi] inside the certain hits. It refuses by name an ARM armed after lo ("window too tight")
+  and lo_t >= hi_t (P3).
+- **A finding: the counter model above was one count high.** WIN's writeback clears `w_cnt`, the
+  first tick lands the cycle after, and it shows the cycle after that (run_window's measured note;
+  `lane_cert`'s m = c - t_W - 1). `win_ticks` and its checker `win_verdicts` both counted from
+  tau, so lo_t rounded inward by a tick at x1, and C16 could not see it. Both are fixed (tau - 1).
+- **Finding 2 above, the certificate, is resolved for `else abort`.** `lane_cert.win_edge_floors`:
+  a plain windowed ARM continues only on a HIT, and a HIT needs count >= lo, so its successor's
+  release gap is at least (lo - 1) P + 2 - Bmax. That's the chip's guarantee, read from the image,
+  and applied where premise gaps are (`branch_budget._graphs`). The certificate and the stamp take
+  the compiler's declared window (`win_decl`; None for every image of record). The record moved
+  only for run_window's 17 `cwin_*` images: still uncertified, lateness J 127 -> 25.
+- **`else continue` is not refused.** Wilson 11-15: UNCERTIFIED is a stamp, refusal is opt-in. It
+  compiles and is stamped UNCERTIFIED until its early fire's PC+1 release is priced (LATER-10).
+- **Checks:** `run_poset_compile` C17 (read back from the image; abort certified with no premise;
+  continue uncertified; a 1800-cycle hi on x16; the floor off -> uncertified; must-fire
+  M_PC_WITHIN_LO_PASS). `test/run_within_mf.py` W5-W11 on the RTL, with B placed at the
+  certificate's own bounds: just inside lo and hi is a HIT; the last certain EARLY and the blind
+  interval fire EARLY (notice E); past the first certain LATE fires LATE (notice L); continue
+  takes the edge path or the timeout path, and the lane stays live.

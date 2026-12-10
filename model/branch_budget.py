@@ -874,6 +874,12 @@ def _edf_R(y, lanes, graphs, rmax, lmax, ds, mmax=40):
 def _graphs(img, lanes, premise_gaps, prem, I):
     """{lane: lane_cert.build(...)} with the named peer premises' gaps applied to their ARMs"""
     graphs = {l: LC.build(img, l, prem, I) for l in lanes}
+    # POS-1 (12-10): the window counter's floor on a plain windowed ARM (lane_cert.win_edge_floors:
+    # no HIT before lo, so the edge path's successor is that far out -- the chip's, from the image)
+    for l in lanes:
+        for w, gp in LC.win_edge_floors(img, l).items():
+            if w in graphs[l][2]:
+                graphs[l][2][w] = [max(graphs[l][2][w][0], gp)] + graphs[l][2][w][1:]
     for l, pg in (premise_gaps or {}).items():
         for w, gp in pg.items():
             if l in graphs and w in graphs[l][2]:
@@ -957,7 +963,7 @@ def ft_edge_inputs(img, premise_gaps=None, ready=None):
             for l in lanes}
 
 
-def image_budget(img, iters=80, premise_gaps=None, ready=None):
+def image_budget(img, iters=80, premise_gaps=None, ready=None, win_decl=None):
     """The certificate with the window response bound (RespWinN.wb_bound_win_n), and, when that
     finds none, with the EDF response bounds (RespEdfClose.wb_close_edf, Wilson 11-15): one
     scheme per image, so each certificate rests on one closure theorem. The record's images
@@ -970,7 +976,9 @@ def image_budget(img, iters=80, premise_gaps=None, ready=None):
     # DEF-16 (12-06): ONE verdict with the stamp (Wilson 11-15) -- a v2 word lane_cert refuses
     # (a recovered receive below d = 34, an undeclared bus premise, a CAN ACK or a window outside
     # its bound) leaves no finite B; the lanes' numbers stay, for the report
-    v2 = LC.v2_problems(bytes(img))
+    # POS-1 (12-10): `win_decl` is the compiler's declared window per windowed ARM (lane_cert
+    # win_problems' `decl`), from the spec; None for every image of record (unchanged)
+    v2 = LC.v2_problems(bytes(img), win_decl)
     if v2 and r["B"] is not None:
         r = dict(r, B=None, reason="lane_cert v2: %s" % "; ".join(v2[:2]))
     return r
