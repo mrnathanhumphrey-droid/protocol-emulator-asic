@@ -163,7 +163,11 @@ module tt_um_protocol_emulator #(
     // EN_PIT (Wilson 11-27): the PIT's fallback rung. 0 = no PIT: a SNIFF image is refused at load (bad_magic,
     // the same status bit as any refused image) and the PIT's store writes are tied off, so synthesis removes
     // it. Default 1 = the design as committed. USING 0 IS NATHAN'S CALL ONLY (the PIT is a flagship feature).
-    parameter integer EN_PIT     = 1
+    parameter integer EN_PIT     = 1,
+    // EN_PITW (v2.1, 12-09): the PIT's time-encoded additions -- the capture prescaler (SNIFF image byte 2)
+    // and, later, the pulse-width class. 0 = the locked v2 PIT exactly: byte 2 is never latched, so the
+    // prescale is 0 and every PIT equation folds to v2's (proved by the split equivalence against v2).
+    parameter integer EN_PITW    = 1
 ) (
     input  wire [7:0] ui_in,
     output wire [7:0] uo_out,
@@ -439,6 +443,7 @@ module tt_um_protocol_emulator #(
   reg sniff_hi, sniff_lo;
   reg [7:0] pit_mask;
   reg [7:0] pit_bud;     // SNIFF image byte 1: the capture budget, 2^b cycles (0 = off)
+  reg [3:0] pit_pre;     // SNIFF image byte 2, low 4 bits (v2.1): the capture tick is 2^s cycles (0 = every cycle)
   always @(posedge clk or negedge rst_n_s) begin
     if (!rst_n_s) begin
       magic_hi <= 1'b0;
@@ -447,6 +452,7 @@ module tt_um_protocol_emulator #(
       sniff_lo <= 1'b0;
       pit_mask <= 8'h00;
       pit_bud  <= 8'h00;
+      pit_pre  <= 4'h0;
     end else if (prog_mode & wr_rise) begin
       if (ptr == MAGIC_A0) magic_hi <= (uio_q1 == MAGIC_HI);
       if (ptr == MAGIC_A1) magic_lo <= (uio_q1 == MAGIC_LO);
@@ -454,6 +460,12 @@ module tt_um_protocol_emulator #(
       if (ptr == MAGIC_A1) sniff_lo <= (uio_q1 == SNIFF_LO);
       if (ptr == {AW{1'b0}}) pit_mask <= uio_q1;
       if (ptr == {{(AW-1){1'b0}}, 1'b1}) pit_bud <= uio_q1;
+      // the high nibble is ignored here; the toolchain refuses a non-zero one (v2.1 ruling Q8)
+`ifdef M_PITW_LEAK
+      if (ptr == {{(AW-2){1'b0}}, 2'b10}) pit_pre <= uio_q1[3:0];
+`else
+      if (ptr == {{(AW-2){1'b0}}, 2'b10}) pit_pre <= (EN_PITW != 0) ? uio_q1[3:0] : 4'h0;
+`endif
     end
   end
   wire sniff = sniff_hi & sniff_lo & (EN_PIT != 0);   // EN_PIT = 0: a SNIFF image is not a magic -> bad_magic
@@ -588,6 +600,7 @@ module tt_um_protocol_emulator #(
   wire [7:0]     ck_nmsg;
   pe_pit #(.AW(AW)) u_pit (
       .clk(clk), .rst_n(rst_n_s), .run(pit_run), .uio(uio_q1), .mask_cfg(pit_mask), .bud_cfg(pit_bud),
+      .pre_cfg(pit_pre),
       .we(pit_we), .waddr(pit_waddr), .wdata(pit_wdata), .stopped(pit_stopped),
       .cap_done(pit_cap_done), .cap_n(pit_cap_n), .cap_lv0(pit_cap_lv0),
       .ck_arm(ck_arm), .ck_i2c(ck_i2c), .ck_c(ck_c), .ck_d(ck_d), .ck_f(ck_f), .ck_act(ck_act),
@@ -598,7 +611,12 @@ module tt_um_protocol_emulator #(
   wire           s0_re, s0_we, s0_done, s0_rhi, s0_whi;
   wire [AW-1:0]  s0_raddr, s0_waddr;
   wire [7:0]     s0_wdata;
-  pe_pit_s0 #(.AW(AW)) u_s0 (
+`ifdef M_PITW_LEAK
+  localparam integer PITW_PW = 1;                     // the leak: the width class runs with EN_PITW = 0
+`else
+  localparam integer PITW_PW = (EN_PITW != 0) ? 1 : 0;
+`endif
+  pe_pit_s0 #(.AW(AW), .PW(PITW_PW)) u_s0 (
       .clk(clk), .rst_n(rst_n_s), .run(pit_run), .start(pit_cap_done), .n_rec(pit_cap_n),
       .lv0(pit_cap_lv0), .re(s0_re), .raddr(s0_raddr), .rhi(s0_rhi), .rdata(s_rdata),
       .we(s0_we), .waddr(s0_waddr), .whi(s0_whi), .wdata(s0_wdata), .done(s0_done),
@@ -1463,7 +1481,7 @@ endmodule
 // The role table (bytes 32..38): wire w's 7 bits {change level, partner (3),
 // role (3)} at bit 7w of a 56-bit word; byte 32 + i = its bits 8i+7 .. 8i.
 // ============================================================================
-module pe_pit_s0 #(parameter integer AW = 9) (
+module pe_pit_s0 #(parameter integer AW = 9, parameter integer PW = 0) (
     input  wire          clk,
     input  wire          rst_n,
     input  wire          run,          // SNIFF running (low: clear, ready for a new capture)
@@ -1879,7 +1897,7 @@ module pe_pit_s0 #(parameter integer AW = 9) (
     end
   endgenerate
   wire           s12_go;               // = (ph == P_S12), assigned after the sequencer's declarations
-  pe_pit_s12 #(.AW(AW)) u_s12 (
+  pe_pit_s12 #(.AW(AW), .PW(PW)) u_s12 (
       .clk(clk), .rst_n(rst_n), .run(run), .go(s12_go),
       .act(act), .roled(roled), .refused(refused), .cnt_flat(cnt_flat),
       .walk_go(s12_walk_go), .hold(s12_hold), .w(s12_w),
@@ -2198,7 +2216,7 @@ endmodule
 // ⭐ ONE divider, no multiplier: m = round(I/P) is q or q+1, so |I - mP| is the
 //   remainder or P minus it. ⭐ ONE accumulator for every pass (measured lever).
 // ===========================================================================
-module pe_pit_s12 #(parameter integer AW = 9) (
+module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // PW: the width class (v2.1, EN_PITW)
     input  wire          clk,
     input  wire          rst_n,
     input  wire          run,
@@ -2286,7 +2304,8 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   localparam [4:0] S_IDLE = 5'd0,  S_WIRE = 5'd1,  S_PRE = 5'd2,  S_BANK = 5'd3,  S_RIVAL = 5'd4,
                    S_HARM = 5'd5,  S_RB = 5'd6,    S_REF1 = 5'd7, S_REF2 = 5'd8,  S_REF2D = 5'd9,
                    S_PHASE = 5'd10, S_ST2 = 5'd11, S_ASYNC = 5'd12, S_SPAN = 5'd13, S_CLASS = 5'd14,
-                   S_WR = 5'd15,   S_NEXT = 5'd16, S_S3 = 5'd17;
+                   S_WR = 5'd15,   S_NEXT = 5'd16, S_S3 = 5'd17,
+                   S_PW0 = 5'd18,  S_PW1 = 5'd19,  S_PW1D = 5'd20, S_PW2 = 5'd21, S_PW2D = 5'd22;   // the width class (v2.1)
   reg  [4:0]  st;
   reg  [14:0] p;
   wire [14:0] p_step = (p[14:5] == 10'd0) ? 15'd1 : {5'd0, p[14:5]};
@@ -2325,11 +2344,105 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   wire        qual   = (acc_bk[8:0] >= n_act - {3'd0, n_act[8:3]}) && ({acc_bk[17:9], 1'b0} >= {1'b0, n_idl});
   // stage 2's tests, reduced to flags as its walk ends (frees the accumulator)
   reg         f_clock, f_manch, f_nrzi, f_irreg, f_atry, f_body, a_idle;
+  // ===========================================================================
+  // THE WIDTH CLASS (v2.1, 12-10; desk design section 3, rulings Q1-Q3): a wire whose record would be
+  // UNKNOWN why 2..4 or LEVEL_CODE is tried as a time-encoded wire before the record is written --
+  // every other class is untouched by construction. On the CARRIER level L (the active level first,
+  // then the idle one): x = its non-OVF intervals, o = the other level's, T = an x plus the o right after it.
+  //   PW0  a = min x, Xmax = max x, Omin = min o, Tmin = min T (no divide)
+  //   PW1  the band of a (p16 = 18a: m = 1 and hit <=> x in [0.984a, 1.266a]): c_lo, its mean mu_lo16;
+  //        b = the least non-member; n_T = #T <= Tmin + Tmin/8; n_O = #o <= Omin + Omin/4
+  //   PW2  the band of b (p16 = 18b): c_hi, mu_hi16
+  //   PW_BIN  c >= 16, a + a/2 < b < PW_BMAX, c_lo, c_hi >= max(2, c/16), c_lo + c_hi >= c - c/8
+  //   PW_VAL  else c >= 16, Xmax > a + a/4 and (n_T >= c - c/8: the period is fixed; or n_O >= #o - #o/8, #o >= 16)
+  // Record: cls 6, why 0 (the one unused pair), cond 1, wh = 0 BIN / 1 VAL (layout at S_WR).
+  // PW_BMAX 25,890 (not the desk's 29,127): a band member is <= 20.25 b in 16.4 fixed point, so
+  // b < 25,890 keeps mu16 < 2^19 and 18b < 2^19 -- p16's 19 bits, the divider's existing ranges.
+  // Scratch: the accumulators (stage 3 reads only acc_s3, cleared after the record); acc_s2[59:44]
+  // (the phase) is never touched, and p16 is saved and restored when no width class is found.
+  // ===========================================================================
+  localparam [15:0] PW_BMAX = 16'd25890;
+  reg         pw_try, pw_rec, pw_l, pw_2nd, pw_bok, pw_v1, pw_v2;
+`define PW_C   acc_bk[8:0]                   // band members (per walk)
+`define PW_SI  acc_bk[33:9]                  // their sum
+`define PW_XP  acc_bk[49:34]                 // the pending x of a T (16'hFFFF: none)
+`define PW_NT  acc_bk[58:50]                 // n_T (PW1)
+`define PW_NO  acc_bk[67:59]                 // n_O (PW1)
+`define PW_OM  acc_s2[15:0]                  // Omin (PW0-PW1)
+`define PW_B   acc_s2[31:16]                 // b (PW1)
+`define PW_ML  acc_s2[18:0]                  // mu_lo16 (from PW1D: OM / B are spent)
+`define PW_CL  acc_s2[27:19]                 // c_lo (from PW1D)
+`define PW_MS  acc_s2[35:28]                 // misses (BIN)
+`define PW_SV  acc_s3[18:0]                  // p16 as stages 1-2 left it
+`define PW_A   acc_s3[34:19]                 // a
+`define PW_XM  acc_s3[50:35]                 // Xmax
+`define PW_TM  acc_s3[67:51]                 // Tmin (17 bits; all ones: no T)
+`define PW_IN0 begin acc_bk <= 75'd0; `PW_XP <= 16'hFFFF; `PW_OM <= 16'hFFFF; `PW_A <= 16'hFFFF; `PW_XM <= 16'd0; `PW_TM <= 17'h1FFFF; end
+`define PW_VAL begin pw_rec <= 1'b1; cls <= C_UNK; why <= 3'd0; cond <= 1'b1; wh <= 1'b1; st <= S_WR; end
+`ifdef M_S12_PW_ONE_LEVEL
+`define PW_NEXT begin p16 <= `PW_SV; st <= S_WR; end   // the must-fire: the idle level is never tried
+`else
+`define PW_NEXT begin if (!pw_2nd) begin pw_2nd <= 1'b1; pw_l <= ~pw_l; `PW_IN0 walk_go <= 1'b1; st <= S_PW0; end else begin p16 <= `PW_SV; st <= S_WR; end end
+`endif
+  wire        pw_on   = (PW != 0);
+  wire        pw_walk = pw_on && ((st == S_PW0) || (st == S_PW1) || (st == S_PW2));
+  wire        pw_r    = pw_on && pw_rec;
+  wire [8:0]  pw_c    = pw_l ? n1 : (n - n1);
+  wire [8:0]  pw_co   = n - pw_c;
+  wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {4'd0, pw_c[8:4]};
+  wire [8:0]  pw_78   = pw_c - {3'd0, pw_c[8:3]};
+  wire [8:0]  pw_o78  = pw_co - {3'd0, pw_co[8:3]};
+  wire [16:0] pw_tm   = `PW_TM;
+  wire [15:0] pw_om   = `PW_OM;
+  wire [15:0] pw_a    = `PW_A;
+  wire [15:0] pw_xm   = `PW_XM;
+  wire [18:0] pw_ml   = `PW_ML;
+  wire [17:0] pw_tthr = {1'b0, pw_tm} + {4'd0, pw_tm[16:3]};
+  wire [16:0] pw_othr = {1'b0, pw_om} + {3'd0, pw_om[15:2]};
+  wire [16:0] pw_t    = {1'b0, `PW_XP} + {1'b0, x_iv};
+`ifdef M_S12_PW_C16
+  wire [20:0] pw_18a  = {1'b0, `PW_A, 4'd0};      // the must-fire: band [a, 1.125a]
+  wire [20:0] pw_18b  = {1'b0, `PW_B, 4'd0};
+`else
+  wire [20:0] pw_18a  = {1'b0, `PW_A, 4'd0} + {4'd0, `PW_A, 1'b0};
+  wire [20:0] pw_18b  = {1'b0, `PW_B, 4'd0} + {4'd0, `PW_B, 1'b0};
+`endif
+  wire [9:0]  pw_sum  = {1'b0, `PW_CL} + {1'b0, `PW_C};
+  wire [8:0]  pw_miss = pw_c - pw_sum[8:0];
+  // BIN: the two populations at least 1.5x apart (b > a + a/2; DShot, WS2812 2x, NEC 3x, 1-Wire 10x) -- a spread
+  // of widths is not two populations. VAL: the width varies (Xmax > a + a/4) -- a fixed width is a clock's duty.
+`ifdef M_S12_PW_NO_SEP
+  wire        pw_sep  = 1'b1;                    // the must-fire: no separation test
+`else
+  wire        pw_sep  = ({1'b0, `PW_B} > ({1'b0, pw_a} + {2'b00, pw_a[15:1]}));
+`endif
+`ifdef M_S12_PW_NO_VAR
+  wire        pw_var  = 1'b1;                    // the must-fire: a fixed width is a value
+`else
+  wire        pw_var  = ({1'b0, pw_xm} > ({1'b0, pw_a} + {3'b000, pw_a[15:2]}));
+`endif
+`ifdef M_S12_PW_POOL
+  wire        pw_oth  = 1'b0;                    // the must-fire: the band folds take the other level too
+`else
+  wire        pw_oth  = (x_lvl != pw_l);
+`endif
+`ifdef M_S12_PW_NO_78
+  wire        pw_ok78 = 1'b1;                    // the must-fire: no 7/8 acceptance
+`else
+  wire        pw_ok78 = (pw_sum >= {1'b0, pw_78});
+`endif
   // ASYNC: the frame length under test, and the one found
   reg  [3:0]  L, a_L;
   // the record. cut 4: frame bits and frames are READ from the accumulator as
   // the record is written (SPAN's result stays there until the next wire)
   reg  [2:0]  cls, why;
+  // the width class's entry: UNKNOWN 2..4 or LEVEL_CODE. Not why 5 (a possible stretched clock: v2 refuses a data
+  // code there on purpose), not 1 / 6 / 7, and no claimed class (CLOCK, MANCHESTER, NRZ_ASYNC, NRZI)
+`ifdef M_S12_PW_FIRST
+  wire        pw_elig = (cls != C_NONE) && (cls != C_ROLE) && !(cls == C_UNK && (why == 3'd1 || why == 3'd6));   // the must-fire: every class
+`else
+  wire        pw_elig = (cls == C_LEVEL) || (cls == C_UNK && why >= 3'd2 && why <= 3'd4);
+`endif
   reg         cond, wh, f_span;
   reg  [3:0]  wb;
   wire [12:0] fb     = (cls != C_ASYNC) ? 13'd0 : f_span ? acc_s2[34:22] + 13'd1 : {9'd0, a_L};
@@ -2868,7 +2981,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
   // miss stage 0's one-cycle walk_go (measured: stage 0 hung in P_WAIT)
   wire mine = (st == S_PRE) || (st == S_BANK) || (st == S_RIVAL) || (st == S_RB) ||
               (st == S_REF2) || (st == S_ST2) || (st == S_ASYNC) || (st == S_SPAN) || (st == S_PHASE) ||
-              t3_walk;
+              pw_walk || t3_walk;
   // !walk_go: the cycle a new walk is issued still sees the last walk's `wend`
   wire pass_end = wend && !x_v && !dv_busy && !walk_go;
   // the stage 3 steps that read al / al_lt: each takes the pair
@@ -2891,6 +3004,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
       bp <= 15'd0; bh <= 9'd0; bq <= 1'b0; rival <= 1'b0; s1ok <= 1'b0; p16 <= 19'd0;
       acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; f_clock <= 1'b0; f_manch <= 1'b0; f_nrzi <= 1'b0; f_irreg <= 1'b0; f_atry <= 1'b0;
       f_body <= 1'b0; a_idle <= 1'b0; L <= 4'd7; a_L <= 4'd0;
+      pw_try <= 1'b0; pw_rec <= 1'b0; pw_l <= 1'b0; pw_2nd <= 1'b0; pw_bok <= 1'b0; pw_v1 <= 1'b0; pw_v2 <= 1'b0;
       cls <= C_NONE; why <= 3'd0; cond <= 1'b0; wh <= 1'b0; f_span <= 1'b0; wb <= 4'd0;
       t3 <= T_RD; re <= 1'b0; s3_found <= 1'b0; s3_fbs <= 1'b0; s3_nmsg <= 8'd0;
       s3_why <= 4'd0; g_try <= 1'b0; g_skip <= 1'b0;
@@ -2932,7 +3046,27 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           end
           x_v <= 1'b0; hold <= 1'b0;
         end else if (x_ph == 2'd0) begin
-          if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF
+          if (pw_walk && (x_iv == OVF || st == S_PW0 || pw_oth || (st == S_PW1 && !pw_bok))) begin
+            // the width passes' undivided intervals: OVF ends a T; PW0's ranges; PW1's counts
+            if (x_iv == OVF) `PW_XP <= 16'hFFFF;
+            else if (x_lvl == pw_l) begin
+              `PW_XP <= x_iv;
+              if (st == S_PW0) begin
+                if (x_iv < pw_a) `PW_A <= x_iv;
+                if (x_iv > pw_xm) `PW_XM <= x_iv;
+              end
+            end else begin
+              `PW_XP <= 16'hFFFF;
+              if (st == S_PW0) begin
+                if (x_iv < pw_om) `PW_OM <= x_iv;
+                if (`PW_XP != 16'hFFFF && pw_t < pw_tm) `PW_TM <= pw_t;
+              end else if (st == S_PW1) begin
+                if ({1'b0, x_iv} <= pw_othr) `PW_NO <= `PW_NO + 9'd1;
+                if (`PW_XP != 16'hFFFF && {1'b0, pw_t} <= pw_tthr) `PW_NT <= `PW_NT + 9'd1;
+              end
+            end
+            x_v <= 1'b0; hold <= 1'b0;
+          end else if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF
           else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end
           // the phase walk: golden t0 = the FIRST non-OVF interval, then nothing
           else if (st == S_PHASE && (x_iv == OVF || acc_s2[59])) begin x_v <= 1'b0; hold <= 1'b0; end
@@ -2979,6 +3113,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
               acc_s2[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN
               x_ph <= 2'd2;
             end
+            S_PW1, S_PW2: begin
+              // a carrier interval divided by the band's p16: a member has m = 1 and hit
+              if (pw_on && (m_r == 29'd1) && hit) begin `PW_C <= `PW_C + 9'd1; `PW_SI <= `PW_SI + {9'd0, x_iv}; end
+              else if (st == S_PW1 && x_iv < `PW_B) `PW_B <= x_iv;
+              `PW_XP <= x_iv;
+              x_v <= 1'b0; hold <= 1'b0;
+            end
             default: begin   // S_SPAN
               if (x_iv == OVF || m_r > 29'd15) begin
                 if (acc_s2[21:9] != 13'd0) begin
@@ -3013,6 +3154,7 @@ module pe_pit_s12 #(parameter integer AW = 9) (
         S_WIRE: begin
           cls <= C_NONE; why <= 3'd0; cond <= 1'b0; wh <= 1'b0; f_span <= 1'b0; a_L <= 4'd0;
           bq <= 1'b0; rival <= 1'b0; s1ok <= 1'b0; bh <= 9'd0; p16 <= 19'd0; a_idle <= 1'b0;
+          pw_try <= 1'b0; pw_rec <= 1'b0;
           n <= 9'd0; n1 <= 9'd0; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; wb <= 4'd0;
           if (!act[w]) st <= S_WR;                                             // inactive: a zero record
           else if (refused) begin cls <= C_UNK; why <= 3'd6; st <= S_WR; end
@@ -3111,6 +3253,55 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           acc_s2[21:9] <= 13'd0;
           walk_go <= 1'b1; st <= S_PHASE;
         end
+        S_PW0: if (pass_end) begin
+          acc_bk <= 75'd0; `PW_XP <= 16'hFFFF;
+          if (pw_c < 9'd16) `PW_NEXT
+          else begin
+            pw_bok <= (pw_a < PW_BMAX);                                       // else no band divides: VAL only
+            p16 <= pw_18a[18:0]; `PW_B <= 16'hFFFF;
+            walk_go <= 1'b1; st <= S_PW1;
+          end
+        end
+        S_PW1: if (pass_end) begin
+          // the band's mean: mu16 = (16 SI + c / 2) / c, c < 2^9 (refine 1's divide on a count)
+          if (pw_bok && `PW_C != 9'd0) begin
+            dv_busy <= 1'b1; dv_n <= 5'd29; dv_r <= 24'd0;
+            dv_q <= {`PW_SI, 4'd0} + {21'd0, acc_bk[8:1]}; dv_d <= {14'd0, `PW_C};
+          end
+          st <= S_PW1D;
+        end
+        S_PW1D: if (!dv_busy) begin
+          pw_v1 <= (`PW_NT >= pw_78);
+`ifdef M_S12_PW_NO_V2
+          pw_v2 <= 1'b0;                                                        // the must-fire: no V2
+`else
+          pw_v2 <= (pw_co >= 9'd16) && (`PW_NO >= pw_o78);
+`endif
+          if (pw_bok && `PW_B < PW_BMAX && pw_sep && `PW_C >= pw_min) begin
+            `PW_ML <= dv_q[18:0]; `PW_CL <= `PW_C; p16 <= pw_18b[18:0];
+            acc_bk <= 75'd0; walk_go <= 1'b1; st <= S_PW2;
+`ifdef M_S12_PW_NO_V2
+          end else if (pw_var && (`PW_NT >= pw_78)) `PW_VAL
+`else
+          end else if (pw_var && ((`PW_NT >= pw_78) || ((pw_co >= 9'd16) && (`PW_NO >= pw_o78)))) `PW_VAL
+`endif
+          else `PW_NEXT
+        end
+        S_PW2: if (pass_end) begin
+          if (`PW_C != 9'd0) begin
+            dv_busy <= 1'b1; dv_n <= 5'd29; dv_r <= 24'd0;
+            dv_q <= {`PW_SI, 4'd0} + {21'd0, acc_bk[8:1]}; dv_d <= {14'd0, `PW_C};
+          end
+          st <= S_PW2D;
+        end
+        S_PW2D: if (!dv_busy) begin
+          if (`PW_C >= pw_min && pw_ok78) begin
+            p16 <= dv_q[18:0];                                                  // mu_hi16
+            `PW_MS <= (pw_sum >= {1'b0, pw_c}) ? 8'd0 : (pw_miss > 9'd255) ? 8'd255 : pw_miss[7:0];   // v1-literal-ok: an 8-bit saturation clamp, not a store address
+            pw_rec <= 1'b1; cls <= C_UNK; why <= 3'd0; cond <= 1'b1; wh <= 1'b0; st <= S_WR;
+          end else if (pw_var && (pw_v1 || pw_v2)) `PW_VAL
+          else `PW_NEXT
+        end
         S_CLASS: begin
           // golden _stage2's order, then stage2's condition and the R2 guard
 `ifdef M_S12_NO_BODYCHK
@@ -3138,6 +3329,13 @@ module pe_pit_s12 #(parameter integer AW = 9) (
           st <= S_WR;
         end
         S_WR: begin
+          // the width class first (v2.1): an UNKNOWN 2..5 / LEVEL_CODE record is held while PW0.. run
+          if (pw_on && wb == 4'd0 && !pw_try && pw_elig) begin
+            pw_try <= 1'b1; pw_2nd <= 1'b0; pw_l <= ~idle_lvl;
+            acc_s3 <= 75'd0; `PW_SV <= p16;
+            `PW_IN0
+            walk_go <= 1'b1; st <= S_PW0;
+          end else
           // the R2 guard (golden stage2, guard=True), applied as the record is written
 `ifdef M_S12_NO_R2
           if (1'b0) begin      // the must-fire: the R2 guard off (a clock on another pin is ignored)
@@ -3150,18 +3348,22 @@ module pe_pit_s12 #(parameter integer AW = 9) (
             waddr <= 9'd40 + {3'd0, w, 3'b000} + {5'd0, w, 1'b0} + {5'd0, wb};
             case (wb)
               4'd0: wdata <= {cls, why, cond, wh};
-              4'd1: wdata <= {(cls == C_ASYNC) ? a_idle : 1'b0, p16[18:16], fb[12:9]};
-              4'd2: wdata <= p16[15:8];
-              4'd3: wdata <= p16[7:0];
-              4'd4: wdata <= {fb[8], acc_s2[58:52]};                                 // PH
-              4'd5: wdata <= acc_s2[51:44];
-              4'd6: wdata <= s1ok ? sc8 : 8'd0;
-              4'd7: wdata <= n8;
-              4'd8: wdata <= frames;
-              default: wdata <= fb[7:0];
+              // the width record (v2.1): BIN {L} mu_lo16 mu_hi16 {mu_lo[18:16], mu_hi[18:16]} misses;
+              // VAL {L, V2, Tmin[16]} Wmin Wmax Tmin. p16 (b1[6:4], b2, b3) = 0: an old emitter says less
+              4'd1: wdata <= !pw_r ? {(cls == C_ASYNC) ? a_idle : 1'b0, p16[18:16], fb[12:9]}
+                           : wh ? {pw_l, 3'd0, ~pw_v1, 1'b0, pw_tm[16], 1'b0} : {pw_l, 7'd0};
+              4'd2: wdata <= pw_r ? 8'd0 : p16[15:8];
+              4'd3: wdata <= pw_r ? 8'd0 : p16[7:0];
+              4'd4: wdata <= !pw_r ? {fb[8], acc_s2[58:52]} : wh ? pw_a[15:8] : pw_ml[15:8];      // PH
+              4'd5: wdata <= !pw_r ? acc_s2[51:44] : wh ? pw_a[7:0] : pw_ml[7:0];
+              4'd6: wdata <= !pw_r ? (s1ok ? sc8 : 8'd0) : wh ? pw_xm[15:8] : p16[15:8];
+              4'd7: wdata <= !pw_r ? n8 : wh ? pw_xm[7:0] : p16[7:0];
+              4'd8: wdata <= !pw_r ? frames : wh ? pw_tm[15:8] : {pw_ml[18:16], p16[18:16], 2'b00};
+              default: wdata <= !pw_r ? fb[7:0] : wh ? pw_tm[7:0] : `PW_MS;
             endcase
             wb <= wb + 4'd1;
             if (wb == 4'd9) st <= S_NEXT;
+            if (pw_on && wb == 4'd9 && pw_try) acc_s3 <= 75'd0;                  // stage 3's scratch, as it would be
           end
         end
         // stage 3 follows wire 7's record (Wilson 11-05): `done` is stages 1-3
@@ -3832,7 +4034,7 @@ endmodule
 //   n (cap_n), cap_lv0                 cycle 0 (!active)       s0's decoder at its first walk_go, after `start`
 //   stopped, why_ovr, why_bud          cycle 0                 this block, cycle 1 on (stopped: no design reader)
 //   prev, tcnt, acc, acc_n, total,     cycle 0                 this block, cycle 1 on
-//     sum, k, wr_idx, st_phase, bud_cnt
+//     sum, k, wr_idx, st_phase, bud_cnt, pc
 //   waddr, wdata                       written with every `we` the store port, only while we = 1
 //   s_open, s_pv, s_nbit, s_byte,      ck_arm (2nd capture)    the s_on branch; ck_wp / ck_nmsg: s12 stage 3
 //     ck_wp, ck_nmsg, bud_cnt                                    at ck_fin, after ck_done (cleared on !run)
@@ -3874,6 +4076,7 @@ module pe_pit #(parameter integer AW = 9) (
     input  wire [7:0]    uio,          // the synchronised uio bus
     input  wire [7:0]    mask_cfg,     // store byte 0 (0 = all 8 wires)
     input  wire [7:0]    bud_cfg,      // store byte 1: budget 2^b cycles (0 = off)
+    input  wire [3:0]    pre_cfg,      // store byte 2 (v2.1): intervals counted in ticks of 2^s cycles
     output reg           we,
     output reg  [AW-1:0] waddr,
     output reg  [7:0]    wdata,
@@ -3945,6 +4148,30 @@ module pe_pit #(parameter integer AW = 9) (
   // ⭐ the STOP REASON (Nate 10-28): 1 = OVERRUN (the accumulator would
   // overflow: the bus outran the drain), 0 = FULL (the store is used up)
   reg        why_ovr;
+  // ⭐ THE PRESCALER (v2.1, 12-09). The interval counts TICKS: tick = 1 in the cycle that ends a whole
+  // 2^s-cycle step of the PIT's own time (the low s bits of the cycle number all ones), so between two
+  // records at cycles a < b the count is floor(b / 2^s) - floor(a / 2^s), clamped at 0xFFFF in the
+  // SAME 16-bit register. Prescaling before the clamp is what lifts the 1.09 ms ceiling (2^s x it);
+  // clamping first and shifting after would not. s = 0: tick = 1 every cycle, today's capture exactly.
+  // The budget and the drain stay in CYCLES. pc is the cycle number mod 2^15, 1 at cycle 1.
+  localparam integer PCW = CW - 1;
+  reg  [PCW-1:0] pc;
+  reg  [PCW-1:0] pmask;
+  integer        pi;
+  always @(*) begin                  // a thermometer of compares, not a shifter (the 10-30 lesson)
+    pmask = {PCW{1'b0}};
+    for (pi = 0; pi < PCW; pi = pi + 1)
+      if (pi < pre_cfg) pmask[pi] = 1'b1;
+  end
+  wire        tick  = &(pc | ~pmask);
+  wire        tick0 = (pre_cfg == 4'h0);          // the tick of cycle 0 (pc = 0 there)
+`ifdef M_PIT_PRE_AFTER_SAT
+  wire [CW-1:0] tinc = {{(CW-1){1'b0}}, 1'b1};   // plant: count cycles, clamp, THEN shift
+  wire [CW-1:0] tiv  = tcnt >> pre_cfg;
+`else
+  wire [CW-1:0] tinc = {{(CW-1){1'b0}}, tick};
+  wire [CW-1:0] tiv  = tcnt;
+`endif
   wire [7:0]  chg   = (uio ^ prev) & m;
 `ifdef M_PIT_MASK_DROP
   wire [7:0]  rmask = chg & 8'hFE;
@@ -3957,13 +4184,13 @@ module pe_pit #(parameter integer AW = 9) (
   wire [4:0]  ke    = {1'b0, k};
 `endif
   wire        rawr  = (n < 16'd16);
-  wire [CW-1:0] q   = tcnt >> ke;
+  wire [CW-1:0] q   = tiv >> ke;
   wire        esc   = (q >= 16'd16);
   wire [63:0] kmask = (64'd1 << ke) - 64'd1;
   wire [63:0] unary = ((64'd1 << q[4:0]) - 64'd1) << 1;           // q ones, then a 0
-  wire [63:0] v_raw = {40'd0, tcnt, rmask};
-  wire [63:0] v_esc = {24'd0, 16'hFFFF, tcnt, rmask};
-  wire [63:0] v_gr  = ((((unary << ke) | ({48'd0, tcnt} & kmask)) << 8) | {56'd0, rmask});
+  wire [63:0] v_raw = {40'd0, tiv, rmask};
+  wire [63:0] v_esc = {24'd0, 16'hFFFF, tiv, rmask};
+  wire [63:0] v_gr  = ((((unary << ke) | ({48'd0, tiv} & kmask)) << 8) | {56'd0, rmask});
   wire [6:0]  l_gr  = {2'b0, q[4:0]} + 7'd1 + {2'b0, ke} + 7'd8;
   wire [63:0] v_rec = rawr ? v_raw : esc ? v_esc : v_gr;
   wire [6:0]  l_rec = rawr ? 7'd24 : esc ? 7'd40 : l_gr;
@@ -4046,7 +4273,7 @@ module pe_pit #(parameter integer AW = 9) (
   wire [AW-1:0] s_end = s_la + {{(AW-1){1'b0}}, 1'b1} + {1'b0, s_mlen};   // the next free byte
   wire        s_whole = s_bit & s_open & (s_nb_n == s_unit);
   wire        s_full  = s_whole & ({1'b0, s_end} + 10'd1 > S_END);
-  wire [19:0] sum_n = sum + {4'd0, tcnt};
+  wire [19:0] sum_n = sum + {4'd0, tiv};
   wire [19:0] mean  = sum_n >> 4;
   wire [MW-1:0] v11 = ({4'd0, mean} * 24'd11) >> 4;
   reg  [3:0]  k_new;
@@ -4058,7 +4285,7 @@ module pe_pit #(parameter integer AW = 9) (
   end
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      active <= 1'b0; prev <= 8'h00; tcnt <= 16'd0; n <= 16'd0; acc <= 64'd0;
+      active <= 1'b0; prev <= 8'h00; tcnt <= 16'd0; n <= 16'd0; acc <= 64'd0; pc <= {PCW{1'b0}};
       acc_n <= 7'd0; total <= 12'd0; sum <= 20'd0; k <= 4'd0; wr_idx <= 9'd0;
       st_phase <= 2'd0; st_done <= 1'b0; stopped <= 1'b0; why_ovr <= 1'b0;
       why_bud <= 1'b0; bud_cnt <= {BW{1'b0}}; cap_lv0 <= 8'h00;
@@ -4070,12 +4297,24 @@ module pe_pit #(parameter integer AW = 9) (
       active <= 1'b0;
       we <= 1'b0;
       s_on <= 1'b0; ck_done <= 1'b0;
+`ifdef M_PIT_PRE_PHASE
+      pc <= pc + {{(PCW-1){1'b0}}, 1'b1};          // plant: the tick phase never re-anchored
+`endif
 `ifndef M_PIT_STALE_DONE
       st_done <= 1'b0;
 `endif
     end else if (!active) begin
       // the PIT's cycle 0: take the levels, start the interval
+`ifdef M_PIT_PRE_AFTER_SAT
       active <= 1'b1; prev <= uio; tcnt <= 16'd1; n <= 16'd0; acc <= 64'd0;
+`else
+      active <= 1'b1; prev <= uio; tcnt <= {{(CW-1){1'b0}}, tick0}; n <= 16'd0; acc <= 64'd0;
+`endif
+`ifdef M_PIT_PRE_PHASE
+      pc <= pc + {{(PCW-1){1'b0}}, 1'b1};
+`else
+      pc <= {{(PCW-1){1'b0}}, 1'b1};               // cycle 1 is pc = 1: the tick phase starts at the PIT's cycle 0
+`endif
       acc_n <= 7'd0; total <= 12'd0; sum <= 20'd0; k <= 4'd0; wr_idx <= 9'd0;
       st_phase <= 2'd0; st_done <= 1'b0; stopped <= 1'b0; why_ovr <= 1'b0;
       why_bud <= 1'b0;
@@ -4093,6 +4332,7 @@ module pe_pit #(parameter integer AW = 9) (
     end else begin
       prev <= uio;
       we <= 1'b0;
+      pc <= pc + {{(PCW-1){1'b0}}, 1'b1};
       if (bud_cnt != {BW{1'b0}}) bud_cnt <= bud_cnt - {{(BW-1){1'b0}}, 1'b1};
       if (bud_hit && !stopped) begin
         stopped <= 1'b1;
@@ -4107,9 +4347,9 @@ module pe_pit #(parameter integer AW = 9) (
       acc   <= acc_d;
       acc_n <= acc_n_d;
 `ifdef M_PIT_NO_SAT
-      tcnt  <= tcnt + 16'd1;
+      tcnt  <= tcnt + tinc;
 `else
-      tcnt  <= (tcnt == 16'hFFFF) ? tcnt : tcnt + 16'd1;   // an idle bus saturates
+      tcnt  <= (tcnt == 16'hFFFF) ? tcnt : tcnt + tinc;    // an idle bus saturates (in ticks)
 `endif
       if (chg != 8'h00 && !stopped && !bud_hit) begin
         if (room) begin
@@ -4117,7 +4357,11 @@ module pe_pit #(parameter integer AW = 9) (
           acc_n <= acc_n_d + l_all;
           total <= total + {5'd0, l_all};
           n     <= n + 16'd1;
-          tcnt  <= 16'd1;
+`ifdef M_PIT_PRE_RECORD_ONE
+          tcnt  <= 16'd1;                                  // plant: one tick per record, not this cycle's
+`else
+          tcnt  <= tinc;                                   // this cycle's tick starts the next interval
+`endif
           if (rawr) sum <= sum_n;
           if (n == 16'd15) k <= k_new;
         end else begin
@@ -4134,7 +4378,12 @@ module pe_pit #(parameter integer AW = 9) (
       if (stopped && !drain && !st_done) begin
         we <= 1'b1;
         case (st_phase)
+          // bit 7 TRUNCATED; bits 3..0 the prescale s (v2.1: 0 for every v2 image)
+`ifdef M_PIT_PRE_ECHO_DROP
           2'd0: begin waddr <= 9'd2;  wdata <= why_bud ? 8'h00 : 8'h80; end
+`else
+          2'd0: begin waddr <= 9'd2;  wdata <= {~why_bud, 3'b000, pre_cfg}; end
+`endif
           2'd1: begin waddr <= 9'd28; wdata <= {why_ovr, why_bud, n_whole[13:8]}; end
           default: begin waddr <= 9'd29; wdata <= n_whole[7:0]; st_done <= 1'b1; end
         endcase

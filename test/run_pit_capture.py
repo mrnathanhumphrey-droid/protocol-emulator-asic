@@ -45,21 +45,31 @@ MUTANTS = [("M_PIT_K_OFF1", "k one too large"), ("M_PIT_MASK_DROP", "mask bit 0 
            ("M_PIT_NO_SAT", "the interval wraps instead of saturating"),
            # Wilson 10-29: a quiet bus must END on its budget (disabled -> the hang)
            ("M_PIT_NO_BUDGET", "the budget never expires (the hang)"),
-           ("M_PIT_LV0_INV", "one wire's starting level inverted")]
+           ("M_PIT_LV0_INV", "one wire's starting level inverted"),
+           # v2.1 (12-09): the prescaler -- intervals in ticks of 2^s cycles, clamped after the division
+           ("M_PIT_PRE_AFTER_SAT", "clamp in cycles, then shift (the 1.09 ms ceiling kept)"),
+           ("M_PIT_PRE_RECORD_ONE", "a record restarts the interval at 1, not this cycle's tick"),
+           ("M_PIT_PRE_PHASE", "the tick phase is not re-anchored at the PIT's cycle 0"),
+           ("M_PIT_PRE_ECHO_DROP", "status byte 2 does not echo the prescale")]
 #: ⭐ each must-fire runs ONLY the cases it targets (Wilson 11-05, red-team 3),
 #: and must go red on EVERY one of them. Measured 11-05 on the full run: each
 #: target below was red there (K_OFF1 on 8 cases, LV0_INV on all 10, ...).
 MUTANT_CASES = {"M_PIT_K_OFF1": ["spi0"], "M_PIT_MASK_DROP": ["spi0", "spi0_mask03"],
                 "M_PIT_NO_OVERRUN": ["fast_overrun"], "M_PIT_WHY_DROP": ["fast_overrun"],
                 "M_PIT_NO_SAT": ["long_gap"], "M_PIT_NO_BUDGET": ["quiet_budget", "budget_mid"],
-                "M_PIT_LV0_INV": ["i2c"]}
+                "M_PIT_LV0_INV": ["i2c"],
+                "M_PIT_PRE_AFTER_SAT": ["pre_sat_ticks"],
+                "M_PIT_PRE_RECORD_ONE": ["pre_s5_servo", "pre_zero_iv"],
+                "M_PIT_PRE_PHASE": ["pre_s5_servo"],
+                "M_PIT_PRE_ECHO_DROP": ["pre_s5_servo", "pre_s15"]}
 RNG = random.Random(20261028)
 
 
-def sniff_image(mask, b=0):
+def sniff_image(mask, b=0, pre=0):
     img = bytearray(I.STORE_BYTES)
     img[0] = mask
     img[1] = b                             # the budget: 2^b cycles, 0 = off
+    img[2] = pre                           # v2.1: the prescale s (tick = 2^s cycles), 0 = v2
     img[30], img[31] = 0x53, 0x4E          # the SNIFF magic 'S' 'N'
     return bytes(img)
 
@@ -153,6 +163,43 @@ def long_gap():
     return {5: segs}
 
 
+def servo(frames=3):
+    """v2.1: a servo-shaped line scaled to the bench -- highs of 70,000-130,000 cycles (past the
+    16-bit cycle interval) and 200,000-cycle lows, sniffed at s = 5 (tick 32 cycles): every
+    interval fits in ticks, and the edges fall on arbitrary cycles inside a tick."""
+    segs = [(0, 1000)]
+    for _ in range(frames):
+        segs += [(1, 70000 + RNG.randint(0, 60000)), (0, 200000 + RNG.randint(0, 97))]
+    return {1: segs}
+
+
+def zero_iv():
+    """v2.1: two wires toggling within one tick at s = 4 (16 cycles): the second change of each pair
+    lands in the same tick as the first, so its STORED interval is 0 -- legal only with the prescaler."""
+    a, b = [(0, 100)], [(0, 103)]
+    for k in range(24):
+        a += [(1 - (k & 1), 160)]
+        b += [(1 - (k & 1), 160)]
+    return {2: a, 3: b}
+
+
+def sat_ticks():
+    """v2.1: a gap of 150,000 cycles at s = 1 is 75,000 ticks, past 0xFFFF: the clamp holds in TICKS.
+    The 100,000-cycle gap (50,000 ticks) is what clamping in cycles first would cut to 0xFFFF >> 1."""
+    segs = [(1, 60)]
+    lvl = 0
+    for gap in (100000, 150000, 400):
+        segs.append((lvl, gap)); lvl ^= 1
+        for _ in range(6):
+            segs.append((lvl, 300 + RNG.randint(0, 50))); lvl ^= 1
+    return {4: segs}
+
+
+def slow15():
+    """v2.1: s = 15 (tick 32,768 cycles): a few edges a handful of ticks apart."""
+    return {6: [(0, 5000)] + [((k & 1) ^ 1, 40000 + RNG.randint(0, 60000)) for k in range(6)]}
+
+
 CASES = [("spi0", spi(0), 0x00), ("spi3", spi(3), 0x00), ("spi0_mask03", spi(0), 0x03),
          ("i2c", i2c(), 0x00), ("uarts_2to1", uarts(), 0x00), ("fast_overrun", fast(), 0x00),
          ("long_gap", long_gap(), 0x00),
@@ -165,13 +212,20 @@ CASES = [("spi0", spi(0), 0x00), ("spi3", spi(3), 0x00), ("spi0_mask03", spi(0),
          # the real-time scaling no case set bud_cfg[5] / pit_bud[5]. The budget
          # never expires inside the run, so the capture stops FULL as spi0 does;
          # a dropped bit 5 would leave b = 1 and stop it on its budget at once.
-         ("spi0_b33", spi(0), 0x00)]
+         ("spi0_b33", spi(0), 0x00),
+         # v2.1 (12-09): the prescaler (SNIFF image byte 2 = s)
+         ("pre_s5_servo", servo(), 0x00), ("pre_zero_iv", zero_iv(), 0x00),
+         ("pre_sat_ticks", sat_ticks(), 0x00), ("pre_s15", slow15(), 0x00)]
 #: per-case PIT cycles where a case outlasts NCYC (the long gaps: 160k + bursts)
-NCYC_FOR = {"long_gap": 175000}
+NCYC_FOR = {"long_gap": 175000, "pre_s5_servo": 1100000, "pre_sat_ticks": 300000, "pre_s15": 600000}
 #: per-case budget exponent (SNIFF image byte 1); every other case runs with it off
-BUDGET_FOR = {"quiet_budget": 12, "budget_mid": 13, "spi0_b33": 33}
+BUDGET_FOR = {"quiet_budget": 12, "budget_mid": 13, "spi0_b33": 33,
+              # v2.1: each prescale case ends on its budget, so its status bytes (byte 2's s) are written
+              "pre_s5_servo": 20, "pre_zero_iv": 13, "pre_sat_ticks": 18, "pre_s15": 19}
+#: per-case prescale s (SNIFF image byte 2); every other case runs at 0, the v2 capture
+PRE_FOR = {"pre_s5_servo": 5, "pre_zero_iv": 4, "pre_sat_ticks": 1, "pre_s15": 15}
 #: the cases whose budget must be what stops them (spi0_b33's must NOT be)
-BUDGET_STOPS = {"quiet_budget", "budget_mid"}
+BUDGET_STOPS = {"quiet_budget", "budget_mid", "pre_s5_servo", "pre_zero_iv", "pre_sat_ticks", "pre_s15"}
 
 
 def run(cmd):
@@ -330,13 +384,14 @@ def compare(log, mem, lv0, name):
     """-> [problem]: every RTL byte against the golden encoding of the log, the
     starting-levels byte against the bench's own view at cycle 0."""
     base = name[:-2] if name.endswith("_m") else name
-    cap, n, ovf, why = PG.encode(log, PG.budget_cycles(BUDGET_FOR.get(base, 0)), NCYC_FOR.get(base, NCYC))
+    pre = PRE_FOR.get(base, 0)
+    cap, n, ovf, why = PG.encode(log, PG.budget_cycles(BUDGET_FOR.get(base, 0)), NCYC_FOR.get(base, NCYC), pre)
     probs = []
     for i in range(PG.CAP_BYTES):
         if mem.get(PG.CAP_BASE + i) != cap[i]:
             probs.append("capture byte %d: RTL %s, golden %02x" % (PG.CAP_BASE + i, mem.get(PG.CAP_BASE + i), cap[i]))
             break
-    want = PG.status(n, why)
+    want = PG.status(n, why, pre)
     want[PG.SLV_AT] = lv0
     for a, v in want.items():
         if mem.get(a) != v:
@@ -393,7 +448,7 @@ def main() -> int:
             except RuntimeError as exc:
                 probs.append("COULD NOT RUN the bound PIT case (%s build): %s" % (arm, exc))
                 break
-            got[arm] = sim(bv, tmp, "%s_%s" % (name, arm), sniff_image(mask, BUDGET_FOR.get(name, 0)),
+            got[arm] = sim(bv, tmp, "%s_%s" % (name, arm), sniff_image(mask, BUDGET_FOR.get(name, 0), PRE_FOR.get(name, 0)),
                            waves_to_stim(waves), cvvp)
         if len(got) == 2:
             same = got["generic"][1] == got["bound"][1]
@@ -415,7 +470,7 @@ def main() -> int:
     print()
     build(vvp)
     for name, waves, mask in CASES:
-        log, mem, lv0, raw = sim(vvp, tmp, name, sniff_image(mask, BUDGET_FOR.get(name, 0)), waves_to_stim(waves))
+        log, mem, lv0, raw = sim(vvp, tmp, name, sniff_image(mask, BUDGET_FOR.get(name, 0), PRE_FOR.get(name, 0)), waves_to_stim(waves))
         p, n, ovf, why = compare(log, mem, lv0, name)
         print("  %-14s edges %5d  records %4d  stop %-7s %s" % (name, len(log), n, why,
                                                                     "bit-exact" if not p else "*** " + p[0]))
@@ -428,6 +483,16 @@ def main() -> int:
             ivs = [b[0] - a[0] for a, b in zip([(0, 0)] + log, log)]
             if not (any(i > PG.SAT for i in ivs[:PG.N_RAW]) and any(i > PG.SAT for i in ivs[PG.N_RAW:n])):
                 p.append("no saturated interval in both the raw and the coded phase -- vacuous")
+        if name in PRE_FOR:
+            # v2.1 vacuity: each prescale case must exercise what it is named for
+            s, ivc = PRE_FOR[name], [b[0] - a[0] for a, b in zip([(0, 0)] + log, log)][:n]
+            ivt = [PG.ticks(b[0], s) - PG.ticks(a[0], s) for a, b in zip([(0, 0)] + log, log)][:n]
+            need = {"pre_s5_servo": any(c > PG.SAT for c in ivc) and all(i <= PG.SAT for i in ivt),
+                    "pre_zero_iv": 0 in ivt,
+                    "pre_sat_ticks": any(i > PG.SAT for i in ivt) and any(PG.SAT < c and i <= PG.SAT for c, i in zip(ivc, ivt)),
+                    "pre_s15": len(set(ivt)) > 1}[name]
+            if not need:
+                p.append("the prescale case does not exercise what it is named for -- vacuous")
         if name in BUDGET_STOPS and why != "budget":
             p.append("the budget case stopped on %r, not its budget" % why)
         if name == "spi0_b33" and why != "full":
@@ -447,7 +512,7 @@ def main() -> int:
         for name, waves, mask in CASES:
             if name not in want:
                 continue
-            log, mem, lv0, _raw = sim(mv, tmp, name + "_m", sniff_image(mask, BUDGET_FOR.get(name, 0)),
+            log, mem, lv0, _raw = sim(mv, tmp, name + "_m", sniff_image(mask, BUDGET_FOR.get(name, 0), PRE_FOR.get(name, 0)),
                                       waves_to_stim(waves))
             if compare(log, mem, lv0, name + "_m")[0]:
                 broke.append(name)

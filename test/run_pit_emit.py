@@ -237,13 +237,67 @@ def uart_nopoly():
     return b
 
 
+# ---- v2.1: the width class (pe_pit_s12's (6, 0) escape) and the prescale (results byte 2, low nibble) ----
+def pw(b, w, wh, l, w4, w5, w6, w7, w8, w9, v2=0, t16=0):
+    """a width record field by field (src/project.v S_WR): b0 {6, 0, cond 1, wh}; b1 BIN {L, 0} /
+    VAL {L, 000, V2, 0, Tmin[16], 0}; b2, b3 = 0 (the p16 slot: an old emitter says less)"""
+    o = 40 + 10 * w
+    b[o + 0] = 6 << 5 | 0 << 2 | 1 << 1 | wh
+    b[o + 1] = l << 7 | (v2 << 3 | t16 << 1 if wh else 0)
+    b[o + 2] = b[o + 3] = 0
+    b[o + 4], b[o + 5], b[o + 6], b[o + 7], b[o + 8], b[o + 9] = w4, w5, w6, w7, w8, w9
+
+
+def pw_bin():
+    """DShot600-shaped: L 1, mu_lo16 600 (37.5 cycles), mu_hi16 1200 (75), misses 0"""
+    b = img()
+    pw(b, 0, 0, 1, 600 >> 8, 600 & 0xFF, 1200 >> 8, 1200 & 0xFF, 0, 0)
+    return b
+
+
+def pw_val_v2():
+    """L 0, V2: width 126..918 cycles, min period 70000 (Tmin[16] set), the other level fixed"""
+    b = img()
+    pw(b, 2, 1, 0, 0, 126, 918 >> 8, 918 & 0xFF, (70000 >> 8) & 0xFF, 70000 & 0xFF, v2=1, t16=1)
+    return b
+
+
+def pw_s5():
+    """prescale 5 (a tick = 32 cycles): every time is ticks x 32 -- a UART at p16 160 (10 ticks = 320
+    cycles: 187500 Bd), and a servo-shaped PW_VAL V1 (319..598 ticks, period 6000 ticks)"""
+    b = img()
+    b[2] = 5
+    rec(b, 0, E.C_ASYNC, cond=1, idle=1, p16=10 * 16, fb=10)
+    s3(b, 0, nmsg=7)
+    b[128] = 3
+    pw(b, 1, 1, 1, 319 >> 8, 319 & 0xFF, 598 >> 8, 598 & 0xFF, 6000 >> 8, 6000 & 0xFF)
+    return b
+
+
+PW_BIN_TEXT = """-- PE PIT spec v1: the chip's claims only (results bytes 0..135)
+spec sniff is
+  captured at 60000000 Hz;
+  wire uio0 : PULSE_WIDTH level 1 short 625.0000 ns long 1250.0000 ns misses 0 given all-wires-sniffed;
+  ? unknown crc -- no stage 3 record: no UART wire and no clocked bus it could sample;
+end sniff;
+"""
+PW_VAL_V2_TEXT = """-- PE PIT spec v1: the chip's claims only (results bytes 0..135)
+spec sniff is
+  captured at 60000000 Hz;
+  wire uio2 : PULSE_VALUE level 0 width 2100.0000 ns to 15300.0000 ns min-period 1166666.6667 ns other-level fixed given all-wires-sniffed;
+  ? unknown crc -- no stage 3 record: no UART wire and no clocked bus it could sample;
+end sniff;
+"""
+
+
 IMAGES = {"uart_crc": uart_crc, "uart_poly_only": uart_poly_only, "spi": spi, "i2c": i2c,
           "refused": refused, "no_cs": no_cs, "mixed": mixed, "uart_nopoly": uart_nopoly,
           "uart_refl_xorout": uart_refl_xorout, "clk_refused": clk_refused,
           "uart_one_len": uart_one_len, "spi_m3": spi_m3, "spi_nocpol": spi_nocpol,
-          "empty": img}
+          "empty": img, "pw_bin": pw_bin, "pw_val_v2": pw_val_v2, "pw_s5": pw_s5}
 TEXTS = {"uart_crc": UART_CRC_TEXT, "spi": SPI_TEXT, "no_cs": NO_CS_TEXT,
-         "uart_refl_xorout": REFL_TEXT, "clk_refused": CLK_REFUSED_TEXT, "spi_m3": SPI_M3_TEXT}
+         "uart_refl_xorout": REFL_TEXT, "clk_refused": CLK_REFUSED_TEXT, "spi_m3": SPI_M3_TEXT,
+         "pw_bin": PW_BIN_TEXT, "pw_val_v2": PW_VAL_V2_TEXT}
 
 BAD = {
     "no end line": "spec sniff is\n  captured at 60000000 Hz;\n",
@@ -262,6 +316,9 @@ BAD = {
     "bus order as a comment": "spec sniff is\n  captured at 60000000 Hz;\n"
                               "  bus on uio1 : i2c sample rise; -- order msb\nend sniff;\n",
     "bad pattern": "spec sniff is\n  captured at 60000000 Hz;\n  pattern Frame(uio0) => Frame(uio0);\nend sniff;\n",
+    "tick not a power of two": "spec sniff is\n  captured at 60000000 Hz;\n  tick 24 cycles;\nend sniff;\n",
+    "pulse width without misses": "spec sniff is\n  captured at 60000000 Hz;\n"
+                                  "  wire uio0 : PULSE_WIDTH level 1 short 625.0000 ns long 1250.0000 ns;\nend sniff;\n",
 }
 GOOD_PATTERN = ("spec sniff is\n  captured at 60000000 Hz;\n"
                 "  pattern Frame(uio0) -> Frame(uio0) during (100 ns, 2000.5 ns);\n"
@@ -286,6 +343,23 @@ def main() -> int:
                     print("    got  %s\n    want %s" % (a, c))
         print("  %-15s %2d lines  %s" % (name, text.count("\n"),
                                          "round-trips" if ok else "*** parse(emit) differs"))
+    # v2.1: the prescale scales every time (the scaling's killer: unscaled, the UART reads 6 000 000 Bd)
+    t5 = E.emit(bytes(pw_s5()), HZ)
+    want5 = ["  tick 32 cycles;",
+             "  wire uio0 : NRZ_ASYNC idle 1 rate 187500.000 Bd frame 10 bits given all-wires-sniffed;",
+             "  wire uio1 : PULSE_VALUE level 1 width 170133.3333 ns to 318933.3333 ns period 3200000.0000 ns given all-wires-sniffed;"]
+    miss5 = [ln for ln in want5 if ln not in t5.splitlines()]
+    print("  prescale 5: %s" % ("every time x 32" if not miss5 else "*** missing %s" % miss5))
+    if miss5:
+        probs.append("pw_s5: times not scaled by the prescale: %s" % miss5)
+    # an old emitter reads a width record's p16 slot (b1[6:4], b2, b3) and says "no timing" only if it is 0
+    for name in ("pw_bin", "pw_val_v2", "pw_s5"):
+        b = bytes(IMAGES[name]())
+        for w in range(8):
+            o = 40 + 10 * w
+            if b[o] >> 2 == 6 << 3 and (b[o + 1] & 0x70 or b[o + 2] or b[o + 3]):
+                probs.append("%s wire %d: a width record with a non-zero p16 slot" % (name, w))
+    print("  width records: p16 slot 0 (an old emitter says unknown, never a rate)")
     print("  --- spec text, image `mixed`:")
     for ln in E.emit(bytes(mixed()), HZ).splitlines():
         print("    " + ln)

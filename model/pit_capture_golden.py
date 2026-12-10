@@ -45,15 +45,16 @@ def budget_cycles(b):
     return None if b == 0 else 1 << min(b, 35)
 
 
-def status(n, why):
+def status(n, why, pre=0):
     """the status bytes the RTL writes once stopped and drained (all zero if it
     never stopped). Every stop writes them, budget included (Wilson 10-29):
     byte 2 bit 7 = TRUNCATED (full / overrun: every result PARTIAL; a budget
-    stop is a normal completion); byte 28 bit 7 = overrun, bit 6 = budget;
+    stop is a normal completion), bits 3..0 = the prescale s (v2.1; 0 for
+    every v2 image); byte 28 bit 7 = overrun, bit 6 = budget;
     {28[5:0], 29} = WHOLE records stored."""
     if why is None:
         return {2: 0x00, 28: 0x00, 29: 0x00}
-    return {2: 0x00 if why == "budget" else 0x80,
+    return {2: (0x00 if why == "budget" else 0x80) | (pre & 0xF),
             28: (0x80 if why == "overrun" else 0) | (0x40 if why == "budget" else 0) | ((n >> 8) & 0x3F),
             29: n & 0xFF}
 
@@ -98,12 +99,20 @@ def decode(cap, n):
     return out, k
 
 
-def encode(log, budget=None, ncyc=None):
+def ticks(t, pre):
+    """the PIT's tick count at cycle t (v2.1 prescaler): floor(t / 2^s)."""
+    return t >> pre
+
+
+def encode(log, budget=None, ncyc=None, pre=0):
     """-> (bytes[384], WHOLE records stored, overflow, why): why = "overrun"
     (the accumulator would overflow), "full" (the store would), "budget" (the
     capture reached `budget` cycles -- edges at t >= budget are not recorded),
     or None (still listening at `ncyc`). overflow = 1 for full / overrun only.
-    The count excludes a final record cut by the unwritten 0-7 trailing bits."""
+    The count excludes a final record cut by the unwritten 0-7 trailing bits.
+    pre = s (v2.1, SNIFF image byte 2): every STORED interval is in ticks,
+    floor(t / 2^s) - floor(t_prev / 2^s), clamped at SAT AFTER the division;
+    the budget and the one-byte-a-cycle drain stay in cycles. pre = 0 is v2."""
     bits, n, overflow, k, raws, why = [], 0, 0, 0, [], None
     acc, last_t = 0, 0
     for t, mask in log:
@@ -112,7 +121,8 @@ def encode(log, budget=None, ncyc=None):
             break
         if n > 0:
             acc -= 8 * min(acc // 8, t - last_t)      # one byte per cycle since the last record
-        rb = record_bits(t - last_t, mask, k, n < N_RAW)
+        iv = ticks(t, pre) - ticks(last_t, pre)
+        rb = record_bits(iv, mask, k, n < N_RAW)
         if n == N_RAW:
             rb = _b(k, 4) + rb                         # k precedes the first coded record
         if acc + len(rb) > ACC_BITS or len(bits) + len(rb) > CAP_BYTES * 8:
@@ -122,7 +132,7 @@ def encode(log, budget=None, ncyc=None):
         bits += rb
         acc += len(rb)
         if n < N_RAW:
-            raws.append(min(t - last_t, SAT))
+            raws.append(min(iv, SAT))
             if n == N_RAW - 1:
                 k = k_of(raws)
         n += 1

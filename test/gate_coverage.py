@@ -2359,7 +2359,10 @@ CAPACITY_PINS = [
     ("src/project.v", "the k field is 4 bits", "wire [6:0]  l_all = kpre ? l_rec + 7'd4 : l_rec;"),
     # the record-length expression, verbatim as F1 proves it (raw = 24 bits, escape = 40)
     ("src/project.v", "F1: ke", "wire [4:0]  ke    = {1'b0, k};"),
-    ("src/project.v", "F1: q", "wire [CW-1:0] q   = tcnt >> ke;"),
+    # v2.1 (12-10): the coder codes tiv, the stored interval in ticks (= tcnt at prescale 0). F1 is a bound
+    # on the STORED value x, so it holds unchanged; tiv is tcnt shifted only under M_PIT_PRE_AFTER_SAT.
+    ("src/project.v", "F1: q", "wire [CW-1:0] q   = tiv >> ke;"),
+    ("src/project.v", "F1: the stored interval is tcnt (ticks)", "wire [CW-1:0] tiv  = tcnt;"),
     ("src/project.v", "F1: esc", "wire        esc   = (q >= 16'd16);"),
     ("src/project.v", "F1: l_gr", "wire [6:0]  l_gr  = {2'b0, q[4:0]} + 7'd1 + {2'b0, ke} + 7'd8;"),
     ("src/project.v", "F1: l_rec (raw 24, escape 40)", "wire [6:0]  l_rec = rawr ? 7'd24 : esc ? 7'd40 : l_gr;"),
@@ -2417,6 +2420,10 @@ def check_capacity_bound(agg, texts=None) -> int:
 #:   D1 (the writers): dv_d is loaded at exactly 4 sites, plus reset: {8'd0, p} / {4'd0, p16} (the walk),
 #:      {8'd0, min(p, bp)} (S_RIVAL), acc_bk[74:52] = SM (S_RB, S_REF2). p <= 16207 (the bank's last P:
 #:      P_FIRST 4, P_LAST 16384, step max(1, p >> 5)); p16 is 19 bits. So only SM can pass 2^19.
+#:      v2.1 (12-10), the width class: two more loads, S_PW1 / S_PW2's band means, divide by a band
+#:      count {14'd0, c} < 2^9 (c <= n < 2^9); the walk's band divides use p16 = 18a / 18b, 19 bits by
+#:      the register (and < 466,002 when used: a, b < PW_BMAX 25,890). D1 holds as stated; D4's "every
+#:      other divisor is < 2^19" holds (the PW divides' remainders are < 2^9).
 #:   D2 (the bound on SM): every hit has m <= x / 4 + 1 / 8 (|x - m p| <= p >> 3 with p >= 4 -- p 4..7
 #:      hit exactly, so P_hat >= 4 and p16 >= 64 at refine 2 too) and x <= 0xFFFE (OVF intervals are
 #:      dropped before the bank and refine 2). With F1 (a coded record costs >= 10 + floor(log2 x)
@@ -2480,6 +2487,9 @@ DIVIDER_PINS = [
     ("src/project.v", "load: S_RIVAL", "dv_q <= {14'd0, (p > bp) ? p : bp}; dv_d <= {8'd0, (p > bp) ? bp : p};", 1),
     ("src/project.v", "load: S_RB and S_REF2 (SM)",
      "dv_q <= {acc_bk[51:27], 4'd0} + {7'd0, acc_bk[74:53]}; dv_d <= acc_bk[74:52];", 2),
+    ("src/project.v", "load: S_PW1 and S_PW2 (the width class: a band count < 2^9)",
+     "dv_q <= {`PW_SI, 4'd0} + {21'd0, acc_bk[8:1]}; dv_d <= {14'd0, `PW_C};", 2),
+    ("src/project.v", "the width class's band count is 9 bits", "`define PW_C   acc_bk[8:0]", 1),
     # D4 (dv_r[20]): the rounded quotient, SI, the RB walk at bp, and where p16 comes from
     ("src/project.v", "m rounds to nearest", "wire [28:0] m_r_c  = dv_q + {28'd0, rnd_c};", 1),
     ("src/project.v", "SI adds x once per hit", "acc_bk[51:27] <= acc_bk[51:27] + {9'd0, x_iv};", 1),
@@ -2488,10 +2498,11 @@ DIVIDER_PINS = [
     ("src/project.v", "REF2's p16 is REF1's quotient",
      "p16 <= dv_q[18:0]; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_REF2;", 1),
 ]
-#: every write of dv_d / dv_r / p16 in pe_pit_s12's code text: reset 1 + the 4 loads (dv_d); reset 1 +
-#: 2 steps + 4 loads (dv_r); 2 clears + REF1 + REF2D (p16). A new writer is a new divisor (or
-#: remainder, or refine-2 period) the bound has not seen.
-DIVIDER_WRITERS = {"dv_d": 5, "dv_r": 7, "p16": 4}
+#: every write of dv_d / dv_r / p16 in pe_pit_s12's code text: reset 1 + the 4 loads + PW1 / PW2 (dv_d);
+#: reset 1 + 2 steps + 4 loads + PW1 / PW2 (dv_r); 2 clears + REF1 + REF2D, and the width class's
+#: 18a / 18b / mu_hi16 / the restore of the saved p16 (its define has two texts, M_S12_PW_ONE_LEVEL's
+#: and the default) (p16). A new writer is a new divisor (or remainder, or period) the bound has not seen.
+DIVIDER_WRITERS = {"dv_d": 7, "dv_r": 9, "p16": 9}
 #: and every entry to S_RB (a 4th entry could start the RB walk at a p other than bp)
 DIVIDER_ENTRIES = {"st <= S_RB;": 3}
 

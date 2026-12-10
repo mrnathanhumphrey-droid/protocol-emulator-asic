@@ -45,6 +45,7 @@ os.environ.setdefault("PE_SIM", "verilator")
 import run_pit_capture as RP                # noqa: E402
 import run_pit_s0 as R0                     # noqa: E402
 import pit_s0_golden as S0                  # noqa: E402
+import pit_pw_golden as PW                  # noqa: E402   v2.1: the width class, applied after the frozen rules
 
 REC_AT, REC_BYTES = 40, 10
 
@@ -121,6 +122,49 @@ def uart_gaps(bit=16, data=(0x55, 0x31, 0xA7, 0x0F, 0xC3, 0x5A, 0x99, 0x42, 0xE1
         for k in range(8): put(d >> k & 1, bit)
         put(1, bit); put(1, g)
     return segs
+# ---- v2.1, the width class (model/pit_pw_golden.py; src/project.v S_PW0..S_PW2D) ----
+def pw_dshot(frames=3, bit=100, gap=3000, seed=5):
+    """DShot600-shaped: 16 bits a frame, high 37.5 (0) or 75 (1) of a 100-cycle bit, +/-3 cycles of
+    jitter -> PW_BIN L 1 (the jitter is what a [a, 1.125a] band loses: M_S12_PW_C16's killer)"""
+    r = random.Random(seed); s = []
+    for _f in range(frames):
+        for i in range(16):
+            h = (75 if r.random() < .5 else 37 + (i & 1)) + r.randint(-3, 3)
+            s += [(1, h), (0, bit - h)]
+        s[-1] = (0, gap)
+    return s
+def pw_servo(n=24, per=6000, seed=7):
+    """servo-shaped: high 300..600 at a fixed 6000-cycle period -> PW_VAL V1"""
+    r = random.Random(seed); s = []
+    for _k in range(n):
+        h = 300 + r.randint(0, 300); s += [(1, h), (0, per - h)]
+    return s
+def pw_nec(seed=8):
+    """NEC-shaped (pulse distance): fixed 56-cycle marks low, spaces 56 / 169 high -- the marks fail, the
+    IDLE level carries the bits -> PW_BIN L 1 (the second level tried)"""
+    r = random.Random(seed); s = [(0, 900), (1, 450)]
+    for _k in range(32):
+        s += [(0, 56), (1, 169 if r.random() < .5 else 56)]
+    return s + [(0, 56), (1, 4000)]
+def pw_v2(n=40, seed=10):
+    """the other level fixed (40), the high varying, the period not fixed -> PW_VAL V2"""
+    r = random.Random(seed); s = []
+    for _k in range(n):
+        s += [(1, 200 + r.randint(0, 200)), (0, 40)]
+    return s
+def pw_tri(n=48, seed=11):
+    """three high widths a third each, the low random: no 7/8 for two populations, no fixed period or
+    other level -> no width claim (the 7/8 rule's killer)"""
+    r = random.Random(seed); s = []
+    for _k in range(n):
+        s += [(1, r.choice([30, 60, 120])), (0, 40 + r.randint(0, 160))]
+    return s
+def pw_ws2812(leds=3, seed=6):
+    """WS2812-shaped: MANCHESTER today, and the width class runs after it -- unchanged (the placement's killer)"""
+    r = random.Random(seed); s = []
+    for _k in range(leds * 24):
+        one = r.random() < .5; s += [(1, 48 if one else 24), (0, 27 if one else 51)]
+    s[-1] = (0, 3000); return s
 def noise(n=60, seed=3):
     r = random.Random(seed); return [(i & 1, r.randint(17, 400)) for i in range(n)]
 def nrzi(bit=10, n=80, seed=4):
@@ -172,7 +216,23 @@ S12_WAVES = {
   #   s12_long_gap: a UART with one 70 000-cycle idle gap -> one OVF interval walked by PRE, the
   #   bank, refine 2, stage 2 and the ASYNC pass (the walk's OVF branches)
   "s12_long_gap": {0: uart_gaps()},
+  # v2.1, the width class
+  "s12_pw_dshot": {0: pw_dshot()},
+  "s12_pw_servo": {0: pw_servo()},
+  "s12_pw_nec": {0: pw_nec()},
+  "s12_pw_v2": {0: pw_v2()},
+  "s12_pw_tri": {0: pw_tri()},
+  "s12_pw_ws2812": {0: pw_ws2812()},
 }
+
+#: wire 0's width class per case (golden): the path each new case exists for; None = no claim.
+PW_PATHS = {"s12_pw_dshot": ("BIN", 1), "s12_pw_servo": ("VAL", 1), "s12_pw_nec": ("BIN", 1),
+            "s12_pw_v2": ("VAL", 1), "s12_pw_tri": None, "s12_pw_ws2812": None}
+#: ⭐ THE REVIEWED FLIPS (v2.1, 12-10): existing cases whose wire-0 record the width class changes.
+#: Both are VER-3's synthetic divider cases; their stage 1-2 passes (what they cover) still run, and the
+#: width claim is true of the waveform: p16_mid's level 1 holds two populations 2x apart (P, 2P; the 3P
+#: intervals are misses), sm_top's short level is fixed while the long one varies. Any other flip is a failure.
+PW_FLIPS = {"s12_p16_mid": "BIN", "s12_sm_top": "VAL"}
 
 #: from gate pit-s0's set: the empty walk, and stage 0 refusing the bus
 FROM_S0 = ["empty", "near_trip_D0_h4_m1", "k0", "frame2"]
@@ -218,22 +278,25 @@ def record(cls, why=0, cond=0, wh=0, idle=0, p16=0, phase=0, score=0, n=0, frame
         sat(score), sat(n), sat(frames), fb & 0xFF])
 
 
-def expect(cap):
-    """the 80 bytes of records for a stored capture (golden classify_bus + stage1)."""
+def expect(cap, pw=True):
+    """the 80 bytes of records for a stored capture (golden classify_bus + stage1), then the width
+    class (v2.1) on an UNKNOWN 2..4 / LEVEL_CODE wire. res["_base"] = the records without it,
+    res["_pw"] = {wire: "BIN" | "VAL"}."""
     G = S0.frozen_model()
+    base, pwk = b"", {}
     act = [w for w in range(8) if len(G.wire_edges(cap, w)) >= 2]
     roles = G.stage0(cap)
     res = G.classify_bus(cap)
     out = b""
     for w in range(8):
         if w not in act:
-            out += record(C_NONE)
+            out += record(C_NONE); base += record(C_NONE)
             continue
         if "refused" in roles:
-            out += record(C_UNK, why=6)
+            out += record(C_UNK, why=6); base += record(C_UNK, why=6)
             continue
         if w in roles:
-            out += record(C_ROLE)
+            out += record(C_ROLE); base += record(C_ROLE)
             continue
         iv = G.wire_ivs(cap, w, 0)
         s1 = G.stage1(iv)
@@ -246,11 +309,20 @@ def expect(cap):
             why = why_code(s2["why"])
             wh = 1 if s2.get("withheld") == "NRZ_ASYNC" else 0
         ok = s1["status"] == "OK"
-        out += record(cls, why=why, cond=1 if "condition" in s2 else 0, wh=wh,
-                      idle=s2.get("idle", 0) if cls == C_ASYNC else 0,
-                      p16=s1["p16"] if ok else 0, phase=s1["phase"] if ok else 0,
-                      score=s1["score"] if ok else 0, n=s1.get("n", 0),
-                      frames=s2.get("frames") or 0, fb=s2.get("frame_bits", 0) if cls == C_ASYNC else 0)
+        rec = record(cls, why=why, cond=1 if "condition" in s2 else 0, wh=wh,
+                     idle=s2.get("idle", 0) if cls == C_ASYNC else 0,
+                     p16=s1["p16"] if ok else 0, phase=s1["phase"] if ok else 0,
+                     score=s1["score"] if ok else 0, n=s1.get("n", 0),
+                     frames=s2.get("frames") or 0, fb=s2.get("frame_bits", 0) if cls == C_ASYNC else 0)
+        base += rec
+        if pw and (cls == C_LEVEL or (cls == C_UNK and why in PW.ELIG_WHY)):
+            r = PW.pw_class(iv)
+            if r:
+                rec = PW.record(*r)
+                pwk[w] = r[0]
+                res[w] = dict(res[w], pw=r)
+        out += rec
+    res["_base"], res["_pw"] = base, pwk
     return out, res
 
 
@@ -327,21 +399,37 @@ PATHS = {
 
 
 def path_problems(name, want, res):
-    """[] if the golden's expected record for `name` reaches its intended path"""
+    """[] if the golden's expected record for `name` reaches its intended path (the paths of stages 1-2
+    are judged on the records WITHOUT the width class; the width class's own on PW_PATHS / PW_FLIPS)"""
+    pwk = (res or {}).get("_pw", {})
+    out = []
+    if name in PW_PATHS:
+        p = PW_PATHS[name]
+        r = ((res.get(0) or {}).get("pw")) if res else None
+        if p is None and r is not None:
+            out.append("%s: the width class claims %s, the case exists for no claim" % (name, r[0]))
+        if p is not None and (r is None or (r[0], r[1]["L"]) != p):
+            out.append("%s: width class %s, not the path's %s" % (name, r and (r[0], r[1]["L"]), p))
+    elif pwk and {0: PW_FLIPS.get(name)} != pwk:
+        out.append("%s: UNREVIEWED width-class flip %s (reviewed: %s)" % (name, pwk, PW_FLIPS.get(name)))
+    elif name in PW_FLIPS and not pwk:
+        out.append("%s: the reviewed flip %s no longer happens" % (name, PW_FLIPS[name]))
+    if res and "_base" in res:
+        want = res["_base"]
     if name not in PATHS:
-        return []
+        return out
     cls, how = PATHS[name]
     rec = want[0:REC_BYTES]                    # wire 0
     got_cls, got_why = rec[0] >> 5, (rec[0] >> 2) & 7
     if got_cls != cls:
-        return ["%s: the golden's class is %d, not the path's %d (%s)" % (name, got_cls, cls, res.get(0))]
+        return out + ["%s: the golden's class is %d, not the path's %d (%s)" % (name, got_cls, cls, res.get(0))]
     if how == "span":
         if not (res.get(0) or {}).get("frames") or rec[8] == 0:
-            return ["%s: NRZ_ASYNC but NOT by the span fallback (frames %r, byte 8 = %d)"
-                    % (name, (res.get(0) or {}).get("frames"), rec[8])]
+            return out + ["%s: NRZ_ASYNC but NOT by the span fallback (frames %r, byte 8 = %d)"
+                          % (name, (res.get(0) or {}).get("frames"), rec[8])]
     elif got_why != how:
-        return ["%s: UNKNOWN for reason %d, not the path's %d (%s)" % (name, got_why, how, res.get(0))]
-    return []
+        return out + ["%s: UNKNOWN for reason %d, not the path's %d (%s)" % (name, got_why, how, res.get(0))]
+    return out
 
 
 #: (define, what, the cases it must turn red)
@@ -352,6 +440,15 @@ MUTANTS = [
     ("M_S12_NO_BODYCHK", "no-non-idle-runs off", ["s12_nobody"]),
     ("M_S12_NO_IRREG", "stretched clock off", ["s12_irreg"]),
     ("M_S12_NO_SPAN", "span fallback off", ["s12_span"]),
+    # v2.1, the width class
+    ("M_S12_PW_POOL", "PW fold takes both levels", ["s12_pw_dshot"]),
+    ("M_S12_PW_C16", "band p16 = 16a, not 18a", ["s12_pw_dshot"]),
+    ("M_S12_PW_NO_78", "PW 7/8 acceptance off", ["s12_pw_tri"]),
+    ("M_S12_PW_ONE_LEVEL", "idle level never tried", ["s12_pw_nec"]),
+    ("M_S12_PW_NO_V2", "PW_VAL's V2 off", ["s12_pw_v2"]),
+    ("M_S12_PW_FIRST", "PW tried on every class", ["s12_pw_ws2812"]),
+    ("M_S12_PW_NO_SEP", "BIN's 1.5x separation off", ["s12_nobody"]),
+    ("M_S12_PW_NO_VAR", "VAL's width variation off", ["s12_clock"]),
 ]
 
 

@@ -100,6 +100,14 @@ KILLERS = {
     "M_PIT_NO_OVERRUN": "test/run_pit_capture.py", "M_PIT_WHY_DROP": "test/run_pit_capture.py",
     "M_PIT_NO_SAT": "test/run_pit_capture.py",
     "M_PIT_NO_BUDGET": "test/run_pit_capture.py", "M_PIT_LV0_INV": "test/run_pit_capture.py",
+    # v2.1 (12-10), package A: the capture prescaler -- each red on its own pre_* case
+    "M_PIT_PRE_AFTER_SAT": "test/run_pit_capture.py", "M_PIT_PRE_RECORD_ONE": "test/run_pit_capture.py",
+    "M_PIT_PRE_PHASE": "test/run_pit_capture.py", "M_PIT_PRE_ECHO_DROP": "test/run_pit_capture.py",
+    # v2.1, package B: the width class -- each red on its own s12_pw_* (or named v2) case
+    "M_S12_PW_POOL": "test/run_pit_s12.py", "M_S12_PW_C16": "test/run_pit_s12.py",
+    "M_S12_PW_NO_78": "test/run_pit_s12.py", "M_S12_PW_ONE_LEVEL": "test/run_pit_s12.py",
+    "M_S12_PW_NO_V2": "test/run_pit_s12.py", "M_S12_PW_FIRST": "test/run_pit_s12.py",
+    "M_S12_PW_NO_SEP": "test/run_pit_s12.py", "M_S12_PW_NO_VAR": "test/run_pit_s12.py",
     # -- v2 PIT chunk 2: stage 0, the role table bit for bit vs the frozen model
     # -- v2 latch store (Wilson 10-31): the power-up fill's must-fires, killed by
     # gate store-latch (its "must-fire" rows: FILL NOT RANDOM, a narrow read of 0)
@@ -292,6 +300,13 @@ KILLERS = {
 
 #: mutant -> why no killer exists. Each is recorded at its site too.
 SURVIVORS = {
+    # v2.1 (12-10): the build switch's own must-fire. No bench builds EN_PITW = 0, so no simulation
+    # can kill it; its killer is the split equivalence of the EN_PITW = 0 build against v2
+    # (model/eqsplit, gate param EN_PITW=0), which must end NOT PROVEN with it defined.
+    "M_PITW_LEAK": "EN_PITW = 0 with the prescale latch and the width class still live; no bench "
+                   "builds EN_PITW = 0, so its killer is the EN_PITW = 0 split equivalence against "
+                   "v2 (model/eqsplit), which must end NOT PROVEN under it -- a proof must-fire, "
+                   "not a simulation one.",
     "M_NOOP_DRIVES": "out-of-range writes are silently ignored by the "
                      "simulators, so removing the guard changes nothing a "
                      "bench can see; the guard is real logic (3 cells in the "

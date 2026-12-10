@@ -947,6 +947,21 @@ SPEC_SYMBOLS = {
     # the bit-exact compare against frozen classify_bus, judged live.
     ("test/run_pit_s12.py", "S12_WAVES"),
     ("test/run_pit_s12.py", "WHY"),
+    # v2.1 (12-10), the prescaler and the width class: PRE_FOR / NCYC_FOR are each new capture case's
+    # CHOSEN prescale and run length, MUTANTS (both benches) the must-fire inventory with the cases each
+    # must turn red, PW_PATHS the path each s12_pw_* case exists for (width kind, carrier level) --
+    # design; the results are the bit-exact compares against the goldens, judged live.
+    ("test/run_pit_capture.py", "PRE_FOR"),
+    ("test/run_pit_capture.py", "NCYC_FOR"),
+    ("test/run_pit_capture.py", "MUTANTS"),
+    ("test/run_pit_s12.py", "MUTANTS"),
+    ("test/run_pit_s12.py", "PW_PATHS"),
+    # ELIG_WHY: the stage 1-2 reason codes the width class may override (2..4) -- a rule of the design
+    # (src/project.v pw_elig), judged live by pit-s12 bit for bit.
+    ("model/pit_pw_golden.py", "ELIG_WHY"),
+    # SURVIVORS: the declared-survivor inventory's reasons (prose; its numbers are design values such as
+    # EN_PITW = 0), not readings.
+    ("model/gate_mutant_kills.py", "SURVIVORS"),
     # stage 3 piece 1 (11-05): MODBUS and CRC32 are published Rocksoft CRC
     # parameters (specifications) and S3_WAVES the cases' STIMULUS (frame
     # lengths, seeds) -- design; the result is the bit-exact compare against
