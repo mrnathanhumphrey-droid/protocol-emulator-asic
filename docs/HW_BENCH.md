@@ -1,5 +1,18 @@
 # The bench: parts, wiring, docs, sessions
 
+> ## ⛔ THE PICO 2 SITS IN BREADBOARD ROW 2, NOT ROW 1
+>
+> **Breadboard row = Pico pin number + 1** on the left side (pin 1 is row 2, pin 20 is row 21).
+> Always give wiring as **breadboard row numbers**, never as "pin N's row".
+>
+> | Pico pin | Signal | Breadboard row (left side) |
+> |---|---|---|
+> | 18 | GND | **19** |
+> | 20 | GP15 (the test tone) | **21** |
+>
+> Right side counts upward from the bottom: pin 21 is row 21, pin 40 is row 2 (so 3V3 = pin 36 = **row 6**).
+> (Nathan, 2026-12-09: a whole evening was lost to wiring given as "pin 18's row" one row off.)
+
 Agent 2's hardware lane (Nathan 12-07: Lean list first, then hardware). Written 2026-12-08 from Nathan's
 parts list and the v1 bench record. Build commands and the timing log stay in [FPGA_BRINGUP.md](FPGA_BRINGUP.md);
 this file is what is on the bench, how it is wired, and the order it is used in.
@@ -47,7 +60,7 @@ The PA100T-EDU has no general GPIO header. What is free:
 | Where | Pins | Bank / level | Notes |
 |---|---|---|---|
 | **J11** (SIP4) | 1 GND, 2 3V3, 3 **B20**, 4 **A20** | bank 16, 3.3 V, no board resistor | every v1 witness used J11 |
-| **SD slot** (micro-SD breakout) | CLK **AA20**, CMD **AB21** (R80 4.7 kΩ pull-up), D0 **AB18**, D1 **AA18**, D2 **AB22**, D3 **AA21** | bank 14, 3.3 V | sheet 10 reading; sheet 5 reads one row off. **Continuity check before any xdc trusts these.** USB build already uses AB18 for the pull-up. |
+| **SD slot** (micro-SD breakout) | CLK **AA20**, CMD **AB21** (R80 4.7 kΩ pull-up), D0 **AB18**, D1 **AA18**, D2 **AB22**, D3 **AA21** | bank 14, 3.3 V | **MEASURED 2026-12-09, all six match sheet 10** (listen-only probe + Pico tone, recorded over UART: `fpga/bench/sd_pinmap/`). Sniffer "CD" = DAT3 (AA21). USB build already uses AB18 for the pull-up. |
 | On-board USB-UART bridge | **P14** rx, **P15** tx | 3.3 V | the UART build's PC link, no external pins |
 | **J12** LCD FPC40, 0.5 mm | many IO | - | unread lead: needs an FPC40 breakout and a schematic read before use |
 
@@ -153,6 +166,7 @@ HW-1 (the v2 FPGA build) comes before all of them; HW-4 (TT board clock) needs s
   2. the frame length (8 bytes of preamble + at least 64) against the store / feed at 10 Mb/s;
   3. CRC32 precomputed by the host for transmit;
   4. the series resistors from two 3.3 V pins to the 10BASE-T TX level.
-- SD slot ball readings: continuity check.
+- ~~SD slot ball readings~~: measured 12-09, all six confirmed (`fpga/bench/sd_pinmap/README.md`).
+- LED ball map: H19 (`led[2]` in `pa100t_uart.xdc`) did not light under the probe; at least one LED ball is wrong.
 - Whether `fpga/host/load.py` loads programs over UART into one bitstream: if so, most tests share one
   build per pin layout instead of one build per test.
