@@ -30,7 +30,8 @@ POSITIVE TOKEN: `GATE bench-core: PASSED`.
 HOW THE SCHEDULE IS MADE: fpga/sim/bench_feed.py (recorded on tb_t0 by fpga/sim/pushlog_mon.v,
 a second iverilog root; see its docstring for what is UNVERIFIED).
 
-⚠ NOT YET RUN (drafted 12-09, files only). The engine is iverilog (the Track 0 benches' engine),
+RUN 12-10: GATE bench-core PASSED (2.8 min, 1 core, 58 MB peak) after two testbench fixes (a
+nested-comment typo; the dump now starts one cycle after the release, past the registered pads). The engine is iverilog (the Track 0 benches' engine),
 not fpga_engine's Verilator: fpga/sim/run_fpga_loader.py's Verilator path is not wired here.
 ⚠ IMAGES: written under the run_spiflash / run_10baset scratch-generator ids (the identical bytes
 those runners write); a `run_bench_core` entry in test/sim_run.py SCRATCH_GENERATORS is owed --

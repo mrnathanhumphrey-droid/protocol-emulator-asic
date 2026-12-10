@@ -29,7 +29,7 @@
  *   * a driven pad at the wrong level                  *** BENCH-FAIL VALUE
  *   * the glue and the peer driving one line apart     *** BENCH-FAIL CONT
  * ⚠ "*** BENCH-FAIL", NOT "*** FAIL": test/sim_run.py's monitor judge reads `*** FAIL <tag>` for the
- * tags of test/*.vh monitors; these are this bench's verdicts, read by its runner.
+ * tags of the test/ .vh monitors; these are this bench's verdicts, read by its runner.
  *
  * Prints: PCRX <hex> (each byte the PC received after 'G''s K, the trailer excluded),
  * SPICMD <cyc> <hex> (the flash peer), STATUS st=<hex> runst=<hex> fl=<n> npush=<n>,
@@ -275,7 +275,10 @@ module tb_bench_core;
     end
     if (sp_on) begin
       cyc = cyc + 1;
-      if (fd != 0 && nd < runcyc) begin $fwrite(fd, "%c", line); nd = nd + 1; end
+      // the dump starts PAD_OUT_LAT (1) cycle after the release: the pads are registered, so the
+      // first cycle's line is the pre-drive level, not the chip's (12-10: that one sample read as a
+      // spurious rising edge and run_10baset's first_frame_cut cut the frame off before it began)
+      if (fd != 0 && cyc > 1 && nd < runcyc) begin $fwrite(fd, "%c", line); nd = nd + 1; end
       if (peer == 5) spi_step;
     end
   end

@@ -1,0 +1,43 @@
+{
+  "program": "spiflash",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "PP",
+      11
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "IN",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 9000,
+  "pushes": 7,
+  "expect_pc": "EF 40 18 EF 40 18 EF 40 18",
+  "note": "exported by fpga/host/bench.py from the program's tb_t0 simulation (fpga/sim/bench_feed.py); expect_pc = that run's first lane-0 RX bytes"
+}

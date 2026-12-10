@@ -5,8 +5,8 @@
 // witnesses' bitstreams were built from it); its LOADER, PADS, HOST_RX, UART and BREAK patterns are
 // COPIED here, not shared.
 //
-// ⚠ DRAFT, NOT YET SIMULATED (written 12-09 without running any tool): fpga/sim/run_bench_core.py is
-// its first proof. Every claim below about behaviour is the design intent until that gate is green.
+// SIMULATED 12-10: fpga/sim/run_bench_core.py GATE bench-core PASSED (spiflash, 10baset, 5 must-fires);
+// Vivado build 12-10 (docs/FPGA_BRINGUP.md HW-SB) with the pad check green. NOT YET ON THE BOARD.
 //
 //   LOADER   the chip's real host interface (PROG / PTR / WR on ui_in, the byte on uio), the same
 //            cycle counts as pe_fpga_core (reset 16 cycles, PROG >= 3 before PTR, PTR 3 wide, per
