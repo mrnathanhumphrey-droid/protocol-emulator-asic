@@ -310,7 +310,8 @@ jobs:
   # S1g at the CI layer): a leg that never started must not read as a pass.
   meta-complete:
     needs: [meta-seams, meta-slow]
-    if: always() && github.event_name == 'workflow_dispatch'
+    # 12-09: not on a picked dispatch (`shards` set): the meta-seams do not run there, so there is nothing to check
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
