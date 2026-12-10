@@ -118,6 +118,9 @@
 
   "GRT_ALLOW_CONGESTION": 1,
 
+  "//": "IR-drop report off (12-10): LibreLane 3.1.0.dev8's OpenROAD flags each SRAM-column VPWR stripe as shorted where it crosses the macro's LEF obstruction band (y 77.355-83.475) and fails the step on VPWR connectivity. The macro GDS has no Metal4 in that band at any of those columns: the stripe only joins VDD! (above) to VDDARRAY! (below), both VPWR. Same geometry signed off LVS-clean on dev4; DRC, LVS, precheck and the gate-level test still run.",
+  "RUN_IRDROP_REPORT": 0,
+
   "//": "moved to ttihp27a @ c3bc88b (12-06): FP_IO_HLENGTH / FP_IO_VLENGTH -> IO_PIN_H_LENGTH / IO_PIN_V_LENGTH and FP_PDN_VPITCH / VWIDTH / VSPACING / VOFFSET / MULTILAYER -> PDN_*, as TT's template renamed them 11-25. Names only, every value unchanged: LibreLane 3.1.0.dev4 and dev8 both list the FP_* names as deprecated_names of these variables.",
   "IO_PIN_H_LENGTH": 2,
   "IO_PIN_V_LENGTH": 2,
