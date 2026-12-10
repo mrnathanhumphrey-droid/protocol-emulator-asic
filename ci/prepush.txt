@@ -159,7 +159,7 @@ prepush test/run_slotbuf.py
 prepush test/run_ftflush.py
 ci-only model/gate_replay_k6.py shard sim2: simulations + kill audit, ~610 s in CI
 prepush model/gate_program_index.py
-ci-only model/part1_param_contract.py RED-AT-ORIGIN (1eee995): protocol constants in the RTL -- the part1-params item; owner agent 1; clears: the part1-params item (V2_MASTER_LIST)
+prepush model/part1_param_contract.py
 prepush test/gl_harness_check.py
 prepush test/check_vectors.py
 prepush test/benchset.py

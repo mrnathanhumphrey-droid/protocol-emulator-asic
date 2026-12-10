@@ -795,7 +795,7 @@ module pe_engine #(
   // ⭐ THE CRC UNIT (Nathan 12-06, docs/CRC_DESIGN.md; the slot reserved as CRC_RX). CRC (15) is an
   // ordinary timed word with no pin effect: mod 0 POLY_LO / 1 POLY_HI / 2 START / 3 CTRL, the 15
   // bits {pin, level, count, q, pinb} its payload (`crc_payload`). See the `crc_*` block.
-  localparam [OP_W-1:0] OP_CRC        = 15;
+  localparam [OP_W-1:0] OP_CRC        = 15;   // count-ok: an opcode (enum code), not a tolerance
 
   // ---- image layout, all derived -------------------------------------
   // ⛔⛔ `base` IS A THIRD FIELD THE S2 FREEZE DID NOT HAVE. Without it every
