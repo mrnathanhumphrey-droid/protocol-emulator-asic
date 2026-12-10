@@ -1,0 +1,231 @@
+"""THE BENCH SWITCHBOARD, SIMULATION GATE (docs/BENCH_SWITCHBOARD.md §3.1-3.2, §4 step 2).
+
+fpga/sim/tb_bench_core.v runs fpga/rtl/pe_bench_core.v -- the chip inside, src/ unchanged -- with
+every command driven on its UART by the bench (BREAK + load, 'R', 'F', 'G', '?') and a model of the
+board's 8 pins. Two Track 0 programs go through it, each judged by ITS OWN gate's judge:
+
+ARMS
+  spiflash  test/run_spiflash.py's image; table SCK -> J11 B20, MOSI -> J11 A20, CS -> AA20 (PP),
+            MISO <- AB18 (IN); tb_t0's flash peer, adapted to the board pins. Judge (run_spiflash's
+            host judge): >= 3 complete READ JEDEC ID replies on the PC UART, each EF 40 18; the peer
+            saw 9F three times; and the PC's bytes == the same program's lane-0 RX on tb_t0 (the
+            recording run), first 9. Also: a second load clears the table (+RELOADCHK).
+  10baset   test/run_10baset.py's image with its push schedule from 'F'; TD+ -> J11 A20, TD- ->
+            AA20 (PP). Judged on the ROUTED PINS (the bench's one-byte-per-cycle dump of the board
+            lines) by run_10baset's own judges: frame_judge (the Manchester decoder, the 60 host
+            bytes, the FCS by zlib.crc32 and its residue), non-vacuity, TP_IDL 15..22 cycles.
+  Both pass arms also need the bench's own verdict: every refusal answered 'E', every readback as
+  sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
+  wrong level, or against the peer), status after the run with no underrun, no TX-full, no
+  CONFIG_ERR, no late push, and the 'S' trailer.
+MUST-FIRES (each must be red for ITS OWN reason, the bench's tag)
+  offdrive  core MF=1: board pin 7 (OFF in the table) driven while running     -> UNENABLED
+  loaddrive core MF=2: every pad driven with the load byte                      -> LOADDRIVE
+  badck     core MF=3: 'R' / 'F' checksums ignored (refusal block only)         -> RCK and FCK
+  in8       core MF=4: the table check off, IN on chip pin 9 accepted           -> IN8
+  txfull    MF=0, the spiflash schedule with 4 extra pushes behind the prefill  -> TXFULL
+            (bench_feed.overfill; the sticky TX-full bit read back by '?')
+POSITIVE TOKEN: `GATE bench-core: PASSED`.
+
+HOW THE SCHEDULE IS MADE: fpga/sim/bench_feed.py (recorded on tb_t0 by fpga/sim/pushlog_mon.v,
+a second iverilog root; see its docstring for what is UNVERIFIED).
+
+⚠ NOT YET RUN (drafted 12-09, files only). The engine is iverilog (the Track 0 benches' engine),
+not fpga_engine's Verilator: fpga/sim/run_fpga_loader.py's Verilator path is not wired here.
+⚠ IMAGES: written under the run_spiflash / run_10baset scratch-generator ids (the identical bytes
+those runners write); a `run_bench_core` entry in test/sim_run.py SCRATCH_GENERATORS is owed --
+that file was out of this draft's scope.
+⚠ SIZE (an estimate, not a measurement): one process at a time, one core. tb_t0 runs ~8,000
+cycles/s (test/t0_common.SIM_CPS); a pass arm here is ~2 x 82 k cycles of UART load at the bench's
+16-cycle bit + ~4 k of chip load + the run (9 k / 12 k) + readbacks, ~100-190 k cycles, so tens of
+seconds each if the chip-in-reset cycles run no slower; 2 recording runs + 7 bench runs + 6 builds.
+iverilog's memory on these benches: 48 MB measured for tb_fpga_loader (run_fpga_loader's notes).
+Usage: python fpga/sim/run_bench_core.py
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, "test"))
+sys.path.insert(0, HERE)
+import t0_common as T                    # noqa: E402
+import sim_run                           # noqa: E402
+from toolchain import banner, tool       # noqa: E402
+import bench_feed as BF                  # noqa: E402
+import run_spiflash as SF                # noqa: E402
+import run_10baset as E                  # noqa: E402
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+TOP = "tb_bench_core"
+SRCS = ["fpga/sim/tb_bench_core.v", "fpga/rtl/pe_bench_core.v"] + T.RTL
+#: the bench's simulated UART (tb_bench_core.v: SIM_UART_DIV) -- for the timeout estimate only
+SIM_UART_DIV = 16
+
+
+def build(tmp, mf):
+    out = os.path.join(tmp, "tb_bench_core_mf%d.vvp" % mf)
+    r = T.run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", TOP,
+               "-P%s.MF=%d" % (TOP, mf)] + SRCS)
+    if r.returncode != 0:
+        raise RuntimeError("build %s failed: %s" % (out, (r.stdout + r.stderr)[-600:]))
+    return out
+
+
+def est_cycles(runcyc, loads):
+    """UART loads (515 bytes x 10 bits) + the chip's load (7 a byte) + the run + slack"""
+    return loads * 515 * 10 * SIM_UART_DIV + 512 * 7 + runcyc + 100000
+
+
+def sim(vvp, img, plus, cycles):
+    args = [vvp] + (["+IMG=%s" % img] if img else []) + list(plus)
+    r = T.run(sim_run.vvp(args, images=[img] if img else []), timeout=T.sim_timeout(cycles))
+    out = r.stdout + r.stderr
+    stl = re.search(r"^STATUS .*$", out, re.M)
+    return {"out": out,
+            "ok": any(l.startswith("BENCH-CORE: ok") for l in out.splitlines()),
+            "end": "\nEND" in out,
+            "fails": re.findall(r"^\*\*\* BENCH-FAIL (\w+):", out, re.M),
+            "failtxt": [l.strip() for l in out.splitlines() if l.startswith("*** BENCH-FAIL")],
+            "pcrx": [int(x, 16) for x in re.findall(r"^PCRX ([0-9a-f]{2})$", out, re.M)],
+            "cmds": re.findall(r"^SPICMD \d+ ([0-9a-f]{2})$", out, re.M),
+            "status": stl.group(0) if stl else None}
+
+
+def run_args(d, feedfile, nentries, extra=()):
+    tb = ["+T%d=%02x" % (i, b) for i, b in enumerate(d["table"])]
+    return (["+FEED=%s" % feedfile, "+FEEDN=%d" % nentries, "+RUNCYC=%d" % d["ncyc"]]
+            + tb + d["bench_plus"] + list(extra))
+
+
+def bench_problems(res):
+    p = []
+    if not res["end"]:
+        p.append("the bench did not finish")
+    if not res["ok"] or res["fails"]:
+        p.append("bench: %s" % ("; ".join(res["failtxt"][:3]) or "no BENCH-CORE: ok line"))
+    return p
+
+
+def spiflash_judge(res, direct_rx):
+    """run_spiflash's host judge on the PC's bytes, + the peer, + the direct run's bytes"""
+    p = SF.host_judge({"rx": [(0, x, 0) for x in res["pcrx"]]})
+    if res["cmds"][:3] != ["9f"] * 3:
+        p.append("the flash saw commands %s, want 9f x 3" % res["cmds"][:3])
+    if res["pcrx"][:9] != direct_rx[:9]:
+        p.append("the PC's bytes %s != tb_t0's lane-0 RX %s (first 9)"
+                 % (" ".join("%02X" % x for x in res["pcrx"][:9]),
+                    " ".join("%02X" % x for x in direct_rx[:9])))
+    return p
+
+
+def eth_judge(dump):
+    p, frs = E.frame_judge(dump, first=True)
+    good = [f for f in frs if len(f) == 64 and f[:60] == E.FRAME]
+    if good:
+        f = good[0]
+        print("    routed pins: frame %s, FCS %s" % (E.parse_eth(f), f[-4:].hex()))
+        if not E.nonvacuity(f):
+            p.append("NON-VACUITY: a flipped payload bit still passes the FCS check")
+        tp = E.tpidl(dump, f)
+        print("    TP_IDL: %s cycles after the last bit (15..22)" % tp)
+        if tp is None or not 15 <= tp <= 22:
+            p.append("TP_IDL %s cycles, want 15..22" % tp)
+    return p
+
+
+def main():
+    banner("iverilog", "vvp")
+    print()
+    print("=" * 78)
+    print("BENCH SWITCHBOARD -- pe_bench_core in simulation (spiflash, 10baset, must-fires)")
+    print("=" * 78)
+    probs = []
+    tmp = tempfile.mkdtemp(prefix="pe_benchcore_")
+
+    # ---- the schedules, recorded on tb_t0 ----
+    print("\n  push schedules (tb_t0 + pushlog_mon)")
+    feeds = {}
+    vlog = None
+    for prog in ("spiflash", "10baset"):
+        d = BF.derive(prog, tmp, vlog)
+        vlog = d["vvp"]
+        n = len(d["entries"])
+        print("    %-8s %d pushes + mark at %d; first offsets %s; direct lane-0 RX %d bytes"
+              % (prog, n - 1, d["entries"][-1][0], [e[0] for e in d["entries"][:4]], len(d["direct_rx"])))
+        if n < 2:
+            d["problems"].append("no push recorded")
+        for x in d["problems"]:
+            print("    *** %s: %s" % (prog, x))
+        probs += ["schedule %s: %s" % (prog, x) for x in d["problems"]]
+        d["feed"] = BF.write_hex(os.path.join(tmp, "%s_feed.hex" % prog), d["entries"])
+        feeds[prog] = d
+    sf, eth = feeds["spiflash"], feeds["10baset"]
+
+    print("\n  builds (MF 0..4)")
+    vvp = {mf: build(tmp, mf) for mf in range(5)}
+
+    # ---- pass arms ----
+    print("\n  pass arm: spiflash through the switchboard")
+    res = sim(vvp[0], sf["img"], run_args(sf, sf["feed"], len(sf["entries"]), ["+RELOADCHK=1"]),
+              est_cycles(sf["ncyc"], 2))
+    print("    %s" % (res["status"] or "no STATUS line"))
+    print("    PC bytes: %s" % " ".join("%02X" % x for x in res["pcrx"][:12]))
+    pr = bench_problems(res) + spiflash_judge(res, sf["direct_rx"])
+    for x in pr:
+        print("    *** " + x)
+    probs += ["spiflash: " + x for x in pr]
+
+    print("\n  pass arm: 10baset through the switchboard")
+    dump = os.path.join(tmp, "eth_bench.bin")
+    res = sim(vvp[0], eth["img"], run_args(eth, eth["feed"], len(eth["entries"]), ["+DUMP=%s" % dump]),
+              est_cycles(eth["ncyc"], 1))
+    print("    %s" % (res["status"] or "no STATUS line"))
+    pr = bench_problems(res)
+    pr += eth_judge(dump) if os.path.isfile(dump) else ["no dump written"]
+    for x in pr:
+        print("    *** " + x)
+    probs += ["10baset: " + x for x in pr]
+
+    # ---- must-fires ----
+    print("\n  must-fires")
+    try:
+        ovf = BF.write_hex(os.path.join(tmp, "spiflash_overfill_feed.hex"), BF.overfill(sf["entries"]))
+        n_ovf = len(BF.overfill(sf["entries"]))
+    except ValueError as e:
+        ovf, n_ovf = None, 0
+        probs.append("must-fire txfull could not be built: %s" % e)
+        print("    txfull     *** NOT BUILT: %s" % e)
+    arms = [("offdrive", 1, sf["img"], run_args(sf, sf["feed"], len(sf["entries"])), {"UNENABLED"}),
+            ("loaddrive", 2, sf["img"], run_args(sf, sf["feed"], len(sf["entries"])), {"LOADDRIVE"}),
+            ("badck", 3, None, ["+NORUN=1"], {"RCK", "FCK"}),
+            ("in8", 4, None, ["+NORUN=1"], {"IN8"})]
+    if ovf:
+        arms.append(("txfull", 0, sf["img"], run_args(sf, ovf, n_ovf), {"TXFULL"}))
+    for name, mf, img, plus, want in arms:
+        r = sim(vvp[mf], img, plus, est_cycles(sf["ncyc"], 1 if img else 0))
+        got = set(r["fails"])
+        fired = r["end"] and want <= got
+        print("    %-10s %s" % (name, ("RED: %s" % ", ".join(sorted(want))) if fired
+                                  else "*** SURVIVED (tags %s, want %s)" % (sorted(got), sorted(want))))
+        if not fired:
+            probs.append("must-fire %s survived" % name)
+
+    print()
+    for x in probs:
+        print("  *** %s" % x)
+    print("=" * 78)
+    print("  GATE bench-core: %s" % ("PASSED" if not probs else "FAILED"))
+    return 0 if not probs else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
