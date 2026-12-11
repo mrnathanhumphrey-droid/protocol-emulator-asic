@@ -2033,14 +2033,25 @@ def main():
     nowj = lambda n: [v.get("max_late_pin") for _k, v in sorted(
         (str(l), x) for l, x in BB.image_budget(corpus[n])["lanes"].items())]
     off = [n for n in gated if pinj(n) != nowj(n)]       # unmutated: the record is current
+    # 12-10 (POS-1 item 2): with the branch-1 budget per victim no corpus UART lane has a late
+    # ARM word, so the gate has nothing to lower in the record. Its teeth are tested where ARMs
+    # ARE late: under the conservative image-wide budget (branch_budget.BR1_SELF_MUT, sound,
+    # the pre-12-10 one), gate on vs gate off -- the record's currency stays check 5's.
+    BB.BR1_SELF_MUT = True
+    try:
+        base = {n: nowj(n) for n in gated}
+    finally:
+        BB.BR1_SELF_MUT = False
     for mname, attr, val in (("M_LC_ARMGATE_OFF", "ARMGATE_MUT", True),
                              ("M_LC_UART_FRAME_SHORT", "UART_FRAME_MUT", 1)):
         old = getattr(BB, attr)
         setattr(BB, attr, val)
+        BB.BR1_SELF_MUT = True
         try:
-            st = [n for n in gated if pinj(n) != nowj(n)]
+            st = [n for n in gated if base[n] != nowj(n)]
         finally:
             setattr(BB, attr, old)
+            BB.BR1_SELF_MUT = False
         print("  arming premise (ArmSplit, generic lanes): %s -> %d image(s) stale: %s"
               % (mname, len(st), ", ".join(st)))
         kills.append((mname, bool(st) and not off, "%s: %d image(s) stale" % (attr, len(st))))

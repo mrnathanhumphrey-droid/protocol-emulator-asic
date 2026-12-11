@@ -62,8 +62,11 @@
      windowed ARM's hi, plain or FALLTHROUGH); the window certificate's certain hits cover the
      spec's lo; `else abort` certified with no premise in the stamp (the counter's floor,
      lane_cert.win_edge_floors -- with it off the window is uncertified); `else continue`
-     UNCERTIFIED until its early-fire release is priced (LATER-10); a 1800-cycle hi takes a
+     certified since 12-10 (C18); a 1800-cycle hi takes a
      prescale (P2), certified (must-fire M_PC_WITHIN_LO_PASS: the WIN dropped -> red)
+  C18 POS-1 item 2 (12-10): the WIN-form `else continue` certified with no premise -- the
+     branch-1 budget per victim, the drain judged on the pin-touching words (must-fire
+     M_PC_WINC_ALLWORDS: judged on every word -> no drain, red)
 Must-fires added 11-15: M_PC_WITHIN_LO_PASS (lo > 0 without a datasheet compiles), and pe_asm's
 M_ASM_MOD_ANY_OP / M_ASM_MOD_ANY_VALUE (the mod field's two refusals), each killed by C10
 Must-fires: every compile.MUTANTS entry, run IN-PROCESS through the same judge, turns this gate red.
@@ -106,6 +109,7 @@ SCRATCH_MUTANTS = {
     "M_PC_A2_NOPREM": "killed in-process by this gate (C11: A2 and the window certificate disagree)",
     "M_PC_FT_EDGEONLY": "killed in-process by this gate (C13: else continue does not certify)",
     "M_PC_WIN_INWARD": "killed in-process by this gate (C16: a legal B reads EARLY / LATE)",
+    "M_PC_WINC_ALLWORDS": "killed in-process by this gate (C18: WIN-form continue finds no drain)",
     "M_ASM_MOD_ANY_OP": "pe_asm.MODS_MUT, killed in-process by this gate (C10)",
     "M_ASM_MOD_ANY_VALUE": "pe_asm.MODS_MUT, killed in-process by this gate (C10)",
 }
@@ -706,7 +710,7 @@ def c17():
     """POS-1 (12-10): `within (lo, hi)` with lo > 0 and no peer premise lowers onto the window
     counter -- WIN, A's LEVEL, the windowed ARM -- read back from the image; `else abort`
     certified with no premise (the counter's floor, lane_cert.win_edge_floors); `else continue`
-    stamped UNCERTIFIED until its early-fire release is priced (LATER-10); a hi past x1's field
+    certified since 12-10 (C18); a hi past x1's field
     takes a prescale (P2). Must-fire M_PC_WITHIN_LO_PASS (the WIN dropped) -> red."""
     import lane_cert as LC
     probs = []
@@ -725,11 +729,7 @@ def c17():
             if r["stamp"].get("premises"):
                 probs.append("%s: a premise in the stamp %s -- the WIN form rests on none"
                              % (tag, r["stamp"]["premises"]))
-        else:
-            say("  C17 else continue: stamp %s (owed: the windowed FALLTHROUGH ARM's early-fire "
-                "release, LATER-10)" % r["stamp"]["status"])
-            if r["stamp"]["status"] == "certified":
-                probs.append("%s: certified before its early-fire release is priced" % tag)
+        # else continue: certified since 12-10 -- judged in C18
     try:
         r = C.compile_spec(body(WIN_LONG), seed=7)
         probs += c17_readback("C17 long window", r, "abort")
@@ -753,6 +753,52 @@ def c17():
             pass
         finally:
             LC.WIN_FLOOR_MUT = False
+            C._BB_CACHE.clear()
+    return probs
+
+
+def c18():
+    """POS-1 item 2 (12-10): `within (lo, hi) else continue` in the WIN form CERTIFIES with no
+    peer premise -- the branch-1 budget per victim (hB charges only OTHER lanes' refills:
+    Port.charge, BufEng.chargeB) and the drain judged on the observable J (the pin-touching
+    words: an early fire refetches the no-op PC+1, late but driving nothing). The generated drain
+    is > 0, every pin word of the lane on time, the stamp certified. Must-fire
+    M_PC_WINC_ALLWORDS (the drain judged on every word, the no-op included) -> no drain, red."""
+    probs = []
+    try:
+        r = C.compile_spec(body(WIN_LO % "continue"), seed=7)
+    except C.Refused as e:
+        return ["C18 else continue refused: %s" % e]
+    probs += c17_readback("C18 else continue", r, "continue")
+    wb = r["within_budget"] or {}
+    lanes = sorted({x["lane"] for x in r["windows"]})
+    if wb.get("B") is None:
+        probs.append("C18 else continue: no certificate (%s)" % (wb.get("reason") or "")[:110])
+    elif any(wb["lanes"][ln].get("max_late_pin") for ln in lanes):
+        probs.append("C18 else continue: a pin word late %s" % [wb["lanes"][ln].get("max_late_pin")
+                                                              for ln in lanes])
+    if r["stamp"]["status"] != "certified" or not r["cert"]["within"].startswith("certified"):
+        probs.append("C18 else continue: stamp %s, within %r" % (r["stamp"]["status"],
+                                                                r["cert"]["within"][:100]))
+    d = sorted({x.get("drain") for x in r["windows"]})
+    if not d or not all(d):
+        probs.append("C18 else continue: drain %s (an early fire's PC+1 needs one)" % d)
+    say("  C18 else continue (WIN form): drain %s, stamp %s, A2 %s" % (d, r["stamp"]["status"],
+                                                                      r["cert"]["A2"][:70]))
+    # the per-victim budget is what carries it: the self-count restored -> uncertified
+    if not C.MUT:
+        import branch_budget as BB
+        BB.BR1_SELF_MUT = True
+        try:
+            C._BB_CACHE.clear()
+            r2 = C.compile_spec(body(WIN_LO % "continue"), seed=7)
+            if r2["stamp"]["status"] == "certified":
+                probs.append("C18 with branch_budget's self-count restored the continue window "
+                             "still certifies -- the per-victim budget is not what carries it")
+        except C.Refused:
+            pass
+        finally:
+            BB.BR1_SELF_MUT = False
             C._BB_CACHE.clear()
     return probs
 
@@ -786,7 +832,7 @@ def c15():
 #: the must-fire runs' section order (judge(first_red=True)): the static checks first, the
 #: slot-off/on C13 windows last (11-22: ~140 s of each ~150 s judge)
 FAST_FIRST = ("C16", "C2", "C3", "C4", "C5", "C6", "C8", "C7", "C9", "C1", "C12", "C14", "C15",
-              "C17", "C10", "C11", "C13")
+              "C17", "C18", "C10", "C11", "C13")
 
 
 def judge(first_red=False):
@@ -945,7 +991,7 @@ def judge(first_red=False):
         return probs
 
     sections = [("C1", s_c1), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
-                ("C14", c14), ("C15", c15), ("C16", c16), ("C17", c17), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
+                ("C14", c14), ("C15", c15), ("C16", c16), ("C17", c17), ("C18", c18), ("C8", s_c8), ("C7", s_c7), ("C9", s_c9),
                 ("C2", s_c2), ("C3", s_c3), ("C4", s_c4), ("C5", s_c5), ("C6", s_c6)]
     if first_red:
         sections.sort(key=lambda s: FAST_FIRST.index(s[0]))
@@ -1007,7 +1053,7 @@ def main() -> int:
     if probs:
         print("GATE poset_compile: FAILED (%d)" % len(probs))
         return 1
-    print("GATE poset_compile: PASSED (C1-C17; %d / %d mutants killed)" % (len(C.MUTANTS) + len(ASM_MUTANTS), len(C.MUTANTS) + len(ASM_MUTANTS)))
+    print("GATE poset_compile: PASSED (C1-C18; %d / %d mutants killed)" % (len(C.MUTANTS) + len(ASM_MUTANTS), len(C.MUTANTS) + len(ASM_MUTANTS)))
     return 0
 
 

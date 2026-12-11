@@ -67,7 +67,8 @@ MUTANTS = ("M_PC_NO_CYCLE",      # cycles not refused
            "M_PC_FTPC1_PASS",      # a FALLTHROUGH ARM at another ARM's PC+1 not refused
            "M_PC_A2_NOPREM",       # A2's line ignores the window's premise gaps (two verdicts)
            "M_PC_FT_EDGEONLY",     # `else continue`: the drain on the edge path only (PC+1 left at D*)
-           "M_PC_WIN_INWARD")      # P1: the window's ticks rounded inward (a legal B can be flagged)
+           "M_PC_WIN_INWARD",      # P1: the window's ticks rounded inward (a legal B can be flagged)
+           "M_PC_WINC_ALLWORDS")   # POS-1 item 2: WIN-form continue's drain judged on every word
 MUT = os.environ.get("POSET_COMPILE_MUTANT", "")
 if MUT and MUT not in MUTANTS:
     raise SystemExit("poset compile: unknown mutant %r" % MUT)
@@ -670,11 +671,18 @@ def windows(stmts, lowered, route, hz, arm="late", drain="auto", premise="datash
 
 
 def _j1(w, sid):
-    """every lane holding a window of statement `sid` certifies at J 1"""
+    """every lane holding a window of statement `sid` certifies at J 1. POS-1 item 2 (12-10): a
+    WIN-form `else continue` takes its observable J (lane_j_pin: the pin-touching words,
+    NopSplit -- A2's lane_j_obs): its timeout path's no-op PC+1 is refetched after an early fire,
+    whose lateness no drain removes and no wire sees; the image must still be certified"""
     if not w or w["budget"]["B"] is None:
         return False
-    lanes = {x["lane"] for x in w["windows"] if x["sid"] == sid}
-    return all(w["budget"]["lanes"][ln]["max_late"] == 0 for ln in lanes)
+    mine = [x for x in w["windows"] if x["sid"] == sid]
+    lanes = {x["lane"] for x in mine}
+    pin = (mine and all(x.get("form") == "win" and x.get("else") == "continue" for x in mine)
+           and MUT != "M_PC_WINC_ALLWORDS")
+    key = "max_late_pin" if pin else "max_late"
+    return all(w["budget"]["lanes"][ln][key] == 0 for ln in lanes)
 
 
 def _windows(stmts, lowered, route, hz, arm="late", drain=0, premise="datasheet", ready=False):

@@ -81,6 +81,9 @@ SLOT_PC3_MUT = False
 SLOT_BRPC1_MUT = False
 
 
+#: must-fire switch (POS-1 item 2): the branch-1 budget counts the victim's OWN late words again
+#: (image-wide, as before 12-10) -- sound but not what hB needs; per victim is BV[y]
+BR1_SELF_MUT = False
 #: must-fire switch (gate_lane_cert check 26): the three FT premise refusals off
 FT_PREM_MUT = False
 #: 12-06 (K6 run of record, slot_on_composition_k6; Nathan's go): the renaming premises RETIRED
@@ -1066,7 +1069,15 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         usb_rx_late = last.get("usb_rx_late", 0)
         usb_arm_margin = min(last.get("arm_margins") or [0])
     generic = [l for l in lanes if not (usb and l == I.USB_LANE)]
+    # ⭐ PER-VICTIM BRANCH-1 BUDGET (POS-1 item 2, 12-10). hB, the premise every lane's lateness
+    # bound takes (GapRun / K6Wait.chargeSumT6), caps chargeSum y: the branch-1 refills granted to
+    # lanes OTHER than y (Port.charge: `w ≠ y`; BufEng.chargeB alike). The image-wide count
+    # charged each lane for its own late words too -- sound, never required: a lane's own
+    # branch-1 refill is the fetch it waits for. BV[y] counts the other lanes' late words per
+    # 23 + BV[y] window (Br1Sep). The image's B (A2, the record, the stamp) is max over BV: each
+    # lane's own budget is <= it. Must-fire switch BR1_SELF_MUT: the self-count restored.
     B = k["l_refill"] * usb_n
+    BV = {l: B for l in generic}
     R = {l: k["R_base"] for l in generic}
     SB = {l: 0 for l in generic}          # the guaranteed slot's charge on lane l (per victim)
     # the certificate's trace (Wilson 11-17, check 10 end to end): calls to the timeout rule
@@ -1081,7 +1092,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             # valid by its release + flush_refill_late + B (FlushLate.flush_head_late); the
             # timeout's decision only disarms, so PC+1 waits one more decision (disarm_noDec)
             fts = LC.ft_paths(g, I)
-            Bl = B + SB[l]
+            Bl = BV[l] + SB[l]
             floor = {c2: LC.ft_flush_late(Bl) for _c1, c2 in fts.values() if c2 in g}
             xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
             while True:
@@ -1133,6 +1144,8 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 K = Kn
             Rn[y] = K - 1
         late = sum(LC.br1_window_count(graphs[l][0], graphs[l][2], lat[l], 23 + B) for l in generic)
+        late_v = {y: sum(LC.br1_window_count(graphs[l][0], graphs[l][2], lat[l], 23 + BV[y])
+                         for l in generic if l != y or BR1_SELF_MUT) for y in generic}
         if usb and late:
             return {"B": None, "reason": "a non-USB lane is late beside the USB receive (its refills "
                     "would charge the USB lane: not covered)", "lanes": {}}
@@ -1140,7 +1153,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         if SLOT:
             fpa = SLOT_PER_ARM if SLOT_PER_ARM is not None else k["slot_fetches_per_arm"]
             per = {l: fpa * arm_window_count(graphs[l][0], graphs[l][2], lat[l],
-                                                      23 + B + SB[l], I) for l in generic}
+                                                      23 + BV[l] + SB[l], I) for l in generic}
             if usb and any(per.values()):
                 return {"B": None, "reason": "guaranteed slot: a non-USB lane's ARM fetches "
                         "beside the USB receive (they would charge the USB lane: not covered)",
@@ -1152,8 +1165,9 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             # Slot.chargeS_le: SLOT_CHARGE per fetch for another lane (proof_constants)
             SBn = {l: k["slot_charge"] * sum(n for z, n in per.items() if z != l or SLOT_SELF)
                    for l in generic}
-        Bn = k["l_refill"] * (late + usb_n)
-        if Bn == B and Rn == R and SBn == SB:
+        BVn = {y: k["l_refill"] * (late_v[y] + usb_n) for y in generic}
+        Bn = max(BVn.values()) if BVn else k["l_refill"] * usb_n
+        if Bn == B and BVn == BV and Rn == R and SBn == SB:
             out = {}
             for l in generic:
                 ag = arm_gate(img, l, graphs[l], lat[l], I)
@@ -1223,7 +1237,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         if Bn > LIMIT or any(v > LIMIT for v in Rn.values()):
             return {"B": None, "reason": "no finite B (B %d -> %d, max R %d)"
                     % (B, Bn, max(Rn.values())), "lanes": {}}
-        B, R, SB = Bn, Rn, SBn
+        B, BV, R, SB = Bn, BVn, Rn, SBn
     return {"B": None, "reason": "no fixpoint in %d rounds (B %d)" % (iters, B), "lanes": {}}
 
 
