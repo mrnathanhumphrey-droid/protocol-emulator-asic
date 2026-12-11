@@ -245,7 +245,8 @@ def _programs():
         # (1) IN, DE uo_out[1] (9) -> AA20 (2) PP. Recorded on tb_t0 with no peer (the TX lane's pops
         # are its own clock's), three messages; the arm runs PEER 18 (two MAX3485s back to back).
         "rs485": dict(gen=BP.Rs485.GEN, name=BP.Rs485.NAME, image=BP.Rs485.image,
-                      ncyc=3 * (len(BP.Rs485.MSG) * 10 + 1 + BP.Rs485.GAP_BITS) * 521 + 2000,
+                      # three whole messages; the run ends 20 bits into the third gap (not mid-message)
+                      ncyc=(3 * (len(BP.Rs485.MSG) * 10 + 1 + BP.Rs485.GAP_BITS) - 40) * 521,
                       t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.Rs485.MSG),
                       table=[tbyte(PP, 8), tbyte(IN, 3), tbyte(PP, 9), 0, 0, 0, 0, 0],
                       bench_plus=["+PEER=18", "+PULLUP=02"]),

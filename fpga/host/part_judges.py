@@ -472,7 +472,7 @@ def can_frame_bits(can_id=CAN_ID, data=CAN_DATA):
 
 def can_rx(pc, cfg):
     """fpga/sim/bench_progs.CanAck: the PC gets each received frame's destuffed bits SOF..CRC,
-    LSB-first, 7 bytes a frame (50 bits). Per 7-byte group: the bits; its CRC15 recomputed here
+    LSB-first, 7 bytes a frame (50 bits; the 7th push carries 2 bits, in its top two). Per 7-byte group: the bits; its CRC15 recomputed here
     (ISO 11898-1: x^15+x^14+x^10+x^8+x^7+x^4+x^3+1, init 0, over SOF..data) == the frame's; the
     ID / DLC / data == the dongle's frame. Pass: >= cfg["can_good"] (default 1) good frames and,
     unless cfg["can_fault"], none bad. (Whether the DONGLE saw our ACK is the dongle's own
@@ -482,8 +482,12 @@ def can_rx(pc, cfg):
     per = (nb + 7) // 8
     groups = [pc[i:i + per] for i in range(0, len(pc) - per + 1, per)]
     good, bad = 0, []
+    r = nb % 8 or 8                      # the last push's bit count (50 = 6 x 8 + 2)
+    # an n-bit LSB-first push shifts in at bit 7: its n bits sit in bits 8-n .. 7 (the low bits
+    # are the register's leftovers -- 12-11 sim: the 2-bit tail read 3A, its top bits 00)
+    pos = lambda k: (k % 8) if k < nb - r else (8 - r) + (k - (nb - r))
     for g in groups:
-        bits = [(g[k // 8] >> (k % 8)) & 1 for k in range(nb)]
+        bits = [(g[k // 8] >> pos(k)) & 1 for k in range(nb)]
         crc_ok = can_crc15(bits[:-15]) == sum(b << (14 - k) for k, b in enumerate(bits[-15:]))
         if bits == want and crc_ok:
             good += 1

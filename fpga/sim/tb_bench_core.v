@@ -568,8 +568,7 @@ module tb_bench_core;
   endfunction
   always @(negedge clk) cn_dtx_sh <= {cn_dtx_sh[62:0], cn_dtx};
   task can_step;
-    reg wb, nb, rx;
-    integer frlen;
+    integer frlen, nb;                 // (12-11: nb was a 1-bit reg -- the dongle never sent)
     begin
       frlen = 90;
       cn_t = cyc - cn_start;
@@ -623,22 +622,24 @@ module tb_bench_core;
   // Per message: RSDE <n> <DE rise -> first start edge, cycles> <DE fall - (last start edge + 10
   // bits), cycles>; RSERR <cycle> if DI moves while DE is low.
   integer    rs_d, rs_n, rs_rise, rs_lead, rs_last_start;
-  reg        rs_de_p, rs_di_p, rs_in_msg;
+  reg        rs_de_p, rs_di_p, rs_in_msg, rs_seen;
+  integer    rs_frame_end;
   reg [63:0] rs_bus_sh;
   task rs485_step;
     reg di, de;
     begin
       di = line[0] !== 1'b0; de = line[2] === 1'b1;
       if (de && !rs_de_p) begin rs_rise = cyc; rs_lead = -1; rs_in_msg = 1'b1; end
-      if (rs_in_msg && di != rs_di_p && !di) begin                     // a start edge
+      if (rs_in_msg && di != rs_di_p && !di && cyc >= rs_frame_end) begin   // a START bit's edge
         if (rs_lead < 0) rs_lead = cyc - rs_rise;
-        rs_last_start = cyc;
+        rs_last_start = cyc; rs_frame_end = cyc + 10 * 521 - 260;          // inside the frame until then
+        rs_seen = 1'b1;
       end
       if (!de && rs_de_p && rs_in_msg) begin
         $display("RSDE %0d %0d %0d", rs_n, rs_lead, cyc - (rs_last_start + 10 * 521));
         rs_n = rs_n + 1; rs_in_msg = 1'b0;
       end
-      if (!de && di != rs_di_p) $display("RSERR %0d DI moved with DE low", cyc);
+      if (rs_seen && run_armed && !de && di != rs_di_p) $display("RSERR %0d DI moved with DE low", cyc);
       rs_bus_sh = {rs_bus_sh[62:0], de ? di : 1'b1};
       peer_oe[1] = 1'b1; peer_v[1] = rs_bus_sh[rs_d];
       rs_de_p = de; rs_di_p = di;
@@ -941,7 +942,7 @@ module tb_bench_core;
     if (!$value$plusargs("NECSTART=%d", nec_start)) nec_start = 300000;
     if (!$value$plusargs("RSD=%d", rs_d)) rs_d = 6;
     rs_n = 0; rs_rise = 0; rs_lead = -1; rs_last_start = 0; rs_de_p = 1'b0; rs_di_p = 1'b1;
-    rs_in_msg = 1'b0; rs_bus_sh = {64{1'b1}};
+    rs_in_msg = 1'b0; rs_bus_sh = {64{1'b1}}; rs_seen = 1'b0; rs_frame_end = 0;
     if (!$value$plusargs("CANNB1=%d", cn_nb1)) cn_nb1 = 0;
     if (!$value$plusargs("CANNB2=%d", cn_nb2)) cn_nb2 = 0;
     if (cn_nb1 > 0 && $value$plusargs("CANBITS1=%s", cn_file)) $readmemb(cn_file, cn_w1, 0, cn_nb1 - 1);

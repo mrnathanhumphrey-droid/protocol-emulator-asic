@@ -673,6 +673,7 @@ class CanAck:
     D = 120
     ID, DLC, DATA = 0x123, 2, (0xA5, 0x5A)
     EPS = (5, 1000)
+    IDLE_BITS = 11
     DECL = dict(sp=(3, 4), t_loop_ns=255, len_m=1)
     WINDOW = (1 << 24) - 4096
 
@@ -715,8 +716,21 @@ class CanAck:
         e = (LC.SYNC_MAX - LC.SYNC_MIN) + LC.CAN_ACK_RUN * d * Fraction(*cls.EPS)
         W = (d - d // 2) + math.ceil(e)
         k = 1 + len(rx)                                  # the branch's word index
+        # NO ACK (a CRC or stuff error): wait for BUS IDLE -- IDLE_BITS consecutive recessive
+        # samples one bit apart, a dominant one restarting the count -- before re-arming on the next
+        # SOF. 12-11 sim (can_stufferr): re-arming at once caught a falling edge inside the rest of
+        # the bad frame and lost the NEXT good frame. (ISO 11898-1: a node integrates to the bus
+        # after 11 recessive bits.)
+        idle0 = k + 1
+        # each step: a no-op, then BRANCH_BIT RX == 0 -> back to idle0 (the ISA refuses branch ->
+        # branch chains, so a no-op sits between); one step = one bit (d)
+        idle = []
+        for _ in range(cls.IDLE_BITS):
+            idle += [I.act(I.OP_LEVEL, I.PIN_NONE, 0, d - I.BR_W_MIN),
+                     I.act_branch_bit(cls.RX, 0, idle0, I.BR_W_MIN)]
+        ack = idle0 + len(idle) + 1
         return ([I.act_arm(cls.RX, 0, 0, half=True)] + rx +
-                [I.act_branch_bit(I.VPIN_CRC_OK, 1, k + 2, W), I.act(I.OP_REARM, 0, 1, 20),
+                [I.act_branch_bit(I.VPIN_CRC_OK, 1, ack, W)] + idle + [I.act(I.OP_REARM, 0, 1, 20),
                  I.act(I.OP_LEVEL, cls.TX, 0, d), I.act(I.OP_LEVEL, cls.TX, 1, d),
                  I.act(I.OP_REARM, 0, 1, 20)])
 
@@ -782,7 +796,9 @@ class Rs485:
         from gate_j_program import D_STAR
         import clock
         T = clock.per_rate(115200, clock.target_hz("fpga"))
-        tx = [(I.OP_LEVEL, cls.DE, 1, T, 0)]
+        # TX to its IDLE level (high) first: uo_out resets LOW, and a low DI when DE rises is a
+        # false start bit on the bus (12-11 sim: the receiver framed garbage)
+        tx = [(I.OP_LEVEL, cls.TX, 1, D_STAR, 0), (I.OP_LEVEL, cls.DE, 1, T, 0)]
         for _ in cls.MSG:
             tx += [(I.OP_LEVEL, cls.TX, 0, T, 0)] + [(I.OP_SHIFT, cls.TX, 0, T, 0, 7)] * 8 + \
                 [(I.OP_LEVEL, cls.TX, 1, T, 0)]

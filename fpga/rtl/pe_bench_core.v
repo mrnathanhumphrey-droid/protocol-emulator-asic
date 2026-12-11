@@ -43,7 +43,8 @@
 //            feeder starts), so an offset recorded there (fpga/sim/bench_feed.py) means the same
 //            cycle here. A push found late (its cycle already past) still goes out, and sets the
 //            sticky `late` bit the PC reads back: the run does not count.
-//   HOST_RX  pe_fpga_core's decoder: 12-bit frames, LSB first, {marker, kind[2:0], data}. Lane-0
+//   HOST_RX  pe_fpga_core's decoder: 12-bit frames, LSB first, {marker, kind[2:0], data}. Every lane's
+//            (12-11; was lane 0's only)
 //            RX payload bytes go out of the board UART RAW. Status frames are OR-ed into `st_or`
 //            (underrun = bit 1, TX-full = bit 4, ...: HOST_INTERFACE "The status byte"), cleared
 //            at each 'G', sent as the 'S' trailer at a run's end and read back by '?'.
@@ -690,7 +691,10 @@ module pe_bench_core #(
   // ============================================================== the FIFO
   reg [7:0]  fifo [0:1023];
   reg [9:0]  wp, rp;
-  wire       f_chip  = f_ok && !f_marker && f_kind == 3'd0 && !loading;   // lane-0 payload
+  // ⭐ 12-11: EVERY lane's payload (kind = the lane, 0..4), not lane 0's only: CAN receives on
+  // CAN_LANE (1), RS-485's receive lane is 1. A parked lane pushes nothing, so a lane-0 program's
+  // stream is unchanged. (A glue change: the switchboard needs a REBUILD.)
+  wire       f_chip  = f_ok && !f_marker && f_kind <= 3'd4 && !loading;   // any lane's payload
   reg        pend_v;
   reg [7:0]  pend_d;
   wire       c_push  = !sq_push && (pend_v || f_chip);
