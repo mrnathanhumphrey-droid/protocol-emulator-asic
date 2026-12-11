@@ -50,6 +50,8 @@
  *                         +CANACKBIT, +CANERR (per mille), +CANN, +CANSTART, +CANTD / +CANRD. CANACK lines.
  *   +PEER=18              RS-485: two MAX3485s (A: DI board 0, DE board 2; B's RO board 1, +RSD late).
  *                         RSDE / RSERR lines.
+ *   +PEER=19              the TI INA233 (PMBus with PEC; MFR_CALIBRATION D4h R/W, TI_MFR_ID E0h) on
+ *                         SCL board 0 / SDA board 1, address +I2CA (set 40). INAEV / VERDICT-LOW lines.
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
@@ -646,6 +648,95 @@ module tb_bench_core;
     end
   endtask
 
+  // ---- PEER 19: the TI INA233 (SBOS790A Table 6-4) on SCL board 0 / SDA board 1, address +I2CA
+  // (default 40h): WRITE WORD = addr cmd lo hi PEC -- the PEC (CRC-8 07h over every byte from the
+  // address) ACKed only if right (NACK otherwise: printed PECBAD); D4h (MFR_CALIBRATION) stored;
+  // READ WORD = addr cmd Sr addr+R, then lo hi PEC (the PEC over addr, cmd, addr+R, lo, hi).
+  // Registers: D4h (R/W, power-on 0001h), E0h TI_MFR_ID 5449h, 19h CAPABILITY B0h (byte), others 0.
+  // Drives SDA low only. INAEV lines; VERDICT-LOW if the chip's uo_out[3] is ever pulled low.
+  reg        in_scl_p, in_sda_p, in_rd;
+  integer    in_st, in_n, in_k;
+  reg [7:0]  in_sh, in_out, in_cmd, in_crc, in_lo, in_hi, in_rcrc;
+  reg [15:0] in_cal, in_word;
+  reg [7:0]  in_rb [0:2];
+  reg        in_vlow = 1'b0;
+  function [7:0] in_crc8(input [7:0] c, input [7:0] b);
+    integer q; reg [7:0] r;
+    begin
+      r = c ^ b;
+      for (q = 0; q < 8; q = q + 1) r = r[7] ? ((r << 1) ^ 8'h07) : (r << 1);
+      in_crc8 = r;
+    end
+  endfunction
+  task ina_step;
+    reg scl, sda;
+    begin
+      scl = (line[I_SCL] !== 1'b0); sda = (line[I_SDA] !== 1'b0);
+      if (scl && in_scl_p && in_sda_p && !sda) begin                 // START / Sr
+        $display("INAEV %0d %0s", cyc, in_st == 0 ? "S" : "Sr");
+        if (in_st == 0) in_crc = 8'h00;
+        in_st = 1; in_n = 0; in_sh = 8'h00; peer_oe[I_SDA] = 1'b0;
+      end else if (scl && in_scl_p && !in_sda_p && sda) begin        // STOP
+        in_st = 0; peer_oe[I_SDA] = 1'b0;
+        $display("INAEV %0d P", cyc);
+      end else if (scl && !in_scl_p) begin
+        if (in_st == 1 || in_st == 3) begin in_sh = {in_sh[6:0], sda}; in_n = in_n + 1; end
+        else if (in_st == 6) begin
+          if (sda) begin in_st = 8; $display("INAEV %0d NACK", cyc); end else in_st = 7;
+        end
+      end else if (!scl && in_scl_p) begin
+        if (in_st == 1 && in_n == 8) begin                           // the address byte
+          in_rd = in_sh[0];
+          if (in_sh[7:1] == ic_a7[6:0]) begin
+            in_crc = in_crc8(in_crc, in_sh);
+            peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; in_st = 2;
+          end else in_st = 8;
+        end else if (in_st == 3 && in_n == 8) begin                  // a written byte
+          if (in_k == 0) begin in_cmd = in_sh; in_crc = in_crc8(in_crc, in_sh); end
+          else if (in_k == 1) begin in_lo = in_sh; in_crc = in_crc8(in_crc, in_sh); end
+          else if (in_k == 2) begin in_hi = in_sh; in_crc = in_crc8(in_crc, in_sh); end
+          in_k = in_k + 1;
+          if (in_k == 4) begin                                       // the PEC
+            if (in_sh == in_crc) begin
+              if (in_cmd == 8'hD4) in_cal = {in_hi, in_lo};
+              $display("INAEV %0d W %02x %02x%02x PECOK", cyc, in_cmd, in_hi, in_lo);
+              peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; in_st = 4;
+            end else begin
+              $display("INAEV %0d W %02x PECBAD got %02x want %02x", cyc, in_cmd, in_sh, in_crc);
+              in_st = 8;                                             // NACK the PEC
+            end
+          end else begin peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; in_st = 4; end
+        end else if (in_st == 2 || in_st == 4) begin                 // the end of our ACK
+          peer_oe[I_SDA] = 1'b0;
+          if (in_st == 2 && in_rd) begin
+            in_word = (in_cmd == 8'hD4) ? in_cal : (in_cmd == 8'hE0) ? 16'h5449 :
+                      (in_cmd == 8'h19) ? 16'h00B0 : 16'h0000;
+            in_rb[0] = in_word[7:0]; in_rb[1] = in_word[15:8];
+            in_rb[2] = in_crc8(in_crc8(in_crc, in_rb[0]), in_rb[1]);
+            $display("INAEV %0d R %02x %04x PEC %02x", cyc, in_cmd, in_word, in_rb[2]);
+            in_k = 0; in_out = in_rb[0];
+            peer_oe[I_SDA] = !in_out[7]; peer_v[I_SDA] = 1'b0; in_n = 1; in_st = 5;
+          end else begin
+            if (in_st == 2) in_k = 0;
+            in_st = 3; in_n = 0; in_sh = 8'h00;
+          end
+        end else if (in_st == 5) begin
+          if (in_n < 8) begin peer_oe[I_SDA] = !in_out[7 - in_n]; peer_v[I_SDA] = 1'b0; in_n = in_n + 1; end
+          else begin peer_oe[I_SDA] = 1'b0; in_st = 6; end
+        end else if (in_st == 7) begin                               // after the master's ACK
+          in_k = in_k + 1;
+          in_out = (in_k < 3) ? in_rb[in_k] : 8'hFF;
+          peer_oe[I_SDA] = !in_out[7]; peer_v[I_SDA] = 1'b0; in_n = 1; in_st = 5;
+        end
+      end
+      in_scl_p = scl; in_sda_p = sda;
+      if (dut.chip.uo_out[3] === 1'b0 && run_armed) begin
+        if (!in_vlow) $display("VERDICT-LOW %0d", cyc);
+        in_vlow = 1'b1;
+      end
+    end
+  endtask
+
   // ---- PEER 4: the MDIO PHY (tb_t0's, on BOARD pins: MDC 0, MDIO 3) ----
   // tb_t0's mdio_step with its pins renamed: uo_out[1] -> line[M_MDC], uio_in[2] -> line[M_MDIO],
   // uio_oe_tb[2] / uio_drv[2] -> peer_oe / peer_v[M_MDIO]. Nothing else changed.
@@ -895,6 +986,7 @@ module tb_bench_core;
       md_reg2 = 16'h0141; md_reg16 = 16'h0000; md_reg30 = 16'h0000; md_lan_id2 = 16'hC0F1;
       ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
       fr_scl_p = 1'b1; fr_sda_p = 1'b1; fr_st = 0; fr_n = 0; fr_nab = 0; fr_addr = 15'd0;
+      in_scl_p = 1'b1; in_sda_p = 1'b1; in_st = 0; in_n = 0; in_k = 0; in_cal = 16'h0001; in_crc = 8'h00;
     end
     if (sp_on) begin
       cyc = cyc + 1;
@@ -906,6 +998,7 @@ module tb_bench_core;
       else if (peer == 4 || peer == 12) mdio_step;
       else if (peer == 6) i2c_step;
       else if (peer == 11) fram_step;
+      else if (peer == 19) ina_step;
       else if (peer == 18) rs485_step;
       else if (peer == 17) can_step;
       else if (peer == 16) uart_step;

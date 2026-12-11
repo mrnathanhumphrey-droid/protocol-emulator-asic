@@ -826,4 +826,41 @@ class Rs485:
         return pe_asm.assemble(lanes, headers)
 
 
-PROGRAMS = {"rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ PMBus: INA233 (HW-14)
+class Ina233:
+    """HW-14 POWER MONITOR, PMBus WITH PEC on the TI INA233 (SBOS790A, D:/ProtocolEmulator/refs/
+    ina233_ti.pdf, Table 6-4): test/run_smbus.py's image UNCHANGED (WRITE WORD with the PEC the
+    chip's CRC unit emits; READ WORD after a guarded Sr with the PEC CHECKED on chip, a failed
+    check pulls the verdict pin uo_out[3] low) -- only the host's bytes differ:
+      pass 1  WRITE WORD MFR_CALIBRATION (D4h, R/W, default 0001h) = X ; READ WORD D4h -> X
+      pass 2  WRITE WORD D4h = 0001h (the default restored) ; READ WORD TI_MFR_ID (E0h) -> 5449h
+    X = the DATA SLOTS (fresh random every run, bit 15 = 0: reserved). The device ACKs a write's
+    PEC only if it is right (CAPABILITY B0h: PEC supported), so an ACKed PEC slot is the
+    device's verdict on the chip's CRC; the read's PEC is checked on chip AND recomputed on the PC.
+    Address 40h (A1 = A0 = GND; the EVM's jumpers -- UNVERIFIED, check its user guide). SMBus
+    100 kHz (d = 302), SDA = uio[2] <-> J11 A20, SCL = uio[1] <-> J11 B20, open drain."""
+    GEN = "run_smbus"
+    NAME = "smb_ina233_bench.hex"
+    ADDR = 0x40
+    CAL, ID_CMD, ID_WORD, CAL_DEFAULT = 0xD4, 0xE0, 0x5449, 0x0001
+    REC_X = 0x1234
+
+    @classmethod
+    def image(cls):
+        import run_smbus as S
+        return S.image()
+
+    @classmethod
+    def feed(cls, x=None):
+        x = cls.REC_X if x is None else x
+        a = cls.ADDR << 1
+        w = lambda cmd, v: [a, cmd, v & 0xFF, v >> 8]
+        r = lambda cmd: [a, cmd, a | 1, 0x00, 0x00, 0xFF]          # ACK, ACK, NACK
+        return w(cls.CAL, x) + r(cls.CAL) + w(cls.CAL, cls.CAL_DEFAULT) + r(cls.ID_CMD)
+
+    @classmethod
+    def data_positions(cls):
+        return [2, 3]
+
+
+PROGRAMS = {"ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

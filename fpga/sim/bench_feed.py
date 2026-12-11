@@ -250,6 +250,18 @@ def _programs():
                       t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.Rs485.MSG),
                       table=[tbyte(PP, 8), tbyte(IN, 3), tbyte(PP, 9), 0, 0, 0, 0, 0],
                       bench_plus=["+PEER=18", "+PULLUP=02"]),
+        # PMBus + PEC on the INA233 (bench_progs.Ina233): run_smbus's image; SCL = uio[1] <-> J11
+        # B20 (0), SDA = uio[2] <-> J11 A20 (1), OD, the EVM's pull-ups (+PULLUP=03). Recorded on
+        # tb_t0's SMBus device (PEER 9: a clocked I2C master's pops are its own clock's); the arm
+        # runs PEER 19 (the INA233 model). Two passes, cut after the second's last receive; the
+        # data slots = X's two bytes. Lagged as the other I2C schedules.
+        "ina233": dict(gen=BP.Ina233.GEN, name=BP.Ina233.NAME, image=BP.Ina233.image, ncyc=420000,
+                       t0_plus=lambda tmp: ["+PEER=9", "+FN=%d" % len(BP.Ina233.feed()),
+                                            "+FEEDHEX=%s" % _hexfeed(tmp, "ina233_feed.hex", BP.Ina233.feed())],
+                       table=[tbyte(OD, 1), tbyte(OD, 2), 0, 0, 0, 0, 0, 0],
+                       bench_plus=["+PEER=19", "+PULLUP=03", "+I2CA=40"], lag=LAG_I2C,
+                       data_mask=[0xFF, 0x7F],
+                       pattern=BP.Ina233.feed(), data_pos=BP.Ina233.data_positions(), end_rx=22),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0
@@ -595,7 +607,7 @@ def derive(prog, tmp, vvp=None):
     d = dict(img=img, entries=entries, problems=problems(entries) + sp, ncyc=ncyc,
              table=P["table"], bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
              vvp=vvp, lag=P.get("lag", 0), raw_pushes=pushes, data_slots=slots,
-             data_pos=P.get("data_pos"), loop_point=loop_point)
+             data_pos=P.get("data_pos"), loop_point=loop_point, data_mask=P.get("data_mask"))
     d.update(extra)
     return d
 

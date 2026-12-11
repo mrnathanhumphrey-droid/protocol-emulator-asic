@@ -630,6 +630,22 @@ def rs485_judge(res, d, dump, tmp):
     return p + pp
 
 
+def ina233_judge(res, d, dump, tmp):
+    """HW-14: run_smbus's image against the INA233 model (PEER 19): the part judge on the PC's
+    bytes (every ACK, the PEC slots ACKed by the device, the calibration register read back ==
+    BENCH_DATA's X, TI_MFR_ID 5449h, every read PEC == an independent CRC-8), the model saw the
+    writes with good PECs, and the verdict pin (uo_out[3], judged in the tb) never pulled low"""
+    p, det = PJ.judge("ina233", bytes(res["pcrx"]), dict(data_written=bytes(d["run_data"])))
+    print("    part judge: %s" % det)
+    ev = re.findall(r"^INAEV \d+ (.+)$", res["out"], re.M)
+    print("    INA233 saw: %s" % " | ".join(ev[:12]))
+    if any("PECBAD" in e for e in ev):
+        p.append("the INA233 model refused a PEC: %s" % [e for e in ev if "PECBAD" in e])
+    if "VERDICT-LOW" in res["out"]:
+        p.append("the chip's PEC check failed (the verdict pin went low)")
+    return p
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -640,7 +656,8 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "10baset_loop": eth_loop_judge, "i2s_tone": i2s_tone_judge,
              "nec_carrier_full": nec_full_judge, "nec_rx": nec_rx_judge,
              **{n: uart_judge_for(n) for n in UART_ARMS},
-             **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge}
+             **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
+             "ina233": ina233_judge}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS}}
@@ -700,9 +717,12 @@ def main():
         probs += ["schedule %s: %s" % (prog, x) for x in d["problems"]]
         if d.get("data_slots"):
             # the switchboard run writes BENCH_DATA, not the recording's bytes (as bench.py run
-            # writes fresh ones): the schedule must not depend on them
-            d["entries"] = BF.fill_data(d["entries"], d["data_slots"], BENCH_DATA)
-            d["run_data"] = BENCH_DATA
+            # writes fresh ones): the schedule must not depend on them. A program's data_mask
+            # (a reserved bit, as bench.py applies) is applied here too
+            m = d.get("data_mask") or [0xFF] * len(d["data_slots"])
+            rd = tuple(b & m[i % len(m)] for i, b in enumerate(BENCH_DATA[:len(d["data_slots"])]))
+            d["entries"] = BF.fill_data(d["entries"], d["data_slots"], rd)
+            d["run_data"] = rd
             print("    %-11s data slots %s <- %s" % ("", d["data_slots"],
                                                      " ".join("%02X" % b for b in BENCH_DATA)))
         d["feed"] = BF.write_hex(os.path.join(tmp, "%s_feed.hex" % prog), d["entries"],
