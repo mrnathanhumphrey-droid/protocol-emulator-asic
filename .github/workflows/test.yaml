@@ -520,10 +520,34 @@ jobs:
           sudo mkdir -p /opt/oss-cad-suite
           sudo tar -xzf /tmp/oss-cad-suite.tgz -C /opt/oss-cad-suite --strip-components=1
 
+      # ⭐ 12-11: A SECOND SUITE, FOR THE NETLIST GATES' YOSYS ONLY. The pinned suite's yosys deadlocks
+      # in its abc pipe pool on the v2.1 RTL (YosysHQ/yosys#6448, fixed in 0.71): gate_predecode_netlist
+      # timed out at its cap in CI 48632088609 and 48752365673 with yosys blocked on the pipe and the
+      # runner idle. The netlist gates (gate_rowmux_equiv.yosys_argv: predecode, rowmux, cdc_qual) take
+      # this suite's yosys via PE_YOSYS_NETLIST_DIR; Verilator, sby and iverilog stay on the pinned suite
+      # above, so the coverage counts and the formal arms do not move.
+      - name: Cache the netlist-gate OSS CAD Suite (yosys 0.71+)
+        id: osscad071
+        uses: actions/cache@v4
+        with:
+          path: /opt/oss-cad-suite-071
+          key: oss-cad-suite-linux-x64-20261114
+
+      - name: Download the netlist-gate OSS CAD Suite
+        if: steps.osscad071.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL=https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-14/oss-cad-suite-linux-x64-20261114.tgz
+          curl -fL --retry 3 -o /tmp/oss-cad-suite-071.tgz "$URL"
+          sudo mkdir -p /opt/oss-cad-suite-071
+          sudo tar -xzf /tmp/oss-cad-suite-071.tgz -C /opt/oss-cad-suite-071 --strip-components=1
+
       - name: Report the pinned Verilator
         shell: bash
         run: |
           /opt/oss-cad-suite/bin/verilator --version
+          echo "netlist gates' yosys: $(/opt/oss-cad-suite-071/bin/yosys -V | head -1)"
           echo "apt verilator (NOT used by the sweep): $(verilator --version)"
           echo "yosys stays at: $(yosys -V | head -1)"
           echo "iverilog stays at: $(iverilog -V | head -1)"
@@ -605,6 +629,8 @@ jobs:
           # the formal-miter gate's SymbiYosys, from the same pinned suite; its
           # bin dir goes on PATH for the sby run only (its yosys + yices prove)
           PE_SBY: /opt/oss-cad-suite/bin/sby
+          # the netlist gates' yosys (12-11): the second suite's, past the 0.6x abc pipe deadlock
+          PE_YOSYS_NETLIST_DIR: /opt/oss-cad-suite-071/bin
           # CE5's 1-Wire gate runs its simulations 3 at a time (~4 min serial)
           PE_OW_JOBS: "3"
           # the bound store (Wilson 11-03): the PDK's cell models, and the

@@ -106,7 +106,13 @@ def verdict(log, expect):
 
 
 def yosys_argv(how, sby, workdir, script):
-    ydir = sby.rsplit("/", 1)[0] if how == "wsl" else os.path.dirname(sby)
+    # 12-11: the netlist gates (predecode, rowmux, cdc_qual) may take their yosys from a NEWER suite
+    # than sby's: the pinned suite's yosys deadlocks in its abc pipe pool on the v2.1 RTL
+    # (YosysHQ/yosys#6448, fixed in 0.71; gate_predecode_netlist timed out in CI 48632088609 and
+    # 48752365673). PE_YOSYS_NETLIST_DIR names that suite's bin directory; unset, nothing changes,
+    # and Verilator / sby / iverilog stay on the pinned suite (the coverage counts are its Verilator's).
+    ydir = os.environ.get("PE_YOSYS_NETLIST_DIR") or (
+        sby.rsplit("/", 1)[0] if how == "wsl" else os.path.dirname(sby))
     if how == "wsl":
         return ["wsl.exe", "--cd", FM.wslpath(workdir), "--", ydir + "/yosys",
                 "-s", script]
