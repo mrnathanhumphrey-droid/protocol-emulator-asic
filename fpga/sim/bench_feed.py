@@ -86,6 +86,26 @@ def _programs():
         # TD+ = uo_out[1] (9) -> J11 A20 (1), TD- = uo_out[2] (10) -> AA20 (2): the dump's bits
         # 1 and 2, the layout run_10baset's judges read. 12000 cycles = run_10baset's own
         # must-fire window: the first frame and its link pulse.
+        # 10BASE-T LOOPED (audit #2): the program's own 16 ms loop (E.PERIOD: one frame + one
+        # NLP per pass), replayed by the glue every PERIOD from the loop point (the prefill
+        # runs once), so a PC NIC sees link pulses every 16 ms and a frame each. Recorded over
+        # two passes and checked periodic.
+        "10baset_loop": dict(gen=E.GEN, name="eth_loop_bench.hex", image=E.image, ncyc=2 * E.PERIOD + 2000,
+                             t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(E.feed()),
+                                                  "+FEEDHEX=%s" % _hexfeed(tmp, "eth_feed.hex", E.feed())],
+                             table=[0, tbyte(PP, 9), tbyte(PP, 10), 0, 0, 0, 0, 0],
+                             bench_plus=[], loop=dict(n=len(E.feed()), period=E.PERIOD)),
+        # I2S TONE LOOPED for the PCM5102A (bench_progs.I2STone: 48.08 kHz, a 1 kHz square wave):
+        # the i2s config's pins; recorded over three tone periods, the period measured and checked
+        "i2s_tone": dict(gen=I2S.GEN, name=BP.I2STone.NAME, image=BP.I2STone.image,
+                         ncyc=3 * BP.I2STone.TONE_FRAMES * BP.I2STone.FRAME + 5000,
+                         t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(BP.I2STone.feed()),
+                                              "+FEEDHEX=%s" % _hexfeed(tmp, "i2s_tone_feed.hex",
+                                                                       BP.I2STone.feed())],
+                         table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, 0, 0, 0, 0],
+                         bench_plus=[], loop=dict(n=len(BP.I2STone.feed()),
+                                                  period=BP.I2STone.TONE_FRAMES * BP.I2STone.FRAME,
+                                                  lag=100)),
         "10baset": dict(gen=E.GEN, name="eth_bench.hex", image=E.image, ncyc=12000,
                         t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(E.feed()),
                                              "+FEEDHEX=%s" % _hexfeed(tmp, "eth_feed.hex", E.feed())],
@@ -131,6 +151,104 @@ def _programs():
                         t0_plus=lambda tmp: ["+PEER=6"] + T.feed_args(IC.FEED),
                         table=[tbyte(OD, IC.SCL), tbyte(OD, IC.SDA), 0, 0, 0, 0, 0, 0],
                         bench_plus=["+PEER=6", "+PULLUP=03"], lag=LAG_I2C),
+        # MDIO to a LAN8720A (bench_progs.MdioLAN8720): MDC = uo_out[1] (9) -> J11 B20 (0), PP;
+        # MDIO = uio[2] <-> AB21 (3), OD (its 4.7k is the bus pull-up, as "mdio"). Recorded on
+        # tb_t0's PHY (PEER 4, address 3: the pops are the chip's MDC, not the PHY's), cut by
+        # `end_rx` right after the 8th read; the switchboard arm runs PEER 12 (the LAN8720A).
+        "lan8720": dict(gen=BP.MdioLAN8720.GEN, name=BP.MdioLAN8720.NAME, image=BP.MdioLAN8720.image,
+                        ncyc=16 * BP.MdioLAN8720.pass_cycles(),
+                        t0_plus=lambda tmp: ["+PEER=4", "+FN=%d" % len(BP.MdioLAN8720.feed()),
+                                             "+FEEDHEX=%s" % _hexfeed(tmp, "lan8720_feed.hex",
+                                                                      BP.MdioLAN8720.feed())],
+                        table=[tbyte(PP, 9), 0, 0, tbyte(OD, BP.MdioLAN8720.MDIO), 0, 0, 0, 0],
+                        bench_plus=["+PEER=12", "+PHYAD=1"],
+                        end_rx=3 * len(BP.MdioLAN8720.passes())),
+        # SPI FRAM MB85RS64V (bench_progs.SpiFramRS64V): RDID, WREN, WRITE 4, READ 4; one pass,
+        # parked. The SPI flash's pins: SCK = uo_out[1] -> J11 B20 (0), MOSI = uo_out[2] -> J11
+        # A20 (1), CS = uo_out[3] -> AA20 (2), MISO = uio[0] <- AB18 (4). Recorded on tb_t0's
+        # flash (PEER 5): an SPI master's pops are its own clock's. The switchboard arm runs PEER
+        # 13 (the MB85RS64V). No lag: SPI shifts do not park on a peer's edge.
+        "spifram": dict(gen=BP.SpiFramRS64V.GEN, name=BP.SpiFramRS64V.NAME, image=BP.SpiFramRS64V.image,
+                        ncyc=BP.SpiFramRS64V.NCYC,
+                        t0_plus=lambda tmp: ["+PEER=5", "+SMODE=0", "+FN=%d" % len(BP.SpiFramRS64V.feed()),
+                                             "+FEEDHEX=%s" % _hexfeed(tmp, "spifram_feed.hex",
+                                                                      BP.SpiFramRS64V.feed())],
+                        table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(IN, 0), 0, 0, 0],
+                        bench_plus=["+PEER=13"],
+                        pattern=BP.SpiFramRS64V.feed(), data_pos=BP.SpiFramRS64V.data_positions(),
+                        end_rx=4 + BP.SpiFramRS64V.NDATA),
+        # W25Q128JV DATA READ (bench_progs.W25QData): three images on the SPI flash's pins, run
+        # as the three phases of "w25q" (erase; the host's wait; program fresh data; wait; status
+        # + SFDP + read). Each recorded on tb_t0's flash (PEER 5; the pops are the master's clock).
+        # The switchboard arm runs PEER 14 (the W25Q128JV) with a 10k pull-up on /CS (+PULLUP=04:
+        # the wiring sheet's, so /CS stays high while the chip is held between phases).
+        **{name: dict(gen=BP.W25QData.GEN, name="spiflash_%s_bench.hex" % name,
+                      image=(lambda nm=name: BP.W25QData.image(nm)), ncyc=BP.W25QData.PHASES[name][3],
+                      t0_plus=(lambda tmp, nm=name: ["+PEER=5", "+SMODE=0",
+                                                     "+FN=%d" % len(BP.W25QData.PHASES[nm][1]),
+                                                     "+FEEDHEX=%s" % _hexfeed(tmp, "%s_feed.hex" % nm,
+                                                                              BP.W25QData.PHASES[nm][1])]),
+                      table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(IN, 0), 0, 0, 0],
+                      bench_plus=["+PEER=14", "+PULLUP=04"],
+                      pattern=BP.W25QData.PHASES[name][1] if BP.W25QData.PHASES[name][2] else None,
+                      data_pos=BP.W25QData.PHASES[name][2] or None,
+                      # no end_rx: each image is ONE pass, then the lane parks (T.image's REARM)
+                      )
+           for name in BP.W25QData.PHASES},
+        "w25q": dict(phases_of=[("w25erase", BP.W25QData.ERASE_WAIT_S),
+                                ("w25prog", BP.W25QData.PROG_WAIT_S), ("w25read", 0.0)],
+                     table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(IN, 0), 0, 0, 0],
+                     bench_plus=["+PEER=14", "+PULLUP=04"]),
+        # NEC, THE WHOLE FRAME ON THE CARRIER (bench_progs.NecCarrierFull): OUT = uo_out[1] (9) ->
+        # J11 A20 (1), PP: the nec_carrier config's pin. Recorded for REC_BYTES pushes (tb_t0's
+        # pattern holds 256 bytes), then `extend`ed at the program's own pop spacing (6,320).
+        "nec_carrier_full": dict(gen=BP.NecCarrierFull.GEN, name="nec_carrier_full_bench.hex",
+                                 image=BP.NecCarrierFull.image,
+                                 ncyc=(BP.NecCarrierFull.REC_BYTES + 2) * BP.NecCarrierFull.period(),
+                                 t0_plus=lambda tmp: ["+PEER=8", "+FN=256",
+                                                      "+FEEDHEX=%s" % _hexfeed(tmp, "nec_full_feed.hex",
+                                                                               BP.NecCarrierFull.feed()[:256])],
+                                 table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
+                                 extend=dict(full=BP.NecCarrierFull.feed(), period=BP.NecCarrierFull.period(),
+                                             rec=BP.NecCarrierFull.REC_BYTES)),
+        # NEC RECEIVE (bench_progs.NecReceive): a TSOP38238's output -> J11 B20 (0) -> uio[3], IN.
+        # No feed: the mark alone (the window). "nec_rx" is the bench's (279 ms: two frames of a
+        # remote repeating every 108 ms); "nec_rx_sim" the switchboard arm's (one frame).
+        "nec_rx": dict(gen=BP.NecReceive.GEN, name="nec_rx_bench.hex", image=BP.NecReceive.image,
+                       rx_only=BP.NecReceive.WINDOW, table=[tbyte(IN, BP.NecReceive.S), 0, 0, 0, 0, 0, 0, 0],
+                       bench_plus=["+PEER=15", "+PULLUP=01"]),
+        "nec_rx_sim": dict(gen=BP.NecReceive.GEN, name="nec_rx_bench.hex", image=BP.NecReceive.image,
+                           rx_only=300000 + 125 * 33750, table=[tbyte(IN, BP.NecReceive.S), 0, 0, 0, 0, 0, 0, 0],
+                           bench_plus=["+PEER=15", "+PULLUP=01"]),
+        # UART RECEIVE at 115200 (bench_progs.UartRx): RX = uio[3] <- J11 B20 (0), IN. No feed:
+        # the window. The bench's "uartrx" (279 ms) and the arms' (24 frames of PEER 16).
+        "uartrx": dict(gen=BP.UartRx.GEN, name=BP.UartRx.NAME, image=BP.UartRx.image,
+                       rx_only=BP.UartRx.WINDOW, table=[tbyte(IN, 3), 0, 0, 0, 0, 0, 0, 0],
+                       bench_plus=["+PEER=16", "+PULLUP=01"]),
+        "uartrx_sim": dict(gen=BP.UartRx.GEN, name=BP.UartRx.NAME, image=BP.UartRx.image,
+                           rx_only=20000 + 24 * (10 + BP.UartRx.GAP_BITS) * 545,
+                           table=[tbyte(IN, 3), 0, 0, 0, 0, 0, 0, 0],
+                           bench_plus=["+PEER=16", "+PULLUP=01", "+UARTN=24",
+                                       "+UARTGAP=%d" % BP.UartRx.GAP_BITS]),
+        # CAN RECEIVE + ACK (bench_progs.CanAck): TX = uio[2] -> J11 B20 (0), PP (+ the TXD
+        # pull-up: +PULLUP=01); RX = uio[3] <- J11 A20 (1), IN. No feed: the window; the bench's
+        # "can_ack" (279 ms) and the arms' "can_ack_sim" (PEER 17's frames).
+        "can_ack": dict(gen=BP.CanAck.GEN, name="can_ack_bench.hex", image=BP.CanAck.image,
+                        rx_only=BP.CanAck.WINDOW,
+                        table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
+                        bench_plus=["+PEER=17", "+PULLUP=01"]),
+        "can_ack_sim": dict(gen=BP.CanAck.GEN, name="can_ack_bench.hex", image=BP.CanAck.image,
+                            rx_only=5000 + 4 * 90 * 125,
+                            table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
+                            bench_plus=["+PEER=17", "+PULLUP=01"]),
+        # RS-485 (bench_progs.Rs485): TX uo_out[0] (8) -> J11 B20 (0) PP, RX uio[3] <- J11 A20
+        # (1) IN, DE uo_out[1] (9) -> AA20 (2) PP. Recorded on tb_t0 with no peer (the TX lane's pops
+        # are its own clock's), three messages; the arm runs PEER 18 (two MAX3485s back to back).
+        "rs485": dict(gen=BP.Rs485.GEN, name=BP.Rs485.NAME, image=BP.Rs485.image,
+                      ncyc=3 * (len(BP.Rs485.MSG) * 10 + 1 + BP.Rs485.GAP_BITS) * 521 + 2000,
+                      t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.Rs485.MSG),
+                      table=[tbyte(PP, 8), tbyte(IN, 3), tbyte(PP, 9), 0, 0, 0, 0, 0],
+                      bench_plus=["+PEER=18", "+PULLUP=02"]),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0
@@ -151,6 +269,14 @@ def _programs():
         # pull-up; the sense pin uio[3] (S) <- AB18 (4), IN, which the BENCH JUMPERS TO AB21 (the
         # program samples on S: tb_onewire wires one DQ net to both). Recorded on tb_onewire
         # (not tb_t0): see `_ow_record`. No lag: the slots are self-timed, the pops are the chip's.
+        # 1-Wire DS18B20, THE WHOLE TRANSACTION in two phases (bench_progs.OneWireDS18B20): READ
+        # ROM + CONVERT T, the host's fixed wait (chip held, DQ idles high), READ SCRATCHPAD. The
+        # same pins and jumper as "onewire". Each phase recorded on tb_onewire like "onewire".
+        "ds18b20": dict(gen="run_onewire", name=BP.OneWireDS18B20.NAME,
+                        phases=[(BP.OneWireDS18B20.PHASE1, 0.0), (BP.OneWireDS18B20.PHASE2, 0.0)],
+                        wait_s=BP.OneWireDS18B20.WAIT_S,
+                        table=[0, 0, 0, tbyte(OD, 2), tbyte(IN, 3), 0, 0, 0],
+                        bench_plus=["+PEER=10"]),
         "onewire": dict(gen="run_onewire", name="ow_bench.hex", record=_ow_record,
                         table=[0, 0, 0, tbyte(OD, 2), tbyte(IN, 3), 0, 0, 0],
                         bench_plus=["+PEER=10"]),
@@ -162,19 +288,21 @@ OW_TAIL = 6400
 OW_VARIANT, OW_RISE_NS = "fpga", 2003
 
 
-def _ow_record(tmp, _vvp=None):
+def _ow_record(tmp, _vvp=None, txn=None, name="ow_bench.hex"):
     """THE 1-WIRE RECORDING: test/tb_onewire.v + pushlog_mon (root tb_onewire), built as
     run_onewire builds its `fpga` arm (RISE 2003 ns, the board's clock period, part offset 0),
-    run with run_onewire's own image (onewire.build("fpga")) and feed (ROM_TXN; POLLIDX past the
-    end: no poll). -> (img, pushes, out, rx, ncyc, extra) -- ncyc = the last push's end + the
+    run with run_onewire's own image (onewire.build("fpga")) and feed (`txn`, default ROM_TXN;
+    POLLIDX past the end: no poll -- a transaction here never polls). -> (img, pushes, out, rx, ncyc, extra) -- ncyc = the last push's end + the
     bench's 6,400-cycle tail; extra = the receive map (run_onewire.judge's input)."""
     import onewire                       # noqa: E402
     import run_onewire as RO             # noqa: E402
     import clock                         # noqa: E402
-    img = os.path.join(tmp, "ow_bench.hex")
+    img = os.path.join(tmp, name)
     onewire.write_hex(img, onewire.build(OW_VARIANT))
     sim_run.scratch_image("run_onewire", img)
-    lines, rxmap = onewire.engine(OW_VARIANT).feed_file(RO.ROM_TXN)
+    lines, rxmap = onewire.engine(OW_VARIANT).feed_file(RO.ROM_TXN if txn is None else txn)
+    if any(r[0] == "poll" for r in rxmap):
+        raise ValueError("a recorded schedule cannot poll (the pops would wait on the part)")
     fpath = os.path.join(tmp, "onewire_feed12.hex")
     with open(fpath, "w", encoding="ascii", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -269,18 +397,59 @@ def problems(entries):
     return p
 
 
-def wire(entries):
+def wire(entries, lp=None):
+    """the 'F' entries; `lp`: the index of the LOOP POINT entry (flag bit 6), or None"""
     out = bytearray()
-    for off, tag, byte, mark in entries:
+    for i, (off, tag, byte, mark) in enumerate(entries):
         out += bytes([(off >> 16) & 0xFF, (off >> 8) & 0xFF, off & 0xFF,
-                      (0x80 if mark else 0) | tag, byte])
+                      (0x80 if mark else 0) | (0x40 if i == lp else 0) | tag, byte])
     return bytes(out)
 
 
-def write_hex(path, entries):
+def write_hex(path, entries, lp=None):
     with open(path, "w", encoding="ascii", newline="\n") as fh:
-        fh.write("".join("%02x\n" % b for b in wire(entries)))
+        fh.write("".join("%02x\n" % b for b in wire(entries, lp)))
     return path
+
+
+#: the queue's prefill: host_feed.vh fills the 2-deep queue before the first pop, so pushes 0
+#: and 1 are the prologue; every later push follows a pop
+LOOP_POINT = 2
+
+
+LOOP_TOL = 8
+
+
+def loop_schedule(pushes, n, period=None, lag=0):
+    """THE LOOP SCHEDULE (pe_bench_core LOOP with a loop point): the recording's pushes over two
+    or more passes of a pattern of `n` bytes -> (entries, loop point, period, problems). The
+    prologue = pushes 0..1 (the prefill), the body = pushes 2..n+1 (one pattern's worth, the
+    next pass's prefetch included), the mark at off_2 + period. `period`: the program's own
+    (10BASE-T's 960,000) or None = measured (off_{2+n} - off_2). CHECKED: every body push
+    recurs one period later with the same byte -- the steady state IS periodic -- else the
+    glue's replay would drift from the chip's pops."""
+    p = []
+    # THE LOOP POINT IS FOUND, NOT ASSUMED: the first L >= 2 (past the prefill) from which every
+    # one of the next n pushes recurs exactly one period later with the same byte (12-11: on the
+    # I2S tone push 2 is the first pop's top-up, earlier than the steady state's slot)
+    # (12-11: the recurrence is within LOOP_TOL cycles, not exact -- host_feed.vh's top-up follows
+    # each pop through the chip's synchroniser, a cycle or two of jitter; the glue's replay is
+    # exact, so the body is LAGGED by `lag` cycles -- `lagged`'s argument -- to land after the pop)
+    per, L = period, None
+    for cand in range(LOOP_POINT, max(LOOP_POINT, len(pushes) - 2 * n) + 1):
+        pc = per if per is not None else pushes[cand + n][0] - pushes[cand][0]
+        if all(abs(pushes[i + n][0] - pushes[i][0] - pc) <= LOOP_TOL and pushes[i + n][1:] == pushes[i][1:]
+               for i in range(cand, cand + n)):
+            L, per = cand, pc
+            break
+    if L is None:
+        return [], LOOP_POINT, period, ["no loop point: no run of %d pushes recurs at one period "
+                                        "(%d pushes recorded)" % (n, len(pushes))]
+    body = list(pushes[:L]) + [(k + lag, t, b) for k, t, b in pushes[L:L + n]]
+    mark = pushes[L][0] + lag + per
+    if body[-1][0] + PUSH_CYC > mark:
+        p.append("the body's last push ends after the mark")
+    return [(k, t, b, 0) for k, t, b in body] + [(mark, 0, 0, 1)], L, per, p
 
 
 def overfill(entries, n=4):
@@ -296,6 +465,38 @@ def overfill(entries, n=4):
         raise ValueError("overfill: entry 2 at %d, the extras need until %d"
                          % (entries[2][0], extra[-1][0] + PUSH_CYC))
     return entries[:2] + extra + entries[2:]
+
+
+#: cycles after the last wanted receive before the once-run's mark
+END_RX_MARGIN = 300
+
+
+def end_at_rx(out, pushes, rx, n):
+    """-> (ncyc, pushes, rx) cut at the n-th lane-0 RX's cycle + END_RX_MARGIN (tb_t0's
+    `RX <cyc> <data> <lane>`; its cycle origin is the PROG fall, as pushlog_mon's k)"""
+    cyc = [int(c) for c, _d, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M) if ln == "0"]
+    if len(cyc) < n:
+        raise RuntimeError("the recording received %d lane-0 bytes, end_rx wants %d" % (len(cyc), n))
+    end = cyc[n - 1] + END_RX_MARGIN
+    return end, [x for x in pushes if x[0] + PUSH_CYC <= end], rx[:n]
+
+
+def extend(pushes, X):
+    """the recorded pushes' first X["rec"] (the prefill and the first pops), checked to settle on
+    the program's own pop spacing X["period"] from push 2 on, then EXTENDED at that spacing to the
+    whole X["full"] feed. -> (pushes, problems)"""
+    rec, per, full = X["rec"], X["period"], X["full"]
+    p = []
+    if len(pushes) < rec:
+        return pushes, ["%d pushes recorded, the extension needs %d" % (len(pushes), rec)]
+    head = pushes[:rec]
+    gaps = [head[i + 1][0] - head[i][0] for i in range(2, rec - 1)]
+    if any(g != per for g in gaps):
+        p.append("the recorded pushes from 2 on are not %d apart: %s" % (per, sorted(set(gaps))))
+    if [b for _k, _t, b in head] != list(full[:rec]):
+        p.append("the recorded bytes are not the feed's first %d" % rec)
+    out = list(head) + [(head[-1][0] + (i - rec + 1) * per, 0, full[i]) for i in range(rec, len(full))]
+    return out, p
 
 
 def data_slots(pushes, P):
@@ -328,6 +529,41 @@ def derive(prog, tmp, vvp=None):
     schedule on tb_t0, and return what the switchboard run needs."""
     P = _programs()[prog]
     extra = {}
+    if "phases_of" in P:                 # phases that are whole programs of their own (own image)
+        phs = []
+        for sub, wait in P["phases_of"]:
+            s = derive(sub, tmp)
+            s.update(wait_after_s=wait, rxmap=None)
+            phs.append(s)
+        d = dict(phs[0])
+        d.update(problems=[("%s: " % sub) + x for (sub, _w), ph in zip(P["phases_of"], phs)
+                           for x in ph["problems"]],
+                 table=P["table"], bench_plus=P["bench_plus"], phases=phs,
+                 wait_s=[ph["wait_after_s"] for ph in phs], data_slots=[], data_pos=None)
+        return d
+    if "phases" in P:                    # a phased 1-Wire program: each phase recorded alone
+        phs = []
+        for n, (txn, _w) in enumerate(P["phases"]):
+            img, pushes, out, rx, ncyc, ex = _ow_record(tmp, txn=txn, name=P["name"])
+            ents = with_mark(pushes, ncyc)
+            phs.append(dict(entries=ents, problems=problems(ents), ncyc=ncyc, direct_rx=rx,
+                            direct_out=out, rxmap=ex["rxmap"], raw_pushes=pushes))
+        d = dict(img=img, entries=phs[0]["entries"], ncyc=phs[0]["ncyc"],
+                 problems=[("phase %d: " % (i + 1)) + x for i, ph in enumerate(phs)
+                           for x in ph["problems"]] + ([] if all(len(ph["entries"]) > 1 for ph in phs)
+                                                        else ["a phase recorded no push"]),
+                 table=P["table"], bench_plus=P["bench_plus"], direct_rx=phs[0]["direct_rx"],
+                 direct_out=phs[0]["direct_out"], vvp=None, lag=0,
+                 raw_pushes=phs[0]["raw_pushes"], data_slots=[], data_pos=None,
+                 phases=phs, wait_s=P["wait_s"], rxmap=phs[0]["rxmap"])
+        return d
+    if "rx_only" in P:                   # a receive-only program: no push, the mark is the window
+        img = T.write(P["gen"], tmp, P["name"], P["image"]())
+        entries = [(P["rx_only"], 0, 0, 1)]
+        return dict(img=img, entries=entries, problems=problems(entries), ncyc=P["rx_only"],
+                    table=P["table"], bench_plus=P["bench_plus"], direct_rx=[], direct_out="",
+                    vvp=vvp, lag=0, raw_pushes=[], data_slots=[], data_pos=None, loop_point=None,
+                    rx_only=True)
     if "record" in P:                    # a program recorded on its own bench (1-Wire)
         img, pushes, out, rx, ncyc, extra = P["record"](tmp)
     else:
@@ -337,12 +573,28 @@ def derive(prog, tmp, vvp=None):
             build_logger(vvp)
         ncyc = P["ncyc"]
         pushes, out, rx = record(vvp, img, ncyc, P["t0_plus"](tmp))
-    entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
+        if P.get("end_rx"):
+            # END THE RUN right after the program's last wanted receive (+ END_RX_MARGIN): the
+            # recording ran longer, and the pushes past that point (the next pass's prefetch)
+            # are dropped, so the bench run does not start another pass's frames
+            ncyc, pushes, rx = end_at_rx(out, pushes, rx, P["end_rx"])
+    loop_point = None
+    if P.get("extend"):
+        pushes, ep = extend(pushes, P["extend"])
+        extra["extend_problems"] = ep
+        ncyc = pushes[-1][0] + PUSH_CYC
+    if P.get("loop"):
+        entries, loop_point, period, lpp = loop_schedule(pushes, P["loop"]["n"], P["loop"]["period"],
+                                                         P["loop"].get("lag", 0))
+        extra.update(loop_period=period, loop_problems=lpp)
+    else:
+        entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
     slots, sp = data_slots(pushes, P)
+    sp += extra.get("loop_problems", []) + extra.get("extend_problems", [])
     d = dict(img=img, entries=entries, problems=problems(entries) + sp, ncyc=ncyc,
              table=P["table"], bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
              vvp=vvp, lag=P.get("lag", 0), raw_pushes=pushes, data_slots=slots,
-             data_pos=P.get("data_pos"))
+             data_pos=P.get("data_pos"), loop_point=loop_point)
     d.update(extra)
     return d
 

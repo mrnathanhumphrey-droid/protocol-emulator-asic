@@ -1,0 +1,100 @@
+{
+  "program": "lan8720",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 117995,
+  "pushes": 50,
+  "expect_pc": null,
+  "part_judge": "lan8720_mdio",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": "7F FF FF FF FF FF 7F FF FF 7F FF FF 7F FF FF FF FF FF 7F FF FF 7F FF FF",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "mdio_plan": [
+    {
+      "phy": 0,
+      "reads": [
+        {
+          "reg": 2,
+          "want": 7,
+          "mask": 65535
+        },
+        {
+          "reg": 3,
+          "want": 49392,
+          "mask": 65520
+        },
+        {
+          "reg": 30,
+          "want": 170,
+          "mask": 254
+        },
+        {
+          "reg": 30,
+          "want": 0,
+          "mask": 254
+        }
+      ]
+    },
+    {
+      "phy": 1,
+      "reads": [
+        {
+          "reg": 2,
+          "want": 7,
+          "mask": 65535
+        },
+        {
+          "reg": 3,
+          "want": 49392,
+          "mask": 65520
+        },
+        {
+          "reg": 30,
+          "want": 170,
+          "mask": 254
+        },
+        {
+          "reg": 30,
+          "want": 0,
+          "mask": 254
+        }
+      ]
+    }
+  ]
+}

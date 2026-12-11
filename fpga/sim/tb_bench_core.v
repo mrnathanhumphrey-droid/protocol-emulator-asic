@@ -28,16 +28,43 @@
  *                         OW-SAMPLE read / presence and OW-INIT (measured as tb_onewire does, from
  *                         the BOARD pad's fall), OW-STICKY (the chip's flags, the last cycle before
  *                         the glue holds it), and OW-BENCH: END when the once-run ended.
+ *   +PEER=12              the LAN8720A over MDIO (PEER 4's frame engine on the same BOARD pins, MDC
+ *                         board 0, MDIO board 3) with the part's registers (Microchip/SMSC LAN8720A
+ *                         rev 1.4): 2 = 0007h, 3 = C0F1h (rev 1), 30 = Interrupt Mask, bits 7:1 R/W,
+ *                         the rest read 0; every other register reads 0000. Address +PHYAD (the
+ *                         PHYAD0 strap: 0 or 1). The PHY changes MDIO AT the MDC rise (as PEER 4).
+ *   +PEER=14              the W25Q128JV (mode 0; erase / program / read / status / SFDP / JEDEC
+ *                         ID; see w25_step) on PEER 5's BOARD pins. +W25_TSE / +W25_TPP (busy
+ *                         cycles), +W25_SECT. W25EV lines. Keeps its memory across phases.
+ *   +IMG2 / +IMG3, +FEED3=<hex> +FEEDN3=n +PHASEWAIT3=c   a phase's own image (a reload, 'R'
+ *                         again) and a THIRD phase, as +FEED2 / +PHASEWAIT.
+ *   +PEER=13              the MB85RS64V SPI FRAM (mode 0; written from its datasheet; see
+ *                         rsfram_step) on PEER 5's BOARD pins: SCK 0, MOSI 1, CS 2, MISO 4. RSEV lines.
+ *   +PEER=15              an NEC remote as a TSOP38238's OUTPUT (active low) on board pin 0, from
+ *                         +NECSTART cycles after the release; +NECADDR / +NECCMD (00 / 45).
+ *   +PEER=16              a UART sender on board pin 0 (8N1, 115200 x (1 + +UARTERR/1000), byte k =
+ *                         37k + 5, +UARTN frames, +UARTGAP idle bits each, +UARTBADSTOP=f).
+ *   +PEER=17              THE CAN BUS: a CAN 2.0A transmitter (the dongle) + two transceivers (see
+ *                         can_step): chip TXD = board 0, chip RXD = board 1. +CANBITS1/+CANNB1 (the
+ *                         frame's wire bits), +CANBITS2/+CANNB2 + +CANBADIDX (a corrupted frame),
+ *                         +CANACKBIT, +CANERR (per mille), +CANN, +CANSTART, +CANTD / +CANRD. CANACK lines.
+ *   +PEER=18              RS-485: two MAX3485s (A: DI board 0, DE board 2; B's RO board 1, +RSD late).
+ *                         RSDE / RSERR lines.
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
  *                         Any other PEER: no peer.
  *   +PULLUP=<hex>         board pins with a pull-up (an open-drain bus's resistor, a breakout's
  *                         own), OR-ed with AB21's (bit 3, always). Every other pin: PULLDOWN.
- *   +LOOP=1               'G' with the loop flag (default once)
+ *   +LOOP=1               'G' with the loop flag (default once): the run lasts the load + +RUNCYC
+ *                         cycles, then a BREAK stops it (bench.py run --loop's stop); no trailer
  *   +RUNCYC=<n>           cycles dumped from the release (+DUMP=<file>: one byte per cycle, bit i =
  *                         board pin i's resolved level -- bits 1 and 2 are TD+ / TD- when the table
  *                         routes 10BASE-T there, the layout test/run_10baset.py's judges read)
+ *   +FEED2=<hex> +FEEDN2=n +PHASEWAIT=c   a SECOND PHASE (a phased config, fpga/host/bench.py):
+ *                         after the first once-run ends and is read back, c cycles with the chip
+ *                         HELD (the host's wait), then 'F' with this feed, 'G', the same checks.
+ *                         Its PC bytes follow a `PCRX-PHASE 2` line.
  *   +NORUN=1              the refusal block only (no load, no run)
  *   +RELOADCHK=1          after the run, a second load: the table must be cleared
  *
@@ -103,10 +130,16 @@ module tb_bench_core;
   `include "test/store_filler.vh"
   reg  [7:0] img [0:PE_STORE_BYTES-1];
   reg  [7:0] fdb [0:5*1024-1];
+  reg  [7:0] fdb2 [0:5*1024-1];
+  reg  [7:0] fdb3 [0:5*1024-1];
+  reg  [7:0] img2 [0:PE_STORE_BYTES-1];
+  reg  [7:0] img3 [0:PE_STORE_BYTES-1];
   reg  [7:0] fx  [0:9];
   reg  [7:0] got [0:4095];
   reg  [7:0] rb  [0:14];
   integer    ngot = 0, fails = 0, mfails = 0, i, k, base, gbase, feedn, peer, runcyc, norun, reload, loopf;
+  integer    feedn2, phasewait, ph, feedn3, phasewait3, nph, has_img2, has_img3, fn_ph;
+  reg [8*256-1:0] feedfile2, feedfile3, imgfile2, imgfile3;
   integer    fd, nd, t;
   reg [8*256-1:0] imgfile, feedfile, dumpfile;
   reg  [7:0] b, sum, rep, img_ck, st;
@@ -190,7 +223,7 @@ module tb_bench_core;
       base = ngot; send("F"); sum = 8'h00;
       send(n[15:8]); send(n[7:0]); sum = n[15:8] + n[7:0];
       for (i = 0; i < 5 * n; i = i + 1) begin
-        b = src ? fx[i] : fdb[i];
+        b = (src == 1) ? fx[i] : (src == 2) ? fdb2[i] : (src == 3) ? fdb3[i] : fdb[i];
         send(b); sum = sum + b;
       end
       send(8'h00 - sum + (bad ? 8'h01 : 8'h00));
@@ -297,6 +330,321 @@ module tb_bench_core;
       sp_sck_prev = sck; sp_cs_prev = cs;
     end
   endtask
+  // ---- PEER 13: the MB85RS64V SPI FRAM, mode 0 (SCK 0, MOSI 1, CS 2, MISO 4: PEER 5's pins) ----
+  // From its datasheet (RAMXEED DS501-00015-6v1-E): opcode MSB first, sampled on the SCK rise,
+  // SO changed on the fall; RDID 9F -> 04 7F 03 02; WREN 06 sets WEL; WRITE 02 + 2 address bytes
+  // (13 bits) + data, only with WEL, WEL cleared at the CS rise that ends a WRITE / WRSR; READ 03
+  // + 2 address bytes, data out from the next fall; addresses increment, 1FFFh wraps to 0000h;
+  // SO released (high-Z) while CS is high. Power-on contents rf_mem[a] = a[7:0] ^ a[12:8] ^ 3C.
+  // Prints RSEV <cyc> <CMD hh|W aaaa hh|R aaaa hh|WEL n|NOWEL> lines.
+  reg        rf_sck_prev, rf_cs_prev, rf_wel, rf_out_on;
+  integer    rf_n, rf_k, rf_ob;
+  reg [7:0]  rf_cmd, rf_sh, rf_ob_byte;
+  reg [12:0] rf_addr;
+  reg [7:0]  rf_mem [0:8191];
+  reg [31:0] rf_id;
+  task rsfram_step;
+    reg sck, cs, rise, fall;
+    begin
+      sck = line[P_SCK]; cs = line[P_CS];
+      if (cs && !rf_cs_prev) begin                                  // deselect
+        peer_oe[P_MISO] = 1'b0; rf_out_on = 1'b0;
+        if (rf_cmd == 8'h02 || rf_cmd == 8'h01) begin rf_wel = 1'b0; $display("RSEV %0d WEL 0", cyc); end
+      end
+      if (!cs && rf_cs_prev) begin rf_n = 0; rf_k = 0; rf_cmd = 8'h00; rf_sh = 8'h00; end
+      rise = !cs && sck && !rf_sck_prev;
+      fall = !cs && !sck && rf_sck_prev;
+      if (rise) begin                                               // sample SI
+        rf_sh = {rf_sh[6:0], line[P_MOSI]}; rf_n = rf_n + 1;
+        if (rf_n % 8 == 0) begin
+          rf_k = rf_n / 8;                                          // bytes in
+          if (rf_k == 1) begin
+            rf_cmd = rf_sh;
+            $display("RSEV %0d CMD %02x", cyc, rf_sh);
+            if (rf_sh == 8'h06) begin rf_wel = 1'b1; $display("RSEV %0d WEL 1", cyc); end
+            if (rf_sh == 8'h9F) begin rf_out_on = 1'b1; rf_ob = 0; end
+          end else if ((rf_cmd == 8'h02 || rf_cmd == 8'h03) && rf_k == 2) rf_addr[12:8] = rf_sh[4:0];
+          else if ((rf_cmd == 8'h02 || rf_cmd == 8'h03) && rf_k == 3) begin
+            rf_addr[7:0] = rf_sh;
+            if (rf_cmd == 8'h03) begin rf_out_on = 1'b1; rf_ob = 0; end
+          end else if (rf_cmd == 8'h02 && rf_k >= 4) begin
+            if (rf_wel) begin
+              rf_mem[rf_addr] = rf_sh;
+              $display("RSEV %0d W %04x %02x", cyc, rf_addr, rf_sh);
+            end else $display("RSEV %0d NOWEL", cyc);
+            rf_addr = rf_addr + 13'd1;
+          end
+        end
+      end
+      if (fall && rf_out_on) begin                                  // SO on the fall
+        if (rf_ob % 8 == 0) begin
+          if (rf_cmd == 8'h9F) begin
+            if (rf_ob < 32) rf_ob_byte = rf_id[31 - rf_ob -: 8];
+          end else begin
+            rf_ob_byte = rf_mem[rf_addr];
+            $display("RSEV %0d R %04x %02x", cyc, rf_addr, rf_ob_byte);
+            rf_addr = rf_addr + 13'd1;
+          end
+        end
+        peer_oe[P_MISO] = 1'b1;
+        peer_v[P_MISO] = (rf_cmd == 8'h9F && rf_ob >= 32) ? rf_id[0] : rf_ob_byte[7 - (rf_ob % 8)];
+        rf_ob = rf_ob + 1;
+      end
+      rf_sck_prev = sck; rf_cs_prev = cs;
+    end
+  endtask
+
+  // ---- PEER 14: the W25Q128JV, mode 0, on PEER 5's BOARD pins (SCK 0, MOSI 1, CS 2, MISO 4) ----
+  // From its datasheet (Winbond rev F, 8.1.2 + 7.1): 06 WREN sets WEL; 05 reads Status Register-1
+  // (bit 0 BUSY, bit 1 WEL), repeatedly while CS is low; 20 + 3 address bytes erases the 4 KB
+  // sector (to FF) at the CS rise after EXACTLY 4 bytes, only with WEL; 02 + 3 address bytes + data
+  // programs (new = old AND data, the page address wrapping) at the CS rise, only with WEL; 03 +
+  // 3 address bytes reads; 5A + 3 address bytes + a dummy byte reads the SFDP table ("SFDP" at 0);
+  // 9F JEDEC ID EF 40 18. While BUSY every command but 05 is ignored. WEL clears at the end of an
+  // erase / program. BUSY lasts +W25_TSE / +W25_TPP cycles (simulation: 50000 / 2000; the part's
+  // max are 400 ms / 3 ms). Only the sector at +W25_SECT (default 7FF000) is modelled; it powers up
+  // as wq_mem[a] = a[7:0] ^ 8'h5A (NOT erased); every other address reads FF and ignores programs.
+  // Prints W25EV <cyc> <CMD hh|ERASE aaaaaa|PROG aaaaaa hh|R aaaaaa hh|SR hh|IGNORED hh|BUSYDONE>.
+  reg        wq_sck_prev, wq_cs_prev, wq_wel, wq_out_on, wq_busy;
+  integer    wq_n, wq_k, wq_ob, wq_tse, wq_tpp, wq_busy_left, wq_nprog;
+  reg [7:0]  wq_cmd, wq_sh, wq_ob_byte, wq_sr;
+  reg [23:0] wq_addr, wq_sect;
+  reg [7:0]  wq_mem [0:4095];
+  reg [7:0]  wq_pa [0:255];
+  reg [7:0]  wq_pd [0:255];
+  reg [7:0]  wq_sfdp [0:15];
+  function [7:0] wq_rd(input [23:0] a);
+    wq_rd = ((a & 24'hFFF000) == wq_sect) ? wq_mem[a[11:0]] : 8'hFF;
+  endfunction
+  task w25_step;
+    reg sck, cs, rise, fall;
+    integer q;
+    begin
+      sck = line[P_SCK]; cs = line[P_CS];
+      if (wq_busy) begin
+        wq_busy_left = wq_busy_left - 1;
+        if (wq_busy_left <= 0) begin wq_busy = 1'b0; wq_wel = 1'b0; $display("W25EV %0d BUSYDONE", cyc); end
+      end
+      if (cs && !wq_cs_prev) begin                                  // CS rise: execute
+        peer_oe[P_MISO] = 1'b0; wq_out_on = 1'b0;
+        if (!wq_busy && wq_cmd == 8'h20 && wq_n == 32 && wq_wel) begin
+          $display("W25EV %0d ERASE %06x", cyc, wq_addr);
+          if ((wq_addr & 24'hFFF000) == wq_sect) for (q = 0; q < 4096; q = q + 1) wq_mem[q] = 8'hFF;
+          wq_busy = 1'b1; wq_busy_left = wq_tse;
+        end else if (!wq_busy && wq_cmd == 8'h02 && wq_nprog > 0 && wq_wel) begin
+          for (q = 0; q < wq_nprog; q = q + 1) begin
+            $display("W25EV %0d PROG %06x %02x", cyc, {wq_addr[23:8], wq_pa[q]}, wq_pd[q]);
+            if (({wq_addr[23:8], 8'h00} & 24'hFFF000) == wq_sect)
+              wq_mem[{wq_addr[11:8], wq_pa[q]}] = wq_mem[{wq_addr[11:8], wq_pa[q]}] & wq_pd[q];
+          end
+          wq_busy = 1'b1; wq_busy_left = wq_tpp;
+        end else if (wq_cmd == 8'h02 || wq_cmd == 8'h20)
+          $display("W25EV %0d IGNORED %02x (busy %0d wel %0d bits %0d)", cyc, wq_cmd, wq_busy, wq_wel, wq_n);
+      end
+      if (!cs && wq_cs_prev) begin wq_n = 0; wq_k = 0; wq_cmd = 8'h00; wq_sh = 8'h00; wq_nprog = 0; end
+      rise = !cs && sck && !wq_sck_prev;
+      fall = !cs && !sck && wq_sck_prev;
+      if (rise) begin
+        wq_sh = {wq_sh[6:0], line[P_MOSI]}; wq_n = wq_n + 1;
+        if (wq_n % 8 == 0) begin
+          wq_k = wq_n / 8;
+          if (wq_k == 1) begin
+            wq_cmd = wq_sh;
+            $display("W25EV %0d CMD %02x", cyc, wq_sh);
+            if (wq_busy && wq_sh != 8'h05) $display("W25EV %0d IGNORED %02x (busy)", cyc, wq_sh);
+            else if (wq_sh == 8'h06) wq_wel = 1'b1;
+            else if (wq_sh == 8'h05 || wq_sh == 8'h9F) begin wq_out_on = 1'b1; wq_ob = 0; end
+          end else if (wq_k >= 2 && wq_k <= 4) begin
+            wq_addr = {wq_addr[15:0], wq_sh};
+            if (wq_k == 4 && wq_cmd == 8'h03 && !wq_busy) begin wq_out_on = 1'b1; wq_ob = 0; end
+          end else if (wq_k == 5 && wq_cmd == 8'h5A && !wq_busy) begin wq_out_on = 1'b1; wq_ob = 0; end
+          else if (wq_k >= 5 && wq_cmd == 8'h02 && wq_nprog < 256) begin
+            wq_pa[wq_nprog] = wq_addr[7:0] + (wq_k - 5); wq_pd[wq_nprog] = wq_sh; wq_nprog = wq_nprog + 1;
+          end
+        end
+      end
+      if (fall && wq_out_on) begin
+        if (wq_ob % 8 == 0) begin
+          wq_sr = {6'd0, wq_wel, wq_busy};
+          case (wq_cmd)
+            8'h05: begin wq_ob_byte = wq_sr; $display("W25EV %0d SR %02x", cyc, wq_sr); end
+            8'h9F: wq_ob_byte = (wq_ob < 8) ? 8'hEF : (wq_ob < 16) ? 8'h40 : 8'h18;
+            8'h5A: begin wq_ob_byte = wq_sfdp[(wq_addr[3:0] + wq_ob / 8) & 15]; end
+            default: begin
+              wq_ob_byte = wq_rd(wq_addr + wq_ob / 8);
+              $display("W25EV %0d R %06x %02x", cyc, wq_addr + wq_ob / 8, wq_ob_byte);
+            end
+          endcase
+        end
+        peer_oe[P_MISO] = 1'b1;
+        peer_v[P_MISO] = wq_ob_byte[7 - (wq_ob % 8)];
+        wq_ob = wq_ob + 1;
+      end
+      wq_sck_prev = sck; wq_cs_prev = cs;
+    end
+  endtask
+
+  // ---- PEER 15: an NEC remote as a TSOP38238 sees it -- its OUTPUT on board pin 0: LOW during
+  // a mark, HIGH otherwise (the module's pull-up). From +NECSTART (default 300000) cycles after the
+  // release: one frame (leader 16 + 8 units, 32 bits LSB first, the stop), 562.5 us = 33750 cycles
+  // a unit, address +NECADDR (default 00), command +NECCMD (default 45), complements right.
+  integer    nec_u, nec_n, nec_start;
+  reg [7:0]  nec_addr, nec_cmd;
+  reg        nec_units [0:255];
+  task nec_build;
+    integer bi, k, ii;
+    reg [7:0] by;
+    begin
+      nec_n = 0;
+      for (k = 0; k < 16; k = k + 1) begin nec_units[nec_n] = 1'b1; nec_n = nec_n + 1; end
+      for (k = 0; k < 8; k = k + 1) begin nec_units[nec_n] = 1'b0; nec_n = nec_n + 1; end
+      for (bi = 0; bi < 4; bi = bi + 1) begin
+        by = (bi == 0) ? nec_addr : (bi == 1) ? ~nec_addr : (bi == 2) ? nec_cmd : ~nec_cmd;
+        for (k = 0; k < 8; k = k + 1) begin
+          nec_units[nec_n] = 1'b1; nec_n = nec_n + 1;
+          for (ii = 0; ii < (by[k] ? 3 : 1); ii = ii + 1) begin nec_units[nec_n] = 1'b0; nec_n = nec_n + 1; end
+        end
+      end
+      nec_units[nec_n] = 1'b1; nec_n = nec_n + 1;
+    end
+  endtask
+  task necrx_step;
+    begin
+      peer_oe[0] = 1'b1;
+      nec_u = (cyc - nec_start) / 33750;
+      peer_v[0] = !(cyc >= nec_start && nec_u < nec_n && nec_units[nec_u]);
+    end
+  endtask
+
+  // ---- PEER 16: a UART SENDER (the Pico's uart_sender.py) on board pin 0, 8N1, LSB first, at
+  // 115200 x (1 + +UARTERR per mille): byte k = (37 k + 5) & FF, +UARTN frames from +UARTSTART
+  // (default 20000) cycles after the release, each followed by +UARTGAP idle bits. +UARTBADSTOP=f:
+  // frame f's stop bit is 0 (a framing error). Bit edges at round(start + n x T_bit).
+  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit;
+  real       ua_tb, ua_t;
+  reg [7:0]  ua_b;
+  task uart_step;
+    begin
+      peer_oe[0] = 1'b1;
+      ua_t = cyc - ua_start;
+      if (ua_t < 0) peer_v[0] = 1'b1;
+      else begin
+        ua_fr = $rtoi(ua_t / ((10 + ua_gap) * ua_tb));
+        ua_bit = $rtoi((ua_t - ua_fr * (10 + ua_gap) * ua_tb) / ua_tb);
+        ua_b = (37 * ua_fr + 5) & 8'hFF;
+        if (ua_fr >= ua_n) peer_v[0] = 1'b1;
+        else if (ua_bit == 0) peer_v[0] = 1'b0;
+        else if (ua_bit <= 8) peer_v[0] = ua_b[ua_bit - 1];
+        else if (ua_bit == 9) peer_v[0] = (ua_fr == ua_bad) ? 1'b0 : 1'b1;
+        else peer_v[0] = 1'b1;
+      end
+    end
+  endtask
+
+  // ---- PEER 17: THE CAN BUS -- the USB-CAN dongle (a CAN 2.0A transmitter), two SN65HVD230s, the
+  // bus. The dongle sends +CANN frames of the wire bits in +CANBITS1 (+CANBITS2 for frame
+  // +CANBADIDX: a corrupted one), each bit 120 x (1 + +CANERR/1000) cycles, frame f starting at
+  // +CANSTART + f x 90 bits, recessive in the ACK slot (+CANACKBIT, the wire index). The bus is
+  // dominant when either TXD is low, each through the transceiver's driver delay (+CANTD, default 6
+  // cycles = 100 ns) and its receiver delay to RXD (+CANRD, 6). The chip's TXD = board pin 0 (its
+  // pad, a 10k pull-up: +PULLUP=01), its RXD = board pin 1 (driven here).
+  // At the ACK slot the dongle samples the bus at 75 % of its bit (its sample point): ACK seen if
+  // dominant; the delimiter (the next bit) must be recessive at its sample point; the chip's
+  // dominant on the bus must not begin before the slot's start. Prints, per frame:
+  //   CANACK <frame> <ack 0|1> <our dominant start> <end> (cycles from the slot start; -1 none)
+  //          <delimiter recessive 0|1> <early 0|1>
+  reg        cn_w1 [0:255];
+  reg        cn_w2 [0:255];
+  integer    cn_nb1, cn_nb2, cn_n, cn_start, cn_err, cn_bad, cn_ackbit, cn_td, cn_rd, cn_has2;
+  integer    cn_f, cn_k, cn_last_f, cn_dst, cn_den, cn_slot0;
+  real       cn_tb, cn_t, cn_pos;
+  reg        cn_ack, cn_delim, cn_early, cn_dtx, cn_dom;
+  reg [63:0] cn_tx_sh, cn_bus_sh;
+  reg [8*256-1:0] cn_file;
+  // the dongle's TXD history (its own driver delay)
+  reg [63:0] cn_dtx_sh;
+  function cn_dtx_d(input integer k);
+    cn_dtx_d = cn_dtx_sh[k];
+  endfunction
+  always @(negedge clk) cn_dtx_sh <= {cn_dtx_sh[62:0], cn_dtx};
+  task can_step;
+    reg wb, nb, rx;
+    integer frlen;
+    begin
+      frlen = 90;
+      cn_t = cyc - cn_start;
+      cn_dtx = 1'b1;
+      cn_f = -1; cn_k = -1;
+      if (cn_t >= 0) begin
+        cn_f = $rtoi(cn_t / (frlen * cn_tb));
+        cn_pos = cn_t - cn_f * frlen * cn_tb;
+        cn_k = $rtoi(cn_pos / cn_tb);
+        if (cn_f < cn_n) begin
+          nb = (cn_f == cn_bad && cn_has2) ? cn_nb2 : cn_nb1;
+          if (cn_k < nb && cn_k != cn_ackbit)
+            cn_dtx = (cn_f == cn_bad && cn_has2) ? cn_w2[cn_k] : cn_w1[cn_k];
+        end
+      end
+      // the bus: each TXD through its driver delay; RXD = the bus through the receiver delay
+      cn_tx_sh = {cn_tx_sh[62:0], line[0] !== 1'b0};           // the chip's TXD (its pad)
+      cn_dom = !cn_tx_sh[cn_td] || !cn_dtx_d(cn_td);
+      cn_bus_sh = {cn_bus_sh[62:0], !cn_dom};
+      peer_oe[1] = 1'b1; peer_v[1] = cn_bus_sh[cn_rd];
+      // the dongle's view of frame cn_f's ACK slot and delimiter
+      if (cn_f >= 0 && cn_f < cn_n) begin
+        if (cn_f != cn_last_f) begin
+          if (cn_last_f >= 0)
+            $display("CANACK %0d %0d %0d %0d %0d %0d", cn_last_f, cn_ack, cn_dst, cn_den, cn_delim, cn_early);
+          cn_last_f = cn_f; cn_ack = 1'b0; cn_delim = 1'b0; cn_early = 1'b0; cn_dst = -1; cn_den = -1;
+        end
+        cn_slot0 = $rtoi(cn_start + cn_f * frlen * cn_tb + cn_ackbit * cn_tb);
+        // our dominant on the bus (the chip's TXD after its driver delay)
+        if (!cn_tx_sh[cn_td]) begin
+          if (cn_dst < 0) begin
+            cn_dst = cyc - cn_slot0;
+            if (cn_k < cn_ackbit) cn_early = 1'b1;
+          end
+          cn_den = cyc - cn_slot0;
+        end
+        if (cn_k == cn_ackbit && cn_pos - cn_k * cn_tb >= 0.75 * cn_tb && cn_pos - cn_k * cn_tb < 0.75 * cn_tb + 1.0)
+          cn_ack = cn_dom;
+        if (cn_k == cn_ackbit + 1 && cn_pos - cn_k * cn_tb >= 0.75 * cn_tb && cn_pos - cn_k * cn_tb < 0.75 * cn_tb + 1.0)
+          cn_delim = !cn_dom;
+      end else if (cn_f >= cn_n && cn_last_f >= 0) begin
+        $display("CANACK %0d %0d %0d %0d %0d %0d", cn_last_f, cn_ack, cn_dst, cn_den, cn_delim, cn_early);
+        cn_last_f = -2;
+      end
+    end
+  endtask
+
+  // ---- PEER 18: RS-485, two MAX3485s back to back. A: DI = board pin 0 (the chip's TX), DE (= /RE,
+  // tied) = board pin 2; the bus = A's DI while A's DE is high, else idle (the modules' bias:
+  // recessive 1). B listens: RO = the bus, +RSD cycles late (default 6 = 100 ns), on board pin 1.
+  // Per message: RSDE <n> <DE rise -> first start edge, cycles> <DE fall - (last start edge + 10
+  // bits), cycles>; RSERR <cycle> if DI moves while DE is low.
+  integer    rs_d, rs_n, rs_rise, rs_lead, rs_last_start;
+  reg        rs_de_p, rs_di_p, rs_in_msg;
+  reg [63:0] rs_bus_sh;
+  task rs485_step;
+    reg di, de;
+    begin
+      di = line[0] !== 1'b0; de = line[2] === 1'b1;
+      if (de && !rs_de_p) begin rs_rise = cyc; rs_lead = -1; rs_in_msg = 1'b1; end
+      if (rs_in_msg && di != rs_di_p && !di) begin                     // a start edge
+        if (rs_lead < 0) rs_lead = cyc - rs_rise;
+        rs_last_start = cyc;
+      end
+      if (!de && rs_de_p && rs_in_msg) begin
+        $display("RSDE %0d %0d %0d", rs_n, rs_lead, cyc - (rs_last_start + 10 * 521));
+        rs_n = rs_n + 1; rs_in_msg = 1'b0;
+      end
+      if (!de && di != rs_di_p) $display("RSERR %0d DI moved with DE low", cyc);
+      rs_bus_sh = {rs_bus_sh[62:0], de ? di : 1'b1};
+      peer_oe[1] = 1'b1; peer_v[1] = rs_bus_sh[rs_d];
+      rs_de_p = de; rs_di_p = di;
+    end
+  endtask
+
   // ---- PEER 4: the MDIO PHY (tb_t0's, on BOARD pins: MDC 0, MDIO 3) ----
   // tb_t0's mdio_step with its pins renamed: uo_out[1] -> line[M_MDC], uio_in[2] -> line[M_MDIO],
   // uio_oe_tb[2] / uio_drv[2] -> peer_oe / peer_v[M_MDIO]. Nothing else changed.
@@ -304,7 +652,7 @@ module tb_bench_core;
   reg        md_prev;
   integer    md_ones, md_n, md_resp, md_phy;
   reg [31:0] md_sh;
-  reg [15:0] md_reg2, md_reg16, md_out;
+  reg [15:0] md_reg2, md_reg16, md_out, md_reg30, md_lan_id2;
   reg [1:0]  md_op;
   reg [4:0]  md_pa, md_ra;
   task mdio_step;
@@ -326,14 +674,19 @@ module tb_bench_core;
           if (md_n == 14) begin                      // ST(2nd) OP PHYAD REGAD in
             md_op = md_sh[11:10]; md_pa = md_sh[9:5]; md_ra = md_sh[4:0];
             if (md_op == 2'b10 && md_pa == md_phy[4:0]) begin
-              md_out = (md_ra == 5'd2) ? md_reg2 : (md_ra == 5'd16) ? md_reg16 : 16'hFFFF;
+              if (peer == 12)                           // the LAN8720A's registers
+                md_out = (md_ra == 5'd2) ? 16'h0007 : (md_ra == 5'd3) ? md_lan_id2 :
+                         (md_ra == 5'd30) ? md_reg30 : 16'h0000;
+              else
+                md_out = (md_ra == 5'd2) ? md_reg2 : (md_ra == 5'd16) ? md_reg16 : 16'hFFFF;
               $display("MDIO %0d R %0d %0d %04x", cyc, md_pa, md_ra, md_out);
               md_resp = 0; md_n = -1;
             end else if (md_op != 2'b01 || md_pa != md_phy[4:0]) begin
               md_n = -1; md_ones = 0;                // not ours: wait for a preamble
             end
           end else if (md_n == 32) begin              // a write: TA (2) + 16 data bits in
-            if (md_ra == 5'd16) md_reg16 = md_sh[15:0];
+            if (peer != 12 && md_ra == 5'd16) md_reg16 = md_sh[15:0];
+            if (peer == 12 && md_ra == 5'd30) md_reg30 = md_sh[15:0] & 16'h00FE;   // bits 7:1 R/W
             $display("MDIO %0d W %0d %0d %04x", cyc, md_pa, md_ra, md_sh[15:0]);
             md_n = -1; md_ones = 0;
           end
@@ -532,8 +885,13 @@ module tb_bench_core;
     if (run_armed && !sp_on) begin
       sp_on = 1'b1; cyc = 0;
       sp_sck_prev = line[P_SCK]; sp_cs_prev = line[P_CS]; sp_n = 0; sp_k = 0; sp_resp = 1'b0;
+      wq_sck_prev = line[P_SCK]; wq_cs_prev = line[P_CS]; wq_wel = 1'b0; wq_out_on = 1'b0;
+      wq_busy = 1'b0; wq_busy_left = 0; wq_n = 0; wq_k = 0; wq_ob = 0; wq_cmd = 8'h00; wq_nprog = 0;
+      wq_addr = 24'd0;
+      rf_sck_prev = line[P_SCK]; rf_cs_prev = line[P_CS]; rf_wel = 1'b0; rf_out_on = 1'b0;
+      rf_n = 0; rf_k = 0; rf_ob = 0; rf_cmd = 8'h00; rf_addr = 13'd0; rf_id = 32'h047F0302;
       md_prev = line[M_MDC]; md_ones = 0; md_n = -1; md_resp = -1;
-      md_reg2 = 16'h0141; md_reg16 = 16'h0000;
+      md_reg2 = 16'h0141; md_reg16 = 16'h0000; md_reg30 = 16'h0000; md_lan_id2 = 16'hC0F1;
       ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
       fr_scl_p = 1'b1; fr_sda_p = 1'b1; fr_st = 0; fr_n = 0; fr_nab = 0; fr_addr = 15'd0;
     end
@@ -544,9 +902,15 @@ module tb_bench_core;
       // spurious rising edge and run_10baset's first_frame_cut cut the frame off before it began)
       if (fd != 0 && cyc > 1 && nd < runcyc) begin $fwrite(fd, "%c", line); nd = nd + 1; end
       if (peer == 5) spi_step;
-      else if (peer == 4) mdio_step;
+      else if (peer == 4 || peer == 12) mdio_step;
       else if (peer == 6) i2c_step;
       else if (peer == 11) fram_step;
+      else if (peer == 18) rs485_step;
+      else if (peer == 17) can_step;
+      else if (peer == 16) uart_step;
+      else if (peer == 15) necrx_step;
+      else if (peer == 14) w25_step;
+      else if (peer == 13) rsfram_step;
     end
   end
 
@@ -555,6 +919,15 @@ module tb_bench_core;
     if (!$value$plusargs("IMG=%s", imgfile)) imgfile = "none";
     if (!$value$plusargs("FEED=%s", feedfile)) feedfile = "none";
     if (!$value$plusargs("FEEDN=%d", feedn)) feedn = 0;
+    if (!$value$plusargs("FEED2=%s", feedfile2)) feedfile2 = "none";
+    if (!$value$plusargs("FEEDN2=%d", feedn2)) feedn2 = 0;
+    if (!$value$plusargs("PHASEWAIT=%d", phasewait)) phasewait = 0;
+    if (!$value$plusargs("FEED3=%s", feedfile3)) feedfile3 = "none";
+    if (!$value$plusargs("FEEDN3=%d", feedn3)) feedn3 = 0;
+    if (!$value$plusargs("PHASEWAIT3=%d", phasewait3)) phasewait3 = 0;
+    has_img2 = $value$plusargs("IMG2=%s", imgfile2);
+    has_img3 = $value$plusargs("IMG3=%s", imgfile3);
+    nph = (feedn3 > 0) ? 3 : (feedn2 > 0) ? 2 : 1;
     if (!$value$plusargs("PEER=%d", peer)) peer = 0;
     if (!$value$plusargs("RUNCYC=%d", runcyc)) runcyc = 0;
     if (!$value$plusargs("NORUN=%d", norun)) norun = 0;
@@ -565,10 +938,47 @@ module tb_bench_core;
     if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;
+    if (!$value$plusargs("NECSTART=%d", nec_start)) nec_start = 300000;
+    if (!$value$plusargs("RSD=%d", rs_d)) rs_d = 6;
+    rs_n = 0; rs_rise = 0; rs_lead = -1; rs_last_start = 0; rs_de_p = 1'b0; rs_di_p = 1'b1;
+    rs_in_msg = 1'b0; rs_bus_sh = {64{1'b1}};
+    if (!$value$plusargs("CANNB1=%d", cn_nb1)) cn_nb1 = 0;
+    if (!$value$plusargs("CANNB2=%d", cn_nb2)) cn_nb2 = 0;
+    if (cn_nb1 > 0 && $value$plusargs("CANBITS1=%s", cn_file)) $readmemb(cn_file, cn_w1, 0, cn_nb1 - 1);
+    cn_has2 = (cn_nb2 > 0) && $value$plusargs("CANBITS2=%s", cn_file);
+    if (cn_has2) $readmemb(cn_file, cn_w2, 0, cn_nb2 - 1);
+    if (!$value$plusargs("CANN=%d", cn_n)) cn_n = 4;
+    if (!$value$plusargs("CANSTART=%d", cn_start)) cn_start = 5000;
+    if (!$value$plusargs("CANERR=%d", cn_err)) cn_err = 0;
+    if (!$value$plusargs("CANBADIDX=%d", cn_bad)) cn_bad = -1;
+    if (!$value$plusargs("CANACKBIT=%d", cn_ackbit)) cn_ackbit = 0;
+    if (!$value$plusargs("CANTD=%d", cn_td)) cn_td = 6;
+    if (!$value$plusargs("CANRD=%d", cn_rd)) cn_rd = 6;
+    cn_tb = 120.0 * (1000.0 + cn_err) / 1000.0;
+    cn_tx_sh = {64{1'b1}}; cn_bus_sh = {64{1'b1}}; cn_dtx_sh = {64{1'b1}}; cn_dtx = 1'b1;
+    cn_last_f = -1;
+    if (!$value$plusargs("UARTN=%d", ua_n)) ua_n = 24;
+    if (!$value$plusargs("UARTGAP=%d", ua_gap)) ua_gap = 20;
+    if (!$value$plusargs("UARTSTART=%d", ua_start)) ua_start = 20000;
+    if (!$value$plusargs("UARTERR=%d", ua_err)) ua_err = 0;
+    if (!$value$plusargs("UARTBADSTOP=%d", ua_bad)) ua_bad = -1;
+    ua_tb = 521.0 * (1000.0 + ua_err) / 1000.0;
+    if (!$value$plusargs("NECADDR=%h", nec_addr)) nec_addr = 8'h00;
+    if (!$value$plusargs("NECCMD=%h", nec_cmd)) nec_cmd = 8'h45;
+    nec_build;
     ow_on = (peer == 10);
     for (i = 0; i < 256; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;     // tb_t0's memory image
     ic_mem[16] = 8'h5B; ic_mem[17] = 8'hE2;
     for (i = 0; i < 32768; i = i + 1) fr_mem[i] = i[7:0] ^ {1'b0, i[14:8]} ^ 8'h96;
+    for (i = 0; i < 8192; i = i + 1) rf_mem[i] = i[7:0] ^ {3'b000, i[12:8]} ^ 8'h3C;
+    if (!$value$plusargs("W25_TSE=%d", wq_tse)) wq_tse = 50000;
+    if (!$value$plusargs("W25_TPP=%d", wq_tpp)) wq_tpp = 2000;
+    if (!$value$plusargs("W25_SECT=%h", wq_sect)) wq_sect = 24'h7FF000;
+    for (i = 0; i < 4096; i = i + 1) wq_mem[i] = i[7:0] ^ 8'h5A;
+    // JESD216 SFDP header: "SFDP", minor 6 major 1 (rev 1.6), NPH 0, FF, parameter header 0
+    wq_sfdp[0] = 8'h53; wq_sfdp[1] = 8'h46; wq_sfdp[2] = 8'h44; wq_sfdp[3] = 8'h50;
+    wq_sfdp[4] = 8'h06; wq_sfdp[5] = 8'h01; wq_sfdp[6] = 8'h00; wq_sfdp[7] = 8'hFF;
+    for (i = 8; i < 16; i = i + 1) wq_sfdp[i] = 8'h00;
     if (!$value$plusargs("T0=%h", b)) b = 0; tbl_run[7:0]   = b;
     if (!$value$plusargs("T1=%h", b)) b = 0; tbl_run[15:8]  = b;
     if (!$value$plusargs("T2=%h", b)) b = 0; tbl_run[23:16] = b;
@@ -586,6 +996,10 @@ module tb_bench_core;
         $finish;
       end
       if (feedn > 0) $readmemh(feedfile, fdb, 0, 5 * feedn - 1);
+      if (feedn2 > 0) $readmemh(feedfile2, fdb2, 0, 5 * feedn2 - 1);
+      if (feedn3 > 0) $readmemh(feedfile3, fdb3, 0, 5 * feedn3 - 1);
+      if (has_img2) $readmemh(imgfile2, img2);
+      if (has_img3) $readmemh(imgfile3, img3);
     end
     if (dumpfile != 0) fd = $fopen(dumpfile, "wb");
 
@@ -605,6 +1019,11 @@ module tb_bench_core;
     cmd_f(1, 2, 1, rep); expect_rep(rep, "E", "FCK", "F: two good entries, bad checksum");
     fx[7] = 8'h0A;                                            // 10 < 3 + 14: overlapping pushes
     cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "FORDER", "F: entries closer than one push (14 cycles)");
+    fx[7] = 8'h11; fx[8] = 8'hC0;                             // the mark ALSO flagged loop point
+    cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "LPMARK", "F: the loop point on the mark entry");
+    fx[3] = 8'h40; fx[8] = 8'h40;                             // two loop points (and no mark)
+    cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "LPTWO", "F: two loop points");
+    fx[3] = 8'h00; fx[8] = 8'h00;
     cmd_q;
     if ({rb[1], rb[2], rb[3], rb[4], rb[5], rb[6], rb[7], rb[8]} != 64'd0 || rb[13][3] || rb[9] != 0 || rb[10] != 0)
       fail("RB0", "after the refusals: the table or the feed is not empty (something was applied)");
@@ -628,34 +1047,65 @@ module tb_bench_core;
       if ({rb[8], rb[7], rb[6], rb[5], rb[4], rb[3], rb[2], rb[1]} != tbl_run ||
           {rb[9], rb[10]} != feedn || !rb[13][3] || !rb[13][7])
         fail("RB2", "readback: the table / feed length / table_ok / feed mark is not what was sent");
-      // ---- 4. the run ----
-      cmd_g(loopf ? 8'h01 : 8'h00, rep); expect_rep(rep, "K", "GO", "G");
-      gbase = ngot;
-      t = 0;
-      while (dut.ended !== 1'b1 && t < PE_STORE_BYTES * 7 + runcyc + 50000) begin
-        @(negedge clk); t = t + 1;
+      // ---- 4. the run (and, with +FEED2, a second phase: the same image and table, the
+      //         second feed, after +PHASEWAIT cycles with the chip HELD -- the host's wait) ----
+      for (ph = 1; ph <= nph; ph = ph + 1) begin
+        if (ph >= 2) begin
+          $display("PHASE %0d after %0d cycles held", ph, ph == 2 ? phasewait : phasewait3);
+          repeat (ph == 2 ? phasewait : phasewait3) @(negedge clk);
+          if ((ph == 2 && has_img2) || (ph == 3 && has_img3)) begin
+            // this phase's own image: a reload (BREAK, load), which clears the table: 'R' again
+            for (i = 0; i < PE_STORE_BYTES; i = i + 1) img[i] = (ph == 2) ? img2[i] : img3[i];
+            tb_tbl_ok = 1'b0;
+            cmd_load(rep); expect_rep(rep, "K", "LOADPH", "the phase's image");
+            cmd_r(tbl_run, 0, rep); expect_rep(rep, "K", "ROUTEPH", "R: the table again");
+            if (rep == "K") tb_tbl_ok = 1'b1;
+          end
+          fn_ph = (ph == 2) ? feedn2 : feedn3;
+          cmd_f(ph, fn_ph, 0, rep); expect_rep(rep, "K", "FEEDPH", "F: the phase's schedule");
+          cmd_q;
+          if ({rb[9], rb[10]} != fn_ph || !rb[13][3] || !rb[13][7])
+            fail("RB3", "readback: the phase's feed length / table_ok / mark is not what was sent");
+        end
+        cmd_g(loopf ? 8'h01 : 8'h00, rep); expect_rep(rep, "K", "GO", "G");
+        gbase = ngot;
+        t = 0;
+        if (loopf) begin
+          // a LOOP run: +RUNCYC cycles from the 'G' (the load + the passes), then a BREAK --
+          // bench.py run --loop's stop (the chip held, pads OFF); no trailer, never 'ended'
+          repeat (PE_STORE_BYTES * 7 + runcyc) @(negedge clk);
+          brk;
+          $display("LOOP-STOPPED after %0d cycles, %0d pushes", PE_STORE_BYTES * 7 + runcyc, dut.npush);
+        end else begin
+          while (dut.ended !== 1'b1 && t < PE_STORE_BYTES * 7 + runcyc + 50000) begin
+            @(negedge clk); t = t + 1;
+          end
+          if (dut.ended !== 1'b1) fail("ENDTMO", "the once-run never ended (no mark entry reached)");
+        end
+        // the PC side drains: no new byte for 40 byte times
+        k = ngot; t = 0;
+        while (t < 40 * 10 * DIV) begin
+          @(negedge clk); t = t + 1;
+          if (ngot != k) begin k = ngot; t = 0; end
+        end
+        if (ph >= 2) $display("PCRX-PHASE %0d", ph);
+        for (i = gbase; i < ngot - (loopf ? 0 : 2); i = i + 1) $display("PCRX %02x", got[i]);
+        if (!loopf && (ngot < gbase + 2 || got[ngot - 2] != "S"))
+          fail("TRAILER", "no 'S' + status trailer at the run's end");
+        st = got[ngot - 1];
+        cmd_q;
+        if (loopf) st = rb[12];
+        $display("STATUS st=%02x runst=%02x fl=%0d npush=%0d late=%0d",
+                 rb[12], rb[13], {rb[9], rb[10]}, dut.npush, rb[13][5]);
+        if (rb[12] != st) fail("STATUS", "the readback's status differs from the trailer's");
+        if (rb[12][1]) fail("UNDERRUN", "status bit 1: a lane underran -- the run does not count");
+        if (rb[12][4]) fail("TXFULL", "status bit 4: the feeder pushed onto a full queue (sticky TX-full)");
+        if (rb[12][5]) fail("CFGERR", "status bit 5: the chip refused the program (CONFIG_ERR)");
+        if (rb[13][5]) fail("LATE", "the feeder pushed after an entry's cycle");
+        if (rb[13][6]) fail("OVF", "the glue's PC FIFO overflowed");
+        if (!loopf && (rb[13][0] || !rb[13][1])) fail("RUNST", "after the end: still live, or not marked ended");
+        if (loopf && (rb[13][0] || !rb[13][2])) fail("RUNST", "after the loop's BREAK: still live, or loop not set");
       end
-      if (dut.ended !== 1'b1) fail("ENDTMO", "the once-run never ended (no mark entry reached)");
-      // the PC side drains: no new byte for 40 byte times
-      k = ngot; t = 0;
-      while (t < 40 * 10 * DIV) begin
-        @(negedge clk); t = t + 1;
-        if (ngot != k) begin k = ngot; t = 0; end
-      end
-      for (i = gbase; i < ngot - 2; i = i + 1) $display("PCRX %02x", got[i]);
-      if (ngot < gbase + 2 || got[ngot - 2] != "S")
-        fail("TRAILER", "no 'S' + status trailer at the run's end");
-      st = got[ngot - 1];
-      cmd_q;
-      $display("STATUS st=%02x runst=%02x fl=%0d npush=%0d late=%0d",
-               rb[12], rb[13], {rb[9], rb[10]}, dut.npush, rb[13][5]);
-      if (rb[12] != st) fail("STATUS", "the readback's status differs from the trailer's");
-      if (rb[12][1]) fail("UNDERRUN", "status bit 1: a lane underran -- the run does not count");
-      if (rb[12][4]) fail("TXFULL", "status bit 4: the feeder pushed onto a full queue (sticky TX-full)");
-      if (rb[12][5]) fail("CFGERR", "status bit 5: the chip refused the program (CONFIG_ERR)");
-      if (rb[13][5]) fail("LATE", "the feeder pushed after an entry's cycle");
-      if (rb[13][6]) fail("OVF", "the glue's PC FIFO overflowed");
-      if (rb[13][0] || !rb[13][1]) fail("RUNST", "after the end: still live, or not marked ended");
       // ---- 5. a new load clears the table ----
       if (reload) begin
         cmd_load(rep); expect_rep(rep, "K", "RELOAD", "a second load");

@@ -57,7 +57,8 @@
 //   'R' t0..t7 ck          the table, t_i = {2'b00, mode[1:0], pin[3:0]} for board pin i.
 //                          Refused while a run is live, on a bad checksum, or by the table check.
 //   'F' nH nL e.. ck       the feed: n (16-bit, big-endian) entries of 5 bytes each:
-//                            off[23:16] off[15:8] off[7:0] {mark, 5'b00000, tag[1:0]} byte
+//                            off[23:16] off[15:8] off[7:0] {mark, lp, 4'b0000, tag[1:0]} byte
+//                          lp = 1: THE LOOP POINT (12-11), at most one, never on the mark: see LOOP.
 //                          off = cycles after the release; mark = 1: the END / PERIOD entry
 //                          (not pushed; its offset ends a once-run or is a loop's period); it
 //                          must be the last entry. Checked as received: n <= FEED_N; off[0] >=
@@ -71,7 +72,13 @@
 //                          ONCE: at the mark entry's offset the feed stops; ST_SETTLE cycles
 //                          later the chip is HELD (pads OFF) and 'S' + st_or go to the PC.
 //                          With no mark the run lasts until the next BREAK or 'G'.
-//                          LOOP: at the mark the schedule restarts, the mark's offset later.
+//                          LOOP: at the mark the schedule restarts from the LOOP POINT entry
+//                          L (entry 0 when no entry carries lp), PERIOD = mark offset - off_L
+//                          later: pass n >= 1 pushes entry i >= L at off_i + n x PERIOD; the
+//                          entries before L (a prologue: the queue's prefill) run once. With no
+//                          lp: PERIOD = the mark's offset (entry 0 at off_0 + n x mark), as before.
+//                          (A continuous stream -- I2S audio -- never lets its 2-deep queue drain,
+//                          so replaying the prefill each pass would push onto a full queue.)
 //                          Stopped only by a BREAK (then reload) or a new 'G'.
 //   '?'                    'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck   (15 bytes; ck makes the 13
 //                          bytes after 'K' plus ck sum to 0). FL = the accepted feed length,
@@ -357,6 +364,10 @@ module pe_bench_core #(
   reg  [2:0]  fe_b;          // byte within the entry
   reg  [15:0] fe_kk;         // entry index, full width (for n > FEED_N)
   reg  [23:0] fe_off;
+  // the LOOP POINT (12-11): the one entry flagged lp in the accepted feed (0 / 0 when none)
+  reg                f_lp_seen;
+  reg  [FEED_AW-1:0] f_lp_idx, lp_idx;
+  reg  [23:0]        f_lp_off, lp_off;
   reg  [1:0]  fe_tag;
   reg         fe_mark;
   reg  [24:0] prev_end;
@@ -390,7 +401,7 @@ module pe_bench_core #(
     if (!rst_n) begin
       cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b0; img_ok <= 1'b0; img_ck <= 8'h00;
       live <= 1'b0; loop <= 1'b0; ended <= 1'b0; table_ok <= 1'b0;
-      feed_len <= 16'd0; feed_mark <= 1'b0;
+      feed_len <= 16'd0; feed_mark <= 1'b0; lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
       for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
     end else if (brk) begin
       // a BREAK: the chip held at once (a live run stops, pads OFF), the loader listens
@@ -451,6 +462,7 @@ module pe_bench_core #(
           C_FL2: begin
             flen[7:0] <= rx_b; fsum <= fsum + rx_b;
             fe_kk <= 16'd0; fe_b <= 3'd0; prev_end <= FIRST_OFF; last_mark <= 1'b0;
+            f_lp_seen <= 1'b0; f_lp_idx <= {FEED_AW{1'b0}}; f_lp_off <= 24'd0;
             if ({flen[15:8], rx_b} > FEED_N) fbad <= 1'b1;
             cs <= ({flen[15:8], rx_b} == 16'd0) ? C_FCK : C_FE;
           end
@@ -462,7 +474,11 @@ module pe_bench_core #(
               3'd2: fe_off[7:0]   <= rx_b;
               3'd3: begin
                 fe_tag <= rx_b[1:0]; fe_mark <= rx_b[7];
-                if (rx_b[6:2] != 5'd0) fbad <= 1'b1;
+                if (rx_b[5:2] != 4'd0) fbad <= 1'b1;
+                if (rx_b[6]) begin                                       // the loop point
+                  if (rx_b[7] || f_lp_seen) fbad <= 1'b1;                // not on the mark; one only
+                  f_lp_seen <= 1'b1; f_lp_idx <= fe_kk[FEED_AW-1:0]; f_lp_off <= fe_off;
+                end
                 if (rx_b[7] && fe_kk != flen - 16'd1) fbad <= 1'b1;    // a mark is the last entry
                 if ({1'b0, fe_off} < prev_end) fbad <= 1'b1;            // overlapping / too early
               end
@@ -483,8 +499,10 @@ module pe_bench_core #(
             rp_req <= 1'b1; cs <= C_IDLE;
             if ((fsum + rx_b == 8'd0 || ck_ign) && !fbad) begin
               rp_data <= "K"; feed_len <= flen; feed_mark <= last_mark && (flen != 16'd0);
+              lp_idx <= f_lp_idx; lp_off <= f_lp_seen ? f_lp_off : 24'd0;
             end else begin
               rp_data <= "E"; feed_len <= 16'd0; feed_mark <= 1'b0;   // ⚠ the feed is EMPTY
+              lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
             end
           end
           // ---- 'G': one run ----
@@ -546,7 +564,8 @@ module pe_bench_core #(
         F_WAIT: begin
           if (cur[34]) begin                                   // the mark
             if (loop) begin
-              base <= due; fb_ra <= {FEED_AW{1'b0}}; fidx <= 11'd0; fs <= F_LP1;
+              // the next pass: entry L at the mark's cycle (base + mark - off_L + off_L)
+              base <= due - {16'd0, lp_off}; fb_ra <= lp_idx; fidx <= {1'b0, lp_idx}; fs <= F_LP1;
             end else if (rt >= due) begin
               fs <= F_SETTLE; settle <= 9'd0;                  // the once-run's end
             end
