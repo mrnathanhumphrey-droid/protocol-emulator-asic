@@ -284,6 +284,13 @@ def _programs():
                        t0_plus=lambda tmp: ["+PEER=8", "+FN=24",
                                             "+FEEDHEX=%s" % _hexfeed(tmp, "ws_feed.hex", BP.Ws2812.feed())],
                        table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
+        # HW-6 SPI TARGET (bench_progs.SpiTarget): an ANALYTIC schedule (the master paces the pops;
+        # the master runs on READY's clock): SCK uio[4] <- AA20 (2), MOSI uio[5] <- AB21 (3), CS
+        # uio[6] <- AB18 (4), all IN; MISO uio[7] -> AA18 (5), READY uo_out[1] -> AB22 (6), PP.
+        "spitgt": dict(gen=BP.SpiTarget.GEN, name=BP.SpiTarget.NAME, image=BP.SpiTarget.image,
+                       analytic=BP.SpiTarget.schedule,
+                       table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
+                       bench_plus=["+PEER=20"]),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0
@@ -592,6 +599,13 @@ def derive(prog, tmp, vvp=None):
                  raw_pushes=phs[0]["raw_pushes"], data_slots=[], data_pos=None,
                  phases=phs, wait_s=P["wait_s"], rxmap=phs[0]["rxmap"])
         return d
+    if "analytic" in P:                  # a schedule computed, not recorded (a peer-paced program)
+        img = T.write(P["gen"], tmp, P["name"], P["image"]())
+        pushes, end = P["analytic"]()
+        entries = with_mark(pushes, end)
+        return dict(img=img, entries=entries, problems=problems(entries), ncyc=end,
+                    table=P["table"], bench_plus=P["bench_plus"], direct_rx=[], direct_out="",
+                    vvp=vvp, lag=0, raw_pushes=pushes, data_slots=[], data_pos=None, loop_point=None)
     if "rx_only" in P:                   # a receive-only program: no push, the mark is the window
         img = T.write(P["gen"], tmp, P["name"], P["image"]())
         entries = [(P["rx_only"], 0, 0, 1)]

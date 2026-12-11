@@ -335,6 +335,7 @@ PART = {
     "can_ack": dict(part_judge="can_rx"),
     "rs485": dict(part_judge="rs485"),
     "ina233": dict(part_judge="ina233"),
+    "spitgt": dict(part_judge="spi_target"),
 }
 
 

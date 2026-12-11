@@ -52,6 +52,9 @@
  *                         RSDE / RSERR lines.
  *   +PEER=19              the TI INA233 (PMBus with PEC; MFR_CALIBRATION D4h R/W, TI_MFR_ID E0h) on
  *                         SCL board 0 / SDA board 1, address +I2CA (set 40). INAEV / VERDICT-LOW lines.
+ *   +PEER=20              an SPI master (mode 0, +SPIHALF cycles a half-period) that waits for READY
+ *                         (board 6) then runs +SPIN transactions +SPIPER apart from +SPID0: SCK 2, MOSI
+ *                         3, CS 4, MISO 5. SPIM lines.
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
@@ -270,12 +273,20 @@ module tb_bench_core;
                                 tag, pin, $time, pad_oe, exp_oe_q);
     end
   endtask
+  // ⭐ 12-11: the monitor runs AFTER the peers' step in the same falling edge (#0.002 > their
+  // #0.001): its expectation for the next cycle must see an input a peer just moved, as the glue
+  // does at the next rising edge (an output that follows an input combinationally -- the SPI
+  // target's MISO enable, gated by CS -- gave a one-cycle false ROUTE when sampled before)
+  // the run state (read by the peers' step at #0.001: unchanged timing)
+  always @(negedge clk) if (rst_n) begin
+    c_rst = dut.chip.rst_n; c_prog = dut.chip.ui_in[7];
+    if (!c_rst) run_armed = 1'b0;
+    else if (prog_prev && !c_prog) run_armed = 1'b1;
+    prog_prev = c_prog;
+  end
   always @(negedge clk) begin
+    #0.002;
     if (rst_n) begin
-      c_rst = dut.chip.rst_n; c_prog = dut.chip.ui_in[7];
-      if (!c_rst) run_armed = 1'b0;
-      else if (prog_prev && !c_prog) run_armed = 1'b1;
-      prog_prev = c_prog;
       in_load = !c_rst || c_prog || !run_armed;
       exp_run = !in_load && tb_tbl_ok;
       // the pads now, against the expectation one cycle ago
@@ -737,6 +748,48 @@ module tb_bench_core;
     end
   endtask
 
+  // ---- PEER 20: an SPI MASTER (the Pico), mode 0 at +SPIMHZ (default 500 kHz), waiting for READY
+  // (board pin 6) to rise, then transaction k (2 bytes, CS low around them) at READY + +SPID0 +
+  // k x +SPIPER cycles (defaults 60000 / 120000), +SPIN transactions (6): SCK board 2, MOSI board
+  // 3, CS board 4 (driven here), MISO board 5 (read at each SCK rise). MOSI k = 30+k, C0+k.
+  // Prints SPIM <k> <miso0> <miso1> <mosi0> <mosi1>.
+  integer    sm_t0, sm_k, sm_n, sm_d0, sm_per, sm_half, sm_ph, sm_b;
+  reg        sm_ready_p, sm_go;
+  reg [15:0] sm_out, sm_in;
+  task spim_step;
+    integer t, inb;
+    begin
+      peer_oe[2] = 1'b1; peer_oe[3] = 1'b1; peer_oe[4] = 1'b1;
+      if (!sm_go) begin
+        peer_v[2] = 1'b0; peer_v[4] = 1'b1; peer_v[3] = 1'b0;
+        if (line[6] === 1'b1 && !sm_ready_p) begin sm_go = 1'b1; sm_t0 = cyc; sm_k = 0; end
+        sm_ready_p = (line[6] === 1'b1);
+      end else if (sm_k < sm_n) begin
+        t = cyc - (sm_t0 + sm_d0 + sm_k * sm_per);
+        // CS falls at t = 0; 16 bits of 2 half-periods each from t = 4 half-periods; CS rises after
+        if (t < 0) begin peer_v[4] = 1'b1; peer_v[2] = 1'b0; end
+        else begin
+          sm_ph = t / sm_half;
+          // bit 15 on MOSI AT the CS fall: the target samples its first MOSI bit d after CS falls
+          // (pe_proto.SPITarget, CPHA 0), so a master presents it before CS falls (12-11 sim)
+          if (t == 0) begin sm_out = {8'h30 + sm_k[7:0], 8'hC0 + sm_k[7:0]}; sm_in = 16'h0;
+                            peer_v[3] = sm_out[15]; end
+          peer_v[4] = (sm_ph >= 4 + 32 + 2);
+          sm_b = (sm_ph - 4) / 2;
+          if (sm_ph >= 4 && sm_ph < 4 + 32) begin
+            peer_v[3] = sm_out[15 - sm_b];
+            peer_v[2] = ((sm_ph - 4) % 2 == 1);                       // low then high: mode 0
+            if ((sm_ph - 4) % 2 == 1 && t % sm_half == 0) sm_in[15 - sm_b] = line[5];
+          end else peer_v[2] = 1'b0;
+          if (sm_ph == 4 + 32 + 4 && t % sm_half == 0) begin
+            $display("SPIM %0d %02x %02x %02x %02x", sm_k, sm_in[15:8], sm_in[7:0], sm_out[15:8], sm_out[7:0]);
+            sm_k = sm_k + 1;
+          end
+        end
+      end else begin peer_v[4] = 1'b1; peer_v[2] = 1'b0; end
+    end
+  endtask
+
   // ---- PEER 4: the MDIO PHY (tb_t0's, on BOARD pins: MDC 0, MDIO 3) ----
   // tb_t0's mdio_step with its pins renamed: uo_out[1] -> line[M_MDC], uio_in[2] -> line[M_MDIO],
   // uio_oe_tb[2] / uio_drv[2] -> peer_oe / peer_v[M_MDIO]. Nothing else changed.
@@ -998,6 +1051,7 @@ module tb_bench_core;
       else if (peer == 4 || peer == 12) mdio_step;
       else if (peer == 6) i2c_step;
       else if (peer == 11) fram_step;
+      else if (peer == 20) spim_step;
       else if (peer == 19) ina_step;
       else if (peer == 18) rs485_step;
       else if (peer == 17) can_step;
@@ -1033,6 +1087,11 @@ module tb_bench_core;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;
     if (!$value$plusargs("NECSTART=%d", nec_start)) nec_start = 300000;
+    if (!$value$plusargs("SPIN=%d", sm_n)) sm_n = 6;
+    if (!$value$plusargs("SPID0=%d", sm_d0)) sm_d0 = 60000;
+    if (!$value$plusargs("SPIPER=%d", sm_per)) sm_per = 120000;
+    if (!$value$plusargs("SPIHALF=%d", sm_half)) sm_half = 60;       // 500 kHz at 60 MHz
+    sm_go = 1'b0; sm_ready_p = 1'b0;
     if (!$value$plusargs("RSD=%d", rs_d)) rs_d = 6;
     rs_n = 0; rs_rise = 0; rs_lead = -1; rs_last_start = 0; rs_de_p = 1'b0; rs_di_p = 1'b1;
     rs_in_msg = 1'b0; rs_bus_sh = {64{1'b1}}; rs_seen = 1'b0; rs_frame_end = 0;

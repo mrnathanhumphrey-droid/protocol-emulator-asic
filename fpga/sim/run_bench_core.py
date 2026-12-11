@@ -701,6 +701,20 @@ def ws2812_judge(res, d, dump, tmp):
     return p
 
 
+def spitgt_judge(res, d, dump, tmp):
+    """HW-6: PEER 20 (a mode-0 master at 500 kHz, waiting for READY) read every MISO byte == the
+    feed's (A0+k, 50+k) and the PC got every MOSI byte the master sent (30+k, C0+k), N transactions"""
+    got = re.findall(r"^SPIM (\d+) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})$", res["out"], re.M)
+    p = []
+    miso = [int(x, 16) for g in got for x in g[1:3]]
+    print("    master: %d transactions, MISO %s" % (len(got), " ".join("%02X" % b for b in miso[:8])))
+    if miso != BP.SpiTarget.miso():
+        p.append("MISO %s != the feed %s" % (miso, BP.SpiTarget.miso()))
+    pp, det = PJ.judge("spi_target", bytes(res["pcrx"]), {})
+    print("    part judge: %s" % det)
+    return p + pp
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -713,7 +727,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
-             "ws2812": ws2812_judge, "clockout": clockout_judge}
+             "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS}}

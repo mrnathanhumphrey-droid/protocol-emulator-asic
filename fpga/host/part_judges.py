@@ -560,7 +560,21 @@ def ina233(pc, cfg):
     return p, det
 
 
+def spi_target(pc, cfg):
+    """fpga/sim/bench_progs.SpiTarget: the PC gets the MOSI bytes the master sent, 2 a transaction:
+    (30+k, C0+k), k = 0..N-1 (fpga/bench/pico/spi_master.py sends exactly these). The MISO side
+    is the master's report (the Pico prints what it read: A0+k, 50+k)."""
+    n = int(cfg.get("spi_n", 6))
+    want = bytes(b for k in range(n) for b in (0x30 + k, 0xC0 + k))
+    p = [] if pc[:len(want)] == want else ["MOSI bytes %s != the master's %s" % (pc.hex(" ").upper(),
+                                                                               want.hex(" ").upper())]
+    if len(pc) > len(want):
+        p.append("%d PC bytes after the %d transactions" % (len(pc) - len(want), n))
+    return p, dict(mosi=pc[:len(want)].hex(" ").upper())
+
+
 JUDGES = {
+    "spi_target": spi_target,
     "ina233": ina233,
     "rs485": rs485,
     "can_rx": can_rx,

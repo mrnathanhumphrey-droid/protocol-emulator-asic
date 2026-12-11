@@ -1143,4 +1143,58 @@ class Ws2812:
         return p, dict(bits=len(bits), pre_frame_high_ns=pre)
 
 
-PROGRAMS = {"dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ SPI target (HW-6)
+class SpiTarget:
+    """HW-6 SPI TARGET, the Pico 2 as the master (OD-11), mode 0, 2-byte transactions, MOSI captured
+    (pe_proto.SPITarget(mode 0, sck = uio[4], mosi = uio[5], mosi=True): MISO out from the host
+    feed, MOSI in to the PC; its certified limit with MOSI capture is SCK <= 500 kHz, T_ext 120
+    cycles at 60 MHz) PLUS a second lane that drives READY (uo_out[1]) high at the release.
+    ⛔ WHY READY: the chip has no back-pressure, and an SPI target's pops happen when the MASTER
+    clocks, so the host's pushes must follow the master's transactions. The master (the Pico:
+    fpga/bench/pico/spi_master.py; the sim's PEER 20) waits for READY to rise, then runs
+    transaction k at READY + D0 + k x PERIOD; the glue pushes transaction k's 2 bytes half a
+    PERIOD before it (k >= 1; k = 0's are the prefill). An analytic schedule (`schedule`), proven
+    by the switchboard arm: no TX-full, no underrun, every MISO byte the feed's.
+    PINS: SCK uio[4] <- AA20 (IN), MOSI uio[5] <- AB21 (IN; its 4.7k pull-up is harmless on an
+    input driven by the Pico), CS uio[6] <- AB18 (IN), MISO uio[7] -> AA18 (PP), READY uo_out[1] ->
+    AB22 (PP). The bytes: MISO k = A0+k, 50+k; MOSI k (the master's) = 30+k, C0+k."""
+    GEN = "run_bench_core"
+    NAME = "bench_spitgt.hex"
+    SCK, MOSI, CS, MISO, READY = 4, 5, 6, 7, 9
+    D0, PERIOD, N = 60000, 120000, 6           # 1 ms, 2 ms, 6 transactions
+    SCK_HZ = 500_000
+
+    @classmethod
+    def lanes_headers(cls):
+        from make_smoke_image import OP_LEVEL, OP_REARM
+        tg = P.SPITarget(mode=0, sck=cls.SCK, mosi_pin=cls.MOSI, mosi=True)
+        lanes = {0: tg.program(), 1: [(OP_LEVEL, cls.READY, 1, 40, 0), (OP_REARM, 0, 0, 500, 0)]}
+        hdrs = {0: tg.header(), 1: (cls.READY, I.PIN_NONE, 1, 40, 20, 30)}
+        return lanes, hdrs, tg
+
+    @classmethod
+    def image(cls):
+        lanes, hdrs, tg = cls.lanes_headers()
+        return P.image(lanes, hdrs, t_ext=tg.t_ext(cls.SCK_HZ))
+
+    @classmethod
+    def miso(cls):
+        return [b for k in range(cls.N) for b in (0xA0 + k, 0x50 + k)]
+
+    @classmethod
+    def mosi(cls):
+        return [b for k in range(cls.N) for b in (0x30 + k, 0xC0 + k)]
+
+    @classmethod
+    def schedule(cls):
+        """[(off, tag, byte)]: the prefill (transaction 0's) at 3 / 17, then transaction k's at
+        D0 + k PERIOD - PERIOD / 2 (k >= 1); -> (pushes, the run's end)"""
+        b = cls.miso()
+        out = [(3, 0, b[0]), (17, 0, b[1])]
+        for k in range(1, cls.N):
+            t = cls.D0 + k * cls.PERIOD - cls.PERIOD // 2
+            out += [(t, 0, b[2 * k]), (t + 14, 0, b[2 * k + 1])]
+        return out, cls.D0 + cls.N * cls.PERIOD
+
+
+PROGRAMS = {"spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
