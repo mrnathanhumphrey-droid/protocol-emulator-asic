@@ -1,0 +1,55 @@
+{
+  "program": "spiflash",
+  "config": "D:\\ProtocolEmulator\\wt_bench\\fpga\\bench\\switchboard\\progs\\spiflash\\config.json",
+  "when": "2026-12-11T00:10:43",
+  "port": "COM6",
+  "bitstream": "D:\\ProtocolEmulator\\wt_bench\\fpga\\build\\pa100t_bench\\pa100t_bench.bit",
+  "bitstream_sha256": "db98509b87081664c17a19f909f4ced4a89fbda9aaaf9dbec03a7d6db7af005a",
+  "image_sha256": "385d750687881a0846b8b7cb70a4f911560f052e55edb84d7ff21fb65bda64fd",
+  "feed_sha256": "05195cd74bc9fe7dbf39fe76fd64a14d66be12abd47e483f77ff63b9d582d4b3",
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    16,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=IN:0, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "loop": false,
+  "capture": null,
+  "capture_sha256": null,
+  "pc_bytes": "ef4018ef4018ef4018ef4018",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      16,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 8,
+    "img_ck": 66,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null
+}
