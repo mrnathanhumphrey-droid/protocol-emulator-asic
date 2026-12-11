@@ -57,6 +57,8 @@
   "SYNTH_STRATEGY": "AREA 0",
   "//": "SYNTH_ABC_NEW (12-10): TT's ttihp27a as re-cut 12-08 ships LibreLane 3.1.0rc1 = yosys 0.71 (b4c586fd3), whose final ABC mapping aborts on this design: yosys hands ABC a gate with a duplicated fanin (node 30732: {9071 9071}), fx skips it, mfs asserts (abcTiming.c:1498 Abc_NtkUpdateReverseLevel, LevFanin >= Lev). Reproduced locally on pyosys 0.71 with rc1's own synthesize.py; AREA 1/2, DELAY 0, legacy refactor/rewrite and USE_MFS3 abort the same. abc_new (the newer yosys<->ABC interface) maps it: ~6 % more cell area (642.0k vs the dev8 mapping's ~605k um^2) and it ignores SYNTH_STRATEGY. SYNTH_ABC_DFF also passes but merges / retimes 58 flip-flops (4518 -> 4460): refused (duplicated flops, synchronisers). Drop this key when TT ships a yosys whose ABC carries the repeated-fanin fix (cf. berkeley-abc/abc#595).",
   "SYNTH_ABC_NEW": true,
+  "//": "SYNTH_ABC_STRATEGY_SCRIPT (12-11): under SYNTH_ABC_NEW LibreLane ignores SYNTH_STRATEGY and abc_new runs yosys's DELAY-oriented default (5 x &syn2; &if -g -K 6; &synch2 -r; &nf) -- 642.0k um^2, J2 global-route usage 71.09 % > 67 % (48712452733). An AREA-oriented script in ABC's & language (abc_new hands ABC an AIG, so the classic AREA 0 script's first command finds an empty network): &st; &syn2; &dch; &nf -R 1000 maps to 602.0k um^2, below the dev8 classic mapping's ~605k, all 4518 flip-flops kept (measured locally on pyosys 0.71 with rc1's synthesize.py, as are &st; &dch -f; &nf -R 1000 at 614.0k and &st; &dch -f; &nf at 615.4k).",
+  "SYNTH_ABC_STRATEGY_SCRIPT": "dir::abc_area_gia.abc",
   "MAX_TRANSITION_CONSTRAINT": 1.5,
   "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "DESIGN_REPAIR_MAX_CAP_PCT": 40,
