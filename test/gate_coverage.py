@@ -853,7 +853,12 @@ TOGGLE_CEILING = {
     # s12_p16_mid (p16 120,272): 17 PAID, 0 NEW -- pe_pit_s12 dv_d[14..16] 6, p16[10,12,14..16] 10,
     # pe_pit sum[13] 1. The divider side is now closed: its 24 dark points are check_divider_bound's
     # (dv_r[20] by D4, the remainder bound, red-teamed 12-08).
-    "src/project.v": 1796,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17
+    # 1796 -> 1841 (+45) 12-11, CI 48752365673 on a1/v21 374b018: v2.1 (EN_PITW) +81 NEW -- the capture
+    # prescaler (pe_pit tinc / pmask / pre_cfg, pit_pre: the sweep runs prescale 0 only) and the width
+    # class's rarer paths (pw_min, pw_o78, pw_co, pw_18a/b, pw_v1/v2/on one edge each), OWED to V21-8's
+    # s > 0 and width cases; -36 PAID -- acc_bk / acc_s2 / acc_s3 / p16 bits the width passes now drive
+    # (6 of them were capacity-bound UNREACHABLE entries, removed below), pe_pit_s0 four_h/two_h/half/med0
+    "src/project.v": 1841,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -2353,15 +2358,12 @@ def check_fallback_defaults(texts=None) -> int:
 
 _CAP_WHY = ("the counter is per pass and its peak, bounded by the capture's interval count under "
             "CAP_BITS and stage 0's rate floor (F1, F2 and the exhaustive count), stays below this bit")
+#: 12-11: 8 -> 2 entries. v2.1's width class drives acc_bk[16], acc_bk[17] and acc_s2[8] (the passes'
+#: band sums and counts reuse those registers), so CI 48752365673 measured them covered: those six
+#: entries are removed as paid. acc_bk[26] (H, bank-pass hits bit 8) stays unreached, its bound unchanged.
 CAPACITY_BOUND_POINTS = {
-    "pe_pit_s12 acc_bk[16]:0->1": "HI (idle-level hits) bit 7: HI <= 125; " + _CAP_WHY,
-    "pe_pit_s12 acc_bk[16]:1->0": "HI (idle-level hits) bit 7: HI <= 125; " + _CAP_WHY,
-    "pe_pit_s12 acc_bk[17]:0->1": "HI (idle-level hits) bit 8: HI <= 125; " + _CAP_WHY,
-    "pe_pit_s12 acc_bk[17]:1->0": "HI (idle-level hits) bit 8: HI <= 125; " + _CAP_WHY,
     "pe_pit_s12 acc_bk[26]:0->1": "H (bank-pass hits) bit 8: H <= 250; " + _CAP_WHY,
     "pe_pit_s12 acc_bk[26]:1->0": "H (bank-pass hits) bit 8: H <= 250; " + _CAP_WHY,
-    "pe_pit_s12 acc_s2[8]:0->1": "BODY / FR (stage 2 body intervals, S_ASYNC frames) bit 8: <= 250; " + _CAP_WHY,
-    "pe_pit_s12 acc_s2[8]:1->0": "BODY / FR (stage 2 body intervals, S_ASYNC frames) bit 8: <= 250; " + _CAP_WHY,
 }
 #: (file, what it pins, the exact source text, which must occur exactly once). P_FIRST is NOT
 #: pinned: once F2 bounds every counter by N, the bound no longer uses the hit rule.
