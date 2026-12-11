@@ -1073,6 +1073,9 @@ SPEC_SYMBOLS = {
     # The K6 replay's edge phases (item 7b, 12-07): cycles after arming at which the bench flips
     # uio[0] -- inputs the gate simulates with, a specification of the run set, not a reading.
     ("model/gate_replay_k6.py", "PHA_RUNS"),
+    # The windowed runs' B phases (POS-1 item 2, 12-10): cycles after arming at which the bench
+    # flips B -- at the arming, early, inside, never; inputs of the run set, not readings.
+    ("model/gate_replay_k6.py", "WIN_RUNS"),
     # ⭐ THE BENCH-RACE ALLOWLIST'S NUMBERS ARE SOURCE TEXT: each entry is
     # matched by a bench line (`ui_in[4:1] = n; ui_in[5] = 1'b0; ...`), so its
     # digits are Verilog literals, a specification like PREMISES. ⚠ Caught by

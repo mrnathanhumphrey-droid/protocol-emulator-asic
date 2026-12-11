@@ -664,7 +664,9 @@ REVIEWED_EDITS = {
     "test/run_w_sweep.py": ("a6e13226bbe6019a0dcaaa4b985187dd77829dd4",
                             "its scratch generator registered (provenance ruling, 11-21): "
                             "one sim_run.scratch_image line after five_image's write"),
-    "test/tr_mon.v": ("5068ead5b3be7eb8d68843e55e380750ca319094",
+    "test/tr_mon.v": ("03774b45f22504ad5a7fb4bd3f0b97c0d4cc4c2a",
+                      "POS-1 item 2 (12-10): one more K6 replay column, `wf` (pe_engine win_fire "
+                      "per lane), appended and only under +K6COLS like the rest. "
                       "RTL-6 (slot buffer piece 5, 12-04): the K6 replay columns, APPENDED and "
                       "only under +K6COLS -- without it the 40-column trace is byte-identical "
                       "(LN1's Replay.lean accepts 22 / 40 columns only); on top of the DEF-18 "
