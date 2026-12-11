@@ -2886,7 +2886,7 @@ def main() -> int:
              "p16 is 19 bits (0 copies, want 1)"),
             ("a 5th divisor", {"src/project.v": _pv.replace(
                 "S_REF1: if (!dv_busy) begin", "S_REF1: if (!dv_busy) begin dv_d <= acc_bk[74:52] + 23'd1;", 1)},
-             "dv_d has 6 writers, want 5")):
+             "dv_d has %d writers, want %d" % (DIVIDER_WRITERS["dv_d"] + 1, DIVIDER_WRITERS["dv_d"]))):
         _planted = _txt["src/project.v"] != _pv
         _red = _planted and _want in _divider_problems(_txt) and _want not in _dbase
         print("    must-fire: %-14s turns the divider-bound entries red    %s"

@@ -444,6 +444,26 @@ CI_INPUTS = {
 }
 #: seams of a CI_INPUTS gate that do NOT need its input (they run, and must go red, locally)
 CI_INPUTS_NOT_NEEDED = {("model/gate_halt_reset.py", "gate_halt_reset.check_text")}
+#: gates whose own must-fires rewrite a SHARED repo file in place (gate_sim_runs: the "MF
+#: stale probe_cov file" plant truncates and rewrites a probe_cov manifest, then restores it).
+#: Two stubbed copies of such a gate at once race: one reads the manifest mid-rewrite and dies
+#: on an empty file (CI 48851775204, full-1: sim_run.check, JSONDecodeError, calls=None).
+#: Their seams run one after another, in ONE pool task; every other seam keeps its own task.
+SELF_EXCLUSIVE = {"model/gate_sim_runs.py"}
+
+
+def batches(todo):
+    """pool tasks: each SELF_EXCLUSIVE gate's rows as one sequential batch, every other row alone"""
+    out, grouped = [], {}
+    for row in todo:
+        if row[0] in SELF_EXCLUSIVE:
+            if row[0] not in grouped:
+                grouped[row[0]] = []
+                out.append(grouped[row[0]])
+            grouped[row[0]].append(row)
+        else:
+            out.append([row])
+    return out
 
 
 def skipped_ci(gate, env=None, seam=None):
@@ -592,8 +612,9 @@ def main() -> int:
           % ("seam " + seam if seam else "tier " + tier, len(todo), len({g for g, _s, _p in todo}), jobs))
     timeout = 1800 if tier != "fast" or seam is not None else 600
     with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
-        results = list(ex.map(lambda gs: one(gs[0], gs[1], gs[2], timeout),
-                              todo))
+        results = [r for batch in ex.map(
+            lambda rows: [one(g, sm, pol, timeout) for g, sm, pol in rows], batches(todo))
+            for r in batch]
     for gate, seam, rc, calls, first in sorted(results):
         gap = (gate, seam) in KNOWN_GAPS
         verdict = ("SKIPPED-CI  (%s)" % first if rc == "SKIPPED-CI" else
@@ -660,6 +681,22 @@ def main() -> int:
         print("    %-46s %s" % (what, "ok" if ok else "*** MISSED"))
         if not ok:
             rc = 1
+    # a SELF_EXCLUSIVE gate's seams never share the pool: one batch, nothing else in it
+    rows = select("all", None)
+    bt = batches(rows)
+    for g in sorted(SELF_EXCLUSIVE):
+        mine = [b for b in bt if any(r[0] == g for r in b)]
+        n = sum(1 for r in rows if r[0] == g)
+        ok = n > 1 and len(mine) == 1 and len(mine[0]) == n and all(r[0] == g for r in mine[0])
+        print("    %-46s %s" % ("%s: %d seams, one sequential batch" % (os.path.basename(g), n),
+                                "ok" if ok else "*** MISSED"))
+        if not ok:
+            rc = 1
+    flat = [r for b in bt for r in b]
+    ok = sorted(flat) == sorted(rows)
+    print("    %-46s %s" % ("the batches run every row exactly once", "ok" if ok else "*** MISSED"))
+    if not ok:
+        rc = 1
     # a --seam that names no row would run nothing and pass (the CI matrix job)
     red = not select("slow", "no_such.seam")
     print("    %-46s %s" % ("a --seam naming no SEAMS row",
