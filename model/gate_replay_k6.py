@@ -8,6 +8,13 @@ model change that splits them would go unseen until the next hand run.
 EXPORT FROM THE COMMIT UNDER TEST (LN1's rule): every trace is simulated HERE from the checked-out
 RTL (tb_arm2 + test/tr_mon.v, +K6COLS) into a fresh temp directory; no stored CSV is replayed.
 
+THE WINDOW'S FIRE (POS-1 item 2, 12-10): run_window's windowed images in the compiler's placement
+(WIN, A, the windowed ARM; FALLTHROUGH and plain) at x1 / x16 / x256, B (uio3, +PINA) falling at
+the arming, 30 and 150 cycles after it, or never -- blind / EARLY / inside / LATE, and every later
+window LATE (B stays low). The model takes the RTL's fire (win_fire: ts := now, no-timeout
+cleared) as its input `wf`; each run must match field by field. Must-fire M_RK6_NOWF: the input
+dropped -> red. Required: at least one fire over the runs.
+
 THE RUNS: run_ftflush's 16 images (the slot buffer's FT flush set) with the edge never / at
 2, 5, 10, 30 cycles after arming (uio[0], +PHA), and gate_lane_cert check 26's hnpf image (an FT
 ARM whose PC+2 is a no-prefetch word) with the edge on uio[1] (+PHB) never / at 2, 5, 10, 20, 30,
@@ -51,7 +58,10 @@ HNPF_RUNS = [(-1, p) for p in (-1, 2, 5, 10, 20, 30)] + [(30, -1)]
 #: required at least once over the runs. "surv" (a fetch surviving its lane's timeout as the kept
 #: word) and TagProv `surv` / `ret` are REPORTED, not required: no run here reaches a survive
 #: (measured 12-07, 87 runs; owed in docs/S6_K6_REPOINT_MAP.md: a trace built for it).
-COUNTS = ("ftw", "nwk", "pet", "flush", "tmo")
+COUNTS = ("ftw", "nwk", "pet", "flush", "tmo", "wf")
+#: the windowed runs (POS-1 item 2): (prescale, FALLTHROUGH) x B's flip after the arming
+WIN_IMAGES = [(ps, ft) for ps in (1, 16, 256) for ft in (True, False)]
+WIN_RUNS = (0, 30, 150, -1)
 FIRED = ("iss",)
 
 
@@ -68,6 +78,12 @@ def images(tmp):
         out[k] = os.path.join(tmp, "replayk6_%s.hex" % k)
         I.write_image(out[k], RF.image(k))
         sim_run.scratch_image(GEN, out[k])
+    import run_window as W
+    for ps, ft in WIN_IMAGES:
+        k = "win%d%s" % (ps, "ft" if ft else "pl")
+        out[k] = os.path.join(tmp, "replayk6_%s.hex" % k)
+        I.write_image(out[k], W.image(ps, ft=ft, win_first=True))
+        sim_run.scratch_image(GEN, out[k])
     out["hnpf"] = os.path.join(tmp, "replayk6_hnpf.hex")
     I.write_image(out["hnpf"], LC._ft_prem_image(I, "hnpf"))
     sim_run.scratch_image(GEN, out["hnpf"])
@@ -76,11 +92,12 @@ def images(tmp):
 
 def plan(imgs):
     runs = [(k, pha, -1) for k in RF.IMAGES for pha in PHA_RUNS]
+    runs += [(k, pha, -1) for k in imgs if k.startswith("win") for pha in WIN_RUNS]
     return runs + [("hnpf", pha, phb) for pha, phb in HNPF_RUNS]
 
 
-def trace(vvp, img, pha, phb, tr):
-    args = [vvp, "+IMG=" + img, "+IDLE=1", "+PHA=%d" % pha, "+PHB=%d" % phb,
+def trace(vvp, img, pha, phb, tr, pina=0):
+    args = [vvp, "+IMG=" + img, "+IDLE=1", "+PHA=%d" % pha, "+PHB=%d" % phb, "+PINA=%d" % pina,
             "+NCYC=%d" % NCYC, "+PHA_ABS=-1", "+QUIESCENT", "+SLOTSTAT", "+K6COLS",
             "+TRACE=" + tr, "+MAXROWS=%d" % NCYC]
     r = A.run(sim_run.vvp(args, images=[img]))
@@ -135,7 +152,8 @@ def main():
     for k, pha, phb in plan(imgs):
         name = "%s pha %d phb %d" % (k, pha, phb)
         tr = os.path.join(tmp, "trace_%s_a%d_b%d.csv" % (k, pha, phb))
-        na = trace(vvp, imgs[k], pha, phb, tr)
+        import run_window as W
+        na = trace(vvp, imgs[k], pha, phb, tr, W.B if k.startswith("win") else 0)
         rep = R.replay_file(tr, imgs[k])
         recs.append((name, na, rep))
         files.append((tr, imgs[k]))
@@ -166,6 +184,15 @@ def main():
     finally:
         B.K6_MUT = None
     mf.append(("M_RK6_NWRAW", judge(mrec)))
+    # M_RK6_NOWF (POS-1 item 2): the model's window-fire input dropped, against the windowed traces
+    B.WF_MUT = True
+    try:
+        mrec = [(n, 0, R.replay_file(t, i)) for (n, _a, _r), (t, i) in zip(recs, files)
+                if n.startswith("win")]
+    finally:
+        B.WF_MUT = False
+    # red only by a DIVERGENCE (a windowed subset can miss a required count on its own)
+    mf.append(("M_RK6_NOWF", [p for p in judge(mrec) if "diverges" in p]))
     # M_RK6_ASSERT: one run carries a pe_engine assertion
     mf.append(("M_RK6_ASSERT", judge([(recs[0][0], 1, recs[0][2])] + recs[1:])))
     # M_RK6_VACUOUS: only the runs with no tagged issue

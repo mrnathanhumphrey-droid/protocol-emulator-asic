@@ -105,7 +105,7 @@ def parse_row(h, vals):
     if "win_raw_v" in r:
         o["win"] = r["win_raw"] if r["win_raw_v"] else None
     o["win_masked"] = r["win"] if r.get("win_v") else None
-    for key, n in (("buf", K), ("bnpf", K), ("bedge", K), ("hit", K)):
+    for key, n in (("buf", K), ("bnpf", K), ("bedge", K), ("hit", K), ("wf", K)):
         if key in r:
             o[key] = _bits(r[key], n)
     for key in ("npf", "sedge"):
@@ -170,6 +170,7 @@ class ImageFacts:
         I = _pe_isa()
         self.op_arm, self.mod_ft = I.OP_ARM, I.ARM_MOD_FT
         self.cnt_half = I.ARM_CNT_HALF
+        self.cnt_win = getattr(I, "ARM_CNT_WIN", 0)
         self.op_ck, self.self_clocked = (I.OP_SHIFT, I.OP_SHIFTIN), I.SELF_CLOCKED
         self.words = words                       # {word index: action dict}
         self.lane_t = lane_t or {}               # {lane: header t} (HALF's offset l_t / 2)
@@ -247,7 +248,9 @@ class ImageFacts:
             # edge; delay 0 is the no-timeout ARM (notmo)
             if is_arm:
                 off_w = self.lane_t.get(x["cur"], 0) // 2 if w["count"] & self.cnt_half else 0
-                nt_w = w["delay"] == 0
+                # POS-1 item 2 (12-10): a WINDOWED ARM (count[2]) arms with no timeout of its
+                # own -- the window fires it (pe_engine: notmo_n := 1 under a_cnt[2])
+                nt_w = w["delay"] == 0 or bool(w["count"] & self.cnt_win)
         # the clocked park (12-07, item 7b; pe_engine `l_ckpark`, Wilson 11-23): a writeback of a
         # self-clocked SHIFT / SHIFTIN in its clock's HIGH phase on an open-drain lane with a real
         # clock pin arms the lane on the clock's rise, no timeout, FALLTHROUGH cleared; the rise
@@ -404,7 +407,7 @@ def replay(P, rows, facts, usb_on=False, stop=True):
     gh = {"nr": [0] * K, "ft": [False] * K, "pc": [None] * K}
     rep = {"ok": True, "rows": len(rows), "divergence": None, "tagprov_bad": [],
            "fired": {"iss": 0, "ret": 0, "surv": 0},
-           "count": {"ftw": 0, "nwk": 0, "pet": 0, "flush": 0, "tmo": 0, "surv": 0},
+           "count": {"ftw": 0, "nwk": 0, "pet": 0, "flush": 0, "tmo": 0, "surv": 0, "wf": 0},
            "not_compared": None}
     bad0, missing = compare(A, rows[0])
     rep["not_compared"] = missing
@@ -421,7 +424,8 @@ def replay(P, rows, facts, usb_on=False, stop=True):
                "k": B.k_kept(gh, A), "edge": [nh[l][t + 1] for l in range(K)], "nw": [False] * K,
                "is_ft": f.get("is_ft", True), "off_w": f.get("off_w", 0),
                "nt_w": f.get("nt_w", False), "park": f.get("park", False),
-               "hd_w": f.get("hd_w", 0), "wd": [False] * K}
+               "hd_w": f.get("hd_w", 0), "wd": [False] * K,
+               "wf": r.get("wf", [False] * K)}
         for y in range(K):
             fired, badc = tagprov(P, A, ext, y)
             for c in fired:
@@ -436,6 +440,7 @@ def replay(P, rows, facts, usb_on=False, stop=True):
         rep["count"]["tmo"] += any(tm)
         rep["count"]["surv"] += B.surv_k(A["X"], fl, tm, ext["k"])
         rep["count"]["pet"] += ext["pet"]
+        rep["count"]["wf"] += any(ext["wf"])
         for l in range(K):
             if ext["ftw"][l]:
                 rep["count"]["ftw"] += 1
