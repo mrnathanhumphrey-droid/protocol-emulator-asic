@@ -715,6 +715,28 @@ def spitgt_judge(res, d, dump, tmp):
     return p + pp
 
 
+def usb_judge(res, d, dump, tmp):
+    """HW-3 glue promises: the attach pad (AB18, bit 4) HIGH on every dumped cycle of the live run
+    (the dump starts one cycle after the release) and the bench's monitor found nothing (it now
+    expects HI driven); PEER 21's USBCHK: the chip's uio_in[3:2] == the pads whenever the chip does
+    not drive them, over the J / K / SE0 pattern"""
+    with open(dump, "rb") as fh:
+        raw = fh.read()
+    live = raw[:max(0, len(raw) - 300)]
+    p = []
+    low = sum(1 for x in live if not (x >> 4) & 1)
+    print("    attach pad high on %d of %d live cycles" % (len(live) - low, len(live)))
+    if not live or low:
+        p.append("the attach pad was low on %d live cycles" % low)
+    for l in re.findall(r"^USBMIS .*$", res["out"], re.M):
+        print("    " + l)
+    m = re.search(r"^USBCHK checked=(\d+) mismatches=(\d+)$", res["out"], re.M)
+    print("    %s" % (m.group(0) if m else "no USBCHK line"))
+    if not m or int(m.group(1)) < 1000 or int(m.group(2)):
+        p.append("the D+ / D- feedback: %s" % (m.group(0) if m else "no USBCHK"))
+    return p
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -727,7 +749,8 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
-             "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge}
+             "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
+             "usb": usb_judge}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS}}

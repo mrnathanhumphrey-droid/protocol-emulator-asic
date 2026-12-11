@@ -291,6 +291,11 @@ def _programs():
                        analytic=BP.SpiTarget.schedule,
                        table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
                        bench_plus=["+PEER=20"]),
+        # HW-3 USB device pins (bench_progs.UsbPins): D+ uio[3] PP <-> J11 B20 (0), D- uio[2] PP <->
+        # J11 A20 (1), the attach pull-up HI (chip pin 12) PP -> AB18 (4). No feed: a window.
+        "usb": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
+                    table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
+                    bench_plus=["+PEER=21"]),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0

@@ -18,13 +18,16 @@
 //            agent 3's numbering: uio[0..7] = 0..7, uo_out[0..3] = 8..11.
 //              OFF (0)  the pad is an input with its pull-down; reaches no chip input
 //              IN  (1)  input; drives the chosen uio[n]'s input
-//              PP  (2)  push-pull: uio_out[n] while uio_oe[n], else released; uo_out[n-8] always
+//              PP  (2)  push-pull: uio_out[n] while uio_oe[n], else released; uo_out[n-8] always.
+//                       On a uio pin the pad is ALSO fed back as uio[n]'s input (12-11: a
+//                       bidirectional pin, USB's D+ / D-); chip pin 12 = HI: the pad driven HIGH
+//                       while the run is live (USB's soft-attach pull-up), released otherwise
 //              OD  (3)  open drain: pulls low while the chip drives uio[n] low, else released; the
 //                       pad is fed back as uio[n]'s input
 //            A uio input with no IN / OD board pin reads 1 (the pull-up, as pe_fpga_core's PADS).
-//            REFUSED ('E', nothing applied): IN / OD on 8..11; two board pins into one chip input;
-//            PP on board pin 3 (AB21, the 4.7k pull-up: OD or IN there); a chip pin 12..15 in a
-//            non-OFF entry; bits 7:6 of an entry set.
+//            REFUSED ('E', nothing applied): IN / OD on 8..11; two board pins into one chip input
+//            (IN, OD, or PP on a uio pin); PP on board pin 3 (AB21, the 4.7k pull-up: OD or IN
+//            there); a chip pin 13..15 in a non-OFF entry, or 12 in any mode but PP; bits 7:6 set.
 //   SAFE     every pad is OFF (pad_oe = 0) from reset, during any load, while the chip is held,
 //            and until a table is accepted; a new load clears the table. `run_ok` (below) is the
 //            ONLY term that enables a pad, and it needs the chip released by THIS glue's load
@@ -231,7 +234,8 @@ module pe_bench_core #(
     for (sn = 0; sn < 8; sn = sn + 1) begin
       src_v[sn] = 1'b0; src_lv[sn] = 1'b1;
       for (si = 0; si < 8; si = si + 1)
-        if ((tbl[si][5:4] == M_IN || tbl[si][5:4] == M_OD) && tbl[si][3:0] == sn) begin
+        if ((tbl[si][5:4] == M_IN || tbl[si][5:4] == M_OD || tbl[si][5:4] == M_PP) &&
+            tbl[si][3:0] == sn) begin                    // PP on a uio pin: fed back (12-11)
           src_v[sn] = 1'b1; src_lv[sn] = pad_in[si];
         end
     end
@@ -252,7 +256,7 @@ module pe_bench_core #(
   reg  [7:0] oe_d, o_d;
   reg  [1:0] pm;
   reg  [3:0] pp;
-  reg        p_uo, p_uio, cv, ce;
+  reg        p_uo, p_uio, p_hi, cv, ce;
   integer    pi;
   always @(*) begin
     for (pi = 0; pi < 8; pi = pi + 1) begin
@@ -260,9 +264,10 @@ module pe_bench_core #(
       pp    = tbl[pi][3:0];
       p_uo  = pp[3] & ~pp[2];                    // 8..11 -> uo_out[pp[1:0]]
       p_uio = ~pp[3];                            // 0..7  -> uio[pp[2:0]]
-      cv    = p_uo ? uo_out[pp[1:0]] : uio_out[pp[2:0]];
-      ce    = p_uo ? 1'b1 : uio_oe[pp[2:0]];
-      oe_d[pi] = run_ok && (p_uo || p_uio) &&
+      p_hi  = (pp == 4'd12);                     // 12 -> HI (the table allows PP only)
+      cv    = p_hi ? 1'b1 : p_uo ? uo_out[pp[1:0]] : uio_out[pp[2:0]];
+      ce    = (p_uo || p_hi) ? 1'b1 : uio_oe[pp[2:0]];
+      oe_d[pi] = run_ok && (p_uo || p_uio || p_hi) &&
                  ((pm == M_PP && ce) || (pm == M_OD && p_uio && ce && !cv));
       o_d[pi]  = (pm == M_PP) ? cv : 1'b0;
       // ---- must-fire knobs (MF = 0 in every real build) ----
@@ -384,13 +389,13 @@ module pe_bench_core #(
     tbl_bad = 1'b0;
     for (ta = 0; ta < 8; ta = ta + 1) begin
       if (rstg[ta][7:6] != 2'b00) tbl_bad = 1'b1;
-      if (rstg[ta][5:4] != M_OFF && rstg[ta][3:2] == 2'b11) tbl_bad = 1'b1;        // pin 12..15
+      if (rstg[ta][5:4] != M_OFF && rstg[ta][3:2] == 2'b11 &&
+          !(rstg[ta][5:4] == M_PP && rstg[ta][3:0] == 4'd12)) tbl_bad = 1'b1;     // 13..15; 12 PP only
       if ((rstg[ta][5:4] == M_IN || rstg[ta][5:4] == M_OD) && rstg[ta][3]) tbl_bad = 1'b1; // 8..11: no input path
       if (rstg[ta][5:4] == M_PP && ta == PAD_AB21) tbl_bad = 1'b1;                 // AB21: pull-up
       for (tb2 = ta + 1; tb2 < 8; tb2 = tb2 + 1)
-        if ((rstg[ta][5:4] == M_IN || rstg[ta][5:4] == M_OD) &&
-            (rstg[tb2][5:4] == M_IN || rstg[tb2][5:4] == M_OD) &&
-            rstg[ta][3:0] == rstg[tb2][3:0]) tbl_bad = 1'b1;                       // two into one input
+        if (rstg[ta][5:4] != M_OFF && rstg[tb2][5:4] != M_OFF && !rstg[ta][3] &&
+            rstg[ta][3:0] == rstg[tb2][3:0]) tbl_bad = 1'b1;   // two board pins on one uio pin
     end
     if (MF == 4) tbl_bad = 1'b0;
   end

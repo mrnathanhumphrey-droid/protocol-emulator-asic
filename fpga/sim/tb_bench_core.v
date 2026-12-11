@@ -303,7 +303,8 @@ module tb_bench_core;
       // the expectation for the next cycle, from the bench's table and the chip's pins
       for (mi = 0; mi < 8; mi = mi + 1) begin
         mm = tb_tbl[mi][5:4]; mp = tb_tbl[mi][3:0];
-        if (mp >= 8 && mp <= 11) begin ce = 1'b1; cv = dut.chip.uo_out[mp - 8]; end
+        if (mp == 12)            begin ce = 1'b1; cv = 1'b1; end                // HI (12-11)
+        else if (mp >= 8 && mp <= 11) begin ce = 1'b1; cv = dut.chip.uo_out[mp - 8]; end
         else if (mp < 8)         begin ce = dut.chip.uio_oe[mp]; cv = dut.chip.uio_out[mp]; end
         else                     begin ce = 1'b0; cv = 1'b0; end
         exp_oe[mi] = exp_run && ((mm == 2'd2 && ce) || (mm == 2'd3 && mp < 8 && ce && !cv));
@@ -790,6 +791,29 @@ module tb_bench_core;
     end
   endtask
 
+  // ---- PEER 21: USB pins -- drives D+ (board 0) / D- (board 1) through J, K, SE0 every 2,000 cycles
+  // whenever the chip is not driving them, and checks the chip's uio_in[3] / [2] == the pads then
+  integer    us_chk = 0, us_bad = 0;
+  task usbpins_step;
+    reg [1:0] st;
+    begin
+      // the check first (the lines as they settled), then the next cycle's drive
+      // (not while the glue's loader still drives uio_in: the first cycles after the release)
+      if (run_armed && !dut.loading && !dut.chip.uio_oe[3] && !dut.chip.uio_oe[2] && pad_oe[0] !== 1'b1) begin
+        us_chk = us_chk + 1;
+        if (dut.chip.uio_in[3] !== line[0] || dut.chip.uio_in[2] !== line[1]) begin
+          us_bad = us_bad + 1;
+          if (us_bad <= 6) $display("USBMIS cyc %0d uio_in[3:2] %b%b line[0:1] %b%b oe %b%b rst %b pad_oe %b",
+                                    cyc, dut.chip.uio_in[3], dut.chip.uio_in[2], line[0], line[1],
+                                    dut.chip.uio_oe[3], dut.chip.uio_oe[2], dut.chip.rst_n, pad_oe);
+        end
+      end
+      st = (cyc / 2000) % 3;                                    // J (D- high), K (D+ high), SE0
+      peer_oe[0] = !pad_oe[0]; peer_oe[1] = !pad_oe[1];
+      peer_v[0] = (st == 1); peer_v[1] = (st == 0);
+    end
+  endtask
+
   // ---- PEER 4: the MDIO PHY (tb_t0's, on BOARD pins: MDC 0, MDIO 3) ----
   // tb_t0's mdio_step with its pins renamed: uo_out[1] -> line[M_MDC], uio_in[2] -> line[M_MDIO],
   // uio_oe_tb[2] / uio_drv[2] -> peer_oe / peer_v[M_MDIO]. Nothing else changed.
@@ -1051,6 +1075,7 @@ module tb_bench_core;
       else if (peer == 4 || peer == 12) mdio_step;
       else if (peer == 6) i2c_step;
       else if (peer == 11) fram_step;
+      else if (peer == 21) usbpins_step;
       else if (peer == 20) spim_step;
       else if (peer == 19) ina_step;
       else if (peer == 18) rs485_step;
@@ -1164,7 +1189,9 @@ module tb_bench_core;
     cmd_r(64'h0000_0000_0000_003A, 0, rep); expect_rep(rep, "E", "OD8",    "R: OD on chip pin 10 (uo_out[2])");
     cmd_r(64'h0000_0000_0000_1010, 0, rep); expect_rep(rep, "E", "DUP",    "R: board pins 0 and 1 both IN to uio[0]");
     cmd_r(64'h0000_0000_2200_0000, 0, rep); expect_rep(rep, "E", "PPAB21", "R: PP on board pin 3 (AB21)");
-    cmd_r(64'h0000_0000_0000_002C, 0, rep); expect_rep(rep, "E", "PIN12",  "R: PP on chip pin 12");
+    cmd_r(64'h0000_0000_0000_002D, 0, rep); expect_rep(rep, "E", "PIN12",  "R: PP on chip pin 13");
+    cmd_r(64'h0000_0000_0000_001C, 0, rep); expect_rep(rep, "E", "IN12",   "R: IN on chip pin 12 (HI is PP only)");
+    cmd_r(64'h0000_0000_0000_2222, 0, rep); expect_rep(rep, "E", "DUPPP",  "R: board pins 0 and 1 both PP on uio[2]");
     cmd_r(64'h0000_0000_0000_0029, 1, rep); expect_rep(rep, "E", "RCK",    "R: a good table, bad checksum");
     // two entries: offsets 3 and 17 (= 3 + 14), tag 0, 9F
     fx[0] = 8'h00; fx[1] = 8'h00; fx[2] = 8'h03; fx[3] = 8'h00; fx[4] = 8'h9F;
@@ -1280,6 +1307,7 @@ module tb_bench_core;
                ow_stk[3], ow_stk[2], ow_stk[1], ow_stk[0]);
       if (!norun && dut.ended === 1'b1) $display("OW-BENCH: END");
     end
+    if (peer == 21) $display("USBCHK checked=%0d mismatches=%0d", us_chk, us_bad);
     $display("DUMPN %0d", nd);
     $display("BENCH-MON fails=%0d", mfails);
     if (fails == 0) $display("BENCH-CORE: ok -- refusals, load, table, feed, run, readback");

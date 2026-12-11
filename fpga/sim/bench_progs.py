@@ -1197,4 +1197,24 @@ class SpiTarget:
         return out, cls.D0 + cls.N * cls.PERIOD
 
 
-PROGRAMS = {"spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ USB device pins (HW-3)
+class UsbPins:
+    """HW-3 USB KEYBOARD through the switchboard -- the GLUE's promises (fpga/sim/run_fpga_usb.py's,
+    for the switchboard): test/usbdev.py's certified device program (DM = uio[2], DP = uio[3]),
+    D+ = uio[3] PP <-> J11 B20, D- = uio[2] PP <-> J11 A20 (PP now feeds the pad back: the chip
+    reads the bus while it listens), the soft-attach pull-up = chip pin 12 (HI) PP on AB18 (high
+    only while the run is live; 1.5k from AB18 to D- on the breadboard: a LOW-speed device).
+    The sim checks the pins both ways (PEER 21 drives J / K / SE0 on D+ / D- and the chip's uio_in
+    must follow while it is not driving) and the attach pad; enumeration is the bench's (a PC host;
+    the replayed schedule does not matter: the device program takes no host feed).
+    ⚠ USB timing is tight (the v1 build's USB_OUT_LAT = 1 = this glue's PAD_OUT_LAT): unchanged."""
+    GEN = "run_bench_core"
+    NAME = "bench_usbdev.hex"
+
+    @classmethod
+    def image(cls):
+        import usbdev
+        return usbdev.image()
+
+
+PROGRAMS = {"usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
