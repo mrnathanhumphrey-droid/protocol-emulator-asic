@@ -222,7 +222,7 @@ v2.1 = `v2-lock` + the PIT's time-encoded additions behind `EN_PITW`; v2 is its 
 | V21-5 | Harden of v2.1 on harden.yml (chip, coef 0.025, to J4) | a1 | done | - | 5ecd779 -- run 48603956968 on 5ecd779 PASSED: utilisation 59.42 / 60.56 / 60.56 % at the three placement gates (limit 61 %), global-route usage 63.06 % (limit 67 %), detailed route 43,724 → 0 violations, worst setup +3.87 ns, worst hold +0.069 ns; precheck and gate-level test pass |
 | V21-6 | One full dispatch of the suite on a1/v21, after V21-5 (at most 3 runners) | a1 | in progress | - | - -- run 48632088609 |
 | V21-7 | EN_PITW=0 split equivalence repeated with package B, and the M_PITW_LEAK must-fire | a1 | not started | - | - |
-| V21-8 | The prepared Q8 patch (sniff_image refuses a prescale outside 0..15; image_universe high-nibble check) and s > 0 cases in run_pit_s12 | a1 | not started | - | - |
+| V21-8 | The prepared Q8 patch (sniff_image refuses a prescale outside 0..15; image_universe high-nibble check) and s > 0 cases in run_pit_s12; plus width cases that pay the three OWED coverage points of 12-10 (project.v 3051, 3258, 3291: gate_coverage) | a1 | not started | - | - |
 | V21-9 | Tier 1 placement: WS2812, SENT, DShot150 / DShot300 (v2's rules take them first) | a1 | not started | - | - |
 
 ### Hardware / bench
