@@ -140,3 +140,4 @@ import JLane.K6Close
 import JLane.K6Disarm
 import JLane.K6Pc2
 import JLane.TagUniq
+import JLane.K6Fire

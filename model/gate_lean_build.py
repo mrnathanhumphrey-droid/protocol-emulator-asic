@@ -368,6 +368,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # FT ARM's writeback-to-deadline margin the lift prices
        "stepBT6_ts_reb", "runA_rel_step", "runA_lemA", "runA_wb_back2", "wb_bound_relA",
        "ft_window_margin",
+       # K6Fire.lean (POS-1 item 2, 12-10): the window counter's fire (ts := now, nt cleared) keeps
+       # Wf6 / Ord6 / ArmNCA / ArmB; pc1_readyT6 holds on the run after a fire
+       "wf6_fireTs", "ord6_fireTs", "armNCA_fire", "armB_fire", "pc1_readyT6_fire",
        # WfY.lean / TrajB (S4a, option 1, Nate 11-29): the trajectory layer on lane-local
        # well-formedness (WfY: disp / fe / fnb global, HeadFirst and buffer-behind-head of y) and
        # the port as y reads it (PortY: the latched slot only when the port serves y)
