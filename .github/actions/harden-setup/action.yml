@@ -1,5 +1,5 @@
 name: harden-setup
-description: "harden.yml: the pinned flow (tt-support-tools 53ac72e, LibreLane 3.1.0.dev8, PDK from ci/pdk.sha, cached) and the merged config for one design directory"
+description: "harden.yml: the pinned flow (tt-support-tools a329b99, LibreLane 3.1.0rc1, PDK from ci/pdk.sha, cached) and the merged config for one design directory"
 inputs:
   wd:
     description: "design directory (. = the chip, ci/harden/smoke = the smoke design)"
@@ -25,7 +25,8 @@ runs:
       uses: actions/checkout@v6
       with:
         repository: TinyTapeout/tt-support-tools
-        ref: 53ac72e47ea11d042505263ca35e0a7683d12a86
+        # moved to ttihp27a @ 715292c (12-10): TT re-cut the tag on 12-08 (LibreLane 3.1.0.dev8 -> 3.1.0rc1 for sg13cmos5l); tt-support-tools main a329b99 (the template floats main: precheck gained the IHP pin/label-over-metal and LEF-outside-macro checks 12-06..12-10). PDK unchanged (e73adb40).
+        ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
         path: ${{ inputs.wd }}/tt
 
     - uses: actions/setup-python@v6
@@ -35,7 +36,7 @@ runs:
 
     - name: Python packages (tt tools + LibreLane, pinned)
       shell: bash
-      run: pip install -q -r "${{ inputs.wd }}/tt/requirements.txt" "librelane==3.1.0.dev8"
+      run: pip install -q -r "${{ inputs.wd }}/tt/requirements.txt" "librelane==3.1.0rc1"
 
     # ⭐ CACHED, NOT DOWNLOADED EVERY RUN (Wilson 11-25 load controls): the PDK store keyed by its pinned hash.
     - name: PDK cache
