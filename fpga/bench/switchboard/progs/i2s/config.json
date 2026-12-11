@@ -39,5 +39,7 @@
   "run_cycles": 32952,
   "pushes": 20,
   "expect_pc": null,
-  "note": "exported by fpga/host/bench.py from the program's tb_t0 simulation (fpga/sim/bench_feed.py); expect_pc = that run's first lane-0 RX bytes"
+  "part_judge": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
 }

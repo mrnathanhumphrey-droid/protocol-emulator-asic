@@ -34,6 +34,24 @@ read_verilog -sv [file join $root fpga rtl pe_bench_core.v]
 read_verilog -sv [file join $root fpga bench switchboard pa100t_bench_top.v]
 read_xdc     [file join $root fpga bench switchboard pa100t_bench.xdc]
 
+# ⭐ PROVENANCE (12-11, audit #6): the src tree and commit this bitstream is built from, read from
+# git, into the log -- fpga/host/bench.py run --build-log copies it into every bench record and
+# checks it against the worktree's HEAD:src. An uncommitted change under src/ or fpga/rtl/ is
+# printed too: such a build cannot be tied to a tree.
+if {[catch {
+  set src_tree  [exec git -C $root rev-parse HEAD:src]
+  set glue_tree [exec git -C $root rev-parse HEAD:fpga/rtl]
+  set commit    [exec git -C $root rev-parse HEAD]
+  set dirty     [exec git -C $root status --porcelain -- src fpga/rtl fpga/bench/switchboard]
+} err]} {
+  puts "PE_BENCH: *** git not readable ($err) -- the build cannot be tied to a src tree"
+  set src_tree none; set glue_tree none; set commit none; set dirty "?"
+}
+puts "PE_BENCH: src tree $src_tree glue tree $glue_tree commit $commit"
+if {$dirty ne ""} {
+  puts "PE_BENCH: uncommitted under src / fpga/rtl / fpga/bench/switchboard: [string map [list "\n" "; "] $dirty]"
+}
+
 set fh [open [file join $root fpga board.yaml]]
 regexp -line {^\s*clock_hz:\s*(\d+)} [read $fh] -> clk_hz
 close $fh
@@ -94,4 +112,5 @@ set sites {B20 A20 AA20 AB21 AB18 AA18 AB22 AA21}
 for {set i 0} {$i < 8} {incr i} { pad_check $i [lindex $sites $i] }
 
 write_bitstream -force [file join $out $bitname]
-puts "PE_BENCH: bitstream [file join $out $bitname]"
+set bf [file join $out $bitname]
+puts "PE_BENCH: bitstream $bf ([file size $bf] bytes, built [clock format [file mtime $bf] -format {%Y-%m-%d %H:%M:%S}])"

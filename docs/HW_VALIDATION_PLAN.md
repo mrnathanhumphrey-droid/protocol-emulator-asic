@@ -14,10 +14,18 @@ A test is done when all of these exist:
 1. **Config**: `fpga/bench/switchboard/progs/<prog>/` (image, recorded feed, pin table), made by
    `fpga/host/bench.py export`, from a program that PASSED the switchboard simulation.
 2. **Wiring sheet**: the exact breadboard rows and board pins, written down before wiring.
-3. **Run**: `bench.py run` with every reply K, no underrun / TX-full / late push.
+3. **Run**: the board programmed by `vivado -mode batch -source fpga/pa100t/program.tcl -tclargs bench
+   -log <program log>`, then `bench.py run <port> <config> --record <file> --prog-log <program log>
+   [--build-log <vivado build log>]` with every reply K, no underrun / TX-full / late push, and the
+   PC's bytes passing the config's PART rule (`expect_pc` only where the real part's answer is known,
+   else `part_judge`, fpga/host/part_judges.py -- never the simulated peer's bytes).
 4. **Judge**: the program's own judge, on what the PC received and/or on a DSLogic `.dsl` capture.
-5. **Record**: `fpga/bench/switchboard/records/<test>_<date>.json` (bitstream, config, capture hashes,
-   verdict) + the capture in `captures/`.
+5. **Record**: `fpga/bench/switchboard/records/<test>_<date>.json`, written by `bench.py run` (required):
+   repo-relative paths; commit, branch, `HEAD:src` and `HEAD:fpga/rtl` trees, uncommitted changes;
+   bitstream sha256 + size; the programming log's PE_PROGRAM / IDCODE / DONE-high lines; the build
+   log's PE_BENCH lines (builds from 12-11 print the src tree); image / feed / table hashes; the PC
+   bytes, readback, part verdict. The DSLogic capture is hashed when it is JUDGED
+   (fpga/host/capture_judge.py), not at run time, and goes in `captures/`.
 6. **Docs**: the row in section 6 here and in HW_BENCH.md updated; one local commit per test.
 
 ## Phase A: close what is open now (desk, no hardware)
@@ -97,6 +105,7 @@ are the rehearsal that makes Phase D a re-run, not new work.
 | Board refusal test | PASS 12-10 | FPGA_BRINGUP HW-SB |
 | 10BASE-T frame on the pins (DSLogic) | PASS 12-10 | records/eth1_2026-12-10.json |
 | B1 SPI flash W25Q128 JEDEC ID | PASS 12-11: EF 40 18 x4 per run (= simulation), 21/21 runs clean | records/spiflash1_2026-12-11.json |
+| Records (audit #6): bench.py run --record/--prog-log required, provenance, part rule | DONE 12-11: `bench.py selftest` ok, `part_judges.py` selftest ok; program.tcl `bench` target; build.tcl prints the src tree (takes effect at the next build) | fpga/host/bench.py, fpga/host/part_judges.py |
 | A1-A7 | open | |
 | B1-B8 | open | |
 | C1-C12 | open | |
