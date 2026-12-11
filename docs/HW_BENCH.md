@@ -59,7 +59,7 @@ The PA100T-EDU has no general GPIO header. What is free:
 
 | Where | Pins | Bank / level | Notes |
 |---|---|---|---|
-| **J11** (SIP4) | 1 GND, 2 3V3, 3 **B20**, 4 **A20** | bank 16, 3.3 V, no board resistor | every v1 witness used J11 |
+| **J11** (SIP4) | 1 GND, 2 3V3, 3 **B20**, 4 **A20**. ⭐ **Pin 1 (GND) is at the board EDGE, pin 4 (A20) toward the inside** (silkscreen marks the 4 end; Nathan 12-10) | bank 16, 3.3 V, no board resistor | every v1 witness used J11 |
 | **SD slot** (micro-SD breakout) | CLK **AA20**, CMD **AB21** (R80 4.7 kΩ pull-up), D0 **AB18**, D1 **AA18**, D2 **AB22**, D3 **AA21** | bank 14, 3.3 V | **MEASURED 2026-12-09, all six match sheet 10** (listen-only probe + Pico tone, recorded over UART: `fpga/bench/sd_pinmap/`). Sniffer "CD" = DAT3 (AA21). USB build already uses AB18 for the pull-up. |
 | On-board USB-UART bridge | **P14** rx, **P15** tx | 3.3 V | the UART build's PC link, no external pins |
 | **J12** LCD FPC40, 0.5 mm | many IO | - | unread lead: needs an FPC40 breakout and a schematic read before use |
@@ -169,12 +169,12 @@ hardware.
 
 | # | Test | Row | Program | Parts | State |
 |---|---|---|---|---|---|
-| 0 | Switchboard glue + rebuild on current RTL | HW-1 | - | - | design next |
+| 0 | Switchboard glue + rebuild on current RTL | HW-1 | - | - | **done 12-10**: sim gate PASSED, Vivado build (FPGA_BRINGUP HW-SB), on the board: `bench.py refusals` PASS |
 | 1 | 1-Wire + I2C on v2 | HW-2 | exist | DS18B20, FRAM | on hand |
 | 2 | Board clock accuracy (divided clock out) | HW-5 | none | DSLogic, Pico | on hand |
 | 3 | UART + clock recovery at 0 / ±3 / ±5 % | HW-15 | exist | Pico | on hand |
 | 4 | USB keyboard on a real PC | HW-3 | exist (check POS-4) | USB breakout, 1.5 kΩ | on hand |
-| 5 | 10BASE-T Ethernet TX | HW-8 | to build (frame + link pulses) | MagJack, resistors | on hand |
+| 5 | 10BASE-T Ethernet TX | HW-8 | exists (Track 0 `run_10baset`) | MagJack, resistors | **step 1 done 12-10**: the frame on the pins, DSLogic, judged PASS (`fpga/bench/switchboard/records/eth1_2026-12-10.json`). Next: MagJack + PC NIC + Wireshark |
 | 6 | SPI master to SPI FRAM (MB85RS64V) | HW-10 | exist (corpus_spim) | SPI FRAM | on hand |
 | 7 | SPI target from the Pico | HW-6 | to check | Pico | on hand |
 | 8 | WS2812 NeoPixel Stick 8 | new | exist (ws2812_sub3_rearm21) | stick, MOSFET level shift | on hand |
@@ -197,3 +197,13 @@ hardware.
 - LED ball map: H19 (`led[2]` in `pa100t_uart.xdc`) did not light under the probe; at least one LED ball is wrong.
 - Whether `fpga/host/load.py` loads programs over UART into one bitstream: if so, most tests share one
   build per pin layout instead of one build per test.
+
+## 8. Bench notes (learned at the bench)
+
+- **DSView: save the `.dsl` only.** File → Save As writes DSView's own compressed capture (1 s of 2 probes at
+  250 MHz = 279 KB). File → Export → CSV writes a line per sample (the same capture was 4.2 GB). Every judge
+  here reads the `.dsl` (`fpga/host/eth_capture_judge.py`).
+- **DSLogic on USB 2.0 is fine in Buffer mode**: it records into its own memory and uploads afterwards.
+  Threshold 1.5 V for the 3.3 V pins. 250 MHz is the nearest rate to 200 (125 / 250 offered).
+- **J11 orientation**: pin 1 (GND) at the board edge, pin 4 (A20) toward the inside. A ground lead on pin 4
+  while the chip drives it would short the pin: check the end before plugging.
