@@ -55,6 +55,8 @@
   "//": "Stage 3 closure (Wilson 11-07/08, option C + one window): the ORFS delay synthesis script (default AREA 0; DELAY 4 closed where AREA 0 left -2.79), slew held to 1.5 ns (the library allows 2.507), repair margins 40 % at placement and 30 % after global routing (defaults 20 / 10).",
   "//": "AREA 0, the configuration of record (Wilson 11-14): DELAY 4 was needed only while the wire estimate was wrong. With the calibrated LAYERS_RC above and hold margin 0.20, AREA 0 passes every bar at coef 0.25 / 0.26 / 0.27 (slow setup +4.437 / +3.694 / +3.921, fast hold >= +0.104, DRC 0) and places at 83 % of the area line against DELAY 4's 88.5 % -- about 41k um^2 of placed headroom recovered.",
   "SYNTH_STRATEGY": "AREA 0",
+  "//": "SYNTH_ABC_NEW (12-10): TT's ttihp27a as re-cut 12-08 ships LibreLane 3.1.0rc1 = yosys 0.71 (b4c586fd3), whose final ABC mapping aborts on this design: yosys hands ABC a gate with a duplicated fanin (node 30732: {9071 9071}), fx skips it, mfs asserts (abcTiming.c:1498 Abc_NtkUpdateReverseLevel, LevFanin >= Lev). Reproduced locally on pyosys 0.71 with rc1's own synthesize.py; AREA 1/2, DELAY 0, legacy refactor/rewrite and USE_MFS3 abort the same. abc_new (the newer yosys<->ABC interface) maps it: ~6 % more cell area (642.0k vs the dev8 mapping's ~605k um^2) and it ignores SYNTH_STRATEGY. SYNTH_ABC_DFF also passes but merges / retimes 58 flip-flops (4518 -> 4460): refused (duplicated flops, synchronisers). Drop this key when TT ships a yosys whose ABC carries the repeated-fanin fix (cf. berkeley-abc/abc#595).",
+  "SYNTH_ABC_NEW": true,
   "MAX_TRANSITION_CONSTRAINT": 1.5,
   "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "DESIGN_REPAIR_MAX_CAP_PCT": 40,

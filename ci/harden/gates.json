@@ -1,7 +1,8 @@
 {
   "_doc": "harden.yml stage gates (Wilson ruling 11-25, agent 1). Every threshold is set from measured local runs on the shipping flow (LibreLane 3.1.0.dev4, PDK 89d42ee6); the evidence is in _provenance. A gate that fails stops the run at that stage and says why.",
   "J1": {
-    "util_max_pct": 61.0,
+    "util_max_pct": 64.0,
+    "_v21b": "12-10: 61 -> 64 for SYNTH_ABC_NEW (src/config.json: the only in-flow way past yosys 0.71's ABC abort on ttihp27a as re-cut 12-08), whose mapping is ~6 % larger: J1 read 63.05 % (48696108922) where the dev8 mapping read 59.42 %. Same reasoning as _v21: utilisation is not the routing limit; J2 (GRT usage <= 67 %) and J3 stay the routability gates, unchanged.",
     "_v21": "v2.1 (12-10): 58 -> 61 for the width class. Measured +25.0k um^2 in synthesis (~59.7 % at J1, ~60.5 % after the post-GRT hold repair); a shared-hardware rework reached only +22.5k (the cost is the passes' state writes, not their arithmetic). 58 % was the edge of the routed evidence, not a limit (_why below); routability stays gated by J2 (GRT usage <= 67 %; v2 read 56.57 %) and J3, unchanged. v2 (a1/pitarea) keeps 58.",
     "typ_setup_wns_min_ns": 0.0,
     "_why": "design__instance__utilization at the post-CTS STA step: routed runs went up to 57.1 % (canary-b4, hold-a, h10r-a), so utilisation alone does not predict a routing failure; 58 % stops only a jump past every routed run. Typical-corner setup is the one corner readable before routing (e72e47f +7.62, 9c0df0c +7.69 at this step); slow/fast before routing are artefacts (9c0df0c read -38 ns slow here and +4.42 at sign-off) and are reported, not gated."
