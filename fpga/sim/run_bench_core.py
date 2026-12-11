@@ -755,6 +755,14 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS}}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
+#: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)
+#: + the arms that run in about a minute or two each; SLOW = the long ones (the NEC frames, 1-Wire,
+#: the loops, the phased must-fires). `--set fast` prints `GATE bench-core-fast: PASSED`, `--set
+#: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
+#: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
+SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
+             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812"]
+FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 
 def dump_arm(name, d, vvp0, tmp):
@@ -781,8 +789,17 @@ def main():
     ap = argparse.ArgumentParser(description="the bench switchboard's simulation gate")
     ap.add_argument("--arm", action="append", choices=ALL_ARMS,
                     help="run only these pass arms (repeatable); no must-fires, no GATE token")
+    ap.add_argument("--set", choices=("fast", "slow"),
+                    help="fast: the fast arms + the must-fires; slow: the slow arms")
     a = ap.parse_args()
+    if set(SLOW_ARMS) - set(ALL_ARMS) or set(FAST_ARMS) & set(SLOW_ARMS):
+        print("*** the arm sets are inconsistent: %s" % sorted(set(SLOW_ARMS) - set(ALL_ARMS)))
+        return 1
     only = a.arm
+    gate_name = "bench-core"
+    if a.set:
+        only = FAST_ARMS if a.set == "fast" else SLOW_ARMS
+        gate_name = "bench-core-%s" % a.set
     banner("iverilog", "vvp")
     print()
     print("=" * 78)
@@ -851,7 +868,7 @@ def main():
         feeds[prog] = d
     sf, eth = feeds.get("spiflash"), feeds.get("10baset")
 
-    mfs = range(5) if not only else [0]
+    mfs = range(5) if (not only or a.set == "fast") else [0]
     print("\n  builds (MF %s)" % ", ".join(map(str, mfs)))
     vvp = {mf: build(tmp, mf) for mf in mfs}
 
@@ -863,15 +880,18 @@ def main():
     for name in DUMP_ARMS:
         if name in feeds:
             probs += dump_arm(name, feeds[name], vvp[0], tmp)
-    if only:
+    if only and a.set != "fast":
         print()
         for x in probs:
             print("  *** %s" % x)
         print("=" * 78)
-        print("  ARMS %s (partial run, no must-fires): %s"
-              % (",".join(only), "PASSED" if not probs else "FAILED"))
+        if a.set:
+            print("  GATE %s: %s" % (gate_name, "PASSED" if not probs else "FAILED"))
+        else:
+            print("  ARMS %s (partial run, no must-fires): %s"
+                  % (",".join(only), "PASSED" if not probs else "FAILED"))
         return 0 if not probs else 1
-    return must_fires(sf, vvp, tmp, probs)
+    return must_fires(sf, vvp, tmp, probs, gate_name)
 
 
 def spiflash_arm(sf, vvp0):
@@ -903,7 +923,7 @@ def eth_arm(eth, vvp0, tmp):
     return probs
 
 
-def must_fires(sf, vvp, tmp, probs):
+def must_fires(sf, vvp, tmp, probs, gate_name="bench-core"):
     # ---- must-fires ----
     print("\n  must-fires")
     try:
@@ -932,7 +952,7 @@ def must_fires(sf, vvp, tmp, probs):
     for x in probs:
         print("  *** %s" % x)
     print("=" * 78)
-    print("  GATE bench-core: %s" % ("PASSED" if not probs else "FAILED"))
+    print("  GATE %s: %s" % (gate_name, "PASSED" if not probs else "FAILED"))
     return 0 if not probs else 1
 
 
