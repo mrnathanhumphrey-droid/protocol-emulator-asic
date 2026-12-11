@@ -655,4 +655,24 @@ Part: the Pico 2 (fpga/bench/pico/uart_sender.py: PIO UART, 115200 x (1 + err)).
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/uartrx/config.json --record fpga/bench/switchboard/records/uartrx_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/uartrx/config.json --record <that record>`.
 - **Notes**: +-5 % is the recovered receive's (test/run_recv.py) claim, not this 8N1 program's (certified -3..+3 %): a +-5 % run here is expected to fail and is recorded as such.
 
+### B9b UART receive with CLOCK RECOVERY at 0 / +-3 / +-5 % (HW-15) -- `uartrec`
+
+Part: the Pico 2 (fpga/bench/pico/uart_sender.py, gap=30). Placement: the Pico in rows 2-21 (the B9 wiring).
+
+| Wire | Board end (jumper end) | Mode, chip pin | Module end | DSLogic probe |
+|---|---|---|---|---|
+| 1 | J11 pin 3 (B20) (F) | input, uio[3] | 1 kohm -> Pico GP0 (pin 1, row 2) (M) | 0 |
+| 2 | J11 pin 1 GND (F) | - | module GND (M) | DSLogic GND |
+
+- **Power**: the Pico from USB; Pico GND (pin 3, left row 4) joined to J11 pin 1.
+- **Pull-ups**: none (the Pico drives the line; the chip pin is IN).
+- **Also**: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=5, seconds=30, gap=30)"` then `bench.py run`; once per offset 0, +3, -3, +5, -5
+- **Also**: faults: mode 'badstop' (one framing error per 50 frames), mode 'break' (a 00 frame with stop 0, then the pattern resumes)
+- **Before power**: S1.
+- **Safety**: S1: the Pico's 3V3 (row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/uartrec/config.json --record fpga/bench/switchboard/records/uartrec_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/uartrec/config.json --record <that record>`.
+- **Notes**: run_recv's recovered receive (lane 1); the chip pushes 3 bytes a frame, so the sender's gap is 30 bits.
+
 <!-- WIRING-SHEETS END -->

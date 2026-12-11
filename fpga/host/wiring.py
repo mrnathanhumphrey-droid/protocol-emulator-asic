@@ -334,6 +334,20 @@ SHEETS.update({
         notes="exactly 60,000 board cycles a period: f_board = 60,000 x f_measured."),
 })
 
+SHEETS["uartrec"] = dict(
+    test="B9b UART receive with CLOCK RECOVERY at 0 / +-3 / +-5 % (HW-15)",
+    part="the Pico 2 (fpga/bench/pico/uart_sender.py, gap=30)",
+    place="the Pico in rows 2-21 (the B9 wiring)",
+    pins={0: ("1 kohm -> Pico GP0 (pin 1, row 2)", "M")},
+    power="the Pico from USB; Pico GND (pin 3, left row 4) joined to J11 pin 1",
+    pullups="none (the Pico drives the line; the chip pin is IN)",
+    extra=["`mpremote connect COM4 exec \"import uart_sender; uart_sender.main(err_pct=5, seconds=30, gap=30)\"` "
+           "then `bench.py run`; once per offset 0, +3, -3, +5, -5",
+           "faults: mode 'badstop' (one framing error per 50 frames), mode 'break' (a 00 frame with stop 0, "
+           "then the pattern resumes)"],
+    checks=["S1"],
+    notes="run_recv's recovered receive (lane 1); the chip pushes 3 bytes a frame, so the sender's gap is 30 bits.")
+
 SHEETS["usb"] = dict(
     test="B17 USB keyboard on a PC (HW-3) -- after the switchboard REBUILD",
     part="a USB-A (or micro-B) breakout cable to the PC: D+, D-, GND, VBUS",

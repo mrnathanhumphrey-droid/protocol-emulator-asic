@@ -529,6 +529,39 @@ def nec_rx_judge(res, d, dump, tmp):
 #: the UART arms: name -> (baud error per mille, the tb's extra plusargs, the judge's cfg)
 UART_ARMS = {"uartrx_0": (0, [], {}), "uartrx_p3": (30, [], {}), "uartrx_m3": (-30, [], {}),
              "uartrx_badstop": (0, ["+UARTBADSTOP=5"], dict(uart_badstop=True))}
+#: the RECOVERED receive's arms (bench_progs.UartRec, HW-15's +-5 %): name -> (err per mille,
+#: plusargs, judge cfg). uartrx_p5 (MUST-FIRE): the plain 8N1 program at +5 %, outside its
+#: certified +-3 %, must be red -- the reason the recovered receive exists.
+UREC_ARMS = {"uartrec_0": (0, [], {}), "uartrec_p3": (30, [], {}), "uartrec_m3": (-30, [], {}),
+             "uartrec_p5": (50, [], {}), "uartrec_m5": (-50, [], {}),
+             "uartrec_badstop": (0, ["+UARTBADSTOP=5"], dict(uart_badstop=True)),
+             "uartrec_break": (0, ["+UARTBREAK=6"], dict(uart_break=True)),
+             "uartrec_p7": (70, [], {}), "uartrec_m7": (-70, [], {})}
+
+
+def urec_judge_for(name):
+    def j(res, d, dump, tmp):
+        """HW-15 +-5 %: the recovered receive against PEER 16 at the arm's baud error:
+        part_judges.uart_rec (>= 20 frames; the faults want their framing errors)"""
+        cfg = dict(UREC_ARMS[name][2], uart_min=20)
+        p, det = PJ.judge("uart_rec", bytes(res["pcrx"]), cfg)
+        print("    part judge (err %+d per mille): %s" % (UREC_ARMS[name][0], det))
+        if p:
+            px = res["pcrx"]
+            print("    frames (start, data, stop): %s" % " ".join("%02X/%02X/%02X" % tuple(px[i:i + 3])
+                                                            for i in range(0, len(px) - 2, 3)))
+        return p
+    return j
+
+
+def uartrx_p7_judge(res, d, dump, tmp):
+    """MUST-FIRE: test/uart_rx.py's fixed-sample 8N1 at +7 % must fail the same judge the
+    recovered receive passes at +7 % (uartrec_p7). (At +5 % a jitter-free sim still reads the
+    plain program cleanly: 9.5 bits x 5 % = 0.475 bit < half a bit -- measured 12-11; at 7 %
+    the drift is 0.665 bit.)"""
+    p, det = PJ.judge("uart_rx", bytes(res["pcrx"]), dict(uart_min=20))
+    print("    uart_rx at +7 %% (must be red): %s / %s" % (p[:2], det))
+    return [] if p else ["must-fire uartrx_p7 survived: the plain 8N1 program read +7 % cleanly"]
 
 
 def uart_judge_for(name):
@@ -748,12 +781,14 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "nec_carrier_full": nec_full_judge, "nec_rx": nec_rx_judge,
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
+             **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
              "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "usb": usb_judge}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
-            **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS}}
+            **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
+            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim"}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)
 #: + the arms that run in about a minute or two each; SLOW = the long ones (the NEC frames, 1-Wire,
@@ -846,6 +881,11 @@ def main():
         if prog in UART_ARMS:
             d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=%d" % UART_ARMS[prog][0]] \
                 + UART_ARMS[prog][1]
+        if prog in UREC_ARMS:
+            d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=%d" % UREC_ARMS[prog][0]] \
+                + UREC_ARMS[prog][1]
+        if prog == "uartrx_p7":
+            d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=70"]
         if d.get("loop_point") is not None or d.get("loop_mark_only"):
             # a LOOP arm: the run lasts LOOP_PASSES periods past the first pass, then a BREAK
             d["ncyc"] = d["entries"][-1][0] + LOOP_PASSES * d["loop_period"]

@@ -17,7 +17,8 @@
 # RUN:  mpremote connect COM4 cp fpga/bench/pico/uart_sender.py :uart_sender.py
 #       mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=3, seconds=20)"
 #   then, on the PC, `bench.py run COM6 .../progs/uartrx/config.json ...` while it sends.
-# MODES: main(err_pct=0|3|-3|5|-5, seconds, mode='ok'|'badstop'|'break')
+# MODES: main(err_pct=0|3|-3|5|-5, seconds, mode='ok'|'badstop'|'break', gap=20|30)
+#   +-5 % is the RECOVERED receive's (config `uartrec`, gap=30); `uartrx` (plain 8N1) is +-3 %.
 #   'badstop'  every 50th frame has stop = 0 (a framing error the chip's stop byte must show)
 #   'break'    every 50th frame is replaced by a BREAK: the line low for 2 frame times
 import rp2
@@ -73,7 +74,9 @@ def send_break(sm, rate):
     return start_sm(rate)
 
 
-def main(err_pct=0, seconds=20, mode="ok"):
+def main(err_pct=0, seconds=20, mode="ok", gap=GAP_BITS):
+    """gap: idle bits after each frame -- 20 for `uartrx` (2 PC bytes a frame), 30 for `uartrec`
+    (the recovered receive pushes 3 bytes a frame: start, data, stop)"""
     rate = BAUD * (1 + err_pct / 100.0)
     sm = start_sm(rate)
     # the achieved rate: the SM's divider is 16.8 fixed point (1/256 of a cycle)
@@ -89,7 +92,7 @@ def main(err_pct=0, seconds=20, mode="ok"):
         fault = k % FAULT_EVERY == FAULT_EVERY - 1
         if mode == "break" and fault:
             sm = send_break(sm, rate)
-        sm.put(frame_word(b, 0 if (mode == "badstop" and fault) else 1))
+        sm.put(frame_word(b, 0 if (mode == "badstop" and fault) else 1, gap))
         k += 1
     time.sleep_ms(50)
     sm.active(0)

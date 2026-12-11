@@ -503,6 +503,59 @@ def can_rx(pc, cfg):
     return p, dict(frames=len(groups), good=good, bad=len(bad))
 
 
+def uart_rec(pc, cfg):
+    """fpga/sim/bench_progs.UartRec (the RECOVERED receive, 8N1): THREE PC bytes a frame -- the
+    start sample (a 1-bit push: bit 7), the data byte, the stop sample (bit 7). Pass: >= uart_min
+    frames; every start 0; the data the sender's pattern (37 k + 5), consecutive, the first frame
+    skippable (the window opened mid-frame); every stop 1 -- except the faults: uart_badstop wants
+    exactly one stop 0; uart_break wants a BREAK seen (a frame of data 00 with stop 0) and the
+    pattern resumed after it (bytes lost in the break are allowed there only)."""
+    tr = [tuple(pc[i:i + 3]) for i in range(0, len(pc) - 2, 3)]
+    p, det = [], dict(frames=len(tr))
+    if len(pc) % 3:
+        p.append("%d PC bytes: not whole frames of 3" % len(pc))
+    if not tr:
+        return p + ["no frame received"], det
+    inv = {uart_pattern(k): k for k in range(256)}
+    ok0 = lambda t: not (t[0] >> 7) & 1 and t[1] in inv and (t[2] >> 7) & 1
+    start = 0 if ok0(tr[0]) else 1
+    use = tr[start:]
+    det["skipped_first"] = bool(start)
+    if len(use) < int(cfg.get("uart_min", 8)):
+        p.append("%d whole frames, want >= %d" % (len(use), int(cfg.get("uart_min", 8))))
+    bad_start = [i for i, t in enumerate(use) if (t[0] >> 7) & 1]
+    ferr = [i for i, t in enumerate(use) if not (t[2] >> 7) & 1]
+    brk = [i for i, t in enumerate(use) if t[1] == 0x00 and not (t[2] >> 7) & 1]
+    det.update(framing_errors=len(ferr), breaks=len(brk))
+    if bad_start:
+        p.append("frames %s: the start sample reads 1" % bad_start[:4])
+    if cfg.get("uart_break"):
+        if not brk:
+            p.append("no BREAK seen (a frame of data 00 with stop 0)")
+        good = [t for i, t in enumerate(use) if i not in ferr]
+    else:
+        if cfg.get("uart_badstop"):
+            if len(ferr) != 1:
+                p.append("%d framing errors, the fault wants exactly 1" % len(ferr))
+        elif ferr:
+            p.append("framing errors at frames %s" % ferr[:4])
+        good = use
+    seq = [t[1] for t in good]
+    if seq and seq[0] in inv:
+        k0 = inv[seq[0]]
+        # consecutive, except across a break (the sender's frames lost there)
+        ks = [inv.get(b) for b in seq]
+        steps = [(b - a) % 256 for a, b in zip(ks, ks[1:]) if a is not None and b is not None]
+        jumps = [s for s in steps if s != 1]
+        if None in ks or (jumps and not (cfg.get("uart_break") and len(jumps) == 1)):
+            p.append("the data break the sender's pattern (steps %s)" % sorted(set(steps))[:5])
+        det["first"] = "%02X" % seq[0]
+        det["k0"] = k0
+    else:
+        p.append("the first byte is not the sender's")
+    return p, det
+
+
 #: the RS-485 message (fpga/sim/bench_progs.Rs485.MSG): "RS48"
 RS485_MSG = (0x52, 0x53, 0x34, 0x38)
 
@@ -574,6 +627,7 @@ def spi_target(pc, cfg):
 
 
 JUDGES = {
+    "uart_rec": uart_rec,
     "spi_target": spi_target,
     "ina233": ina233,
     "rs485": rs485,
@@ -694,6 +748,15 @@ def selftest():
     msgs = b"".join(rb(RS485_MSG[k % 4]) for k in range(1, 13))
     assert rs485(msgs, {})[0] == [], rs485(msgs, {})
     assert rs485(b"".join(rb(RS485_MSG[k % 4]) for k in (1, 2, 3, 5, 6, 7, 8, 9, 10)), {})[0], "a lost byte passed"
+    # the recovered UART: (start bit 7 = 0, data, stop bit 7 = 1)
+    tri = lambda k, stop=1: bytes([0x00, uart_pattern(k), 0x80 if stop else 0x00])
+    assert uart_rec(b"".join(tri(k) for k in range(2, 26)), dict(uart_min=20))[0] == []
+    assert uart_rec(b"".join(tri(k, 0 if k == 9 else 1) for k in range(2, 26)), dict(uart_min=20))[0]
+    assert uart_rec(b"".join(tri(k, 0 if k == 9 else 1) for k in range(2, 26)),
+                    dict(uart_min=20, uart_badstop=True))[0] == []
+    brk = b"".join(tri(k) for k in range(2, 10)) + bytes([0, 0, 0]) + b"".join(tri(k) for k in range(12, 26))
+    assert uart_rec(brk, dict(uart_min=20, uart_break=True))[0] == [], uart_rec(brk, dict(uart_min=20, uart_break=True))
+    assert uart_rec(brk, dict(uart_min=20))[0], "a break passed without the fault flag"
     print("PART-JUDGES selftest: ok")
     return 0
 

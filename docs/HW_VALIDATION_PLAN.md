@@ -148,6 +148,6 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | A11 Pico scripts (vcheck, uart_sender, spi_master (PIO), i2c_target, can_frames, ir_remote, clock_check) | written 12-11, syntax-checked, NOT RUN on a Pico | fpga/bench/pico/ |
 | A14 switchboard REBUILD (loop point, every-lane forward, USB pins, the src-tree line) | **needed** before B8, B10, B11, B17 and any LOOP config -- Nathan's go (Vivado) | fpga/bench/switchboard/build.tcl |
 | HW-7 window peer (Pico edges at set offsets) | NOT STARTED | |
-| HW-15 +-5 % (run_recv's recovered receive on the bench) | NOT STARTED (0 / +-3 % with uart_rx: done) | |
+| HW-15 +-5 % (run_recv's recovered receive on the bench) | PASS in sim 12-11 (see the commit): bench_progs.UartRec (recovered SHIFTINs on lane 1, 3 pushes a frame) at 0 / +-3 / +-5 % and +-7 %, bad stop (1 framing error), break (seen, pattern resumes); must-fire: plain uart_rx at +7 % red. Runs on HW-SB2 (all-lane RX). Exported | progs/uartrec |
 | Phase B on hardware (B1b-B17) | open: configs + sheets + judges ready; see section 2 | |
 | D0-D4 | open (after the lock) | |

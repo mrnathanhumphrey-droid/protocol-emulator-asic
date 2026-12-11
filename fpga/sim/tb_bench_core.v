@@ -537,7 +537,7 @@ module tb_bench_core;
   // 115200 x (1 + +UARTERR per mille): byte k = (37 k + 5) & FF, +UARTN frames from +UARTSTART
   // (default 20000) cycles after the release, each followed by +UARTGAP idle bits. +UARTBADSTOP=f:
   // frame f's stop bit is 0 (a framing error). Bit edges at round(start + n x T_bit).
-  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit;
+  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit, ua_brk;
   real       ua_tb, ua_t;
   reg [7:0]  ua_b;
   task uart_step;
@@ -554,6 +554,11 @@ module tb_bench_core;
         else if (ua_bit <= 8) peer_v[0] = ua_b[ua_bit - 1];
         else if (ua_bit == 9) peer_v[0] = (ua_fr == ua_bad) ? 1'b0 : 1'b1;
         else peer_v[0] = 1'b1;
+        // a BREAK (+UARTBREAK=f): frame f and the next one replaced by the line held LOW
+        // (then a MARK of 3 bits before the next frame, as a real sender's break ends -- without
+        // it the next start bit has no falling edge: 12-11 sim)
+        if (ua_brk >= 0 && (ua_fr == ua_brk || (ua_fr == ua_brk + 1 && ua_bit < 10 + ua_gap - 3)))
+          peer_v[0] = 1'b0;
       end
     end
   endtask
@@ -1143,6 +1148,7 @@ module tb_bench_core;
     if (!$value$plusargs("UARTSTART=%d", ua_start)) ua_start = 20000;
     if (!$value$plusargs("UARTERR=%d", ua_err)) ua_err = 0;
     if (!$value$plusargs("UARTBADSTOP=%d", ua_bad)) ua_bad = -1;
+    if (!$value$plusargs("UARTBREAK=%d", ua_brk)) ua_brk = -1;
     ua_tb = 521.0 * (1000.0 + ua_err) / 1000.0;
     if (!$value$plusargs("NECADDR=%h", nec_addr)) nec_addr = 8'h00;
     if (!$value$plusargs("NECCMD=%h", nec_cmd)) nec_cmd = 8'h45;

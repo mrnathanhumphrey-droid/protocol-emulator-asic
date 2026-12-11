@@ -296,6 +296,16 @@ def _programs():
         "usb": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
                     table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
                     bench_plus=["+PEER=21"]),
+        # UART RECEIVE, RECOVERED (bench_progs.UartRec): RX = uio[3] <- J11 B20 (0), IN; lane 1.
+        # The bench's "uartrec" (279 ms) and the arms' "uartrec_sim" (24 frames of PEER 16, gap 30)
+        "uartrec": dict(gen=BP.UartRec.GEN, name=BP.UartRec.NAME, image=BP.UartRec.image,
+                        rx_only=BP.UartRec.WINDOW, table=[tbyte(IN, 3), 0, 0, 0, 0, 0, 0, 0],
+                        bench_plus=["+PEER=16", "+PULLUP=01"]),
+        "uartrec_sim": dict(gen=BP.UartRec.GEN, name=BP.UartRec.NAME, image=BP.UartRec.image,
+                            rx_only=20000 + 24 * (10 + BP.UartRec.GAP_BITS) * 550,
+                            table=[tbyte(IN, 3), 0, 0, 0, 0, 0, 0, 0],
+                            bench_plus=["+PEER=16", "+PULLUP=01", "+UARTN=24",
+                                        "+UARTGAP=%d" % BP.UartRec.GAP_BITS]),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0

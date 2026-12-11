@@ -1220,4 +1220,48 @@ class UsbPins:
         return usbdev.image()
 
 
-PROGRAMS = {"usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ UART receive, RECOVERED (HW-15)
+class UartRec:
+    """HW-15 UART RECEIVE WITH CLOCK RECOVERY: run_recv's recovered receive (pe_isa.act_shiftin_rec:
+    NRZ, every edge re-anchors the next sample to edge + d/2) on a REC lane (lane 1), shaped as an
+    8N1 receiver at the board's 115200 (d = 521): ARM on the start bit's fall (HALF), a 1-bit
+    recovered SHIFTIN (the start bit), an 8-bit recovered SHIFTIN (the data, LSB first), a 1-bit
+    recovered SHIFTIN (the stop bit), REARM. THREE pushes a frame (start, data, stop; a 1-bit push
+    sits in bit 7). Where test/uart_rx.py's fixed mid-bit samples drift 9.5 bits x the baud error
+    (certified -3..+3 %), the re-anchoring holds +-5 % whenever the data has an edge every few bits
+    (the senders' pattern 37k + 5 does; the worst byte 00h runs 9 low bits: 0.45 bit of drift at
+    5 %). RX = uio[3] <- J11 B20 (board 0, IN). No feed: a window. The PC link: 3 bytes a frame at
+    115200 -> the sender leaves >= 30 bit times a frame (GAP_BITS 30: uart_sender.py gap=30).
+    Judge (part_judges.uart_rec): start sample 0, stop sample 1 (a framing error is reported: the
+    badstop / break faults want them), the data the sender's pattern, consecutive."""
+    GEN = "run_bench_core"
+    NAME = "bench_uart_rec.hex"
+    RX, LANE = 3, 1
+    GAP_BITS = 30
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def T(cls):
+        import clock
+        return clock.per_rate(115200, clock.target_hz("fpga"))
+
+    @classmethod
+    def image(cls):
+        T = cls.T()
+        l0 = I.ACT_BASE
+        prog = [I.act_arm(cls.RX, 0, 0, half=True), I.act_shiftin_rec(cls.RX, T, 1),
+                I.act_shiftin_rec(cls.RX, T, 8), I.act_shiftin_rec(cls.RX, T, 1),
+                I.act(I.OP_REARM, 0, 1, 20)]
+        lp = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        headers, park = [], 4
+        for n in range(I.N_LANES):
+            if n == cls.LANE:
+                headers.append(I.hdr(cls.RX, I.PIN_NONE, 1, T, 0, 24, 36, l0))   # run_recv's header
+            else:
+                headers.append(I.hdr(park, park, 0, 500, 0, 200, 240, lp))
+                park = park + 1 if park < 7 else 4
+        return I.join_image(headers, prog)
+
+
+PROGRAMS = {"uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

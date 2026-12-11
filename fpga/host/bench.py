@@ -333,6 +333,7 @@ PART = {
     "nec_rx": dict(part_judge="nec_rx"),
     "uartrx": dict(part_judge="uart_rx"),
     "can_ack": dict(part_judge="can_rx"),
+    "uartrec": dict(part_judge="uart_rec"),
     "rs485": dict(part_judge="rs485"),
     "ina233": dict(part_judge="ina233"),
     "spitgt": dict(part_judge="spi_target"),
