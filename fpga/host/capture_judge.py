@@ -271,6 +271,14 @@ def j_clockout(dump, tmp, cfg):
     return p, dict(periods=len(per), ppm_vs_dslogic=ppm)
 
 
+def j_window(dump, tmp, cfg):
+    """HW-7: per A fall (board 0) the verdict on the pins (MARK board 2, SCK board 1, B board 4):
+    the Pico's offsets early / just early / just inside lo / mid / just inside hi / just late /
+    late each land on their side, monotone up to the synchroniser's band, all three verdicts seen"""
+    import bench_progs as BP
+    return BP.WindowPeer.judge(dump, classes=True)
+
+
 #: program -> (gap_s between bursts, preroll, postroll, judge)
 SPECS = {
     "ws2812": (1e-3, 120, 600, j_ws2812),
@@ -287,6 +295,7 @@ SPECS = {
     "nec": (20e-3, 600, 600, j_nec),
     "nec_carrier": (20e-3, 600, 600, j_nec_carrier),
     "i2s": (1e-3, 120, 120, j_i2s),
+    "window": (1e-3, 120, 2000, j_window),        # one burst: passes ~22 us apart, never a 1 ms gap
 }
 
 

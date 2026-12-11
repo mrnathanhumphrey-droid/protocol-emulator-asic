@@ -1264,4 +1264,171 @@ class UartRec:
         return I.join_image(headers, prog)
 
 
-PROGRAMS = {"uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ window peer (HW-7)
+class WindowPeer:
+    """HW-7 THE WINDOW COUNTER WITH AN EXTERNAL PEER: test/run_window.py's x1 FALLTHROUGH window,
+    looped, every pass's verdict ON THE PINS. Per pass (lane 0): LEVEL A (uo_out[0]) low; WIN
+    [lo, hi) = (100, 300) ticks at x1 naming B (uio[3]); a FALLTHROUGH windowed ARM on B's fall
+    (delay hi): a HIT takes the edge path -- SCK (uo_out[1]) pulses at once; a FIRED window (B
+    early, or no B by hi) retires to the marker word: MARK (uo_out[2]) rises, then SCK. Then A
+    high, MARK low again, REARM. The peer (the Pico: fpga/bench/pico/window_peer.py; the sim's
+    PEER 22) drops B a set delay after each A fall and releases it when A rises.
+    The judge (judge()): per pass, from the pins: B - A (the offset), the verdict (MARK raised
+    within the pass: early if MARK rises within EARLY_SLACK of B's fall, else late; no MARK and SCK
+    right after B: a hit), and the bounds: every offset < LO is early, LO..HI-1 a hit, >= HI late,
+    with LO / HI MEASURED by the sweep (WINDOW_SWEEP) and checked against the derivation from the
+    window (lo / hi ticks after the WIN's writeback, A + GAP, plus the pads' and synchroniser's
+    latency: `bounds_derived`). PINS: A -> J11 B20 (0), SCK -> J11 A20 (1), MARK -> AA20 (2), all
+    PP; B <- AB18 (4), IN."""
+    GEN = "run_bench_core"
+    NAME = "bench_window.hex"
+    CS, SCK, MRK, B = 0, 1, 2, 3
+    GAP, MARK_D = 20, 60
+    LO, HI = 100, 300
+    EARLY_SLACK = 12
+    BOUND_TOL = 4
+    BAND = 2                    # cycles either side of a bound where the verdict may go either way
+    #: the bounds measured in the switchboard sim 12-11 (board-pin cycles, A's fall to B's fall):
+    #: B at SIM_LO.. is a hit, at SIM_HI.. late (318 also late once: the band). The sim arm checks
+    #: them; the export puts them in the config for the Pico's offsets and the capture judge
+    SIM_LO, SIM_HI = 118, 320
+
+    @classmethod
+    def program(cls):
+        lvl = lambda pin, v, d: I.act(I.OP_LEVEL, I.UO0 + pin, v, d)
+        return [lvl(cls.CS, 0, cls.GAP),
+                I.act_win(cls.LO, 1, cls.GAP, pin=cls.B, level=0),
+                I.act(I.OP_ARM, cls.B, 0, cls.HI, count=I.ARM_CNT_WIN, mod=I.ARM_MOD_FT),
+                lvl(cls.MRK, 1, cls.MARK_D),                 # the timeout path's marker
+                lvl(cls.SCK, 1, cls.GAP), lvl(cls.SCK, 0, cls.GAP),
+                lvl(cls.CS, 1, 400), lvl(cls.MRK, 0, 200),
+                I.act(I.OP_REARM, 0, 1, 20)]
+
+    @classmethod
+    def image(cls):
+        l0 = I.ACT_BASE
+        prog = cls.program()
+        lp = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        headers = [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, l0)]       # run_window's header
+        for n in range(1, I.N_LANES):
+            headers.append(I.hdr(n + 3, n + 3, 0, 500, 0, 200, 240, lp))
+        return I.join_image(headers, prog)
+
+    @classmethod
+    def sweep(cls):
+        """the sim's offsets (chip cycles A -> B at the board pins): across both bounds, 1 apart"""
+        return list(range(cls.LO - 15, cls.LO + 40)) + list(range(cls.HI - 10, cls.HI + 50)) + [0]
+
+    @classmethod
+    def passes(cls, dump, a=0, sck=1, mrk=2, b=4):
+        """[(offset, verdict, B fall, MARK rise or None, SCK rise or None)] per A fall"""
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        lv = lambda i, k: (raw[i] >> k) & 1
+        afalls = [i for i in range(1, len(raw)) if lv(i - 1, a) and not lv(i, a)]
+        out = []
+        for n, t in enumerate(afalls):
+            end = afalls[n + 1] if n + 1 < len(afalls) else len(raw)
+            if lv(t, mrk) or lv(t, sck):
+                # the pins' idle-high after the load: MARK / SCK not yet driven low by the program
+                # (every pass ends with both low), so this pass's edges can't be read: not a pass
+                continue
+            bf = next((i for i in range(t, end) if lv(i - 1, b) and not lv(i, b)), None)
+            mr = next((i for i in range(t, end) if not lv(i - 1, mrk) and lv(i, mrk)), None)
+            sr = next((i for i in range(t, end) if not lv(i - 1, sck) and lv(i, sck)), None)
+            if mr is None:
+                v = "hit" if bf is not None and sr is not None and sr > bf else "none"
+            else:
+                # a fired window: EARLY fires at B (before the window's middle), LATE at hi (12-11:
+                # "MARK near B" mis-called a late verdict whose B also arrived near hi)
+                v = "early" if mr - t < cls.GAP + (cls.LO + cls.HI) // 2 else "late"
+            out.append((None if bf is None else bf - t, v, bf, mr, sr))
+        return out
+
+    @classmethod
+    def judge(cls, dump, min_passes=7, bounds=None, classes=False, **pins):
+        """every pass classified; monotone in the offset: early below LO, hit LO..HI-1, late from
+        HI (or no B); returns the measured (LO, HI); `bounds` (from the config / the sim) checked"""
+        ps = cls.passes(dump, **pins)
+        p = []
+        if len(ps) < min_passes:
+            p.append("%d passes, want >= %d" % (len(ps), min_passes))
+        hits = sorted(o for o, v, *_ in ps if v == "hit" and o is not None)
+        early = sorted(o for o, v, *_ in ps if v == "early" and o is not None)
+        late = sorted(o for o, v, *_ in ps if v == "late" and o is not None)
+        none = [x for x in ps[:-1] if x[1] == "none"]           # (the last pass: cut by the run's end)
+        if none:
+            p.append("%d passes with no verdict on the pins" % len(none))
+        lo = hits[0] if hits else None
+        hi = hits[-1] + 1 if hits else None
+        if not hits:
+            p.append("no hit")
+        else:
+            # monotone up to the synchroniser's band: B (and A) are asynchronous to the chip's tick,
+            # so an offset within a cycle or two of a bound can land either side (12-11, sim: 318
+            # late, 319 hit, 320 late). Outside the band the verdicts must be strictly ordered.
+            if early and early[-1] + 1 - lo > cls.BAND:
+                p.append("an EARLY at offset %d, %d past the first hit %d (band %d)"
+                         % (early[-1], early[-1] + 1 - lo, lo, cls.BAND))
+            if late and hi - late[0] > cls.BAND:
+                p.append("a LATE at offset %d, %d inside the last hit %d (band %d)"
+                         % (late[0], hi - late[0], hi - 1, cls.BAND))
+            # the derivation: the window opens at the WIN's writeback, A + GAP; at x1 its bounds
+            # are LO / HI ticks later, give or take the pads' and the synchroniser's few cycles.
+            # Checked per verdict (so a sparse bench sweep is judged as well as the sim's dense one)
+            dl, dh, tol = cls.GAP + cls.LO, cls.GAP + cls.HI, cls.BOUND_TOL
+            bad = [("early", o) for o in early if o >= dl + tol] + \
+                  [("hit", o) for o in hits if not dl - tol <= o < dh + tol] + \
+                  [("late", o) for o in late if o < dh - tol]
+            if bad:
+                p.append("verdicts off the derived window [%d, %d) +- %d: %s" % (dl, dh, tol, bad[:6]))
+            if bounds:
+                if (lo, hi) != tuple(bounds):
+                    p.append("bounds measured (%s, %s), want (%s, %s)" % (lo, hi, bounds[0], bounds[1]))
+        if classes and not (hits and early and late):
+            p.append("want every verdict seen: %d early, %d hits, %d late" % (len(early), len(hits), len(late)))
+        return p, dict(passes=len(ps), hits=len(hits), early=len(early), late=len(late), lo=lo, hi=hi,
+                       band_lo=(lo, early[-1] + 1) if hits and early else None,
+                       band_hi=(late[0], hi) if hits and late else None,
+                       just=[(o, v) for o, v, *_ in ps][:12])
+
+
+def _window_selftest():
+    """the window judge's must-fires on synthetic dumps (the Pico's 7 offsets at the sim's bounds):
+    clean -> no problem; a hit flipped to LATE mid-window, a just-inside-lo flipped, no LATE at
+    all -> each red. Returns [problem] (empty = the judge discriminates)"""
+    import tempfile
+    W = WindowPeer
+
+    def synth(path, offs, flip=None):
+        out = bytearray()
+        for k, o in enumerate(offs):
+            v = "early" if o < W.SIM_LO else "hit" if o < W.SIM_HI else "late"
+            if flip == k:
+                v = "late" if v == "hit" else "hit"
+            buf = bytearray(1300)
+            for i in range(1300):
+                a = 0 if i < 900 else 1
+                b = 0 if o <= i < 900 else 1
+                m = 1 if (v == "early" and o + 7 <= i < 900) or (v == "late" and W.SIM_HI + 5 <= i < 900) else 0
+                s = 1 if (v == "hit" and o + 6 <= i < o + 8) or (v != "hit" and 383 <= i < 385) else 0
+                buf[i] = a | s << 1 | m << 2 | b << 4
+            out += bytes([1] * 20) + buf
+        with open(path, "wb") as fh:
+            fh.write(bytes(out))
+
+    offs = [88, 115, 121, 219, 317, 323, 380]
+    p = []
+    with tempfile.TemporaryDirectory() as td:
+        f = os.path.join(td, "w.bin")
+        for name, o, flip, want_red in (("clean", offs, None, False), ("mid flipped", offs, 3, True),
+                                        ("lo+3 flipped", offs, 2, True), ("no late", offs[:5], None, True)):
+            synth(f, o, flip)
+            red = bool(W.judge(f, min_passes=len(o), classes=True)[0])
+            if red != want_red:
+                p.append("selftest %s: judge %s" % (name, "red" if red else "green"))
+    return p
+
+
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

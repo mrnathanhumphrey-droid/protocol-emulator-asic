@@ -770,6 +770,35 @@ def usb_judge(res, d, dump, tmp):
     return p
 
 
+def window_judge(res, d, dump, tmp):
+    """HW-7: the window's bounds swept 1 cycle apart (PEER 22's offsets, A's fall to B's fall at the
+    board pins): every pass's verdict from the pins (MARK = fired: early at B, late at hi; SCK right
+    after B with no MARK = a hit), monotone (early < LO <= hit < HI <= late), every pass decided.
+    The measured LO / HI (board-pin cycles) are the bench's targets: just inside / just outside."""
+    W = BP.WindowPeer
+    p, det = W.judge(dump, min_passes=len(W.sweep()) - 2, bounds=(W.SIM_LO, W.SIM_HI), classes=True)
+    WIN_BOUNDS.update(lo=det.get("lo"), hi=det.get("hi"))
+    st = BP._window_selftest()                 # the judge's own must-fires (synthetic dumps)
+    print("    window judge selftest: %s" % (st or "4/4 (clean green, 3 faults red)"))
+    p = p + st
+    print("    window: %s" % {k: v for k, v in det.items() if k != "just"})
+    ps = BP.WindowPeer.passes(dump)
+    edges = [(o, v) for o, v, *_ in ps if o is not None and det.get("lo") is not None
+             and (abs(o - det["lo"]) <= 1 or abs(o - det["hi"]) <= 1)]
+    print("    at the bounds (offset, verdict): %s" % edges)
+    if p:
+        # the failing passes in full (offset, verdict, B fall, MARK rise, SCK rise), A-relative
+        for k, (o, v, bf, mr, sr) in enumerate(ps):
+            if o is None or v == "none" or 300 <= o <= 340 or 100 <= o <= 125:
+                rel = lambda x: None if x is None else x - (bf - o if bf is not None else 0)
+                print("      pass %3d: off %s %-5s B %s MARK %s SCK %s" % (k, o, v, rel(bf), rel(mr), rel(sr)))
+    return p
+
+
+#: the window arm's measured bounds (for the export's config)
+WIN_BOUNDS = {}
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -781,14 +810,14 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "nec_carrier_full": nec_full_judge, "nec_rx": nec_rx_judge,
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
-             **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge,
+             **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
              "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "usb": usb_judge}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
-            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim"}
+            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim"}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)
 #: + the arms that run in about a minute or two each; SLOW = the long ones (the NEC frames, 1-Wire,
@@ -872,6 +901,12 @@ def main():
                                                      " ".join("%02X" % b for b in BENCH_DATA)))
         d["feed"] = BF.write_hex(os.path.join(tmp, "%s_feed.hex" % prog), d["entries"],
                                  d.get("loop_point"))
+        if prog == "window":
+            wf = os.path.join(tmp, "window_delays.txt")
+            with open(wf, "w", encoding="ascii", newline="\n") as fh:
+                fh.write("".join("%x\n" % x for x in BP.WindowPeer.sweep()))      # $readmemh: hex
+            d["bench_plus"] = list(d["bench_plus"]) + ["+WINDLYS=%s" % wf,
+                                                       "+WINDN=%d" % len(BP.WindowPeer.sweep())]
         if prog in CAN_ARMS:
             d["bench_plus"] = list(d["bench_plus"]) + can_files(tmp, prog)
             cp, cd = BP.CanAck.cert_problems()

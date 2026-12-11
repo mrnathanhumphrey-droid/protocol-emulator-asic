@@ -443,6 +443,31 @@ Part: a USB-A (or micro-B) breakout cable to the PC: D+, D-, GND, VBUS. Placemen
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/usb/config.json --record fpga/bench/switchboard/records/usb_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/usb/config.json --record <that record>`.
 - **Notes**: needs the rebuilt switchboard (PP feedback + the HI pin); the host's enumeration is the judge.
 
+### B18 WINDOW peer: lane-B edges just inside / just outside each bound (HW-7) -- `window`
+
+Part: the Pico 2 (fpga/bench/pico/window_peer.py). Placement: the Pico in rows 2-21 (the B9 wiring).
+
+| Wire | Board end (jumper end) | Mode, chip pin | Module end | DSLogic probe |
+|---|---|---|---|---|
+| 1 | J11 pin 3 (B20) (F) | push-pull out, uo_out[0] | A: 1 kohm -> Pico GP14 (pin 19, left row 20) (M) | 0 |
+| 2 | J11 pin 4 (A20) (F) | push-pull out, uo_out[1] | SCK (the hit marker): no module, DSLogic probe only (-) | 1 |
+| 3 | sniffer CLK (AA20) (F) | push-pull out, uo_out[2] | MARK (a fired window): no module, DSLogic probe only (-) | 2 |
+| 4 | sniffer DAT0 (AB18) (F) | input, uio[3] | B: 330 ohm -> Pico GP15 (pin 20, left row 21) (M) | 3 |
+| 5 | J11 pin 1 GND (F) | - | module GND (M) | DSLogic GND |
+
+- **Power**: the Pico from USB; Pico GND (pin 18, left row 19) joined to J11 pin 1.
+- **Pull-ups**: none (the Pico drives B; A is the chip's push-pull output).
+- **Also**: `bench.py export window` first: its config carries window_lo_cycles / window_hi_cycles (the sim's bounds, board cycles A fall -> B fall) and window_band
+- **Also**: `mpremote connect COM4 exec "import window_peer; window_peer.main(LO, HI, 3, 20)"` with LO / HI from the config (margin 3 > the band 2), THEN `bench.py run`: the Pico waits for A
+- **Also**: the DSLogic: all four probes at >= 200 MHz, triggered on probe 0 (A) falling, >= 10 ms (the Pico's 140 passes take ~3 ms; the passes after them have no B: all LATE)
+- **Before power**: S1.
+- **Before power**: the 330 ohm on B (AB18) and the 1 kohm on A, not swapped.
+- **Safety**: S1: the Pico's 3V3 (row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/window/config.json --record fpga/bench/switchboard/records/window_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/window/config.json --record <that record>`.
+- **Notes**: the judge is the capture (capture_judge `window`): every pass's verdict on the pins, monotone in the measured A -> B offset up to the 2-cycle band, early / hit / late all seen; the PC stream is empty.
+
 ### B1b SPI flash W25Q128 data: erase, program, SFDP + read-back (HW-10) -- `w25q`
 
 Part: Winbond W25Q128JV (the B1 part, same breakout). Placement: as B1 (rows 30-33).

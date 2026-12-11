@@ -86,7 +86,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | HW-4 | the TT board's clock | needs silicon: out of scope here |
 | HW-5 | board clock accuracy (OD-7) | B16 |
 | HW-6 | SPI target (OD-11) | B12; faults SCK over the limit / CS glitch: spi_master.py modes |
-| HW-7 | window peer | NOT STARTED (run_window's Pico edge driver; see section 6) |
+| HW-7 | window peer | PASS in sim 12-11 (bench_progs.WindowPeer + Pico window_peer.py; sheet B18); bench run pending |
 | HW-8 | 10BASE-T | eth1 (pins, PASS 12-10), B8 |
 | HW-9 | CAN receive + ACK | B10; faults bad CRC15 / stuff error / +-1.5 %: sim arms + fpga/bench/pico/can_frames.py |
 | HW-10 | SPI master: JEDEC ID AND a data read | B1, B1b, B2 |
@@ -147,7 +147,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | A6 gate split + sim_run registration | DONE 12-11 (8049b98): GATE bench-core-fast PASSED 18.1 min; slow: 12/14 in 96.5 min + the 2 fixed PASS in 30.5 min (ef20e15). gate_fpga_synth's switchboard variant: written, UNRUN locally (no yosys; CI runs it) | fpga/sim/run_bench_core.py, test/gate_fpga_synth.py |
 | A11 Pico scripts (vcheck, uart_sender, spi_master (PIO), i2c_target, can_frames, ir_remote, clock_check) | written 12-11, syntax-checked, NOT RUN on a Pico | fpga/bench/pico/ |
 | A14 switchboard REBUILD (loop point, every-lane forward, USB pins, the src-tree line) | **needed** before B8, B10, B11, B17 and any LOOP config -- Nathan's go (Vivado) | fpga/bench/switchboard/build.tcl |
-| HW-7 window peer (Pico edges at set offsets) | NOT STARTED | |
+| HW-7 window peer (Pico edges at set offsets) | PASS in sim 12-11 (see the commit): bench_progs.WindowPeer (run_window's x1 window [100, 300) on lane B = AB18, FALLTHROUGH ARM; a hit pulses SCK, a fired window raises MARK) swept 1 cycle apart by PEER 22 over both bounds: 160 passes, every one decided, 30 early / 51 hit / 32 late (+ no-B lates); bounds at the board pins A fall -> B fall: lo 118, hi 320 (derived 120 / 320 +- 4), a 2-cycle synchroniser band at hi (318 late, 319 hit). Judge (sim and DSLogic capture, capture_judge `window`): monotone up to the band, all three verdicts, verdicts inside the derived window; negative checks (a flipped verdict, no late) red. Bench: Pico window_peer.main(118, 320, 3, 20) = offsets 88 / 115 / 121 / 219 / 317 / 323 / 380; sheet B18. No glue change: runs on HW-SB2 | bench run pending (Nathan) |
 | HW-15 +-5 % (run_recv's recovered receive on the bench) | PASS in sim 12-11 (see the commit): bench_progs.UartRec (recovered SHIFTINs on lane 1, 3 pushes a frame) at 0 / +-3 / +-5 % and +-7 %, bad stop (1 framing error), break (seen, pattern resumes); must-fire: plain uart_rx at +7 % red. Runs on HW-SB2 (all-lane RX). Exported | progs/uartrec |
 | Phase B on hardware (B1b-B17) | open: configs + sheets + judges ready; see section 2 | |
 | D0-D4 | open (after the lock) | |

@@ -348,6 +348,27 @@ SHEETS["uartrec"] = dict(
     checks=["S1"],
     notes="run_recv's recovered receive (lane 1); the chip pushes 3 bytes a frame, so the sender's gap is 30 bits.")
 
+SHEETS["window"] = dict(
+    test="B18 WINDOW peer: lane-B edges just inside / just outside each bound (HW-7)",
+    part="the Pico 2 (fpga/bench/pico/window_peer.py)",
+    place="the Pico in rows 2-21 (the B9 wiring)",
+    pins={0: ("A: 1 kohm -> Pico GP14 (pin 19, left row 20)", "M"),
+          1: ("SCK (the hit marker): no module, DSLogic probe only", "-"),
+          2: ("MARK (a fired window): no module, DSLogic probe only", "-"),
+          4: ("B: 330 ohm -> Pico GP15 (pin 20, left row 21)", "M")},
+    power="the Pico from USB; Pico GND (pin 18, left row 19) joined to J11 pin 1",
+    pullups="none (the Pico drives B; A is the chip's push-pull output)",
+    extra=["`bench.py export window` first: its config carries window_lo_cycles / window_hi_cycles "
+           "(the sim's bounds, board cycles A fall -> B fall) and window_band",
+           "`mpremote connect COM4 exec \"import window_peer; window_peer.main(LO, HI, 3, 20)\"` with "
+           "LO / HI from the config (margin 3 > the band 2), THEN `bench.py run`: the Pico waits for A",
+           "the DSLogic: all four probes at >= 200 MHz, triggered on probe 0 (A) falling, >= 10 ms "
+           "(the Pico's 140 passes take ~3 ms; the passes after them have no B: all LATE)"],
+    checks=["S1", "the 330 ohm on B (AB18) and the 1 kohm on A, not swapped"],
+    notes="the judge is the capture (capture_judge `window`): every pass's verdict on the pins, "
+          "monotone in the measured A -> B offset up to the 2-cycle band, early / hit / late all seen; "
+          "the PC stream is empty.")
+
 SHEETS["usb"] = dict(
     test="B17 USB keyboard on a PC (HW-3) -- after the switchboard REBUILD",
     part="a USB-A (or micro-B) breakout cable to the PC: D+, D-, GND, VBUS",

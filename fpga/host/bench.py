@@ -374,6 +374,13 @@ def cmd_export(a):
     if d.get("loop_point") is not None or d.get("loop_mark_only"):
         # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
         cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
+    if a.prog == "window":
+        import bench_progs as BP
+        W = BP.WindowPeer
+        # the bounds the switchboard sim measured (board-pin cycles A fall -> B fall): the Pico's
+        # window_peer.main(window_lo_cycles, window_hi_cycles, margin > window_band, ...)
+        cfg.update(window_lo_cycles=W.SIM_LO, window_hi_cycles=W.SIM_HI, window_band=W.BAND,
+                   window_derived=[W.GAP + W.LO, W.GAP + W.HI])
     if a.prog == "lan8720":
         import bench_progs as BP
         cfg["mdio_plan"] = BP.MdioLAN8720.plan()       # the part judge's per-address read plan

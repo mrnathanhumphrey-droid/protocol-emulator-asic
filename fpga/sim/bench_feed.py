@@ -306,6 +306,17 @@ def _programs():
                             table=[tbyte(IN, 3), 0, 0, 0, 0, 0, 0, 0],
                             bench_plus=["+PEER=16", "+PULLUP=01", "+UARTN=24",
                                         "+UARTGAP=%d" % BP.UartRec.GAP_BITS]),
+        # HW-7 WINDOW PEER (bench_progs.WindowPeer): A uo_out[0] -> J11 B20 (0), SCK uo_out[1] ->
+        # J11 A20 (1), MARK uo_out[2] -> AA20 (2), all PP; B uio[3] <- AB18 (4), IN. No feed: the
+        # program loops itself; the bench's window 279 ms, the arm's long enough for the sweep.
+        "window": dict(gen=BP.WindowPeer.GEN, name=BP.WindowPeer.NAME, image=BP.WindowPeer.image,
+                       rx_only=(1 << 24) - 4096,
+                       table=[tbyte(PP, 8), tbyte(PP, 9), tbyte(PP, 10), 0, tbyte(IN, 3), 0, 0, 0],
+                       bench_plus=["+PEER=22"]),
+        "window_sim": dict(gen=BP.WindowPeer.GEN, name=BP.WindowPeer.NAME, image=BP.WindowPeer.image,
+                           rx_only=(len(BP.WindowPeer.sweep()) + 2) * 1300,
+                           table=[tbyte(PP, 8), tbyte(PP, 9), tbyte(PP, 10), 0, tbyte(IN, 3), 0, 0, 0],
+                           bench_plus=["+PEER=22", "+PULLUP=10"]),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0

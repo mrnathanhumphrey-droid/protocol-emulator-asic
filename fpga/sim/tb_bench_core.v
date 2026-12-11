@@ -822,6 +822,30 @@ module tb_bench_core;
     end
   endtask
 
+  // ---- PEER 22: THE WINDOW PEER (the Pico) -- per falling edge of A (board pin 0) it drops B (board
+  // pin 4) the next +WINDLYS delay later (cycles at the board pins; <= 0 = no B this pass) and
+  // releases B when A rises. Prints WINP <pass> <A fall> <delay>.
+  reg [31:0] wp_d [0:255];
+  integer    wp_n, wp_k, wp_t, wp_cur;
+  reg        wp_a_p;
+  reg [8*256-1:0] wp_file;
+  task window_step;
+    reg a;
+    begin
+      a = line[0];
+      peer_oe[4] = 1'b1;
+      if (!a && wp_a_p === 1'b1) begin                         // A falls: a pass
+        wp_cur = (wp_k < wp_n) ? wp_d[wp_k] : 0;
+        wp_t = cyc;
+        $display("WINP %0d %0d %0d", wp_k, cyc, wp_cur);
+        wp_k = wp_k + 1;
+      end
+      if (a) peer_v[4] = 1'b1;
+      else if (wp_cur > 0 && cyc - wp_t >= wp_cur) peer_v[4] = 1'b0;
+      wp_a_p = a;
+    end
+  endtask
+
   // ---- PEER 4: the MDIO PHY (tb_t0's, on BOARD pins: MDC 0, MDIO 3) ----
   // tb_t0's mdio_step with its pins renamed: uo_out[1] -> line[M_MDC], uio_in[2] -> line[M_MDIO],
   // uio_oe_tb[2] / uio_drv[2] -> peer_oe / peer_v[M_MDIO]. Nothing else changed.
@@ -1083,6 +1107,7 @@ module tb_bench_core;
       else if (peer == 4 || peer == 12) mdio_step;
       else if (peer == 6) i2c_step;
       else if (peer == 11) fram_step;
+      else if (peer == 22) window_step;
       else if (peer == 21) usbpins_step;
       else if (peer == 20) spim_step;
       else if (peer == 19) ina_step;
@@ -1120,6 +1145,9 @@ module tb_bench_core;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;
     if (!$value$plusargs("NECSTART=%d", nec_start)) nec_start = 300000;
+    if (!$value$plusargs("WINDN=%d", wp_n)) wp_n = 0;
+    if (wp_n > 0 && $value$plusargs("WINDLYS=%s", wp_file)) $readmemh(wp_file, wp_d, 0, wp_n - 1);
+    wp_k = 0; wp_cur = 0; wp_t = 0; wp_a_p = 1'b1;
     if (!$value$plusargs("SPIN=%d", sm_n)) sm_n = 6;
     if (!$value$plusargs("SPID0=%d", sm_d0)) sm_d0 = 60000;
     if (!$value$plusargs("SPIPER=%d", sm_per)) sm_per = 120000;
