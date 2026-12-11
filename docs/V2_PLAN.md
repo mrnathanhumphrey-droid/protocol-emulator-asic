@@ -185,21 +185,21 @@ One fix batch, pushed as soon as it passes pre-push, independent of the window c
 
 | ID | Item | Owner | State | Blocked by | Evidence |
 |---|---|---|---|---|---|
-| HW-1 | v2 FPGA build | a1 | not started | RTL finished | - |
-| HW-2 | Board re-witness on the v2 bitstream: I2C FRAM, 1-Wire (regenerated images) | a1, Nathan | not started | HW-1 | - |
-| HW-3 | USB enumeration on a real host | a1, Nathan | not started | HW-1, POS-4 | - |
-| HW-4 | TT board clock accuracy for USB (+-1.25 %; the chip's ppm is provisional) | Nathan, a1 | not started | - | - |
-| HW-5 | PA100T oscillator accuracy at the bench (the FPGA's ppm is provisional): DSLogic, Pico cross-check (OD-7) | Nathan, a2 | not started | HW-1 | - |
-| HW-6 | Pico SPI rig: the chip's SPI target, PICO_SPI_SCK measured (kept, OD-11) | Nathan, a2 | not started | HW-1 | - |
-| HW-7 | A window bench peer that drives B | a1 | not started | RTL-2 | - |
-| HW-8 | 10BASE-T Ethernet TX through the MagJack: frame in Wireshark, Pico + LAN8720 second receiver (docs/HW_BENCH.md) | a2, Nathan | not started | HW-1 | - |
-| HW-9 | CAN receive + ACK on a real bus: USB-CAN dongle, Pico fault frames through a second SN65HVD230 | a2, Nathan | not started | HW-1 | - |
-| HW-10 | SPI master against a W25Q128 flash: JEDEC ID and a data read | a2, Nathan | not started | HW-1 | - |
-| HW-11 | UART over RS-485 (two MAX3485, Pico at the far end) | a2, Nathan | not started | HW-1 | - |
-| HW-12 | IR: TSOP38238 receive, TSAL6200 transmit, Pico as the remote | a2, Nathan | not started | HW-1 | - |
-| HW-13 | I2S out to a PCM5102 | a2, Nathan | not started | HW-1 | - |
-| HW-14 | Power: INA233EVM read over I2C during each test | a2, Nathan | not started | HW-1 | - |
-| HW-15 | UART witness + clock recovery on the wire: Pico at 0, +-3 %, +-5 % baud | a2, Nathan | not started | HW-1 | - |
+| HW-1 | v2 FPGA build | a1 | see docs/HW_VALIDATION_PLAN.md §6 | RTL finished | - |
+| HW-2 | Board re-witness on the v2 bitstream: I2C FRAM, 1-Wire (regenerated images) | a1, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-3 | USB enumeration on a real host | a1, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1, POS-4 | - |
+| HW-4 | TT board clock accuracy for USB (+-1.25 %; the chip's ppm is provisional) | Nathan, a1 | see docs/HW_VALIDATION_PLAN.md §6 | - | - |
+| HW-5 | PA100T oscillator accuracy at the bench (the FPGA's ppm is provisional): DSLogic, Pico cross-check (OD-7) | Nathan, a2 | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-6 | Pico SPI rig: the chip's SPI target, PICO_SPI_SCK measured (kept, OD-11) | Nathan, a2 | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-7 | A window bench peer that drives B | a1 | see docs/HW_VALIDATION_PLAN.md §6 | RTL-2 | - |
+| HW-8 | 10BASE-T Ethernet TX through the MagJack: frame in Wireshark, Pico + LAN8720 second receiver (docs/HW_BENCH.md) | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-9 | CAN receive + ACK on a real bus: USB-CAN dongle, Pico fault frames through a second SN65HVD230 | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-10 | SPI master against a W25Q128 flash: JEDEC ID and a data read | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-11 | UART over RS-485 (two MAX3485, Pico at the far end) | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-12 | IR: TSOP38238 receive, TSAL6200 transmit, Pico as the remote | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-13 | I2S out to a PCM5102 | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-14 | Power: INA233EVM read over I2C during each test | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-15 | UART witness + clock recovery on the wire: Pico at 0, +-3 %, +-5 % baud | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
 
 ### Deferred until after the lock
 

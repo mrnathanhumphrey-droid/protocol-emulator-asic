@@ -1,113 +1,153 @@
 # Hardware validation plan (v2 bench), phased
 
-Written 12-10 by agent 2 for Nathan. This is the one to-do for the hardware arc. Every item ends at a
-checkpoint: committed files, a record, and a line in the status table (section 6). Nothing is "done"
-until its checkpoint exists.
+Written 12-10 by agent 2 for Nathan; rebuilt 12-11 after the red-team audit
+(`R:\claude_scratch\switchboard\PLAN_REDTEAM.md`, findings #1-#16, all folded in below). This is the
+one to-do for the hardware arc, and **section 6 is THE status table**: docs/HW_BENCH.md §6 / §6b and
+docs/V2_PLAN.md's HW rows point here instead of keeping their own state (audit #12).
 
-Sources: docs/HW_BENCH.md (parts, pins, test list), docs/BENCH_SWITCHBOARD.md (the switchboard),
-docs/FPGA_BRINGUP.md (build records), test/run_*.py (the protocol programs and their judges).
+Sources: docs/HW_BENCH.md (parts, pins, test list, §9 the generated wiring sheets),
+docs/BENCH_SWITCHBOARD.md (the switchboard), docs/FPGA_BRINGUP.md (build records),
+fpga/sim/bench_progs.py (the programs adapted to the real parts), test/run_*.py (the Track 0
+programs and their judges), fpga/host/part_judges.py (the real part's pass rules).
 
 ## 0. What "done" means for one bench test
 
-A test is done when all of these exist:
+1. **Config**: `fpga/bench/switchboard/progs/<prog>/` (image(s), feed(s), table, part rule), made by
+   `fpga/host/bench.py export` from a program whose switchboard-simulation arm PASSED
+   (`fpga/sim/run_bench_core.py --arm <prog>`: the program's protocol judge AND its part judge).
+2. **Wiring sheet**: docs/HW_BENCH.md §9, GENERATED from the config by `fpga/host/wiring.py`
+   (board pin, breadboard row, jumper ends, pull-ups, power, DSLogic probes; audit #5: one source).
+3. **Pre-power check** (audit #4): every module of unknown logic voltage is measured with the Pico ADC
+   (`fpga/bench/pico/vcheck.py`, a 2:1 divider) before any of its lines touches a pad; safety rules
+   S1-S4 (HW_BENCH §8): the Pico's 3V3 never joined to the board's; never drive an unpowered module.
+4. **Program the board** with `vivado -mode batch -source fpga/pa100t/program.tcl -tclargs bench
+   -log <program log>` (keep the log).
+5. **Run**: `bench.py run <port> <config> --record <file> --prog-log <program log> [--build-log ...]`:
+   every reply K, no underrun / TX-full / late push, the PC's bytes passing the config's PART rule
+   (`expect_pc` only where the real part's answer is known, else `part_judge` -- never the simulated
+   peer's bytes, audit #1). Data-slot programs write fresh random bytes every run.
+6. **Capture** (where the test has one): `fpga/host/capture_judge.py <.dsl> <config> --record <file>`:
+   the probes mapped to the program's pins, the program's own judge, the capture hashed WHEN JUDGED.
+7. **Record**: the run record (repo-relative paths; commit, branch, `HEAD:src` / `HEAD:fpga/rtl`
+   trees, uncommitted changes; bitstream sha256 + size; the programming log's PE_PROGRAM / IDCODE /
+   DONE-high lines; the build log's PE_BENCH lines; image / feed / table hashes; the data written;
+   the PC bytes, readback, part verdict; the capture section) in `records/`, the capture in `captures/`.
+8. **Docs**: its row in section 6; one local commit.
 
-1. **Config**: `fpga/bench/switchboard/progs/<prog>/` (image, recorded feed, pin table), made by
-   `fpga/host/bench.py export`, from a program that PASSED the switchboard simulation.
-2. **Wiring sheet**: the exact breadboard rows and board pins, written down before wiring.
-3. **Run**: the board programmed by `vivado -mode batch -source fpga/pa100t/program.tcl -tclargs bench
-   -log <program log>`, then `bench.py run <port> <config> --record <file> --prog-log <program log>
-   [--build-log <vivado build log>]` with every reply K, no underrun / TX-full / late push, and the
-   PC's bytes passing the config's PART rule (`expect_pc` only where the real part's answer is known,
-   else `part_judge`, fpga/host/part_judges.py -- never the simulated peer's bytes).
-4. **Judge**: the program's own judge, on what the PC received and/or on a DSLogic `.dsl` capture.
-5. **Record**: `fpga/bench/switchboard/records/<test>_<date>.json`, written by `bench.py run` (required):
-   repo-relative paths; commit, branch, `HEAD:src` and `HEAD:fpga/rtl` trees, uncommitted changes;
-   bitstream sha256 + size; the programming log's PE_PROGRAM / IDCODE / DONE-high lines; the build
-   log's PE_BENCH lines (builds from 12-11 print the src tree); image / feed / table hashes; the PC
-   bytes, readback, part verdict. The DSLogic capture is hashed when it is JUDGED
-   (fpga/host/capture_judge.py), not at run time, and goes in `captures/`.
-6. **Docs**: the row in section 6 here and in HW_BENCH.md updated; one local commit per test.
+## 1. Phase A: desk work (no hardware) -- see section 6 for each row's state
 
-## Phase A: close what is open now (desk, no hardware)
+| # | Item | Audit |
+|---|---|---|
+| A1 | The subagent's six arms (I2S, MDIO, I2C read, 1-Wire, NEC, carrier): gate PASSED 12-10, committed b3c2c92 | #13 |
+| A2 | Records: provenance, programming log, part rule, data slots, phases, loops (bench.py) | #6, #1 |
+| A3 | Programs adapted to the REAL parts, each a switchboard arm + export: MB85RC256V, DS18B20 (whole transaction), LAN8720A, MB85RS64V, W25Q128 data | #1, HW-10 |
+| A4 | One capture judge for every program (capture_judge.py), re-judging eth1 identically | A4 |
+| A5 | Wiring sheets generated from the configs (wiring.py -> HW_BENCH §9) | #4, #5 |
+| A6 | Gate hygiene: run_bench_core fast / slow sets; `run_bench_core` registered in test/sim_run.py (generator `bench_*.hex`); gate_fpga_synth's switchboard variant | #14 |
+| A7 | LOOP mode: the glue's LOOP POINT (prologue once, body per period), 10BASE-T at the program's 16 ms, the I2S tone | #2 |
+| A8 | NEC: the whole frame on the carrier; IR RECEIVE (TSOP -> chip) | #3, #11 |
+| A9 | CAN receive + OUR ACK (the dongle must see it: Nathan) | #10 |
+| A10 | RS-485 (TX + DE around the message, receive through the second transceiver) | C2 |
+| A11 | UART receive at 0 / +-3 % from the Pico; SPI target with the Pico master; board clock out; Pico scripts (fpga/bench/pico/) | HW-15, HW-6, HW-5 |
+| A12 | USB: the glue's bidirectional PP pins + the HI attach pin (a GLUE change: rebuild) | #8 |
+| A13 | WS2812 (the T1L fix), INA233 PMBus + PEC, ESC DShot600 / servo PWM | C8, C9, C11 |
+| A14 | The switchboard rebuild (the loop point, the USB pins, the src-tree line) -- Nathan's go (Vivado) | #7 |
 
-| # | Item | Blocked by | Checkpoint |
-|---|---|---|---|
-| A1 | Finish the subagent's switchboard-sim run (I2S, MDIO, I2C read, 1-Wire, NEC IR + carrier all passed arm by arm; full gate running) | it finishing | `GATE bench-core: PASSED` with all arms |
-| A2 | Review its diff (bench_feed.py, tb_bench_core.v, run_bench_core.py), commit | A1 | local commit on a2/bench |
-| A3 | Export configs for every passing arm | A2 | progs/ folders committed |
-| A4 | **One capture judge for every protocol**: generalise `fpga/host/eth_capture_judge.py` (today 10BASE-T only) to read any `.dsl`, map probes to the program's pins, and call that program's own judge (the sim's `remap()` already does the mapping) | A2 | tool + a test that re-judges the stored eth1 capture identically |
-| A5 | **Wiring sheet per test** (breadboard rows, board pins, pull-ups, power), in HW_BENCH.md | A3 | one table per test |
-| A6 | Owed from the switchboard design: register `run_bench_core` in test/sim_run.py; the `gate_fpga_synth` switchboard variant (Yosys, CI) | A2 | committed; gate green |
-| A7 | SPI FRAM config: `run_spifram` exists (MB85RS64V, sigrok-judged); add it as a switchboard arm + export | A2 | arm PASS + config |
+## 2. Phase B: the bench, in order (each reuses the last one's wiring where it can)
 
-## Phase B: bench tests ready once Phase A is checkpointed (parts on hand, programs exist)
-
-Order chosen so each step reuses the last step's wiring where it can, and the simplest proves the
-bench before the harder ones.
-
-| # | Test | Part | Program / judge | Needs first |
+| # | Test | Config | Part rule | Needs |
 |---|---|---|---|---|
-| B1 | SPI flash JEDEC ID | W25Q128 (soldered) | run_spiflash host judge (EF 40 18 on the PC) | A5 |
-| B2 | SPI FRAM read | MB85RS64V | run_spifram (sigrok) | A4, A5, A7 |
-| B3 | I2C read | MB85RC256V (v1 part) + 4.7k pull-ups | run_i2cread | A4, A5 |
-| B4 | 1-Wire | DS18B20 | run_onewire judge | A4, A5 |
-| B5 | MDIO | LAN8720 (PHY ID registers are published) | run_mdio | A4, A5; female jumper wires |
-| B6 | I2S audio | PCM5102A (soldered; jumpers set) | run_i2s (sigrok i2s) + a heard tone | A4, A5; first power-up check (below) |
-| B7 | NEC IR TX | IR LED + TSOP receiver | run_nec (sigrok ir_nec) on the receiver's output | A4, A5 |
-| B8 | 10BASE-T into a PC | SparkFun MagJack breakout + series resistors | Wireshark sees the frame, good FCS | headers on the MagJack? ; resistor values; PC port |
+| B1 | SPI flash W25Q128 JEDEC ID | spiflash | expect_pc EF 40 18 | PASSED 12-11 |
+| B1b | W25Q128 data: erase, program fresh bytes, SFDP + read-back | w25q | w25q_data | the B1 wiring + /CS 10k |
+| B2 | SPI FRAM MB85RS64V | spifram | spi_fram_rs64v | the B1 wiring, FRAM in place |
+| B3 | I2C FRAM MB85RC256V write + read-back | i2cfram | i2c_fram_readback | |
+| B4 | 1-Wire DS18B20: ROM, Convert T (1.0 s wait), scratchpad | ds18b20 | ds18b20 | the AB18-AB21 jumper |
+| B5 | MDIO LAN8720A: ID registers + mask write / read-back | lan8720 | lan8720_mdio | vcheck on MDIO |
+| B6 | I2S tone to the PCM5102A (48 kHz, LOOP) | i2s_tone | heard + capture | first power-up check |
+| B7 | NEC IR TX (the whole frame) / IR receive | nec_carrier_full / nec_rx | capture / nec_rx | the rebuild (loop point) not needed |
+| B8 | 10BASE-T into a PC (LOOP, 16 ms NLPs) | 10baset_loop | Wireshark + capture | the REBUILD (loop point) |
+| B9 | UART receive 0 / +-3 % (Pico) | uartrx | uart_rx | the Pico |
+| B10 | CAN receive + our ACK (dongle, 500 k) | can_ack | can_rx + the dongle's counters | the transceiver, 120 ohm ends |
+| B11 | RS-485 back to back | rs485 | rs485 + DE timing on the capture | vcheck on RO |
+| B12 | SPI target, Pico master | spitgt | spi_target + the Pico's report | the Pico |
+| B13 | INA233EVM PMBus + PEC | ina233 | ina233 | vcheck on SCL / SDA |
+| B14 | WS2812B stick | ws2812 | capture + eye | level shifter (1k HV pull-up) |
+| B15 | ESC DShot600 / servo PWM (props off) | dshot600 / servo | capture + arming tones | vcheck on the signal |
+| B16 | Board clock (1 kHz from 60 MHz) | clockout | capture + Pico ppm | the Pico |
+| B17 | USB keyboard on a PC | (the usb glue: after the rebuild) | enumerates + types | the REBUILD |
 
-B6 first power-up: the H3L jumper (XSMT) is bridged to H. Power the board from the Pico's 3.3 V first
-with the DSLogic on XSMT: Pico stays alive and XSMT reads high = no hidden short.
+## 3. Coverage: every HW row and HW_BENCH §6 row (audit #11)
 
-## Phase C: needs desk work or a decision before it can be benched
+| Row | Test | Here |
+|---|---|---|
+| HW-1 | the v2 FPGA build | the switchboard build 12-10; A14 rebuild |
+| HW-2 | 1-Wire + I2C re-witness | B4 (whole DS18B20 transaction), B3 (MB85RC256V); faults: 1-Wire probe unplugged (the presence check), I2C NACK / stretching (fpga/bench/pico/i2c_target.py with the i2cfram config) |
+| HW-3 | USB keyboard | B17 (A12's glue change; bus reset mid-transfer: open, the host side) |
+| HW-4 | the TT board's clock | needs silicon: out of scope here |
+| HW-5 | board clock accuracy (OD-7) | B16 |
+| HW-6 | SPI target (OD-11) | B12; faults SCK over the limit / CS glitch: spi_master.py modes |
+| HW-7 | window peer | NOT STARTED (run_window's Pico edge driver; see section 6) |
+| HW-8 | 10BASE-T | eth1 (pins, PASS 12-10), B8 |
+| HW-9 | CAN receive + ACK | B10; faults bad CRC15 / stuff error / +-1.5 %: sim arms + fpga/bench/pico/can_frames.py |
+| HW-10 | SPI master: JEDEC ID AND a data read | B1, B1b, B2 |
+| HW-11 | RS-485 | B11 |
+| HW-12 | IR TX and RX | B7 (TX whole frame, RX from the Pico remote); fault bad repeat: ir_remote.py 'badrepeat' |
+| HW-13 | I2S | B6 |
+| HW-14 | power (INA233) | B13 (PMBus + PEC; the shunt in a supply line is a later step) |
+| HW-15 | UART + clock recovery | B9 (0 / +-3 %: uart_rx's certified range); +-5 % is run_recv's recovered receive -- NOT STARTED on the bench; faults bad stop bit / break: uart_sender.py modes |
+| new | WS2812, ESC | B14, B15 |
+| C10 | DMX512, Manchester, PS/2, JTAG, SWD, IRIG-B | programs pass in sim; no bench part chosen: Nathan decides in / out |
+| C12 | a second 10BASE-T receiver (Pico + LAN8720 RMII) | overlaps B8 + eth1 (audit #9): Nathan decides |
 
-| # | Test | What is missing | Who / what decides |
-|---|---|---|---|
-| C1 | CAN with the USB-CAN dongle | `run_can` is RECEIVE only, no ACK. The dongle will see no ACK and retry / error. Options: (a) receive-only test: dongle in listen-only or a second node ACKs; (b) a CAN ACK program (protocol work) | Nathan |
-| C2 | RS-485 | no dedicated program: UART TX (`run_uarttx`) + a direction (DE) pin. Need an arm that drives DE around the frame | protocol subagent |
-| C3 | UART receive at 0 / ±3 / ±5 % baud (HW-15) | `run_uartrx` / `run_recv` exist; a Pico script that sends at offset baud rates | desk |
-| C4 | Board clock accuracy (HW-5) | a divided clock out on a pin (a program or a glue addition) + a Pico cross-check script | desk |
-| C5 | SPI target, Pico as master (HW-6) | `run_spitgt` exists; Pico SPI master script; measures PICO_SPI_SCK for the certificate | desk |
-| C6 | Window peer (HW-7) | `run_window` exists; Pico drives edges at set offsets | desk |
-| C7 | USB keyboard / device (HW-3) | v1 had its own USB build (`usbdev_fpga.hex`); check it runs through the switchboard (timing is tight) | desk check |
-| C8 | WS2812 NeoPixel | program exists (`ws2812_sub3_rearm21`, wire-feed); the T1L fix; a MOSFET level shifter (5 V data) | desk + wiring |
-| C9 | Power (INA233EVM) during other tests (HW-14) | `run_smbus` (PMBus with PEC) exists; arm + wiring | desk |
-| C10 | DMX512, Manchester, PS/2, JTAG, SWD, IRIG-B | programs pass in sim; no bench part chosen for most (DSLogic-only captures are possible) | Nathan: in or out of the bench set |
-| C11 | ESC (DShot / servo PWM) | salvaged ESCs; no program yet; ties to the v2.1 PIT width work | Nathan |
-| C12 | Second 10BASE-T receiver (Pico + LAN8720 RMII) | HW_BENCH lists the LAN8720 as a spare for RMII (50 MHz MAC side); B5 uses it for MDIO instead | Nathan |
-
-## Phase D: results of record on the locked RTL
-
-Ordering: the RTL soft lock is ~12-18; the Jane Street submission deadline is 2027-01-18 (Nathan 12-10).
-Phase D's records must be complete before the submission. Phases B and C on the current v2 bitstream
-are the rehearsal that makes Phase D a re-run, not new work.
+## 4. Phase D: results of record on the locked RTL
 
 | # | Item | Blocked by |
 |---|---|---|
-| D1 | Rebuild the switchboard on the locked src (v2 lock, or v2.1 if it locks), re-run the sim gate | the lock |
-| D2 | Re-run every Phase B / C test on that bitstream; new records | D1 |
-| D3 | CI witness gate per test (as gate_i2c_hw_witness / gate_onewire_hw_witness re-check v1 records) | D2 |
-| D4 | Push a2/bench (needs Nathan's go) | D3 |
+| D0 | Compare the locked `src` tree with each record's `src_tree`; if only comments / config differ (or Yosys equivalence passes), Nathan decides whether D2 is a spot-check | the lock |
+| D1 | Rebuild the switchboard on the locked src (batching every glue change, A14), re-run the sim gate (fast + slow), RE-EXPORT every config and diff it with the committed one | the lock |
+| D2 | Re-run every Phase B test on that bitstream; new records | D1 |
+| D3 | A CI witness gate per test (as gate_i2c_hw_witness / gate_onewire_hw_witness): written with each test's Phase B checkpoint, re-pointed at D2's hashes | D2 |
+| D4 | Push a2/bench (Nathan's go) | D3 |
 
-## Decisions for Nathan
+## 5. Decisions for Nathan
 
-1. C1: CAN without an ACK program: receive-only test, or build the ACK program?
-2. C10: which of DMX512 / Manchester / PS/2 / JTAG / SWD / IRIG-B go on the bench (DSLogic capture only)?
-3. C11 / C12: ESC timing, second Ethernet receiver: in this arc or later?
+1. C10: which of DMX512 / Manchester / PS/2 / JTAG / SWD / IRIG-B go on the bench.
+2. C12: the second Ethernet receiver (overlaps B8).
+3. A14: the switchboard rebuild (Vivado, 1 core, ~11 min, ~4 GB): needed for B8 (loop point) and B17 (USB).
 4. When to push a2/bench (all local now).
+(Decided: CAN = receive + OUR ACK (Nathan 12-11); ESC in this arc.)
 
-## 6. Status (update with every checkpoint)
+## 6. Status -- THE table (update with every checkpoint)
 
-| Item | State | Record |
+| Item | State | Record / where |
 |---|---|---|
 | Switchboard sim gate (spiflash, 10baset, 5 must-fires) | PASS 12-10 | run_bench_core |
 | Switchboard Vivado build | done 12-10 (WNS +1.675, WHS +0.010) | FPGA_BRINGUP HW-SB |
 | Board refusal test | PASS 12-10 | FPGA_BRINGUP HW-SB |
 | 10BASE-T frame on the pins (DSLogic) | PASS 12-10 | records/eth1_2026-12-10.json |
-| B1 SPI flash W25Q128 JEDEC ID | PASS 12-11: EF 40 18 x4 per run (= simulation), 21/21 runs clean | records/spiflash1_2026-12-11.json |
-| Records (audit #6): bench.py run --record/--prog-log required, provenance, part rule | DONE 12-11: `bench.py selftest` ok, `part_judges.py` selftest ok; program.tcl `bench` target; build.tcl prints the src tree (takes effect at the next build) | fpga/host/bench.py, fpga/host/part_judges.py |
-| I2C FRAM MB85RC256V (audit #1): write 4 fresh bytes at 0010h (2-byte address), random read | DONE 12-11: switchboard arm `i2cfram` PASS (MB85RC256V model PEER 11; part judge read == written 5A C3 0F E1; sigrok i2c exact; UM10204 Sm met, f_SCL 98.5 kHz), 2.6 min, 0.05 GB; exported | progs/i2cfram, fpga/sim/bench_progs.py |
-| A1-A7 | open | |
-| B1-B8 | open | |
-| C1-C12 | open | |
-| D1-D4 | open | |
+| B1 SPI flash W25Q128 JEDEC ID | PASS 12-11: EF 40 18 x4 per run, 21/21 runs clean | records/spiflash1_2026-12-11.json |
+| A1 six arms | DONE 12-10 (b3c2c92) | |
+| A2 records (audit #6) | DONE 12-11 (4f8c3f5): bench.py / part_judges selftests ok | fpga/host/bench.py |
+| A3 I2C FRAM MB85RC256V | DONE 12-11 (e52c1a4): arm PASS 2.6 min 0.05 GB; exported | progs/i2cfram |
+| A3 LAN8720A MDIO / MB85RS64V / W25Q128 data | DONE 12-11 (8f42e6d): arms lan8720, spifram, w25q PASS together 4.4 min, 0.05 GB; exported | progs/lan8720, progs/spifram, progs/w25q |
+| A3 DS18B20 whole transaction (2 phases, 1.0 s Convert T wait) | DONE 12-11 (94f0720): arm PASS 11.3 min, 0.05 GB; 25.0625 C, CRCs, all timing classes; exported | progs/ds18b20 |
+| A7 LOOP mode: glue loop point | DONE in sim 12-11 (e0fe01f): **REBUILD needed** (fpga/rtl changed) | fpga/rtl/pe_bench_core.v |
+| A7 10BASE-T looped (16 ms NLPs) | PASS 12-11 (e0fe01f): 3 frames over 2 wraps, FCS good, NLPs exactly 960,000 cycles apart; exported; bench needs the REBUILD | progs/10baset_loop |
+| A7 I2S tone 48 kHz looped (PCM5102A PLL: no 8 kHz) | PASS 12-11 (e0fe01f): 287 words over 3 periods, sigrok 288; exported; REBUILD | progs/i2s_tone |
+| A9 CAN receive + OUR ACK (5 arms incl. +-1.5 %, bad CRC, stuff error) | PASS 12-11 (e0fe01f): ACK 28-38 cycles into the slot every good frame, none on a bad one; lane_cert form A certifies (max 48 m); exported; REBUILD (glue forwards lane 1) | progs/can_ack |
+| A10 RS-485 | PASS 12-11 (e0fe01f): DE leads by 1 bit, falls at the stop end, 12 frames looped back; exported; REBUILD (lane 1 forward) | progs/rs485 |
+| A11 UART receive 0 / +3 / -3 % + bad stop | PASS 12-11 (e0fe01f); exported | progs/uartrx |
+| A13 INA233 PMBus + PEC | PASS 12-11 (a9a863d); exported | progs/ina233 |
+| A13 WS2812 (T1L fix), DShot600, servo, clock out (HW-5) | PASS 12-11 (f3960dd); exported | progs/ws2812, dshot600, servo, clockout |
+| A11 SPI target, Pico master (HW-6) | PASS 12-11 (e0243d2); exported; the Pico master must set MOSI bit 7 before CS (PIO script) | progs/spitgt |
+| A12 USB: PP feedback + HI attach pin | PASS 12-11 (238b4d7): pins both ways on 200,254 cycles; **REBUILD needed**; enumeration = bench | progs/usb |
+| A8 NEC whole frame on the carrier / IR receive | PASS 12-11 (ef20e15): 121 units, sigrok 00 / 45; receive decodes 00 / 45; exported | progs/nec_carrier_full, progs/nec_rx |
+| A4 capture judge (any .dsl -> the program's judge) | DONE 12-11: selftest re-judges eth1 identically (2 bursts, FCS 3791d1c5, TP_IDL 18) | fpga/host/capture_judge.py |
+| A5 wiring sheets | DONE 12-11: 20 sheets generated into HW_BENCH §9 (`wiring.py --check` current) | fpga/host/wiring.py |
+| A6 gate split + sim_run registration | DONE 12-11 (8049b98): GATE bench-core-fast PASSED 18.1 min; slow: 12/14 in 96.5 min + the 2 fixed PASS in 30.5 min (ef20e15). gate_fpga_synth's switchboard variant: written, UNRUN locally (no yosys; CI runs it) | fpga/sim/run_bench_core.py, test/gate_fpga_synth.py |
+| A11 Pico scripts (vcheck, uart_sender, spi_master (PIO), i2c_target, can_frames, ir_remote, clock_check) | written 12-11, syntax-checked, NOT RUN on a Pico | fpga/bench/pico/ |
+| A14 switchboard REBUILD (loop point, every-lane forward, USB pins, the src-tree line) | **needed** before B8, B10, B11, B17 and any LOOP config -- Nathan's go (Vivado) | fpga/bench/switchboard/build.tcl |
+| HW-7 window peer (Pico edges at set offsets) | NOT STARTED | |
+| HW-15 +-5 % (run_recv's recovered receive on the bench) | NOT STARTED (0 / +-3 % with uart_rx: done) | |
+| Phase B on hardware (B1b-B17) | open: configs + sheets + judges ready; see section 2 | |
+| D0-D4 | open (after the lock) | |
