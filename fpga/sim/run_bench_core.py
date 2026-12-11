@@ -325,7 +325,7 @@ def i2cfram_judge(res, d, dump, tmp):
 #: 2.5 ms (test/ds18b20_model.v T_CONV_NS, 150,000 cycles); 200,000 cycles (3.3 ms) covers it, as
 #: the bench's 1.0 s covers the datasheet's 750 ms. The must-fire waits 0: phase 2's 'F' upload
 #: alone (~50,000 cycles) is shorter than tCONV, so the scratchpad still holds +85 C.
-DS_PHASEWAIT = {"ds18b20": 200000, "ds18b20_nowait": 0}
+DS_PHASEWAIT = {"ds18b20": 700000, "ds18b20_nowait": 0}      # 11.7 ms > the bench model's 10 ms tCONV
 #: the W25Q128's waits in simulation (the model's busy: erase 50,000 cycles, program 2,000): after
 #: the erase 60,000 and after the program 3,000 (the bench: 1.0 s >= tSE 400 ms, 0.05 s >= tPP 3 ms)
 #: plus each phase's reload (~85,000 cycles of UART). The must-fire waits 0 after the erase: the

@@ -525,9 +525,12 @@ class NecCarrierFull:
         if not edges:
             return [], None
         t0 = edges[0]
+        # the PROGRAM's unit: 43 carrier half-periods = 33,970 cycles (566.4 us, +0.65 % of NEC's
+        # 562.5: run_nec's own note); NEC.UNIT's grid drifts a unit's worth over the frame (12-11)
+        U = 43 * NEC.HALF
         units = []
         for u in range(nunits):
-            lo, hi = t0 + u * NEC.UNIT + NEC.HALF, t0 + (u + 1) * NEC.UNIT - NEC.HALF
+            lo, hi = t0 + u * U + NEC.HALF, t0 + (u + 1) * U - NEC.HALF
             units.append(1 if any(lo <= e < hi for e in edges) else 0)
         per = [y - x for x, y in zip(edges, edges[1:])]
         return units, per

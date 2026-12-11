@@ -124,7 +124,10 @@ module tb_bench_core;
   wire ow_m_low, ow_dev_pull, ow_dq;
   assign #1 ow_m_low = pad_oe[OW_DQ] & ~pad_o[OW_DQ];
   assign #(OW_RISE_NS, 0) ow_dq = ~(ow_m_low | ow_dev_pull);
-  ds18b20_model u_ds (.dq(ow_on ? ow_dq : 1'b1), .pull(ow_dev_pull));
+  // tCONV 10 ms here (the model's default 2.5 ms): the DS18B20 arms' Convert T must outlast the
+  // gap between the phases when the host does NOT wait (~4 ms of phase-1 tail, upload, reset), so
+  // the no-wait must-fire reads the +85 C power-on value (12-11: at 2.5 ms it survived)
+  ds18b20_model #(.T_CONV_NS(10000000)) u_ds (.dq(ow_on ? ow_dq : 1'b1), .pull(ow_dev_pull));
   genvar g;
   generate for (g = 0; g < 8; g = g + 1) begin : g_line
     assign line[g] = (ow_on && (g == OW_DQ || g == OW_SNS)) ? ow_dq
