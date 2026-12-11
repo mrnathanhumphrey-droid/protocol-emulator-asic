@@ -863,4 +863,284 @@ class Ina233:
         return [2, 3]
 
 
-PROGRAMS = {"ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ ESC: DShot300 / servo PWM
+def dshot_packet(value, telem=0):
+    """16 bits: 11-bit value, telemetry bit, 4-bit CRC = XOR of the three nibbles of (value << 1 |
+    telem) (the DShot protocol as Betaflight / BLHeli define it)"""
+    v = ((value & 0x7FF) << 1) | (telem & 1)
+    crc = (v ^ (v >> 4) ^ (v >> 8)) & 0xF
+    return (v << 4) | crc
+
+
+class DShot600:
+    """HW (new) ESC, DShot600 from the symbol generator, LOOPED: a bit = 100 cycles (1.667 us at
+    60 MHz) = slots [38, 37, 25] with A = [HIGH, D, LOW]: a 0 is high 38 cycles (38 %), a 1 high
+    75 (75 %); MSB first. (DShot300 needs 75-cycle slots; the generator's slots are <= 63.) one 16-bit packet every PERIOD = 60,000 cycles (1 kHz). The value is
+    0 for every packet (DISARMED / throttle zero: what an ESC wants to see to ARM -- props OFF,
+    always): the ESC beeps its armed tone, the motor does not turn.
+    Judge (judge()): every packet's 16 bits by the high widths (0: 30-45 %, 1: 70-80 % of the bit),
+    the CRC, the value == VALUE, the packet period. PINS: uo_out[1] -> J11 A20 (PP) -> the ESC's
+    signal through 100 ohm; the ESC's signal GND to J11 GND. ⛔ vcheck.py on the ESC's signal
+    first (ESC powered, signal unconnected): some ESCs pull it up to their 5 V BEC."""
+    GEN = "run_bench_core"
+    NAME = "bench_dshot600.hex"
+    PIN = I.UO1
+    SLOTS = (38, 37, 25)
+    BIT = 100
+    PERIOD = 60000
+    VALUE = 0
+    LAT = 8
+
+    @classmethod
+    def feed(cls):
+        w = dshot_packet(cls.VALUE)
+        return [w >> 8, w & 0xFF]
+
+    @classmethod
+    def program(cls):
+        # the pin LOW first (uo_out idles high after the load: a long high is garbage to an ESC)
+        p = [I.act(I.OP_LEVEL, cls.PIN, 0, 1000)]
+        p += I.act_symdef(list(cls.SLOTS), [I.SG_HIGH, I.SG_D, I.SG_LOW], [I.SG_LOW] * 3, 0, 0, cls.LAT)
+        ser = lambda d: I.act_ser(cls.PIN, I.UO2, 8, d)
+        body = len(p)
+        p += [ser(8 * cls.BIT), ser(8 * cls.BIT)]
+        rest = cls.PERIOD - 16 * cls.BIT - I.BR_W_MIN
+        while rest > 0:
+            x = min(rest, 1000)
+            if 0 < rest - x < 20:
+                x = rest - 20
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            rest -= x
+        p.append(I.act_branch_bit(I.UO3, 0, body, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        l0, T_HDR = I.ACT_BASE, 40
+        prog = cls.program()
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        hdrs = [I.hdr(cls.PIN, I.PIN_NONE, 1, T_HDR, I.FLAG_SYMGEN, 2 * T_HDR, 3 * T_HDR, l0,
+                      order=I.ORDER_MSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (1, 2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def judge(cls, dump, bit=1, min_packets=3):
+        with open(dump, "rb") as fh:
+            a = [(x >> bit) & 1 for x in fh.read()]
+        rises = [i for i in range(1, len(a)) if a[i] and not a[i - 1]]
+        falls = [i for i in range(1, len(a)) if not a[i] and a[i - 1]]
+        highs = []
+        for r in rises:
+            f = next((x for x in falls if x > r), None)
+            if f is not None:
+                highs.append((r, f - r))
+        packets, cur, p = [], [], []
+        for k, (r, w) in enumerate(highs):
+            if cur and r - cur[-1][0] > 2 * cls.BIT:
+                packets.append(cur)
+                cur = []
+            cur.append((r, w))
+        if cur:
+            packets.append(cur)
+        want = dshot_packet(cls.VALUE)
+        good = 0
+        for n, pk in enumerate(packets):
+            bits = []
+            for r, w in pk:
+                f = w / cls.BIT
+                bits.append(0 if 0.30 <= f <= 0.45 else 1 if 0.70 <= f <= 0.80 else None)
+            if len(bits) != 16 or None in bits:
+                p.append("packet %d: %d bits, widths %s" % (n, len(bits), sorted({w for _r, w in pk})))
+                continue
+            v = sum(b << (15 - i) for i, b in enumerate(bits))
+            if v != want:
+                p.append("packet %d: %04X, want %04X" % (n, v, want))
+            else:
+                good += 1
+        starts = [pk[0][0] for pk in packets]
+        per = sorted({y - x for x, y in zip(starts, starts[1:])})
+        if per and (per[0] < cls.PERIOD - 40 or per[-1] > cls.PERIOD + 40):
+            p.append("packet period %s cycles, want %d +- 40" % (per, cls.PERIOD))
+        if good < min_packets:
+            p.append("%d good packets, want >= %d" % (good, min_packets))
+        return p, dict(packets=len(packets), good=good, period=per[:3])
+
+
+class ServoPwm:
+    """HW (new) ESC / servo, standard PWM: a HIGH pulse of PULSE_US every 20 ms (50 Hz), LEVEL-driven,
+    no host data (the feed is the mark alone; LOOP). 1000 us = the ESC's zero throttle (arming)."""
+    GEN = "run_bench_core"
+    NAME = "bench_servo.hex"
+    PIN = I.UO1
+    PULSE_US = 1000
+    PERIOD = 1_200_000                   # 20 ms
+
+    @classmethod
+    def program(cls):
+        """LEVEL high, run_10baset.wait_words (LOOP blocks of no-ops) to the pulse's end, LEVEL low,
+        wait_words to 20 ms, an always-taken BRANCH back (exact period)"""
+        import run_10baset as E
+        p = [I.act(I.OP_LEVEL, cls.PIN, 1, 20)]
+        p += E.wait_words(cls.PULSE_US * 60 - 20, len(p))
+        p.append(I.act(I.OP_LEVEL, cls.PIN, 0, 20))
+        p += E.wait_words(cls.PERIOD - cls.PULSE_US * 60 - 20 - I.BR_W_MIN, len(p))
+        p.append(I.act_branch_bit(I.UO3, 0, 0, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.PIN, I.PIN_NONE, 1, 40, 0, 20, 30, I.ORDER_LSB)
+        return T.image(cls.program(), lane0, used=set())
+
+
+class ClockOut:
+    """HW-5 BOARD CLOCK ACCURACY (OD-7): the chip divides its own clock to a 1 kHz square wave on a
+    pin -- LEVEL high, wait_words to 30,000 cycles, LEVEL low, wait_words, an always-taken BRANCH:
+    exactly 60,000 board-clock cycles a period, every period (a LEVEL-only lane: no host data, no
+    jitter from a feed). Looped (the feed is the mark alone, 1 period). Measured by the DSLogic (a
+    long capture, periods counted; its timebase accuracy recorded beside) AND by the Pico
+    (fpga/bench/pico/clock_check.py: edges counted against the Pico's own crystal) -- the
+    board / Pico ratio does not depend on the analyser. uo_out[1] -> J11 A20 (PP)."""
+    GEN = "run_bench_core"
+    NAME = "bench_clockout.hex"
+    PIN = I.UO1
+    HALF = 30000
+    PERIOD = 60000
+
+    @classmethod
+    def program(cls):
+        import run_10baset as E
+        p = [I.act(I.OP_LEVEL, cls.PIN, 1, 20)]
+        p += E.wait_words(cls.HALF - 20, len(p))
+        p.append(I.act(I.OP_LEVEL, cls.PIN, 0, 20))
+        p += E.wait_words(cls.HALF - 20 - I.BR_W_MIN, len(p))
+        p.append(I.act_branch_bit(I.UO3, 0, 0, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.PIN, I.PIN_NONE, 1, 40, 0, 20, 30, I.ORDER_LSB)
+        return T.image(cls.program(), lane0, used=set())
+
+
+# ================================================================ WS2812B NeoPixel Stick 8
+class Ws2812:
+    """THE WS2812B FRAME from the symbol generator, with the T1L fix (track0_addons/PHASE_A.md
+    section 1): K = 3 slots [20, 24, 35], A = [HIGH, D, LOW] -> T0H 20 (333 ns), T1H 44 (733),
+    T0L 59 (983), T1L 35 (583); a bit 79 cycles (1,317 ns). Meets BOTH datasheet tables: WS2812B-V5
+    (T0H 220-380, T1H 580-1000, T0L 580-1000, T1L 580-1000 ns, RES > 280 us) and the older WS2812B
+    (T0H 400 +-150, T1H 800 +-150, T0L 850 +-150, T1L 450 +-150 ns, RES > 50 us) -- the stick's die is
+    UNVERIFIED, so both. (The old bench image ws2812_sub3_rearm21 fails T1L: PHASE_A.)
+    THE PROGRAM (owner lane 0, MSB first, DIN = uo_out[1]): SYMDEF x3; 24 SERs one byte (632 cycles)
+    apart (GRB x 8 pixels); then the generator idles LOW (its idle A = 0) -- the latch -- for
+    LATCH_US before the once-run ends; parked. One frame a run.
+    THE COLOURS (dim, every pixel different, all three channels distinct somewhere, so a GRB/RGB or
+    bit-order slip is visible): COLOURS below.
+    Judge (judge()): every high pulse classified by the windows of BOTH tables (a 0 or a 1, else a
+    violation), every low inside a frame in its window, the 192 bits == the feed's bits MSB first,
+    the trailing low >= 280 us (V5 RES)."""
+    GEN = "run_bench_core"
+    NAME = "bench_ws2812.hex"
+    PIN = I.UO1
+    SLOTS = (20, 24, 35)
+    BIT = sum(SLOTS)                    # 79
+    BYTE = 8 * BIT                      # 632
+    LAT = 8
+    LATCH_US = 320
+    COLOURS = [(0x10, 0x00, 0x00), (0x00, 0x10, 0x00), (0x00, 0x00, 0x10), (0x10, 0x10, 0x00),
+               (0x00, 0x10, 0x10), (0x10, 0x00, 0x10), (0x08, 0x08, 0x08), (0x20, 0x04, 0x01)]
+    #: (lo, hi) ns windows: V5 and the older table; a pulse passes if inside BOTH
+    WIN = {"T0H": ((220, 380), (250, 550)), "T1H": ((580, 1000), (650, 950)),
+           "T0L": ((580, 1000), (700, 1000)), "T1L": ((580, 1000), (300, 600))}
+
+    @classmethod
+    def feed(cls):
+        """GRB per pixel (the WS2812's order), 24 bytes"""
+        out = []
+        for r, g, b in cls.COLOURS:
+            out += [g, r, b]
+        return out
+
+    @classmethod
+    def program(cls):
+        import run_10baset as E
+        # uo_out idles HIGH after the load (12-11 sim: a 4 us high before bit 0): drive DIN LOW and
+        # hold it LATCH_US first -- a clean reset before the frame
+        p = [I.act(I.OP_LEVEL, cls.PIN, 0, 20)]
+        p += E.wait_words(cls.LATCH_US * 60, len(p))
+        p += I.act_symdef(list(cls.SLOTS), [I.SG_HIGH, I.SG_D, I.SG_LOW], [I.SG_LOW] * 3, 0, 0, cls.LAT)
+        ser = lambda d: I.act_ser(cls.PIN, I.UO2, 8, d)
+        p += [ser(cls.BYTE)] * 24
+        latch = cls.LATCH_US * 60
+        while latch > 0:
+            x = min(latch, 1000)
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            latch -= x
+        return p
+
+    @classmethod
+    def image(cls):
+        l0, T_HDR = I.ACT_BASE, 40
+        prog = cls.program()
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        hdrs = [I.hdr(cls.PIN, I.PIN_NONE, 1, T_HDR, I.FLAG_SYMGEN, 2 * T_HDR, 3 * T_HDR, l0,
+                      order=I.ORDER_MSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (1, 2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def judge(cls, dump, bit=1, hz=60e6):
+        """the pin (dump bit `bit`): pulses -> bits by BOTH tables' windows; == the feed"""
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        a = [(x >> bit) & 1 for x in raw]
+        ns = 1e9 / hz
+        runs = []
+        for v in a:
+            if runs and runs[-1][0] == v:
+                runs[-1][1] += 1
+            else:
+                runs.append([v, 1])
+        while runs and runs[0][0] == 0:
+            runs.pop(0)
+        # the ~2 us after the release before the program's first word (uo_out idles high after the
+        # load), then the program's pre-frame low >= 280 us: a reset the pixels discard -- skipped,
+        # reported (12-11 sim: 2,033 ns)
+        pre = None
+        if len(runs) > 2 and runs[1][0] == 0 and runs[1][1] * ns >= 280000:
+            pre = runs[0][1] * ns
+            runs = runs[2:]
+        p, bits = [], []
+        inside = lambda w, t: all(lo <= t <= hi for lo, hi in cls.WIN[w])
+        for i in range(0, len(runs) - 1, 2):
+            (hv, hn), (lv, ln) = runs[i], runs[i + 1]
+            th, tl = hn * ns, ln * ns
+            last = i + 2 >= len(runs) - 1 or tl > 50000
+            if inside("T0H", th):
+                bits.append(0)
+                if not last and not inside("T0L", tl):
+                    p.append("bit %d: T0L %.0f ns outside both tables" % (len(bits) - 1, tl))
+            elif inside("T1H", th):
+                bits.append(1)
+                if not last and not inside("T1L", tl):
+                    p.append("bit %d: T1L %.0f ns outside both tables" % (len(bits) - 1, tl))
+            else:
+                p.append("bit %d: a high of %.0f ns is neither T0H nor T1H (both tables)" % (len(bits), th))
+                bits.append(None)
+            if last:
+                if tl < 280000 and i + 2 < len(runs):
+                    p.append("the reset low %.1f us < 280 us (V5 RES)" % (tl / 1000))
+                break
+        want = [(b >> (7 - k)) & 1 for b in cls.feed() for k in range(8)]
+        if bits[:len(want)] != want:
+            k = next((j for j, (x, y) in enumerate(zip(bits, want)) if x != y), min(len(bits), len(want)))
+            p.append("bit %d decoded %s, want %s (%d bits decoded, want %d)"
+                     % (k, bits[k] if k < len(bits) else None, want[k] if k < len(want) else None,
+                        len(bits), len(want)))
+        return p, dict(bits=len(bits), pre_frame_high_ns=pre)
+
+
+PROGRAMS = {"dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

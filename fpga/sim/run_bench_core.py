@@ -646,6 +646,61 @@ def ina233_judge(res, d, dump, tmp):
     return p
 
 
+def dshot_judge(res, d, dump, tmp):
+    """ESC: DShot600 looped, on the routed pin (J11 A20 = bit 1): every packet's 16 bits by its
+    high widths, the CRC, value 0, the packet period 60,000 +- 40 cycles, >= 3 packets (two wraps)"""
+    p, det = BP.DShot600.judge(remap(dump, os.path.join(tmp, "dshot.bin"), {1: 1}))
+    print("    DShot600: %s" % det)
+    return p
+
+
+def servo_judge(res, d, dump, tmp):
+    """ESC / servo PWM looped: every high pulse PULSE_US (60,000 cycles) +- 2, rising edges 20 ms
+    (1,200,000 cycles) +- 2 apart, >= 2 pulses"""
+    with open(dump, "rb") as fh:
+        a = [(x >> 1) & 1 for x in fh.read()]
+    rises = [i for i in range(1, len(a)) if a[i] and not a[i - 1]]
+    falls = [i for i in range(1, len(a)) if not a[i] and a[i - 1]]
+    widths = [next((f for f in falls if f > r), None) for r in rises]
+    widths = [f - r for r, f in zip(rises, widths) if f is not None]
+    gaps = [y - x for x, y in zip(rises, rises[1:])]
+    print("    servo: pulses %s cycles, periods %s" % (widths[:4], gaps[:3]))
+    p = []
+    want_w = BP.ServoPwm.PULSE_US * 60
+    if len(widths) < 2 or any(abs(w - want_w) > 2 for w in widths):
+        p.append("pulse widths %s, want %d +- 2 (>= 2 pulses)" % (widths[:4], want_w))
+    if not gaps or any(abs(g - BP.ServoPwm.PERIOD) > 2 for g in gaps):
+        p.append("periods %s, want %d +- 2" % (gaps[:3], BP.ServoPwm.PERIOD))
+    return p
+
+
+def clockout_judge(res, d, dump, tmp):
+    """HW-5: every period of the routed pin exactly 60,000 board cycles, high exactly 30,000,
+    across the loop's wraps (>= 3 periods): the program divides the clock with no jitter"""
+    with open(dump, "rb") as fh:
+        a = [(x >> 1) & 1 for x in fh.read()]
+    rises = [i for i in range(1, len(a)) if a[i] and not a[i - 1]]
+    falls = [i for i in range(1, len(a)) if not a[i] and a[i - 1]]
+    # periods from BOTH edges (the run starts high: the dump has no first rise)
+    per = sorted({y - x for x, y in zip(rises, rises[1:])} | {y - x for x, y in zip(falls, falls[1:])})
+    hi = sorted({next(f for f in falls if f > r) - r for r in rises if any(f > r for f in falls)})
+    print("    clock out: periods %s, highs %s (%d rises, %d falls)" % (per, hi, len(rises), len(falls)))
+    p = []
+    if len(rises) + len(falls) < 4 or per != [BP.ClockOut.PERIOD]:
+        p.append("periods %s, want exactly [%d] over >= 4 edges" % (per, BP.ClockOut.PERIOD))
+    if hi != [BP.ClockOut.HALF]:
+        p.append("highs %s, want exactly [%d]" % (hi, BP.ClockOut.HALF))
+    return p
+
+
+def ws2812_judge(res, d, dump, tmp):
+    """WS2812B: bench_progs.Ws2812.judge on the routed pin (J11 A20 = bit 1): every pulse in BOTH
+    datasheet tables' windows, the 192 bits == the GRB feed, the latch low >= 280 us"""
+    p, det = BP.Ws2812.judge(remap(dump, os.path.join(tmp, "ws.bin"), {1: 1}))
+    print("    WS2812: %s" % det)
+    return p
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -657,7 +712,8 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "nec_carrier_full": nec_full_judge, "nec_rx": nec_rx_judge,
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
-             "ina233": ina233_judge}
+             "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
+             "ws2812": ws2812_judge, "clockout": clockout_judge}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS}}
@@ -736,12 +792,12 @@ def main():
         if prog in UART_ARMS:
             d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=%d" % UART_ARMS[prog][0]] \
                 + UART_ARMS[prog][1]
-        if d.get("loop_point") is not None:
+        if d.get("loop_point") is not None or d.get("loop_mark_only"):
             # a LOOP arm: the run lasts LOOP_PASSES periods past the first pass, then a BREAK
             d["ncyc"] = d["entries"][-1][0] + LOOP_PASSES * d["loop_period"]
             d["bench_plus"] = list(d["bench_plus"]) + ["+LOOP=1"]
-            print("    %-11s LOOP: loop point %d, period %d cycles, run %d cycles"
-                  % ("", d["loop_point"], d["loop_period"], d["ncyc"]))
+            print("    %-11s LOOP: loop point %s, period %d cycles, run %d cycles"
+                  % ("", d.get("loop_point"), d["loop_period"], d["ncyc"]))
         if d.get("phases"):
             waits = PHASE_WAITS[prog]
             for n, phd in enumerate(d["phases"][1:], start=2):

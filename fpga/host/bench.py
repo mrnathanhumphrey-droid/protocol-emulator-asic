@@ -369,9 +369,9 @@ def cmd_export(a):
                     "(fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the "
                     "SIMULATED peer's, information only. expect_pc (the real part's known answer) "
                     "and part_judge (fpga/host/part_judges.py) are the bench's pass rules.")
-    if d.get("loop_point") is not None:
+    if d.get("loop_point") is not None or d.get("loop_mark_only"):
         # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
-        cfg.update(loop=True, loop_point=d["loop_point"], loop_period_cycles=d["loop_period"])
+        cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
     if a.prog == "lan8720":
         import bench_progs as BP
         cfg["mdio_plan"] = BP.MdioLAN8720.plan()       # the part judge's per-address read plan

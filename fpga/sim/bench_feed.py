@@ -262,6 +262,28 @@ def _programs():
                        bench_plus=["+PEER=19", "+PULLUP=03", "+I2CA=40"], lag=LAG_I2C,
                        data_mask=[0xFF, 0x7F],
                        pattern=BP.Ina233.feed(), data_pos=BP.Ina233.data_positions(), end_rx=22),
+        # ESC: DShot600 LOOPED (bench_progs.DShot600): uo_out[1] (9) -> J11 A20 (1), PP; a packet
+        # (2 bytes, value 0) every 60,000 cycles; recorded over 5 packets, the loop point found
+        "dshot600": dict(gen=BP.DShot600.GEN, name=BP.DShot600.NAME, image=BP.DShot600.image,
+                         ncyc=6 * BP.DShot600.PERIOD,
+                         t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.DShot600.feed()),
+                         table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
+                         loop=dict(n=2, period=BP.DShot600.PERIOD, lag=0)),
+        # ESC / servo PWM LOOPED (bench_progs.ServoPwm): no host data; the feed is the mark (20 ms)
+        "servo": dict(gen=BP.ServoPwm.GEN, name=BP.ServoPwm.NAME, image=BP.ServoPwm.image,
+                      rx_only=BP.ServoPwm.PERIOD, loop_mark_only=True,
+                      table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
+        # HW-5 CLOCK OUT (bench_progs.ClockOut): 1 kHz from the board clock, uo_out[1] -> J11 A20
+        "clockout": dict(gen=BP.ClockOut.GEN, name=BP.ClockOut.NAME, image=BP.ClockOut.image,
+                         rx_only=BP.ClockOut.PERIOD, loop_mark_only=True,
+                         table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
+        # WS2812B NeoPixel Stick 8 (bench_progs.Ws2812: the T1L fix): uo_out[1] (9) -> J11 A20 (1)
+        # PP, through the level shifter to the stick's DIN. One frame + the latch low, once.
+        "ws2812": dict(gen=BP.Ws2812.GEN, name=BP.Ws2812.NAME, image=BP.Ws2812.image,
+                       ncyc=24 * BP.Ws2812.BYTE + 2 * BP.Ws2812.LATCH_US * 60 + 3000,   # pre-low + frame + latch
+                       t0_plus=lambda tmp: ["+PEER=8", "+FN=24",
+                                            "+FEEDHEX=%s" % _hexfeed(tmp, "ws_feed.hex", BP.Ws2812.feed())],
+                       table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
         # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
         # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
         # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0
@@ -576,7 +598,8 @@ def derive(prog, tmp, vvp=None):
         return dict(img=img, entries=entries, problems=problems(entries), ncyc=P["rx_only"],
                     table=P["table"], bench_plus=P["bench_plus"], direct_rx=[], direct_out="",
                     vvp=vvp, lag=0, raw_pushes=[], data_slots=[], data_pos=None, loop_point=None,
-                    rx_only=True)
+                    rx_only=True, loop_mark_only=P.get("loop_mark_only", False),
+                    loop_period=P["rx_only"] if P.get("loop_mark_only") else None)
     if "record" in P:                    # a program recorded on its own bench (1-Wire)
         img, pushes, out, rx, ncyc, extra = P["record"](tmp)
     else:
