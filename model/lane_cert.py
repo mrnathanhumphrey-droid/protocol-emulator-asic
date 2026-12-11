@@ -574,6 +574,11 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
         for p in preds[w]:
             x = g[p][0]
             if PC.arm_is_ft(x, I) and w == p + 1:
+                if arm_win(x, I):
+                    # POS-1 (12-10): a windowed ARM's timeout path is released by the window's
+                    # fire, whose latest is hi * P after WIN -- not its delay field: unanchored
+                    out.append((None, None))
+                    continue
                 out.append(("FT timeout", acc + _price(x, I)))   # correction A's path
                 continue
             if arm_kind(x, I) == "edge" and preds[p] and all(

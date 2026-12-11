@@ -141,7 +141,7 @@ def ft_premise_rows(graphs, I, k=None, lat=None):
         for a, (c1, c2) in sorted(LC.ft_paths(g, I).items()):
             off = a - min(g)
             op = g[c2][0]["op"] if c2 in g else None
-            T = g[a][0]["delay"]
+            T = ft_timeout_room(g[a][0], I)
             hsurv = None
             if lat is not None:
                 L = lat.get(l, {}).get(a, 0)
@@ -207,6 +207,16 @@ def ft_premise_reason(rows, which):
     return None
 
 
+def ft_timeout_room(x, I):
+    """the cycles from a FALLTHROUGH ARM's release to its timeout path's release at the EARLIEST:
+    its delay for a timed ARM; for a WINDOWED one (POS-1, 12-10) the window's fire, which an
+    early edge brings from the arming on -- lane_cert.WIN_FIRE_FLOOR after the release -- so
+    its delay field (hi, in window ticks) is no timeout room at all"""
+    if x["op"] == I.OP_ARM and x.get("count", 0) & getattr(I, "ARM_CNT_WIN", 0):
+        return LC.WIN_FIRE_FLOOR
+    return x["delay"]
+
+
 def ft_timeout_rule(g, a):
     """The readiness rule of FT ARM `a`'s timeout word (PC+1). S3 (Wilson 11-25 / 11-29): at lane
     offset 0 priming loads both words before the ARM's capture, so the writeback swaps and the
@@ -231,7 +241,7 @@ def slot_timeout_drop(g, I, ready, lat, k=None, contend=0, rr=None, charge=None)
     for a, (c1, _c2) in LC.ft_paths(g, I).items():
         if c1 not in ready:
             continue
-        T = g[a][0]["delay"]
+        T = ft_timeout_room(g[a][0], I)
         if ft_timeout_rule(g, a) == "ft_timeout":
             if not (SLOT_TIMEOUT_MUT or "timeout_room" in COND_OFF) and \
                     T < k["p1b2_fill_scan"] + contend + lat.get(a, 0):
