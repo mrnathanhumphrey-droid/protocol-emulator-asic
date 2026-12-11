@@ -40,7 +40,9 @@ WF_GLOB = os.path.join(ROOT, ".github", "workflows", "*.y*ml")
 PDK_SHA = os.path.join(ROOT, "ci", "pdk.sha")
 
 SHA40 = re.compile(r"[0-9a-f]{40}")
-EXACT_VER = re.compile(r"\d+\.\d+\.\d+(?:\.(?:dev|rc|post)\d+)?")
+# 12-10: PEP 440's canonical pre-release form has no dot (3.1.0rc1, as TT's ttihp27a action pins it);
+# still exactly one version, never a range or a bare 3.1
+EXACT_VER = re.compile(r"\d+\.\d+\.\d+(?:\.?(?:a|b|rc)\d+)?(?:\.post\d+)?(?:\.dev\d+)?")
 
 # (name, line regex capturing the value, value rule, what the rule says)
 RULES = [

@@ -277,9 +277,10 @@ jobs:
     timeout-minutes: 90
     steps:
       # moved to ttihp27a @ c3bc88b (12-06): precheck PDK pin e73adb40, tools-ref 53ac72e
-      - uses: TinyTapeout/tt-gds-action/precheck@c3bc88b5690120c76e1dbd802544452cd36fa40c
+      # moved to ttihp27a @ 715292c (12-10): TT re-cut the tag on 12-08 (LibreLane 3.1.0.dev8 -> 3.1.0rc1 for sg13cmos5l); tt-support-tools main a329b99 (the template floats main: precheck gained the IHP pin/label-over-metal and LEF-outside-macro checks 12-06..12-10). PDK unchanged (e73adb40).
+      - uses: TinyTapeout/tt-gds-action/precheck@715292c32fb10dbb8efe8e4378e66828e6977c05
         with:
-          tools-ref: 53ac72e47ea11d042505263ca35e0a7683d12a86
+          tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
 
   gl_test:
     needs: j4
@@ -289,7 +290,7 @@ jobs:
       - uses: actions/checkout@v6
         with: {ref: "${{ inputs.sha }}", submodules: recursive}
       # moved to ttihp27a @ c3bc88b (12-06)
-      - uses: TinyTapeout/tt-gds-action/gl_test@c3bc88b5690120c76e1dbd802544452cd36fa40c
+      - uses: TinyTapeout/tt-gds-action/gl_test@715292c32fb10dbb8efe8e4378e66828e6977c05
         with:
           test-dir: ${{ env.WD == '.' && 'test' || format('{0}/test', env.WD) }}
       # ⛔ ZERO TESTS IS NOT A PASS (Wilson 11-10): the chip's every declared test must be in results.xml
