@@ -83,6 +83,9 @@ import run_i2s as I2S                    # noqa: E402
 import run_mdio as MD                    # noqa: E402
 import run_i2cread as IC                 # noqa: E402
 import run_onewire as RO                 # noqa: E402
+import bench_progs as BP                 # noqa: E402
+sys.path.insert(0, os.path.join(ROOT, "fpga", "host"))
+import part_judges as PJ                 # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -265,10 +268,44 @@ def onewire_judge(res, d, dump, tmp):
     return p
 
 
+#: the data an arm with data slots writes on the switchboard: NOT the recording's (the schedule
+#: must not depend on the bytes) and not the FRAM model's power-on contents
+BENCH_DATA = (0x5A, 0xC3, 0x0F, 0xE1)
+
+
+def i2cfram_judge(res, d, dump, tmp):
+    """bench_progs.I2CFram on the MB85RC256V model (PEER 11): the part judge on the PC's bytes
+    (every ACK slot an ACK, the read-back == BENCH_DATA, nothing after), the model saw exactly
+    BENCH_DATA written at 0010..0013 and read them back, sigrok i2c (the two transactions, once,
+    nothing after), UM10204 Standard-mode timing (run_i2cread's judge) on SCL bit 0 <- board 0,
+    SDA bit 1 <- board 1"""
+    data = d.get("run_data", BENCH_DATA)
+    p, det = PJ.judge("i2c_fram_readback", bytes(res["pcrx"]),
+                      dict(data_written=bytes(data)))
+    print("    part judge: %s" % det)
+    ev = re.findall(r"^FRAMEV \d+ (.+)$", res["out"], re.M)
+    print("    FRAM saw: %s" % " | ".join(ev[:20]))
+    a = BP.I2CFram.ADDR
+    want_w = ["W %04x %02x" % (a + i, b) for i, b in enumerate(data)]
+    want_r = ["R %04x %02x" % (a + i, b) for i, b in enumerate(data)]
+    if [e for e in ev if e.startswith("W ")] != want_w:
+        p.append("the FRAM's writes %s != %s" % ([e for e in ev if e.startswith("W ")], want_w))
+    if [e for e in ev if e.startswith("R ")] != want_r:
+        p.append("the FRAM's reads %s != %s" % ([e for e in ev if e.startswith("R ")], want_r))
+    j = remap(dump, os.path.join(tmp, "i2cfram_judge.bin"), {0: 0, 1: 1})
+    sp, sev = BP.I2CFram.sigrok_judge(j, data)
+    print("    sigrok i2c: %d events%s" % (len(sev), "" if sp else " (the write + read, exactly)"))
+    tp, m, fmax = IC.timing_judge(j)
+    print("    UM10204 Sm minima (measured ns): %s; f_SCL max %.1f kHz" % (", ".join(
+        "%s %.0f" % (k, (m[k] or 0) * 1e9 / T.clock.hz()) for k in IC.SM_NS), fmax or 0))
+    return p + sp + tp
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
-             "mdio": mdio_judge, "i2cread": i2cread_judge, "onewire": onewire_judge}
+             "mdio": mdio_judge, "i2cread": i2cread_judge, "onewire": onewire_judge,
+             "i2cfram": i2cfram_judge}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 
 
@@ -320,6 +357,13 @@ def main():
         for x in d["problems"]:
             print("    *** %s: %s" % (prog, x))
         probs += ["schedule %s: %s" % (prog, x) for x in d["problems"]]
+        if d.get("data_slots"):
+            # the switchboard run writes BENCH_DATA, not the recording's bytes (as bench.py run
+            # writes fresh ones): the schedule must not depend on them
+            d["entries"] = BF.fill_data(d["entries"], d["data_slots"], BENCH_DATA)
+            d["run_data"] = BENCH_DATA
+            print("    %-11s data slots %s <- %s" % ("", d["data_slots"],
+                                                     " ".join("%02X" % b for b in BENCH_DATA)))
         d["feed"] = BF.write_hex(os.path.join(tmp, "%s_feed.hex" % prog), d["entries"])
         feeds[prog] = d
     sf, eth = feeds.get("spiflash"), feeds.get("10baset")

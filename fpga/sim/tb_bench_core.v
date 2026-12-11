@@ -28,6 +28,9 @@
  *                         OW-SAMPLE read / presence and OW-INIT (measured as tb_onewire does, from
  *                         the BOARD pad's fall), OW-STICKY (the chip's flags, the last cycle before
  *                         the glue holds it), and OW-BENCH: END when the once-run ended.
+ *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
+ *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
+ *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
  *                         Any other PEER: no peer.
  *   +PULLUP=<hex>         board pins with a pull-up (an open-drain bus's resistor, a breakout's
  *                         own), OR-ed with AB21's (bit 3, always). Every other pin: PULLDOWN.
@@ -405,6 +408,82 @@ module tb_bench_core;
     end
   endtask
 
+  // ---- PEER 11: the MB85RC256V I2C FRAM (SCL board 0, SDA board 1), from its datasheet ----
+  // (Fujitsu MB85RC256V DS501-00017: device code 1010, A2..A0 = +I2CA's low 3 bits (default
+  // 0x50); a WRITE's first two data bytes are the memory address, high byte first, bit 15
+  // ignored (32 KB); then each byte is written at once (no write cycle time) and the address
+  // increments, 7FFFh wrapping to 0000h; a READ sends mem[addr++] until the master NACKs; a
+  // repeated START keeps the address (random read). Only its own device code is ACKed.)
+  // The memory powers up as fr_mem[a] = a[7:0] ^ a[14:8] ^ 8'h96 -- NOT the bytes a run writes,
+  // so a read-back equal to them is the write's. Prints FRAMEV <cyc> <S|P|Sr|ADDR hh|W aaaa hh|
+  // R aaaa hh|NACK|NOACK hh> lines. Drives SDA low only (open drain), never SCL (no stretch).
+  reg        fr_scl_p, fr_sda_p, fr_rd;
+  integer    fr_st, fr_n, fr_nab;
+  reg [7:0]  fr_sh, fr_out;
+  reg [14:0] fr_addr;
+  reg [7:0]  fr_mem [0:32767];
+  task fram_step;
+    reg scl, sda;
+    begin
+      scl = (line[I_SCL] !== 1'b0); sda = (line[I_SDA] !== 1'b0);
+      if (scl && fr_scl_p && fr_sda_p && !sda) begin             // START or repeated START
+        $display("FRAMEV %0d %0s", cyc, fr_st == 0 ? "S" : "Sr");
+        fr_st = 1; fr_n = 0; fr_sh = 8'h00; peer_oe[I_SDA] = 1'b0;
+      end else if (scl && fr_scl_p && !fr_sda_p && sda) begin    // STOP
+        fr_st = 0; peer_oe[I_SDA] = 1'b0;
+        $display("FRAMEV %0d P", cyc);
+      end else if (scl && !fr_scl_p) begin                       // SCL rising: sample
+        if (fr_st == 1 || fr_st == 3) begin
+          fr_sh = {fr_sh[6:0], sda}; fr_n = fr_n + 1;
+        end else if (fr_st == 6) begin                           // the master's ACK / NACK
+          if (sda) begin fr_st = 8; $display("FRAMEV %0d NACK", cyc); end
+          else fr_st = 7;
+        end
+      end else if (!scl && fr_scl_p) begin                       // SCL falling: drive
+        if (fr_st == 1 && fr_n == 8) begin                       // the device address byte
+          fr_rd = fr_sh[0];
+          if (fr_sh[7:1] == ic_a7[6:0]) begin
+            $display("FRAMEV %0d ADDR %02x", cyc, fr_sh);
+            peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; fr_st = 2;
+          end else begin
+            $display("FRAMEV %0d NOACK %02x", cyc, fr_sh);
+            fr_st = 8;                                           // not ours: wait for START
+          end
+        end else if (fr_st == 3 && fr_n == 8) begin              // a written byte
+          if (fr_nab == 0) fr_addr[14:8] = fr_sh[6:0];
+          else if (fr_nab == 1) fr_addr[7:0] = fr_sh;
+          else begin
+            fr_mem[fr_addr] = fr_sh;
+            $display("FRAMEV %0d W %04x %02x", cyc, fr_addr, fr_sh);
+            fr_addr = fr_addr + 15'd1;
+          end
+          fr_nab = fr_nab + 1;
+          peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; fr_st = 4;
+        end else if (fr_st == 2 || fr_st == 4) begin             // the end of our ACK clock
+          peer_oe[I_SDA] = 1'b0;
+          if (fr_st == 2 && fr_rd) begin
+            fr_out = fr_mem[fr_addr];
+            $display("FRAMEV %0d R %04x %02x", cyc, fr_addr, fr_out);
+            fr_addr = fr_addr + 15'd1;
+            peer_oe[I_SDA] = !fr_out[7]; peer_v[I_SDA] = 1'b0; fr_n = 1; fr_st = 5;
+          end else begin
+            if (fr_st == 2) fr_nab = 0;                          // a write: the address next
+            fr_st = 3; fr_n = 0; fr_sh = 8'h00;
+          end
+        end else if (fr_st == 5) begin
+          if (fr_n < 8) begin peer_oe[I_SDA] = !fr_out[7 - fr_n]; peer_v[I_SDA] = 1'b0; fr_n = fr_n + 1; end
+          else begin peer_oe[I_SDA] = 1'b0; fr_st = 6; end       // released for the master's ACK
+        end else if (fr_st == 7) begin                           // after the master's ACK
+          fr_out = fr_mem[fr_addr];
+          $display("FRAMEV %0d R %04x %02x", cyc, fr_addr, fr_out);
+          fr_addr = fr_addr + 15'd1;
+          peer_oe[I_SDA] = !fr_out[7]; peer_v[I_SDA] = 1'b0; fr_n = 1; fr_st = 5;
+        end
+      end
+      fr_scl_p = scl; fr_sda_p = sda;
+    end
+  endtask
+
   // ---- PEER 10: the master-side timing, tb_onewire's measurement on the board pad ----
   realtime ow_t_mfall = 0, ow_t_mrise = 0, ow_t_rel = 0, ow_ts = 0;
   reg      ow_want_pres = 1'b0;
@@ -456,6 +535,7 @@ module tb_bench_core;
       md_prev = line[M_MDC]; md_ones = 0; md_n = -1; md_resp = -1;
       md_reg2 = 16'h0141; md_reg16 = 16'h0000;
       ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
+      fr_scl_p = 1'b1; fr_sda_p = 1'b1; fr_st = 0; fr_n = 0; fr_nab = 0; fr_addr = 15'd0;
     end
     if (sp_on) begin
       cyc = cyc + 1;
@@ -466,6 +546,7 @@ module tb_bench_core;
       if (peer == 5) spi_step;
       else if (peer == 4) mdio_step;
       else if (peer == 6) i2c_step;
+      else if (peer == 11) fram_step;
     end
   end
 
@@ -487,6 +568,7 @@ module tb_bench_core;
     ow_on = (peer == 10);
     for (i = 0; i < 256; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;     // tb_t0's memory image
     ic_mem[16] = 8'h5B; ic_mem[17] = 8'hE2;
+    for (i = 0; i < 32768; i = i + 1) fr_mem[i] = i[7:0] ^ {1'b0, i[14:8]} ^ 8'h96;
     if (!$value$plusargs("T0=%h", b)) b = 0; tbl_run[7:0]   = b;
     if (!$value$plusargs("T1=%h", b)) b = 0; tbl_run[15:8]  = b;
     if (!$value$plusargs("T2=%h", b)) b = 0; tbl_run[23:16] = b;

@@ -189,7 +189,25 @@ def load_config(path):
     img = L.read_image(os.path.join(base, cfg["image"]))
     feed = read_hex_bytes(os.path.join(base, cfg["feed"])) if cfg.get("feed") else b""
     table = [tbyte(MODES[m], p) for m, p in cfg["table"]]
+    if cfg.get("phases"):
+        # a phased config: phases[0]'s feed IS cfg["feed"] (the refusal test and readbacks use it)
+        cfg["_phase_feeds"] = [(read_hex_bytes(os.path.join(base, ph["feed"])),
+                                float(ph.get("wait_after_s") or 0.0)) for ph in cfg["phases"]]
+        if cfg["_phase_feeds"][0][0] != feed:
+            raise ValueError("%s: phases[0]'s feed is not the config's feed" % path)
     return cfg, img, feed, table
+
+
+def fill_feed(feed, slots, data):
+    """the wire feed (5-byte entries) with data[j % len(data)] as slot j's byte (entry byte 4);
+    a slot past the feed, or on the mark entry, is refused"""
+    f = bytearray(feed)
+    n = len(f) // 5
+    for j, i in enumerate(slots):
+        if not 0 <= i < n - 1 or f[5 * i + 3] & 0x80:
+            raise ValueError("data slot %d is not a push entry of this feed (%d entries)" % (i, n))
+        f[5 * i + 4] = data[j % len(data)]
+    return bytes(f)
 
 
 def rel(path):
@@ -300,6 +318,7 @@ def build_log_info(path, src_tree):
 #: its pins only (a DSLogic capture, fpga/host/capture_judge.py) -- its PC stream is empty.
 PART = {
     "spiflash": dict(expect_pc="EF 40 18 EF 40 18 EF 40 18", part_judge="spiflash_jedec"),
+    "i2cfram": dict(part_judge="i2c_fram_readback"),
 }
 
 
@@ -324,6 +343,8 @@ def cmd_export(a):
                table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]],
                run_cycles=d["ncyc"], pushes=len(d["entries"]) - 1,
                expect_pc=part.get("expect_pc"), part_judge=part.get("part_judge"),
+               data_slots=d.get("data_slots") or None,
+               data_len=len(d.get("data_pos") or []) or None,
                sim_pc=" ".join("%02X" % x for x in d["direct_rx"][:32]) or None,
                note="exported by fpga/host/bench.py from the program's simulation "
                     "(fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the "
@@ -467,6 +488,14 @@ def cmd_run(a):
         print("*** run: --record and --prog-log are required (only --dry-run runs without them)")
         return 2
     cfg, img, feed, table = load_config(a.config)
+    feed_template = feed
+    if cfg.get("data_slots"):
+        # FRESH DATA FOR THIS RUN (v1's i2c_fram pattern): the program writes these bytes and
+        # reads them back; the push schedule is the master's own clock, independent of them
+        data = os.urandom(int(cfg.get("data_len", 4))) if a.data is None else bytes.fromhex(a.data)
+        feed = fill_feed(feed, cfg["data_slots"], data)
+        cfg["data_written"] = data.hex(" ").upper()
+        print("  data written this run: %s (feed slots %s)" % (cfg["data_written"], cfg["data_slots"]))
     print("RUN %s on %s%s" % (cfg.get("program", a.config), a.port, " (dry run)" if a.dry_run else ""))
     print("  table: %s" % table_str(table))
     print("  feed: %d entries, image ck %02X" % (len(feed) // 5, ck(img)))
@@ -484,45 +513,73 @@ def cmd_run(a):
                program_log=plog, build_log=blog,
                image_sha256=hashlib.sha256(img).hexdigest(),
                feed_sha256=hashlib.sha256(feed).hexdigest(),
+               feed_template_sha256=hashlib.sha256(feed_template).hexdigest(),
+               data_written=cfg.get("data_written"),
                table=[b for b in table], table_str=table_str(table), loop=a.loop,
                seconds=a.seconds if a.loop else None,
                capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
                                           "(DSView saves the .dsl after the run)")
+    # PHASES (a 1-Wire Convert T, 12-11): one image and table, a feed per phase, each a once-run,
+    # with a host wait after it (the chip HELD, every pad OFF: an open-drain bus idles high)
+    phases = cfg.get("_phase_feeds") or [(feed, 0.0)]
+    if a.loop and len(phases) > 1:
+        print("*** run: --loop with a phased config")
+        return 2
+    rec["phases"] = [dict(feed_sha256=hashlib.sha256(f).hexdigest(), wait_after_s=w)
+                     for f, w in phases] if len(phases) > 1 else None
     L = Link(a.port, a.dry_run)
     try:
         if probs and not a.dry_run:
             raise RuntimeError("provenance")
-        probs += load_route_feed(L, img, table, feed)
-        rb0 = L.readback()
-        probs += ["before G: " + x for x in check_readback(rb0, img, table, feed, False)]
-        if probs and not a.dry_run:
-            raise RuntimeError("setup failed")
-        r, ok = L.cmd("G", frame_g(a.loop))
-        if not ok:
-            probs.append("G answered %r" % r)
-            raise RuntimeError("G refused")
-        if a.loop:
-            out = L.drain(idle=a.seconds + 1, total=a.seconds) if not a.dry_run else b""
-            L.brk()                                     # stops the chip, pads OFF
-            pc, st = out, None
-        else:
-            out = L.drain()
-            if not a.dry_run and (len(out) < 2 or out[-2:-1] != b"S"):
-                probs.append("no 'S' + status trailer at the run's end (got %d bytes)" % len(out))
+        pcs = []
+        for n, (pfeed, wait_s) in enumerate(phases):
+            tag = "phase %d: " % (n + 1) if len(phases) > 1 else ""
+            if n == 0:
+                probs += load_route_feed(L, img, table, pfeed)
+            else:
+                r, ok = L.cmd("F", frame_f(pfeed))
+                if not ok:
+                    probs.append(tag + "F answered %r" % r)
+            rb0 = L.readback()
+            probs += [tag + "before G: " + x for x in check_readback(rb0, img, table, pfeed, False)]
+            if probs and not a.dry_run:
+                raise RuntimeError("setup failed")
+            r, ok = L.cmd("G", frame_g(a.loop))
+            if not ok:
+                probs.append(tag + "G answered %r" % r)
+                raise RuntimeError("G refused")
+            if a.loop:
+                out = L.drain(idle=a.seconds + 1, total=a.seconds) if not a.dry_run else b""
+                L.brk()                                     # stops the chip, pads OFF
                 pc, st = out, None
             else:
-                pc, st = out[:-2], (out[-1] if out else None)
-        rb = L.readback()
-        if rb is not None:
-            probs += check_readback(rb, img, table, feed, True)
-            if st is not None and rb["status"] != st:
-                probs.append("readback status %02X != trailer %02X" % (rb["status"], st))
+                out = L.drain()
+                if not a.dry_run and (len(out) < 2 or out[-2:-1] != b"S"):
+                    probs.append(tag + "no 'S' + status trailer at the run's end (got %d bytes)"
+                                 % len(out))
+                    pc, st = out, None
+                else:
+                    pc, st = out[:-2], (out[-1] if out else None)
+            rb = L.readback()
+            if rb is not None:
+                probs += [tag + x for x in check_readback(rb, img, table, pfeed, True)]
+                if st is not None and rb["status"] != st:
+                    probs.append(tag + "readback status %02X != trailer %02X" % (rb["status"], st))
+            pcs.append(pc)
+            if rec["phases"]:
+                rec["phases"][n].update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
+            print("  %sPC bytes (%d): %s%s" % (tag, len(pc), pc[:24].hex(" ").upper(),
+                                               " ..." if len(pc) > 24 else ""))
+            if rb is not None:
+                print("  %sstatus %02X, runst %02X %s" % (tag, rb["status"], rb["runst"],
+                      [k for k, v in rb["flags"].items() if v]))
+            if wait_s and n < len(phases) - 1:
+                print("  %swait %.2f s (the chip held, pads OFF)" % (tag, wait_s))
+                if not a.dry_run:
+                    time.sleep(wait_s)
+        pc = b"".join(pcs)
+        cfg["_phase_pc"] = pcs if len(phases) > 1 else None
         rec.update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
-        print("  PC bytes (%d): %s%s" % (len(pc), pc[:24].hex(" ").upper(),
-                                         " ..." if len(pc) > 24 else ""))
-        if rb is not None:
-            print("  status %02X, runst %02X %s" % (rb["status"], rb["runst"],
-                  [k for k, v in rb["flags"].items() if v]))
         if not a.dry_run:
             jp, jd = part_verdict(cfg, pc, a.loop)
             probs += jp
@@ -681,6 +738,14 @@ def selftest():
                         bytes.fromhex("ef4018") * 3, False)[0] == []
     assert part_verdict(dict(expect_pc="EF 40 18"), bytes.fromhex("ffffff"), False)[0]
     assert part_verdict(dict(part_judge="nope"), b"", False)[0]
+    fe2 = bytes([0, 0, 3, 0, 0x11, 0, 0, 17, 0, 0x22, 0, 0, 40, 0x80, 0])
+    assert fill_feed(fe2, [0, 1], b"\xab\xcd") == bytes([0, 0, 3, 0, 0xAB, 0, 0, 17, 0, 0xCD,
+                                                         0, 0, 40, 0x80, 0])
+    try:
+        fill_feed(fe2, [2], b"\x00")
+        raise AssertionError("a data slot on the mark entry was accepted")
+    except ValueError:
+        pass
     print("BENCH-HOST selftest: ok")
     return 0
 
@@ -699,6 +764,7 @@ def main():
     r.add_argument("--bit", default=DEFAULT_BIT)
     r.add_argument("--record")
     r.add_argument("--prog-log")
+    r.add_argument("--data", help="hex bytes for the config's data slots (default: fresh random)")
     r.add_argument("--build-log")
     r.add_argument("--dry-run", action="store_true")
     f = sub.add_parser("refusals")

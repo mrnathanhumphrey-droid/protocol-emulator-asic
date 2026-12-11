@@ -72,6 +72,7 @@ def _programs():
     import run_i2s as I2S                # noqa: E402
     import run_mdio as MD                # noqa: E402
     import run_i2cread as IC             # noqa: E402
+    import bench_progs as BP             # noqa: E402  (the programs adapted to the real parts)
     nec_base = NEC.baseband_feed()
     nec_car = NEC.carrier_feed()
     return {
@@ -130,6 +131,21 @@ def _programs():
                         t0_plus=lambda tmp: ["+PEER=6"] + T.feed_args(IC.FEED),
                         table=[tbyte(OD, IC.SCL), tbyte(OD, IC.SDA), 0, 0, 0, 0, 0, 0],
                         bench_plus=["+PEER=6", "+PULLUP=03"], lag=LAG_I2C),
+        # I2C FRAM MB85RC256V (fpga/sim/bench_progs.I2CFram: a 2-byte-address write of 4 bytes,
+        # then a random read of them; one pass, parked). SCL = uio[1] <-> J11 B20 (0), SDA =
+        # uio[2] <-> J11 A20 (1), both OD, the breakout's pull-ups (+PULLUP=03). Recorded on tb_t0
+        # with PEER 6 (the 24C02-style target): a master's pops are its own clock's and the ACK
+        # slots are all ACKs there too, so the schedule is the MB85RC256V's. The switchboard arm
+        # runs PEER 11 (the MB85RC256V model). data: the pattern positions of D0..D3, which
+        # bench.py fills with fresh random bytes per run. Lagged as i2cread (same d, same pads).
+        "i2cfram": dict(gen=BP.I2CFram.GEN, name="i2cread_fram_bench.hex", image=BP.I2CFram.image,
+                        ncyc=BP.I2CFram.NCYC,
+                        t0_plus=lambda tmp: ["+PEER=6", "+FN=%d" % len(BP.I2CFram.feed()),
+                                             "+FEEDHEX=%s" % _hexfeed(tmp, "i2cfram_feed.hex",
+                                                                      BP.I2CFram.feed())],
+                        table=[tbyte(OD, BP.I2CFram.SCL), tbyte(OD, BP.I2CFram.SDA), 0, 0, 0, 0, 0, 0],
+                        bench_plus=["+PEER=11", "+PULLUP=03"], lag=LAG_I2C,
+                        pattern=BP.I2CFram.feed(), data_pos=BP.I2CFram.data_positions()),
         # 1-Wire DS18B20, READ ROM (run_onewire's `fpga` arm: the PA100T image, 2 us init, 13 us
         # sample, ROM_TXN): DQ = uio[2] (Q) <-> AB21 (3), OD -- AB21's 4.7k is the DS18B20's
         # pull-up; the sense pin uio[3] (S) <- AB18 (4), IN, which the BENCH JUMPERS TO AB21 (the
@@ -282,6 +298,31 @@ def overfill(entries, n=4):
     return entries[:2] + extra + entries[2:]
 
 
+def data_slots(pushes, P):
+    """THE DATA SLOTS: the feed entries whose byte is a data byte of the program (P["data_pos"],
+    positions in its cycling pattern P["pattern"]), which bench.py run fills with fresh random
+    bytes per run. Checked here: the recorded pushes ARE the pattern, cyclically, in order (one
+    queue; host_feed.vh pushes the pattern's next byte each time) -- else the positions would
+    not name the right entries. -> (entry indices, problems)"""
+    pat, pos = P.get("pattern"), P.get("data_pos")
+    if not pat or not pos:
+        return [], []
+    got = [b for _k, _t, b in pushes]
+    want = [pat[i % len(pat)] for i in range(len(got))]
+    if got != want or any(t != 0 for _k, t, _b in pushes):
+        return [], ["the recorded pushes are not the pattern cyclically on queue 0: data slots unknown"]
+    return [i for i in range(len(got)) if i % len(pat) in pos], []
+
+
+def fill_data(entries, slots, data):
+    """the entries with data[j % len(data)] in slot j's byte (the run's fresh bytes)"""
+    out = list(entries)
+    for j, i in enumerate(slots):
+        k, t, _b, m = out[i]
+        out[i] = (k, t, data[j % len(data)], m)
+    return out
+
+
 def derive(prog, tmp, vvp=None):
     """Write the program's image (under its own runner's scratch-generator id), record its push
     schedule on tb_t0, and return what the switchboard run needs."""
@@ -297,9 +338,11 @@ def derive(prog, tmp, vvp=None):
         ncyc = P["ncyc"]
         pushes, out, rx = record(vvp, img, ncyc, P["t0_plus"](tmp))
     entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
-    d = dict(img=img, entries=entries, problems=problems(entries), ncyc=ncyc,
+    slots, sp = data_slots(pushes, P)
+    d = dict(img=img, entries=entries, problems=problems(entries) + sp, ncyc=ncyc,
              table=P["table"], bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
-             vvp=vvp, lag=P.get("lag", 0), raw_pushes=pushes)
+             vvp=vvp, lag=P.get("lag", 0), raw_pushes=pushes, data_slots=slots,
+             data_pos=P.get("data_pos"))
     d.update(extra)
     return d
 

@@ -106,6 +106,7 @@ are the rehearsal that makes Phase D a re-run, not new work.
 | 10BASE-T frame on the pins (DSLogic) | PASS 12-10 | records/eth1_2026-12-10.json |
 | B1 SPI flash W25Q128 JEDEC ID | PASS 12-11: EF 40 18 x4 per run (= simulation), 21/21 runs clean | records/spiflash1_2026-12-11.json |
 | Records (audit #6): bench.py run --record/--prog-log required, provenance, part rule | DONE 12-11: `bench.py selftest` ok, `part_judges.py` selftest ok; program.tcl `bench` target; build.tcl prints the src tree (takes effect at the next build) | fpga/host/bench.py, fpga/host/part_judges.py |
+| I2C FRAM MB85RC256V (audit #1): write 4 fresh bytes at 0010h (2-byte address), random read | DONE 12-11: switchboard arm `i2cfram` PASS (MB85RC256V model PEER 11; part judge read == written 5A C3 0F E1; sigrok i2c exact; UM10204 Sm met, f_SCL 98.5 kHz), 2.6 min, 0.05 GB; exported | progs/i2cfram, fpga/sim/bench_progs.py |
 | A1-A7 | open | |
 | B1-B8 | open | |
 | C1-C12 | open | |
