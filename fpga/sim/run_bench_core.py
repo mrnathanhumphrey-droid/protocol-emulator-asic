@@ -2,7 +2,7 @@
 
 fpga/sim/tb_bench_core.v runs fpga/rtl/pe_bench_core.v -- the chip inside, src/ unchanged -- with
 every command driven on its UART by the bench (BREAK + load, 'R', 'F', 'G', '?') and a model of the
-board's 8 pins. Two Track 0 programs go through it, each judged by ITS OWN gate's judge:
+board's 8 pins. Track 0 programs go through it, each judged by ITS OWN gate's judge:
 
 ARMS
   spiflash  test/run_spiflash.py's image; table SCK -> J11 B20, MOSI -> J11 A20, CS -> AA20 (PP),
@@ -14,7 +14,25 @@ ARMS
             AA20 (PP). Judged on the ROUTED PINS (the bench's one-byte-per-cycle dump of the board
             lines) by run_10baset's own judges: frame_judge (the Manchester decoder, the 60 host
             bytes, the FCS by zlib.crc32 and its residue), non-vacuity, TP_IDL 15..22 cycles.
-  Both pass arms also need the bench's own verdict: every refusal answered 'E', every readback as
+  ADDED 12-10 (bench_feed._programs() holds each table; each judged by ITS OWN runner's judge on
+  the routed pins, the bench dump remapped to the runner's tb_t0 dump layout by `remap`):
+  nec          run_nec baseband: OUT -> J11 A20 (PP). sigrok ir_nec: leader, address 00, command 45.
+  nec_carrier  run_nec carrier: OUT -> J11 A20 (PP). carrier_judge: period 1580 +- 6, envelope.
+  i2s          run_i2s: BCLK -> J11 B20, SD -> J11 A20, WS -> AA20 (PP). receiver_judge + sigrok i2s.
+  mdio         run_mdio: MDC -> J11 B20 (PP), MDIO <-> AB21 (OD, its 4.7k pull-up); tb_t0's PHY
+               (PEER 4) on those pins. host_judge on the PC's bytes, the PHY saw the write first,
+               sigrok mdio, and PC == tb_t0's lane-0 RX (first 12).
+  i2cread      run_i2cread (plain arm): SCL <-> J11 B20, SDA <-> J11 A20 (OD, modelled pull-ups,
+               +PULLUP=03); tb_t0's 24C02-style target (PEER 6). host_judge, sigrok i2c, UM10204
+               Sm timing, PC == tb_t0's lane-0 RX (first 10). Its schedule is LAGGED 1500 cycles
+               (bench_feed.lagged: the clocked shifts park on the observed SCL rise, later through
+               the registered pads; with no lag the run is red, TX-full, measured 12-10).
+  onewire      run_onewire's fpga arm (READ ROM, RISE 2 us): DQ <-> AB21 (OD, its 4.7k), sense
+               uio[3] <- AB18 (IN), AB18 JUMPERED to AB21 on the bench; test/ds18b20_model.v on that
+               net (PEER 10). Recorded on tb_onewire (bench_feed._ow_record). run_onewire.judge,
+               every check, on the bench's output + the PC's bytes; PC == tb_onewire's OW-RX.
+  `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
+  Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
   wrong level, or against the peer), status after the run with no underrun, no TX-full, no
   CONFIG_ERR, no late push, and the 'S' trailer.
@@ -41,7 +59,7 @@ cycles/s (test/t0_common.SIM_CPS); a pass arm here is ~2 x 82 k cycles of UART l
 16-cycle bit + ~4 k of chip load + the run (9 k / 12 k) + readbacks, ~100-190 k cycles, so tens of
 seconds each if the chip-in-reset cycles run no slower; 2 recording runs + 7 bench runs + 6 builds.
 iverilog's memory on these benches: 48 MB measured for tb_fpga_loader (run_fpga_loader's notes).
-Usage: python fpga/sim/run_bench_core.py
+Usage: python fpga/sim/run_bench_core.py [--arm NAME ...]
 """
 from __future__ import annotations
 
@@ -60,6 +78,11 @@ from toolchain import banner, tool       # noqa: E402
 import bench_feed as BF                  # noqa: E402
 import run_spiflash as SF                # noqa: E402
 import run_10baset as E                  # noqa: E402
+import run_nec as NEC                    # noqa: E402
+import run_i2s as I2S                    # noqa: E402
+import run_mdio as MD                    # noqa: E402
+import run_i2cread as IC                 # noqa: E402
+import run_onewire as RO                 # noqa: E402
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -67,7 +90,7 @@ except Exception:
     pass
 
 TOP = "tb_bench_core"
-SRCS = ["fpga/sim/tb_bench_core.v", "fpga/rtl/pe_bench_core.v"] + T.RTL
+SRCS = ["fpga/sim/tb_bench_core.v", "fpga/rtl/pe_bench_core.v", "test/ds18b20_model.v"] + T.RTL
 #: the bench's simulated UART (tb_bench_core.v: SIM_UART_DIV) -- for the timeout estimate only
 SIM_UART_DIV = 16
 
@@ -143,11 +166,141 @@ def eth_judge(dump):
     return p
 
 
+def remap(src, dst, bits):
+    """the bench's dump (bit i = board pin i) -> the RUNNER'S OWN dump layout, so its judge reads
+    the routed pins exactly where its tb_t0 dump put the chip's: bits = {runner bit: board pin}.
+    Only the named bits are carried; the rest are 0."""
+    tab = bytes(sum(((x >> bp) & 1) << db for db, bp in bits.items()) for x in range(256))
+    with open(src, "rb") as fh:
+        raw = fh.read()
+    with open(dst, "wb") as fh:
+        fh.write(raw.translate(tab))
+    return dst
+
+
+def pc_vs_direct(res, direct_rx, n):
+    """the PC's bytes == the same program's lane-0 RX on tb_t0 (the recording run), first n"""
+    if len(direct_rx) < n:
+        return ["the recording run pushed %d lane-0 bytes, want >= %d" % (len(direct_rx), n)]
+    if res["pcrx"][:n] != direct_rx[:n]:
+        return ["the PC's bytes %s != tb_t0's lane-0 RX %s (first %d)"
+                % (" ".join("%02X" % x for x in res["pcrx"][:n]),
+                   " ".join("%02X" % x for x in direct_rx[:n]), n)]
+    return []
+
+
+def nec_judge(res, d, dump, tmp):
+    """run_nec's baseband judge (sigrok ir_nec) on the routed pin: OUT -> J11 A20 = its bit 1"""
+    j = remap(dump, os.path.join(tmp, "nec_judge.bin"), {1: 1})
+    p, txt = NEC.nec_judge(j)
+    print("    sigrok ir_nec: %s" % " | ".join(txt[:8]))
+    return p
+
+
+def nec_carrier_judge(res, d, dump, tmp):
+    """run_nec's carrier judge (period 1580 +- 6, the envelope's first 39 units), bit 1"""
+    j = remap(dump, os.path.join(tmp, "nec_carrier_judge.bin"), {1: 1})
+    p, per, env = NEC.carrier_judge(j)
+    print("    carrier period %s cycles; envelope %s" % (per, "".join(map(str, env))))
+    return p
+
+
+def i2s_judge(res, d, dump, tmp):
+    """run_i2s's receiver + sigrok i2s, on its PEER 8 layout: BCLK bit 1 <- board 0, SD bit 2 <-
+    board 1, WS bit 3 <- board 2"""
+    j = remap(dump, os.path.join(tmp, "i2s_judge.bin"), {1: 0, 2: 1, 3: 2})
+    rp, got = I2S.receiver_judge(j)
+    sp, lines = I2S.sigrok_judge(j)
+    print("    receiver %s" % ["%s %04X" % ("L" if w == 0 else "R", v) for w, v in got[:6]])
+    print("    WS changes %s cycles after the LSB's BCLK fall (window 1..116)" % I2S.ws_offsets(j)[:6])
+    print("    sigrok i2s: %s" % " | ".join(l.split(":", 1)[1].strip() for l in lines[:4] if ":" in l))
+    return rp + sp
+
+
+def mdio_judge(res, d, dump, tmp):
+    """run_mdio's host judge on the PC's bytes, the PHY saw the write first, sigrok mdio on its
+    PEER 4 layout (MDC bit 0 <- board 0, MDIO bit 1 <- board 3), and PC == tb_t0's lane-0 RX"""
+    p = MD.host_judge({"rx": [(0, x, 0) for x in res["pcrx"]]})
+    seen = re.findall(r"^MDIO \d+ ([RW]) (\d+) (\d+) ([0-9a-f]{4})$", res["out"], re.M)
+    print("    peer: %s" % ", ".join("%s phy %s reg %s %s" % x for x in seen[:4]))
+    for n, (ta, v) in enumerate(MD.reads({"rx": [(0, x, 0) for x in res["pcrx"]]})[:4]):
+        print("    chip read %d: TA %s data 0x%04X" % (n, ta, v))
+    if not seen or seen[0][0] != "W":
+        p.append("the PHY never saw the write first")
+    j = remap(dump, os.path.join(tmp, "mdio_judge.bin"), {0: 0, 1: 3})
+    sp, _lines = MD.sigrok_judge(j)
+    return p + sp + pc_vs_direct(res, d["direct_rx"], 12)
+
+
+def i2cread_judge(res, d, dump, tmp):
+    """run_i2cread's host judge (5B E2 twice) on the PC's bytes, sigrok i2c (the whole read twice)
+    and UM10204's Standard-mode timing table, both on its PEER 6 layout (SCL bit 0 <- board 0,
+    SDA bit 1 <- board 1), and PC == tb_t0's lane-0 RX"""
+    r = {"rx": [(0, x, 0) for x in res["pcrx"]]}
+    p = IC.host_judge(r)
+    ev = re.findall(r"^I2CEV \d+ (.+)$", res["out"], re.M)
+    print("    chip %s; target saw %s ..." % (IC.data_reads(r)[:2], " ".join(ev[:13])))
+    j = remap(dump, os.path.join(tmp, "i2cread_judge.bin"), {0: 0, 1: 1})
+    sp, n = IC.sigrok_judge(j)
+    tp, m, fmax = IC.timing_judge(j)
+    print("    sigrok: the whole read %d time(s); f_SCL max %.1f kHz" % (n, fmax or 0))
+    print("    UM10204 Sm minima (measured ns): %s" % ", ".join(
+        "%s %.0f" % (k, (m[k] or 0) * 1e9 / T.clock.hz()) for k in IC.SM_NS))
+    return p + sp + tp + pc_vs_direct(res, d["direct_rx"], 10)
+
+
+def onewire_judge(res, d, dump, tmp):
+    """run_onewire's own judge (RO.parse + RO.judge, every check) on the bench's output, with the
+    PC's bytes as the host stream (OW-RX: what the PC received, in order), over the recording's
+    receive map; and PC == tb_onewire's OW-RX (all of them)"""
+    txt = res["out"] + "\n" + "\n".join("OW-RX %d %02x" % (i, b) for i, b in enumerate(res["pcrx"]))
+    checks = RO.judge(RO.parse(txt), d["rxmap"])
+    for c, okc, det in checks:
+        print("    %-58s %s %s" % (c, "ok " if okc else "***", det))
+    p = ["run_onewire: %s (%s)" % (c, det) for c, okc, det in checks if not okc]
+    if res["pcrx"] != d["direct_rx"]:
+        p.append("the PC's bytes %s != tb_onewire's OW-RX %s"
+                 % (" ".join("%02X" % x for x in res["pcrx"]),
+                    " ".join("%02X" % x for x in d["direct_rx"])))
+    return p
+
+
+#: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
+#: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
+DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
+             "mdio": mdio_judge, "i2cread": i2cread_judge, "onewire": onewire_judge}
+ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
+
+
+def dump_arm(name, d, vvp0, tmp):
+    print("\n  pass arm: %s through the switchboard (table %s%s)"
+          % (name, " ".join("%02x" % b for b in d["table"]),
+             ", lag %d" % d["lag"] if d.get("lag") else ""))
+    dump = os.path.join(tmp, "%s_bench.bin" % name)
+    res = sim(vvp0, d["img"], run_args(d, d["feed"], len(d["entries"]), ["+DUMP=%s" % dump]),
+              est_cycles(d["ncyc"], 1))
+    print("    %s" % (res["status"] or "no STATUS line"))
+    if res["pcrx"]:
+        print("    PC bytes: %s" % " ".join("%02X" % x for x in res["pcrx"][:12]))
+    pr = bench_problems(res)
+    pr += DUMP_ARMS[name](res, d, dump, tmp) if os.path.isfile(dump) else ["no dump written"]
+    for x in pr:
+        print("    *** " + x)
+    return ["%s: %s" % (name, x) for x in pr]
+
+
 def main():
+    import argparse
+    ap = argparse.ArgumentParser(description="the bench switchboard's simulation gate")
+    ap.add_argument("--arm", action="append", choices=ALL_ARMS,
+                    help="run only these pass arms (repeatable); no must-fires, no GATE token")
+    a = ap.parse_args()
+    only = a.arm
     banner("iverilog", "vvp")
     print()
     print("=" * 78)
-    print("BENCH SWITCHBOARD -- pe_bench_core in simulation (spiflash, 10baset, must-fires)")
+    print("BENCH SWITCHBOARD -- pe_bench_core in simulation (%s%s)"
+          % (", ".join(only or ALL_ARMS), "" if only else ", must-fires"))
     print("=" * 78)
     probs = []
     tmp = tempfile.mkdtemp(prefix="pe_benchcore_")
@@ -156,11 +309,11 @@ def main():
     print("\n  push schedules (tb_t0 + pushlog_mon)")
     feeds = {}
     vlog = None
-    for prog in ("spiflash", "10baset"):
+    for prog in (only or ALL_ARMS):
         d = BF.derive(prog, tmp, vlog)
-        vlog = d["vvp"]
+        vlog = d["vvp"] or vlog
         n = len(d["entries"])
-        print("    %-8s %d pushes + mark at %d; first offsets %s; direct lane-0 RX %d bytes"
+        print("    %-11s %d pushes + mark at %d; first offsets %s; direct lane-0 RX %d bytes"
               % (prog, n - 1, d["entries"][-1][0], [e[0] for e in d["entries"][:4]], len(d["direct_rx"])))
         if n < 2:
             d["problems"].append("no push recorded")
@@ -169,14 +322,35 @@ def main():
         probs += ["schedule %s: %s" % (prog, x) for x in d["problems"]]
         d["feed"] = BF.write_hex(os.path.join(tmp, "%s_feed.hex" % prog), d["entries"])
         feeds[prog] = d
-    sf, eth = feeds["spiflash"], feeds["10baset"]
+    sf, eth = feeds.get("spiflash"), feeds.get("10baset")
 
-    print("\n  builds (MF 0..4)")
-    vvp = {mf: build(tmp, mf) for mf in range(5)}
+    mfs = range(5) if not only else [0]
+    print("\n  builds (MF %s)" % ", ".join(map(str, mfs)))
+    vvp = {mf: build(tmp, mf) for mf in mfs}
 
     # ---- pass arms ----
+    if sf is not None:
+        probs += spiflash_arm(sf, vvp[0])
+    if eth is not None:
+        probs += eth_arm(eth, vvp[0], tmp)
+    for name in DUMP_ARMS:
+        if name in feeds:
+            probs += dump_arm(name, feeds[name], vvp[0], tmp)
+    if only:
+        print()
+        for x in probs:
+            print("  *** %s" % x)
+        print("=" * 78)
+        print("  ARMS %s (partial run, no must-fires): %s"
+              % (",".join(only), "PASSED" if not probs else "FAILED"))
+        return 0 if not probs else 1
+    return must_fires(sf, vvp, tmp, probs)
+
+
+def spiflash_arm(sf, vvp0):
+    probs = []
     print("\n  pass arm: spiflash through the switchboard")
-    res = sim(vvp[0], sf["img"], run_args(sf, sf["feed"], len(sf["entries"]), ["+RELOADCHK=1"]),
+    res = sim(vvp0, sf["img"], run_args(sf, sf["feed"], len(sf["entries"]), ["+RELOADCHK=1"]),
               est_cycles(sf["ncyc"], 2))
     print("    %s" % (res["status"] or "no STATUS line"))
     print("    PC bytes: %s" % " ".join("%02X" % x for x in res["pcrx"][:12]))
@@ -184,10 +358,14 @@ def main():
     for x in pr:
         print("    *** " + x)
     probs += ["spiflash: " + x for x in pr]
+    return probs
 
+
+def eth_arm(eth, vvp0, tmp):
+    probs = []
     print("\n  pass arm: 10baset through the switchboard")
     dump = os.path.join(tmp, "eth_bench.bin")
-    res = sim(vvp[0], eth["img"], run_args(eth, eth["feed"], len(eth["entries"]), ["+DUMP=%s" % dump]),
+    res = sim(vvp0, eth["img"], run_args(eth, eth["feed"], len(eth["entries"]), ["+DUMP=%s" % dump]),
               est_cycles(eth["ncyc"], 1))
     print("    %s" % (res["status"] or "no STATUS line"))
     pr = bench_problems(res)
@@ -195,7 +373,10 @@ def main():
     for x in pr:
         print("    *** " + x)
     probs += ["10baset: " + x for x in pr]
+    return probs
 
+
+def must_fires(sf, vvp, tmp, probs):
     # ---- must-fires ----
     print("\n  must-fires")
     try:

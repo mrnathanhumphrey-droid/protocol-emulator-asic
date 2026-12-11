@@ -17,28 +17,33 @@
  * Prints, per byte pushed after the load:  PUSH <k> <tag> <byte hex>
  * and once at the PROG fall:              PUSHLOG-ARM <sim time>
  * ⚠ It reads the PINS, not host_feed.vh's counters: a push the chip would miss is still logged.
+ * THE ROOT is tb_t0 unless `PUSHLOG_TOP names another bench that drives the chip's ui_in the same
+ * way (12-10: -DPUSHLOG_TOP=tb_onewire, test/tb_onewire.v, for the 1-Wire arm).
  */
 `timescale 1ns / 1ps
+`ifndef PUSHLOG_TOP
+`define PUSHLOG_TOP tb_t0
+`endif
 module pushlog_mon;
   reg        armed = 1'b0, prog_q = 1'b0, wr_q = 1'b0, lo = 1'b0;
   integer    m = 0, k_hi = 0;
   reg  [3:0] hi;
   reg  [1:0] tag;
-  always @(posedge tb_t0.clk) begin
-    if (prog_q && !tb_t0.ui_in[7]) begin
+  always @(posedge `PUSHLOG_TOP.clk) begin
+    if (prog_q && !`PUSHLOG_TOP.ui_in[7]) begin
       armed = 1'b1; m = 1; lo = 1'b0;
       $display("PUSHLOG-ARM %0t", $time);
     end else if (armed) m = m + 1;
-    if (tb_t0.ui_in[7]) armed = 1'b0;                 // a new load: the next fall re-arms
-    if (armed && tb_t0.ui_in[6] && !wr_q) begin       // a PUSH (WR) rise
+    if (`PUSHLOG_TOP.ui_in[7]) armed = 1'b0;                 // a new load: the next fall re-arms
+    if (armed && `PUSHLOG_TOP.ui_in[6] && !wr_q) begin       // a PUSH (WR) rise
       if (!lo) begin
-        hi = tb_t0.ui_in[4:1]; tag = {tb_t0.ui_in[5], tb_t0.ui_in[0]}; k_hi = m - 3; lo = 1'b1;
+        hi = `PUSHLOG_TOP.ui_in[4:1]; tag = {`PUSHLOG_TOP.ui_in[5], `PUSHLOG_TOP.ui_in[0]}; k_hi = m - 3; lo = 1'b1;
       end else begin
-        $display("PUSH %0d %0d %02x", k_hi, tag, {hi, tb_t0.ui_in[4:1]});
+        $display("PUSH %0d %0d %02x", k_hi, tag, {hi, `PUSHLOG_TOP.ui_in[4:1]});
         lo = 1'b0;
       end
     end
-    prog_q = tb_t0.ui_in[7];
-    wr_q   = tb_t0.ui_in[6];
+    prog_q = `PUSHLOG_TOP.ui_in[7];
+    wr_q   = `PUSHLOG_TOP.ui_in[6];
   end
 endmodule

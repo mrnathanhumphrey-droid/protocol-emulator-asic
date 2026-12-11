@@ -1,0 +1,43 @@
+{
+  "program": "i2cread",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OD",
+      1
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 100000,
+  "pushes": 18,
+  "expect_pc": "00 00 00 5B E2 C4 88 10 5B",
+  "note": "exported by fpga/host/bench.py from the program's tb_t0 simulation (fpga/sim/bench_feed.py); expect_pc = that run's first lane-0 RX bytes"
+}

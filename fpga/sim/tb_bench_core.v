@@ -13,7 +13,24 @@
  *   +T0..+T7=<hex>        the routing table bytes {2'b00, mode, pin} (board pin 0..7)
  *   +PEER=5               the SPI flash peer (tb_t0 PEER 5, mode 0, adapted to BOARD pins):
  *                         SCK = board 0, MOSI = board 1, CS = board 2, MISO driven on board 4.
- *                         +JID=<hex> (default EF4018). Any other PEER: no peer.
+ *                         +JID=<hex> (default EF4018).
+ *   +PEER=4               the MDIO PHY (tb_t0 PEER 4, IEEE 802.3 clause 22, on BOARD pins): MDC =
+ *                         board 0, MDIO = board 3 (AB21, its 4.7k pull-up). +PHYAD=<n> (default 3).
+ *                         Prints MDIO <cyc> <R|W> <phy> <reg> <data hex>, as tb_t0.
+ *   +PEER=6               the I2C target (tb_t0 PEER 6, a 24C02-style memory at +I2CA=<hex>,
+ *                         default 50; mem[10h..11h] = 5B E2), open-drain on BOARD pins: SCL =
+ *                         board 0, SDA = board 1. +STRETCH=<n> as tb_t0. Prints I2CEV lines.
+ *   +PEER=10              the DS18B20 (test/ds18b20_model.v, as test/tb_onewire.v wires it): DQ =
+ *                         board 3 (AB21; its 4.7k pull-up, a released line rising after OW_RISE_NS,
+ *                         inertial, as tb_onewire's RISE_NS), and board 4 (AB18) JUMPERED to it on
+ *                         the bench (the program's sense pin). Prints, after the run, what
+ *                         test/run_onewire.py's judge reads: the model's report (OW-T, OW-MODEL),
+ *                         OW-SAMPLE read / presence and OW-INIT (measured as tb_onewire does, from
+ *                         the BOARD pad's fall), OW-STICKY (the chip's flags, the last cycle before
+ *                         the glue holds it), and OW-BENCH: END when the once-run ended.
+ *                         Any other PEER: no peer.
+ *   +PULLUP=<hex>         board pins with a pull-up (an open-drain bus's resistor, a breakout's
+ *                         own), OR-ed with AB21's (bit 3, always). Every other pin: PULLDOWN.
  *   +LOOP=1               'G' with the loop flag (default once)
  *   +RUNCYC=<n>           cycles dumped from the release (+DUMP=<file>: one byte per cycle, bit i =
  *                         board pin i's resolved level -- bits 1 and 2 are TD+ / TD- when the table
@@ -43,6 +60,7 @@
 `timescale 1ns / 1ps
 module tb_bench_core;
   parameter integer MF           = 0;      // the core's must-fire knob (run_bench_core -P)
+  parameter integer OW_RISE_NS   = 2003;   // PEER 10: DQ's pull-up rise (run_onewire's fpga arm)
   parameter integer SIM_UART_DIV = 16;
   parameter integer SIM_BRK      = 2000;
   localparam integer DIV = SIM_UART_DIV;
@@ -60,11 +78,22 @@ module tb_bench_core;
 
   // ---- the board: each line = the glue's drive, else the peer's, else the pull ----
   reg  [7:0] peer_oe = 8'h00, peer_v = 8'h00;
-  localparam [7:0] PULL = 8'b0000_1000;   // AB21's 4.7k pull-up; PULLDOWN everywhere else
+  localparam [7:0] PULL_AB21 = 8'b0000_1000;   // AB21's 4.7k pull-up; PULLDOWN everywhere else
+  reg  [7:0] pullup_x = 8'h00;                  // +PULLUP: the bus resistors fitted on the bench
+  wire [7:0] PULL = PULL_AB21 | pullup_x;
   wire [7:0] line;
+  // PEER 10's DQ net (tb_onewire's bus): the glue's open-drain low on AB21 (1 ns off the clock edge,
+  // as tb_onewire's master pad), the part's pull, the pull-up's inertial rise; AB18 jumpered to it
+  localparam integer OW_DQ = 3, OW_SNS = 4;
+  reg  ow_on = 1'b0;
+  wire ow_m_low, ow_dev_pull, ow_dq;
+  assign #1 ow_m_low = pad_oe[OW_DQ] & ~pad_o[OW_DQ];
+  assign #(OW_RISE_NS, 0) ow_dq = ~(ow_m_low | ow_dev_pull);
+  ds18b20_model u_ds (.dq(ow_on ? ow_dq : 1'b1), .pull(ow_dev_pull));
   genvar g;
   generate for (g = 0; g < 8; g = g + 1) begin : g_line
-    assign line[g] = pad_oe[g] ? pad_o[g] : peer_oe[g] ? peer_v[g] : PULL[g];
+    assign line[g] = (ow_on && (g == OW_DQ || g == OW_SNS)) ? ow_dq
+                   : pad_oe[g] ? pad_o[g] : peer_oe[g] ? peer_v[g] : PULL[g];
   end endgenerate
   assign pad_in = line;
 
@@ -265,6 +294,158 @@ module tb_bench_core;
       sp_sck_prev = sck; sp_cs_prev = cs;
     end
   endtask
+  // ---- PEER 4: the MDIO PHY (tb_t0's, on BOARD pins: MDC 0, MDIO 3) ----
+  // tb_t0's mdio_step with its pins renamed: uo_out[1] -> line[M_MDC], uio_in[2] -> line[M_MDIO],
+  // uio_oe_tb[2] / uio_drv[2] -> peer_oe / peer_v[M_MDIO]. Nothing else changed.
+  localparam integer M_MDC = 0, M_MDIO = 3;
+  reg        md_prev;
+  integer    md_ones, md_n, md_resp, md_phy;
+  reg [31:0] md_sh;
+  reg [15:0] md_reg2, md_reg16, md_out;
+  reg [1:0]  md_op;
+  reg [4:0]  md_pa, md_ra;
+  task mdio_step;
+    reg b;
+    begin
+      if (line[M_MDC] & ~md_prev) begin
+        b = line[M_MDIO];
+        if (md_resp >= 0) begin                       // a read: drive at this rise
+          md_resp = md_resp + 1;
+          if (md_resp == 1) begin peer_oe[M_MDIO] = 1'b1; peer_v[M_MDIO] = 1'b0; end   // TA bit 2
+          else if (md_resp <= 17) peer_v[M_MDIO] = md_out[17 - md_resp];
+          else begin peer_oe[M_MDIO] = 1'b0; md_resp = -1; md_ones = 0; end
+        end else if (md_n < 0) begin                  // preamble / idle
+          if (!b && md_ones >= 32) begin md_n = 1; md_sh = 32'h0; end
+          md_ones = b ? md_ones + 1 : 0;
+        end else begin
+          md_sh = {md_sh[30:0], b};
+          md_n = md_n + 1;
+          if (md_n == 14) begin                      // ST(2nd) OP PHYAD REGAD in
+            md_op = md_sh[11:10]; md_pa = md_sh[9:5]; md_ra = md_sh[4:0];
+            if (md_op == 2'b10 && md_pa == md_phy[4:0]) begin
+              md_out = (md_ra == 5'd2) ? md_reg2 : (md_ra == 5'd16) ? md_reg16 : 16'hFFFF;
+              $display("MDIO %0d R %0d %0d %04x", cyc, md_pa, md_ra, md_out);
+              md_resp = 0; md_n = -1;
+            end else if (md_op != 2'b01 || md_pa != md_phy[4:0]) begin
+              md_n = -1; md_ones = 0;                // not ours: wait for a preamble
+            end
+          end else if (md_n == 32) begin              // a write: TA (2) + 16 data bits in
+            if (md_ra == 5'd16) md_reg16 = md_sh[15:0];
+            $display("MDIO %0d W %0d %0d %04x", cyc, md_pa, md_ra, md_sh[15:0]);
+            md_n = -1; md_ones = 0;
+          end
+        end
+      end
+      md_prev = line[M_MDC];
+    end
+  endtask
+
+  // ---- PEER 6: the I2C target (tb_t0's, open-drain on BOARD pins: SCL 0, SDA 1) ----
+  // tb_t0's i2c_step with its pins renamed: uio_in[1] / [2] -> line[I_SCL] / [I_SDA],
+  // uio_oe_tb / uio_drv -> peer_oe / peer_v (it only ever drives 0). Nothing else changed.
+  localparam integer I_SCL = 0, I_SDA = 1;
+  reg        ic_scl_p, ic_sda_p, ic_rd, ic_addr_ok;
+  integer    ic_st, ic_n, ic_str, ic_hold, ic_ptr, ic_a7;
+  reg [7:0]  ic_sh, ic_out;
+  reg [7:0]  ic_mem [0:255];
+  task i2c_step;
+    reg scl, sda;
+    begin
+      scl = (line[I_SCL] !== 1'b0); sda = (line[I_SDA] !== 1'b0);
+      if (ic_hold > 0) begin                      // clock stretch in progress
+        ic_hold = ic_hold - 1;
+        if (ic_hold == 0) peer_oe[I_SCL] = 1'b0;
+      end
+      if (scl && ic_scl_p && ic_sda_p && !sda) begin           // START (or repeated)
+        ic_st = 1; ic_n = 0; ic_sh = 8'h00; peer_oe[I_SDA] = 1'b0;
+        $display("I2CEV %0d S", cyc);
+      end else if (scl && ic_scl_p && !ic_sda_p && sda) begin  // STOP
+        ic_st = 0; peer_oe[I_SDA] = 1'b0;
+        $display("I2CEV %0d P", cyc);
+      end else if (scl && !ic_scl_p) begin                     // SCL rising: sample
+        if (ic_st == 1 || ic_st == 3) begin
+          ic_sh = {ic_sh[6:0], sda}; ic_n = ic_n + 1;
+        end else if (ic_st == 6) begin
+          if (sda) begin ic_st = 0; $display("I2CEV %0d NACK", cyc); end
+          else ic_st = 7;                                       // ACK: next byte
+        end
+      end else if (!scl && ic_scl_p) begin                     // SCL falling: drive
+        if (ic_st == 1 && ic_n == 8) begin
+          ic_addr_ok = (ic_sh[7:1] == ic_a7[6:0]); ic_rd = ic_sh[0];
+          $display("I2CEV %0d ADDR %02x", cyc, ic_sh);
+          if (ic_addr_ok) begin peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; ic_st = 2; end
+          else ic_st = 0;
+        end else if (ic_st == 3 && ic_n == 8) begin
+          $display("I2CEV %0d W %02x", cyc, ic_sh);
+          if (ic_ptr < 0) ic_ptr = ic_sh; else begin ic_mem[ic_ptr] = ic_sh; ic_ptr = (ic_ptr + 1) % 256; end
+          peer_oe[I_SDA] = 1'b1; peer_v[I_SDA] = 1'b0; ic_st = 4;
+        end else if (ic_st == 2 || ic_st == 4) begin            // end of our ACK clock
+          peer_oe[I_SDA] = 1'b0;
+          if (ic_str > 0) begin peer_oe[I_SCL] = 1'b1; peer_v[I_SCL] = 1'b0; ic_hold = ic_str; end
+          if (ic_st == 2 && ic_rd) begin
+            ic_st = 5; ic_n = 0; ic_out = ic_mem[ic_ptr];
+            $display("I2CEV %0d R %02x", cyc, ic_out);
+            ic_ptr = (ic_ptr + 1) % 256;
+            peer_oe[I_SDA] = !ic_out[7]; peer_v[I_SDA] = 1'b0; ic_n = 1;
+          end else begin
+            if (ic_st == 2) ic_ptr = -1;                        // a write: the pointer next
+            ic_st = 3; ic_n = 0; ic_sh = 8'h00;
+          end
+        end else if (ic_st == 5) begin
+          if (ic_n < 8) begin peer_oe[I_SDA] = !ic_out[7 - ic_n]; peer_v[I_SDA] = 1'b0; ic_n = ic_n + 1; end
+          else begin peer_oe[I_SDA] = 1'b0; ic_st = 6; end      // release for the master's ACK
+        end else if (ic_st == 7) begin                          // after the master's ACK
+          ic_out = ic_mem[ic_ptr];
+          $display("I2CEV %0d R %02x", cyc, ic_out);
+          ic_ptr = (ic_ptr + 1) % 256;
+          peer_oe[I_SDA] = !ic_out[7]; peer_v[I_SDA] = 1'b0; ic_n = 1; ic_st = 5;
+        end
+      end
+      ic_scl_p = scl; ic_sda_p = sda;
+    end
+  endtask
+
+  // ---- PEER 10: the master-side timing, tb_onewire's measurement on the board pad ----
+  realtime ow_t_mfall = 0, ow_t_mrise = 0, ow_t_rel = 0, ow_ts = 0;
+  reg      ow_want_pres = 1'b0;
+  integer  ow_n_rd = 0, ow_n_pr = 0, ow_n_in = 0;
+  real     ow_rd_mn = 0, ow_rd_mx = 0, ow_pr_mn = 0, ow_pr_mx = 0, ow_in_mn = 0, ow_in_mx = 0;
+  reg [3:0] ow_stk = 4'h0;                 // {underrun, rx_drop, config_err, tx_full}
+  // the model's read states, as literals (tb_onewire's: S_TXROM 3, S_TXSP 4, S_CONV 5, S_PRES 7)
+  wire ow_reading = (u_ds.state == 3) || (u_ds.state == 4) || (u_ds.state == 5);
+  always @(posedge ow_m_low) ow_t_mfall = $realtime;
+  always @(negedge ow_m_low) begin
+    ow_t_mrise = $realtime;
+    if (ow_on && ow_reading && ow_t_mrise - ow_t_mfall < 60000.0) begin
+      if (ow_n_in == 0 || ow_t_mrise - ow_t_mfall < ow_in_mn) ow_in_mn = ow_t_mrise - ow_t_mfall;
+      if (ow_n_in == 0 || ow_t_mrise - ow_t_mfall > ow_in_mx) ow_in_mx = ow_t_mrise - ow_t_mfall;
+      ow_n_in = ow_n_in + 1;
+    end
+  end
+  always @(u_ds.state) if (ow_on && u_ds.state == 7) begin
+    ow_t_rel = u_ds.t_rst_rise; ow_want_pres = 1'b1;
+  end
+  // the sample instant: lane 0's SHIFTIN writeback minus the chip's 2-flop input synchroniser
+  // (the pad goes RAW into uio_in, so the synchroniser is the only one)
+  always @(posedge clk) if (ow_on && dut.chip.rst_n === 1'b1 && dut.chip.u_eng.st === 2'd2
+                            && dut.chip.u_eng.cur == 0 && dut.chip.u_eng.a_op === 3'd2) begin
+    ow_ts = $realtime - 2.0 * PE_CLK_NS;
+    if (ow_want_pres) begin
+      ow_want_pres = 1'b0;
+      if (ow_n_pr == 0 || ow_ts - ow_t_rel < ow_pr_mn) ow_pr_mn = ow_ts - ow_t_rel;
+      if (ow_n_pr == 0 || ow_ts - ow_t_rel > ow_pr_mx) ow_pr_mx = ow_ts - ow_t_rel;
+      ow_n_pr = ow_n_pr + 1;
+    end else if (ow_reading && ow_ts - ow_t_mfall < 60000.0) begin
+      if (ow_n_rd == 0 || ow_ts - ow_t_mfall < ow_rd_mn) ow_rd_mn = ow_ts - ow_t_mfall;
+      if (ow_n_rd == 0 || ow_ts - ow_t_mfall > ow_rd_mx) ow_rd_mx = ow_ts - ow_t_mfall;
+      ow_n_rd = ow_n_rd + 1;
+    end
+  end
+  // the chip's sticky flags, the last cycle it runs (the glue holds it in reset after a run)
+  always @(negedge clk) if (ow_on && run_armed && dut.chip.rst_n === 1'b1)
+    ow_stk = {dut.chip.u_eng.lane_underrun[0], dut.chip.rx_drop_sticky,
+              dut.chip.u_eng.config_err, dut.chip.tx_full_sticky};
+
   // the peer and the dump run from the release (the monitor's run_armed), on falling edges,
   // after the monitor has sampled the pads
   always @(negedge clk) begin
@@ -272,6 +453,9 @@ module tb_bench_core;
     if (run_armed && !sp_on) begin
       sp_on = 1'b1; cyc = 0;
       sp_sck_prev = line[P_SCK]; sp_cs_prev = line[P_CS]; sp_n = 0; sp_k = 0; sp_resp = 1'b0;
+      md_prev = line[M_MDC]; md_ones = 0; md_n = -1; md_resp = -1;
+      md_reg2 = 16'h0141; md_reg16 = 16'h0000;
+      ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
     end
     if (sp_on) begin
       cyc = cyc + 1;
@@ -280,6 +464,8 @@ module tb_bench_core;
       // spurious rising edge and run_10baset's first_frame_cut cut the frame off before it began)
       if (fd != 0 && cyc > 1 && nd < runcyc) begin $fwrite(fd, "%c", line); nd = nd + 1; end
       if (peer == 5) spi_step;
+      else if (peer == 4) mdio_step;
+      else if (peer == 6) i2c_step;
     end
   end
 
@@ -294,6 +480,13 @@ module tb_bench_core;
     if (!$value$plusargs("RELOADCHK=%d", reload)) reload = 0;
     if (!$value$plusargs("LOOP=%d", loopf)) loopf = 0;
     if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
+    if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
+    if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
+    if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
+    if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;
+    ow_on = (peer == 10);
+    for (i = 0; i < 256; i = i + 1) ic_mem[i] = i[7:0] ^ 8'hA5;     // tb_t0's memory image
+    ic_mem[16] = 8'h5B; ic_mem[17] = 8'hE2;
     if (!$value$plusargs("T0=%h", b)) b = 0; tbl_run[7:0]   = b;
     if (!$value$plusargs("T1=%h", b)) b = 0; tbl_run[15:8]  = b;
     if (!$value$plusargs("T2=%h", b)) b = 0; tbl_run[23:16] = b;
@@ -392,6 +585,16 @@ module tb_bench_core;
       end
     end
     if (fd != 0) $fclose(fd);
+    if (ow_on) begin
+      u_ds.report;
+      $display("OW-SAMPLE read n=%0d min_ns=%0.1f max_ns=%0.1f hi_ns=15000.0", ow_n_rd, ow_rd_mn, ow_rd_mx);
+      $display("OW-SAMPLE presence n=%0d min_ns=%0.1f max_ns=%0.1f lo_ns=60000.0 hi_ns=75000.0",
+               ow_n_pr, ow_pr_mn, ow_pr_mx);
+      $display("OW-INIT n=%0d min_ns=%0.1f max_ns=%0.1f lo_ns=1000.0", ow_n_in, ow_in_mn, ow_in_mx);
+      $display("OW-STICKY underrun=%0b rx_drop=%0b config_err=%0b tx_full=%0b",
+               ow_stk[3], ow_stk[2], ow_stk[1], ow_stk[0]);
+      if (!norun && dut.ended === 1'b1) $display("OW-BENCH: END");
+    end
     $display("DUMPN %0d", nd);
     $display("BENCH-MON fails=%0d", mfails);
     if (fails == 0) $display("BENCH-CORE: ok -- refusals, load, table, feed, run, readback");

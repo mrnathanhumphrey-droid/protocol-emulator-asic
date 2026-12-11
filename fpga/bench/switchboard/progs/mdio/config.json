@@ -1,0 +1,43 @@
+{
+  "program": "mdio",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 46000,
+  "pushes": 18,
+  "expect_pc": "2F BB FF 00 50 7F 2F BB FF",
+  "note": "exported by fpga/host/bench.py from the program's tb_t0 simulation (fpga/sim/bench_feed.py); expect_pc = that run's first lane-0 RX bytes"
+}

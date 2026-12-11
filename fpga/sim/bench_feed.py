@@ -28,7 +28,7 @@ later) or is a loop's period. Here it is max(NCYC, last push + 14): the recordin
     (`overfill` refuses to build it if the recorded schedule leaves less room than that).
 
 Usage (a helper; run_bench_core.py imports it):
-    python fpga/sim/bench_feed.py spiflash|10baset [--out DIR]
+    python fpga/sim/bench_feed.py spiflash|10baset|nec|nec_carrier|i2s|mdio|i2cread|onewire [--out DIR]
 """
 from __future__ import annotations
 
@@ -60,9 +60,20 @@ def tbyte(mode, pin):
 
 def _programs():
     """name -> how to run it on tb_t0 and how to route it on the switchboard. Imported lazily:
-    each runner sets up its own path and stdout on import."""
+    each runner sets up its own path and stdout on import.
+
+    Keys: gen / name / image (the runner's scratch-generator id, file name, image builder),
+    ncyc (the recording's and the bench run's length), t0_plus (tb_t0's plusargs: the runner's
+    own), table (8 board-pin bytes), bench_plus (tb_bench_core's plusargs: its peer and pulls),
+    and optionally lag (cycles every push after the first two is moved LATER: see `lagged`)."""
     import run_spiflash as SF            # noqa: E402
     import run_10baset as E              # noqa: E402
+    import run_nec as NEC                # noqa: E402
+    import run_i2s as I2S                # noqa: E402
+    import run_mdio as MD                # noqa: E402
+    import run_i2cread as IC             # noqa: E402
+    nec_base = NEC.baseband_feed()
+    nec_car = NEC.carrier_feed()
     return {
         # SCK = uo_out[1] (pin 9) -> J11 B20 (0), MOSI = uo_out[2] (10) -> J11 A20 (1),
         # CS = uo_out[3] (11) -> AA20 (2), MISO = uio[0] <- AB18 (4)
@@ -76,14 +87,122 @@ def _programs():
         # must-fire window: the first frame and its link pulse.
         "10baset": dict(gen=E.GEN, name="eth_bench.hex", image=E.image, ncyc=12000,
                         t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(E.feed()),
-                                             "+FEEDHEX=%s" % _eth_feed(tmp, E.feed())],
+                                             "+FEEDHEX=%s" % _hexfeed(tmp, "eth_feed.hex", E.feed())],
                         table=[0, tbyte(PP, 9), tbyte(PP, 10), 0, 0, 0, 0, 0],
                         bench_plus=[]),
+        # NEC IR, baseband (run_nec's first arm, the IR receiver module's output form):
+        # OUT = uo_out[1] (9) -> J11 A20 (1), PP. One whole frame: run_nec's own ncyc.
+        "nec": dict(gen=NEC.GEN, name="nec_bench.hex", image=lambda: NEC.image(NEC.unit_program(NEC.UNIT)),
+                    ncyc=(len(NEC.frame_units()) + 8 + 4) * NEC.UNIT + 3000,
+                    t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(nec_base),
+                                         "+FEEDHEX=%s" % _hexfeed(tmp, "nec_feed.hex", nec_base)],
+                    table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0],
+                    bench_plus=[]),
+        # NEC IR, the 38 kHz carrier (run_nec's second arm: what drives an IR LED): the same pin,
+        # the first NCARRIER_UNITS units, run_nec's own length
+        "nec_carrier": dict(gen=NEC.GEN, name="nec_carrier_bench.hex",
+                            image=lambda: NEC.image(NEC.carrier_program(), d=NEC.HALF),
+                            ncyc=NEC.NCARRIER_UNITS * 43 * NEC.HALF + 3000,
+                            t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(nec_car),
+                                                 "+FEEDHEX=%s" % _hexfeed(tmp, "nec_carrier_feed.hex",
+                                                                          nec_car)],
+                            table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0],
+                            bench_plus=[]),
+        # I2S to a PCM5102A: BCLK = uo_out[1] (9) -> J11 B20 (0), SD = uo_out[2] (10) -> J11 A20
+        # (1), WS = uo_out[3] (11) -> AA20 (2), all PP. run_i2s's own length (4 frames + 3000).
+        "i2s": dict(gen=I2S.GEN, name="i2s_bench.hex", image=I2S.image, ncyc=4 * I2S.FRAME + 3000,
+                    t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(I2S.FEED),
+                    table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, 0, 0, 0, 0],
+                    bench_plus=[]),
+        # MDIO clause 22 (a LAN8720 on the bench): MDC = uo_out[1] (9) -> J11 B20 (0), PP;
+        # MDIO = uio[2] <-> AB21 (3), OD -- AB21's own 4.7k pull-up is the bus pull-up (the
+        # bench models it: PULL bit 3). The PHY model is tb_t0's PEER 4 on those board pins.
+        "mdio": dict(gen=MD.GEN, name="mdio_bench.hex", image=MD.image, ncyc=MD.NCYC,
+                     t0_plus=lambda tmp: ["+PEER=4"] + T.feed_args(MD.FEED),
+                     table=[tbyte(PP, 9), 0, 0, tbyte(OD, MD.MDIO), 0, 0, 0, 0],
+                     bench_plus=["+PEER=4"]),
+        # I2C read, 100 kHz: SCL = uio[1] <-> J11 B20 (0), SDA = uio[2] <-> J11 A20 (1), both OD
+        # with a modelled pull-up on each (+PULLUP=03: on the bench, the breakout's resistors).
+        # The target is tb_t0's PEER 6 on those board pins. LAG: see `lagged` -- the chip's
+        # clocked shifts park on the OBSERVED SCL rise, which the board's registered pads (and,
+        # on the bench, the bus's RC rise) make later than on tb_t0, so the pops drift late.
+        "i2cread": dict(gen=IC.GEN, name="i2cread_bench.hex", image=IC.image, ncyc=IC.NCYC,
+                        t0_plus=lambda tmp: ["+PEER=6"] + T.feed_args(IC.FEED),
+                        table=[tbyte(OD, IC.SCL), tbyte(OD, IC.SDA), 0, 0, 0, 0, 0, 0],
+                        bench_plus=["+PEER=6", "+PULLUP=03"], lag=LAG_I2C),
+        # 1-Wire DS18B20, READ ROM (run_onewire's `fpga` arm: the PA100T image, 2 us init, 13 us
+        # sample, ROM_TXN): DQ = uio[2] (Q) <-> AB21 (3), OD -- AB21's 4.7k is the DS18B20's
+        # pull-up; the sense pin uio[3] (S) <- AB18 (4), IN, which the BENCH JUMPERS TO AB21 (the
+        # program samples on S: tb_onewire wires one DQ net to both). Recorded on tb_onewire
+        # (not tb_t0): see `_ow_record`. No lag: the slots are self-timed, the pops are the chip's.
+        "onewire": dict(gen="run_onewire", name="ow_bench.hex", record=_ow_record,
+                        table=[0, 0, 0, tbyte(OD, 2), tbyte(IN, 3), 0, 0, 0],
+                        bench_plus=["+PEER=10"]),
     }
 
 
-def _eth_feed(tmp, f):
-    p = os.path.join(tmp, "eth_feed.hex")
+#: tb_onewire's tail after the feed is consumed (its `repeat (6400) @(negedge clk)`)
+OW_TAIL = 6400
+OW_VARIANT, OW_RISE_NS = "fpga", 2003
+
+
+def _ow_record(tmp, _vvp=None):
+    """THE 1-WIRE RECORDING: test/tb_onewire.v + pushlog_mon (root tb_onewire), built as
+    run_onewire builds its `fpga` arm (RISE 2003 ns, the board's clock period, part offset 0),
+    run with run_onewire's own image (onewire.build("fpga")) and feed (ROM_TXN; POLLIDX past the
+    end: no poll). -> (img, pushes, out, rx, ncyc, extra) -- ncyc = the last push's end + the
+    bench's 6,400-cycle tail; extra = the receive map (run_onewire.judge's input)."""
+    import onewire                       # noqa: E402
+    import run_onewire as RO             # noqa: E402
+    import clock                         # noqa: E402
+    img = os.path.join(tmp, "ow_bench.hex")
+    onewire.write_hex(img, onewire.build(OW_VARIANT))
+    sim_run.scratch_image("run_onewire", img)
+    lines, rxmap = onewire.engine(OW_VARIANT).feed_file(RO.ROM_TXN)
+    fpath = os.path.join(tmp, "onewire_feed12.hex")
+    with open(fpath, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("\n".join(lines) + "\n")
+    vvp = os.path.join(tmp, "ow_pushlog.vvp")
+    ps = RO.variant_ps(OW_VARIANT)
+    r = T.run([tool("iverilog"), "-g2012", "-I", T.ROOT, "-o", vvp, "-s", "tb_onewire",
+               "-s", "pushlog_mon", "-DPUSHLOG_TOP=tb_onewire", "-DPE_CLK_PS=%d" % ps,
+               "-Ptb_onewire.RISE_NS=%d" % OW_RISE_NS, "-Ptb_onewire.T_PH_NS=0"]
+              + RO.CE5_SIM_SOURCES + [LOGGER])
+    if r.returncode != 0:
+        raise RuntimeError("build %s failed: %s" % (vvp, (r.stdout + r.stderr)[-600:]))
+    rel = lambda q: os.path.abspath(q).replace(os.sep, "/")   # tmp may sit on another drive
+    args = [vvp, "+IMG=" + rel(img), "+NBYTES=%d" % RO._STORE_BYTES, "+FEED=" + rel(fpath),
+            "+NFEED=%d" % len(lines), "+POLLIDX=%d" % len(rxmap)]
+    r = T.run(sim_run.vvp(args, images=[rel(img)]), timeout=T.SIM_TIMEOUT_S)
+    out = r.stdout + r.stderr
+    pushes = [(int(k), int(t), int(b, 16))
+              for k, t, b in re.findall(r"^PUSH (-?\d+) (\d) ([0-9a-f]{2})$", out, re.M)]
+    rx = [int(v, 16) for _i, v in re.findall(r"^OW-RX (\d+) ([0-9a-f]{2})", out, re.M)]
+    ncyc = (pushes[-1][0] + PUSH_CYC + OW_TAIL) if pushes else 0
+    return img, pushes, out, rx, ncyc, dict(rxmap=rxmap)
+
+
+#: run_i2cread's lag (cycles): far below one I2C byte (9 clocked bits x 2 d = ~5,400 cycles at
+#: d = 302) and far above the simulated drift (~1 cycle a parked rise, ~50 rises a transaction)
+LAG_I2C = 1500
+
+
+def lagged(pushes, lag):
+    """PEER-PACED PROGRAMS (spec §2c's "margin"): every push after the first two (the queue's
+    prefill, made before the program's first pop) moves `lag` cycles LATER. host_feed.vh tops a
+    queue up the moment a pop makes room, so on tb_t0 each later push sits a few cycles behind a
+    pop; when the chip's pops come later on the board (a clocked shift parks on an observed edge
+    that the registered pads delay), the recorded cycle would find the queue still full
+    (TX-full). Late by `lag` instead: the queue's second slot still holds the next byte, so the
+    push only has to land before THAT one is consumed -- the run's underrun bit is the check.
+    Order and spacing are kept (a uniform shift)."""
+    if not lag:
+        return list(pushes)
+    return list(pushes[:2]) + [(k + lag, t, b) for k, t, b in pushes[2:]]
+
+
+def _hexfeed(tmp, name, f):
+    p = os.path.join(tmp, name)
     with open(p, "w", encoding="ascii", newline="\n") as fh:
         fh.write("\n".join("%02x" % b for b in f) + "\n")
     return p
@@ -167,15 +286,22 @@ def derive(prog, tmp, vvp=None):
     """Write the program's image (under its own runner's scratch-generator id), record its push
     schedule on tb_t0, and return what the switchboard run needs."""
     P = _programs()[prog]
-    img = T.write(P["gen"], tmp, P["name"], P["image"]())
-    if vvp is None:
-        vvp = os.path.join(tmp, "t0_pushlog.vvp")
-        build_logger(vvp)
-    pushes, out, rx = record(vvp, img, P["ncyc"], P["t0_plus"](tmp))
-    entries = with_mark(pushes, P["ncyc"])
-    return dict(img=img, entries=entries, problems=problems(entries), ncyc=P["ncyc"],
-                table=P["table"], bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
-                vvp=vvp)
+    extra = {}
+    if "record" in P:                    # a program recorded on its own bench (1-Wire)
+        img, pushes, out, rx, ncyc, extra = P["record"](tmp)
+    else:
+        img = T.write(P["gen"], tmp, P["name"], P["image"]())
+        if vvp is None:
+            vvp = os.path.join(tmp, "t0_pushlog.vvp")
+            build_logger(vvp)
+        ncyc = P["ncyc"]
+        pushes, out, rx = record(vvp, img, ncyc, P["t0_plus"](tmp))
+    entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
+    d = dict(img=img, entries=entries, problems=problems(entries), ncyc=ncyc,
+             table=P["table"], bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
+             vvp=vvp, lag=P.get("lag", 0), raw_pushes=pushes)
+    d.update(extra)
+    return d
 
 
 def main():

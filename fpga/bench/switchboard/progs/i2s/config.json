@@ -1,0 +1,43 @@
+{
+  "program": "i2s",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "PP",
+      11
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 32952,
+  "pushes": 20,
+  "expect_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's tb_t0 simulation (fpga/sim/bench_feed.py); expect_pc = that run's first lane-0 RX bytes"
+}
