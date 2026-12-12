@@ -175,7 +175,7 @@ jobs:
 
   meta-slow:
     # ⛔⛔ 11-25 option 1: NOT one job per seam (47 jobs per push was the spike). The seams run in sequential
-    # parts after the shards, one runner at a time; gate_meta's own per-seam limit (30 min) still applies inside.
+    # parts after the shards, one runner at a time; gate_meta's own per-seam limit (60 min, SLOW_SEAM_S) still applies inside.
     needs: [meta-seams, test]
     if: always() && github.event_name == 'workflow_dispatch' && needs.meta-seams.result == 'success'
     name: meta-slow (${{ matrix.part.name }})

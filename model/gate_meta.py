@@ -450,11 +450,14 @@ CI_INPUTS_NOT_NEEDED = {("model/gate_halt_reset.py", "gate_halt_reset.check_text
 #: on an empty file (CI 48851775204, full-1: sim_run.check, JSONDecodeError, calls=None).
 #: Their seams run one after another, in ONE pool task; every other seam keeps its own task.
 SELF_EXCLUSIVE = {"model/gate_sim_runs.py"}
-#: per-seam limits above the slow tier's 1800 s, each with its measured run time. run_pit_s0's
-#: stubbed run took 26.6 min (CI 48752365673 meta-1, green) and >30 min on the same code
-#: (CI 48851775204 meta-1: "timed out after 1800s") -- runner-speed spread on a seam at 89 % of
-#: its limit. 3600 s; meta-slow's job limit (330 min) holds it with room.
-SEAM_TIMEOUT = {"run_pit_s0.table_problems": 3600}
+#: THE SLOW TIER'S PER-SEAM LIMIT IS 3600 s (12-12), about twice the slowest seam ever measured. It was
+#: 1800 s, and CI runners vary: meta-2's whole job ran 128 / 153 / 221 min on the same code (48752365673,
+#: 48851775204, 48955810434), its slowest seam uart_rx.build 16.8 / 20.9 / 30.0 min -- the third killed at
+#: the limit; run_pit_s0.table_problems went 26.6 -> >30 min the same way (48851775204 meta-1). meta-slow's
+#: job limit (330 min) still bounds a part. SEAM_TIMEOUT: a seam that needs MORE than the tier's limit,
+#: each with its measured time (none today).
+SLOW_SEAM_S = 3600
+SEAM_TIMEOUT = {}
 
 
 def batches(todo):
@@ -615,7 +618,7 @@ def main() -> int:
     print("=" * 78)
     print("  %s: %d seam(s) over %d gate(s), %d job(s)"
           % ("seam " + seam if seam else "tier " + tier, len(todo), len({g for g, _s, _p in todo}), jobs))
-    timeout = 1800 if tier != "fast" or seam is not None else 600
+    timeout = SLOW_SEAM_S if tier != "fast" or seam is not None else 600
     with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
         results = [r for batch in ex.map(
             lambda rows: [one(g, sm, pol, SEAM_TIMEOUT.get(sm, timeout)) for g, sm, pol in rows],
