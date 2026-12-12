@@ -1,0 +1,20 @@
+# V21-7 step C must-fires (--mutate-pw / --mutate-reg, each required to FAIL by counterexample): v2.1's pe_pit_s12 at PW = 0 == v2's,
+# by register correspondence + the width class held at 0 (formal/make_s12off_miter.py).
+# Run: python formal/make_s12off_miter.py --mutate-pw && sby -f formal/s12off_equiv_mut.sby
+[options]
+mode prove
+depth 3
+
+[engines]
+smtbmc yices
+
+[script]
+read -formal -DSYNTHESIS s12off_gold_mut.v
+read -formal -DSYNTHESIS s12off_gate_mut.v
+read -formal -DSYNTHESIS s12off_miter_mut.sv
+prep -top s12off_miter
+
+[files]
+build/s12off_gold_mut.v
+build/s12off_gate_mut.v
+build/s12off_miter_mut.sv
