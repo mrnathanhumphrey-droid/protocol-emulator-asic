@@ -161,6 +161,11 @@ def scan(dirs=DIRS, arms=True, generate=True):
             dups.append((name, keep, other))
         paths[name] = keep
     sniff = {n: p for n, p in paths.items() if _is_sniff(p)}
+    for n, p in sniff.items():          # v2.1 ruling Q8: byte 2 is the prescale s, its high nibble 0
+        b2 = _sniff_byte(p, 2)
+        if b2 is not None and b2 & 0xF0:
+            probs.append("%s: SNIFF image byte 2 = 0x%02X -- the prescale is the low nibble, the high "
+                         "nibble must be 0 (the RTL ignores it; the toolchain refuses it)" % (n, b2))
     for n in sniff:
         del paths[n]
     return Universe(paths, dups, probs, sniff)
@@ -168,6 +173,22 @@ def scan(dirs=DIRS, arms=True, generate=True):
 
 #: the SNIFF magic (src/project.v SNIFF_HI / SNIFF_LO) at the v2 magic's bytes
 SNIFF_MAGIC, SNIFF_AT = (0x53, 0x4E), 30
+
+
+def _sniff_byte(path, i):
+    """byte i of a byte-per-line .hex image (None if it is not there or not hex)"""
+    toks = []
+    with open(path, encoding="ascii", errors="replace") as fh:
+        for ln in fh:
+            ln = ln.split("//")[0].strip()
+            if ln and not ln.startswith("@"):
+                toks += ln.split()
+            if len(toks) > i:
+                break
+    try:
+        return int(toks[i], 16)
+    except (IndexError, ValueError):
+        return None
 
 
 def _is_sniff(path):

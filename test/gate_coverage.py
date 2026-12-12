@@ -858,7 +858,20 @@ TOGGLE_CEILING = {
     # class's rarer paths (pw_min, pw_o78, pw_co, pw_18a/b, pw_v1/v2/on one edge each), OWED to V21-8's
     # s > 0 and width cases; -36 PAID -- acc_bk / acc_s2 / acc_s3 / p16 bits the width passes now drive
     # (6 of them were capacity-bound UNREACHABLE entries, removed below), pe_pit_s0 four_h/two_h/half/med0
-    "src/project.v": 1841,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17
+    # 1841 -> 1832 (-9) 12-12, V21-8: the four new run_pit_s12 cases (s12_pw_short, s12_pw_ovf,
+    # s12_pre4_servo, s12_pre15_fast) pay pe_pit pmask[8..14] 0->1, pre_cfg[2] 0->1 and pit_pre[2] 0->1
+    # (measured: those cases' own rand-reset +0 coverage files from a local sweep on CI's Verilator; the
+    # rest of the list cannot move, the change only adds arms). The 72 v2.1 rows still listed, by class:
+    #   STRUCTURAL, never toggled in any run (35): pe_pit tinc[1..15] both edges (tinc = {0, tick} in the
+    #     shipped build; the counted-cycles form is M_PIT_PRE_AFTER_SAT's plant only); pe_pit_s12
+    #     pw_18a[0] / pw_18b[0] both edges (18 x = 16 x + 2 x: bit 0 is 0 in both terms); pw_on 1->0
+    #     (the constant PW != 0).
+    #   REACHABLE, NOT EXERCISED (24): pmask[1..14] / pre_cfg[1..3] / pit_pre[1..3] 1->0 need a second
+    #     SNIFF image with a smaller prescale in one run (no bench reloads one); pw_2nd / pw_bok / pw_v1 /
+    #     pw_v2 1->0 need a second width-class attempt after one that set them. OWED to V21-8's follow-up.
+    #   HIGH COUNT BITS (13): pw_co[8], pw_min[5..8], pw_o78[7..8] -- counts of one wire's intervals in
+    #     the hundreds; a capacity bound or a case, OWED to V21-8's follow-up.
+    "src/project.v": 1832,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17; 12-11 v2.1 +81 NEW -36 PAID; 12-12 V21-8 cases -9
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -1241,16 +1254,10 @@ CLASSIFIED[('src/project.v', 467, 'v_branch', 'cond_else')] = (
     "only EN_PITW = 1 and this arm (the prescaler forced to 0) is constant-false in it. In the EN_PITW = 0 "
     "build it is the arm that runs; that build is proven equal to v2 by the split equivalence (V21-7, "
     "package B, eq_v21b_pitw0) rather than by the sweep.")
-CLASSIFIED[('src/project.v', 3051, 'v_line', 'elsif')] = (
-    OWED, "OWED to the sweep (v2.1 width class, 12-10): first seen by CI run 48632088609's sweep on a1/v21 8df587a. Retired by a run_pit_s12 width case (V21-8, agent 1) that drives: the width walk's undivided path (S_PW0's ranging, an other-level pass, or S_PW1 with no band) meeting a non-OVF interval at phase 0, so the walk reaches the level compare -- or, if no capture can, by a written reason it is unreachable replacing this entry.")
-CLASSIFIED[('src/project.v', 3258, 'v_branch', 'if')] = (
-    OWED, "OWED to the sweep (v2.1 width class, 12-10): first seen by CI run 48632088609's sweep on a1/v21 8df587a. Retired by a run_pit_s12 width case (V21-8, agent 1) that drives: S_PW0 ending with fewer than 16 width samples at the measured level (pw_c < 16: a short burst), so the class steps to the next level without a band -- or, if no capture can, by a written reason it is unreachable replacing this entry.")
 CLASSIFIED[('src/project.v', 3291, 'v_branch', 'else')] = (
-    OWED, "OWED to the sweep (v2.1 width class, 12-10): first seen by CI run 48632088609's sweep on a1/v21 8df587a. Retired by a run_pit_s12 width case (V21-8, agent 1) that drives: S_PW2 (the second band's mean) entered with a zero count in that band, so no divide is started -- or, if no capture can, by a written reason it is unreachable replacing this entry.")
+    UNREACHABLE, "S_PW2 entered with an empty second band (`PW_C == 0`; V21-8, 12-12, replacing the 12-10 OWED entry as it allowed). S_PW2 is entered only with `PW_B < PW_BMAX` (S_PW1D), and `PW_B` starts each S_PW1 at 0xFFFF, so it holds b, a carrier-level non-OVF interval of this capture that missed band(a). S_PW2's walk revisits that interval: not OVF (b < 25 890), not S_PW0, not `pw_oth`, so it takes the divided path with dv_q = 16 b, dv_d = p16 = `pw_18b` = 18 b. Quotient 0, remainder 16 b; `rnd_c` (32 b >= 18 b) rounds up, so `m_r` = 1 with `err` = 18 b - 16 b = 2 b, and `hit` ({err, 3'b0} = 16 b <= 18 b) holds: b is a member of its own band and `PW_C` >= 1 at `pass_end`. (b < 25 890 keeps 16 b and 18 b inside dv_q / p16.) model/pit_pw_golden.py's band(b, b) is the same arithmetic: m = (16 b + 9 b) // 18 b = 1, |16 b - 18 b| * 8 <= 18 b.")
 ANCHOR_TEXT.update({
     ('src/project.v', 467): "if (ptr == {{(AW-2){1'b0}}, 2'b10}) pit_pre <= (EN_PITW != 0) ? uio_q1[3:0] : 4'h0;",
-    ('src/project.v', 3051): "if (x_iv == OVF) `PW_XP <= 16'hFFFF;",
-    ('src/project.v', 3258): "if (pw_c < 9'd16) `PW_NEXT",
     ('src/project.v', 3291): "if (`PW_C != 9'd0) begin",
 })
 

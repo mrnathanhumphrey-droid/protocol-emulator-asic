@@ -66,6 +66,10 @@ RNG = random.Random(20261028)
 
 
 def sniff_image(mask, b=0, pre=0):
+    # v2.1 ruling Q8: the RTL latches byte 2's low nibble only; a non-zero high nibble is REFUSED here
+    # (and by image_universe's scan), never written for the chip to ignore
+    if not 0 <= pre <= 15:
+        raise ValueError("SNIFF image byte 2: prescale %r is not 0..15 (the high nibble must be 0)" % (pre,))
     img = bytearray(I.STORE_BYTES)
     img[0] = mask
     img[1] = b                             # the budget: 2^b cycles, 0 = off
@@ -521,6 +525,19 @@ def main() -> int:
                                      else "*** SURVIVED on %s ***" % ", ".join(missed)))
         if missed:
             probs.append("%s survived on %s" % (define, ", ".join(missed)))
+    # v2.1 ruling Q8: the image builder refuses a prescale the chip would not latch (byte 2's high nibble)
+    for pre_bad in (16, 0x14, -1):
+        try:
+            sniff_image(0x01, 0, pre_bad)
+            red = False
+        except ValueError:
+            red = True
+        print("    %-18s %-36s %s" % ("Q8 pre=%d" % pre_bad, "SNIFF image refuses a prescale outside 0..15",
+                                     "red ok" if red else "*** ACCEPTED ***"))
+        if not red:
+            probs.append("sniff_image accepted prescale %d (ruling Q8)" % pre_bad)
+    if sniff_image(0x01, 0, 15)[2] != 15:
+        probs.append("sniff_image did not write prescale 15 to byte 2 (the Q8 control)")
     print()
     for p_ in probs:
         print("  *** " + p_)

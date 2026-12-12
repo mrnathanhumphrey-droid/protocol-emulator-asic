@@ -58,10 +58,11 @@ def frozen_model():
     return pit_golden
 
 
-def stored_capture(log, lv0, budget=None, ncyc=None):
+def stored_capture(log, lv0, budget=None, ncyc=None, pre=0):
     """the capture stage 0 reads: [(t, mask, levels after)] decoded from the
-    stored bytes, or None if the capture never stopped (stage 0 never runs)."""
-    cap_bytes, n, _ovf, why = PG.encode(log, budget, ncyc)
+    stored bytes, or None if the capture never stopped (stage 0 never runs).
+    pre = s (v2.1): the stored intervals are in ticks of 2^s cycles, so t is in ticks."""
+    cap_bytes, n, _ovf, why = PG.encode(log, budget, ncyc, pre)
     if why is None:
         return None
     recs, _k = PG.decode(cap_bytes, n)

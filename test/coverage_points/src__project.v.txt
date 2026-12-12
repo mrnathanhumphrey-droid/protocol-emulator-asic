@@ -1,5 +1,5 @@
-# uncovered toggle points of src/project.v: 1841 -- the list behind its TOGGLE_CEILING
-# data: CI suite 48752365673 on a1/v21 374b018 (12-11), cov shard's printed NEW / PAID rows applied to the 12-08 VER-3 list (that shard uploads no merged.dat; every row is in its log)
+# uncovered toggle points of src/project.v: 1832 -- the list behind its TOGGLE_CEILING
+# data: CI suite 48752365673 on a1/v21 374b018 (12-11), cov shard's printed NEW / PAID rows applied to the 12-08 VER-3 list (that shard uploads no merged.dat; every row is in its log); 12-12 V21-8: the 9 rows the four new run_pit_s12 cases toggle at rand-reset +0 removed (local sweep, the cases' own coverage files; the rest of the list unchanged by construction: the commit only adds arms)
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
@@ -299,15 +299,10 @@
 1 pe_pit n_whole[8]:1->0
 1 pe_pit n_whole[9]:0->1
 1 pe_pit n_whole[9]:1->0
-1 pe_pit pmask[10]:0->1
 1 pe_pit pmask[10]:1->0
-1 pe_pit pmask[11]:0->1
 1 pe_pit pmask[11]:1->0
-1 pe_pit pmask[12]:0->1
 1 pe_pit pmask[12]:1->0
-1 pe_pit pmask[13]:0->1
 1 pe_pit pmask[13]:1->0
-1 pe_pit pmask[14]:0->1
 1 pe_pit pmask[14]:1->0
 1 pe_pit pmask[1]:1->0
 1 pe_pit pmask[2]:1->0
@@ -316,12 +311,9 @@
 1 pe_pit pmask[5]:1->0
 1 pe_pit pmask[6]:1->0
 1 pe_pit pmask[7]:1->0
-1 pe_pit pmask[8]:0->1
 1 pe_pit pmask[8]:1->0
-1 pe_pit pmask[9]:0->1
 1 pe_pit pmask[9]:1->0
 1 pe_pit pre_cfg[1]:1->0
-1 pe_pit pre_cfg[2]:0->1
 1 pe_pit pre_cfg[2]:1->0
 1 pe_pit pre_cfg[3]:1->0
 1 pe_pit s_actv:1->0
@@ -1718,7 +1710,6 @@
 1 tt_um_protocol_emulator pit_cap_n[9]:0->1
 1 tt_um_protocol_emulator pit_cap_n[9]:1->0
 1 tt_um_protocol_emulator pit_pre[1]:1->0
-1 tt_um_protocol_emulator pit_pre[2]:0->1
 1 tt_um_protocol_emulator pit_pre[2]:1->0
 1 tt_um_protocol_emulator pit_pre[3]:1->0
 1 tt_um_protocol_emulator rb_addr[6]:1->0

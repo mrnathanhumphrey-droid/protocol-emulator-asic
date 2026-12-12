@@ -335,6 +335,23 @@ def main() -> int:
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
+    # M9 (v2.1 ruling Q8): a SNIFF image whose byte 2 has a high nibble -> a universe problem; low nibble only -> none
+    tmp = tempfile.mkdtemp(prefix="probe_imgu_")
+    try:
+        def sniff_hex(name, b2):
+            img = [0] * 32
+            img[0], img[2], img[30], img[31] = 0x01, b2, 0x53, 0x4E
+            with open(os.path.join(tmp, name), "w", encoding="ascii", newline="\n") as fh:
+                fh.write("\n".join("%02x" % v for v in img) + "\n")
+        sniff_hex("q8_sniff_hi.hex", 0x14)
+        sniff_hex("q8_sniff_ok.hex", 0x04)
+        u = U.scan(dirs=U.DIRS + (tmp,), arms=False)
+        hit = [p for p in u.probs if p.startswith("q8_sniff_hi.hex") and "high" in p]
+        ok = not [p for p in u.probs if p.startswith("q8_sniff_ok.hex")]
+        say(bool(hit) and ok, "M9 a SNIFF image with byte 2 = 0x14 -> a universe problem (0x04: none)")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
     print()
     if rc == 0:
         print("GATE image-bounds: PASSED")

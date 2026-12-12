@@ -956,6 +956,10 @@ SPEC_SYMBOLS = {
     ("test/run_pit_capture.py", "MUTANTS"),
     ("test/run_pit_s12.py", "MUTANTS"),
     ("test/run_pit_s12.py", "PW_PATHS"),
+    # V21-8 (12-12): PATHS is the stage 1-2 path each case exists for (class, reason code: s12_pw_short's
+    # why 2 = eligible for the width class, s12_pre15_fast's why 6 = stage 0 refused) -- design; the
+    # results are the bit-exact compares against the goldens, judged live.
+    ("test/run_pit_s12.py", "PATHS"),
     # ELIG_WHY: the stage 1-2 reason codes the width class may override (2..4) -- a rule of the design
     # (src/project.v pw_elig), judged live by pit-s12 bit for bit.
     ("model/pit_pw_golden.py", "ELIG_WHY"),

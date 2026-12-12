@@ -223,11 +223,30 @@ S12_WAVES = {
   "s12_pw_v2": {0: pw_v2()},
   "s12_pw_tri": {0: pw_tri()},
   "s12_pw_ws2812": {0: pw_ws2812()},
+  # V21-8 (12-12): the width class's rarer paths, and the capture prescaler s > 0 through stages 1-2
+  #   s12_pw_short: an eligible wire (UNKNOWN why 2) of 17 intervals, under 16 on either level -> S_PW0
+  #     ends below 16 samples on BOTH levels (`pw_c < 16`), no claim
+  "s12_pw_short": {0: pw_dshot(frames=1)[:20] + [(0, 3000)]},
+  #   s12_pw_ovf: DShot frames 70 000 cycles apart -> two OVF intervals inside the width passes (an OVF
+  #     ends a pending T), still pulse width -- on level 0: the gaps are OVF, so stage 1's idle level is the
+  #     longest DATA interval, a long high (~78), and the low level is tried first; DShot's lows (~25 / ~63,
+  #     the bit's complement) are two populations as well
+  "s12_pw_ovf": {0: pw_dshot(frames=3, gap=70000)},
+  #   s12_pre4_servo: servo at 16x the cycles (period 96 000, past 0xFFFF) read at s = 4 -> the same
+  #     ticks as s12_pw_servo, pulse value (the prescale's reason: a slow bus fits the 16-bit intervals)
+  "s12_pre4_servo": {0: [(l, c * 16) for l, c in pw_servo()]},
+  #   s12_pre15_fast: a 6-tick clock at s = 15 (the widest prescale) -> stage 0 refuses it, a clock too
+  #     fast to resolve (a prescale too coarse for the bus is refused, not misread)
+  "s12_pre15_fast": {0: [(l, c * 32768) for l, c in clock(half=6, n=40)]},
 }
+#: the capture prescale s per case (SNIFF image byte 2; tick = 2^s cycles); absent = 0, v2's
+PRE = {"s12_pre4_servo": 4, "s12_pre15_fast": 15}
 
 #: wire 0's width class per case (golden): the path each new case exists for; None = no claim.
 PW_PATHS = {"s12_pw_dshot": ("BIN", 1), "s12_pw_servo": ("VAL", 1), "s12_pw_nec": ("BIN", 1),
-            "s12_pw_v2": ("VAL", 1), "s12_pw_tri": None, "s12_pw_ws2812": None}
+            "s12_pw_v2": ("VAL", 1), "s12_pw_tri": None, "s12_pw_ws2812": None,
+            "s12_pw_short": None, "s12_pw_ovf": ("BIN", 0), "s12_pre4_servo": ("VAL", 1),
+            "s12_pre15_fast": None}
 #: ⭐ THE REVIEWED FLIPS (v2.1, 12-10): existing cases whose wire-0 record the width class changes.
 #: Both are VER-3's synthetic divider cases; their stage 1-2 passes (what they cover) still run, and the
 #: width claim is true of the waveform: p16_mid's level 1 holds two populations 2x apart (P, 2P; the 3P
@@ -395,6 +414,8 @@ PATHS = {
     "s12_irreg": (C_UNK, 5),
     "s12_span": (C_ASYNC, "span"),
     "s12_span_long": (C_ASYNC, "span"),
+    "s12_pw_short": (C_UNK, 2),                # eligible for the width class (why 2), which then claims nothing
+    "s12_pre15_fast": (C_UNK, 6),              # stage 0 refused the bus
 }
 
 
@@ -469,7 +490,7 @@ def coverage_arms():
         stim = RP.waves_to_stim(waves, **R0.STIM_OPTS.get(name, {}))
         run_len = ncyc if (not b and name in RP.NCYC_FOR) else R0.NCYC_MAX * 40
         ip, sp = "%s/%s.hex" % (COV_DIR, name), "%s/%s.stim" % (COV_DIR, name)
-        I.write_image(os.path.join(ROOT, ip), RP.sniff_image(mask, b))
+        I.write_image(os.path.join(ROOT, ip), RP.sniff_image(mask, b, PRE.get(name, 0)))
         sim_run.cov_image("run_pit_s12", os.path.join(ROOT, ip))
         with open(os.path.join(ROOT, sp), "w", encoding="ascii", newline="\n") as fh:
             for t, v in stim:
@@ -483,9 +504,9 @@ def run_case(vvp, tmp, case, tag):
     name, waves, mask, b, ncyc, _e = case
     stim = RP.waves_to_stim(waves, **R0.STIM_OPTS.get(name, {}))
     run_len = ncyc if (not b and name in RP.NCYC_FOR) else R0.NCYC_MAX * 40
-    img = RP.sniff_image(mask, b)
+    img = RP.sniff_image(mask, b, PRE.get(name, 0))
     log, mem, lv0, st = sim(vvp, tmp, tag, img, stim, run_len)
-    cap = S0.stored_capture(log, lv0, RP.PG.budget_cycles(b), R0.NCYC_MAX)
+    cap = S0.stored_capture(log, lv0, RP.PG.budget_cycles(b), R0.NCYC_MAX, PRE.get(name, 0))
     got = bytes((mem.get(REC_AT + i, -1) & 0xFF) for i in range(8 * REC_BYTES))
     if cap is None:
         want = bytes(img[REC_AT:REC_AT + 8 * REC_BYTES]) if len(img) >= REC_AT + 80 else bytes(80)
