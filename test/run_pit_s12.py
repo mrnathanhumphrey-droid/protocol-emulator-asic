@@ -165,6 +165,20 @@ def pw_ws2812(leds=3, seed=6):
     for _k in range(leds * 24):
         one = r.random() < .5; s += [(1, 48 if one else 24), (0, 27 if one else 51)]
     s[-1] = (0, 3000); return s
+def pw_wide(n=18, seed=13):
+    """V21-8: wide pulses, every width >= 25 890 (a >= PW_BMAX: no band divides) and a varying period"""
+    r = random.Random(seed); s = []
+    for _k in range(n):
+        s += [(1, 26000 + r.choice([0, 14000]) + r.randint(0, 300)), (0, 27000 + r.randint(0, 9000))]
+    return s
+def pw_multi():
+    """V21-8: three width-class attempts in one capture, in walk order -- servo (wire 0: sets bok, v1, v2),
+    the short burst (wire 1: steps to its second level, 2nd = 1), wide pulses (wire 2: its attempt clears
+    2nd, then computes bok = v1 = v2 = 0, so all four fall). The wide wire plays FIRST in time, so the
+    coder's k comes from its long intervals and its records are not escapes (the capture fits all three)."""
+    W = pw_wide(); tw = sum(c for _l, c in W) + 200
+    return {0: [(0, tw)] + pw_servo(), 1: [(0, tw)] + pw_dshot(frames=1)[:20] + [(0, 3000)],
+            2: W + [(0, 5000)]}
 def noise(n=60, seed=3):
     r = random.Random(seed); return [(i & 1, r.randint(17, 400)) for i in range(n)]
 def nrzi(bit=10, n=80, seed=4):
@@ -238,7 +252,14 @@ S12_WAVES = {
   #   s12_pre15_fast: a 6-tick clock at s = 15 (the widest prescale) -> stage 0 refuses it, a clock too
   #     fast to resolve (a prescale too coarse for the bus is refused, not misread)
   "s12_pre15_fast": {0: [(l, c * 32768) for l, c in clock(half=6, n=40)]},
+  #   s12_pw_multi: three width-class wires in one capture (pw_multi): the flags one attempt set fall in a
+  #     later one (pw_2nd, pw_bok, pw_v1, pw_v2 1->0)
+  "s12_pw_multi": pw_multi(),
 }
+#: ⭐ THE RELOAD ARM (V21-8, 12-12): case -> the prescale of a SECOND image loaded for run 2 (tb_pit +RUNS=2
+#: +IMG2, no reset between). Run 1 is the case itself; run 2 replays its stimulus under the new image. The
+#: prescale latch must be replaced: run 2's status byte 2 must echo the new s (the case alone echoes its own).
+RELOAD = {"s12_pre15_fast": 0}
 #: the capture prescale s per case (SNIFF image byte 2; tick = 2^s cycles); absent = 0, v2's
 PRE = {"s12_pre4_servo": 4, "s12_pre15_fast": 15}
 
@@ -246,7 +267,7 @@ PRE = {"s12_pre4_servo": 4, "s12_pre15_fast": 15}
 PW_PATHS = {"s12_pw_dshot": ("BIN", 1), "s12_pw_servo": ("VAL", 1), "s12_pw_nec": ("BIN", 1),
             "s12_pw_v2": ("VAL", 1), "s12_pw_tri": None, "s12_pw_ws2812": None,
             "s12_pw_short": None, "s12_pw_ovf": ("BIN", 0), "s12_pre4_servo": ("VAL", 1),
-            "s12_pre15_fast": None}
+            "s12_pre15_fast": None, "s12_pw_multi": ("VAL", 1)}
 #: ⭐ THE REVIEWED FLIPS (v2.1, 12-10): existing cases whose wire-0 record the width class changes.
 #: Both are VER-3's synthetic divider cases; their stage 1-2 passes (what they cover) still run, and the
 #: width claim is true of the waveform: p16_mid's level 1 holds two populations 2x apart (P, 2P; the 3P
@@ -365,23 +386,30 @@ def _cache_path(vvp, ip, sp, ncyc):
     return os.path.join(d, "s12_%s.out" % h.hexdigest()[:32])
 
 
-def sim(vvp, tmp, tag, img, stim, ncyc):
-    """gate pit-s0's sim, but run until stages 1-2 are done (+S0WAIT=2)."""
+def sim(vvp, tmp, tag, img, stim, ncyc, img2=None):
+    """gate pit-s0's sim, but run until stages 1-2 are done (+S0WAIT=2). img2: a second image, loaded
+    for run 2 without a reset (+RUNS=2 +IMG2); the dump is then the store after run 2 (not cached)."""
     ip = os.path.join(tmp, "pitcap_s12_%s.hex" % tag)
     I.write_image(ip, img)
     sim_run.scratch_image(RP.GEN, ip)
+    more, imgs = [], [ip]
+    if img2 is not None:
+        ip2 = os.path.join(tmp, "pitcap_s12_%s_run2.hex" % tag)
+        I.write_image(ip2, img2)
+        sim_run.scratch_image(RP.GEN, ip2)
+        more, imgs = ["+RUNS=2", "+IMG2=%s" % ip2], [ip, ip2]
     sp = os.path.join(tmp, "s12_%s.stim" % tag)
     with open(sp, "w", encoding="ascii", newline="\n") as fh:
         for t, v in stim:
             fh.write("%d %02x\n" % (t, v))
     op = os.path.join(tmp, "s12_%s.out" % tag)
-    cached = _cache_path(vvp, ip, sp, ncyc)
+    cached = _cache_path(vvp, ip, sp, ncyc) if img2 is None else None
     if cached and os.path.isfile(cached):
         shutil.copyfile(cached, op)
         print("sim_run: cached dump %s" % os.path.basename(cached), flush=True)
     else:
         RP.run(RP.simcmd([vvp, "+IMG=%s" % ip, "+NBYTES=%d" % I.STORE_BYTES, "+STIM=%s" % sp,
-                            "+OUT=%s" % op, "+NCYC=%d" % ncyc, "+S0WAIT=2"], images=[ip]))
+                            "+OUT=%s" % op, "+NCYC=%d" % ncyc, "+S0WAIT=2"] + more, images=imgs))
         if cached and os.path.isfile(op):
             part = cached + ".part%d" % os.getpid()
             shutil.copyfile(op, part)
@@ -401,6 +429,8 @@ def sim(vvp, tmp, tag, img, stim, ncyc):
                 lv0 = int(t[1], 16)
             elif t[0] == "S":
                 st = dict(kv.split("=") for kv in t[1:])
+            elif t[0] == "R":
+                pre.setdefault("_runs", []).append(int(t[1]))
     if st is not None:
         st["pre"] = pre          # the store as stage 3's record write started (pit-s3)
     return log, mem, lv0, st
@@ -497,7 +527,33 @@ def coverage_arms():
                 fh.write("%d %02x\n" % (t, v))
         arms.append((name, ["+IMG=" + ip, "+NBYTES=%d" % I.STORE_BYTES, "+STIM=" + sp,
                             "+OUT=%s/%s.out" % (COV_DIR, name), "+NCYC=%d" % run_len, "+S0WAIT=2"]))
+        if name in RELOAD:
+            ip2 = "%s/%s_run2.hex" % (COV_DIR, name)
+            I.write_image(os.path.join(ROOT, ip2), RP.sniff_image(mask, b, RELOAD[name]))
+            sim_run.cov_image("run_pit_s12", os.path.join(ROOT, ip2))
+            arms.append((name + "_reload", ["+IMG=" + ip, "+IMG2=" + ip2, "+RUNS=2", "+NBYTES=%d" % I.STORE_BYTES,
+                                            "+STIM=" + sp, "+OUT=%s/%s_reload.out" % (COV_DIR, name),
+                                            "+NCYC=%d" % run_len, "+S0WAIT=2"]))
     return arms
+
+
+def reload_problems(vvp, tmp, by):
+    """[problem] for each RELOAD case: two runs, and run 2's status byte 2 echoes run 2's prescale"""
+    out = []
+    for name, s2 in RELOAD.items():
+        _n, waves, mask, b, _nc, _e = by[name]
+        stim = RP.waves_to_stim(waves, **R0.STIM_OPTS.get(name, {}))
+        s1 = PRE.get(name, 0)
+        _l, mem, _lv, st = sim(vvp, tmp, name + "_reload", RP.sniff_image(mask, b, s1), stim, R0.NCYC_MAX * 40,
+                              img2=RP.sniff_image(mask, b, s2))
+        runs = ((st or {}).get("pre") or {}).get("_runs", [])
+        echo = mem.get(2, -1) & 0x0F if mem.get(2, -1) >= 0 else None
+        ok = runs == [1, 2] and echo == s2 and s1 != s2
+        print("  %-20s reload s %d -> %d: runs %s, status byte 2 echoes s = %s  %s"
+              % (name, s1, s2, runs, echo, "ok" if ok else "***"))
+        if not ok:
+            out.append("%s: the reload to s = %d -- runs %s, echoed s = %s" % (name, s2, runs, echo))
+    return out
 
 
 def run_case(vvp, tmp, case, tag):
@@ -548,6 +604,8 @@ def main() -> int:
             probs.append("%s wire %d: RTL %s, golden %s (%s)" % (
                 name, w, got[w * 10:(w + 1) * 10].hex(), want[w * 10:(w + 1) * 10].hex(), res.get(w)))
     print("  classes exercised: %s" % sorted(seen))
+    if not only or set(RELOAD) & only:
+        probs += reload_problems(vvp, tmp, {c[0]: c for c in cases()})
     print()
     print("  must-fires")
     by = {c[0]: c for c in cases()}

@@ -57,6 +57,11 @@ module tb_pit;
   integer    runs, run_i = 0, n_edge = 0, n_wr = 0, cap_at = -1, cap_n = -1, tbl_at = -1;
   reg [8*256-1:0] stimfile2;
   reg        have_stim2 = 1'b0;
+  // +IMG2=<f> (V21-8, 12-12): runs 2.. load this image instead of +IMG's -- the host re-running with a
+  // different SNIFF image (a smaller prescale: the prescale latch must be REPLACED, not kept)
+  reg [8*256-1:0] imgfile2;
+  reg        have_img2 = 1'b0;
+  reg  [7:0] img2 [0:IMG_MAX-1];
   always @(posedge clk) if (rst_n === 1'b1 && !done) begin
     if (dut.pit_run === 1'b1) begin
       mk = (dut.pit_mask == 8'h00) ? 8'hFF : dut.pit_mask;
@@ -91,8 +96,13 @@ module tb_pit;
     if (!$value$plusargs("S0WAIT=%d", s0wait)) s0wait = 0;
     if (!$value$plusargs("RUNS=%d", runs)) runs = 1;
     if ($value$plusargs("STIM2=%s", stimfile2)) have_stim2 = 1'b1;
+    if ($value$plusargs("IMG2=%s", imgfile2)) have_img2 = 1'b1;
     $readmemh(imgfile, img);
     `PE_REQUIRE_IMG_LOADED(imgfile)
+    if (have_img2) begin : img2_load
+      $readmemh(imgfile2, img2);
+      `PE_REQUIRE_IMG_LOADED(imgfile2)
+    end
     fd = $fopen(outfile, "w");
     repeat (4) @(negedge clk);
     rst_n = 1;
@@ -109,7 +119,7 @@ module tb_pit;
     repeat (3) @(negedge clk); ui_in[PIN_PTR] = 1'b1; repeat (3) @(negedge clk);
     ui_in[PIN_PTR] = 1'b0; repeat (3) @(negedge clk);
     for (i = 0; i < img_bytes; i = i + 1) begin
-      uio_drv = img[i];
+      uio_drv = (run_i > 0 && have_img2) ? img2[i] : img[i];
       @(negedge clk); @(negedge clk);
       ui_in[PIN_WR] = 1'b1;
       @(negedge clk); @(negedge clk); @(negedge clk);

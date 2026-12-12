@@ -761,6 +761,11 @@ SPEC_SYMBOLS = {
     # with six must-fires (CAP_BITS 3328 / 3200, p16 20 bits, a 5th divisor,
     # p16 not REF1's, the RB walk not at bp).
     ("test/gate_coverage.py", "DIVIDER_PINS"),
+    # ⭐ THE STRUCTURAL TOGGLE POINTS' CITATION (V21-8, 12-12): `STRUCTURAL_PINS` is VERBATIM RTL (tinc,
+    # pw_18a / pw_18b, pw_on, pw_min) that check_structural requires exactly once; the digits are widths and
+    # literals of those lines, not measurements. A change turns all 43 STRUCTURAL_POINTS red there, with two
+    # must-fires (pw_min's line edited, a reason cut to one word).
+    ("test/gate_coverage.py", "STRUCTURAL_PINS"),
     ("test/gate_coverage.py", "DIVIDER_WRITERS"),
     # ⭐ THE FALLBACK LADDER'S DEAD_CONFIG KEYS (81e1088; ruled (c), Wilson
     # 11-29): five (file, line, kind, arm) coverage keys, each with the switch

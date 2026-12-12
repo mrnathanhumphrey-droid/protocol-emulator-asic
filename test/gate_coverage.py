@@ -861,17 +861,19 @@ TOGGLE_CEILING = {
     # 1841 -> 1832 (-9) 12-12, V21-8: the four new run_pit_s12 cases (s12_pw_short, s12_pw_ovf,
     # s12_pre4_servo, s12_pre15_fast) pay pe_pit pmask[8..14] 0->1, pre_cfg[2] 0->1 and pit_pre[2] 0->1
     # (measured: those cases' own rand-reset +0 coverage files from a local sweep on CI's Verilator; the
-    # rest of the list cannot move, the change only adds arms). The 72 v2.1 rows still listed, by class:
-    #   STRUCTURAL, never toggled in any run (35): pe_pit tinc[1..15] both edges (tinc = {0, tick} in the
-    #     shipped build; the counted-cycles form is M_PIT_PRE_AFTER_SAT's plant only); pe_pit_s12
-    #     pw_18a[0] / pw_18b[0] both edges (18 x = 16 x + 2 x: bit 0 is 0 in both terms); pw_on 1->0
-    #     (the constant PW != 0).
-    #   REACHABLE, NOT EXERCISED (24): pmask[1..14] / pre_cfg[1..3] / pit_pre[1..3] 1->0 need a second
-    #     SNIFF image with a smaller prescale in one run (no bench reloads one); pw_2nd / pw_bok / pw_v1 /
-    #     pw_v2 1->0 need a second width-class attempt after one that set them. OWED to V21-8's follow-up.
-    #   HIGH COUNT BITS (13): pw_co[8], pw_min[5..8], pw_o78[7..8] -- counts of one wire's intervals in
-    #     the hundreds; a capacity bound or a case, OWED to V21-8's follow-up.
-    "src/project.v": 1832,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17; 12-11 v2.1 +81 NEW -36 PAID; 12-12 V21-8 cases -9
+    # rest of the list cannot move, the change only adds arms); 72 v2.1 rows were left, then:
+    # 1832 -> 1742 (-90) 12-12, V21-8 part 2: s12_pw_multi (three width attempts in one capture) and
+    # s12_pre15_fast_reload (a second SNIFF image, s 15 -> 0, no reset) pay the 24 reachable v2.1 rows --
+    # pmask[1..14] / pre_cfg[1..3] / pit_pre[1..3] 1->0 and pw_2nd / pw_bok / pw_v1 / pw_v2 1->0 -- and 66
+    # more (stage 0's counters, medians and pending interval falling, `refused` and why_bud falling: the
+    # reload's second run). The v2.1 rows still listed (48):
+    #   STRUCTURAL (43): STRUCTURAL_POINTS, pinned and checked (check_structural): tinc[1..15], pw_18a/b[0],
+    #     pw_min[5..8] both edges, pw_on 1->0.
+    #   STAGE 3'S n / n1 (5): pw_co[8] and pw_o78[8] both edges, pw_o78[7] 1->0. pw_co / pw_o78 are wires of
+    #     n / n1, which stage 3 reuses as its own fields (S3_MLEN, G_CNT, P_YF, S3_LA, P_A1); their high
+    #     bits move only there, with no width-class meaning (a width attempt's n is one wire's interval count).
+    #     Reachable through stage 3's paths (tb_gcd's runs raise pw_o78[7]), left listed rather than chased.
+    "src/project.v": 1742,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17; 12-11 v2.1 +81 NEW -36 PAID; 12-12 V21-8 cases -9, part 2 -90
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -2441,6 +2443,75 @@ def check_capacity_bound(agg, texts=None) -> int:
     return rc
 
 
+#: ⭐ V21-8 (12-12): TOGGLE POINTS THAT ARE CONSTANT IN THE SHIPPED TEXT (43). Each reason is a fact of one
+#: pinned source line: a bit the expression can never set (or a constant that never falls). A pin that no
+#: longer reads as recorded turns every entry red -- re-derive before keeping them.
+_TINC_WHY = ("tinc = {0, tick}: bits 1..15 are the constant 0 in the shipped build (the counted-cycles form, "
+             "1 every cycle, is M_PIT_PRE_AFTER_SAT's plant only, never a swept build)")
+_EVEN_WHY = ("p16 = 18 x = {x, 4'd0} + {x, 1'b0}: both terms have bit 0 = 0, so bit 0 of the band divisor is "
+             "always 0 (the must-fire M_S12_PW_C16's 16 x form is even too)")
+_PWMIN_WHY = ("pw_min = max(2, pw_c[8:4]): pw_c is 9 bits, so pw_c[8:4] <= 31 and pw_min < 32 -- bits 5..8 "
+              "are always 0")
+STRUCTURAL_POINTS = {}
+for _i in range(1, 16):
+    for _e in ("0->1", "1->0"):
+        STRUCTURAL_POINTS["pe_pit tinc[%d]:%s" % (_i, _e)] = _TINC_WHY
+for _s in ("pw_18a", "pw_18b"):
+    for _e in ("0->1", "1->0"):
+        STRUCTURAL_POINTS["pe_pit_s12 %s[0]:%s" % (_s, _e)] = _EVEN_WHY
+for _i in range(5, 9):
+    for _e in ("0->1", "1->0"):
+        STRUCTURAL_POINTS["pe_pit_s12 pw_min[%d]:%s" % (_i, _e)] = _PWMIN_WHY
+STRUCTURAL_POINTS["pe_pit_s12 pw_on:1->0"] = (
+    "pw_on = (PW != 0): a constant of the parameter; every swept build has PW = 1 (EN_PITW = 1), so it is 1 "
+    "from the first cycle and never falls")
+#: (file, what it pins, the exact code text, which must occur exactly once)
+STRUCTURAL_PINS = [
+    ("src/project.v", "tinc = {0, tick} (shipped)", "wire [CW-1:0] tinc = {{(CW-1){1'b0}}, tick};"),
+    ("src/project.v", "pw_18a = 16a + 2a", "wire [20:0] pw_18a  = {1'b0, `PW_A, 4'd0} + {4'd0, `PW_A, 1'b0};"),
+    ("src/project.v", "pw_18b = 16b + 2b", "wire [20:0] pw_18b  = {1'b0, `PW_B, 4'd0} + {4'd0, `PW_B, 1'b0};"),
+    ("src/project.v", "pw_on = (PW != 0)", "wire        pw_on   = (PW != 0);"),
+    ("src/project.v", "pw_min = max(2, pw_c[8:4])", "wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {4'd0, pw_c[8:4]};"),
+]
+
+
+def check_structural(agg, texts=None) -> int:
+    """V21-8's structural toggle points: every pin still matches, every point is still uncovered,
+    every reason substantive. `texts`: {file: planted source} (must-fire)."""
+    print()
+    print("  --- toggle points CONSTANT in the shipped text (V21-8, 12-12) ---")
+    rc, bad = 0, []
+    for fn, what, line in STRUCTURAL_PINS:
+        if texts is not None and fn in texts:
+            src = texts[fn]
+        else:
+            with open(os.path.join(ROOT, fn), encoding="utf-8", errors="replace") as fh:
+                src = fh.read()
+        n = sum(1 for ln in src.splitlines() if ln.split("//")[0].strip() == line.split("//")[0].strip())
+        ok = n == 1
+        print("    pin %-58s %s" % (what, "ok" if ok else "*** CHANGED (%d exact copies)" % n))
+        if not ok:
+            bad.append(what)
+    if bad:
+        print("    *** A PINNED LINE NO LONGER READS AS RECORDED -- ALL %d ENTRIES ARE STALE"
+              % len(STRUCTURAL_POINTS))
+        rc = 1
+    if agg is not None:
+        unc = uncovered_points(agg, "src/project.v")
+        for p in sorted(STRUCTURAL_POINTS):
+            if unc.get(p, 0) == 0:
+                print("    *** THE REASON WAS FALSE: %s is covered (or gone) in this data" % p)
+                rc = 1
+    for p, why in sorted(STRUCTURAL_POINTS.items()):
+        if len(why) < 60:
+            print("    *** REASON TOO SHORT  %s" % p)
+            rc = 1
+    if rc == 0:
+        print("    %d points, %d pins, every pin matches and every point is still dark"
+              % (len(STRUCTURAL_POINTS), len(STRUCTURAL_PINS)))
+    return rc
+
+
 #: ⭐ VER-3 (12-08): THE DIVIDER'S TOP BITS, UNREACHABLE BY A PROVEN BOUND. pe_pit_s12's shared divider
 #: (stages 1-2 only, b2-i) is 29 / 23 bits; its top bits went dark at b2-i (11-30), when stage 3's
 #: scratch left it. 78 points were dark; 54 are reachable and are swept by run_pit_s12's s12_phat_top
@@ -2845,6 +2916,25 @@ def main() -> int:
           % ("red  ok" if _red else "*** MISSED"))
     rc |= 0 if _red else 1
     rc |= check_capacity_bound(agg)
+    rc |= check_structural(agg)
+    # must-fire (V21-8): a pinned line edited -> every structural entry red; a too-short reason -> red
+    with open(os.path.join(ROOT, "src/project.v"), encoding="utf-8", errors="replace") as fh:
+        _pv0 = fh.read()
+    _plant = _pv0.replace("wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {4'd0, pw_c[8:4]};",
+                          "wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {3'd0, pw_c[8:3]};", 1)
+    _red = _plant != _pv0 and check_structural(None, {"src/project.v": _plant}) != 0
+    print("    must-fire: pw_min's line edited turns the structural entries red   %s"
+          % ("red  ok" if _red else "*** MISSED"))
+    rc |= 0 if _red else 1
+    _saved = dict(STRUCTURAL_POINTS)
+    STRUCTURAL_POINTS["pe_pit_s12 pw_on:1->0"] = "constant"
+    try:
+        _red = check_structural(None) != 0
+    finally:
+        STRUCTURAL_POINTS.clear(); STRUCTURAL_POINTS.update(_saved)
+    print("    must-fire: a structural reason cut to one word turns it red         %s"
+          % ("red  ok" if _red else "*** MISSED"))
+    rc |= 0 if _red else 1
     _pv = open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8").read()
     rc |= check_fallback_defaults()
     # ⛔ each must-fire needs ITS OWN planted problem: present when planted, absent

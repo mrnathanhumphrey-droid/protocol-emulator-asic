@@ -1,5 +1,5 @@
-# uncovered toggle points of src/project.v: 1832 -- the list behind its TOGGLE_CEILING
-# data: CI suite 48752365673 on a1/v21 374b018 (12-11), cov shard's printed NEW / PAID rows applied to the 12-08 VER-3 list (that shard uploads no merged.dat; every row is in its log); 12-12 V21-8: the 9 rows the four new run_pit_s12 cases toggle at rand-reset +0 removed (local sweep, the cases' own coverage files; the rest of the list unchanged by construction: the commit only adds arms)
+# uncovered toggle points of src/project.v: 1742 -- the list behind its TOGGLE_CEILING
+# data: CI suite 48752365673 on a1/v21 374b018 (12-11), cov shard's printed NEW / PAID rows applied to the 12-08 VER-3 list (that shard uploads no merged.dat; every row is in its log); 12-12 V21-8: the 9 rows the four new run_pit_s12 cases toggle at rand-reset +0 removed (local sweep, the cases' own coverage files; the rest of the list unchanged by construction: the commit only adds arms); 12-12 V21-8 part 2: the 90 rows s12_pw_multi and s12_pre15_fast_reload toggle at rand-reset +0 removed (those arms' own coverage files, CI's Verilator; the change only adds arms)
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
@@ -258,7 +258,6 @@
 1 pe_pit l_gr[6]:1->0
 1 pe_pit l_rec[6]:0->1
 1 pe_pit l_rec[6]:1->0
-1 pe_pit mean[15]:1->0
 1 pe_pit mean[16]:0->1
 1 pe_pit mean[16]:1->0
 1 pe_pit mean[17]:0->1
@@ -299,23 +298,6 @@
 1 pe_pit n_whole[8]:1->0
 1 pe_pit n_whole[9]:0->1
 1 pe_pit n_whole[9]:1->0
-1 pe_pit pmask[10]:1->0
-1 pe_pit pmask[11]:1->0
-1 pe_pit pmask[12]:1->0
-1 pe_pit pmask[13]:1->0
-1 pe_pit pmask[14]:1->0
-1 pe_pit pmask[1]:1->0
-1 pe_pit pmask[2]:1->0
-1 pe_pit pmask[3]:1->0
-1 pe_pit pmask[4]:1->0
-1 pe_pit pmask[5]:1->0
-1 pe_pit pmask[6]:1->0
-1 pe_pit pmask[7]:1->0
-1 pe_pit pmask[8]:1->0
-1 pe_pit pmask[9]:1->0
-1 pe_pit pre_cfg[1]:1->0
-1 pe_pit pre_cfg[2]:1->0
-1 pe_pit pre_cfg[3]:1->0
 1 pe_pit s_actv:1->0
 1 pe_pit s_edge:1->0
 1 pe_pit s_mlen[3]:0->1
@@ -335,7 +317,6 @@
 1 pe_pit s_unit[2]:1->0
 1 pe_pit s_unit[3]:1->0
 1 pe_pit sum[19]:1->0
-1 pe_pit sum_n[19]:1->0
 1 pe_pit tinc[10]:0->1
 1 pe_pit tinc[10]:1->0
 1 pe_pit tinc[11]:0->1
@@ -432,7 +413,6 @@
 1 pe_pit unary[62]:1->0
 1 pe_pit unary[63]:0->1
 1 pe_pit unary[63]:1->0
-1 pe_pit v11[15]:1->0
 1 pe_pit v11[16]:0->1
 1 pe_pit v11[16]:1->0
 1 pe_pit v11[17]:0->1
@@ -715,7 +695,6 @@
 1 pe_pit v_rec[62]:1->0
 1 pe_pit v_rec[63]:0->1
 1 pe_pit v_rec[63]:1->0
-1 pe_pit why_bud:1->0
 1 pe_pit why_ovr:1->0
 1 pe_pit_s0 act[4]:1->0
 1 pe_pit_s0 best[7]:0->1
@@ -765,10 +744,6 @@
 1 pe_pit_s0 cnt[1][7]:1->0
 1 pe_pit_s0 cnt[1][8]:0->1
 1 pe_pit_s0 cnt[1][8]:1->0
-1 pe_pit_s0 cnt[2][3]:1->0
-1 pe_pit_s0 cnt[2][4]:0->1
-1 pe_pit_s0 cnt[2][4]:1->0
-1 pe_pit_s0 cnt[2][5]:0->1
 1 pe_pit_s0 cnt[2][5]:1->0
 1 pe_pit_s0 cnt[2][6]:0->1
 1 pe_pit_s0 cnt[2][6]:1->0
@@ -797,10 +772,6 @@
 1 pe_pit_s0 cnt_flat[16]:1->0
 1 pe_pit_s0 cnt_flat[17]:0->1
 1 pe_pit_s0 cnt_flat[17]:1->0
-1 pe_pit_s0 cnt_flat[21]:1->0
-1 pe_pit_s0 cnt_flat[22]:0->1
-1 pe_pit_s0 cnt_flat[22]:1->0
-1 pe_pit_s0 cnt_flat[23]:0->1
 1 pe_pit_s0 cnt_flat[23]:1->0
 1 pe_pit_s0 cnt_flat[24]:0->1
 1 pe_pit_s0 cnt_flat[24]:1->0
@@ -808,17 +779,13 @@
 1 pe_pit_s0 cnt_flat[25]:1->0
 1 pe_pit_s0 cnt_flat[26]:0->1
 1 pe_pit_s0 cnt_flat[26]:1->0
-1 pe_pit_s0 cnt_flat[53]:1->0
 1 pe_pit_s0 cnt_flat[8]:0->1
 1 pe_pit_s0 cnt_flat[8]:1->0
 1 pe_pit_s0 fc[4]:0->1
 1 pe_pit_s0 fc[4]:1->0
 1 pe_pit_s0 four_h[0]:0->1
 1 pe_pit_s0 four_h[0]:1->0
-1 pe_pit_s0 four_h[11]:1->0
-1 pe_pit_s0 four_h[12]:1->0
 1 pe_pit_s0 four_h[13]:1->0
-1 pe_pit_s0 four_h[14]:1->0
 1 pe_pit_s0 four_h[15]:1->0
 1 pe_pit_s0 four_h[16]:1->0
 1 pe_pit_s0 four_h[17]:1->0
@@ -842,9 +809,7 @@
 1 pe_pit_s0 four_h[25]:1->0
 1 pe_pit_s0 four_h[26]:0->1
 1 pe_pit_s0 four_h[26]:1->0
-1 pe_pit_s0 half[10]:1->0
 1 pe_pit_s0 half[11]:1->0
-1 pe_pit_s0 half[12]:1->0
 1 pe_pit_s0 half[13]:1->0
 1 pe_pit_s0 half[14]:1->0
 1 pe_pit_s0 half[15]:1->0
@@ -866,7 +831,6 @@
 1 pe_pit_s0 half[23]:1->0
 1 pe_pit_s0 half[24]:0->1
 1 pe_pit_s0 half[24]:1->0
-1 pe_pit_s0 half[9]:1->0
 1 pe_pit_s0 in0[7]:0->1
 1 pe_pit_s0 in0[7]:1->0
 1 pe_pit_s0 in0[8]:0->1
@@ -972,10 +936,7 @@
 1 pe_pit_s0 m_keff[7]:1->0
 1 pe_pit_s0 m_keff[8]:0->1
 1 pe_pit_s0 m_keff[8]:1->0
-1 pe_pit_s0 m_ret[4]:1->0
-1 pe_pit_s0 med0[10]:1->0
 1 pe_pit_s0 med0[11]:1->0
-1 pe_pit_s0 med0[12]:1->0
 1 pe_pit_s0 med0[13]:1->0
 1 pe_pit_s0 med0[14]:1->0
 1 pe_pit_s0 med0[15]:1->0
@@ -997,8 +958,6 @@
 1 pe_pit_s0 med0[23]:1->0
 1 pe_pit_s0 med0[24]:0->1
 1 pe_pit_s0 med0[24]:1->0
-1 pe_pit_s0 med0[9]:1->0
-1 pe_pit_s0 med1[0]:1->0
 1 pe_pit_s0 med1[10]:1->0
 1 pe_pit_s0 med1[11]:1->0
 1 pe_pit_s0 med1[12]:1->0
@@ -1013,7 +972,6 @@
 1 pe_pit_s0 med1[18]:1->0
 1 pe_pit_s0 med1[19]:0->1
 1 pe_pit_s0 med1[19]:1->0
-1 pe_pit_s0 med1[1]:1->0
 1 pe_pit_s0 med1[20]:0->1
 1 pe_pit_s0 med1[20]:1->0
 1 pe_pit_s0 med1[21]:0->1
@@ -1024,8 +982,6 @@
 1 pe_pit_s0 med1[23]:1->0
 1 pe_pit_s0 med1[24]:0->1
 1 pe_pit_s0 med1[24]:1->0
-1 pe_pit_s0 med1[7]:1->0
-1 pe_pit_s0 med1[8]:1->0
 1 pe_pit_s0 med1[9]:1->0
 1 pe_pit_s0 med_l[16]:0->1
 1 pe_pit_s0 med_l[16]:1->0
@@ -1114,21 +1070,6 @@
 1 pe_pit_s0 part[7][0]:1->0
 1 pe_pit_s0 pcnt[8]:0->1
 1 pe_pit_s0 pcnt[8]:1->0
-1 pe_pit_s0 pend_x[13]:1->0
-1 pe_pit_s0 pend_x[14]:0->1
-1 pe_pit_s0 pend_x[14]:1->0
-1 pe_pit_s0 pend_x[15]:0->1
-1 pe_pit_s0 pend_x[15]:1->0
-1 pe_pit_s0 pend_x[16]:0->1
-1 pe_pit_s0 pend_x[16]:1->0
-1 pe_pit_s0 pend_x[17]:0->1
-1 pe_pit_s0 pend_x[17]:1->0
-1 pe_pit_s0 pend_x[18]:0->1
-1 pe_pit_s0 pend_x[18]:1->0
-1 pe_pit_s0 pend_x[19]:0->1
-1 pe_pit_s0 pend_x[19]:1->0
-1 pe_pit_s0 pend_x[20]:0->1
-1 pe_pit_s0 pend_x[20]:1->0
 1 pe_pit_s0 pend_x[21]:0->1
 1 pe_pit_s0 pend_x[21]:1->0
 1 pe_pit_s0 pend_x[22]:0->1
@@ -1200,7 +1141,6 @@
 1 pe_pit_s0 refuse_w[0]:1->0
 1 pe_pit_s0 refuse_w[1]:1->0
 1 pe_pit_s0 refuse_w[2]:1->0
-1 pe_pit_s0 refused:1->0
 1 pe_pit_s0 role[0][1]:0->1
 1 pe_pit_s0 role[0][1]:1->0
 1 pe_pit_s0 role[2][2]:1->0
@@ -1227,10 +1167,7 @@
 1 pe_pit_s0 t[24]:1->0
 1 pe_pit_s0 two_h[0]:0->1
 1 pe_pit_s0 two_h[0]:1->0
-1 pe_pit_s0 two_h[10]:1->0
-1 pe_pit_s0 two_h[11]:1->0
 1 pe_pit_s0 two_h[12]:1->0
-1 pe_pit_s0 two_h[13]:1->0
 1 pe_pit_s0 two_h[14]:1->0
 1 pe_pit_s0 two_h[15]:1->0
 1 pe_pit_s0 two_h[16]:1->0
@@ -1257,28 +1194,19 @@
 1 pe_pit_s0 tword[10]:1->0
 1 pe_pit_s0 tword[11]:1->0
 1 pe_pit_s0 tword[12]:1->0
-1 pe_pit_s0 tword[16]:1->0
 1 pe_pit_s0 tword[17]:1->0
 1 pe_pit_s0 tword[18]:1->0
 1 pe_pit_s0 tword[19]:1->0
-1 pe_pit_s0 tword[1]:1->0
 1 pe_pit_s0 tword[20]:0->1
 1 pe_pit_s0 tword[20]:1->0
-1 pe_pit_s0 tword[21]:1->0
-1 pe_pit_s0 tword[23]:1->0
 1 pe_pit_s0 tword[25]:1->0
 1 pe_pit_s0 tword[27]:0->1
 1 pe_pit_s0 tword[27]:1->0
-1 pe_pit_s0 tword[28]:1->0
-1 pe_pit_s0 tword[29]:1->0
-1 pe_pit_s0 tword[30]:1->0
 1 pe_pit_s0 tword[31]:1->0
 1 pe_pit_s0 tword[32]:1->0
 1 pe_pit_s0 tword[33]:1->0
 1 pe_pit_s0 tword[34]:0->1
 1 pe_pit_s0 tword[34]:1->0
-1 pe_pit_s0 tword[36]:1->0
-1 pe_pit_s0 tword[37]:1->0
 1 pe_pit_s0 tword[38]:1->0
 1 pe_pit_s0 tword[39]:1->0
 1 pe_pit_s0 tword[40]:1->0
@@ -1287,7 +1215,6 @@
 1 pe_pit_s0 tword[46]:1->0
 1 pe_pit_s0 tword[48]:0->1
 1 pe_pit_s0 tword[48]:1->0
-1 pe_pit_s0 tword[49]:1->0
 1 pe_pit_s0 tword[4]:1->0
 1 pe_pit_s0 tword[52]:1->0
 1 pe_pit_s0 tword[55]:0->1
@@ -1359,10 +1286,6 @@
 1 pe_pit_s12 cnt_flat[16]:1->0
 1 pe_pit_s12 cnt_flat[17]:0->1
 1 pe_pit_s12 cnt_flat[17]:1->0
-1 pe_pit_s12 cnt_flat[21]:1->0
-1 pe_pit_s12 cnt_flat[22]:0->1
-1 pe_pit_s12 cnt_flat[22]:1->0
-1 pe_pit_s12 cnt_flat[23]:0->1
 1 pe_pit_s12 cnt_flat[23]:1->0
 1 pe_pit_s12 cnt_flat[24]:0->1
 1 pe_pit_s12 cnt_flat[24]:1->0
@@ -1370,7 +1293,6 @@
 1 pe_pit_s12 cnt_flat[25]:1->0
 1 pe_pit_s12 cnt_flat[26]:0->1
 1 pe_pit_s12 cnt_flat[26]:1->0
-1 pe_pit_s12 cnt_flat[53]:1->0
 1 pe_pit_s12 cnt_flat[8]:0->1
 1 pe_pit_s12 cnt_flat[8]:1->0
 1 pe_pit_s12 cnt_w[0][8]:0->1
@@ -1378,10 +1300,6 @@
 1 pe_pit_s12 cnt_w[1][7]:1->0
 1 pe_pit_s12 cnt_w[1][8]:0->1
 1 pe_pit_s12 cnt_w[1][8]:1->0
-1 pe_pit_s12 cnt_w[2][3]:1->0
-1 pe_pit_s12 cnt_w[2][4]:0->1
-1 pe_pit_s12 cnt_w[2][4]:1->0
-1 pe_pit_s12 cnt_w[2][5]:0->1
 1 pe_pit_s12 cnt_w[2][5]:1->0
 1 pe_pit_s12 cnt_w[2][6]:0->1
 1 pe_pit_s12 cnt_w[2][6]:1->0
@@ -1497,8 +1415,6 @@
 1 pe_pit_s12 pw_18a[0]:1->0
 1 pe_pit_s12 pw_18b[0]:0->1
 1 pe_pit_s12 pw_18b[0]:1->0
-1 pe_pit_s12 pw_2nd:1->0
-1 pe_pit_s12 pw_bok:1->0
 1 pe_pit_s12 pw_co[8]:0->1
 1 pe_pit_s12 pw_co[8]:1->0
 1 pe_pit_s12 pw_min[5]:0->1
@@ -1513,9 +1429,6 @@
 1 pe_pit_s12 pw_o78[8]:0->1
 1 pe_pit_s12 pw_o78[8]:1->0
 1 pe_pit_s12 pw_on:1->0
-1 pe_pit_s12 pw_v1:1->0
-1 pe_pit_s12 pw_v2:1->0
-1 pe_pit_s12 refused:1->0
 1 pe_pit_s12 roled[4]:1->0
 1 pe_pit_s12 s12_bxn[3]:0->1
 1 pe_pit_s12 s12_bxn[3]:1->0
@@ -1709,9 +1622,6 @@
 1 tt_um_protocol_emulator pit_cap_n[8]:1->0
 1 tt_um_protocol_emulator pit_cap_n[9]:0->1
 1 tt_um_protocol_emulator pit_cap_n[9]:1->0
-1 tt_um_protocol_emulator pit_pre[1]:1->0
-1 tt_um_protocol_emulator pit_pre[2]:1->0
-1 tt_um_protocol_emulator pit_pre[3]:1->0
 1 tt_um_protocol_emulator rb_addr[6]:1->0
 1 tt_um_protocol_emulator rb_addr[7]:0->1
 1 tt_um_protocol_emulator rb_addr[7]:1->0
