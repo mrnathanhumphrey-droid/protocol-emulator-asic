@@ -235,6 +235,19 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: success() || failure()
         with: {name: stage-J4, path: "${{ env.WD }}/stage_J4.json", retention-days: 3}
+      # ⭐ THE SIGN-OFF STA REPORTS ARE RECORD EVIDENCE (12-12): model/b6_slack.py --write and the timing of
+      # record are measured from them. Harden 48728434225 passed and kept none (the partial upload above runs
+      # on failure only), so PHY-6 needed a re-harden. Kept with the submission's retention.
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: sta-j4
+          retention-days: 90
+          compression-level: 6
+          if-no-files-found: error
+          path: |
+            ${{ env.WD }}/j4.log
+            ${{ env.WD }}/runs/wokwi/*-openroad-stapostpnr*
       # what tt_tool --harden writes after the flow, so --create-tt-submission and the precheck see a normal harden
       - name: TT submission
         working-directory: ${{ env.WD }}
