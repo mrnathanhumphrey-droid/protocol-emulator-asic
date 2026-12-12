@@ -39,7 +39,8 @@ every check has been shown to fail on a deliberately broken design.
 
 Pre-submission, for the March 2027 `sg13cmos5l` shuttle. v2 is locked: the
 tag `v2-lock` (ff9fb2f) is the design of record and has passed its harden of
-record. v2.1 adds one feature behind a switch and is in its own harden
+record; `v2-lock.1` (a62a22c) is the same design on the competition's current
+toolchain, and its harden passed too. v2.1 adds one feature behind a switch and is in its own harden
 ([below](#v21--the-reach)). Nothing has been taped out.
 
 | | v1 — tagged `v1-lock` | v2 — tagged `v2-lock` |
@@ -519,8 +520,11 @@ PYRTA_SRC=/path/to/pyrta/src python model/a2/run_a2.py      # the timing analysi
 
 Tools: Icarus Verilog, Verilator 5.053 (pinned), Yosys, SymbiYosys, Python 3.11;
 CI pins the OSS CAD Suite by date. The harden uses Tiny Tapeout's flow at
-LibreLane 3.1.0.dev8 (release ttihp27a, action commit c3bc88b) and runs only at
-deliberate checkpoints.
+LibreLane 3.1.0rc1 (release ttihp27a as re-cut 12-08, action commit 715292c)
+and runs only at deliberate checkpoints. On that release v2.1's synthesis needs
+one workaround, a yosys 0.71 ABC abort mapped around with `SYNTH_ABC_NEW` and an
+area-oriented ABC script (reasons in `src/config.json`; reported upstream as
+TinyTapeout/tt-gds-action#54 and librelane/librelane#1099). v2 needs none.
 
 ## Repository map
 
