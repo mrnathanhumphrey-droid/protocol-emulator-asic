@@ -450,6 +450,11 @@ CI_INPUTS_NOT_NEEDED = {("model/gate_halt_reset.py", "gate_halt_reset.check_text
 #: on an empty file (CI 48851775204, full-1: sim_run.check, JSONDecodeError, calls=None).
 #: Their seams run one after another, in ONE pool task; every other seam keeps its own task.
 SELF_EXCLUSIVE = {"model/gate_sim_runs.py"}
+#: per-seam limits above the slow tier's 1800 s, each with its measured run time. run_pit_s0's
+#: stubbed run took 26.6 min (CI 48752365673 meta-1, green) and >30 min on the same code
+#: (CI 48851775204 meta-1: "timed out after 1800s") -- runner-speed spread on a seam at 89 % of
+#: its limit. 3600 s; meta-slow's job limit (330 min) holds it with room.
+SEAM_TIMEOUT = {"run_pit_s0.table_problems": 3600}
 
 
 def batches(todo):
@@ -613,7 +618,8 @@ def main() -> int:
     timeout = 1800 if tier != "fast" or seam is not None else 600
     with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
         results = [r for batch in ex.map(
-            lambda rows: [one(g, sm, pol, timeout) for g, sm, pol in rows], batches(todo))
+            lambda rows: [one(g, sm, pol, SEAM_TIMEOUT.get(sm, timeout)) for g, sm, pol in rows],
+            batches(todo))
             for r in batch]
     for gate, seam, rc, calls, first in sorted(results):
         gap = (gate, seam) in KNOWN_GAPS
@@ -695,6 +701,11 @@ def main() -> int:
     flat = [r for b in bt for r in b]
     ok = sorted(flat) == sorted(rows)
     print("    %-46s %s" % ("the batches run every row exactly once", "ok" if ok else "*** MISSED"))
+    if not ok:
+        rc = 1
+    # every SEAM_TIMEOUT key names a real seam (a typo would silently keep the 1800 s limit)
+    ok = all(select("all", k) for k in SEAM_TIMEOUT)
+    print("    %-46s %s" % ("every SEAM_TIMEOUT key names a SEAMS row", "ok" if ok else "*** MISSED"))
     if not ok:
         rc = 1
     # a --seam that names no row would run nothing and pass (the CI matrix job)
