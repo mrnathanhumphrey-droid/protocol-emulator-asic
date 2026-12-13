@@ -69,15 +69,18 @@ SHEETS = {
         notes="PASSED 12-11 (records/spiflash1_2026-12-11.json)."),
     "i2cfram": dict(
         test="B3 I2C FRAM write + read-back (HW-2)", part="Adafruit #1895 MB85RC256V breakout (0x50)",
-        place="breakout in rows 30-35 (its 6-pin header: VCC, GND, SCL, SDA, WP, A0..A2 per its silkscreen)",
+        place="breakout's 8-pin header in a row strip (order VCC, GND, WP, SCL, SDA, A2, A1, A0 per its silkscreen)",
         pins={0: ("SCL", "M"), 1: ("SDA", "M")},
         power="VCC <- J11 pin 2 (3V3); GND <- J11 pin 1",
         pullups="the breakout's own 10k on SCL and SDA (to its VCC = 3V3; J11 B20/A20 have no board "
-                "resistor). Optional: an extra 4.7k from each line to 3V3 (v1's wiring) for a faster rise.",
+                "resistor) PLUS a 4.7k from each line to 3V3, REQUIRED with today's feed lag (1500 cycles): measured 12-13, the "
+                "10k (+47k by mistake) alone adds 31 cycles a bit (TX-full at the 7th push, 3 fail runs), +4.7k adds 13.",
         extra=["A0, A1, A2, WP left open (the breakout pulls them low: address 0x50, writes enabled)"],
         checks=["VCC is the board's 3V3, so the pull-ups are 3V3: no voltage check needed"],
-        notes="fresh random bytes every run (bench.py data slots); the PC judge needs no capture, "
-              "the capture judge adds UM10204 timing."),
+        notes="PASSED 12-13 with the 4.7k pull-ups (records/i2cfram_2026-12-13_4k7_capture.json + "
+              "records/i2cfram_repeats_2026-12-13/, 21/21; capture judge 97.4 kHz, UM10204 ok). The failed runs "
+              "and their captures are kept (records/i2cfram_2026-12-13_fail*, captures/i2cfram_fail*). Fresh random "
+              "bytes every run (bench.py data slots); the PC judge needs no capture, the capture judge adds UM10204 timing."),
     "ds18b20": dict(
         test="B4 1-Wire DS18B20, ROM + Convert T + scratchpad (HW-2)",
         part="DS18B20 waterproof probe (red VDD, black GND, yellow DQ: check the probe's own label)",

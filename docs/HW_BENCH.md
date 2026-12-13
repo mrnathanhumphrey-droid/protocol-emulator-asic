@@ -516,7 +516,7 @@ Part: MB85RS64V (SOP-8 on a breakout: 1 /CS, 2 SO, 3 /WP, 4 VSS, 5 SI, 6 SCK, 7 
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 
-Part: Adafruit #1895 MB85RC256V breakout (0x50). Placement: breakout in rows 30-35 (its 6-pin header: VCC, GND, SCL, SDA, WP, A0..A2 per its silkscreen).
+Part: Adafruit #1895 MB85RC256V breakout (0x50). Placement: breakout's 8-pin header in a row strip (order VCC, GND, WP, SCL, SDA, A2, A1, A0 per its silkscreen).
 
 | Wire | Board end (jumper end) | Mode, chip pin | Module end | DSLogic probe |
 |---|---|---|---|---|
@@ -525,14 +525,14 @@ Part: Adafruit #1895 MB85RC256V breakout (0x50). Placement: breakout in rows 30-
 | 3 | J11 pin 1 GND (F) | - | module GND (M) | DSLogic GND |
 
 - **Power**: VCC <- J11 pin 2 (3V3); GND <- J11 pin 1.
-- **Pull-ups**: the breakout's own 10k on SCL and SDA (to its VCC = 3V3; J11 B20/A20 have no board resistor). Optional: an extra 4.7k from each line to 3V3 (v1's wiring) for a faster rise..
+- **Pull-ups**: the breakout's own 10k on SCL and SDA (to its VCC = 3V3; J11 B20/A20 have no board resistor) PLUS a 4.7k from each line to 3V3, REQUIRED with today's feed lag (1500 cycles): measured 12-13, the 10k (+47k by mistake) alone adds 31 cycles a bit (TX-full at the 7th push, 3 fail runs), +4.7k adds 13..
 - **Also**: A0, A1, A2, WP left open (the breakout pulls them low: address 0x50, writes enabled)
 - **Before power**: VCC is the board's 3V3, so the pull-ups are 3V3: no voltage check needed.
 - **Safety**: S1: the Pico's 3V3 (row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/i2cfram/config.json --record fpga/bench/switchboard/records/i2cfram_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/i2cfram/config.json --record <that record>`.
-- **Notes**: fresh random bytes every run (bench.py data slots); the PC judge needs no capture, the capture judge adds UM10204 timing.
+- **Notes**: PASSED 12-13 with the 4.7k pull-ups (records/i2cfram_2026-12-13_4k7_capture.json + records/i2cfram_repeats_2026-12-13/, 21/21; capture judge 97.4 kHz, UM10204 ok). The failed runs and their captures are kept (records/i2cfram_2026-12-13_fail*, captures/i2cfram_fail*). Fresh random bytes every run (bench.py data slots); the PC judge needs no capture, the capture judge adds UM10204 timing.
 
 ### B4 1-Wire DS18B20, ROM + Convert T + scratchpad (HW-2) -- `ds18b20`
 
