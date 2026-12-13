@@ -552,7 +552,7 @@ Part: DS18B20 waterproof probe (red VDD, black GND, yellow DQ: check the probe's
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/ds18b20/config.json --record fpga/bench/switchboard/records/ds18b20_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/ds18b20/config.json --record <that record>`.
-- **Notes**: two phases with a 1.0 s host wait between them (Convert T, tCONV <= 750 ms).
+- **Notes**: PASSED 12-13 (records/ds18b20_2026-12-13.json + records/ds18b20_repeats_2026-12-13/, 21/21, ROM 28 8A 7A A9 11 00 00 30, 22.19-22.25 C) + a palm series (records/ds18b20_palm_2026-12-13/, fpga/host/ds18b20_series.py): HOLD 40/40 24.6 -> 33.9 C in 87 s, RELEASE 150/150 31.9 -> 23.4 C in 329 s. The bench probe's leads: red VDD, yellow DQ, BLUE GND. Two phases with a 1.0 s host wait between them (Convert T, tCONV <= 750 ms).
 
 ### B5 MDIO to the LAN8720A: ID registers + a write / read-back (HW-x MDIO) -- `lan8720`
 

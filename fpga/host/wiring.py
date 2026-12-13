@@ -92,7 +92,11 @@ SHEETS = {
                "drives DQ on AB21 and samples it on AB18; without the jumper every bit reads the "
                "pad's pull-down)"],
         checks=["probe VDD on 3V3 only"],
-        notes="two phases with a 1.0 s host wait between them (Convert T, tCONV <= 750 ms)."),
+        notes="PASSED 12-13 (records/ds18b20_2026-12-13.json + records/ds18b20_repeats_2026-12-13/, 21/21, ROM "
+              "28 8A 7A A9 11 00 00 30, 22.19-22.25 C) + a palm series (records/ds18b20_palm_2026-12-13/, "
+              "fpga/host/ds18b20_series.py): HOLD 40/40 24.6 -> 33.9 C in 87 s, RELEASE 150/150 31.9 -> 23.4 C in "
+              "329 s. The bench probe's leads: red VDD, yellow DQ, BLUE GND. Two phases with a 1.0 s host wait "
+              "between them (Convert T, tCONV <= 750 ms)."),
     "spifram": dict(
         test="B2 SPI FRAM MB85RS64V: RDID + write / read-back (HW-10)",
         part="MB85RS64V (SOP-8 on a breakout: 1 /CS, 2 SO, 3 /WP, 4 VSS, 5 SI, 6 SCK, 7 /HOLD, 8 VDD)",

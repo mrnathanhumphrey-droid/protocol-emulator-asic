@@ -1,0 +1,1056 @@
+{
+ "label": "release",
+ "commit": "1d502a4",
+ "rows": [
+  {
+   "run": 1,
+   "t_s": 2.17,
+   "temp_c": 31.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r01.json"
+  },
+  {
+   "run": 2,
+   "t_s": 4.36,
+   "temp_c": 31.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r02.json"
+  },
+  {
+   "run": 3,
+   "t_s": 6.55,
+   "temp_c": 31.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r03.json"
+  },
+  {
+   "run": 4,
+   "t_s": 8.72,
+   "temp_c": 31.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r04.json"
+  },
+  {
+   "run": 5,
+   "t_s": 10.91,
+   "temp_c": 31.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r05.json"
+  },
+  {
+   "run": 6,
+   "t_s": 13.1,
+   "temp_c": 31.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r06.json"
+  },
+  {
+   "run": 7,
+   "t_s": 15.29,
+   "temp_c": 31.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r07.json"
+  },
+  {
+   "run": 8,
+   "t_s": 17.48,
+   "temp_c": 30.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r08.json"
+  },
+  {
+   "run": 9,
+   "t_s": 19.67,
+   "temp_c": 30.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r09.json"
+  },
+  {
+   "run": 10,
+   "t_s": 21.85,
+   "temp_c": 30.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r10.json"
+  },
+  {
+   "run": 11,
+   "t_s": 24.02,
+   "temp_c": 30.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r11.json"
+  },
+  {
+   "run": 12,
+   "t_s": 26.21,
+   "temp_c": 30.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r12.json"
+  },
+  {
+   "run": 13,
+   "t_s": 28.4,
+   "temp_c": 30.1875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r13.json"
+  },
+  {
+   "run": 14,
+   "t_s": 30.58,
+   "temp_c": 30.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r14.json"
+  },
+  {
+   "run": 15,
+   "t_s": 32.78,
+   "temp_c": 29.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r15.json"
+  },
+  {
+   "run": 16,
+   "t_s": 34.97,
+   "temp_c": 29.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r16.json"
+  },
+  {
+   "run": 17,
+   "t_s": 37.16,
+   "temp_c": 29.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r17.json"
+  },
+  {
+   "run": 18,
+   "t_s": 39.37,
+   "temp_c": 29.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r18.json"
+  },
+  {
+   "run": 19,
+   "t_s": 41.55,
+   "temp_c": 29.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r19.json"
+  },
+  {
+   "run": 20,
+   "t_s": 43.74,
+   "temp_c": 29.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r20.json"
+  },
+  {
+   "run": 21,
+   "t_s": 45.92,
+   "temp_c": 29.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r21.json"
+  },
+  {
+   "run": 22,
+   "t_s": 48.11,
+   "temp_c": 29.1875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r22.json"
+  },
+  {
+   "run": 23,
+   "t_s": 50.3,
+   "temp_c": 29.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r23.json"
+  },
+  {
+   "run": 24,
+   "t_s": 52.49,
+   "temp_c": 28.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r24.json"
+  },
+  {
+   "run": 25,
+   "t_s": 54.68,
+   "temp_c": 28.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r25.json"
+  },
+  {
+   "run": 26,
+   "t_s": 56.89,
+   "temp_c": 28.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r26.json"
+  },
+  {
+   "run": 27,
+   "t_s": 59.08,
+   "temp_c": 28.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r27.json"
+  },
+  {
+   "run": 28,
+   "t_s": 61.28,
+   "temp_c": 28.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r28.json"
+  },
+  {
+   "run": 29,
+   "t_s": 63.47,
+   "temp_c": 28.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r29.json"
+  },
+  {
+   "run": 30,
+   "t_s": 65.65,
+   "temp_c": 28.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r30.json"
+  },
+  {
+   "run": 31,
+   "t_s": 67.85,
+   "temp_c": 28.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r31.json"
+  },
+  {
+   "run": 32,
+   "t_s": 70.02,
+   "temp_c": 28.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r32.json"
+  },
+  {
+   "run": 33,
+   "t_s": 72.21,
+   "temp_c": 28.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r33.json"
+  },
+  {
+   "run": 34,
+   "t_s": 74.4,
+   "temp_c": 28.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r34.json"
+  },
+  {
+   "run": 35,
+   "t_s": 76.59,
+   "temp_c": 28.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r35.json"
+  },
+  {
+   "run": 36,
+   "t_s": 78.81,
+   "temp_c": 27.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r36.json"
+  },
+  {
+   "run": 37,
+   "t_s": 81.0,
+   "temp_c": 27.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r37.json"
+  },
+  {
+   "run": 38,
+   "t_s": 83.2,
+   "temp_c": 27.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r38.json"
+  },
+  {
+   "run": 39,
+   "t_s": 85.41,
+   "temp_c": 27.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r39.json"
+  },
+  {
+   "run": 40,
+   "t_s": 87.6,
+   "temp_c": 27.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r40.json"
+  },
+  {
+   "run": 41,
+   "t_s": 89.79,
+   "temp_c": 27.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r41.json"
+  },
+  {
+   "run": 42,
+   "t_s": 91.97,
+   "temp_c": 27.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r42.json"
+  },
+  {
+   "run": 43,
+   "t_s": 94.18,
+   "temp_c": 27.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r43.json"
+  },
+  {
+   "run": 44,
+   "t_s": 96.36,
+   "temp_c": 27.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r44.json"
+  },
+  {
+   "run": 45,
+   "t_s": 98.56,
+   "temp_c": 27.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r45.json"
+  },
+  {
+   "run": 46,
+   "t_s": 100.75,
+   "temp_c": 27.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r46.json"
+  },
+  {
+   "run": 47,
+   "t_s": 102.94,
+   "temp_c": 27.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r47.json"
+  },
+  {
+   "run": 48,
+   "t_s": 105.14,
+   "temp_c": 26.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r48.json"
+  },
+  {
+   "run": 49,
+   "t_s": 107.36,
+   "temp_c": 26.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r49.json"
+  },
+  {
+   "run": 50,
+   "t_s": 109.57,
+   "temp_c": 26.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r50.json"
+  },
+  {
+   "run": 51,
+   "t_s": 111.76,
+   "temp_c": 26.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r51.json"
+  },
+  {
+   "run": 52,
+   "t_s": 113.95,
+   "temp_c": 26.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r52.json"
+  },
+  {
+   "run": 53,
+   "t_s": 116.13,
+   "temp_c": 26.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r53.json"
+  },
+  {
+   "run": 54,
+   "t_s": 118.32,
+   "temp_c": 26.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r54.json"
+  },
+  {
+   "run": 55,
+   "t_s": 120.51,
+   "temp_c": 26.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r55.json"
+  },
+  {
+   "run": 56,
+   "t_s": 122.7,
+   "temp_c": 26.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r56.json"
+  },
+  {
+   "run": 57,
+   "t_s": 124.88,
+   "temp_c": 26.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r57.json"
+  },
+  {
+   "run": 58,
+   "t_s": 127.07,
+   "temp_c": 26.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r58.json"
+  },
+  {
+   "run": 59,
+   "t_s": 129.29,
+   "temp_c": 26.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r59.json"
+  },
+  {
+   "run": 60,
+   "t_s": 131.48,
+   "temp_c": 26.1875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r60.json"
+  },
+  {
+   "run": 61,
+   "t_s": 133.71,
+   "temp_c": 26.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r61.json"
+  },
+  {
+   "run": 62,
+   "t_s": 135.92,
+   "temp_c": 26.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r62.json"
+  },
+  {
+   "run": 63,
+   "t_s": 138.13,
+   "temp_c": 26.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r63.json"
+  },
+  {
+   "run": 64,
+   "t_s": 140.31,
+   "temp_c": 25.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r64.json"
+  },
+  {
+   "run": 65,
+   "t_s": 142.5,
+   "temp_c": 25.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r65.json"
+  },
+  {
+   "run": 66,
+   "t_s": 144.7,
+   "temp_c": 25.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r66.json"
+  },
+  {
+   "run": 67,
+   "t_s": 146.88,
+   "temp_c": 25.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r67.json"
+  },
+  {
+   "run": 68,
+   "t_s": 149.07,
+   "temp_c": 25.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r68.json"
+  },
+  {
+   "run": 69,
+   "t_s": 151.28,
+   "temp_c": 25.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r69.json"
+  },
+  {
+   "run": 70,
+   "t_s": 153.47,
+   "temp_c": 25.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r70.json"
+  },
+  {
+   "run": 71,
+   "t_s": 155.65,
+   "temp_c": 25.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r71.json"
+  },
+  {
+   "run": 72,
+   "t_s": 157.84,
+   "temp_c": 25.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r72.json"
+  },
+  {
+   "run": 73,
+   "t_s": 160.02,
+   "temp_c": 25.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r73.json"
+  },
+  {
+   "run": 74,
+   "t_s": 162.2,
+   "temp_c": 25.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r74.json"
+  },
+  {
+   "run": 75,
+   "t_s": 164.4,
+   "temp_c": 25.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r75.json"
+  },
+  {
+   "run": 76,
+   "t_s": 166.58,
+   "temp_c": 25.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r76.json"
+  },
+  {
+   "run": 77,
+   "t_s": 168.78,
+   "temp_c": 25.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r77.json"
+  },
+  {
+   "run": 78,
+   "t_s": 170.96,
+   "temp_c": 25.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r78.json"
+  },
+  {
+   "run": 79,
+   "t_s": 173.15,
+   "temp_c": 25.1875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r79.json"
+  },
+  {
+   "run": 80,
+   "t_s": 175.36,
+   "temp_c": 25.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r80.json"
+  },
+  {
+   "run": 81,
+   "t_s": 177.56,
+   "temp_c": 25.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r81.json"
+  },
+  {
+   "run": 82,
+   "t_s": 179.77,
+   "temp_c": 25.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r82.json"
+  },
+  {
+   "run": 83,
+   "t_s": 181.96,
+   "temp_c": 25.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r83.json"
+  },
+  {
+   "run": 84,
+   "t_s": 184.14,
+   "temp_c": 25.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r84.json"
+  },
+  {
+   "run": 85,
+   "t_s": 186.34,
+   "temp_c": 24.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r85.json"
+  },
+  {
+   "run": 86,
+   "t_s": 188.53,
+   "temp_c": 24.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r86.json"
+  },
+  {
+   "run": 87,
+   "t_s": 190.72,
+   "temp_c": 24.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r87.json"
+  },
+  {
+   "run": 88,
+   "t_s": 192.91,
+   "temp_c": 24.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r88.json"
+  },
+  {
+   "run": 89,
+   "t_s": 195.1,
+   "temp_c": 24.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r89.json"
+  },
+  {
+   "run": 90,
+   "t_s": 197.3,
+   "temp_c": 24.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r90.json"
+  },
+  {
+   "run": 91,
+   "t_s": 199.51,
+   "temp_c": 24.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r91.json"
+  },
+  {
+   "run": 92,
+   "t_s": 201.7,
+   "temp_c": 24.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r92.json"
+  },
+  {
+   "run": 93,
+   "t_s": 203.88,
+   "temp_c": 24.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r93.json"
+  },
+  {
+   "run": 94,
+   "t_s": 206.08,
+   "temp_c": 24.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r94.json"
+  },
+  {
+   "run": 95,
+   "t_s": 208.27,
+   "temp_c": 24.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r95.json"
+  },
+  {
+   "run": 96,
+   "t_s": 210.45,
+   "temp_c": 24.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r96.json"
+  },
+  {
+   "run": 97,
+   "t_s": 212.63,
+   "temp_c": 24.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r97.json"
+  },
+  {
+   "run": 98,
+   "t_s": 214.82,
+   "temp_c": 24.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r98.json"
+  },
+  {
+   "run": 99,
+   "t_s": 217.01,
+   "temp_c": 24.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r99.json"
+  },
+  {
+   "run": 100,
+   "t_s": 219.19,
+   "temp_c": 24.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r100.json"
+  },
+  {
+   "run": 101,
+   "t_s": 221.37,
+   "temp_c": 24.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r101.json"
+  },
+  {
+   "run": 102,
+   "t_s": 223.56,
+   "temp_c": 24.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r102.json"
+  },
+  {
+   "run": 103,
+   "t_s": 225.76,
+   "temp_c": 24.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r103.json"
+  },
+  {
+   "run": 104,
+   "t_s": 227.95,
+   "temp_c": 24.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r104.json"
+  },
+  {
+   "run": 105,
+   "t_s": 230.17,
+   "temp_c": 24.3125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r105.json"
+  },
+  {
+   "run": 106,
+   "t_s": 232.36,
+   "temp_c": 24.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r106.json"
+  },
+  {
+   "run": 107,
+   "t_s": 234.55,
+   "temp_c": 24.25,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r107.json"
+  },
+  {
+   "run": 108,
+   "t_s": 236.74,
+   "temp_c": 24.1875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r108.json"
+  },
+  {
+   "run": 109,
+   "t_s": 238.93,
+   "temp_c": 24.1875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r109.json"
+  },
+  {
+   "run": 110,
+   "t_s": 241.13,
+   "temp_c": 24.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r110.json"
+  },
+  {
+   "run": 111,
+   "t_s": 243.32,
+   "temp_c": 24.125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r111.json"
+  },
+  {
+   "run": 112,
+   "t_s": 245.51,
+   "temp_c": 24.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r112.json"
+  },
+  {
+   "run": 113,
+   "t_s": 247.7,
+   "temp_c": 24.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r113.json"
+  },
+  {
+   "run": 114,
+   "t_s": 249.89,
+   "temp_c": 24.0625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r114.json"
+  },
+  {
+   "run": 115,
+   "t_s": 252.08,
+   "temp_c": 24.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r115.json"
+  },
+  {
+   "run": 116,
+   "t_s": 254.27,
+   "temp_c": 24.0,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r116.json"
+  },
+  {
+   "run": 117,
+   "t_s": 256.46,
+   "temp_c": 23.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r117.json"
+  },
+  {
+   "run": 118,
+   "t_s": 258.64,
+   "temp_c": 23.9375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r118.json"
+  },
+  {
+   "run": 119,
+   "t_s": 260.84,
+   "temp_c": 23.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r119.json"
+  },
+  {
+   "run": 120,
+   "t_s": 263.03,
+   "temp_c": 23.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r120.json"
+  },
+  {
+   "run": 121,
+   "t_s": 265.21,
+   "temp_c": 23.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r121.json"
+  },
+  {
+   "run": 122,
+   "t_s": 267.41,
+   "temp_c": 23.875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r122.json"
+  },
+  {
+   "run": 123,
+   "t_s": 269.6,
+   "temp_c": 23.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r123.json"
+  },
+  {
+   "run": 124,
+   "t_s": 271.79,
+   "temp_c": 23.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r124.json"
+  },
+  {
+   "run": 125,
+   "t_s": 273.98,
+   "temp_c": 23.8125,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r125.json"
+  },
+  {
+   "run": 126,
+   "t_s": 276.18,
+   "temp_c": 23.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r126.json"
+  },
+  {
+   "run": 127,
+   "t_s": 278.37,
+   "temp_c": 23.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r127.json"
+  },
+  {
+   "run": 128,
+   "t_s": 280.55,
+   "temp_c": 23.75,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r128.json"
+  },
+  {
+   "run": 129,
+   "t_s": 282.74,
+   "temp_c": 23.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r129.json"
+  },
+  {
+   "run": 130,
+   "t_s": 284.93,
+   "temp_c": 23.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r130.json"
+  },
+  {
+   "run": 131,
+   "t_s": 287.13,
+   "temp_c": 23.6875,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r131.json"
+  },
+  {
+   "run": 132,
+   "t_s": 289.32,
+   "temp_c": 23.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r132.json"
+  },
+  {
+   "run": 133,
+   "t_s": 291.52,
+   "temp_c": 23.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r133.json"
+  },
+  {
+   "run": 134,
+   "t_s": 293.7,
+   "temp_c": 23.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r134.json"
+  },
+  {
+   "run": 135,
+   "t_s": 295.89,
+   "temp_c": 23.625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r135.json"
+  },
+  {
+   "run": 136,
+   "t_s": 298.08,
+   "temp_c": 23.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r136.json"
+  },
+  {
+   "run": 137,
+   "t_s": 300.27,
+   "temp_c": 23.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r137.json"
+  },
+  {
+   "run": 138,
+   "t_s": 302.47,
+   "temp_c": 23.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r138.json"
+  },
+  {
+   "run": 139,
+   "t_s": 304.65,
+   "temp_c": 23.5625,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r139.json"
+  },
+  {
+   "run": 140,
+   "t_s": 306.84,
+   "temp_c": 23.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r140.json"
+  },
+  {
+   "run": 141,
+   "t_s": 309.04,
+   "temp_c": 23.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r141.json"
+  },
+  {
+   "run": 142,
+   "t_s": 311.23,
+   "temp_c": 23.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r142.json"
+  },
+  {
+   "run": 143,
+   "t_s": 313.42,
+   "temp_c": 23.5,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r143.json"
+  },
+  {
+   "run": 144,
+   "t_s": 315.61,
+   "temp_c": 23.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r144.json"
+  },
+  {
+   "run": 145,
+   "t_s": 317.79,
+   "temp_c": 23.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r145.json"
+  },
+  {
+   "run": 146,
+   "t_s": 319.98,
+   "temp_c": 23.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r146.json"
+  },
+  {
+   "run": 147,
+   "t_s": 322.18,
+   "temp_c": 23.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r147.json"
+  },
+  {
+   "run": 148,
+   "t_s": 324.36,
+   "temp_c": 23.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r148.json"
+  },
+  {
+   "run": 149,
+   "t_s": 326.55,
+   "temp_c": 23.4375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r149.json"
+  },
+  {
+   "run": 150,
+   "t_s": 328.73,
+   "temp_c": 23.375,
+   "verdict": "PASS",
+   "record": "fpga\\bench\\switchboard\\records\\ds18b20_palm_2026-12-13\\release_r150.json"
+  }
+ ]
+}
