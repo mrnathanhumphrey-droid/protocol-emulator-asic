@@ -58,7 +58,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | # | Test | Config | Part rule | Needs |
 |---|---|---|---|---|
 | B1 | SPI flash W25Q128 JEDEC ID | spiflash | expect_pc EF 40 18 | PASSED 12-11 |
-| B1b | W25Q128 data: erase, program fresh bytes, SFDP + read-back | w25q | w25q_data | the B1 wiring + /CS 10k |
+| B1b | W25Q128 data: erase, program fresh bytes, SFDP + read-back | w25q | w25q_data | the B1 wiring + /CS 10k ; PASSED 12-13 |
 | B2 | SPI FRAM MB85RS64V | spifram | spi_fram_rs64v | the B1 wiring, FRAM in place |
 | B3 | I2C FRAM MB85RC256V write + read-back | i2cfram | i2c_fram_readback | |
 | B4 | 1-Wire DS18B20: ROM, Convert T (1.0 s wait), scratchpad | ds18b20 | ds18b20 | the AB18-AB21 jumper |
@@ -126,6 +126,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | Board refusal test | PASS 12-10 | FPGA_BRINGUP HW-SB |
 | 10BASE-T frame on the pins (DSLogic) | PASS 12-10 | records/eth1_2026-12-10.json |
 | B1 SPI flash W25Q128 JEDEC ID | PASS 12-11: EF 40 18 x4 per run, 21/21 runs clean | records/spiflash1_2026-12-11.json |
+| B1b W25Q128 data: erase, program, SFDP, read-back | PASS 12-13: SR 00 after erase and program, SFDP 53 46 44 50, 4 fresh random bytes read back exactly, 21/21 runs | records/w25q_2026-12-13.json, records/w25q_repeats_2026-12-13/ |
 | A1 six arms | DONE 12-10 (b3c2c92) | |
 | A2 records (audit #6) | DONE 12-11 (4f8c3f5): bench.py / part_judges selftests ok | fpga/host/bench.py |
 | A3 I2C FRAM MB85RC256V | DONE 12-11 (e52c1a4): arm PASS 2.6 min 0.05 GB; exported | progs/i2cfram |

@@ -489,7 +489,7 @@ Part: Winbond W25Q128JV (the B1 part, same breakout). Placement: as B1 (rows 30-
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/w25q/config.json --record fpga/bench/switchboard/records/w25q_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/w25q/config.json --record <that record>`.
-- **Notes**: three images, one run: erase 7FF000h (1.0 s wait), program 4 fresh bytes (0.05 s), status + SFDP + read. Erases only the part's last 4 KB sector.
+- **Notes**: PASSED 12-13 (records/w25q_2026-12-13.json + records/w25q_repeats_2026-12-13/, 21/21 runs, fresh bytes each). The bench part is a 6-pin breakout (VCC CS D0 GND SLK D1) with /WP, /HOLD tied on the board. Three images, one run: erase 7FF000h (1.0 s wait), program 4 fresh bytes (0.05 s), status + SFDP + read. Erases only the part's last 4 KB sector.
 
 ### B2 SPI FRAM MB85RS64V: RDID + write / read-back (HW-10) -- `spifram`
 

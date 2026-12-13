@@ -113,8 +113,10 @@ SHEETS = {
                 "with its pull-down meanwhile); /WP and /HOLD to 3V3",
         extra=["/WP (pin 3), /HOLD (pin 7) -> 3V3 row", "10k from /CS (pin 1) to the 3V3 row"],
         checks=["J11 3V3 only"],
-        notes="three images, one run: erase 7FF000h (1.0 s wait), program 4 fresh bytes (0.05 s), "
-              "status + SFDP + read. Erases only the part's last 4 KB sector."),
+        notes="PASSED 12-13 (records/w25q_2026-12-13.json + records/w25q_repeats_2026-12-13/, 21/21 runs, "
+              "fresh bytes each). The bench part is a 6-pin breakout (VCC CS D0 GND SLK D1) with /WP, /HOLD "
+              "tied on the board. Three images, one run: erase 7FF000h (1.0 s wait), program 4 fresh bytes "
+              "(0.05 s), status + SFDP + read. Erases only the part's last 4 KB sector."),
     "lan8720": dict(
         test="B5 MDIO to the LAN8720A: ID registers + a write / read-back (HW-x MDIO)",
         part="LAN8720A module (its 50 MHz oscillator on board; pins per its silkscreen: VCC, GND, MDC, "
