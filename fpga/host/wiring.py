@@ -101,7 +101,10 @@ SHEETS = {
                 "with its pull-down); /WP (pin 3) and /HOLD (pin 7) to 3V3",
         extra=["/WP and /HOLD -> the 3V3 row", "10k from /CS to the 3V3 row"],
         checks=["the part is 3.0-3.6 V: J11 3V3 only"],
-        notes="the B1 wiring with the FRAM in the flash's place; fresh random data every run."),
+        notes="PASSED 12-13 (records/spifram_2026-12-13.json + records/spifram_repeats_2026-12-13/, 21/21 runs, "
+              "RDID 04 7F 03 02). The bench part is the Adafruit breakout (VCC GND HOLD SCK MISO MOSI CS WP): "
+              "HOLD and WP jumpered to its VCC row, 10k CS to VCC. The B1 wiring with the FRAM in the flash's "
+              "place; fresh random data every run."),
     "w25q": dict(
         test="B1b SPI flash W25Q128 data: erase, program, SFDP + read-back (HW-10)",
         part="Winbond W25Q128JV (the B1 part, same breakout)",

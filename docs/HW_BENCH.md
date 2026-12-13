@@ -512,7 +512,7 @@ Part: MB85RS64V (SOP-8 on a breakout: 1 /CS, 2 SO, 3 /WP, 4 VSS, 5 SI, 6 SCK, 7 
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/spifram/config.json --record fpga/bench/switchboard/records/spifram_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/spifram/config.json --record <that record>`.
-- **Notes**: the B1 wiring with the FRAM in the flash's place; fresh random data every run.
+- **Notes**: PASSED 12-13 (records/spifram_2026-12-13.json + records/spifram_repeats_2026-12-13/, 21/21 runs, RDID 04 7F 03 02). The bench part is the Adafruit breakout (VCC GND HOLD SCK MISO MOSI CS WP): HOLD and WP jumpered to its VCC row, 10k CS to VCC. The B1 wiring with the FRAM in the flash's place; fresh random data every run.
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 
