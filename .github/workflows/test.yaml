@@ -400,7 +400,10 @@ jobs:
     # caps it at 3 and holds it equal to push_plan.py's MAX_PARALLEL.
     # One limit for push and dispatch: a push chunk is planned up to job_budget_min (300) like a dispatch
     # chunk; 120 here cut run 45715643365's push-1 at 2h00m (gate_ci_budget B5).
-    timeout-minutes: 330
+    # 330 -> 360 (12-13, GitHub's hosted-runner maximum): CI 49053584689's cov chunk ran its sweep's arm
+    # phase at > 2.5x the previous run's time and was cut at 330 mid-sweep; the margin, with the sweep's
+    # builds now 3 at a time and every arm's time printed live (test/coverage_sweep.sh).
+    timeout-minutes: 360
     strategy:
       fail-fast: false
       max-parallel: 3
