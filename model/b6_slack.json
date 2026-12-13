@@ -1,5 +1,5 @@
 {
- "commit": "9c0df0c",
+ "commit": "85d7738",
  "config": {
   "BOTTOM_MARGIN_MULT": 1,
   "CLOCK_PERIOD": 16.667,
@@ -15,20 +15,15 @@
   "ERROR_ON_ILLEGAL_OVERLAPS": 0,
   "ERROR_ON_PDN_VIOLATIONS": 0,
   "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
-  "FP_PDN_MULTILAYER": 0,
-  "FP_PDN_VOFFSET": 6.15,
-  "FP_PDN_VPITCH": 44.96,
-  "FP_PDN_VSPACING": 3.52,
-  "FP_PDN_VWIDTH": 2.1,
   "FP_SIZING": "absolute",
   "GRT_ALLOW_CONGESTION": 1,
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
   "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.2,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_SETUP_SLACK_MARGIN": 4.0,
   "IO_DELAY_CONSTRAINT": 30,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
   "LAYERS_RC": {
    "*": {
     "Metal2": {
@@ -80,18 +75,26 @@
   "MAGIC_DEF_LABELS": 0,
   "MAGIC_WRITE_LEF_PINONLY": 1,
   "MAX_TRANSITION_CONSTRAINT": 1.5,
+  "OPENROAD_THREADS": 3,
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "PDN_MACRO_CONNECTIONS": [
    "u_store\\.genblk2\\.g_mem\\.u_macro\\.u_sram VPWR VGND VDD! VSS!",
    "u_store\\.genblk2\\.g_mem\\.u_macro\\.u_sram VPWR VGND VDDARRAY! VSS!"
   ],
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "PDN_MULTILAYER": 0,
+  "PDN_VOFFSET": 6.15,
+  "PDN_VPITCH": 44.96,
+  "PDN_VSPACING": 3.52,
+  "PDN_VWIDTH": 2.1,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.0,
   "PL_RESIZER_SETUP_SLACK_MARGIN": 2.5,
   "PL_TARGET_DENSITY_PCT": 60,
   "PL_TIMING_DRIVEN": 1,
+  "PNR_SDC_FILE": "dir::hold_signoff.sdc",
   "RIGHT_MARGIN_MULT": 6,
   "RSZ_DONT_TOUCH_RX": ".*g_hold.*u_hold[.]u_d$",
   "RUN_CTS": 1,
+  "RUN_IRDROP_REPORT": 0,
   "RUN_KLAYOUT_DRC": 0,
   "RUN_KLAYOUT_XOR": 0,
   "RUN_LINTER": 1,
@@ -103,6 +106,9 @@
    "Metal3",
    "Metal4"
   ],
+  "SIGNOFF_SDC_FILE": "dir::hold_signoff.sdc",
+  "SYNTH_ABC_NEW": true,
+  "SYNTH_ABC_STRATEGY_SCRIPT": "dir::abc_area_gia.abc",
   "SYNTH_STRATEGY": "AREA 0",
   "TOP_MARGIN_MULT": 1,
   "VERILOG_DEFINES": [
@@ -112,7 +118,8 @@
   "meta": {
    "flow": "Classic",
    "substituting_steps": {
-    "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes"
+    "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
+    "+OpenROAD.ResizerTimingPostGRT": "Project.HoldRepairPostGRT"
    }
   }
  },
@@ -121,33 +128,19 @@
   "u_s0.u_s12.p_lt_s0"
  ],
  "rtl": {
-  "src/project.v:pe_pit_s12": "15c7abd9a6f08cec8f149f4b092beeb6ba66209f2bf6c79c2b9903e7641f863b",
-  "src/project.v:pe_s3_opsel": "757c8a1c3326c0fb2abbe62aaaae19144c247cd61706b10751bbf5b72fd1df68"
+  "src/project.v:pe_pit_s12": "4f123debb86ff089592f9b3557d32fb82939b08f18a09288b7a2bf7a8d717588"
  },
  "runs": {
-  "rec_025_9c0df0c": {
+  "rec_025_85d7738": {
    "coef": 0.025,
    "slack_ns": {
     "u_s0.u_s12.op_anz": [
-     5.265284,
-     "eq"
+     10.152124,
+     "ge"
     ],
     "u_s0.u_s12.p_lt_s0": [
-     5.292151,
-     "eq"
-    ]
-   }
-  },
-  "rec_027_9c0df0c": {
-   "coef": 0.027,
-   "slack_ns": {
-    "u_s0.u_s12.op_anz": [
-     3.081535,
-     "eq"
-    ],
-    "u_s0.u_s12.p_lt_s0": [
-     5.00196,
-     "eq"
+     10.152124,
+     "ge"
     ]
    }
   }

@@ -1,22 +1,25 @@
 {
- "sha": "a48af2e9d3e6d3b481c52f1375a5ce182cd80b59",
- "run": "39719085897",
+ "sha": "85d77385a71075371ad949809032d26e9c4ce4a1",
+ "run": "49030728435",
+ "workflow": "harden.yml (J1-J4, TT precheck, gl_test, and the sign-off STA reports kept as sta-j4) -- the record computed with gds.yaml's own recipe over git blobs; every hashed file is identical at this sha, at 374b018 (harden 48728434225, the same numbers) and at the rebind commit",
  "chip_rtl": {
   "files": [
+   "src/pe_cells_ihp.v",
    "src/pe_engine.v",
+   "src/pe_sram_macro_ihp.v",
    "src/pe_store.v",
    "src/project.v"
   ],
-  "sha256": "998ff31bd3ac9d623a3fcae105341015373165216e086cc133bf30f32298a24b"
+  "sha256": "42844e17453b401fb74825f76aeb534fab5b75e041e937c8fa2ad8d73e549cf2"
  },
  "flow_config": {
   "files": [
    "src/config.json",
    "info.yaml"
   ],
-  "sha256": "1498d4b8e82c5601452b7454560edc9e8425720ac3288917e7afefd9e472e7a0",
-  "action": "tt-gds-action@3412659307918422f3f0727917cf9b499aaca588",
-  "tools_ref": "d66cf179e7bc4d296362ab7e2e3b344dc3c4f665",
+  "sha256": "12439456baaf718d11ec46f6e8d7ff2c48ca37d994af62d99548aff352960ae4",
+  "action": "tt-gds-action@715292c32fb10dbb8efe8e4378e66828e6977c05",
+  "tools_ref": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd",
   "pdk": "ihp-sg13cmos5l"
  },
  "gl_test_images": {
@@ -27,6 +30,6 @@
    "test/corpus_all5.hex",
    "test/corpus_i2c.hex"
   ],
-  "sha256": "ad06ccc3021d7360054d0d2857e1ea06ceecde0072635b38ee817f85964e66b6"
+  "sha256": "0b3786d1401bb8329c9d1e77afcc415a55cf82390a6f33c173907010199c41cc"
  }
 }
