@@ -438,6 +438,121 @@ SHEETS["pitw_pico_bin_s0"] = dict(
     notes="needs the HW-SB4 bitstream ('B'). Judged by tolerance only: 1 + (2 + W x 100 ppm) / 2^s ticks "
           "(+1/16 on a BIN mean); a no-claim step passes only with NO width record on uio[3].")
 
+# (12-14, V21-9) THE TIER-1 TESTS ON THE LOCKED CHIP (fpga/host/tier1.py, fpga/host/pitw.py TESTS
+# pitw_t1_*): which rule claims WS2812 / DShot / SENT, and the prescale that moves each into the width
+# class. One sheet per family; the notes list the family's configs.
+SHEETS["pitw_t1_lb_ws2812_s0"] = dict(
+    test="B21 V21-9 tier 1 LOOPBACK: real WS2812 / DShot / SENT frames and the chip's own outputs from GEN",
+    part="none: the switchboard's generator (pe_bench_core.v GEN) plays the frames on the AA20 pad; the "
+         "chip samples that pad (IN, uio[3]) through its input buffer",
+    place="nothing on the breadboard",
+    pins={2: ("NOTHING -- the glue drives this pad itself (push-pull, table bit 6 GEN): leave AA20 "
+              "unconnected; a DSLogic probe on it is optional (it shows the frames)", "-")},
+    power="none",
+    pullups="none",
+    extra=["the eleven configs, one run each (`bench.py run` reads the results with 'B' and judges them; "
+           "every one is cycle-exact: its record must equal the config's sim_record): "
+           "pitw_t1_lb_ws2812_s0 (MANCHESTER: v2 first), pitw_t1_lb_ws2812_s2 (BIN 24 / 48 cycles), "
+           "pitw_t1_lb_chipws_s0 (the chip's own ws2812 output: BIN 20 / 44), pitw_t1_lb_dshot300_s0 "
+           "(NRZ_ASYNC), pitw_t1_lb_dshot300_s2 (BIN 75 / 150), pitw_t1_lb_dshot150_s0 (NRZ_ASYNC), "
+           "pitw_t1_lb_dshot150_s3 (BIN 150 / 300), pitw_t1_lb_dshot600_s2 (BIN 37.5 / 75), "
+           "pitw_t1_lb_chipdshot_s0 (the chip's own dshot600 output, value 0: NRZ_ASYNC), "
+           "pitw_t1_lb_sent_s0 (NRZ_ASYNC), pitw_t1_lb_sent_s6 (VAL V2: 7 / 51 / 12 ticks of 3 us)"],
+    checks=["AA20 (sniffer CLK) has nothing attached: the glue drives it push-pull while the run is live"],
+    notes="needs HW-SB4 (GEN + 'B'). A pass: the run prints `PIT width (...)` with the expected claim, the "
+          "record == sim_record, and `self-check: bit-exact` (the golden on the chip's own stored capture).")
+SHEETS["pitw_t1_pico_dshot300_s0"] = dict(
+    test="B22 V21-9 tier 1 PICO FRAMES: real DShot300 / DShot150 / SENT / WS2812 frames from PIO",
+    part="the Pico 2 (fpga/bench/pico/pulse_sweep.py: one PIO state machine at 150 MHz, DMA-fed)",
+    place="the Pico in rows 2-21; the 330 ohm in the breadboard between GP15's row and the jumper",
+    pins={0: ("330 ohm -> Pico GP15 (pin 20, left row 21)", "M")},
+    power="the Pico from USB; Pico GND (pin 18, left row 19) joined to J11 pin 1",
+    pullups="none (the Pico drives the line push-pull; the chip pin is IN)",
+    extra=["copy the script once: `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`",
+           "per config: start the Pico FIRST -- `mpremote connect COM4 exec \"import pulse_sweep; "
+           "pulse_sweep.main('<step>', 20)\"` -- then `bench.py run` the config within its 20 s; the Pico "
+           "prints `stall 0` at the end (stall 1: the run does not count)",
+           "steps -> configs: dshot300 -> pitw_t1_pico_dshot300_s0 (NRZ_ASYNC) AND pitw_t1_pico_dshot300_s2 "
+           "(BIN 75 / 150 cycles); dshot150 -> pitw_t1_pico_dshot150_s3 (BIN 150 / 300); sent3us -> "
+           "pitw_t1_pico_sent_s0 (NRZ_ASYNC) AND pitw_t1_pico_sent_s6 (VAL V2); ws2812 -> "
+           "pitw_t1_pico_ws2812_s1 (BIN 24 / 48 OR MANCHESTER: recorded which)",
+           "⛔ NO ESC on this line: the dshot300 / dshot150 steps carry THROTTLE values up to 2047 (the ESC "
+           "test, B23, uses the esc_safe steps)"],
+    checks=["S1", "the 330 ohm in series on GP15"],
+    notes="needs HW-SB4 ('B'). Judged by tolerance (1 + (2 + W x 100 ppm) / 2^s ticks, +1/16 on a BIN mean) "
+          "AND the self-check (the golden on the chip's own stored capture == its records, byte for byte).")
+SHEETS["pitw_t1_part_esc300_s2"] = dict(
+    test="B23 V21-9 tier 1 on a REAL ESC's signal line: DShot300 / DShot150, stop + beacon frames only",
+    part="one ESC (BLHeli_32 / AM32 / Bluejay, DShot) with its motor, mounted, NO PROPELLER; the Pico 2 "
+         "as the flight controller (pulse_sweep.py steps esc_safe300 / esc_safe150)",
+    place="the Pico in rows 2-21; the ESC's signal lead to a breadboard row of its own (row 30, node S); "
+          "the 330 ohm from GP15's row (21) to row 30",
+    pins={0: ("row 30 (node S: the ESC's signal wire, the 330 ohm from Pico GP15)", "M")},
+    power="the ESC + motor from THEIR OWN supply (battery or bench supply at the ESC's rating, current-"
+          "limited to ~1 A: the motor never turns); that supply's leads go to the ESC's power pads ONLY, "
+          "never to the breadboard. The Pico from USB",
+    pullups="none (the Pico drives push-pull through 330 ohm; the ESC's input has its own resistor)",
+    extra=["the ESC's signal GROUND (the thin black lead beside the signal) -> the breadboard GND rail, "
+           "joined to Pico GND (row 19) and J11 pin 1: the ONE shared ground; the ESC's power ground is "
+           "not wired anywhere else",
+           "the ESC's BEC / 5 V lead (red, on 3-wire signal leads) -> NOT CONNECTED: insulate it",
+           "order: board on, Pico on, start the step (`pulse_sweep.main('esc_safe300', 60)`), THEN power "
+           "the ESC (it must see zero-throttle frames at power-up to arm): it plays its power-up tones, the "
+           "arming tone, then beeps on the BEACON1 frames -- the audible witness that it decodes our "
+           "frames; then `bench.py run` the config",
+           "configs: esc_safe300 -> pitw_t1_part_esc300_s2 (BIN 75 / 150 cycles); esc_safe150 -> "
+           "pitw_t1_part_esc150_s3 (BIN 150 / 300). The frames are DShot commands 0 (MOTOR_STOP) and 1 "
+           "(BEACON1), telemetry bit set: NO THROTTLE VALUE IS EVER SENT",
+           "after the run: unplug the ESC's supply FIRST, then stop the Pico"],
+    checks=["S1", "no propeller on the motor", "the ESC's supply current-limited; its leads only on the "
+            "ESC power pads", "the BEC lead insulated", "the signal pair's ground is the thin lead beside "
+            "the signal, not the power ground"],
+    notes="needs HW-SB4 ('B'). Judged by tolerance and the self-check; the ESC's arming tone + beeps are "
+          "recorded in the run's note (they show the frames are valid DShot to a real decoder).")
+SHEETS["pitw_t1_part_ws2812_dout_s1"] = dict(
+    test="B24 V21-9 tier 1 on a REAL WS2812B: LED 1's own re-timed DOUT",
+    part="a short WS2812B strip (>= 2 LEDs; cut from the reel), the Pico 2 driving its DIN (step ws2812: "
+         "3 LEDs of GRB data), a 1N4001 (or any silicon diode) and a 1 kohm + 2.2 kohm divider",
+    place="the Pico in rows 2-21; the strip's leads to rows 30-32; the diode across rows 34-35; the divider "
+          "in rows 36-38",
+    pins={0: ("row 37 (the divider's middle: DOUT of LED 1 -> 1 kohm -> row 37 -> 2.2 kohm -> GND)", "M")},
+    power="strip VDD from the Pico's VBUS (pin 40, right row 2: USB 5 V) THROUGH the diode (anode to "
+          "VBUS): VDD ~4.3 V, so the Pico's 3.3 V DIN clears the WS2812B's 0.7 VDD = 3.0 V; strip GND "
+          "to the GND rail",
+    pullups="none; DOUT swings to VDD (~4.3 V): ONLY through the divider (2.2 / 3.2 x 4.3 = 2.96 V) to the pad",
+    extra=["DIN of LED 1 <- 330 ohm <- Pico GP15 (row 21)",
+           "the sniffed line is the pad BETWEEN LED 1 and LED 2 (DOUT 1 = DIN 2): solder a lead to it -> "
+           "1 kohm -> row 37",
+           "S3 FIRST: with the board's jumper NOT yet on row 37, run the step and measure row 37 with "
+           "fpga/bench/pico/vcheck.py (the 2:1 divider on GP26): over 3.6 V -> STOP",
+           "then `pulse_sweep.main('ws2812', 20)` and `bench.py run` pitw_t1_part_ws2812_dout_s1: LED 1 "
+           "lights 0x10E040 (G 0x10, R 0xE0, B 0x40) and forwards LEDs 2-3's 48 bits, re-timed by ITS "
+           "oscillator"],
+    checks=["S1", "S3 (the divider's output measured <= 3.6 V before the jumper goes on)", "the diode's "
+            "band toward the strip"],
+    notes="needs HW-SB4 ('B'). The claim is BIN or MANCHESTER (the desk study: the claim moves with the "
+          "timing; WS2812 needs the width class FIRST, v2.2's tier 1): the run records which, judges the "
+          "widths against the WS2812B tables (T0H 0.22-0.55, T1H 0.58-1.0 us), and the self-check must be "
+          "bit-exact.")
+SHEETS["pitw_t1_part_tle4998_s6"] = dict(
+    test="B25 V21-9 tier 1 on a REAL SENT sensor: TLE4998S3 (its own SENT output, tick 3 us +- its oscillator)",
+    part="an Infineon TLE4998S3 (3-pin SSO; PIN TABLE FROM ITS DATASHEET BEFORE POWER: the desk assumption "
+         "is 1 VDD, 2 GND, 3 OUT -- UNVERIFIED), a 4.7 kohm pull-up, a 100 nF across VDD-GND, a magnet",
+    place="the sensor in rows 40-42 (its own rows; the Pico stays in rows 2-21 only for VBUS / vcheck)",
+    pins={0: ("row 42 (the sensor's OUT, open drain; 4.7 kohm from row 42 to J11 pin 2 = the board's 3V3)", "M")},
+    power="sensor VDD 5 V from the Pico's VBUS (pin 40, right row 2: USB 5 V) with 100 nF to GND at the "
+          "sensor; sensor GND to the GND rail (Pico GND, J11 pin 1)",
+    pullups="4.7 kohm from OUT to J11 pin 2 (3V3): the open drain is pulled to the BOARD's 3.3 V, never to 5 V",
+    extra=["S3 FIRST: before the J11 B20 jumper goes on, power the sensor and measure OUT with "
+           "fpga/bench/pico/vcheck.py: idle ~3.3 V, never over 3.6 V",
+           "no Pico step plays on this line (pulse_sweep stays stopped; GP15 not connected to row 42)",
+           "`bench.py run` pitw_t1_part_tle4998_s6 with the magnet still, then again with it moving (the "
+           "Hall nibbles change; the claim and the self-check must hold on both)"],
+    checks=["S1", "S3", "the pin table from the datasheet", "the pull-up to J11 pin 2 (3V3), NOT to VBUS"],
+    notes="needs HW-SB4 ('B'). Judged: VAL V2 with Wmin / Wmax / Tmin inside the SENT ranges for a 3 us +- 20 % "
+          "tick (a pause pulse allowed), and the self-check bit-exact. The sensor's tick is its own: the "
+          "desk map has s 6 VAL at every tick 2.4-3.6 us and both 4- and 5-tick lows.")
+
 SHEETS["10baset_loop"]["notes"] = (
     "the frame every 16 ms with an NLP each period (link pulses 8-24 ms apart, so the "
     "NIC brings the link up). Judge on the PC: Wireshark shows the frame dest ff:ff:ff:ff:ff:ff "

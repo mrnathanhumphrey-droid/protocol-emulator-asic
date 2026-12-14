@@ -43,7 +43,7 @@ MUTANTS = [
      ["t1_ws2812_s0", "t1_dshot300_s0", "t1_dshot150_s0", "t1_sent_s0"]),
     ("M_S12_PW_NO_V2", "PW_VAL's V2 (the other level fixed) off", ["t1_sent_s6"]),
     ("M_S12_PW_POOL", "the PW fold takes both levels", ["t1_dshot300_s2"]),
-    ("M_S12_PW_NO_SEP", "BIN's 1.5x separation off", ["t1_chipdshot_s0"]),
+    ("M_S12_PW_NO_SEP", "BIN's 1.5x separation off", ["t1_ws2812_c3_s0"]),   # VAL, widths 1.38x apart: off, BIN claims it
 ]
 CLS_NAME = {0: "NONE", 1: "CLOCK", 2: "MANCHESTER", 3: "NRZ_ASYNC", 4: "NRZI_STUFFED", 5: "LEVEL_CODE",
             6: "UNKNOWN", 7: "ROLE"}

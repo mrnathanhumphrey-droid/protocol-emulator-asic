@@ -457,6 +457,10 @@ def cmd_export(a):
                                        if (rec is not None and t["src"] == "loop") else None),
                            tolerance="loop: 1 tick; pico: 1 + (%d + W x %d ppm) / 2^s ticks; a BIN mean "
                                      "+ 1/16" % (PW.EDGE_CYC, PW.PPM))
+        if t.get("note"):                # (V21-9) what the test shows, and the real part on the line
+            cfg["pitw"]["what"] = t["note"]
+        if t.get("part"):
+            cfg["pitw"]["part"] = t["part"]
         cfg["note"] = ("a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store "
                        "('B') and judges the width record of uio[%d]" % PW.WIRE)
     if a.prog == "lan8720":
@@ -787,6 +791,10 @@ def pitw_verdict(L, cfg, rec):
         return [str(e)]
     t = PW.TESTS[cfg["pitw"]["test"]]
     p, det = PW.judge(store, t)
+    # (V21-9) the source-free judge: the golden on the capture the chip stored == its records
+    sp, sd = PW.selfcheck(store)
+    p += sp
+    det.update(sd)
     want = cfg["pitw"].get("sim_record")
     got_rec = store[PW.REC_AT + PW.REC_BYTES * PW.WIRE:][:PW.REC_BYTES].hex()
     if want and got_rec != want:

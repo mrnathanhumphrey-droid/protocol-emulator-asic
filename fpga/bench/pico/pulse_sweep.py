@@ -31,6 +31,13 @@
 #   servo3ms     pitw_pico_ovf_s0 AND pitw_pico_val_s1: 1.1..1.9 ms highs, 3 ms period
 #                                        (s = 0: every high overflows, no claim; s = 1: VAL)
 #   below_s6     pitw_pico_below_s6      0.5 / 1.0 us highs, under one 64-cycle tick (no claim)
+# (V21-9, fpga/host/tier1.py) REAL PROTOCOL FRAMES, DMA-fed (DMA_STEPS):
+#   ws2812       pitw_t1_pico_ws2812_s1, pitw_t1_part_ws2812_dout_s1 (into a strip's DIN)  3 LEDs GRB
+#   dshot300     pitw_t1_pico_dshot300_s0 / _s2       6 frames, throttles 48..2047 -- NEVER into an ESC
+#   dshot150     pitw_t1_pico_dshot150_s3             the same frames at DShot150
+#   sent3us      pitw_t1_pico_sent_s0 / _s6           4 TLE4998S3-like SENT frames, tick 3 us
+#   esc_safe300  pitw_t1_part_esc300_s2 (a real ESC)  DShot300 commands 0 (stop) + 1 (beacon) only
+#   esc_safe150  pitw_t1_part_esc150_s3 (a real ESC)  the same at DShot150
 try:
     import rp2
     from machine import Pin, mem32

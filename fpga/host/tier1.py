@@ -251,6 +251,9 @@ def traces():
                             "WS2812B at the corner T0H 0.25 / T1H 0.95 us, s 0: no grid -> the width class")
     T["t1_ws2812_c2_s0"] = (ns_int(ws2812_us(0.55, 0.70, 0.65, 0.60)), 0, None,
                             "WS2812B at the corner T0H 0.55 / T1H 0.65 us (1.18x apart: under BIN's 1.5x), s 0")
+    T["t1_ws2812_c3_s0"] = (ns_int(ws2812_us(0.45, 0.80, 0.62, 0.63)), 0, "VAL",
+                            "WS2812B-shaped, highs 0.45 / 0.62 us (1.38x: past a's band, short of BIN's 1.5x), "
+                            "s 0: VAL (fixed period) -- M_S12_PW_NO_SEP's target")
     T["t1_chipws_s0"] = (chip_ws2812(), 0, "BIN", "the chip's own ws2812 program's output (20/59, 44/35), s 0")
     T["t1_chipws_s2"] = (chip_ws2812(), 2, "BIN", "the chip's own ws2812 program's output, s 2")
     d300 = ns_int(dshot_us(300, frames=4, period_us=125.0))

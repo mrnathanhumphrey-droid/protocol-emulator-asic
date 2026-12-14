@@ -905,7 +905,10 @@ def pace_mustfire(name, res):
 #: the arm's results, for the must-fire arms that re-judge them (no second simulation)
 PITW_RES = {}
 #: must-fire arm -> the pass arm whose result it re-judges against a WRONG expected width
-PITW_MF = {"pitw_lb_mf": "pitw_lb_bin_s0", "pitw_pico_mf": "pitw_pico_bin_s0"}
+PITW_MF = {"pitw_lb_mf": "pitw_lb_bin_s0", "pitw_pico_mf": "pitw_pico_bin_s0",
+           # (V21-9) a v2-class result against the width claim tier 1 would make (and another class),
+           # and a VAL result against shifted values: both must be red
+           "pitw_t1_lb_mf": "pitw_t1_lb_ws2812_s0", "pitw_t1_pico_mf": "pitw_t1_pico_sent_s6"}
 
 
 def pitw_parse(out):
@@ -950,7 +953,12 @@ def pitw_judge_for(name):
             pr, _r = PW.predict(t)
             if pr != got:
                 p.append("the export's predicted record %s != the chip's %s" % (pr and pr.hex(), got.hex()))
-        # 3. the host judge (the bench's: tolerance from s, the clock and, for the Pico, its ppm)
+        # 3. (V21-9) the bench's source-free judge: the golden on the capture the chip STORED (read
+        # back by 'B', as on the board) must give its records
+        sp, sd = PW.selfcheck(r["store"])
+        print("    self-check (golden on the stored capture): %s" % (sd.get("selfcheck") or sp))
+        p += sp
+        # 4. the host judge (the bench's: tolerance from s, the clock and, for the Pico, its ppm)
         jp, det = PW.judge(r["store"], t)
         print("    host judge: %s" % ({k: v for k, v in det.items() if k != "record"}))
         p += jp
@@ -968,8 +976,9 @@ def pitw_mf_judge_for(name):
         t = PW.TESTS[src]
         good, _d = PW.judge(r["store"], t)
         mf = PW.mustfire(r["store"], t)
-        print("    must-fire (%s's result, every expected width + tol + 1 tick): %s"
-              % (src, "RED (good)" if not mf else "*** " + mf[0]))
+        print("    must-fire (%s's result against a wrong expectation: %s): %s"
+              % (src, "a width record / another class" if t["expect"]["kind"] == "CLS"
+                 else "every expected width + tol + 1 tick", "RED (good)" if not mf else "*** " + mf[0]))
         return (["must-fire %s: its base result is not green: %s" % (name, good)] if good else []) + mf
     return judge
 
@@ -1006,7 +1015,8 @@ SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds1
              "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812",
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
-             *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf"]
+             *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",
+             "pitw_t1_lb_mf", "pitw_t1_pico_mf"]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 

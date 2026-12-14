@@ -1,0 +1,64 @@
+{
+  "program": "pitw_t1_pico_sent_s0",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 2060168,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_t1_pico_sent_s0",
+    "src": "pico",
+    "s": 0,
+    "budget_b": 17,
+    "wire": 3,
+    "expect": {
+      "kind": "CLS",
+      "cls": "NRZ_ASYNC"
+    },
+    "pico_step": "sent3us",
+    "mark_cycles": 2060168,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
+    "what": "the Pico's SENT (tick 3 us) at s 0: NRZ_ASYNC (40 / 40)"
+  }
+}
