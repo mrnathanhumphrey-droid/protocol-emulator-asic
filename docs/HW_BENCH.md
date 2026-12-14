@@ -100,10 +100,10 @@ configs route differently. Wire ONLY from §9 (generated from each config):
 
 | Item | Have it | Where / to get |
 |---|---|---|
-| Puzhi schematic rev 1.0 + reference XDCs | yes | `D:\Chips_And_Stuff\fpga\vendor` |
-| MB85RC256V datasheet | yes | `D:\ProtocolEmulator\refs` |
-| IEEE 802.3 (10BASE-T, section 1) | yes | `D:\ProtocolEmulator\refs\8023_2015_section1.pdf`, `8023_2022_downloads.zip` |
-| UM10204 (I2C) | yes | `D:\ProtocolEmulator\refs` |
+| Puzhi schematic rev 1.0 + reference XDCs | yes | the board vendor's download (local copy) |
+| MB85RC256V datasheet | yes | local reference copy |
+| IEEE 802.3 (10BASE-T, section 1) | yes | local reference copy (`8023_2015_section1.pdf`) |
+| UM10204 (I2C) | yes | local reference copy |
 | DS18B20 | to collect | Analog Devices |
 | RP2350 + MicroPython .uf2 | to collect | Raspberry Pi / micropython.org |
 | SparkFun 13021 schematic + the jack's datasheet | to collect | SparkFun product page |

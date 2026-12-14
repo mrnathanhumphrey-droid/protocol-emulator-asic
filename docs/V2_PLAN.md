@@ -222,7 +222,7 @@ v2.1 = `v2-lock` + the PIT's time-encoded additions behind `EN_PITW`; v2 is its 
 | V21-3 | Emitter: `tick N cycles;`, PULSE_WIDTH / PULSE_VALUE, parser refusals; run_pit_emit | a1 | done | - | 5ecd779 |
 | V21-4 | J1 placement limit 58 -> 61 % on a1/v21 only (Nathan 12-10) | a1 | done | - | 5ecd779 |
 | V21-5 | Harden of v2.1 on harden.yml (chip, coef 0.025, to J4) | a1 | done | - | 5ecd779 -- run 48603956968 on 5ecd779 PASSED: utilisation 59.42 / 60.56 / 60.56 % at the three placement gates (limit 61 %), global-route usage 63.06 % (limit 67 %), detailed route 43,724 → 0 violations, worst setup +3.87 ns, worst hold +0.069 ns; precheck and gate-level test pass |
-| V21-6 | One full dispatch of the suite on a1/v21, after V21-5 (at most 3 runners) | a1 | in progress | - | - -- run 48632088609 |
+| V21-6 | One full dispatch of the suite on a1/v21, after V21-5 (at most 3 runners) | a1 | done | - | 2a1e61a -- run 49116217810, 12 / 12 jobs green (2026-12-13; full-1, the coverage sweep, 2 h 36 min with its builds three at a time). Earlier: 48632088609, 48955810434 (meta-2 timeout, fixed 2ed128e), 49053584689 (full-1 cancelled at the job limit, fixed 2a1e61a) |
 | V21-7 | EN_PITW=0 split equivalence repeated with package B, and the M_PITW_LEAK must-fire | a1 | done | - | af31f7d -- the chip-wide split proves every point outside u_s0.u_s12 and leaves 661 inside it; those are closed by step C, pe_pit_s12 alone with free inputs: v2.1's copy at PW = 0 == v2-lock's, every shared flip-flop equal every cycle and the width class held at 0, by k-induction (formal/make_s12off_miter.py, arms in model/gate_formal_miters.py: clean PASS; --mutate-pw and --mutate-reg FAIL by counterexample; L4 a register only v2.1 has -> refused). The leak (the width class forced live at PW = 0) is NOT PROVEN by the split and refused by step C's induction (no counterexample within the 35 cycles a one-hour search reaches) |
 | V21-8 | The prepared Q8 patch (sniff_image refuses a prescale outside 0..15; image_universe high-nibble check) and s > 0 cases in run_pit_s12; plus width cases that pay the three OWED coverage points of 12-10 (project.v 3051, 3258, 3291: gate_coverage) | a1 | done | - | f54cdf2 -- 12-12, part 1: Q8 applied with must-fires (run_pit_capture Q8 pre=16 / 0x14 / -1, gate_image_bounds M9); four run_pit_s12 cases, bit-exact (s12_pw_short, s12_pw_ovf, s12_pre4_servo, s12_pre15_fast; pit_s0_golden.stored_capture takes the prescale); 3051 and 3258 PAID, 3291 UNREACHABLE by a written reason (b is in its own band); toggle 1841 -> 1832. Part 2: tb_pit +IMG2 (a second image for runs 2..); s12_pw_multi (three width attempts in one capture, bit-exact) and the reload arm s12_pre15_fast_reload (judged: two runs, run 2's status echoes s = 0); toggle 1832 -> 1742 (the 24 reachable v2.1 rows and 66 more); 43 rows constant in the shipped text pinned in STRUCTURAL_POINTS (check_structural, two must-fires); 5 left listed (pw_co[8], pw_o78[8], pw_o78[7] 1->0: stage 3's reuse of n / n1) |
 | V21-9 | Tier 1 placement: WS2812, SENT, DShot150 / DShot300 (v2's rules take them first) | a1 | not started | - | - |
@@ -231,21 +231,21 @@ v2.1 = `v2-lock` + the PIT's time-encoded additions behind `EN_PITW`; v2 is its 
 
 | ID | Item | Owner | State | Blocked by | Evidence |
 |---|---|---|---|---|---|
-| HW-1 | v2 FPGA build | a1 | see docs/HW_VALIDATION_PLAN.md §6 | RTL finished | - |
-| HW-2 | Board re-witness on the v2 bitstream: I2C FRAM, 1-Wire (regenerated images) | a1, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-3 | USB enumeration on a real host | a1, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1, POS-4 | - |
-| HW-4 | TT board clock accuracy for USB (+-1.25 %; the chip's ppm is provisional) | Nathan, a1 | see docs/HW_VALIDATION_PLAN.md §6 | - | - |
-| HW-5 | PA100T oscillator accuracy at the bench (the FPGA's ppm is provisional): DSLogic, Pico cross-check (OD-7) | Nathan, a2 | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-6 | Pico SPI rig: the chip's SPI target, PICO_SPI_SCK measured (kept, OD-11) | Nathan, a2 | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-7 | A window bench peer that drives B | a1 | see docs/HW_VALIDATION_PLAN.md §6 | RTL-2 | - |
-| HW-8 | 10BASE-T Ethernet TX through the MagJack: frame in Wireshark, Pico + LAN8720 second receiver (docs/HW_BENCH.md) | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-9 | CAN receive + ACK on a real bus: USB-CAN dongle, Pico fault frames through a second SN65HVD230 | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-10 | SPI master against a W25Q128 flash: JEDEC ID and a data read | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-11 | UART over RS-485 (two MAX3485, Pico at the far end) | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-12 | IR: TSOP38238 receive, TSAL6200 transmit, Pico as the remote | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-13 | I2S out to a PCM5102 | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-14 | Power: INA233EVM read over I2C during each test | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
-| HW-15 | UART witness + clock recovery on the wire: Pico at 0, +-3 %, +-5 % baud | a2, Nathan | see docs/HW_VALIDATION_PLAN.md §6 | HW-1 | - |
+| HW-1 | v2 FPGA build | a1 | in progress | RTL finished | switchboard bitstream HW-SB2 (e0fd313) built and used for every 12-13 run, from pre-lock RTL; see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-2 | Board re-witness on the v2 bitstream: I2C FRAM, 1-Wire (regenerated images) | a1, Nathan | in progress | HW-1 | B3 I2C FRAM (1d502a4) and B4 1-Wire (f7f38ad) PASS on the board; the CI witness gates owed; see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-3 | USB enumeration on a real host | a1, Nathan | in progress | HW-1, POS-4 | pins in simulation (238b4d7); enumeration on the bench (B17) open; see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-4 | TT board clock accuracy for USB (+-1.25 %; the chip's ppm is provisional) | Nathan, a1 | not started | - | see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-5 | PA100T oscillator accuracy at the bench (the FPGA's ppm is provisional): DSLogic, Pico cross-check (OD-7) | Nathan, a2 | in progress | HW-1 | clock-out arm in simulation (f3960dd); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-6 | Pico SPI rig: the chip's SPI target, PICO_SPI_SCK measured (kept, OD-11) | Nathan, a2 | in progress | HW-1 | SPI target arm in simulation (e0243d2); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-7 | A window bench peer that drives B | a1 | in progress | RTL-2 | window peer in simulation (d6d57d5); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-8 | 10BASE-T Ethernet TX through the MagJack: frame in Wireshark, Pico + LAN8720 second receiver (docs/HW_BENCH.md) | a2, Nathan | in progress | HW-1 | frame on the pins, FCS good (31e7ef8); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-9 | CAN receive + ACK on a real bus: USB-CAN dongle, Pico fault frames through a second SN65HVD230 | a2, Nathan | in progress | HW-1 | CAN + ACK arms in simulation (e0fe01f); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-10 | SPI master against a W25Q128 flash: JEDEC ID and a data read | a2, Nathan | done | HW-1 | B1 JEDEC ID (8ca15be) and B1b data (9e0abd5) PASS on the real W25Q128, 21/21; see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-11 | UART over RS-485 (two MAX3485, Pico at the far end) | a2, Nathan | in progress | HW-1 | RS-485 arm in simulation (e0fe01f); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-12 | IR: TSOP38238 receive, TSAL6200 transmit, Pico as the remote | a2, Nathan | in progress | HW-1 | NEC arms in simulation (ef20e15); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-13 | I2S out to a PCM5102 | a2, Nathan | done | HW-1 | B6 tone to the real PCM5102A judged and heard (9868206); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-14 | Power: INA233EVM read over I2C during each test | a2, Nathan | in progress | HW-1 | INA233 arm in simulation (a9a863d); see docs/HW_VALIDATION_PLAN.md §6 |
+| HW-15 | UART witness + clock recovery on the wire: Pico at 0, +-3 %, +-5 % baud | a2, Nathan | in progress | HW-1 | recovered UART receive in simulation (04b1ef3); see docs/HW_VALIDATION_PLAN.md §6 |
 
 ### Deferred until after the lock
 
@@ -287,6 +287,7 @@ lock tag, not failed.
 
 One line each, dated. Newest first.
 
+- 2026-12-13 Nathan: v2.1 LOCKED -- annotated tag `v2.1-lock` on 2a1e61a, after the complete suite run 49116217810 passed (12 / 12 jobs) on that commit; the design is the one hardened on 85d7738 (run 49030728435), with nothing under src/, info.yaml or the harden workflow changed between them. `v1-lock`, `v2-lock` and `v2-lock.1` unmoved; v2 stays v2.1's fallback.
 - 2026-12-12 Nathan: v2 LOCKED ON THE CURRENT TOOLING -- `v2-lock.1` tagged on a62a22c after harden 48942379828 passed (PHY-12); `v2-lock` stays on ff9fb2f. v2.1 is re-hardened on 85d7738 (same RTL and configuration as 374b018) because harden.yml kept no sign-off STA reports on a pass; PHY-6 measures from that run's reports.
 - 2026-12-11 Nathan: THE yosys 0.71 WORKAROUND -- v2.1 stays on the competition's named tooling (the latest ttihp27a) and is mapped with SYNTH_ABC_NEW plus an area-oriented ABC script rather than pinning the older LibreLane. (Measured and not used, agent 1: SYNTH_ABC_DFF, which merges and retimes 58 flip-flops.) The bug is reported upstream (PHY-11).
 - 2026-12-06 Nathan: TOOLING MOVE -- GDS, harden and precheck move to Tiny Tapeout's ttihp27a release (tt-gds-action c3bc88b, LibreLane 3.1.0.dev8, PDK e73adb40), b37877e. No design value changes; the first harden on it is a re-baseline (tools and the antenna diode cell changed), so the 12-04 numbers are history, not the comparison for the harden of record (PHY-5, PHY-10).

@@ -997,7 +997,7 @@ def main():
         else:
             d = BF.derive(src, tmp, vlog)
             derived[src] = copy.deepcopy(d)
-        vlog = d["vvp"] or vlog
+        vlog = d.get("vvp") or vlog     # the compiled tb_t0 (a dict key, not a run)
         if prog in PACE_ARMS:
             _p, rise, feed, _tag, _at = PACE_ARMS[prog]
             if feed == "time":                      # the OLD time-paced (lagged) feed and table
