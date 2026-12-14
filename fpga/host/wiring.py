@@ -142,7 +142,7 @@ SHEETS = {
         checks=["the module's VCC pin is 3V3 (some boards are 5 V-in with a regulator: then 5 V is "
                 "NOT on any signal pin -- check with vcheck.py on MDIO with the module powered and "
                 "unconnected: <= 3.6 V)"],
-        notes="addresses PHY 0 AND 1 (the PHYAD0 strap's two values); the judge wants one to answer "
+        notes="PASSED 12-13 (records/lan8720_2026-12-13.json + records/lan8720_repeats_2026-12-13/, 21/21): PHY at address 1, ID 0007 / C0F1 (LAN8720A rev 1), 00AA written and read back, 0000 restored; the turnaround samples read 00 except register 3 (10) on every run. Bench board: the black 'LAN8720 ETH Board', 2x7 right-angle header off the breadboard (F-F jumpers), rows from the VCC end: VCC, GND, MDC (edge-side pin) / MDIO (inner pin). addresses PHY 0 AND 1 (the PHYAD0 strap's two values); the judge wants one to answer "
               "0007 / C0Fx and the mask register to read back 00AA then 0000."),
     "i2s_tone": dict(
         test="B6 I2S tone to the PCM5102A, LOOPED (HW-13)",

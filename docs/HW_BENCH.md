@@ -573,7 +573,7 @@ Part: LAN8720A module (its 50 MHz oscillator on board; pins per its silkscreen: 
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/lan8720/config.json --record fpga/bench/switchboard/records/lan8720_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/lan8720/config.json --record <that record>`.
-- **Notes**: addresses PHY 0 AND 1 (the PHYAD0 strap's two values); the judge wants one to answer 0007 / C0Fx and the mask register to read back 00AA then 0000.
+- **Notes**: PASSED 12-13 (records/lan8720_2026-12-13.json + records/lan8720_repeats_2026-12-13/, 21/21): PHY at address 1, ID 0007 / C0F1 (LAN8720A rev 1), 00AA written and read back, 0000 restored; the turnaround samples read 00 except register 3 (10) on every run. Bench board: the black 'LAN8720 ETH Board', 2x7 right-angle header off the breadboard (F-F jumpers), rows from the VCC end: VCC, GND, MDC (edge-side pin) / MDIO (inner pin). addresses PHY 0 AND 1 (the PHYAD0 strap's two values); the judge wants one to answer 0007 / C0Fx and the mask register to read back 00AA then 0000.
 
 ### B6 I2S tone to the PCM5102A, LOOPED (HW-13) -- `i2s_tone`
 

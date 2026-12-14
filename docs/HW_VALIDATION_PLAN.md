@@ -62,7 +62,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | B2 | SPI FRAM MB85RS64V | spifram | spi_fram_rs64v | the B1 wiring, FRAM in place ; PASSED 12-13 |
 | B3 | I2C FRAM MB85RC256V write + read-back | i2cfram | i2c_fram_readback | PASSED 12-13 with +4.7k pull-ups; OPEN: the feed lag must cover the plain 10k (see section 6) |
 | B4 | 1-Wire DS18B20: ROM, Convert T (1.0 s wait), scratchpad | ds18b20 | ds18b20 | the AB18-AB21 jumper ; PASSED 12-13 |
-| B5 | MDIO LAN8720A: ID registers + mask write / read-back | lan8720 | lan8720_mdio | vcheck on MDIO |
+| B5 | MDIO LAN8720A: ID registers + mask write / read-back | lan8720 | lan8720_mdio | vcheck on MDIO; PASSED 12-13 |
 | B6 | I2S tone to the PCM5102A (48 kHz, LOOP) | i2s_tone | heard + capture | first power-up check |
 | B7 | NEC IR TX (the whole frame) / IR receive | nec_carrier_full / nec_rx | capture / nec_rx | the rebuild (loop point) not needed |
 | B8 | 10BASE-T into a PC (LOOP, 16 ms NLPs) | 10baset_loop | Wireshark + capture | the REBUILD (loop point) |
@@ -130,6 +130,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | B2 SPI FRAM MB85RS64V: RDID + write / read-back | PASS 12-13: RDID 04 7F 03 02, 4 fresh random bytes read back exactly, 21/21 runs | records/spifram_2026-12-13.json, records/spifram_repeats_2026-12-13/ |
 | B3 I2C FRAM MB85RC256V: write + read-back | PASS 12-13 with 4.7k pull-ups on SCL/SDA: 11 ACKs, 4 fresh bytes read back, 21/21 runs; capture 97.4 kHz, UM10204 ok. FAILED 3x with the breakout's 10k (+47k fitted by mistake): measured +31 cycles a bit of SCL rise vs the sim, the 1500-cycle feed lag runs out at the 7th push (TX-full). With 4.7k: +13 cycles a bit. OPEN: a per-bit feed lag sized from these measurements, so the plain 10k also passes | records/i2cfram_2026-12-13_4k7_capture.json, records/i2cfram_repeats_2026-12-13/, records/i2cfram_2026-12-13_fail*, captures/i2cfram_* |
 | B4 DS18B20: ROM + Convert T + scratchpad | PASS 12-13: ROM 28 8A 7A A9 11 00 00 30 (the v1 probe), CRCs ok, 22.19-22.25 C, 21/21 runs. Palm series: HOLD 40/40, 24.6 -> 33.9 C in 87 s; RELEASE 150/150, 31.9 -> 23.4 C in 329 s (filmed) | records/ds18b20_2026-12-13.json, records/ds18b20_repeats_2026-12-13/, records/ds18b20_palm_2026-12-13/ |
+| B5 LAN8720A MDIO: ID + write / read-back | PASS 12-13: PHY at address 1, ID 0007 / C0F1 (rev 1), 00AA written and read back, 0000 restored, 21/21 runs | records/lan8720_2026-12-13.json, records/lan8720_repeats_2026-12-13/ |
 | A1 six arms | DONE 12-10 (b3c2c92) | |
 | A2 records (audit #6) | DONE 12-11 (4f8c3f5): bench.py / part_judges selftests ok | fpga/host/bench.py |
 | A3 I2C FRAM MB85RC256V | DONE 12-11 (e52c1a4): arm PASS 2.6 min 0.05 GB; exported | progs/i2cfram |
