@@ -1,7 +1,7 @@
 # Hardware validation plan (v2 bench), phased
 
 Written 12-10 by agent 2 for Nathan; rebuilt 12-11 after the red-team audit
-(`R:\claude_scratch\switchboard\PLAN_REDTEAM.md`, findings #1-#16, all folded in below). This is the
+(an internal red-team review, findings #1-#16, all folded in below). This is the
 one to-do for the hardware arc, and **section 6 is THE status table**: docs/HW_BENCH.md §6 / §6b and
 docs/V2_PLAN.md's HW rows point here instead of keeping their own state (audit #12).
 

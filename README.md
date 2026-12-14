@@ -40,8 +40,12 @@ every check has been shown to fail on a deliberately broken design.
 Pre-submission, for the March 2027 `sg13cmos5l` shuttle. v2 is locked: the
 tag `v2-lock` (ff9fb2f) is the design of record and has passed its harden of
 record; `v2-lock.1` (a62a22c) is the same design on the competition's current
-toolchain, and its harden passed too. v2.1 adds one feature behind a switch and is in its own harden
-([below](#v21--the-reach)). Nothing has been taped out.
+toolchain, and its harden passed too. **v2.1 is locked as well:** the tag
+`v2.1-lock` (2a1e61a, 2026-12-13) adds one feature behind a switch, with its
+harden of record passed and a complete GitHub run of the suite green on the
+tagged commit ([below](#v21--the-reach)). The v2 RTL has run against real parts
+on the FPGA prototype ([below](#v2-on-the-bench-switchboard)). Nothing has been
+taped out.
 
 | | v1 — tagged `v1-lock` | v2 — tagged `v2-lock` |
 |---|---|---|
@@ -50,7 +54,7 @@ toolchain, and its harden passed too. v2.1 adds one feature behind a switch and 
 | **Instruction set** | 8 opcodes | 20 opcodes, 32-bit action word |
 | **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT), + a programmable CRC unit; + 14 protocols as programs, simulated (Track 0) |
 | **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **closed at 60 MHz**: harden of record on the locked RTL (GitHub `harden.yml` run 48554562883, ff9fb2f, Tiny Tapeout's ttihp27a tooling): 57.97 % utilisation, global-route usage 56.57 %, detailed route 36,807 → 0 violations, antenna 0, worst setup +3.54 ns, worst hold +0.066 ns; precheck and gate-level test pass. Two flow settings were changed to get there, neither touching the design: the post-route hold report can no longer stop its step, and the IR-drop report is off, because this tooling's power analysis rejects stripes that cross the SRAM macro's obstruction band. The GDS was checked: there is no metal in that band and no short |
-| **Verification** | every gate green at the tag | the same suite, grown to 162 gates, every pre-push gate green at the tag; the coverage re-sweep, the `EN_CRC=0` equivalence proof and the six CI-only gates run locally on the CRC RTL. A complete GitHub run of the whole suite on the locked RTL is still owed: the last two were cancelled, and later runs dispatched only the parts that changed |
+| **Verification** | every gate green at the tag | the same suite, grown to 162 gates, every pre-push gate green at the tag; the coverage re-sweep, the `EN_CRC=0` equivalence proof and the six CI-only gates run locally on the CRC RTL. A complete GitHub run of the whole suite has since passed on `v2.1-lock`, which is v2 plus one switch-guarded feature (run 49116217810, 12 of 12 jobs); on the `v2-lock` commit itself it was never completed (two were cancelled, and later runs dispatched only the parts that changed) |
 
 **v2, by how far each piece is verified.** The evidence behind every line is in
 [`docs/V2_STATUS.md`](docs/V2_STATUS.md).
@@ -73,7 +77,9 @@ toolchain, and its harden passed too. v2.1 adds one feature behind a switch and 
 3. **Locked, with work still owed:** the RTL is locked at `v2-lock`. Done
    locally on the CRC RTL: the coverage re-sweep, a formal proof that the chip
    is unchanged with the CRC unit switched off, and the six CI-only simulation
-   gates. Still owed: one complete GitHub run of the suite on the locked RTL.
+   gates. A complete GitHub run of the suite has passed on `v2.1-lock` (v2
+   plus one switch-guarded feature); on the `v2-lock` commit itself it is still
+   owed.
    In progress: the cycle-by-cycle replay of the RTL against the Lean engine
    model (36 of 36 RTL traces match on every field); the poset language beyond
    `within` / `else`; the host-side validator; the USB keyboard demo. What is
@@ -81,12 +87,14 @@ toolchain, and its harden passed too. v2.1 adds one feature behind a switch and 
    [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
 
 v1 stays locked as the fallback for v1, and v2 stays locked as the fallback
-for v2.1. A fix to v2 becomes `v2-lock.1`; the tag is never moved.
+for v2.1. A fix to a locked version gets a new tag (`v2-lock.1`); a tag is never
+moved.
 
 ### v2.1 — the reach
 
 v2.1 is v2 plus a **pulse-width class** for the Protocol Inference Tile,
 behind the build switch `EN_PITW`. With the switch off, the chip is v2.
+**Locked 2026-12-13: tag `v2.1-lock` on 2a1e61a.**
 
 - **The prescaler.** The PIT's capture can now count in ticks of 2^s cycles,
   where s is 0 to 15 and is set by the host in byte 2 of the SNIFF image, so slow buses
@@ -103,21 +111,29 @@ behind the build switch `EN_PITW`. With the switch off, the chip is v2.
 
   The record is class 6 ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md)),
   and the emitter writes it as `PULSE_WIDTH` or `PULSE_VALUE`.
-- **Evidence, locally on 1 core, before the push:** the capture with
-  prescale, bit for bit against a golden encoder (`run_pit_capture`, 4 planted
-  faults); the width class against a golden model (`run_pit_s12`): DShot and
+- **Evidence.** The capture with prescale, bit for bit against a golden
+  encoder (`run_pit_capture`, planted faults including prescales outside
+  0..15); the width class against a golden model (`run_pit_s12`): DShot and
   NEC must come out as pulse width, servo and a value stream read from its
   other level must come out as pulse value, a three-length signal and WS2812
   must stay out, and every v2 case keeps its v2 result except two reviewed
-  ones. 8 planted faults, every one caught; the emitter on prescaled and width records, both directions
-  (`run_pit_emit`); and every v2 gate in pre-push. A formal proof that
-  `EN_PITW=0` equals v2 holds for the prescaler; repeating it with the width
-  class added is next.
-- **Harden: passed.** GitHub run 48603956968 on 5ecd779: 60.56 %
-  utilisation (limit 61 %; v2 is 57.97 %), global-route usage 63.06 % (limit
-  67 %; v2 56.57 %), detailed route 43,724 → 0 violations, worst setup
-  +3.87 ns, worst hold +0.069 ns; precheck and gate-level test pass. Its
-  complete GitHub suite is running.
+  ones; 8 planted faults, every one caught; the emitter on prescaled and width
+  records, both directions (`run_pit_emit`). **A formal proof that the chip
+  with `EN_PITW=0` is v2:** a chip-wide split equivalence for everything
+  outside the width class's stage, and, for that stage, a k-induction proof
+  that every register it shares with v2 is equal every cycle and the width
+  class stays at 0 (two planted faults, each caught). The coverage sweep
+  covers or classifies every new point. **All of it is green in a complete
+  GitHub run of the suite on the tagged commit** (run 49116217810, 12 of 12
+  jobs).
+- **Harden of record: passed.** GitHub run 49030728435 (85d7738, the tagged
+  design): utilisation 59.73 / 60.88 / 60.89 % at the three placement gates
+  (limit 61 %; v2 is 57.97 %), global-route usage 62.65 % (limit 67 %),
+  detailed route 44,071 → 0 violations, worst setup +2.93 ns and worst hold
+  +0.062 ns over the three corners at 60 MHz; precheck and gate-level test
+  pass. It is built on the competition's current toolchain with one synthesis
+  setting changed to step around a toolchain bug, reported upstream with a
+  reproduction ([`docs/V2_STATUS.md`](docs/V2_STATUS.md), section 4).
 
 ---
 
