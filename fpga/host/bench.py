@@ -41,8 +41,13 @@ SUBCOMMANDS
 
 THE WIRE (fpga/rtl/pe_bench_core.v header; every checksum: payload bytes + ck == 0 mod 256):
   BREAK, A5 5A, image, ck   'K' = image kept, table cleared, chip held.   (fpga/host/load.py's frame)
-  'R' t0..t7 ck             t_i = {00, mode[1:0], chip_pin[3:0]} for board pin i
+  'R' t0..t7 ck             t_i = {pace, 0, mode[1:0], chip_pin[3:0]} for board pin i
   'F' nH nL entries ck      n 5-byte entries: off[23:16] off[15:8] off[7:0] {mark,00000,tag} byte
+  THE FEED'S PACING (12-13): a config with `pace` (board_pin, edge "fall") sets that pin's table
+  bit 7: the glue then reads every offset as {N[23:12], d[11:0]} = d cycles after the pin's N-th
+  fall since the release (an EDGE-PACED feed: I2C, whose clock the bus's pull-ups stretch). No
+  `pace` = time-paced, as every config before. The readback's table shows the bit; the record
+  names the mode (`feed_mode`). An edge-paced config cannot loop.
   'G' flags                 bit 0 = loop
   '?'                       'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck
   once-run end              'S' STATUS after the lane-0 RX bytes
@@ -114,10 +119,28 @@ def tbyte(mode, pin):
     return ((mode & 3) << 4) | (pin & 0xF)
 
 
+#: the table byte's PACING bit (12-13, the edge-paced feed): the glue counts this board pin's falls
+PACE_BIT = 0x80
+
+
 def table_str(t):
-    return ", ".join("%s=%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
-                                  "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF))
+    return ", ".join("%s=%s%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
+                                    "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF),
+                                    " +PACE" if b & PACE_BIT else "")
                      for i, b in enumerate(t))
+
+
+def pace_of(table):
+    """the pacing board pin of a table (bit 7), or None: None = a TIME-PACED feed"""
+    p = [i for i, b in enumerate(table) if b & PACE_BIT]
+    return p[0] if p else None
+
+
+def feed_mode(table):
+    """the record's name for how the feed is paced"""
+    p = pace_of(table)
+    return "time-paced" if p is None else \
+        "edge-paced: falls of board pin %d (%s), offsets {N[23:12], d[11:0]}" % (p, BOARD_PINS[p])
 
 
 def frame_load(img, bad=False):
@@ -190,6 +213,13 @@ def load_config(path):
     img = L.read_image(os.path.join(base, cfg["image"]))
     feed = read_hex_bytes(os.path.join(base, cfg["feed"])) if cfg.get("feed") else b""
     table = [tbyte(MODES[m], p) for m, p in cfg["table"]]
+    if cfg.get("pace"):
+        # EDGE-PACED (12-13): the feed's offsets are {edge N, delay d} on this board pin's falls
+        if cfg["pace"].get("edge", "fall") != "fall" or not 0 <= cfg["pace"]["board_pin"] < 8:
+            raise ValueError("%s: pace %r: a board pin 0..7 and edge 'fall' only" % (path, cfg["pace"]))
+        if cfg.get("loop"):
+            raise ValueError("%s: an edge-paced feed cannot loop (the glue refuses 'G' loop)" % path)
+        table[cfg["pace"]["board_pin"]] |= PACE_BIT
     if cfg.get("phases"):
         # a phased config: phases[0]'s feed IS cfg["feed"] (the refusal test and readbacks use it)
         # A phase may carry its own `image` (a reload: BREAK, load, 'R' again) and its own
@@ -371,6 +401,11 @@ def cmd_export(a):
                     "(fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the "
                     "SIMULATED peer's, information only. expect_pc (the real part's known answer) "
                     "and part_judge (fpga/host/part_judges.py) are the bench's pass rules.")
+    if d.get("pace"):
+        # EDGE-PACED (12-13): the glue paces the feed on this board pin's falls (table bit 7)
+        cfg["pace"] = dict(board_pin=d["pace"]["board_pin"], chip_pin=d["pace"]["chip_pin"],
+                           edge="fall", offsets="N[23:12] = the glue's fall count, d[11:0] = cycles "
+                                                "after it (N = 0: the release)")
     if d.get("loop_point") is not None or d.get("loop_mark_only"):
         # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
         cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
@@ -413,9 +448,11 @@ def cmd_export(a):
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2)
         fh.write("\n")
-    print("%s -> %s: %d pushes + mark at %d, table [%s], expect_pc %s"
-          % (a.prog, out, cfg["pushes"], d["entries"][-1][0],
-             table_str(d["table"]), cfg["expect_pc"]))
+    mk = d["entries"][-1][0]
+    print("%s -> %s: %d pushes + mark at %s, table [%s], %s, expect_pc %s"
+          % (a.prog, out, cfg["pushes"],
+             "fall %d + %d" % (mk >> 12, mk & 0xFFF) if d.get("pace") else mk,
+             table_str(d["table"]), feed_mode(d["table"]), cfg["expect_pc"]))
     return 0
 
 
@@ -571,7 +608,7 @@ def cmd_run(a):
               % (cfg["data_written"], [ph["slots"] for ph in phases]))
     print("RUN %s on %s%s" % (cfg.get("program", a.config), a.port, " (dry run)" if a.dry_run else ""))
     print("  table: %s" % table_str(table))
-    print("  feed: %d entries, image ck %02X" % (len(feed) // 5, ck(img)))
+    print("  feed: %d entries, %s, image ck %02X" % (len(feed) // 5, feed_mode(table), ck(img)))
     prov = provenance()
     probs = []
     plog, pp = (None, []) if a.dry_run else prog_log_check(a.prog_log, a.bit)
@@ -588,7 +625,8 @@ def cmd_run(a):
                feed_sha256=hashlib.sha256(feed).hexdigest(),
                feed_template_sha256=hashlib.sha256(feed_template).hexdigest(),
                data_written=cfg.get("data_written"),
-               table=[b for b in table], table_str=table_str(table), loop=a.loop,
+               table=[b for b in table], table_str=table_str(table),
+               feed_mode=feed_mode(table), pace=cfg.get("pace"), loop=a.loop,
                seconds=a.seconds if a.loop else None,
                capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
                                           "(DSView saves the .dsl after the run)")
@@ -603,6 +641,9 @@ def cmd_run(a):
     rec.update(loop=a.loop, seconds=a.seconds if a.loop else None)
     if a.loop and len(phases) > 1:
         print("*** run: --loop with a phased config")
+        return 2
+    if a.loop and pace_of(table) is not None:
+        print("*** run: --loop with an edge-paced feed (the glue refuses 'G' loop with a pacing pin)")
         return 2
     rec["phases"] = [dict(feed_sha256=hashlib.sha256(ph["feed"]).hexdigest(),
                           image_sha256=hashlib.sha256(ph["img"]).hexdigest(), wait_after_s=ph["wait"])
@@ -706,6 +747,8 @@ def cmd_refusals(a):
     in9[4] = tbyte(MODES["IN"], 9)                    # IN on uo_out[1]: an output-only chip pin
     dup = [0] * 8
     dup[4], dup[5] = tbyte(MODES["IN"], 0), tbyte(MODES["IN"], 0)   # two board pins into uio[0]
+    pace2 = [0] * 8
+    pace2[4], pace2[5] = PACE_BIT, PACE_BIT                         # two pacing pins (12-13)
     try:
         L.brk()
         r, ok = L.cmd("LOAD", frame_load(img))
@@ -715,7 +758,8 @@ def cmd_refusals(a):
                  ("R bad ck", frame_r(table, bad=True)),
                  ("R PP@AB21", frame_r(pp_cmd)),
                  ("R IN@9", frame_r(in9)),
-                 ("R dup in", frame_r(dup))]
+                 ("R dup in", frame_r(dup)),
+                 ("R 2 pace", frame_r(pace2))]
         for what, data in cases:
             r, ok = L.cmd(what, data, want=b"E")
             if not ok:
@@ -754,6 +798,7 @@ def cmd_readback(a):
     finally:
         L.close()
     print("  table: %s" % table_str(rb["table"]))
+    print("  feed: %s" % feed_mode(rb["table"]))
     print("  feed length %d, image ck %02X, status %02X %s, runst %02X %s"
           % (rb["feed_len"], rb["img_ck"], rb["status"], status_problems(rb["status"]) or "",
              rb["runst"], [k for k, v in rb["flags"].items() if v]))
@@ -782,6 +827,37 @@ def selftest():
     except ValueError:
         pass
     assert status_problems(0x12) == ["status bit 1: UNDERRUN", "status bit 4: TX-FULL"]
+    # ---- the edge-paced feed (12-13): the pacing bit rides the table, is read back, is named ----
+    tp = [0x31 | PACE_BIT, 0x32, 0, 0, 0, 0, 0, 0]
+    assert pace_of(tp) == 0 and pace_of(t) is None
+    assert feed_mode(t) == "time-paced" and feed_mode(tp).startswith("edge-paced: falls of board pin 0")
+    assert table_str(tp).startswith("J11 B20=OD:1 +PACE, J11 A20=OD:2,"), table_str(tp)
+    bodyp = bytes(tp) + bytes([0, 18, 0xDD, 0x00, 0x9A])
+    assert parse_readback(b"K" + bodyp + bytes([ck(bodyp)]))["table"] == tp
+    assert sum(frame_r(tp)[1:]) & 0xFF == 0
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        with open(os.path.join(td, "image.hex"), "w") as fh:
+            fh.write("")
+        cfgp = dict(program="x", image="image.hex", feed=None, table=[["OD", 1], ["OD", 2]] + [["OFF", 0]] * 6,
+                    pace=dict(board_pin=0, chip_pin=1, edge="fall"))
+        import load as Lmod
+        real_read = Lmod.read_image
+        Lmod.read_image = lambda _p: bytes(512)
+        try:
+            for extra, ok in ((dict(), True), (dict(loop=True), False),
+                              (dict(pace=dict(board_pin=0, edge="rise")), False)):
+                c = dict(cfgp, **extra)
+                pth = os.path.join(td, "config.json")
+                with open(pth, "w") as fh:
+                    json.dump(c, fh)
+                try:
+                    _c, _i, _f, tb = load_config(pth)
+                    assert ok and tb[0] == 0x31 | PACE_BIT and tb[1] == 0x32, (extra, tb)
+                except ValueError:
+                    assert not ok, extra
+        finally:
+            Lmod.read_image = real_read
     # ---- the record's rules (audit #6) ----
     import tempfile
     assert rel(os.path.join(ROOT, "fpga", "host", "bench.py")) == "fpga/host/bench.py"

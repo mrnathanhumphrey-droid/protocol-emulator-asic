@@ -61,6 +61,13 @@
  *                         Any other PEER: no peer.
  *   +PULLUP=<hex>         board pins with a pull-up (an open-drain bus's resistor, a breakout's
  *                         own), OR-ed with AB21's (bit 3, always). Every other pin: PULLDOWN.
+ *   +RISENS=<ns> / +RISECYC=<cycles>   (12-13) THE PULL-UP RISE: on the +PULLUP pins a released
+ *                         line reaches the inputs' threshold this long after it is let go (inertial,
+ *                         rise only; as PEER 10's OW_RISE_NS). Default 0: the line as before.
+ *                         Prints TXFULL-AT / UNDERRUN-AT push <n> when the chip's sticky flag sets
+ *                         (which push of the feed was in flight); +PUSHLOG=1 prints each push's cycle.
+ *   (a table byte with bit 7: the glue's PACING PIN, the edge-paced feed; the run is preceded by a
+ *    'G' with the loop flag, which must be refused)
  *   +LOOP=1               'G' with the loop flag (default once): the run lasts the load + +RUNCYC
  *                         cycles, then a BREAK stops it (bench.py run --loop's stop); no trailer
  *   +RUNCYC=<n>           cycles dumped from the release (+DUMP=<file>: one byte per cycle, bit i =
@@ -128,10 +135,37 @@ module tb_bench_core;
   // gap between the phases when the host does NOT wait (~4 ms of phase-1 tail, upload, reset), so
   // the no-wait must-fire reads the +85 C power-on value (12-11: at 2.5 ms it survived)
   ds18b20_model #(.T_CONV_NS(10000000)) u_ds (.dq(ow_on ? ow_dq : 1'b1), .pull(ow_dev_pull));
+  // THE PULL-UP RISE (12-13, +RISENS / +RISECYC): on a +PULLUP pin, a released line reaches the
+  // inputs' threshold rise_ns after it is let go -- an RC rise, modelled as an INERTIAL delay on the
+  // 0 -> 1 change only (a release shorter than rise_ns never shows high), as PEER 10's DQ
+  // (OW_RISE_NS). Everyone on the line (the glue's pad input, the peer) sees the delayed level.
+  // The fall is immediate (a driven pull-down). rise_ns = 0 (the default): the line as before.
+  integer rise_ns = 0, b_rise = 0, pushlog = 0;
+  wire [7:0] line_raw, line_rise;
+  // WHICH PUSH (12-13): the push in flight when the chip's sticky TX-full / a lane's underrun
+  // first sets (dut.npush = the pushes completed, so the in-flight one is entry npush, 0-based);
+  // +PUSHLOG=1 also prints each push's start cycle (the glue's rt) and its pacing edge count
+  reg txf_q = 1'b0, und_q = 1'b0;
+  always @(posedge clk) begin
+    if (dut.chip_rst_n === 1'b1) begin
+      if (dut.chip.tx_full_sticky === 1'b1 && !txf_q)
+        $display("TXFULL-AT push %0d (0-based, the %0d-th) rt %0d", dut.npush, dut.npush + 1, dut.rt);
+      if ((|dut.chip.u_eng.lane_underrun) === 1'b1 && !und_q)
+        $display("UNDERRUN-AT push %0d (0-based) rt %0d", dut.npush, dut.rt);
+      txf_q = (dut.chip.tx_full_sticky === 1'b1);
+      und_q = ((|dut.chip.u_eng.lane_underrun) === 1'b1);
+      if (pushlog && dut.fs == 4'd5 && dut.fph == 4'd1)
+        $display("PUSHAT %0d rt %0d edges %0d", dut.npush, dut.rt - 1, dut.ecnt);
+    end else begin
+      txf_q = 1'b0; und_q = 1'b0;
+    end
+  end
   genvar g;
   generate for (g = 0; g < 8; g = g + 1) begin : g_line
-    assign line[g] = (ow_on && (g == OW_DQ || g == OW_SNS)) ? ow_dq
-                   : pad_oe[g] ? pad_o[g] : peer_oe[g] ? peer_v[g] : PULL[g];
+    assign line_raw[g] = (ow_on && (g == OW_DQ || g == OW_SNS)) ? ow_dq
+                       : pad_oe[g] ? pad_o[g] : peer_oe[g] ? peer_v[g] : PULL[g];
+    assign #(rise_ns, 0) line_rise[g] = line_raw[g];
+    assign line[g] = (rise_ns > 0 && pullup_x[g]) ? line_rise[g] : line_raw[g];
   end endgenerate
   assign pad_in = line;
 
@@ -1144,6 +1178,10 @@ module tb_bench_core;
     if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;
+    if ($value$plusargs("RISECYC=%d", b_rise)) rise_ns = (b_rise * PE_CLK_PERIOD_PS + 500) / 1000;
+    if (!$value$plusargs("RISENS=%d", b_rise)) b_rise = 0; else rise_ns = b_rise;
+    if (rise_ns > 0) $display("RISE %0d ns on the +PULLUP pins %02x", rise_ns, pullup_x);
+    if (!$value$plusargs("PUSHLOG=%d", pushlog)) pushlog = 0;
     if (!$value$plusargs("NECSTART=%d", nec_start)) nec_start = 300000;
     if (!$value$plusargs("WINDN=%d", wp_n)) wp_n = 0;
     if (wp_n > 0 && $value$plusargs("WINDLYS=%s", wp_file)) $readmemh(wp_file, wp_d, 0, wp_n - 1);
@@ -1229,6 +1267,8 @@ module tb_bench_core;
     cmd_r(64'h0000_0000_0000_002D, 0, rep); expect_rep(rep, "E", "PIN12",  "R: PP on chip pin 13");
     cmd_r(64'h0000_0000_0000_001C, 0, rep); expect_rep(rep, "E", "IN12",   "R: IN on chip pin 12 (HI is PP only)");
     cmd_r(64'h0000_0000_0000_2222, 0, rep); expect_rep(rep, "E", "DUPPP",  "R: board pins 0 and 1 both PP on uio[2]");
+    cmd_r(64'h0000_0000_0000_B1B2, 0, rep); expect_rep(rep, "E", "PACE2",  "R: two pacing pins (bit 7 on board pins 0 and 1)");
+    cmd_r(64'h0000_0000_0000_0071, 0, rep); expect_rep(rep, "E", "BIT6",   "R: bit 6 set (reserved)");
     cmd_r(64'h0000_0000_0000_0029, 1, rep); expect_rep(rep, "E", "RCK",    "R: a good table, bad checksum");
     // two entries: offsets 3 and 17 (= 3 + 14), tag 0, 9F
     fx[0] = 8'h00; fx[1] = 8'h00; fx[2] = 8'h03; fx[3] = 8'h00; fx[4] = 8'h9F;
@@ -1283,6 +1323,9 @@ module tb_bench_core;
           cmd_q;
           if ({rb[9], rb[10]} != fn_ph || !rb[13][3] || !rb[13][7])
             fail("RB3", "readback: the phase's feed length / table_ok / mark is not what was sent");
+        end
+        if (ph == 1 && !loopf && (tbl_run & 64'h8080_8080_8080_8080) != 64'd0) begin
+          cmd_g(8'h01, rep); expect_rep(rep, "E", "GLOOPPACE", "G loop with a pacing pin (an edge-paced feed)");
         end
         cmd_g(loopf ? 8'h01 : 8'h00, rep); expect_rep(rep, "K", "GO", "G");
         gbase = ngot;

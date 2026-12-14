@@ -19,10 +19,19 @@
  * ⚠ It reads the PINS, not host_feed.vh's counters: a push the chip would miss is still logged.
  * THE ROOT is tb_t0 unless `PUSHLOG_TOP names another bench that drives the chip's ui_in the same
  * way (12-10: -DPUSHLOG_TOP=tb_onewire, test/tb_onewire.v, for the 1-Wire arm).
+ *
+ * THE PACING PIN (12-13, the EDGE-PACED feed, docs/BENCH_SWITCHBOARD.md §2c): with +EDGEPIN=<n>
+ * (a chip uio pin, 0..7) it also prints, at each change of tb_t0's RESOLVED uio_in[n] (the bus
+ * line, as the board pad would carry it):   EDGE <j> <level>
+ * j = the rising edge at which the chip changed it (the line is sampled on the falling edge after,
+ * so there is no race with the chip's own flops), in the same time base as PUSH's k: m counts
+ * rising edges from 1 at the first that sees PROG low, the glue's release edge being m = 0.
+ * Only on tb_t0 (the default root): no other bench has the line.
  */
 `timescale 1ns / 1ps
 `ifndef PUSHLOG_TOP
 `define PUSHLOG_TOP tb_t0
+`define PUSHLOG_EDGES
 `endif
 module pushlog_mon;
   reg        armed = 1'b0, prog_q = 1'b0, wr_q = 1'b0, lo = 1'b0;
@@ -46,4 +55,14 @@ module pushlog_mon;
     prog_q = `PUSHLOG_TOP.ui_in[7];
     wr_q   = `PUSHLOG_TOP.ui_in[6];
   end
+`ifdef PUSHLOG_EDGES
+  integer epin = -1;
+  reg     e_q  = 1'b1;
+  initial if (!$value$plusargs("EDGEPIN=%d", epin)) epin = -1;
+  always @(negedge `PUSHLOG_TOP.clk) if (epin >= 0) begin
+    if (armed && (`PUSHLOG_TOP.uio_in[epin] !== 1'b0) != e_q)
+      $display("EDGE %0d %0d", m, (`PUSHLOG_TOP.uio_in[epin] !== 1'b0));
+    e_q = (`PUSHLOG_TOP.uio_in[epin] !== 1'b0);
+  end
+`endif
 endmodule

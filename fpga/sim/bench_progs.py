@@ -13,6 +13,7 @@ test/t0_common, model/pe_proto) so every structural refusal of the ISA applies.
 PROGRAMS
   i2cfram   MB85RC256V (Adafruit #1895, 7-bit address 0x50, a TWO-byte memory address):
             T1  write       S A0 a 00 a 10 a D0 a D1 a D2 a D3 a P
+                (12-13: then one more d of bus-free time: t_BUF ~10 us, margin for a 10k pull-up's rise)
             T2  random read S A0 a 00 a 10 a Sr A1 a [D0] A [D1] A [D2] A [D3] N P
             then the lane PARKS (one pass; no repeat, no idle bytes). The four data bytes are
             the feed's DATA SLOTS: `bench.py run` writes fresh random bytes into them for every
@@ -58,6 +59,12 @@ class I2CFram:
     def actions(cls):
         m = P.I2C(cls.SDA, cls.SCL, cls.D, nc_count=0)
         a = m.transaction([("write", 3 + cls.NDATA)], loop=False)
+        # T_BUF MARGIN (12-13): one more d of bus-free time between T1's STOP and T2's START (a
+        # no-op LEVEL on no pin, sr_guard's idiom). The chip times t_BUF from its OWN release of
+        # SDA; on the bus it is measured from SDA's rise through the threshold, which a 10k pull-up
+        # delays ~37 cycles (617 ns): 5033 - 617 = 4417 ns < UM10204's 4700 (measured on the
+        # switchboard arm i2cfram_r10k). With 2 d it is ~10 us, ~8.2 us at three times that rise.
+        a += [(P.OP_LEVEL, P.PIN_NONE, 0, cls.D, 0, 0)]
         a += m.transaction([("write", 3), ("read", cls.NDATA)], loop=False)
         return a
 

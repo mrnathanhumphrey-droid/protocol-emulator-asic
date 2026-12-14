@@ -62,6 +62,34 @@ Eight entries, one per board pin, each `{mode[1:0], chip_pin[3:0]}`:
   IRIG, I2S, Manchester, SPI master, I2C master) pop on the chip's own clock, so the simulated schedule is
   the real one. A program whose pops wait on a peer's edge needs either a margin (push one slot early, the
   queues are 2 deep) or a schedule anchored to that edge, as the 1-Wire glue anchors to the first DQ fall.
+- **The edge-paced feed (built 12-13, HW-SB3).** Measured on the bench 12-13: on the MB85RC256V breakout's
+  own 10k pull-ups each SCL bit ran ~1.3 + 3.6 / kΩ cycles longer than in the recording (the chip parks
+  each clocked shift on the OBSERVED SCL rise, which the pull-up's RC delays), and the drift accumulates
+  over the run: the time-paced schedule's 1,500-cycle lag (`bench_feed.lagged`) is used up after ~40
+  bits at 10k, and a push lands on a full queue (TX-full). A time schedule cannot cover that spread, so
+  the glue gained a second mode, **selected per run by the table**:
+  - a table byte with **bit 7** set names **the pacing pin** (at most one; bit 6 stays reserved, both
+    refused by the table check). With no pacing pin the feed is time-paced, exactly as before: every
+    existing config is unchanged byte for byte.
+  - With a pacing pin, each entry's 24-bit offset is **`{N[23:12], d[11:0]}`**: the push goes out `d`
+    cycles after the glue saw the pin's **N-th falling edge** since the release (N = 0 is the release
+    itself, so the prefill keeps its recorded cycle). The pin is the pad's input through a 2-flop
+    synchroniser; a fall counts only after the line was high 8 cycles (a slow, noisy rise cannot add a
+    count). The glue sees a fall 4 cycles after the chip's flop drove it (registered pad + 2 sync + count).
+  - **Why the falling edge:** on an open-drain bus the fall is *driven* (the chip's pull-down: fast, clean,
+    no resistor in it) and already carries all the drift before it; the rise is the pull-up's slow RC,
+    the very thing that varies with the board.
+  - An entry whose edge has been overtaken by a later one when it comes up goes out at once and sets
+    `late` (the run does not count). The mark is paced the same way (`d` capped at 4,095). Loop + a pacing
+    pin: `G` refused.
+  - **Derivation** (`fpga/sim/bench_feed.edge_paced`): the recording also logs the pacing pin's changes
+    (`pushlog_mon.v`, `+EDGEPIN`); each push after the prefill is lagged as before (target = recorded
+    cycle + 1,500) and keyed to the last fall the glue has seen by then; a target within 32 cycles of
+    the next fall is moved onto it. On the board each push then follows the fall it was recorded after,
+    however late that fall comes. Used by **i2cfram** and **ina233** (the I2C programs that write);
+    i2cread (a gate arm) and every other program stay time-paced.
+  - **Proven in simulation** (`run_bench_core`, `tb_bench_core.v +RISECYC`: an inertial pull-up rise on
+    the +PULLUP pins): see the PACE arms in `fpga/sim/run_bench_core.py` and FPGA_BRINGUP HW-SB3.
 - It can **loop** the buffer (agent 3's sims cycle a pattern), or run it once.
 - Underrun and `tx_full_sticky` are reported back to the PC at the end of a run, and a run with either set
   is marked "does not count", as in the sims.
@@ -70,7 +98,7 @@ Eight entries, one per board pin, each `{mode[1:0], chip_pin[3:0]}`:
 | Command | Does |
 |---|---|
 | BREAK + `A5 5A` + image + checksum | the existing loader, unchanged (every pin back to `OFF`) |
-| `R` + 8 × `{mode, pin}` + checksum | set the routing table (checked as §2a) |
+| `R` + 8 × `{pace, 0, mode, pin}` + checksum | set the routing table (checked as §2a); `pace` (bit 7) on one entry = the edge-paced feed's pacing pin (§2c) |
 | `F` + length + entries + checksum | upload the feed buffer |
 | `G` + flags (loop / once) | release the chip, start the feeder |
 | `?` | read back: the table, the feed length, the image checksum, status bits (for the record) |
