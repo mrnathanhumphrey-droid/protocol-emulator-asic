@@ -1,0 +1,206 @@
+{
+  "program": "pitw_pico_bin_s0",
+  "config": "fpga/bench/switchboard/progs/pitw_pico_bin_s0/config.json",
+  "config_sha256": "da17870bb85e2f619456424ed3dde8b1de88a248fda17478ffeb250cb6a949b2",
+  "when": "2026-12-14T13:55:02",
+  "port": "COM6",
+  "provenance": {
+    "commit": "e4e853ce69fda2201d687977808759e27799a742",
+    "branch": "HEAD",
+    "src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "pa100t_bench.bit",
+  "bitstream_sha256": "22e70831249e6ef64c219476e43a091f579324a2b1536c96b6f76027e8b14f17",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-14_hwsb4.log",
+    "sha256": "651579ae369dfe25f3c0bf377611d6d405d9e430b640f9780627f10722f77e16",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": {
+    "file": "vivado_hwsb4.log",
+    "sha256": "95db1c473c2c46dc8a46555af8d39d55a3e05db709b12859f6564b556450c80c",
+    "lines": [
+      "PE_BENCH: src tree d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 54659d202e2607f3607bc9b06445594da473cb8c",
+      "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+      "PE_BENCH: setup WNS = 1.659 ns, hold WHS = 0.063 ns",
+      "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+      "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+      "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+      "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+      "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+      "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+      "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+      "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+      "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+      "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+      "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+      "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+      "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+      "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+      "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+      "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)"
+    ],
+    "build_src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde"
+  },
+  "image_sha256": "a5143eacbd4afe54c21d96492acb5c9ac3c70d588d9d32c01b0a6fdfad91cdc2",
+  "feed_sha256": "2daf68ae61ea55d6f14de275f43f782659bddf476b759f68a786fbf2a9fb5a43",
+  "feed_template_sha256": "2daf68ae61ea55d6f14de275f43f782659bddf476b759f68a786fbf2a9fb5a43",
+  "data_written": null,
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pitw": {
+    "store": "08100000000000000000000000000000000000000000000000000000403b534e0000000000000008000000000000000000000000000000000000000000000000000000000000c280000025874b0a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000060000000000000008059f0802580802d00802590805640802590804c80802580803ef0804b108065d080259080474089cb108dff08cb0089e61196011a921116423294232c422b98465884701c232c423600232c42318c232c022a904658047404222c046d004658846280465884563088b0111c0222c8473d0232c0239a01116022ef8445808d7408cb008b6e1196211490232c4235c4222c04685840000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "results": {
+      "s": 0,
+      "truncated": false,
+      "b2_mid": 0,
+      "records": 16443,
+      "wires": {
+        "0": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "1": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "2": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "3": {
+          "cls": 6,
+          "why": 0,
+          "cond": 1,
+          "raw": "c280000025874b0a0000",
+          "width": "BIN",
+          "L": 1,
+          "mu_lo16": 9607,
+          "mu_hi16": 19210,
+          "misses": 0
+        },
+        "4": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "5": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "6": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "7": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        }
+      }
+    },
+    "judge": {
+      "s": 0,
+      "truncated": false,
+      "wire": 3,
+      "record": "c280000025874b0a0000",
+      "width": "BIN",
+      "claim": "BIN",
+      "mu_lo": {
+        "got_ticks": 600.4375,
+        "want_ticks": [
+          600.0,
+          600.0
+        ],
+        "tol": 3.1225,
+        "got_us": 10.0073
+      },
+      "mu_hi": {
+        "got_ticks": 1200.625,
+        "want_ticks": [
+          1200.0,
+          1200.0
+        ],
+        "tol": 3.1825,
+        "got_us": 20.0104
+      },
+      "misses": 0,
+      "selfcheck": "agrees -- information only"
+    },
+    "sim_record": null
+  },
+  "pc_bytes": "",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 71,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null
+}
