@@ -421,7 +421,7 @@ Part: the DSLogic + the Pico 2 (fpga/bench/pico/clock_check.py). Placement: the 
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/clockout/config.json --record fpga/bench/switchboard/records/clockout_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/clockout/config.json --record <that record>`.
 - **Notes**: exactly 60,000 board cycles a period: f_board = 60,000 x f_measured.
 
-### B17 USB keyboard on a PC (HW-3) -- after the switchboard REBUILD -- `usb`
+### B17 USB keyboard on a PC (HW-3) -- `usb`
 
 Part: a USB-A (or micro-B) breakout cable to the PC: D+, D-, GND, VBUS. Placement: breakout in rows 95-98.
 

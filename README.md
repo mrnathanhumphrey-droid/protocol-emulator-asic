@@ -388,7 +388,41 @@ captured the wire, the decode and timings live in `fpga/witness/`, and CI
 re-checks that record on every push — bytes against the program, the part's
 answers, the timing windows, and the SHA-256 of the program that ran. The UART
 run (2026-10-12) was measured but its raw output was not kept, so it is a dated
-account rather than evidence CI can re-check. Bench runs of the v2 RTL follow.
+account rather than evidence CI can re-check.
+
+### v2 on the bench switchboard
+
+The v2 RTL runs on the same board through a **switchboard**: one bitstream holds
+the chip and a small glue design (`fpga/rtl/pe_bench_core.v`) that routes any of
+the chip's pins to any of eight board pins, as input, push-pull or open drain,
+and replays a recorded host schedule into the chip. Changing protocol means
+loading a new routing table and schedule over the UART, not rebuilding the FPGA.
+Every program runs first in simulation through the same glue
+(`fpga/sim/run_bench_core.py`), then on the board against the real part.
+
+| test | part | result on the board |
+|---|---|---|
+| SPI flash: JEDEC ID | Winbond W25Q128JV | EF 40 18, 21/21 runs |
+| SPI flash: erase, program, SFDP, read back | Winbond W25Q128JV | 4 fresh random bytes read back exactly, 21/21 |
+| SPI FRAM: RDID, write, read back | Fujitsu MB85RS64V | ID 04 7F 03 02, fresh bytes read back, 21/21 |
+| I²C FRAM: write, read back | Fujitsu MB85RC256V | 21/21 with 4.7 kΩ pull-ups; 97.4 kHz, every I²C timing in spec on the logic analyser |
+| 1-Wire temperature | Maxim DS18B20 | ROM and scratchpad CRCs valid, 21/21; a warm-up / cool-down series (24.6 → 33.9 °C in a palm, 31.9 → 23.4 °C released, 190/190 runs) |
+| MDIO (Ethernet PHY management) | Microchip LAN8720A | PHY ID 0007 / C0F1, register write and read back, 21/21 |
+| I²S audio | TI PCM5102A | 864 samples judged on the logic analyser at 48 kHz; the 1 kHz tone heard on a headset for a 30 s loop |
+| 10BASE-T Ethernet: frame on the pins | (logic analyser) | frame decoded, FCS good, link-test pulses |
+
+Every run writes a record (`fpga/bench/switchboard/records/`) that names the
+commit, the RTL tree, the bitstream's SHA-256 and its programming log, and keeps
+the failures too. For example, the I²C FRAM failed three times on the breakout's
+own 10 kΩ pull-ups before the 4.7 kΩ runs, and the logic-analyser captures that
+explain why are kept next to them. The test plan and its status table are in
+[`docs/HW_VALIDATION_PLAN.md`](docs/HW_VALIDATION_PLAN.md); the wiring for each
+test is in [`docs/HW_BENCH.md`](docs/HW_BENCH.md).
+
+These are **pre-lock runs on the v2 RTL**. After the RTL is locked, every test is
+run again on a bitstream built from the locked tree, and each gets a CI witness
+gate like the v1 I²C and 1-Wire ones. CAN with ACK, RS-485, UART clock recovery,
+SPI target, PMBus, WS2812, DShot / servo, IR, USB and 10BASE-T into a PC are next.
 
 ---
 

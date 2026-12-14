@@ -382,7 +382,7 @@ SHEETS["window"] = dict(
           "the PC stream is empty.")
 
 SHEETS["usb"] = dict(
-    test="B17 USB keyboard on a PC (HW-3) -- after the switchboard REBUILD",
+    test="B17 USB keyboard on a PC (HW-3)",
     part="a USB-A (or micro-B) breakout cable to the PC: D+, D-, GND, VBUS",
     place="breakout in rows 95-98",
     pins={0: ("D+ (green)", "M"), 1: ("D- (white)", "M"), 4: ("1.5 kohm -> D- (the low-speed attach pull-up)", "M")},

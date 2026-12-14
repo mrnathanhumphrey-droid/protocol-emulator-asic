@@ -64,8 +64,8 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | B4 | 1-Wire DS18B20: ROM, Convert T (1.0 s wait), scratchpad | ds18b20 | ds18b20 | the AB18-AB21 jumper ; PASSED 12-13 |
 | B5 | MDIO LAN8720A: ID registers + mask write / read-back | lan8720 | lan8720_mdio | vcheck on MDIO; PASSED 12-13 |
 | B6 | I2S tone to the PCM5102A (48 kHz, LOOP) | i2s_tone | heard + capture | first power-up check; PASSED 12-13 |
-| B7 | NEC IR TX (the whole frame) / IR receive | nec_carrier_full / nec_rx | capture / nec_rx | the rebuild (loop point) not needed |
-| B8 | 10BASE-T into a PC (LOOP, 16 ms NLPs) | 10baset_loop | Wireshark + capture | the REBUILD (loop point) |
+| B7 | NEC IR TX (the whole frame) / IR receive | nec_carrier_full / nec_rx | capture / nec_rx | NEXT after B3's 10k rerun |
+| B8 | 10BASE-T into a PC (LOOP, 16 ms NLPs) | 10baset_loop | Wireshark + capture | HW-SB2 (loop point in) |
 | B9 | UART receive 0 / +-3 % (Pico) | uartrx | uart_rx | the Pico |
 | B10 | CAN receive + our ACK (dongle, 500 k) | can_ack | can_rx + the dongle's counters | the transceiver, 120 ohm ends |
 | B11 | RS-485 back to back | rs485 | rs485 + DE timing on the capture | vcheck on RO |
@@ -74,7 +74,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | B14 | WS2812B stick | ws2812 | capture + eye | level shifter (1k HV pull-up) |
 | B15 | ESC DShot600 / servo PWM (props off) | dshot600 / servo | capture + arming tones | vcheck on the signal |
 | B16 | Board clock (1 kHz from 60 MHz) | clockout | capture + Pico ppm | the Pico |
-| B17 | USB keyboard on a PC | (the usb glue: after the rebuild) | enumerates + types | the REBUILD |
+| B17 | USB keyboard on a PC | usb | enumerates + types | HW-SB2 (USB pins in) |
 
 ## 3. Coverage: every HW row and HW_BENCH §6 row (audit #11)
 
@@ -113,7 +113,7 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 
 1. C10: which of DMX512 / Manchester / PS/2 / JTAG / SWD / IRIG-B go on the bench.
 2. C12: the second Ethernet receiver (overlaps B8).
-3. A14: the switchboard rebuild (Vivado, 1 core, ~11 min, ~4 GB): needed for B8 (loop point) and B17 (USB).
+3. A14: the switchboard rebuild -- DONE 12-11 (HW-SB2), on the board since 12-13.
 4. When to push a2/bench (all local now).
 (Decided: CAN = receive + OUR ACK (Nathan 12-11); ESC in this arc.)
 
@@ -137,23 +137,23 @@ programs and their judges), fpga/host/part_judges.py (the real part's pass rules
 | A3 I2C FRAM MB85RC256V | DONE 12-11 (e52c1a4): arm PASS 2.6 min 0.05 GB; exported | progs/i2cfram |
 | A3 LAN8720A MDIO / MB85RS64V / W25Q128 data | DONE 12-11 (8f42e6d): arms lan8720, spifram, w25q PASS together 4.4 min, 0.05 GB; exported | progs/lan8720, progs/spifram, progs/w25q |
 | A3 DS18B20 whole transaction (2 phases, 1.0 s Convert T wait) | DONE 12-11 (94f0720): arm PASS 11.3 min, 0.05 GB; 25.0625 C, CRCs, all timing classes; exported | progs/ds18b20 |
-| A7 LOOP mode: glue loop point | DONE in sim 12-11 (e0fe01f): **REBUILD needed** (fpga/rtl changed) | fpga/rtl/pe_bench_core.v |
-| A7 10BASE-T looped (16 ms NLPs) | PASS 12-11 (e0fe01f): 3 frames over 2 wraps, FCS good, NLPs exactly 960,000 cycles apart; exported; bench needs the REBUILD | progs/10baset_loop |
-| A7 I2S tone 48 kHz looped (PCM5102A PLL: no 8 kHz) | PASS 12-11 (e0fe01f): 287 words over 3 periods, sigrok 288; exported; REBUILD | progs/i2s_tone |
-| A9 CAN receive + OUR ACK (5 arms incl. +-1.5 %, bad CRC, stuff error) | PASS 12-11 (e0fe01f): ACK 28-38 cycles into the slot every good frame, none on a bad one; lane_cert form A certifies (max 48 m); exported; REBUILD (glue forwards lane 1) | progs/can_ack |
-| A10 RS-485 | PASS 12-11 (e0fe01f): DE leads by 1 bit, falls at the stop end, 12 frames looped back; exported; REBUILD (lane 1 forward) | progs/rs485 |
+| A7 LOOP mode: glue loop point | DONE 12-11 (e0fe01f); in the HW-SB2 bitstream (A14); on the board 12-13: the I2S tone looped a full 30.0 s | fpga/rtl/pe_bench_core.v |
+| A7 10BASE-T looped (16 ms NLPs) | PASS 12-11 (e0fe01f): 3 frames over 2 wraps, FCS good, NLPs exactly 960,000 cycles apart; exported; runs on HW-SB2 | progs/10baset_loop |
+| A7 I2S tone 48 kHz looped (PCM5102A PLL: no 8 kHz) | PASS 12-11 (e0fe01f): 287 words over 3 periods, sigrok 288; exported; on the board 12-13 (B6) | progs/i2s_tone |
+| A9 CAN receive + OUR ACK (5 arms incl. +-1.5 %, bad CRC, stuff error) | PASS 12-11 (e0fe01f): ACK 28-38 cycles into the slot every good frame, none on a bad one; lane_cert form A certifies (max 48 m); exported; runs on HW-SB2 (glue forwards lane 1) | progs/can_ack |
+| A10 RS-485 | PASS 12-11 (e0fe01f): DE leads by 1 bit, falls at the stop end, 12 frames looped back; exported; runs on HW-SB2 (lane 1 forward) | progs/rs485 |
 | A11 UART receive 0 / +3 / -3 % + bad stop | PASS 12-11 (e0fe01f); exported | progs/uartrx |
 | A13 INA233 PMBus + PEC | PASS 12-11 (a9a863d); exported | progs/ina233 |
 | A13 WS2812 (T1L fix), DShot600, servo, clock out (HW-5) | PASS 12-11 (f3960dd); exported | progs/ws2812, dshot600, servo, clockout |
 | A11 SPI target, Pico master (HW-6) | PASS 12-11 (e0243d2); exported; the Pico master must set MOSI bit 7 before CS (PIO script) | progs/spitgt |
-| A12 USB: PP feedback + HI attach pin | PASS 12-11 (238b4d7): pins both ways on 200,254 cycles; **REBUILD needed**; enumeration = bench | progs/usb |
+| A12 USB: PP feedback + HI attach pin | PASS 12-11 (238b4d7): pins both ways on 200,254 cycles; in HW-SB2; enumeration = bench (B17) | progs/usb |
 | A8 NEC whole frame on the carrier / IR receive | PASS 12-11 (ef20e15): 121 units, sigrok 00 / 45; receive decodes 00 / 45; exported | progs/nec_carrier_full, progs/nec_rx |
 | A4 capture judge (any .dsl -> the program's judge) | DONE 12-11: selftest re-judges eth1 identically (2 bursts, FCS 3791d1c5, TP_IDL 18) | fpga/host/capture_judge.py |
 | A5 wiring sheets | DONE 12-11: 20 sheets generated into HW_BENCH §9 (`wiring.py --check` current) | fpga/host/wiring.py |
 | A6 gate split + sim_run registration | DONE 12-11 (8049b98): GATE bench-core-fast PASSED 18.1 min; slow: 12/14 in 96.5 min + the 2 fixed PASS in 30.5 min (ef20e15). gate_fpga_synth's switchboard variant: written, UNRUN locally (no yosys; CI runs it) | fpga/sim/run_bench_core.py, test/gate_fpga_synth.py |
 | A11 Pico scripts (vcheck, uart_sender, spi_master (PIO), i2c_target, can_frames, ir_remote, clock_check) | written 12-11, syntax-checked, NOT RUN on a Pico | fpga/bench/pico/ |
-| A14 switchboard REBUILD (loop point, every-lane forward, USB pins, the src-tree line) | **needed** before B8, B10, B11, B17 and any LOOP config -- Nathan's go (Vivado) | fpga/bench/switchboard/build.tcl |
+| A14 switchboard REBUILD (loop point, every-lane forward, USB pins, the src-tree line) | DONE 12-11 as HW-SB2 (e0fd313, src tree 6110f50, WNS +2.658, sha a9ecd16f...); programmed and used for every 12-13 run | FPGA_BRINGUP HW-SB2 |
 | HW-7 window peer (Pico edges at set offsets) | PASS in sim 12-11 (see the commit): bench_progs.WindowPeer (run_window's x1 window [100, 300) on lane B = AB18, FALLTHROUGH ARM; a hit pulses SCK, a fired window raises MARK) swept 1 cycle apart by PEER 22 over both bounds: 160 passes, every one decided, 30 early / 51 hit / 32 late (+ no-B lates); bounds at the board pins A fall -> B fall: lo 118, hi 320 (derived 120 / 320 +- 4), a 2-cycle synchroniser band at hi (318 late, 319 hit). Judge (sim and DSLogic capture, capture_judge `window`): monotone up to the band, all three verdicts, verdicts inside the derived window; negative checks (a flipped verdict, no late) red. Bench: Pico window_peer.main(118, 320, 3, 20) = offsets 88 / 115 / 121 / 219 / 317 / 323 / 380; sheet B18. No glue change: runs on HW-SB2 | bench run pending (Nathan) |
 | HW-15 +-5 % (run_recv's recovered receive on the bench) | PASS in sim 12-11 (see the commit): bench_progs.UartRec (recovered SHIFTINs on lane 1, 3 pushes a frame) at 0 / +-3 / +-5 % and +-7 %, bad stop (1 framing error), break (seen, pattern resumes); must-fire: plain uart_rx at +7 % red. Runs on HW-SB2 (all-lane RX). Exported | progs/uartrec |
-| Phase B on hardware (B1b-B17) | open: configs + sheets + judges ready; see section 2 | |
+| Phase B on hardware | 7 of 22 tests PASSED (B1, B1b, B2, B3, B4, B5, B6); open: B3 on the plain 10k (the per-bit feed lag), then B7, B7b, B8, B9, B9b, B10-B14, B15, B15b, B16, B17, B18. Configs + sheets + judges ready for all; the Pico scripts not yet run on a Pico | see section 2 |
 | D0-D4 | open (after the lock) | |
