@@ -1,0 +1,53 @@
+{
+  "program": "spifram",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "PP",
+      11
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "IN",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 10562,
+  "pushes": 14,
+  "expect_pc": null,
+  "part_judge": "spi_fram_rs64v",
+  "data_slots": [
+    5,
+    6,
+    7,
+    8
+  ],
+  "data_len": 4,
+  "data_mask": null,
+  "sim_pc": "EF 40 18 FF FF FF FF FF",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+}

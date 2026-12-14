@@ -1,0 +1,52 @@
+{
+  "what": "10BASE-T TX through the bench switchboard, captured on the DSLogic (TD+ = J11 A20 = probe 0, TD- = SD CLK AA20 = probe 1), judged by test/run_10baset.py's frame_judge / nonvacuity / tpidl on the capture re-sampled at the chip clock",
+  "judged": "2026-12-10T22:04:48",
+  "capture": "fpga/bench/switchboard/captures/eth1_2026-12-10.dsl",
+  "capture_sha256": "cc7982b00021aae62d1862b366978f55ff75a085b500811e7755777115c797f0",
+  "samplerate_hz": 250000000.0,
+  "samples": 250000384,
+  "bitstream_sha256": "db98509b87081664c17a19f909f4ced4a89fbda9aaaf9dbec03a7d6db7af005a",
+  "config": "fpga/bench/switchboard/progs/10baset/config.json",
+  "config_sha256": "315594824f74667cf59e54a8cf2eaf7870574a209ffe023c06c4828f0c08bdc6",
+  "bursts": [
+    {
+      "t_ms": 9.995,
+      "cycles": 3939,
+      "problems": [],
+      "frame": {
+        "dest": "ff:ff:ff:ff:ff:ff",
+        "src": "02:00:00:00:00:01",
+        "type": "88b5",
+        "len": 64
+      },
+      "fcs": "3791d1c5",
+      "nonvacuity": true,
+      "tp_idl_cycles": 18,
+      "td_plus_widths_ns": {
+        "48": 290,
+        "52": 289,
+        "100": 287
+      }
+    },
+    {
+      "t_ms": 700.999,
+      "cycles": 3939,
+      "problems": [],
+      "frame": {
+        "dest": "ff:ff:ff:ff:ff:ff",
+        "src": "02:00:00:00:00:01",
+        "type": "88b5",
+        "len": 64
+      },
+      "fcs": "3791d1c5",
+      "nonvacuity": true,
+      "tp_idl_cycles": 18,
+      "td_plus_widths_ns": {
+        "48": 290,
+        "52": 289,
+        "100": 287
+      }
+    }
+  ],
+  "verdict": "PASS"
+}

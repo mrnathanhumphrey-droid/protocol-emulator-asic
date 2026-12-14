@@ -1,0 +1,45 @@
+{
+  "program": "i2cread",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OD",
+      1
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 100000,
+  "pushes": 18,
+  "expect_pc": null,
+  "part_judge": null,
+  "sim_pc": "00 00 00 5B E2 C4 88 10 5B",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+}

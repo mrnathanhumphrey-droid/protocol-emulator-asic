@@ -10,9 +10,15 @@
 
 #   ... -source fpga/pa100t/program.tcl -tclargs ow   -> the 1-Wire build
 #   (fpga/build/pa100t_ow/pa100t_ow1wire.bit)
+#   ... -source fpga/pa100t/program.tcl -tclargs bench -log <FILE>  -> the BENCH SWITCHBOARD
+#   (fpga/build/pa100t_bench/pa100t_bench.bit). Keep <FILE>: `fpga/host/bench.py run --prog-log
+#   <FILE>` refuses to run without it (its PE_PROGRAM lines + Vivado's 'End of startup status:
+#   HIGH' go into every bench record: proof of WHICH bitstream the board was configured with).
 
 set root [file normalize [file join [file dirname [info script]] .. ..]]
-if {[lsearch -exact $argv ow] >= 0} {
+if {[lsearch -exact $argv bench] >= 0} {
+  set bit [file join $root fpga build pa100t_bench pa100t_bench.bit]
+} elseif {[lsearch -exact $argv ow] >= 0} {
   set bit [file join $root fpga build pa100t_ow pa100t_ow1wire.bit]
 } elseif {[lsearch -exact $argv i2c] >= 0} {
   set bit [file join $root fpga build pa100t_i2c pa100t_i2cfram.bit]

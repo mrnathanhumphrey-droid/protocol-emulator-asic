@@ -1,0 +1,79 @@
+{
+  "program": "w25q",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "PP",
+      11
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "IN",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 6000,
+  "pushes": 7,
+  "expect_pc": null,
+  "part_judge": "w25q_data",
+  "data_slots": null,
+  "data_len": 4,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "phases": [
+    {
+      "feed": "feed.hex",
+      "run_cycles": 6000,
+      "pushes": 7,
+      "wait_after_s": 1.0,
+      "sim_pc": ""
+    },
+    {
+      "feed": "feed2.hex",
+      "run_cycles": 12000,
+      "pushes": 12,
+      "wait_after_s": 0.05,
+      "sim_pc": "FF",
+      "image": "image2.hex",
+      "data_slots": [
+        6,
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "feed": "feed3.hex",
+      "run_cycles": 16000,
+      "pushes": 12,
+      "wait_after_s": 0.0,
+      "sim_pc": "FF FF FF FF FF FF FF FF FF",
+      "image": "image3.hex"
+    }
+  ]
+}

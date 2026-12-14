@@ -1,0 +1,771 @@
+// pe_bench_core.v -- THE BENCH SWITCHBOARD: one FPGA build for every bench protocol.
+//
+// Spec: docs/BENCH_SWITCHBOARD.md (Nathan 12-09, option A). Board-agnostic; the PA100T top is
+// fpga/bench/switchboard/pa100t_bench_top.v. fpga/rtl/pe_fpga_core.v stays untouched (the v1
+// witnesses' bitstreams were built from it); its LOADER, PADS, HOST_RX, UART and BREAK patterns are
+// COPIED here, not shared.
+//
+// SIMULATED 12-10: fpga/sim/run_bench_core.py GATE bench-core PASSED (spiflash, 10baset, 5 must-fires);
+// Vivado build 12-10 (docs/FPGA_BRINGUP.md HW-SB) with the pad check green. NOT YET ON THE BOARD.
+//
+//   LOADER   the chip's real host interface (PROG / PTR / WR on ui_in, the byte on uio), the same
+//            cycle counts as pe_fpga_core (reset 16 cycles, PROG >= 3 before PTR, PTR 3 wide, per
+//            byte: data, 2 cycles, WR 3 cycles, 1 more). ONE source: `lbuf`, filled by the PC load.
+//            There is no boot ROM: from reset the chip is HELD (in reset) until a load + 'G'.
+//   TABLE    eight entries, one per BOARD pin, {mode[1:0], chip_pin[3:0]}. Board pins (index 0..7):
+//            J11 B20, J11 A20, AA20 (SD CLK), AB21 (SD CMD, 4.7k pull-up on the board), AB18 (DAT0),
+//            AA18 (DAT1), AB22 (DAT2), AA21 (DAT3) -- fpga/bench/sd_pinmap/README.md. Chip pins in
+//            agent 3's numbering: uio[0..7] = 0..7, uo_out[0..3] = 8..11.
+//              OFF (0)  the pad is an input with its pull-down; reaches no chip input
+//              IN  (1)  input; drives the chosen uio[n]'s input
+//              PP  (2)  push-pull: uio_out[n] while uio_oe[n], else released; uo_out[n-8] always.
+//                       On a uio pin the pad is ALSO fed back as uio[n]'s input (12-11: a
+//                       bidirectional pin, USB's D+ / D-); chip pin 12 = HI: the pad driven HIGH
+//                       while the run is live (USB's soft-attach pull-up), released otherwise
+//              OD  (3)  open drain: pulls low while the chip drives uio[n] low, else released; the
+//                       pad is fed back as uio[n]'s input
+//            A uio input with no IN / OD board pin reads 1 (the pull-up, as pe_fpga_core's PADS).
+//            REFUSED ('E', nothing applied): IN / OD on 8..11; two board pins into one chip input
+//            (IN, OD, or PP on a uio pin); PP on board pin 3 (AB21, the 4.7k pull-up: OD or IN
+//            there); a chip pin 13..15 in a non-OFF entry, or 12 in any mode but PP; bits 7:6 set.
+//   SAFE     every pad is OFF (pad_oe = 0) from reset, during any load, while the chip is held,
+//            and until a table is accepted; a new load clears the table. `run_ok` (below) is the
+//            ONLY term that enables a pad, and it needs the chip released by THIS glue's load
+//            sequence (`rel_q`, set at the PROG fall) and out of reset.
+//            The pad outputs are REGISTERED: they reach the pads PAD_OUT_LAT cycle(s) after the
+//            chip's uio_out / uio_oe / uo_out, in every mode (as pe_fpga_core's USB_OUT_LAT).
+//            The pad INPUTS go raw into uio_in: the chip's own synchroniser does the work, as on
+//            silicon (agent 1, 11-14, the USB build's rule).
+//   FEEDER   the host's TX nibble channel (HOST_INTERFACE "Supplying a payload byte"), REPLAYING A
+//            RECORDED PUSH SCHEDULE (spec §2c, Nathan's option 1): each entry is {cycle offset from
+//            the chip's release, queue tag, byte}; the push shape is test/host_feed.vh's, exactly
+//            (HF_HOLD = 5): per byte 14 cycles -- high nibble + tag at offset, WR high at +2 for 3
+//            cycles, low nibble at +7, WR high at +9 for 3 cycles, done at +14.
+//            ⭐ THE RELEASE (offset 0) is the clock edge at which PROG falls at the end of the load
+//            'G' starts. tb_t0's `cyc = 0` is the same event (load_and_run drops PROG, then the
+//            feeder starts), so an offset recorded there (fpga/sim/bench_feed.py) means the same
+//            cycle here. A push found late (its cycle already past) still goes out, and sets the
+//            sticky `late` bit the PC reads back: the run does not count.
+//   HOST_RX  pe_fpga_core's decoder: 12-bit frames, LSB first, {marker, kind[2:0], data}. Every lane's
+//            (12-11; was lane 0's only)
+//            RX payload bytes go out of the board UART RAW. Status frames are OR-ed into `st_or`
+//            (underrun = bit 1, TX-full = bit 4, ...: HOST_INTERFACE "The status byte"), cleared
+//            at each 'G', sent as the 'S' trailer at a run's end and read back by '?'.
+//
+// THE PC COMMANDS (board UART; replies 'K' / 'E'; every checksum: sum of the payload bytes + ck
+// == 0 mod 256, the loader's rule):
+//   BREAK, A5 5A, PE_STORE_BYTES image bytes, ck   the loader's frame, unchanged. 'K': the image
+//            is kept in `lbuf`, the TABLE IS CLEARED, the chip stays HELD (it runs only on 'G').
+//            'E': image invalid (G refused) until a good load; the glue keeps listening for A5.
+//            A BREAK holds the chip at once (a live run stops; pads OFF).
+//   'R' t0..t7 ck          the table, t_i = {2'b00, mode[1:0], pin[3:0]} for board pin i.
+//                          Refused while a run is live, on a bad checksum, or by the table check.
+//   'F' nH nL e.. ck       the feed: n (16-bit, big-endian) entries of 5 bytes each:
+//                            off[23:16] off[15:8] off[7:0] {mark, lp, 4'b0000, tag[1:0]} byte
+//                          lp = 1: THE LOOP POINT (12-11), at most one, never on the mark: see LOOP.
+//                          off = cycles after the release; mark = 1: the END / PERIOD entry
+//                          (not pushed; its offset ends a once-run or is a loop's period); it
+//                          must be the last entry. Checked as received: n <= FEED_N; off[0] >=
+//                          FIRST_OFF (3, host_feed.vh's CDC3 wait); every later off >= the
+//                          previous entry's off + PUSH_CYC (14) -- the pushes cannot overlap.
+//                          Refused while a run is live. ⚠ A REFUSED 'F' LEAVES THE FEED EMPTY
+//                          (length 0): its bytes were already written over the old ones.
+//   'G' flags              bit 0: loop. Needs an accepted image and table; loop needs a feed
+//                          ending in a mark entry; bits 7:1 must be 0. 'K': the load sequence
+//                          runs from `lbuf`, the chip is released, the feeder starts.
+//                          ONCE: at the mark entry's offset the feed stops; ST_SETTLE cycles
+//                          later the chip is HELD (pads OFF) and 'S' + st_or go to the PC.
+//                          With no mark the run lasts until the next BREAK or 'G'.
+//                          LOOP: at the mark the schedule restarts from the LOOP POINT entry
+//                          L (entry 0 when no entry carries lp), PERIOD = mark offset - off_L
+//                          later: pass n >= 1 pushes entry i >= L at off_i + n x PERIOD; the
+//                          entries before L (a prologue: the queue's prefill) run once. With no
+//                          lp: PERIOD = the mark's offset (entry 0 at off_0 + n x mark), as before.
+//                          (A continuous stream -- I2S audio -- never lets its 2-deep queue drain,
+//                          so replaying the prefill each pass would push onto a full queue.)
+//                          Stopped only by a BREAK (then reload) or a new 'G'.
+//   '?'                    'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck   (15 bytes; ck makes the 13
+//                          bytes after 'K' plus ck sum to 0). FL = the accepted feed length,
+//                          IMGCK = the accepted load's checksum byte, STATUS = st_or, RUNST =
+//                          {feed_mark, fifo_ovf, late, img_ok, table_ok, loop, ended, live}.
+//                          ⚠ During a live run the readback can interleave with forwarded RX
+//                          bytes (no byte is lost; their order is): read it after a run ends.
+//
+// ⛔ THE GLUE JUDGES ONLY ITS OWN FRAMES (checksums, the table and feed checks). Whether the chip
+// ran the protocol right is judged by the PC / the peer, as in pe_fpga_core.
+`default_nettype none
+module pe_bench_core #(
+    // ⛔⛔ THE BOARD'S CLOCK, IN Hz, AND NO DEFAULT (Wilson 11-03, as pe_fpga_core): from
+    // fpga/board.yaml through build.tcl, or the sim's fpga_clock.vh. 0 does not elaborate.
+    parameter integer CLK_HZ   = 0,
+    parameter integer BAUD     = 115200,
+    parameter integer UART_DIV = (CLK_HZ + BAUD / 2) / BAUD,   // 521 at 60 MHz
+    // a line held low this long is "enter the loader" -- 20 ms, as pe_fpga_core
+    parameter integer BRK_MS   = 20,
+    parameter integer BRK_CYC  = CLK_HZ / 1000 * BRK_MS,
+    // TEST KNOB (simulation must-fires, fpga/sim/run_bench_core.py). 0 in every real build;
+    // build.tcl never sets it.
+    //   1  board pin 7 (AA21) driven while a run is live, whatever its table entry says
+    //   2  every pad driven with the load byte while the chip loads
+    //   3  'R' / 'F' checksums ignored
+    //   4  the table check disabled (an IN on chip pin 8..11 is accepted)
+    parameter integer MF       = 0
+) (
+    input  wire       clk,          // CLK_HZ
+    input  wire       rst_n,        // synchronous to clk, active low
+    input  wire       uart_rx,      // from the PC (already synchronised by the top)
+    output wire       uart_tx,      // to the PC
+    output wire [5:0] led,
+    // the 8 board pins, index 0..7 = J11 B20, J11 A20, AA20, AB21, AB18, AA18, AB22, AA21
+    input  wire [7:0] pad_in,       // the pad, raw
+    output wire [7:0] pad_oe,       // 1 = drive the pad with pad_o (registered)
+    output wire [7:0] pad_o
+);
+  //: the pads follow the chip's pins this many cycles late, in every mode (one register)
+  localparam integer PAD_OUT_LAT = 1;
+  //: the feed buffer: 1024 entries x 35 bits ({mark, off[23:0], tag[1:0], byte}) = one RAMB36
+  //: (1K x 36) on a 7-series part. 1024 is the spec's "1024 entries is enough"; 10BASE-T's frame
+  //: needs ~71 (69 bytes fed + the queue's priming), see fpga/sim/bench_feed.py.
+  localparam integer FEED_N    = 1024;
+  localparam integer FEED_AW   = 10;
+  //: test/host_feed.vh's byte push: 2 x (2 + 3 + HF_HOLD-3) = 14 cycles with HF_HOLD = 5
+  localparam integer PUSH_CYC  = 14;
+  //: host_feed.vh waits 3 cycles after PROG drops before the first push (CDC3)
+  localparam integer FIRST_OFF = 3;
+  //: as pe_fpga_core: cycles after the run's end before the status trailer, so the status frame
+  //: that follows the last payload frame (24 cycles) is decoded first
+  localparam integer ST_SETTLE = 256;
+  localparam [1:0] M_OFF = 2'd0, M_IN = 2'd1, M_PP = 2'd2, M_OD = 2'd3;
+  //: board pin 3 = AB21 (SD CMD): the board's R80 4.7k pull-up -- PP refused there
+  localparam integer PAD_AB21 = 3;
+
+  // ⛔ NO CLOCK, NO BUILD (as pe_fpga_core)
+  generate if (CLK_HZ <= 0) begin : g_need_clk_hz
+    CLK_HZ_must_come_from_fpga_board_yaml u_missing ();
+  end endgenerate
+
+  // ================================================================ loader
+  // the store's size from the one encoder (F1.5), read into THIS module's scope (pe_fpga_core)
+`undef PE_STORE_FILLER_VH
+`include "test/store_filler.vh"
+  localparam integer SB   = PE_STORE_BYTES;
+  localparam integer SB_W = $clog2(SB);
+  reg  [7:0] lbuf [0:SB-1];
+  reg        hold;          // level: chip in reset (listening / ended / never started)
+  reg        go_ld;         // pulse: 'G' -- run the load sequence from lbuf, then release
+
+  localparam [2:0] L_RST = 3'd0, L_PROG = 3'd1, L_PTR = 3'd2, L_PTR0 = 3'd3,
+                   L_BYTE = 3'd4, L_DONE = 3'd5, L_HOLD = 3'd6;
+  reg  [2:0]  lst;
+  reg  [7:0]  lcnt;
+  reg  [SB_W:0] laddr;
+  reg  [2:0]  lph;
+  reg         chip_rst_n, prog, ptr, wr;
+  reg  [7:0]  ldata;
+  reg         loading;
+  reg         rel_q;        // released by THIS load (PROG fell), cleared by hold / a new load
+  // ⭐ THE RELEASE: the edge at which PROG falls (the first L_DONE cycle) -- offset 0
+  wire        rel = !hold && !go_ld && (lst == L_DONE) && prog;
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      lst <= L_HOLD; lcnt <= 8'd0; laddr <= {(SB_W+1){1'b0}}; lph <= 3'd0;
+      chip_rst_n <= 1'b0; prog <= 1'b0; ptr <= 1'b0; wr <= 1'b0;
+      ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0;
+    end else if (hold) begin
+      lst <= L_HOLD; chip_rst_n <= 1'b0; prog <= 1'b0; ptr <= 1'b0;
+      wr <= 1'b0; ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0;
+    end else if (go_ld) begin
+      lst <= L_RST; lcnt <= 8'd0; chip_rst_n <= 1'b0;
+      prog <= 1'b0; ptr <= 1'b0; wr <= 1'b0; ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0;
+    end else begin
+      lcnt <= lcnt + 8'd1;
+      case (lst)
+        L_RST:  if (lcnt == 8'd15) begin chip_rst_n <= 1'b1; end
+                else if (lcnt == 8'd17) begin prog <= 1'b1; lst <= L_PROG; lcnt <= 8'd0; end
+        L_PROG: if (lcnt == 8'd3) begin ptr <= 1'b1; lst <= L_PTR;  lcnt <= 8'd0; end
+        L_PTR:  if (lcnt == 8'd3) begin ptr <= 1'b0; lst <= L_PTR0; lcnt <= 8'd0; end
+        L_PTR0: if (lcnt == 8'd3) begin lst <= L_BYTE; lph <= 3'd0; laddr <= {(SB_W+1){1'b0}}; end
+        L_BYTE: begin
+          lph <= lph + 3'd1;
+          case (lph)
+            3'd0: ldata <= lbuf[laddr[SB_W-1:0]];
+            3'd2: wr <= 1'b1;
+            3'd5: wr <= 1'b0;
+            3'd6: begin
+              lph <= 3'd0;
+              if (laddr == SB - 1) begin lst <= L_DONE; lcnt <= 8'd0; end
+              laddr <= laddr + 1'b1;
+            end
+            default: ;
+          endcase
+        end
+        L_DONE: begin
+          prog <= 1'b0; ldata <= 8'hFF;
+          if (prog) rel_q <= 1'b1;                 // == `rel`
+          if (lcnt == 8'd4) loading <= 1'b0;       // byte held >= 4 cycles past WR
+        end
+        L_HOLD: ;                                  // left only by `go_ld` (hold low)
+        default: lst <= L_RST;
+      endcase
+    end
+  end
+
+  // ================================================================= table
+  reg  [5:0] tbl [0:7];      // {mode[1:0], pin[3:0]} per board pin; OFF = 0
+  reg        table_ok;       // a table has been accepted since the last load
+  // ⛔ THE ONLY PAD ENABLE: released by this glue's load, chip out of reset, a table accepted
+  wire       run_ok = rel_q && chip_rst_n && table_ok;
+
+  // ================================================================== chip
+  wire [7:0] uo_out, uio_out, uio_oe;
+  // ui[7] PROG, [6] WR (load) / PUSH (run), [5] PTR (load) / tag[1] (run), [4:1] nibble,
+  // [0] tag[0]. The feeder's terms are 0 whenever the chip is not released (cleared by go_ld).
+  reg        p_wr;
+  reg  [3:0] p_nib;
+  reg  [1:0] p_tag;
+  wire [7:0] ui_in = {prog, wr | p_wr, ptr | p_tag[1], p_nib, p_tag[0]};
+
+  // the outside world on each uio pin: the load byte while loading; then the IN / OD board pin
+  // routed to it (raw), else 1 (the pull-up)
+  reg  [7:0] src_v, src_lv;
+  integer si, sn;
+  always @(*) begin
+    for (sn = 0; sn < 8; sn = sn + 1) begin
+      src_v[sn] = 1'b0; src_lv[sn] = 1'b1;
+      for (si = 0; si < 8; si = si + 1)
+        if ((tbl[si][5:4] == M_IN || tbl[si][5:4] == M_OD || tbl[si][5:4] == M_PP) &&
+            tbl[si][3:0] == sn) begin                    // PP on a uio pin: fed back (12-11)
+          src_v[sn] = 1'b1; src_lv[sn] = pad_in[si];
+        end
+    end
+  end
+  wire [7:0] ext    = loading ? ldata : ((src_v & src_lv) | ~src_v);
+  wire [7:0] uio_in = (uio_oe & uio_out) | (~uio_oe & ext);
+
+  // ⭐ THE CHIP IS SIZED FOR THIS BOARD'S CLOCK (as pe_fpga_core)
+  tt_um_protocol_emulator #(.CLK_PERIOD_PS(1000000000 / (CLK_HZ / 1000))) chip (
+      .ui_in(ui_in), .uo_out(uo_out),
+      .uio_in(uio_in), .uio_out(uio_out), .uio_oe(uio_oe),
+      .ena(1'b1), .clk(clk), .rst_n(chip_rst_n)
+  );
+
+  // ================================================================== pads
+  // power-up 0 (the FPGA's INIT after configuration) and reset 0: released from the first cycle
+  reg  [7:0] pad_oe_q = 8'h00, pad_o_q = 8'h00;
+  reg  [7:0] oe_d, o_d;
+  reg  [1:0] pm;
+  reg  [3:0] pp;
+  reg        p_uo, p_uio, p_hi, cv, ce;
+  integer    pi;
+  always @(*) begin
+    for (pi = 0; pi < 8; pi = pi + 1) begin
+      pm    = tbl[pi][5:4];
+      pp    = tbl[pi][3:0];
+      p_uo  = pp[3] & ~pp[2];                    // 8..11 -> uo_out[pp[1:0]]
+      p_uio = ~pp[3];                            // 0..7  -> uio[pp[2:0]]
+      p_hi  = (pp == 4'd12);                     // 12 -> HI (the table allows PP only)
+      cv    = p_hi ? 1'b1 : p_uo ? uo_out[pp[1:0]] : uio_out[pp[2:0]];
+      ce    = (p_uo || p_hi) ? 1'b1 : uio_oe[pp[2:0]];
+      oe_d[pi] = run_ok && (p_uo || p_uio || p_hi) &&
+                 ((pm == M_PP && ce) || (pm == M_OD && p_uio && ce && !cv));
+      o_d[pi]  = (pm == M_PP) ? cv : 1'b0;
+      // ---- must-fire knobs (MF = 0 in every real build) ----
+      if (MF == 1 && pi == 7 && rel_q && chip_rst_n) begin oe_d[pi] = 1'b1; o_d[pi] = uo_out[0]; end
+      if (MF == 2 && loading && chip_rst_n)         begin oe_d[pi] = 1'b1; o_d[pi] = ldata[pi]; end
+    end
+  end
+  always @(posedge clk) begin
+    if (!rst_n) begin pad_oe_q <= 8'h00; pad_o_q <= 8'h00; end
+    else        begin pad_oe_q <= oe_d;  pad_o_q <= o_d;   end
+  end
+  assign pad_oe = pad_oe_q;
+  assign pad_o  = pad_o_q;
+
+  // =============================================================== host rx
+  wire       ser_d = uo_out[4], ser_s = uo_out[5], ser_v = uo_out[6];
+  reg [11:0] fsh;
+  reg [3:0]  fcnt;
+  reg        v_q;
+  reg        f_ok;
+  reg [11:0] frame;
+  always @(posedge clk) begin
+    f_ok <= 1'b0;
+    if (!rst_n) begin
+      fsh <= 12'd0; fcnt <= 4'd0; v_q <= 1'b0;
+    end else begin
+      v_q <= ser_v;
+      if (ser_v && ser_s) begin
+        fsh  <= {ser_d, fsh[11:1]};
+        fcnt <= fcnt + 4'd1;
+      end
+      if (!ser_v && v_q) begin
+        if (fcnt == 4'd12) begin f_ok <= 1'b1; frame <= fsh; end
+        fcnt <= 4'd0;
+      end
+    end
+  end
+  wire       f_marker = frame[11];
+  wire [2:0] f_kind   = frame[10:8];
+  wire [7:0] f_data   = frame[7:0];
+
+  // ================================================================ UART rx
+  reg  [15:0] rdiv;
+  reg  [3:0]  rbit;
+  reg  [7:0]  rsh;
+  reg         rbusy, rx_q, rx_v;
+  reg  [7:0]  rx_b;
+  always @(posedge clk) begin
+    rx_v <= 1'b0;
+    rx_q <= uart_rx;
+    if (!rst_n) begin
+      rbusy <= 1'b0; rx_q <= 1'b1;
+    end else if (!rbusy) begin
+      if (rx_q && !uart_rx) begin
+        rbusy <= 1'b1; rbit <= 4'd0; rdiv <= UART_DIV + UART_DIV / 2 - 1;
+      end
+    end else if (rdiv != 16'd0) begin
+      rdiv <= rdiv - 16'd1;
+    end else if (rbit != 4'd8) begin
+      rsh <= {uart_rx, rsh[7:1]}; rbit <= rbit + 4'd1; rdiv <= UART_DIV - 1;
+    end else begin
+      rbusy <= 1'b0;
+      if (uart_rx) begin rx_v <= 1'b1; rx_b <= rsh; end
+    end
+  end
+
+  reg  [23:0] lowc;
+  wire        brk = !uart_rx && lowc == BRK_CYC - 1;
+  always @(posedge clk) begin
+    if (!rst_n || uart_rx) lowc <= 24'd0;
+    else if (lowc != BRK_CYC) lowc <= lowc + 24'd1;
+  end
+
+  // ============================================================ the commands
+  localparam [3:0] C_IDLE = 4'd0, C_LH2 = 4'd1, C_LDATA = 4'd2, C_LCK = 4'd3,
+                   C_R = 4'd4, C_RCK = 4'd5, C_FL1 = 4'd6, C_FL2 = 4'd7,
+                   C_FE = 4'd8, C_FCK = 4'd9, C_G = 4'd10;
+  reg  [3:0]  cs;
+  reg         brk_armed;     // a BREAK since the last good load: A5 starts a load frame
+  reg  [SB_W:0] lidx;
+  reg  [7:0]  lsum;
+  reg         img_ok;
+  reg  [7:0]  img_ck;
+  reg         live;          // a 'G' run is on (not ended, no BREAK since)
+  reg         loop;
+  reg         ended;
+  reg         g_start;       // pulse, with go_ld: the feeder re-arms, st_or clears
+  // replies: one byte ('K' / 'E'), or the readback / trailer sequences (below)
+  reg         rp_req;
+  reg  [7:0]  rp_data;
+  reg         rb_req;
+  // 'R'
+  reg  [7:0]  rstg [0:7];
+  reg  [2:0]  ridx;
+  reg  [7:0]  rsum;
+  // 'F'
+  reg  [15:0] flen, feed_len;
+  reg  [7:0]  fsum;
+  reg         fbad, feed_mark, last_mark;
+  reg  [2:0]  fe_b;          // byte within the entry
+  reg  [15:0] fe_kk;         // entry index, full width (for n > FEED_N)
+  reg  [23:0] fe_off;
+  // the LOOP POINT (12-11): the one entry flagged lp in the accepted feed (0 / 0 when none)
+  reg                f_lp_seen;
+  reg  [FEED_AW-1:0] f_lp_idx, lp_idx;
+  reg  [23:0]        f_lp_off, lp_off;
+  reg  [1:0]  fe_tag;
+  reg         fe_mark;
+  reg  [24:0] prev_end;
+  reg         fw_en;
+  reg  [FEED_AW-1:0] fw_a;
+  reg  [34:0] fw_d;
+  wire        end_req;       // from the feeder: a once-run's end (after ST_SETTLE)
+
+  // ⭐ THE TABLE CHECK (spec §2a), over the staged entries -- combinational, read at the checksum
+  reg         tbl_bad;
+  integer     ta, tb2;
+  always @(*) begin
+    tbl_bad = 1'b0;
+    for (ta = 0; ta < 8; ta = ta + 1) begin
+      if (rstg[ta][7:6] != 2'b00) tbl_bad = 1'b1;
+      if (rstg[ta][5:4] != M_OFF && rstg[ta][3:2] == 2'b11 &&
+          !(rstg[ta][5:4] == M_PP && rstg[ta][3:0] == 4'd12)) tbl_bad = 1'b1;     // 13..15; 12 PP only
+      if ((rstg[ta][5:4] == M_IN || rstg[ta][5:4] == M_OD) && rstg[ta][3]) tbl_bad = 1'b1; // 8..11: no input path
+      if (rstg[ta][5:4] == M_PP && ta == PAD_AB21) tbl_bad = 1'b1;                 // AB21: pull-up
+      for (tb2 = ta + 1; tb2 < 8; tb2 = tb2 + 1)
+        if (rstg[ta][5:4] != M_OFF && rstg[tb2][5:4] != M_OFF && !rstg[ta][3] &&
+            rstg[ta][3:0] == rstg[tb2][3:0]) tbl_bad = 1'b1;   // two board pins on one uio pin
+    end
+    if (MF == 4) tbl_bad = 1'b0;
+  end
+  wire        ck_ign = (MF == 3);
+
+  integer ci;
+  always @(posedge clk) begin
+    go_ld <= 1'b0; g_start <= 1'b0; rp_req <= 1'b0; rb_req <= 1'b0; fw_en <= 1'b0;
+    if (!rst_n) begin
+      cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b0; img_ok <= 1'b0; img_ck <= 8'h00;
+      live <= 1'b0; loop <= 1'b0; ended <= 1'b0; table_ok <= 1'b0;
+      feed_len <= 16'd0; feed_mark <= 1'b0; lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
+      for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
+    end else if (brk) begin
+      // a BREAK: the chip held at once (a live run stops, pads OFF), the loader listens
+      cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b1; live <= 1'b0;
+    end else begin
+      if (end_req && live && !loop) begin
+        hold <= 1'b1; live <= 1'b0; ended <= 1'b1;
+      end
+      if (rx_v) begin
+        case (cs)
+          C_IDLE: begin
+            if (rx_b == 8'hA5 && brk_armed) cs <= C_LH2;
+            else if (rx_b == "R") begin
+              if (live) begin rp_req <= 1'b1; rp_data <= "E"; end
+              else begin cs <= C_R; ridx <= 3'd0; rsum <= 8'd0; end
+            end else if (rx_b == "F") begin
+              if (live) begin rp_req <= 1'b1; rp_data <= "E"; end
+              else begin cs <= C_FL1; fsum <= 8'd0; fbad <= 1'b0; end
+            end else if (rx_b == "G") cs <= C_G;
+            else if (rx_b == "?") rb_req <= 1'b1;
+            // anything else: ignored (as pe_fpga_core's listener)
+          end
+          // ---- the loader's frame (pe_fpga_core S_H2 / S_DATA / S_CK) ----
+          C_LH2: if (rx_b == 8'h5A) begin cs <= C_LDATA; lidx <= {(SB_W+1){1'b0}}; lsum <= 8'd0; end
+                 else cs <= C_IDLE;                 // still armed: the next A5 retries
+          C_LDATA: begin
+            lbuf[lidx[SB_W-1:0]] <= rx_b; lsum <= lsum + rx_b; lidx <= lidx + 1'b1;
+            img_ok <= 1'b0;                         // lbuf is being overwritten
+            if (lidx == SB - 1) cs <= C_LCK;
+          end
+          C_LCK: begin
+            rp_req <= 1'b1; cs <= C_IDLE;
+            if (lsum + rx_b == 8'd0) begin
+              rp_data <= "K"; img_ok <= 1'b1; img_ck <= rx_b; brk_armed <= 1'b0;
+              // ⛔ A NEW LOAD CLEARS THE TABLE (spec §2b)
+              table_ok <= 1'b0; ended <= 1'b0;
+              for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
+            end else begin
+              rp_data <= "E";
+            end
+          end
+          // ---- 'R': the table ----
+          C_R: begin
+            rstg[ridx] <= rx_b; rsum <= rsum + rx_b; ridx <= ridx + 3'd1;
+            if (ridx == 3'd7) cs <= C_RCK;
+          end
+          C_RCK: begin
+            rp_req <= 1'b1; cs <= C_IDLE;
+            if ((rsum + rx_b == 8'd0 || ck_ign) && !tbl_bad) begin
+              rp_data <= "K"; table_ok <= 1'b1;
+              for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= rstg[ci][5:0];
+            end else begin
+              rp_data <= "E";                       // nothing applied
+            end
+          end
+          // ---- 'F': the feed ----
+          C_FL1: begin flen[15:8] <= rx_b; fsum <= fsum + rx_b; cs <= C_FL2; end
+          C_FL2: begin
+            flen[7:0] <= rx_b; fsum <= fsum + rx_b;
+            fe_kk <= 16'd0; fe_b <= 3'd0; prev_end <= FIRST_OFF; last_mark <= 1'b0;
+            f_lp_seen <= 1'b0; f_lp_idx <= {FEED_AW{1'b0}}; f_lp_off <= 24'd0;
+            if ({flen[15:8], rx_b} > FEED_N) fbad <= 1'b1;
+            cs <= ({flen[15:8], rx_b} == 16'd0) ? C_FCK : C_FE;
+          end
+          C_FE: begin
+            fsum <= fsum + rx_b; fe_b <= fe_b + 3'd1;
+            case (fe_b)
+              3'd0: fe_off[23:16] <= rx_b;
+              3'd1: fe_off[15:8]  <= rx_b;
+              3'd2: fe_off[7:0]   <= rx_b;
+              3'd3: begin
+                fe_tag <= rx_b[1:0]; fe_mark <= rx_b[7];
+                if (rx_b[5:2] != 4'd0) fbad <= 1'b1;
+                if (rx_b[6]) begin                                       // the loop point
+                  if (rx_b[7] || f_lp_seen) fbad <= 1'b1;                // not on the mark; one only
+                  f_lp_seen <= 1'b1; f_lp_idx <= fe_kk[FEED_AW-1:0]; f_lp_off <= fe_off;
+                end
+                if (rx_b[7] && fe_kk != flen - 16'd1) fbad <= 1'b1;    // a mark is the last entry
+                if ({1'b0, fe_off} < prev_end) fbad <= 1'b1;            // overlapping / too early
+              end
+              default: begin                                           // 3'd4: the byte
+                fe_b <= 3'd0;
+                if (fe_kk < FEED_N) begin
+                  fw_en <= 1'b1; fw_a <= fe_kk[FEED_AW-1:0];
+                  fw_d  <= {fe_mark, fe_off, fe_tag, rx_b};
+                end
+                prev_end <= {1'b0, fe_off} + PUSH_CYC;
+                last_mark <= fe_mark;
+                fe_kk <= fe_kk + 16'd1;
+                if (fe_kk == flen - 16'd1) cs <= C_FCK;
+              end
+            endcase
+          end
+          C_FCK: begin
+            rp_req <= 1'b1; cs <= C_IDLE;
+            if ((fsum + rx_b == 8'd0 || ck_ign) && !fbad) begin
+              rp_data <= "K"; feed_len <= flen; feed_mark <= last_mark && (flen != 16'd0);
+              lp_idx <= f_lp_idx; lp_off <= f_lp_seen ? f_lp_off : 24'd0;
+            end else begin
+              rp_data <= "E"; feed_len <= 16'd0; feed_mark <= 1'b0;   // ⚠ the feed is EMPTY
+              lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
+            end
+          end
+          // ---- 'G': one run ----
+          C_G: begin
+            rp_req <= 1'b1; cs <= C_IDLE;
+            if (img_ok && table_ok && rx_b[7:1] == 7'd0 && (!rx_b[0] || feed_mark)) begin
+              rp_data <= "K"; hold <= 1'b0; go_ld <= 1'b1; g_start <= 1'b1;
+              live <= 1'b1; loop <= rx_b[0]; ended <= 1'b0;
+            end else begin
+              rp_data <= "E";
+            end
+          end
+          default: cs <= C_IDLE;
+        endcase
+      end
+    end
+  end
+
+  // ============================================================ the feeder
+  reg  [34:0] fmem [0:FEED_N-1];
+  reg  [34:0] fb_q;
+  reg  [FEED_AW-1:0] fb_ra;
+  always @(posedge clk) begin
+    if (fw_en) fmem[fw_a] <= fw_d;
+    fb_q <= fmem[fb_ra];
+  end
+
+  localparam [3:0] F_IDLE = 4'd0, F_PF1 = 4'd1, F_PF2 = 4'd2, F_ARMD = 4'd3, F_WAIT = 4'd4,
+                   F_PUSH = 4'd5, F_LP1 = 4'd6, F_LP2 = 4'd7, F_SETTLE = 4'd8, F_DONE = 4'd9;
+  reg  [3:0]  fs;
+  reg  [3:0]  fph;
+  reg  [39:0] rt;            // cycles since the release: after the release edge P0 it holds 1,
+                             // so at edge Pk its (old) value is k
+  reg  [39:0] base;          // loop: the start of the current pass
+  reg  [34:0] cur, nxt;
+  reg  [10:0] fidx;
+  reg         late;          // sticky: a push went out after its cycle
+  reg  [15:0] npush;         // bytes pushed this run
+  reg  [8:0]  settle;
+  reg         end_q;
+  wire [39:0] due = base + {16'd0, cur[33:10]};
+  assign end_req = end_q;
+
+  always @(posedge clk) begin
+    rt <= rt + 40'd1;
+    end_q <= 1'b0;
+    if (!rst_n || brk || g_start) begin
+      fs <= g_start ? F_PF1 : F_IDLE; fb_ra <= {FEED_AW{1'b0}}; fidx <= 11'd0;
+      base <= 40'd0; fph <= 4'd0; p_wr <= 1'b0; p_nib <= 4'd0; p_tag <= 2'd0;
+      settle <= 9'd0; npush <= 16'd0;
+      if (!rst_n || g_start) late <= 1'b0;
+    end else begin
+      if (rel) rt <= 40'd1;
+      case (fs)
+        F_IDLE: ;
+        F_PF1:  fs <= F_PF2;                                   // fb_q <= fmem[0] at this edge
+        F_PF2:  begin cur <= fb_q; fs <= (feed_len == 16'd0) ? F_DONE : F_ARMD; end
+        F_ARMD: if (rel) fs <= F_WAIT;
+        F_WAIT: begin
+          if (cur[34]) begin                                   // the mark
+            if (loop) begin
+              // the next pass: entry L at the mark's cycle (base + mark - off_L + off_L)
+              base <= due - {16'd0, lp_off}; fb_ra <= lp_idx; fidx <= {1'b0, lp_idx}; fs <= F_LP1;
+            end else if (rt >= due) begin
+              fs <= F_SETTLE; settle <= 9'd0;                  // the once-run's end
+            end
+          end else if (rt >= due) begin
+            if (rt != due) late <= 1'b1;
+            p_nib <= cur[7:4]; p_tag <= cur[9:8];              // HIGH NIBBLE FIRST, tag with it
+            fph <= 4'd1; fs <= F_PUSH;
+            fb_ra <= fidx[FEED_AW-1:0] + 1'b1;                 // prefetch the next entry
+          end
+        end
+        F_LP1:  fs <= F_LP2;
+        F_LP2:  begin cur <= fb_q; fs <= F_WAIT; end
+        F_PUSH: begin
+          fph <= fph + 4'd1;
+          case (fph)
+            4'd2:  p_wr <= 1'b1;
+            4'd3:  nxt <= fb_q;
+            4'd5:  p_wr <= 1'b0;
+            4'd7:  p_nib <= cur[3:0];
+            4'd9:  p_wr <= 1'b1;
+            4'd12: p_wr <= 1'b0;
+            4'd13: begin
+              fph <= 4'd0; npush <= npush + 16'd1;
+              if ({5'd0, fidx} + 16'd1 >= feed_len) fs <= F_DONE;   // exhausted, no mark
+              else begin cur <= nxt; fidx <= fidx + 11'd1; fs <= F_WAIT; end
+            end
+            default: ;
+          endcase
+        end
+        F_SETTLE: begin
+          settle <= settle + 9'd1;
+          if (settle == ST_SETTLE - 1) begin end_q <= 1'b1; fs <= F_DONE; end
+        end
+        F_DONE: ;
+        default: fs <= F_IDLE;
+      endcase
+    end
+  end
+
+  // ======================================================== status (st_or)
+  reg  [7:0]  st_or;
+  reg         st_err;
+  reg         ovf;           // sticky: the PC FIFO overflowed (set in the FIFO below)
+  always @(posedge clk) begin
+    if (!rst_n || g_start) begin st_or <= 8'd0; st_err <= 1'b0; end
+    else if (f_ok && f_marker && !loading) begin
+      st_or <= st_or | f_data;
+      if (|f_data[7:1]) st_err <= 1'b1;
+    end
+  end
+
+  // ========================================== the glue's own bytes to the PC
+  // ONE sequencer: a 'K' / 'E' reply (1 byte), the run's trailer ('S', st_or), the readback (15
+  // bytes). A chip byte that arrives while it runs waits in `pend` (payload frames are >= 24
+  // cycles apart, the longest sequence is 15 cycles, so one slot is enough).
+  reg         tr_req;
+  reg         rp_pend, rb_pend;
+  reg  [7:0]  rp_q;
+  localparam [1:0] Q_IDLE = 2'd0, Q_ONE = 2'd1, Q_TR = 2'd2, Q_RB = 2'd3;
+  reg  [1:0]  sq;
+  reg  [3:0]  sq_i;
+  reg  [7:0]  sq_sum;
+  reg         sq_push;
+  reg  [7:0]  sq_byte;
+  wire        sq_take_tr = (sq == Q_IDLE) && !rp_pend && tr_req;
+  always @(posedge clk) begin
+    if (!rst_n) tr_req <= 1'b0;
+    else if (end_req && live && !loop) tr_req <= 1'b1;
+    else if (sq_take_tr) tr_req <= 1'b0;
+  end
+  wire [7:0]  runst = {feed_mark, ovf, late, img_ok, table_ok, loop, ended, live};
+  reg  [7:0]  rb_byte;
+  always @(*) begin
+    case (sq_i)
+      4'd0:  rb_byte = "K";
+      4'd1:  rb_byte = {2'b00, tbl[0]};
+      4'd2:  rb_byte = {2'b00, tbl[1]};
+      4'd3:  rb_byte = {2'b00, tbl[2]};
+      4'd4:  rb_byte = {2'b00, tbl[3]};
+      4'd5:  rb_byte = {2'b00, tbl[4]};
+      4'd6:  rb_byte = {2'b00, tbl[5]};
+      4'd7:  rb_byte = {2'b00, tbl[6]};
+      4'd8:  rb_byte = {2'b00, tbl[7]};
+      4'd9:  rb_byte = feed_len[15:8];
+      4'd10: rb_byte = feed_len[7:0];
+      4'd11: rb_byte = img_ck;
+      4'd12: rb_byte = st_or;
+      4'd13: rb_byte = runst;
+      default: rb_byte = 8'h00 - sq_sum;                   // 14: the checksum
+    endcase
+  end
+  always @(posedge clk) begin
+    sq_push <= 1'b0;
+    if (!rst_n) begin
+      sq <= Q_IDLE; rp_pend <= 1'b0; rb_pend <= 1'b0;
+    end else begin
+      if (rp_req) begin rp_pend <= 1'b1; rp_q <= rp_data; end
+      if (rb_req) rb_pend <= 1'b1;
+      case (sq)
+        Q_IDLE:
+          if (rp_pend) begin
+            sq_push <= 1'b1; sq_byte <= rp_q; rp_pend <= rp_req;   // a new one may land now
+          end else if (tr_req) begin
+            sq <= Q_TR; sq_i <= 4'd0;
+          end else if (rb_pend) begin
+            rb_pend <= rb_req; sq <= Q_RB; sq_i <= 4'd0; sq_sum <= 8'd0;
+          end
+        Q_TR: begin
+          sq_push <= 1'b1; sq_byte <= (sq_i == 4'd0) ? "S" : st_or; sq_i <= sq_i + 4'd1;
+          if (sq_i == 4'd1) sq <= Q_IDLE;
+        end
+        Q_RB: begin
+          sq_push <= 1'b1; sq_byte <= rb_byte; sq_i <= sq_i + 4'd1;
+          if (sq_i != 4'd0) sq_sum <= sq_sum + rb_byte;
+          if (sq_i == 4'd14) sq <= Q_IDLE;
+        end
+        default: sq <= Q_IDLE;
+      endcase
+    end
+  end
+
+  // ============================================================== the FIFO
+  reg [7:0]  fifo [0:1023];
+  reg [9:0]  wp, rp;
+  // ⭐ 12-11: EVERY lane's payload (kind = the lane, 0..4), not lane 0's only: CAN receives on
+  // CAN_LANE (1), RS-485's receive lane is 1. A parked lane pushes nothing, so a lane-0 program's
+  // stream is unchanged. (A glue change: the switchboard needs a REBUILD.)
+  wire       f_chip  = f_ok && !f_marker && f_kind <= 3'd4 && !loading;   // any lane's payload
+  reg        pend_v;
+  reg [7:0]  pend_d;
+  wire       c_push  = !sq_push && (pend_v || f_chip);
+  wire [7:0] c_byte  = pend_v ? pend_d : f_data;
+  wire       f_push  = sq_push || c_push;
+  wire [7:0] f_in    = sq_push ? sq_byte : c_byte;
+  wire       f_empty = (wp == rp);
+  wire       f_full  = ((wp + 10'd1) == rp);
+  reg  [7:0] f_q;
+  reg        tx_go;
+  wire       tx_busy;
+  always @(posedge clk) begin
+    tx_go <= 1'b0;
+    if (!rst_n) begin
+      wp <= 10'd0; rp <= 10'd0; ovf <= 1'b0; pend_v <= 1'b0;
+    end else begin
+      // a chip byte that loses the slot to the sequencer, or arrives behind a pending one
+      if (f_chip && (sq_push || pend_v)) begin pend_v <= 1'b1; pend_d <= f_data; end
+      else if (c_push && pend_v) pend_v <= 1'b0;
+      if (f_push) begin
+        if (f_full) ovf <= 1'b1;
+        else begin fifo[wp] <= f_in; wp <= wp + 10'd1; end
+      end
+      if (!f_empty && !tx_busy && !tx_go) begin
+        f_q <= fifo[rp]; rp <= rp + 10'd1; tx_go <= 1'b1;
+      end
+    end
+  end
+
+  // =============================================================== UART tx
+  reg [9:0]  tsh;
+  reg [3:0]  tbits;
+  reg [15:0] tdiv;
+  reg        tx_out;
+  reg        tx_arm;
+  assign tx_busy = (tbits != 4'd0) || tx_arm;
+  assign uart_tx = tx_out;
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      tbits <= 4'd0; tdiv <= 16'd0; tx_out <= 1'b1; tx_arm <= 1'b0;
+    end else begin
+      if (tx_go) tx_arm <= 1'b1;
+      if (tx_arm && tbits == 4'd0) begin
+        tsh <= {1'b1, f_q, 1'b0}; tbits <= 4'd10; tdiv <= 16'd0; tx_arm <= 1'b0;
+      end else if (tbits != 4'd0) begin
+        if (tdiv == 16'd0) begin
+          tx_out <= tsh[0]; tsh <= {1'b1, tsh[9:1]};
+        end
+        if (tdiv == UART_DIV - 1) begin
+          tdiv <= 16'd0; tbits <= tbits - 4'd1;
+        end else tdiv <= tdiv + 16'd1;
+      end
+    end
+  end
+
+  // ================================================================= LEDs
+  reg [24:0] hb;
+  reg        rx_tog;
+  always @(posedge clk) begin
+    if (!rst_n) begin hb <= 25'd0; rx_tog <= 1'b0; end
+    else begin
+      hb <= hb + 25'd1;
+      if (f_push) rx_tog <= ~rx_tog;
+    end
+  end
+  // {byte to the PC, FIFO overflow, chip status error, pads live, table accepted, heartbeat}
+  assign led = {rx_tog, ovf, st_err, run_ok, table_ok, hb[24] | !run_ok};
+endmodule
+`default_nettype wire

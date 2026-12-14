@@ -1,0 +1,45 @@
+{
+  "program": "mdio",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 46000,
+  "pushes": 18,
+  "expect_pc": null,
+  "part_judge": null,
+  "sim_pc": "2F BB FF 00 50 7F 2F BB FF",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+}

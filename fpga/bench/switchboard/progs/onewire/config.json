@@ -1,0 +1,45 @@
+{
+  "program": "onewire",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 759178,
+  "pushes": 52,
+  "expect_pc": null,
+  "part_judge": null,
+  "sim_pc": "C0 FF 33 28 A2 C3 4D 05 00",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+}

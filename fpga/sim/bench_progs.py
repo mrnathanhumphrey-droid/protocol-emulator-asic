@@ -1,0 +1,1434 @@
+"""bench_progs -- PROGRAMS ADAPTED TO THE REAL BENCH PARTS (audit PLAN_REDTEAM #1, 12-11).
+
+The Track 0 programs (test/run_*.py, agent 3) were written against the Track 0 bench's simulated
+peers (a 24C02-style memory with a one-byte pointer, a PHY at address 3 with ID 0141, a DS18B20
+model's fixed ROM). The parts on Nathan's bench are different, so the programs here are the
+bench's own: each is written from the PART's datasheet, runs through the switchboard simulation
+(fpga/sim/run_bench_core.py, its arm judged by the program's protocol judge AND the part judge of
+fpga/host/part_judges.py on the PC's bytes), and is exported by `fpga/host/bench.py export`.
+
+Nothing in test/ or src/ is edited. The images are built with the Track 0 helpers (test/pe_isa,
+test/t0_common, model/pe_proto) so every structural refusal of the ISA applies.
+
+PROGRAMS
+  i2cfram   MB85RC256V (Adafruit #1895, 7-bit address 0x50, a TWO-byte memory address):
+            T1  write       S A0 a 00 a 10 a D0 a D1 a D2 a D3 a P
+            T2  random read S A0 a 00 a 10 a Sr A1 a [D0] A [D1] A [D2] A [D3] N P
+            then the lane PARKS (one pass; no repeat, no idle bytes). The four data bytes are
+            the feed's DATA SLOTS: `bench.py run` writes fresh random bytes into them for every
+            run (the push schedule of a master is the chip's own clock, independent of the
+            bytes), so a read-back equal to them cannot be left over from an earlier run.
+            Standard-mode, d = 302 (run_i2cread's, measured against UM10204 Table 10 there).
+            Judge: the four ACK slots of T1's address phase + its 4 data ACKs + T2's 4 ACKs = 0;
+            the four bytes read == the four written; sigrok `i2c` sees exactly the two
+            transactions; UM10204 Standard-mode timing off the wire (run_i2cread.timing_judge).
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+for _d in ("test", "model", os.path.join("fpga", "host")):
+    if os.path.join(ROOT, _d) not in sys.path:
+        sys.path.insert(0, os.path.join(ROOT, _d))
+import pe_isa as I                      # noqa: E402
+import pe_proto as P                    # noqa: E402
+import t0_common as T                   # noqa: E402
+import make_smoke_image as M            # noqa: E402
+
+
+# ================================================================ I2C: MB85RC256V
+class I2CFram:
+    """the MB85RC256V write + random read (module docstring)"""
+    GEN = "run_i2cread"                 # the image is an I2C master's: run_i2cread's generator id
+    SDA, SCL = 2, 1
+    D = M.D_SM_SHIPPABLE                # 302 at 60 MHz (Standard-mode, UM10204 t_LOW + jitter)
+    DEV_W, DEV_R = 0xA0, 0xA1           # 1010 A2 A1 A0 = 1010 000 (the breakout's address pins low)
+    ADDR = 0x0010                       # the FRAM word address (15 bits used; v1's address)
+    NDATA = 4
+    ACK_B, NACK_B = 0x00, 0xFF          # master ACK / NACK: only the MSB of a 1-bit SHIFT is sent
+    #: the recording's data (any bytes: the master's pops do not depend on them)
+    REC_DATA = (0x11, 0x22, 0x33, 0x44)
+    NCYC = 160000                       # T1 + T2 at d = 302: 7 + 8 bytes x 9 bits x 2d + conditions
+
+    @classmethod
+    def actions(cls):
+        m = P.I2C(cls.SDA, cls.SCL, cls.D, nc_count=0)
+        a = m.transaction([("write", 3 + cls.NDATA)], loop=False)
+        a += m.transaction([("write", 3), ("read", cls.NDATA)], loop=False)
+        return a
+
+    @classmethod
+    def image(cls):
+        ds, dt = I.d_fields(cls.D)
+        lane0 = (cls.SDA, cls.SCL, 0, cls.D, 0, ds, dt, I.ORDER_MSB)
+        # T.image appends the parked REARM: after T2 the lane parks (one pass)
+        return T.image(P.words(cls.actions()), lane0, used={cls.SDA, cls.SCL})
+
+    @classmethod
+    def feed(cls, data=None):
+        """the bytes popped, in order: one per SHIFT (8-bit or the master's 1-bit ACK/NACK)"""
+        data = tuple(cls.REC_DATA if data is None else data)
+        hi, lo = cls.ADDR >> 8, cls.ADDR & 0xFF
+        return ([cls.DEV_W, hi, lo] + list(data)
+                + [cls.DEV_W, hi, lo, cls.DEV_R] + [cls.ACK_B] * (cls.NDATA - 1) + [cls.NACK_B])
+
+    @classmethod
+    def data_positions(cls):
+        """indices into `feed()` that are the data bytes D0..D3"""
+        return list(range(3, 3 + cls.NDATA))
+
+    @classmethod
+    def rx_layout(cls):
+        """the receives, in order: T1's 3 + NDATA ACK slots; T2's 3 ACK slots, the address+R ACK
+        slot, then the NDATA bytes. -> (ack indices, data indices), total length"""
+        n1 = 3 + cls.NDATA
+        acks = list(range(n1)) + list(range(n1, n1 + 4))
+        data = list(range(n1 + 4, n1 + 4 + cls.NDATA))
+        return acks, data, n1 + 4 + cls.NDATA
+
+    @classmethod
+    def want_events(cls, data):
+        hi, lo = cls.ADDR >> 8, cls.ADDR & 0xFF
+        ev = ["Start", ("Address write", 0x50), "ACK", ("Data write", hi), "ACK",
+              ("Data write", lo), "ACK"]
+        for b in data:
+            ev += [("Data write", b), "ACK"]
+        ev += ["Stop", "Start", ("Address write", 0x50), "ACK", ("Data write", hi), "ACK",
+               ("Data write", lo), "ACK", "Start repeat", ("Address read", 0x50), "ACK"]
+        for i, b in enumerate(data):
+            ev += [("Data read", b), "ACK" if i < len(data) - 1 else "NACK"]
+        return ev + ["Stop"]
+
+    @classmethod
+    def sigrok_judge(cls, dump, data):
+        """sigrok `i2c` on a dump with SCL = bit 0, SDA = bit 1: the whole write + read, once"""
+        rc, lines = T.sigrok(dump, 2, "i2c:scl=0:sda=1", "i2c")
+        if rc != 0:
+            return ["sigrok-cli exited %d -- the foreign judge did not run: %s"
+                    % (rc, " | ".join(lines[:3]))], []
+        ev = []
+        for l in lines:
+            if not l.startswith("i2c-1:"):
+                continue
+            t = l.split(":", 1)[1].strip()
+            mm = re.match(r"(Address write|Address read|Data write|Data read):\s*([0-9A-Fa-f]{2})$", t)
+            if mm:
+                ev.append((mm.group(1), int(mm.group(2), 16)))
+            elif t in ("Start", "Stop", "ACK", "NACK", "Start repeat"):
+                ev.append(t)
+        want = cls.want_events(data)
+        if ev[:len(want)] != want:
+            k = next((i for i, (a, b) in enumerate(zip(ev, want)) if a != b), min(len(ev), len(want)))
+            return ["sigrok i2c: event %d is %r, want %r (decoded %d events, want %d)"
+                    % (k, ev[k] if k < len(ev) else None, want[k] if k < len(want) else None,
+                       len(ev), len(want))], ev
+        if len(ev) != len(want):
+            return ["sigrok i2c: %d events after the write + read (want none: one pass, parked)"
+                    % (len(ev) - len(want))], ev
+        return [], ev
+
+
+# ================================================================ 1-Wire: DS18B20
+class OneWireDS18B20:
+    """THE WHOLE DS18B20 TRANSACTION on a real, VDD-powered probe, in TWO PHASES of one image
+    (the PA100T slot engine, onewire.build("fpga"): 2 us init, 13 us sample) and one table:
+
+      phase 1   reset, READ ROM (33h) + 8 bytes, reset, SKIP ROM (CCh), CONVERT T (44h)
+      wait      WAIT_S = 1.0 s with the chip HELD and every pad OFF: AB21's 4.7k holds DQ high,
+                the probe converts on its own VDD. DS18B20 datasheet: tCONV <= 750 ms at 12 bits,
+                so a FIXED wait >= 750 ms replaces the poll (a poll needs a feed paced by the
+                part's answer, which a recorded schedule cannot be, and 750 ms of idle slots is
+                ~5,900 symbols: more than the glue's 1,024-entry feed).
+      phase 2   reset, SKIP ROM (CCh), READ SCRATCHPAD (BEh) + 9 bytes
+
+    Judged by the part's own correctness (fpga/host/part_judges.ds18b20): presence after each
+    reset, the echoes, ROM family 28h + CRC-8, scratchpad CRC-8 + fixed bits, the temperature
+    NOT the +85 C power-on value and plausible. Not the probe's ROM bytes: any DS18B20 passes.
+
+    ⛔ WIRING: DQ is the chip's uio[2] on AB21 (OD; AB21's on-board 4.7k is the pull-up) and the
+    sample pin uio[3] is AB18 (IN), JUMPERED to AB21 on the breadboard: the slot engine samples on
+    a second pin because a SHIFTIN releases the pin it samples (pe_proto.OneWire, OW2). Without
+    the AB18-AB21 jumper every read is the pad's pull-down: 00, presence 'seen' and the ROM CRC
+    of zeros passes -- the family-code check is what catches it."""
+    GEN = "run_onewire"
+    NAME = "ow_ds18b20_bench.hex"
+    VARIANT = "fpga"
+    PHASE1 = [("reset",), ("write", 0x33), ("read", 8, "rom"),
+              ("reset",), ("write", 0xCC), ("write", 0x44)]
+    PHASE2 = [("reset",), ("write", 0xCC), ("write", 0xBE), ("read", 9, "sp")]
+    WAIT_S = 1.0
+    DS18B20_TCONV_MAX_S = 0.750
+
+    @classmethod
+    def image(cls):
+        import onewire
+        return onewire.build(cls.VARIANT)
+
+
+# ================================================================ MDIO: LAN8720A
+class MdioLAN8720:
+    """THE LAN8720A over MDIO (IEEE 802.3 clause 22), from its datasheet (Microchip/SMSC rev 1.4,
+    D:/ProtocolEmulator/refs/lan8720a_microchip_rev1.4.pdf): reg 2 = 0007h, reg 3 = C0Fx (OUI bits
+    19..24 110000b, model 001111b, revision x), reg 30 Interrupt Mask bits 7:1 R/W (15:8, 0 RO).
+    The PHY address is the PHYAD0 strap, 0 or 1 (3.7.1): the module's is not known here, so the
+    program addresses BOTH, and the part judge requires one to answer and the other (if it does
+    not) to read the pull-up's FFFF.
+
+    THE PROGRAM is run_mdio's frame engine (level-driven MDC = uo_out[1], MDIO = uio[2] open
+    drain, d = 30: MDC period 1 us >= the part's 400 ns; the sample in the MDC-low phase, 500 ns
+    after the rise >= its tval 300 ns), ONE write and ONE read per pass, looped by REARM:
+        LEVEL MDIO 1; 32 preamble clocks; 32 host bits (the write frame)
+        LEVEL MDIO 1; 30 preamble clocks; 16 host bits (2 ones + ST OP PHYAD REGAD); 24 samples
+    THE PASSES (the host feed, 6 bytes each; for PHY 0 then PHY 1):
+        W 30 = 0000, R 2     W 30 = 0000, R 3     W 30 = 00AA, R 30     W 30 = 0000, R 30
+    The write register is always 30 (the Interrupt Mask: it only gates the nINT output, the
+    least intrusive writable register on the part); every pass but the third writes 0000, so the
+    part is left as it powered up, and the pattern's restart (the queue's prefetch after the last
+    pass) repeats a harmless pass. NCYC ends the run inside the ninth pass's write frame,
+    before its read: 8 reads = 24 PC bytes."""
+    GEN = "run_mdio"
+    NAME = "mdio_lan8720_bench.hex"
+    MDC, MDIO = I.UO1, 2
+    D = 30
+    REG_IMR, IMR_A = 30, 0x00AA
+    PHYS = (0, 1)
+    NSAMP = 24
+
+    @classmethod
+    def passes(cls):
+        out = []
+        for phy in cls.PHYS:
+            out += [(phy, 0x0000, 2, 0x0007, 0xFFFF), (phy, 0x0000, 3, 0xC0F0, 0xFFF0),
+                    (phy, cls.IMR_A, cls.REG_IMR, cls.IMR_A & 0xFE, 0x00FE),
+                    (phy, 0x0000, cls.REG_IMR, 0x0000, 0x00FE)]
+        return out
+
+    @classmethod
+    def plan(cls):
+        """the part judge's plan (config key mdio_plan): per address, the reads in order"""
+        out = []
+        for phy in cls.PHYS:
+            out.append(dict(phy=phy, reads=[dict(reg=r, want=w, mask=m)
+                                            for p_, _v, r, w, m in cls.passes() if p_ == phy]))
+        return out
+
+    @classmethod
+    def feed(cls):
+        import run_mdio as MD
+        f = []
+        for phy, val, reg, _w, _m in cls.passes():
+            wr = MD.frame_bits(1, 1, phy, cls.REG_IMR, 2, val)
+            rd = [1, 1] + MD.frame_bits(1, 2, phy, reg, None)
+            f += list(MD.to_bytes(wr + rd))
+        return f
+
+    @classmethod
+    def program(cls):
+        W = I.BR_W_MIN
+        p = []
+
+        def clocks(n, body):
+            head = len(p)
+            p.extend(body)
+            p.append(I.act_loop(n, head, W))
+
+        clk0 = I.act(I.OP_LEVEL, cls.MDC, 0, cls.D)
+        clk1 = I.act(I.OP_LEVEL, cls.MDC, 1, cls.D)
+        shift = I.act(I.OP_SHIFT, cls.MDIO, 0, cls.D, count=7)
+        samp = I.act(I.OP_SHIFTIN, cls.MDIO, 0, cls.D, count=8)
+        p.append(I.act(I.OP_LEVEL, cls.MDIO, 1, cls.D))
+        clocks(32, [clk0, clk1])                     # preamble
+        clocks(32, [clk0, shift, clk1])              # the write frame
+        p.append(I.act(I.OP_LEVEL, cls.MDIO, 1, cls.D))
+        clocks(30, [clk0, clk1])                     # preamble (+ 2 ones in the feed)
+        clocks(16, [clk0, shift, clk1])              # ST OP PHYAD REGAD
+        clocks(cls.NSAMP, [clk0, samp, clk1])        # TA + data, MDIO released
+        p.append(I.act(I.OP_REARM, 0, 1, cls.D))
+        return p
+
+    @classmethod
+    def pass_cycles(cls):
+        """one pass, from the actions' delays only -- a LOWER bound (each LOOP iteration adds its
+        own W): the recording's length is a multiple of it and the run is cut by `end_rx`"""
+        D = cls.D
+        return D * (1 + 32 * 2 + 32 * 3 + 1 + 30 * 2 + 16 * 3 + cls.NSAMP * 3 + 1)
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.MDIO, I.PIN_NONE, 1, cls.D, 0, 2 * cls.D, 3 * cls.D, I.ORDER_MSB)
+        return T.image(cls.program(), lane0, used={cls.MDIO})
+
+
+# ================================================================ SPI: MB85RS64V FRAM
+class SpiFramRS64V:
+    """THE MB85RS64V SPI FRAM (8 KB), from its datasheet (RAMXEED DS501-00015-6v1-E,
+    D:/ProtocolEmulator/refs/mb85rs64v_ramxeed.txt): modes 0 and 3, fCK <= 20 MHz, MSB first;
+    RDID 9Fh -> 04h (Fujitsu) 7Fh (continuation) 03h (density 64 kbit) 02h; WREN 06h sets WEL;
+    WRITE 02h + 2 address bytes (13 bits used) + data, WEL cleared at CS rise; READ 03h + 2
+    address bytes + data out, the address incrementing.
+
+    ONE PASS, then park (the SPI flash program's pins and mode, so B1 and B2 share the wiring):
+        CS- 9F [4 in] CS+      CS- 06 CS+      CS- 02 00 40 D0 D1 D2 D3 CS+      CS- 03 00 40 [4 in] CS+
+    SCK = uo_out[1], MOSI = uo_out[2], CS = uo_out[3], MISO = uio[0]; mode 0 (SCK parked low
+    before every select), d = 30 (1 MHz). D0..D3 are DATA SLOTS: fresh random bytes per run.
+    Judge (part_judges.spi_fram_rs64v): RDID == 04 7F 03 02 (the part's known answer), the four
+    bytes read == the four written."""
+    GEN = "run_spiflash"                # an SPI master's image: run_spiflash's generator id
+    NAME = "spiflash_fram_bench.hex"
+    SCK, MOSI, CS, MISO = I.UO1, I.UO2, I.UO3, 0
+    D = 30
+    ADDR = 0x0040
+    NDATA = 4
+    RDID = (0x04, 0x7F, 0x03, 0x02)
+    REC_DATA = (0x11, 0x22, 0x33, 0x44)
+    NCYC = 20000
+
+    @classmethod
+    def actions(cls):
+        m = P.SPI(cls.MOSI, cls.SCK, cls.CS, cls.MISO, cls.D, I.ORDER_MSB, nc_count=0, mode0=True)
+        return m.transactions([(1, 4), (1, 0), (3 + cls.NDATA, 0), (3, cls.NDATA)], loop=False)
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.MOSI, cls.SCK, 1, cls.D, 0, 2 * cls.D, 3 * cls.D, I.ORDER_MSB)   # run_spiflash's
+        return T.image(P.words(cls.actions()), lane0, used={cls.MISO})
+
+    @classmethod
+    def feed(cls, data=None):
+        data = list(cls.REC_DATA if data is None else data)
+        hi, lo = cls.ADDR >> 8, cls.ADDR & 0xFF
+        return [0x9F, 0x06, 0x02, hi, lo] + data + [0x03, hi, lo]
+
+    @classmethod
+    def data_positions(cls):
+        return list(range(5, 5 + cls.NDATA))
+
+
+# ================================================================ SPI: W25Q128JV data read
+class W25QData:
+    """HW-10's DATA READ on the W25Q128JV, judged on the part's own correctness (Winbond
+    W25Q128JV datasheet rev F, D:/ProtocolEmulator/refs/w25q128jv_winbond.pdf: instruction table
+    8.1.2, AC table: tSE (4 KB) <= 400 ms, tPP <= 3 ms; Status Register-1 bit 0 = BUSY). THREE
+    images, one wiring (the SPI flash's), run as three phases of one bench run:
+
+      w25erase  CS- 06 CS+  CS- 20 A2 A1 A0 CS+                     write enable, erase 4 KB sector
+      wait      ERASE_WAIT_S = 1.0 s (tSE max 400 ms)
+      w25prog   CS- 05 [1] CS+  CS- 06 CS+  CS- 02 A2 A1 A0 D0..D3 CS+    BUSY clear, program 4 bytes
+      wait      PROG_WAIT_S = 0.05 s (tPP max 3 ms)
+      w25read   CS- 05 [1] CS+  CS- 5A 00 00 00 dummy [4] CS+  CS- 03 A2 A1 A0 [4] CS+
+
+    D0..D3 are DATA SLOTS (fresh random bytes per run). Judge (part_judges.w25q_data): both
+    status reads BUSY = 0 (the fixed waits were long enough), the SFDP header's first four bytes
+    = 53 46 44 50 ("SFDP", JESD216: a known answer from the part), the four bytes read == the
+    four written. A program into a sector that was NOT erased ANDs the new bits into the old
+    ones, so fresh random data read back exactly is the evidence that the erase AND the program
+    both happened. Sector ADDR = 7FF000h (the part's last 4 KB sector; the breakout's part holds
+    nothing else)."""
+    GEN = "run_spiflash"
+    SCK, MOSI, CS, MISO = I.UO1, I.UO2, I.UO3, 0
+    D = 30
+    ADDR = 0x7FF000
+    NDATA = 4
+    ERASE_WAIT_S, PROG_WAIT_S = 1.0, 0.05
+    SFDP_SIG = (0x53, 0x46, 0x44, 0x50)
+    REC_DATA = (0x11, 0x22, 0x33, 0x44)
+    #: program name -> (CS frames (n_out, n_in), feed, data positions in the feed, recording ncyc)
+    A = (ADDR >> 16, (ADDR >> 8) & 0xFF, ADDR & 0xFF)
+    PHASES = {
+        "w25erase": ([(1, 0), (4, 0)], [0x06, 0x20] + list(A), [], 6000),
+        "w25prog": ([(1, 1), (1, 0), (4 + NDATA, 0)],
+                    [0x05, 0x06, 0x02] + list(A) + list(REC_DATA), list(range(6, 6 + NDATA)), 12000),
+        "w25read": ([(1, 1), (5, 4), (4, NDATA)],
+                    [0x05, 0x5A, 0x00, 0x00, 0x00, 0x00, 0x03] + list(A), [], 16000),
+    }
+
+    @classmethod
+    def image(cls, name):
+        m = P.SPI(cls.MOSI, cls.SCK, cls.CS, cls.MISO, cls.D, I.ORDER_MSB, nc_count=0, mode0=True)
+        acts = m.transactions(cls.PHASES[name][0], loop=False)
+        lane0 = (cls.MOSI, cls.SCK, 1, cls.D, 0, 2 * cls.D, 3 * cls.D, I.ORDER_MSB)   # run_spiflash's
+        return T.image(P.words(acts), lane0, used={cls.MISO})
+
+    @classmethod
+    def rx_bytes(cls, name):
+        return sum(n_in for _o, n_in in cls.PHASES[name][0])
+
+
+# ================================================================ I2S: PCM5102A tone, LOOPED
+class I2STone:
+    """A CONTINUOUS TONE for the PCM5102A, in LOOP mode (audit #2, #16).
+
+    ⛔ WHY NOT run_i2s's 8.01 kHz: the PCM510xA's 3-wire PLL mode (SCK tied low -- the module's
+    wiring) has NO entry at 8 kHz (TI SLAS859C Table 11: 32 fS needs fS >= 32 kHz, 64 fS fS >= 16
+    kHz), so the DAC would never leave mute. This program is run_i2s's shape (symbol generator
+    BCLK + SD, LEVEL WS, a BRANCH_BIT-closed stereo frame body) at fS = 48.08 kHz: one bit = 4
+    slots of 10 / 10 / 10 / 9 cycles = 39 cycles (BCK 1.538 MHz = 32 fS, +0.16 % from 48 kHz's
+    1.536 MHz), SD changing at BCLK fall, WS one bit before each word's MSB, WS_IN = 10 cycles
+    into the LSB's low phase (the low phase is 20 cycles). FIRST_SER = 150: the body's SERs are
+    dispatched 150 cycles into the previous byte (run_i2s's 900 is more than a whole byte here).
+
+    THE TONE: 48 frames (24 at +TONE_A, 24 at -TONE_A, both channels) = a 1.0016 kHz square
+    wave, -18 dBFS (TONE_A = 0x1000). The feed pattern is those 192 bytes; LOOP mode replays the
+    steady-state pass with the glue's LOOP POINT (fpga/rtl/pe_bench_core.v): the prologue (the
+    queue's prefill) runs once.
+    SD = uo_out[2] (10) -> J11 A20 (1), BCLK = uo_out[1] (9) -> J11 B20 (0), WS = uo_out[3]
+    (11) -> AA20 (2), all PP: the exported i2s config's pins."""
+    GEN = "run_i2s"
+    NAME = "i2s_tone48_bench.hex"
+    BCLK, SD, WS, JUMP = I.UO1, I.UO2, I.UO3, I.UO0
+    SLOTS = (10, 10, 10, 9)
+    BIT = sum(SLOTS)                    # 39
+    BYTE = 8 * BIT                      # 312
+    FRAME = 4 * BYTE                    # 1248 cycles = 1 / 48.08 kHz
+    LAT, E0, WS_IN, FIRST_SER = 8, 11, 10, 150
+    TONE_A, TONE_FRAMES = 0x1000, 48
+
+    @classmethod
+    def words(cls):
+        """[(ws, sample)] one tone period: left then right per frame"""
+        out = []
+        for f in range(cls.TONE_FRAMES):
+            v = cls.TONE_A if f < cls.TONE_FRAMES // 2 else (-cls.TONE_A) & 0xFFFF
+            out += [(0, v), (1, v)]
+        return out
+
+    @classmethod
+    def feed(cls):
+        f = []
+        for _ws, v in cls.words():
+            f += [v >> 8, v & 0xFF]
+        return f
+
+    @classmethod
+    def program(cls):
+        """run_i2s.program, with this class's slots, WS_IN and FIRST_SER"""
+        sd = [I.SG_D, I.SG_HOLD, I.SG_HOLD, I.SG_HOLD]
+        ck = [I.SG_LOW, I.SG_LOW, I.SG_HIGH, I.SG_HIGH]
+        p = I.act_symdef(list(cls.SLOTS), sd, ck, 0, 0, cls.LAT)
+        p.append(I.act(I.OP_LEVEL, cls.WS, 0, 40))
+        ser = lambda d: I.act_ser(cls.SD, cls.BCLK, 8, d)
+        nop = lambda d: I.act(I.OP_LEVEL, I.PIN_NONE, 0, d)
+        p.append(ser(cls.FIRST_SER))                                        # byte 0
+        body = len(p)
+        ev = [(cls.FIRST_SER + cls.BYTE * (b - 1), "ser") for b in (1, 2, 3, 4)]
+        ev += [(cls.E0 + (16 * w - 1) * cls.BIT + cls.WS_IN, "ws%d" % (w % 2)) for w in (1, 2)]
+        ev.sort()
+        period_end = cls.FIRST_SER + cls.FRAME
+        for k, (t, kind) in enumerate(ev):
+            nxt = ev[k + 1][0] if k + 1 < len(ev) else period_end
+            span = nxt - t
+            if k + 1 == len(ev):
+                span -= I.BR_W_MIN                                         # the BRANCH's W
+            g = []
+            while span > 0:
+                x = min(span, 1023)
+                if 0 < span - x < 20:
+                    x = span - 20
+                g.append(x)
+                span -= x
+            p.append(ser(g[0]) if kind == "ser" else I.act(I.OP_LEVEL, cls.WS, int(kind[2]), g[0]))
+            p += [nop(x) for x in g[1:]]
+        p.append(I.act_branch_bit(cls.JUMP, 0, body, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        # run_i2s.image's header and parked lanes, exactly
+        l0, T_HDR = I.ACT_BASE, 40
+        prog = cls.program()
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        hdrs = [I.hdr(cls.SD, I.PIN_NONE, 1, T_HDR, I.FLAG_SYMGEN, 2 * T_HDR, 3 * T_HDR, l0,
+                      order=I.ORDER_MSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (1, 2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def receiver_judge(cls, dump, min_words):
+        """run_i2s's receiver (I2S.receive: SD at each BCLK rise, one-bit-delayed WS framing) on
+        SD bit 2 / BCLK bit 1 / WS bit 3; the words == the tone's, cyclically from the first whole
+        word, at least `min_words` of them (several loop passes: across the wraps); every WS change
+        inside the LSB's low phase (1 .. slot0 + slot1 - 1 cycles after the BCLK fall)"""
+        import run_i2s as R
+        got = R.receive(dump)
+        w = cls.words()
+        p = []
+        offs = R.ws_offsets(dump)
+        lo = cls.SLOTS[0] + cls.SLOTS[1]
+        if not offs or any(not 0 < o < lo for o in offs):
+            bad = [o for o in offs if not 0 < o < lo]
+            p.append("WS changes outside the low phase (1..%d): %s" % (lo - 1, bad[:6]))
+        if len(got) < min_words:
+            p.append("%d whole words received, want >= %d" % (len(got), min_words))
+            return p, got
+        start = [k for k in range(len(w)) if all(w[(k + i) % len(w)] == got[i] for i in range(4))]
+        if not start:
+            return p + ["the first words %s are not the tone's" % got[:4]], got
+        k0 = start[0]
+        bad = [i for i, g in enumerate(got) if g != w[(k0 + i) % len(w)]]
+        if bad:
+            p.append("%d of %d words differ from the tone (first at %d: %s)"
+                     % (len(bad), len(got), bad[0], got[bad[0]]))
+        return p, got
+
+
+# ================================================================ IR: NEC, the whole carrier frame
+class NecCarrierFull:
+    """THE WHOLE NEC FRAME ON THE 38 kHz CARRIER (audit #3): run_nec's carrier program (one SHIFT
+    every 790 cycles = 37.97 kHz, 50 % duty, host-fed half-periods) with EVERY unit of the frame
+    (run_nec's arm stops after 40 of the 121), plus 3 trailing space bytes so the frame's last
+    byte has shifted out before the once-run ends. 121 units x 43 half-periods = 5,203 bits =
+    651 bytes (+3) = 654 pushes, under the glue's 1,024.
+    THE SCHEDULE: the carrier program pops one byte every 8 x 790 = 6,320 cycles, on its own
+    clock, whatever the bytes are; tb_t0's feed pattern holds at most 256 bytes, so the first
+    REC_BYTES pushes are RECORDED (the prefill, the first pops) and checked to settle on that
+    exact spacing, and the rest are that spacing extended (bench_feed `extend`). The switchboard
+    arm then runs all 654 pushes through the glue and the chip: no TX-full, no late push, no
+    underrun is the proof the extension is the chip's own schedule.
+    LED DRIVE (wiring sheet): uo_out[1] -> J11 A20 (PP) -> 270 ohm -> TSAL6200 anode, cathode to
+    GND: (3.3 - ~1.2 V) / 270 = 7.8 mA <= the pad's 8 mA."""
+    GEN = "run_nec"
+    NAME = "nec_carrier_full_bench.hex"
+    TRAIL = 3
+    REC_BYTES = 64
+
+    @classmethod
+    def image(cls):
+        import run_nec as NEC
+        return NEC.image(NEC.carrier_program(), d=NEC.HALF)
+
+    @classmethod
+    def feed(cls, units=None):
+        import run_nec as NEC
+        bits = []
+        for k, x in enumerate(NEC.frame_units() if units is None else units):
+            bits += [(1 if (43 * k + j) % 2 == 0 else 0) if x else 0 for j in range(43)]
+        return NEC.to_bytes(bits) + [0] * cls.TRAIL
+
+    @classmethod
+    def period(cls):
+        import run_nec as NEC
+        return 8 * NEC.HALF
+
+    @classmethod
+    def envelope_units(cls, dump, nunits):
+        """per NEC unit (from the first edge, 33,750 cycles each): 1 if the carrier toggles in it"""
+        import run_nec as NEC
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        a = [(b >> 1) & 1 for b in raw]
+        edges = [i for i in range(1, len(a)) if a[i] != a[i - 1]]
+        if not edges:
+            return [], None
+        t0 = edges[0]
+        # the PROGRAM's unit: 43 carrier half-periods = 33,970 cycles (566.4 us, +0.65 % of NEC's
+        # 562.5: run_nec's own note); NEC.UNIT's grid drifts a unit's worth over the frame (12-11)
+        U = 43 * NEC.HALF
+        units = []
+        for u in range(nunits):
+            lo, hi = t0 + u * U + NEC.HALF, t0 + (u + 1) * U - NEC.HALF
+            units.append(1 if any(lo <= e < hi for e in edges) else 0)
+        per = [y - x for x, y in zip(edges, edges[1:])]
+        return units, per
+
+    @classmethod
+    def judge(cls, dump, tmp):
+        """the routed pin (bit 1): the carrier's half-period 790 +- 2 cycles inside the marks; the
+        envelope, unit by unit, == the whole frame (121 units); sigrok ir_nec on the envelope:
+        leader, address 00, command 45, both complements"""
+        import run_nec as NEC
+        want = NEC.frame_units()
+        got, per = cls.envelope_units(dump, len(want))
+        p = []
+        halves = [x for x in (per or []) if x < 2 * NEC.HALF]
+        if not halves or any(abs(x - NEC.HALF) > 2 for x in halves):
+            p.append("carrier half-periods %s, want 790 +- 2" % sorted(set(halves))[:6])
+        if got != want:
+            k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), len(got))
+            p.append("envelope unit %d is %s, want %s (%d units decoded)"
+                     % (k, got[k] if k < len(got) else None, want[k], len(got)))
+        # the envelope as a dump for sigrok's ir_nec (active high, bit 1), one sample per cycle
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        a = [(b >> 1) & 1 for b in raw]
+        last, env = -10 ** 9, bytearray(len(a))
+        for i in range(1, len(a)):
+            if a[i] != a[i - 1]:
+                last = i
+            env[i] = 2 if i - last < 2 * NEC.HALF else 0
+        ep = os.path.join(tmp, "nec_env.bin")
+        with open(ep, "wb") as fh:
+            fh.write(bytes(env))
+        sp, txt = NEC.nec_judge(ep)
+        return p + sp, dict(units=len(got), sigrok=txt[:6])
+
+
+class NecReceive:
+    """HW-12 IR RECEIVE: a TSOP38238's output (active LOW: low while it sees the 38 kHz carrier)
+    on a chip INPUT, sampled by the chip every SAMP = 8,438 cycles (one quarter NEC unit, 140.6 us)
+    -- a timed receive: one unclocked SHIFTIN per sample on uio[3] (8 samples a pushed byte, LSB
+    = the first), an always-taken BRANCH closing the period exactly (run_nec's unit engine, at a
+    quarter unit). No host feed: the once-run's mark alone sets the window (WINDOW cycles, at most
+    the glue's 24-bit offset: 279 ms, long enough for two NEC frames 108 ms apart).
+    The PC decodes the samples (part_judges.nec_rx): leader 9 ms low + 4.5 ms high, 32 bits LSB
+    first (0 = 562.5 us low + 562.5 high, 1 = + 1.6875 ms high), the stop; address and command
+    with their complements, == what the remote sent (the Pico's ir_remote.py: 00 / 45).
+    PINS: sample uio[3] <- J11 B20 (board 0, IN); uio[2] (the lane's own, never driven) and
+    uio[4] (its clock, which silicon requires on an open-drain lane) are not routed."""
+    GEN = "run_nec"
+    NAME = "nec_rx_bench.hex"
+    S, Q, C = 3, 2, 4
+    SAMP = 8438
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def program(cls):
+        rem = cls.SAMP - 20 - I.BR_W_MIN
+        p = [I.act(I.OP_SHIFTIN, cls.S, 0, 20, count=8)]
+        while rem > 0:
+            x = min(rem, 1023)
+            if 0 < rem - x < 20:
+                x = rem - 20
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            rem -= x
+        p.append(I.act_branch_bit(I.UO3, 0, 0, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.Q, cls.C, 0, 40, 0, 80, 120, I.ORDER_LSB)
+        return T.image(cls.program(), lane0, used={cls.Q, cls.S, cls.C})
+
+
+# ================================================================ UART receive (HW-15)
+class UartRx:
+    """HW-15 UART RECEIVE at 0 / +-3 % baud: test/uart_rx.py's 8N1 program (ARM on the start
+    edge, 8 mid-bit samples, the stop sample; certified by run_uartrx at -3..+3 %) at the board's
+    115200 (T = 521), RX = uio[3] <- J11 B20 (board 0, IN). No host feed: a receive window.
+    THE PEER (the Pico's uart_sender.py; the sim's PEER 16): bytes k = (37 k + 5) & FF, k = 0, 1,
+    ..., 8N1, each frame followed by GAP_BITS idle bits -- the chip pushes TWO bytes a frame
+    (the data, then {stop, d7..d1}), so the PC link at 115200 needs the line at most 1/2 busy:
+    10 + 20 idle bits a frame = 1/3, the glue's FIFO never fills.
+    Judge (part_judges.uart_rx): the pairs; every stop bit 1 (a framing error is reported, and in
+    the badstop fault exactly ONE is wanted); the data bytes = the pattern, consecutive (k + 1
+    each), the first pair skipped if the window opened mid-frame."""
+    GEN = "run_uartrx"
+    NAME = "uart_bench_rx.hex"
+    GAP_BITS = 20
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def image(cls):
+        import uart_rx
+        import clock
+        return uart_rx.build(clock.per_rate(uart_rx.BAUD, clock.target_hz("fpga")))
+
+
+# ================================================================ CAN: receive + ACK (HW-9)
+def crc15(bits):
+    c = 0
+    for b in bits:
+        top = (c >> 14) & 1
+        c = ((c << 1) & 0x7FFF) ^ (0x4599 if (b ^ top) else 0)
+    return c
+
+
+def can_stuff(bits):
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+        if run == 5:
+            out.append(1 - b)
+            last, run = 1 - b, 1
+    return out
+
+
+class CanAck:
+    """HW-9 CAN RECEIVE + ACK (Nathan: "the dongle must see OUR ACK"). A real CAN 2.0A data frame
+    from the USB-CAN dongle at 500 kbit/s (d = 120 cycles), received in CAN MODE on CAN_LANE
+    (destuff, CRC15, SJW = d/4: pe_isa.act_shiftin_can), then the ACK as a PROGRAM -- the shape
+    docs/PRICING_CLKREC_CANACK.md section 2 prices and model/lane_cert.py certifies (checks
+    28-30): the CAN receive's last word ends at the CRC's last bit, BRANCH_BIT CRC15_OK straight
+    after it, the taken target LEVEL TX dominant for d at the slot (released ceil(d/2) + off past
+    the last sample, off = ceil(e): FORM A, never before the slot), LEVEL TX recessive, REARM to
+    the SOF ARM; a bad CRC falls through to the REARM: no ACK. No src/ change (the ACK is a
+    program, src/pe_engine.v CAN_LANE comment).
+    THE FRAME is fixed (the dongle is set to send exactly it): ID 0x123, RTR 0, IDE 0, r0 0, DLC 2,
+    data A5 5A -- 34 + 16 = 50 destuffed bits SOF..CRC = 6 x 8 + 2, the CRC not ending in 5
+    equal bits (no stuff bit before the delimiter; checked in `frame`). The PC gets the 50 bits,
+    7 bytes a frame, LSB-first packing (run_can's `expect`), and recomputes the CRC.
+    PINS: RX = uio[3] <- J11 A20 (board 1, IN) from the SN65HVD230's R (RXD); TX = uio[2] -> J11
+    B20 (board 0, PP) to its D (TXD), with a 10k pull-up on TXD (recessive while the chip is
+    held: before its first LEVEL the pad is released). The lane's header pin is RX (push-pull,
+    clock PIN_NONE: run_can's); the LEVELs drive TX.
+    No host feed: a receive window (the mark); the lane loops frame after frame.
+    BUS PREMISE for lane_cert (the bench): 500 kbit/s, eps 0.5 % (both crystals), the dongle's
+    sample point >= 75 %, t_loop 255 ns (ISO 11898-2 max), 1 m of bus."""
+    GEN = "run_can"
+    NAME = "can_ack_bench.hex"
+    RX, TX = 3, 2
+    D = 120
+    ID, DLC, DATA = 0x123, 2, (0xA5, 0x5A)
+    EPS = (5, 1000)
+    IDLE_BITS = 11
+    DECL = dict(sp=(3, 4), t_loop_ns=255, len_m=1)
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def frame(cls, data=None, flip=None):
+        """-> (destuffed bits SOF..CRC, wire bits SOF..CRC stuffed + delimiter / ACK / EOF / IFS
+        recessive). `flip`: one destuffed bit index flipped AFTER the CRC (a bad-CRC frame)."""
+        data = cls.DATA if data is None else data
+        b = [0] + [(cls.ID >> (10 - i)) & 1 for i in range(11)] + [0, 0, 0] + \
+            [(cls.DLC >> (3 - i)) & 1 for i in range(4)]
+        for x in data:
+            b += [(x >> (7 - i)) & 1 for i in range(8)]
+        c = crc15(b)
+        b += [(c >> (14 - k)) & 1 for k in range(15)]
+        if len(set(b[-5:])) == 1:
+            raise ValueError("the CRC ends in 5 equal bits: a stuff bit before the delimiter")
+        if flip is not None:
+            b = b[:flip] + [1 - b[flip]] + b[flip + 1:]
+        return b, can_stuff(b) + [1] * (1 + 1 + 1 + 7 + 3)
+
+    @classmethod
+    def nbits(cls):
+        return 34 + 8 * cls.DLC
+
+    @classmethod
+    def expect(cls, bits=None):
+        bits = cls.frame()[0] if bits is None else bits
+        bits = bits + [0] * (-len(bits) % 8)
+        return [sum(bits[8 * k + j] << j for j in range(8)) for k in range(len(bits) // 8)]
+
+    @classmethod
+    def program(cls):
+        import math
+        from fractions import Fraction
+        import lane_cert as LC
+        d = cls.D
+        n = cls.nbits()
+        rx = [I.act_shiftin_can(cls.RX, d, 8)] * (n // 8) + \
+            ([I.act_shiftin_can(cls.RX, d, n % 8)] if n % 8 else [])
+        e = (LC.SYNC_MAX - LC.SYNC_MIN) + LC.CAN_ACK_RUN * d * Fraction(*cls.EPS)
+        W = (d - d // 2) + math.ceil(e)
+        k = 1 + len(rx)                                  # the branch's word index
+        # NO ACK (a CRC or stuff error): wait for BUS IDLE -- IDLE_BITS consecutive recessive
+        # samples one bit apart, a dominant one restarting the count -- before re-arming on the next
+        # SOF. 12-11 sim (can_stufferr): re-arming at once caught a falling edge inside the rest of
+        # the bad frame and lost the NEXT good frame. (ISO 11898-1: a node integrates to the bus
+        # after 11 recessive bits.)
+        idle0 = k + 1
+        # each step: a no-op, then BRANCH_BIT RX == 0 -> back to idle0 (the ISA refuses branch ->
+        # branch chains, so a no-op sits between); one step = one bit (d)
+        idle = []
+        for _ in range(cls.IDLE_BITS):
+            idle += [I.act(I.OP_LEVEL, I.PIN_NONE, 0, d - I.BR_W_MIN),
+                     I.act_branch_bit(cls.RX, 0, idle0, I.BR_W_MIN)]
+        ack = idle0 + len(idle) + 1
+        return ([I.act_arm(cls.RX, 0, 0, half=True)] + rx +
+                [I.act_branch_bit(I.VPIN_CRC_OK, 1, ack, W)] + idle + [I.act(I.OP_REARM, 0, 1, 20),
+                 I.act(I.OP_LEVEL, cls.TX, 0, d), I.act(I.OP_LEVEL, cls.TX, 1, d),
+                 I.act(I.OP_REARM, 0, 1, 20)])
+
+    @classmethod
+    def image(cls):
+        l0 = I.ACT_BASE
+        prog = cls.program()
+        lp = l0 + len(prog) * I.ACT_BYTES
+        prog = prog + [I.act(I.OP_REARM, 0, 0, 500)]
+        headers, park = [], 4
+        for n in range(I.N_LANES):
+            if n == I.CAN_LANE:
+                headers.append(I.hdr(cls.RX, I.PIN_NONE, 1, cls.D, 0, 24, 36, l0))
+            else:
+                headers.append(I.hdr(park, park, 0, 500, 0, 200, 240, lp))
+                park = park + 1 if park < 7 else 4
+        return I.join_image(headers, prog)
+
+    @classmethod
+    def cert_problems(cls, img=None):
+        """model/lane_cert.can_ack_problems on this image with the bench's declared bus: the
+        ACK must certify (form A) -- the bench program IS a certified shape, not a lookalike"""
+        from fractions import Fraction
+        import lane_cert as LC
+        img = cls.image() if img is None else img
+        decl = {"can_ack": {"sp": Fraction(*cls.DECL["sp"]), "t_loop_ns": cls.DECL["t_loop_ns"],
+                            "len_m": cls.DECL["len_m"], "source": ("datasheet", "SN65HVD230 + bench")},
+                "rx": {I.CAN_LANE: {"N": 10, "asym_ns": 25, "eps": Fraction(*cls.EPS),
+                                    "source": ("datasheet", "dongle + board crystals")}}}
+        p = LC.can_ack_problems(img, decl)
+        return p, (LC.can_ack_problems.last[0] if LC.can_ack_problems.last else {})
+
+
+# ================================================================ RS-485 (HW-11)
+class Rs485:
+    """HW-11 RS-485: UART TX with a DIRECTION pin (DE) around each message, and the receive, through
+    two MAX3485s back to back (A drives the bus, B listens; B's RO comes back to the chip).
+      lane 0 (TX, test/uart_tx.py's frame, 115200, LSB first, push-pull uo_out[0]):
+          LEVEL DE 1, T            the driver enabled ONE BIT before the first start bit
+          [LEVEL TX 0, T ; SHIFT TX x 8, T ; LEVEL TX 1, T] x NB      NB frames back to back
+          LEVEL DE 0, GAP          the driver released AT the last stop bit's end
+          REARM, D*
+      lane 1 (RX): test/uart_rx.py's 8N1 receive (lanes_headers, moved to lane 1) on uio[3].
+    DE = uo_out[1]. The message: 52 53 34 38 ("RS48"); GAP = 60 bits: the chip pushes two bytes a
+    received frame to the PC at 115200, so 4 frames (40 bits) need >= 80 bit times of link.
+    Judge (part_judges.rs485): the PC's received pairs == the sent bytes, consecutive, stop bits 1;
+    the DE timing is judged on the wire (the sim's PEER 18, the DSLogic on the bench): DE high
+    >= DE_LEAD_MIN_NS before the start edge, low within [0, 1 bit] after the last stop bit's end,
+    and TX never moving while DE is low.
+    PINS: TX uo_out[0] -> J11 B20 (0) -> A's DI; RX uio[3] <- J11 A20 (1) <- B's RO; DE uo_out[1]
+    -> AA20 (2) -> A's DE and /RE (tied: A's receiver is off while it drives)."""
+    GEN = "run_bench_core"             # registered in test/sim_run.py (12-11): bench_*.hex
+    NAME = "bench_rs485.hex"
+    TX, DE, RX = 8, 9, 3
+    MSG = (0x52, 0x53, 0x34, 0x38)
+    GAP_BITS = 60
+    DE_LEAD_MIN_NS = 1000          # >> the MAX3485's driver-enable time (UNVERIFIED: its datasheet
+                                   # was not reachable 12-11; the program leads by a whole bit)
+
+    @classmethod
+    def lanes_headers(cls):
+        import uart_rx
+        from gate_j_program import D_STAR
+        import clock
+        T = clock.per_rate(115200, clock.target_hz("fpga"))
+        # TX to its IDLE level (high) first: uo_out resets LOW, and a low DI when DE rises is a
+        # false start bit on the bus (12-11 sim: the receiver framed garbage)
+        tx = [(I.OP_LEVEL, cls.TX, 1, D_STAR, 0), (I.OP_LEVEL, cls.DE, 1, T, 0)]
+        for _ in cls.MSG:
+            tx += [(I.OP_LEVEL, cls.TX, 0, T, 0)] + [(I.OP_SHIFT, cls.TX, 0, T, 0, 7)] * 8 + \
+                [(I.OP_LEVEL, cls.TX, 1, T, 0)]
+        # DE released at the stop bit's end, then the gap in <= 1023-cycle no-ops (10-bit delays)
+        gap = cls.GAP_BITS * T - D_STAR
+        first = min(gap, 1000)
+        tx.append((I.OP_LEVEL, cls.DE, 0, first, 0))
+        gap -= first
+        while gap > 0:
+            x = min(gap, 1000)
+            if 0 < gap - x < 20:
+                x = gap - 20
+            tx.append((I.OP_LEVEL, I.PIN_NONE, 0, x, 0))
+            gap -= x
+        tx.append((I.OP_REARM, 0, 1, D_STAR, 0))
+        rl, rh = uart_rx.lanes_headers(T)
+        lanes = {0: tx, 1: rl[0]}
+        headers = {0: (cls.TX, I.PIN_NONE, 1, T, min(T, 255), min(2 * T, 255)), 1: rh[0]}
+        return lanes, headers, T
+
+    @classmethod
+    def image(cls):
+        import pe_asm
+        lanes, headers, _T = cls.lanes_headers()
+        return pe_asm.assemble(lanes, headers)
+
+
+# ================================================================ PMBus: INA233 (HW-14)
+class Ina233:
+    """HW-14 POWER MONITOR, PMBus WITH PEC on the TI INA233 (SBOS790A, D:/ProtocolEmulator/refs/
+    ina233_ti.pdf, Table 6-4): test/run_smbus.py's image UNCHANGED (WRITE WORD with the PEC the
+    chip's CRC unit emits; READ WORD after a guarded Sr with the PEC CHECKED on chip, a failed
+    check pulls the verdict pin uo_out[3] low) -- only the host's bytes differ:
+      pass 1  WRITE WORD MFR_CALIBRATION (D4h, R/W, default 0001h) = X ; READ WORD D4h -> X
+      pass 2  WRITE WORD D4h = 0001h (the default restored) ; READ WORD TI_MFR_ID (E0h) -> 5449h
+    X = the DATA SLOTS (fresh random every run, bit 15 = 0: reserved). The device ACKs a write's
+    PEC only if it is right (CAPABILITY B0h: PEC supported), so an ACKed PEC slot is the
+    device's verdict on the chip's CRC; the read's PEC is checked on chip AND recomputed on the PC.
+    Address 40h (A1 = A0 = GND; the EVM's jumpers -- UNVERIFIED, check its user guide). SMBus
+    100 kHz (d = 302), SDA = uio[2] <-> J11 A20, SCL = uio[1] <-> J11 B20, open drain."""
+    GEN = "run_smbus"
+    NAME = "smb_ina233_bench.hex"
+    ADDR = 0x40
+    CAL, ID_CMD, ID_WORD, CAL_DEFAULT = 0xD4, 0xE0, 0x5449, 0x0001
+    REC_X = 0x1234
+
+    @classmethod
+    def image(cls):
+        import run_smbus as S
+        return S.image()
+
+    @classmethod
+    def feed(cls, x=None):
+        x = cls.REC_X if x is None else x
+        a = cls.ADDR << 1
+        w = lambda cmd, v: [a, cmd, v & 0xFF, v >> 8]
+        r = lambda cmd: [a, cmd, a | 1, 0x00, 0x00, 0xFF]          # ACK, ACK, NACK
+        return w(cls.CAL, x) + r(cls.CAL) + w(cls.CAL, cls.CAL_DEFAULT) + r(cls.ID_CMD)
+
+    @classmethod
+    def data_positions(cls):
+        return [2, 3]
+
+
+# ================================================================ ESC: DShot300 / servo PWM
+def dshot_packet(value, telem=0):
+    """16 bits: 11-bit value, telemetry bit, 4-bit CRC = XOR of the three nibbles of (value << 1 |
+    telem) (the DShot protocol as Betaflight / BLHeli define it)"""
+    v = ((value & 0x7FF) << 1) | (telem & 1)
+    crc = (v ^ (v >> 4) ^ (v >> 8)) & 0xF
+    return (v << 4) | crc
+
+
+class DShot600:
+    """HW (new) ESC, DShot600 from the symbol generator, LOOPED: a bit = 100 cycles (1.667 us at
+    60 MHz) = slots [38, 37, 25] with A = [HIGH, D, LOW]: a 0 is high 38 cycles (38 %), a 1 high
+    75 (75 %); MSB first. (DShot300 needs 75-cycle slots; the generator's slots are <= 63.) one 16-bit packet every PERIOD = 60,000 cycles (1 kHz). The value is
+    0 for every packet (DISARMED / throttle zero: what an ESC wants to see to ARM -- props OFF,
+    always): the ESC beeps its armed tone, the motor does not turn.
+    Judge (judge()): every packet's 16 bits by the high widths (0: 30-45 %, 1: 70-80 % of the bit),
+    the CRC, the value == VALUE, the packet period. PINS: uo_out[1] -> J11 A20 (PP) -> the ESC's
+    signal through 100 ohm; the ESC's signal GND to J11 GND. ⛔ vcheck.py on the ESC's signal
+    first (ESC powered, signal unconnected): some ESCs pull it up to their 5 V BEC."""
+    GEN = "run_bench_core"
+    NAME = "bench_dshot600.hex"
+    PIN = I.UO1
+    SLOTS = (38, 37, 25)
+    BIT = 100
+    PERIOD = 60000
+    VALUE = 0
+    LAT = 8
+
+    @classmethod
+    def feed(cls):
+        w = dshot_packet(cls.VALUE)
+        return [w >> 8, w & 0xFF]
+
+    @classmethod
+    def program(cls):
+        # the pin LOW first (uo_out idles high after the load: a long high is garbage to an ESC)
+        p = [I.act(I.OP_LEVEL, cls.PIN, 0, 1000)]
+        p += I.act_symdef(list(cls.SLOTS), [I.SG_HIGH, I.SG_D, I.SG_LOW], [I.SG_LOW] * 3, 0, 0, cls.LAT)
+        ser = lambda d: I.act_ser(cls.PIN, I.UO2, 8, d)
+        body = len(p)
+        p += [ser(8 * cls.BIT), ser(8 * cls.BIT)]
+        rest = cls.PERIOD - 16 * cls.BIT - I.BR_W_MIN
+        while rest > 0:
+            x = min(rest, 1000)
+            if 0 < rest - x < 20:
+                x = rest - 20
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            rest -= x
+        p.append(I.act_branch_bit(I.UO3, 0, body, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        l0, T_HDR = I.ACT_BASE, 40
+        prog = cls.program()
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        hdrs = [I.hdr(cls.PIN, I.PIN_NONE, 1, T_HDR, I.FLAG_SYMGEN, 2 * T_HDR, 3 * T_HDR, l0,
+                      order=I.ORDER_MSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (1, 2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def judge(cls, dump, bit=1, min_packets=3):
+        with open(dump, "rb") as fh:
+            a = [(x >> bit) & 1 for x in fh.read()]
+        rises = [i for i in range(1, len(a)) if a[i] and not a[i - 1]]
+        falls = [i for i in range(1, len(a)) if not a[i] and a[i - 1]]
+        highs = []
+        for r in rises:
+            f = next((x for x in falls if x > r), None)
+            if f is not None:
+                highs.append((r, f - r))
+        packets, cur, p = [], [], []
+        for k, (r, w) in enumerate(highs):
+            if cur and r - cur[-1][0] > 2 * cls.BIT:
+                packets.append(cur)
+                cur = []
+            cur.append((r, w))
+        if cur:
+            packets.append(cur)
+        want = dshot_packet(cls.VALUE)
+        good = 0
+        for n, pk in enumerate(packets):
+            bits = []
+            for r, w in pk:
+                f = w / cls.BIT
+                bits.append(0 if 0.30 <= f <= 0.45 else 1 if 0.70 <= f <= 0.80 else None)
+            if len(bits) != 16 or None in bits:
+                p.append("packet %d: %d bits, widths %s" % (n, len(bits), sorted({w for _r, w in pk})))
+                continue
+            v = sum(b << (15 - i) for i, b in enumerate(bits))
+            if v != want:
+                p.append("packet %d: %04X, want %04X" % (n, v, want))
+            else:
+                good += 1
+        starts = [pk[0][0] for pk in packets]
+        per = sorted({y - x for x, y in zip(starts, starts[1:])})
+        if per and (per[0] < cls.PERIOD - 40 or per[-1] > cls.PERIOD + 40):
+            p.append("packet period %s cycles, want %d +- 40" % (per, cls.PERIOD))
+        if good < min_packets:
+            p.append("%d good packets, want >= %d" % (good, min_packets))
+        return p, dict(packets=len(packets), good=good, period=per[:3])
+
+
+class ServoPwm:
+    """HW (new) ESC / servo, standard PWM: a HIGH pulse of PULSE_US every 20 ms (50 Hz), LEVEL-driven,
+    no host data (the feed is the mark alone; LOOP). 1000 us = the ESC's zero throttle (arming)."""
+    GEN = "run_bench_core"
+    NAME = "bench_servo.hex"
+    PIN = I.UO1
+    PULSE_US = 1000
+    PERIOD = 1_200_000                   # 20 ms
+
+    @classmethod
+    def program(cls):
+        """LEVEL high, run_10baset.wait_words (LOOP blocks of no-ops) to the pulse's end, LEVEL low,
+        wait_words to 20 ms, an always-taken BRANCH back (exact period)"""
+        import run_10baset as E
+        p = [I.act(I.OP_LEVEL, cls.PIN, 1, 20)]
+        p += E.wait_words(cls.PULSE_US * 60 - 20, len(p))
+        p.append(I.act(I.OP_LEVEL, cls.PIN, 0, 20))
+        p += E.wait_words(cls.PERIOD - cls.PULSE_US * 60 - 20 - I.BR_W_MIN, len(p))
+        p.append(I.act_branch_bit(I.UO3, 0, 0, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.PIN, I.PIN_NONE, 1, 40, 0, 20, 30, I.ORDER_LSB)
+        return T.image(cls.program(), lane0, used=set())
+
+
+class ClockOut:
+    """HW-5 BOARD CLOCK ACCURACY (OD-7): the chip divides its own clock to a 1 kHz square wave on a
+    pin -- LEVEL high, wait_words to 30,000 cycles, LEVEL low, wait_words, an always-taken BRANCH:
+    exactly 60,000 board-clock cycles a period, every period (a LEVEL-only lane: no host data, no
+    jitter from a feed). Looped (the feed is the mark alone, 1 period). Measured by the DSLogic (a
+    long capture, periods counted; its timebase accuracy recorded beside) AND by the Pico
+    (fpga/bench/pico/clock_check.py: edges counted against the Pico's own crystal) -- the
+    board / Pico ratio does not depend on the analyser. uo_out[1] -> J11 A20 (PP)."""
+    GEN = "run_bench_core"
+    NAME = "bench_clockout.hex"
+    PIN = I.UO1
+    HALF = 30000
+    PERIOD = 60000
+
+    @classmethod
+    def program(cls):
+        import run_10baset as E
+        p = [I.act(I.OP_LEVEL, cls.PIN, 1, 20)]
+        p += E.wait_words(cls.HALF - 20, len(p))
+        p.append(I.act(I.OP_LEVEL, cls.PIN, 0, 20))
+        p += E.wait_words(cls.HALF - 20 - I.BR_W_MIN, len(p))
+        p.append(I.act_branch_bit(I.UO3, 0, 0, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.PIN, I.PIN_NONE, 1, 40, 0, 20, 30, I.ORDER_LSB)
+        return T.image(cls.program(), lane0, used=set())
+
+
+# ================================================================ WS2812B NeoPixel Stick 8
+class Ws2812:
+    """THE WS2812B FRAME from the symbol generator, with the T1L fix (track0_addons/PHASE_A.md
+    section 1): K = 3 slots [20, 24, 35], A = [HIGH, D, LOW] -> T0H 20 (333 ns), T1H 44 (733),
+    T0L 59 (983), T1L 35 (583); a bit 79 cycles (1,317 ns). Meets BOTH datasheet tables: WS2812B-V5
+    (T0H 220-380, T1H 580-1000, T0L 580-1000, T1L 580-1000 ns, RES > 280 us) and the older WS2812B
+    (T0H 400 +-150, T1H 800 +-150, T0L 850 +-150, T1L 450 +-150 ns, RES > 50 us) -- the stick's die is
+    UNVERIFIED, so both. (The old bench image ws2812_sub3_rearm21 fails T1L: PHASE_A.)
+    THE PROGRAM (owner lane 0, MSB first, DIN = uo_out[1]): SYMDEF x3; 24 SERs one byte (632 cycles)
+    apart (GRB x 8 pixels); then the generator idles LOW (its idle A = 0) -- the latch -- for
+    LATCH_US before the once-run ends; parked. One frame a run.
+    THE COLOURS (dim, every pixel different, all three channels distinct somewhere, so a GRB/RGB or
+    bit-order slip is visible): COLOURS below.
+    Judge (judge()): every high pulse classified by the windows of BOTH tables (a 0 or a 1, else a
+    violation), every low inside a frame in its window, the 192 bits == the feed's bits MSB first,
+    the trailing low >= 280 us (V5 RES)."""
+    GEN = "run_bench_core"
+    NAME = "bench_ws2812.hex"
+    PIN = I.UO1
+    SLOTS = (20, 24, 35)
+    BIT = sum(SLOTS)                    # 79
+    BYTE = 8 * BIT                      # 632
+    LAT = 8
+    LATCH_US = 320
+    COLOURS = [(0x10, 0x00, 0x00), (0x00, 0x10, 0x00), (0x00, 0x00, 0x10), (0x10, 0x10, 0x00),
+               (0x00, 0x10, 0x10), (0x10, 0x00, 0x10), (0x08, 0x08, 0x08), (0x20, 0x04, 0x01)]
+    #: (lo, hi) ns windows: V5 and the older table; a pulse passes if inside BOTH
+    WIN = {"T0H": ((220, 380), (250, 550)), "T1H": ((580, 1000), (650, 950)),
+           "T0L": ((580, 1000), (700, 1000)), "T1L": ((580, 1000), (300, 600))}
+
+    @classmethod
+    def feed(cls):
+        """GRB per pixel (the WS2812's order), 24 bytes"""
+        out = []
+        for r, g, b in cls.COLOURS:
+            out += [g, r, b]
+        return out
+
+    @classmethod
+    def program(cls):
+        import run_10baset as E
+        # uo_out idles HIGH after the load (12-11 sim: a 4 us high before bit 0): drive DIN LOW and
+        # hold it LATCH_US first -- a clean reset before the frame
+        p = [I.act(I.OP_LEVEL, cls.PIN, 0, 20)]
+        p += E.wait_words(cls.LATCH_US * 60, len(p))
+        p += I.act_symdef(list(cls.SLOTS), [I.SG_HIGH, I.SG_D, I.SG_LOW], [I.SG_LOW] * 3, 0, 0, cls.LAT)
+        ser = lambda d: I.act_ser(cls.PIN, I.UO2, 8, d)
+        p += [ser(cls.BYTE)] * 24
+        latch = cls.LATCH_US * 60
+        while latch > 0:
+            x = min(latch, 1000)
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            latch -= x
+        return p
+
+    @classmethod
+    def image(cls):
+        l0, T_HDR = I.ACT_BASE, 40
+        prog = cls.program()
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        hdrs = [I.hdr(cls.PIN, I.PIN_NONE, 1, T_HDR, I.FLAG_SYMGEN, 2 * T_HDR, 3 * T_HDR, l0,
+                      order=I.ORDER_MSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (1, 2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def judge(cls, dump, bit=1, hz=60e6):
+        """the pin (dump bit `bit`): pulses -> bits by BOTH tables' windows; == the feed"""
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        a = [(x >> bit) & 1 for x in raw]
+        ns = 1e9 / hz
+        runs = []
+        for v in a:
+            if runs and runs[-1][0] == v:
+                runs[-1][1] += 1
+            else:
+                runs.append([v, 1])
+        while runs and runs[0][0] == 0:
+            runs.pop(0)
+        # the ~2 us after the release before the program's first word (uo_out idles high after the
+        # load), then the program's pre-frame low >= 280 us: a reset the pixels discard -- skipped,
+        # reported (12-11 sim: 2,033 ns)
+        pre = None
+        if len(runs) > 2 and runs[1][0] == 0 and runs[1][1] * ns >= 280000:
+            pre = runs[0][1] * ns
+            runs = runs[2:]
+        p, bits = [], []
+        inside = lambda w, t: all(lo <= t <= hi for lo, hi in cls.WIN[w])
+        for i in range(0, len(runs) - 1, 2):
+            (hv, hn), (lv, ln) = runs[i], runs[i + 1]
+            th, tl = hn * ns, ln * ns
+            last = i + 2 >= len(runs) - 1 or tl > 50000
+            if inside("T0H", th):
+                bits.append(0)
+                if not last and not inside("T0L", tl):
+                    p.append("bit %d: T0L %.0f ns outside both tables" % (len(bits) - 1, tl))
+            elif inside("T1H", th):
+                bits.append(1)
+                if not last and not inside("T1L", tl):
+                    p.append("bit %d: T1L %.0f ns outside both tables" % (len(bits) - 1, tl))
+            else:
+                p.append("bit %d: a high of %.0f ns is neither T0H nor T1H (both tables)" % (len(bits), th))
+                bits.append(None)
+            if last:
+                if tl < 280000 and i + 2 < len(runs):
+                    p.append("the reset low %.1f us < 280 us (V5 RES)" % (tl / 1000))
+                break
+        want = [(b >> (7 - k)) & 1 for b in cls.feed() for k in range(8)]
+        if bits[:len(want)] != want:
+            k = next((j for j, (x, y) in enumerate(zip(bits, want)) if x != y), min(len(bits), len(want)))
+            p.append("bit %d decoded %s, want %s (%d bits decoded, want %d)"
+                     % (k, bits[k] if k < len(bits) else None, want[k] if k < len(want) else None,
+                        len(bits), len(want)))
+        return p, dict(bits=len(bits), pre_frame_high_ns=pre)
+
+
+# ================================================================ SPI target (HW-6)
+class SpiTarget:
+    """HW-6 SPI TARGET, the Pico 2 as the master (OD-11), mode 0, 2-byte transactions, MOSI captured
+    (pe_proto.SPITarget(mode 0, sck = uio[4], mosi = uio[5], mosi=True): MISO out from the host
+    feed, MOSI in to the PC; its certified limit with MOSI capture is SCK <= 500 kHz, T_ext 120
+    cycles at 60 MHz) PLUS a second lane that drives READY (uo_out[1]) high at the release.
+    ⛔ WHY READY: the chip has no back-pressure, and an SPI target's pops happen when the MASTER
+    clocks, so the host's pushes must follow the master's transactions. The master (the Pico:
+    fpga/bench/pico/spi_master.py; the sim's PEER 20) waits for READY to rise, then runs
+    transaction k at READY + D0 + k x PERIOD; the glue pushes transaction k's 2 bytes half a
+    PERIOD before it (k >= 1; k = 0's are the prefill). An analytic schedule (`schedule`), proven
+    by the switchboard arm: no TX-full, no underrun, every MISO byte the feed's.
+    PINS: SCK uio[4] <- AA20 (IN), MOSI uio[5] <- AB21 (IN; its 4.7k pull-up is harmless on an
+    input driven by the Pico), CS uio[6] <- AB18 (IN), MISO uio[7] -> AA18 (PP), READY uo_out[1] ->
+    AB22 (PP). The bytes: MISO k = A0+k, 50+k; MOSI k (the master's) = 30+k, C0+k."""
+    GEN = "run_bench_core"
+    NAME = "bench_spitgt.hex"
+    SCK, MOSI, CS, MISO, READY = 4, 5, 6, 7, 9
+    D0, PERIOD, N = 60000, 120000, 6           # 1 ms, 2 ms, 6 transactions
+    SCK_HZ = 500_000
+
+    @classmethod
+    def lanes_headers(cls):
+        from make_smoke_image import OP_LEVEL, OP_REARM
+        tg = P.SPITarget(mode=0, sck=cls.SCK, mosi_pin=cls.MOSI, mosi=True)
+        lanes = {0: tg.program(), 1: [(OP_LEVEL, cls.READY, 1, 40, 0), (OP_REARM, 0, 0, 500, 0)]}
+        hdrs = {0: tg.header(), 1: (cls.READY, I.PIN_NONE, 1, 40, 20, 30)}
+        return lanes, hdrs, tg
+
+    @classmethod
+    def image(cls):
+        lanes, hdrs, tg = cls.lanes_headers()
+        return P.image(lanes, hdrs, t_ext=tg.t_ext(cls.SCK_HZ))
+
+    @classmethod
+    def miso(cls):
+        return [b for k in range(cls.N) for b in (0xA0 + k, 0x50 + k)]
+
+    @classmethod
+    def mosi(cls):
+        return [b for k in range(cls.N) for b in (0x30 + k, 0xC0 + k)]
+
+    @classmethod
+    def schedule(cls):
+        """[(off, tag, byte)]: the prefill (transaction 0's) at 3 / 17, then transaction k's at
+        D0 + k PERIOD - PERIOD / 2 (k >= 1); -> (pushes, the run's end)"""
+        b = cls.miso()
+        out = [(3, 0, b[0]), (17, 0, b[1])]
+        for k in range(1, cls.N):
+            t = cls.D0 + k * cls.PERIOD - cls.PERIOD // 2
+            out += [(t, 0, b[2 * k]), (t + 14, 0, b[2 * k + 1])]
+        return out, cls.D0 + cls.N * cls.PERIOD
+
+
+# ================================================================ USB device pins (HW-3)
+class UsbPins:
+    """HW-3 USB KEYBOARD through the switchboard -- the GLUE's promises (fpga/sim/run_fpga_usb.py's,
+    for the switchboard): test/usbdev.py's certified device program (DM = uio[2], DP = uio[3]),
+    D+ = uio[3] PP <-> J11 B20, D- = uio[2] PP <-> J11 A20 (PP now feeds the pad back: the chip
+    reads the bus while it listens), the soft-attach pull-up = chip pin 12 (HI) PP on AB18 (high
+    only while the run is live; 1.5k from AB18 to D- on the breadboard: a LOW-speed device).
+    The sim checks the pins both ways (PEER 21 drives J / K / SE0 on D+ / D- and the chip's uio_in
+    must follow while it is not driving) and the attach pad; enumeration is the bench's (a PC host;
+    the replayed schedule does not matter: the device program takes no host feed).
+    ⚠ USB timing is tight (the v1 build's USB_OUT_LAT = 1 = this glue's PAD_OUT_LAT): unchanged."""
+    GEN = "run_bench_core"
+    NAME = "bench_usbdev.hex"
+
+    @classmethod
+    def image(cls):
+        import usbdev
+        return usbdev.image()
+
+
+# ================================================================ UART receive, RECOVERED (HW-15)
+class UartRec:
+    """HW-15 UART RECEIVE WITH CLOCK RECOVERY: run_recv's recovered receive (pe_isa.act_shiftin_rec:
+    NRZ, every edge re-anchors the next sample to edge + d/2) on a REC lane (lane 1), shaped as an
+    8N1 receiver at the board's 115200 (d = 521): ARM on the start bit's fall (HALF), a 1-bit
+    recovered SHIFTIN (the start bit), an 8-bit recovered SHIFTIN (the data, LSB first), a 1-bit
+    recovered SHIFTIN (the stop bit), REARM. THREE pushes a frame (start, data, stop; a 1-bit push
+    sits in bit 7). Where test/uart_rx.py's fixed mid-bit samples drift 9.5 bits x the baud error
+    (certified -3..+3 %), the re-anchoring holds +-5 % whenever the data has an edge every few bits
+    (the senders' pattern 37k + 5 does; the worst byte 00h runs 9 low bits: 0.45 bit of drift at
+    5 %). RX = uio[3] <- J11 B20 (board 0, IN). No feed: a window. The PC link: 3 bytes a frame at
+    115200 -> the sender leaves >= 30 bit times a frame (GAP_BITS 30: uart_sender.py gap=30).
+    Judge (part_judges.uart_rec): start sample 0, stop sample 1 (a framing error is reported: the
+    badstop / break faults want them), the data the sender's pattern, consecutive."""
+    GEN = "run_bench_core"
+    NAME = "bench_uart_rec.hex"
+    RX, LANE = 3, 1
+    GAP_BITS = 30
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def T(cls):
+        import clock
+        return clock.per_rate(115200, clock.target_hz("fpga"))
+
+    @classmethod
+    def image(cls):
+        T = cls.T()
+        l0 = I.ACT_BASE
+        prog = [I.act_arm(cls.RX, 0, 0, half=True), I.act_shiftin_rec(cls.RX, T, 1),
+                I.act_shiftin_rec(cls.RX, T, 8), I.act_shiftin_rec(cls.RX, T, 1),
+                I.act(I.OP_REARM, 0, 1, 20)]
+        lp = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        headers, park = [], 4
+        for n in range(I.N_LANES):
+            if n == cls.LANE:
+                headers.append(I.hdr(cls.RX, I.PIN_NONE, 1, T, 0, 24, 36, l0))   # run_recv's header
+            else:
+                headers.append(I.hdr(park, park, 0, 500, 0, 200, 240, lp))
+                park = park + 1 if park < 7 else 4
+        return I.join_image(headers, prog)
+
+
+# ================================================================ window peer (HW-7)
+class WindowPeer:
+    """HW-7 THE WINDOW COUNTER WITH AN EXTERNAL PEER: test/run_window.py's x1 FALLTHROUGH window,
+    looped, every pass's verdict ON THE PINS. Per pass (lane 0): LEVEL A (uo_out[0]) low; WIN
+    [lo, hi) = (100, 300) ticks at x1 naming B (uio[3]); a FALLTHROUGH windowed ARM on B's fall
+    (delay hi): a HIT takes the edge path -- SCK (uo_out[1]) pulses at once; a FIRED window (B
+    early, or no B by hi) retires to the marker word: MARK (uo_out[2]) rises, then SCK. Then A
+    high, MARK low again, REARM. The peer (the Pico: fpga/bench/pico/window_peer.py; the sim's
+    PEER 22) drops B a set delay after each A fall and releases it when A rises.
+    The judge (judge()): per pass, from the pins: B - A (the offset), the verdict (MARK raised
+    within the pass: early if MARK rises within EARLY_SLACK of B's fall, else late; no MARK and SCK
+    right after B: a hit), and the bounds: every offset < LO is early, LO..HI-1 a hit, >= HI late,
+    with LO / HI MEASURED by the sweep (WINDOW_SWEEP) and checked against the derivation from the
+    window (lo / hi ticks after the WIN's writeback, A + GAP, plus the pads' and synchroniser's
+    latency: `bounds_derived`). PINS: A -> J11 B20 (0), SCK -> J11 A20 (1), MARK -> AA20 (2), all
+    PP; B <- AB18 (4), IN."""
+    GEN = "run_bench_core"
+    NAME = "bench_window.hex"
+    CS, SCK, MRK, B = 0, 1, 2, 3
+    GAP, MARK_D = 20, 60
+    LO, HI = 100, 300
+    EARLY_SLACK = 12
+    BOUND_TOL = 4
+    BAND = 2                    # cycles either side of a bound where the verdict may go either way
+    #: the bounds measured in the switchboard sim 12-11 (board-pin cycles, A's fall to B's fall):
+    #: B at SIM_LO.. is a hit, at SIM_HI.. late (318 also late once: the band). The sim arm checks
+    #: them; the export puts them in the config for the Pico's offsets and the capture judge
+    SIM_LO, SIM_HI = 118, 320
+
+    @classmethod
+    def program(cls):
+        lvl = lambda pin, v, d: I.act(I.OP_LEVEL, I.UO0 + pin, v, d)
+        return [lvl(cls.CS, 0, cls.GAP),
+                I.act_win(cls.LO, 1, cls.GAP, pin=cls.B, level=0),
+                I.act(I.OP_ARM, cls.B, 0, cls.HI, count=I.ARM_CNT_WIN, mod=I.ARM_MOD_FT),
+                lvl(cls.MRK, 1, cls.MARK_D),                 # the timeout path's marker
+                lvl(cls.SCK, 1, cls.GAP), lvl(cls.SCK, 0, cls.GAP),
+                lvl(cls.CS, 1, 400), lvl(cls.MRK, 0, 200),
+                I.act(I.OP_REARM, 0, 1, 20)]
+
+    @classmethod
+    def image(cls):
+        l0 = I.ACT_BASE
+        prog = cls.program()
+        lp = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        headers = [I.hdr(I.UO0, I.UO0, 1, 12, 0, 24, 36, l0)]       # run_window's header
+        for n in range(1, I.N_LANES):
+            headers.append(I.hdr(n + 3, n + 3, 0, 500, 0, 200, 240, lp))
+        return I.join_image(headers, prog)
+
+    @classmethod
+    def sweep(cls):
+        """the sim's offsets (chip cycles A -> B at the board pins): across both bounds, 1 apart"""
+        return list(range(cls.LO - 15, cls.LO + 40)) + list(range(cls.HI - 10, cls.HI + 50)) + [0]
+
+    @classmethod
+    def passes(cls, dump, a=0, sck=1, mrk=2, b=4):
+        """[(offset, verdict, B fall, MARK rise or None, SCK rise or None)] per A fall"""
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        lv = lambda i, k: (raw[i] >> k) & 1
+        afalls = [i for i in range(1, len(raw)) if lv(i - 1, a) and not lv(i, a)]
+        out = []
+        for n, t in enumerate(afalls):
+            end = afalls[n + 1] if n + 1 < len(afalls) else len(raw)
+            if lv(t, mrk) or lv(t, sck):
+                # the pins' idle-high after the load: MARK / SCK not yet driven low by the program
+                # (every pass ends with both low), so this pass's edges can't be read: not a pass
+                continue
+            bf = next((i for i in range(t, end) if lv(i - 1, b) and not lv(i, b)), None)
+            mr = next((i for i in range(t, end) if not lv(i - 1, mrk) and lv(i, mrk)), None)
+            sr = next((i for i in range(t, end) if not lv(i - 1, sck) and lv(i, sck)), None)
+            if mr is None:
+                v = "hit" if bf is not None and sr is not None and sr > bf else "none"
+            else:
+                # a fired window: EARLY fires at B (before the window's middle), LATE at hi (12-11:
+                # "MARK near B" mis-called a late verdict whose B also arrived near hi)
+                v = "early" if mr - t < cls.GAP + (cls.LO + cls.HI) // 2 else "late"
+            out.append((None if bf is None else bf - t, v, bf, mr, sr))
+        return out
+
+    @classmethod
+    def judge(cls, dump, min_passes=7, bounds=None, classes=False, **pins):
+        """every pass classified; monotone in the offset: early below LO, hit LO..HI-1, late from
+        HI (or no B); returns the measured (LO, HI); `bounds` (from the config / the sim) checked"""
+        ps = cls.passes(dump, **pins)
+        p = []
+        if len(ps) < min_passes:
+            p.append("%d passes, want >= %d" % (len(ps), min_passes))
+        hits = sorted(o for o, v, *_ in ps if v == "hit" and o is not None)
+        early = sorted(o for o, v, *_ in ps if v == "early" and o is not None)
+        late = sorted(o for o, v, *_ in ps if v == "late" and o is not None)
+        none = [x for x in ps[:-1] if x[1] == "none"]           # (the last pass: cut by the run's end)
+        if none:
+            p.append("%d passes with no verdict on the pins" % len(none))
+        lo = hits[0] if hits else None
+        hi = hits[-1] + 1 if hits else None
+        if not hits:
+            p.append("no hit")
+        else:
+            # monotone up to the synchroniser's band: B (and A) are asynchronous to the chip's tick,
+            # so an offset within a cycle or two of a bound can land either side (12-11, sim: 318
+            # late, 319 hit, 320 late). Outside the band the verdicts must be strictly ordered.
+            if early and early[-1] + 1 - lo > cls.BAND:
+                p.append("an EARLY at offset %d, %d past the first hit %d (band %d)"
+                         % (early[-1], early[-1] + 1 - lo, lo, cls.BAND))
+            if late and hi - late[0] > cls.BAND:
+                p.append("a LATE at offset %d, %d inside the last hit %d (band %d)"
+                         % (late[0], hi - late[0], hi - 1, cls.BAND))
+            # the derivation: the window opens at the WIN's writeback, A + GAP; at x1 its bounds
+            # are LO / HI ticks later, give or take the pads' and the synchroniser's few cycles.
+            # Checked per verdict (so a sparse bench sweep is judged as well as the sim's dense one)
+            dl, dh, tol = cls.GAP + cls.LO, cls.GAP + cls.HI, cls.BOUND_TOL
+            bad = [("early", o) for o in early if o >= dl + tol] + \
+                  [("hit", o) for o in hits if not dl - tol <= o < dh + tol] + \
+                  [("late", o) for o in late if o < dh - tol]
+            if bad:
+                p.append("verdicts off the derived window [%d, %d) +- %d: %s" % (dl, dh, tol, bad[:6]))
+            if bounds:
+                if (lo, hi) != tuple(bounds):
+                    p.append("bounds measured (%s, %s), want (%s, %s)" % (lo, hi, bounds[0], bounds[1]))
+        if classes and not (hits and early and late):
+            p.append("want every verdict seen: %d early, %d hits, %d late" % (len(early), len(hits), len(late)))
+        return p, dict(passes=len(ps), hits=len(hits), early=len(early), late=len(late), lo=lo, hi=hi,
+                       band_lo=(lo, early[-1] + 1) if hits and early else None,
+                       band_hi=(late[0], hi) if hits and late else None,
+                       just=[(o, v) for o, v, *_ in ps][:12])
+
+
+def _window_selftest():
+    """the window judge's must-fires on synthetic dumps (the Pico's 7 offsets at the sim's bounds):
+    clean -> no problem; a hit flipped to LATE mid-window, a just-inside-lo flipped, no LATE at
+    all -> each red. Returns [problem] (empty = the judge discriminates)"""
+    import tempfile
+    W = WindowPeer
+
+    def synth(path, offs, flip=None):
+        out = bytearray()
+        for k, o in enumerate(offs):
+            v = "early" if o < W.SIM_LO else "hit" if o < W.SIM_HI else "late"
+            if flip == k:
+                v = "late" if v == "hit" else "hit"
+            buf = bytearray(1300)
+            for i in range(1300):
+                a = 0 if i < 900 else 1
+                b = 0 if o <= i < 900 else 1
+                m = 1 if (v == "early" and o + 7 <= i < 900) or (v == "late" and W.SIM_HI + 5 <= i < 900) else 0
+                s = 1 if (v == "hit" and o + 6 <= i < o + 8) or (v != "hit" and 383 <= i < 385) else 0
+                buf[i] = a | s << 1 | m << 2 | b << 4
+            out += bytes([1] * 20) + buf
+        with open(path, "wb") as fh:
+            fh.write(bytes(out))
+
+    offs = [88, 115, 121, 219, 317, 323, 380]
+    p = []
+    with tempfile.TemporaryDirectory() as td:
+        f = os.path.join(td, "w.bin")
+        for name, o, flip, want_red in (("clean", offs, None, False), ("mid flipped", offs, 3, True),
+                                        ("lo+3 flipped", offs, 2, True), ("no late", offs[:5], None, True)):
+            synth(f, o, flip)
+            red = bool(W.judge(f, min_passes=len(o), classes=True)[0])
+            if red != want_red:
+                p.append("selftest %s: judge %s" % (name, "red" if red else "green"))
+    return p
+
+
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

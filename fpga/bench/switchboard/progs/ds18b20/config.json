@@ -1,0 +1,198 @@
+{
+  "program": "ds18b20",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 1004938,
+  "pushes": 68,
+  "expect_pc": null,
+  "part_judge": "ds18b20",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": "C0 FF 33 28 A2 C3 4D 05 00 00 08 C0 FF CC 44 FF",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "phases": [
+    {
+      "feed": "feed.hex",
+      "run_cycles": 1004938,
+      "pushes": 68,
+      "wait_after_s": 1.0,
+      "sim_pc": "C0 FF 33 28 A2 C3 4D 05 00 00 08 C0 FF CC 44 FF",
+      "rxmap": [
+        [
+          "reset",
+          0
+        ],
+        [
+          "reset",
+          1
+        ],
+        [
+          "echo",
+          51
+        ],
+        [
+          "read",
+          "rom",
+          0
+        ],
+        [
+          "read",
+          "rom",
+          1
+        ],
+        [
+          "read",
+          "rom",
+          2
+        ],
+        [
+          "read",
+          "rom",
+          3
+        ],
+        [
+          "read",
+          "rom",
+          4
+        ],
+        [
+          "read",
+          "rom",
+          5
+        ],
+        [
+          "read",
+          "rom",
+          6
+        ],
+        [
+          "read",
+          "rom",
+          7
+        ],
+        [
+          "reset",
+          0
+        ],
+        [
+          "reset",
+          1
+        ],
+        [
+          "echo",
+          204
+        ],
+        [
+          "echo",
+          68
+        ]
+      ]
+    },
+    {
+      "feed": "feed2.hex",
+      "run_cycles": 882058,
+      "pushes": 60,
+      "wait_after_s": 0.0,
+      "sim_pc": "C0 FF CC BE 50 05 4B 46 7F FF 0C 10 1C FF",
+      "rxmap": [
+        [
+          "reset",
+          0
+        ],
+        [
+          "reset",
+          1
+        ],
+        [
+          "echo",
+          204
+        ],
+        [
+          "echo",
+          190
+        ],
+        [
+          "read",
+          "sp",
+          0
+        ],
+        [
+          "read",
+          "sp",
+          1
+        ],
+        [
+          "read",
+          "sp",
+          2
+        ],
+        [
+          "read",
+          "sp",
+          3
+        ],
+        [
+          "read",
+          "sp",
+          4
+        ],
+        [
+          "read",
+          "sp",
+          5
+        ],
+        [
+          "read",
+          "sp",
+          6
+        ],
+        [
+          "read",
+          "sp",
+          7
+        ],
+        [
+          "read",
+          "sp",
+          8
+        ]
+      ],
+      "image": "image.hex"
+    }
+  ]
+}

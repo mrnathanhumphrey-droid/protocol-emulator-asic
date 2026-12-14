@@ -15,7 +15,9 @@ behaviour (matched to the PDK's RM_IHPSG13_1P_core_behavioral_bm_bist.v).
 macro is never referenced without PE_SRAM_MACRO, so it could not fire.)
 
 THE CHECK. Each FPGA variant -- UART (default), 1-Wire (`PE_OW`), I2C
-(`PE_I2C`), USB (`PE_USB`, Wilson 11-14) -- through yosys `synth_xilinx -family xc7`, with the build's OWN
+(`PE_I2C`), USB (`PE_USB`, Wilson 11-14) -- and, from 12-11, the BENCH SWITCHBOARD (its own
+fpga/bench/switchboard/build.tcl: top pa100t_bench_top, the glue fpga/rtl/pe_bench_core.v; plus a
+bench_no_sv must-fail) -- through yosys `synth_xilinx -family xc7`, with the build's OWN
 inputs, read from the files `build.tcl` reads:
   * the same five sources, read `-sv`, with the exact `-verilog_define` set of
     the variant's `synth_design` line, parsed out of `build.tcl` itself, so this
@@ -144,6 +146,39 @@ def script(defines, sv, gens, full):
     return "\n".join(s) + "\n"
 
 
+#: THE BENCH SWITCHBOARD (12-11, audit #14): its own build script, fpga/bench/switchboard/build.tcl,
+#: a FIFTH build beside fpga/pa100t/build.tcl's four (which this gate parses for exactly four
+#: synth_design lines -- that rule is unchanged). Its sources and generic are read from ITS build.tcl:
+#: the read_verilog -sv lines (src's three files, the glue, the top) and CLK_HZ from board.yaml.
+BENCH_BUILD = os.path.join(ROOT, "fpga", "bench", "switchboard", "build.tcl")
+
+
+def bench_sources():
+    """-> (repo-relative sources in build.tcl's order, every read -sv?)"""
+    txt = open(BENCH_BUILD, encoding="utf-8").read()
+    srcs, sv = [], True
+    m = re.search(r"foreach f \{([^}]*)\} \{\s*read_verilog (-sv )?\[file join \$root src \$f\]", txt)
+    if m:
+        srcs += ["src/" + f for f in m.group(1).split()]
+        sv = sv and bool(m.group(2))
+    for opt, path in re.findall(r"^read_verilog (-sv )?\[file join \$root ([^\]]+)\]", txt, re.M):
+        srcs.append("/".join(path.split()))
+        sv = sv and bool(opt)
+    top = re.search(r"synth_design -top (\S+)", txt)
+    return srcs, sv, top.group(1) if top else None
+
+
+def bench_script(srcs, sv, top, hz, full):
+    s = ["read_verilog -defer -I%s %s %s" % (ROOT.replace(os.sep, "/"), "-sv" if sv else "",
+                                           os.path.join(ROOT, f).replace(os.sep, "/")) for f in srcs]
+    s += ["read_verilog -lib -specify +/xilinx/cells_sim.v", "read_verilog -lib +/xilinx/cells_xtra.v",
+          "chparam -set CLK_HZ %s %s" % (hz, top), "hierarchy -check -top %s" % top,
+          "select -assert-count 1 */m:*g_mem.mem", "select -assert-count 1 */w:*g_mem.pw"]
+    if full:
+        s += ["synth_xilinx -family xc7 -top %s" % top, "stat"]
+    return "\n".join(s) + "\n"
+
+
 def run_yosys(ys, files, tag):
     d = tempfile.mkdtemp(prefix="pe_fpga_synth_%s_" % tag)
     try:
@@ -192,6 +227,24 @@ def main():
                                                      "" if ok else " | ".join(errors(log)) or "rc %d" % rc))
         if not ok:
             bad.append("%s did not synthesize" % name)
+
+    # THE BENCH SWITCHBOARD (a fifth build, its own build.tcl) + its no-sv must-fail
+    bsrcs, bsv, btop = bench_sources()
+    print("  switchboard build.tcl: top %s, sources %s, all -sv %s" % (btop, bsrcs, bsv))
+    if not bsv or btop != "pa100t_bench_top" or len(bsrcs) != 5:
+        bad.append("fpga/bench/switchboard/build.tcl: want 5 sources read -sv and top pa100t_bench_top")
+    else:
+        rc, log, dt = run_yosys(bench_script(bsrcs, True, btop, clk_hz(), True), [], "bench")
+        ok = rc == 0 and "End of script" in log
+        print("  %-8s %-5s %5.1f s  %s" % ("bench", "ok" if ok else "FAIL", dt,
+                                          "" if ok else " | ".join(errors(log)) or "rc %d" % rc))
+        if not ok:
+            bad.append("the bench switchboard did not synthesize")
+        rc, log, dt = run_yosys(bench_script(bsrcs, False, btop, clk_hz(), False), [], "bench_nosv")
+        right = rc != 0 and _latch_line(log)
+        print("  must-fail %-13s %s  %5.1f s" % ("bench_no_sv", "fired" if right else "DID NOT FIRE", dt))
+        if not right:
+            bad.append("must-fail bench_no_sv: %s" % ("passed" if rc == 0 else "failed for another reason"))
 
     # must-fails, on the UART variant, read + hierarchy only
     name, key, files, gens = vs[0]

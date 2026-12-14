@@ -1,0 +1,869 @@
+"""bench.py -- THE PC SIDE OF THE BENCH SWITCHBOARD (docs/BENCH_SWITCHBOARD.md §2d, §2e).
+
+Talks to fpga/rtl/pe_bench_core.v (bitstream fpga/build/pa100t_bench/pa100t_bench.bit) over the
+board UART. One test = one program config: load the image, send the routing table, upload the
+recorded push schedule, release the chip, collect what comes back, read the glue's status, and
+write one record.
+
+SUBCOMMANDS
+  export <prog> [--out DIR]     record a Track 0 program's image + push schedule + table on its own
+                                simulation (fpga/sim/bench_feed.py: tb_t0 + pushlog_mon, iverilog,
+                                1 core, seconds) and write DIR/<prog>/ {image.hex, feed.hex,
+                                config.json}. DIR defaults to fpga/bench/switchboard/progs.
+                                This is the ONLY subcommand that runs a simulation.
+  run <port> <config.json> --record FILE --prog-log FILE
+                                load, route, feed, 'G', collect, '?', judge, write the record.
+        --record FILE           ⛔ REQUIRED (not with --dry-run): the JSON record, written whatever
+                                the verdict (a FAIL is a result too). Convention:
+                                fpga/bench/switchboard/records/<test>_<YYYY-MM-DD>[_n].json.
+        --prog-log FILE         ⛔ REQUIRED (not with --dry-run): the log of the JTAG programming
+                                that put the bitstream on the board, i.e. the Vivado log of
+                                `vivado -mode batch -source fpga/pa100t/program.tcl -tclargs bench
+                                -log <FILE>`. Its `PE_PROGRAM: bitstream` line must name --bit's file
+                                with --bit's byte size, its IDCODE line must be there, and Vivado's
+                                'End of startup status: HIGH'. The lines go into the record.
+        [--build-log FILE]      the Vivado log of fpga/bench/switchboard/build.tcl: its PE_BENCH
+                                lines (WNS / WHS, the pad check, and -- builds after 12-11 -- the
+                                src tree the bitstream was built from) go into the record; the src
+                                tree is checked against this worktree's HEAD:src.
+        [--loop --seconds S]    loop the schedule for S seconds, then BREAK (stops the chip).
+        [--bit FILE]            the bitstream on the board, for its sha256 in the record
+                                (default fpga/build/pa100t_bench/pa100t_bench.bit).
+        (a DSLogic capture is NOT hashed here: DSView saves it after the run. It is hashed and
+        judged by fpga/host/capture_judge.py, which adds the result to this record.)
+  refusals <port> <config.json> the board smoke test of the glue's own refusals (§2a, §2d): each
+                                must answer 'E' and change nothing -- a bad 'R' checksum, PP on
+                                board pin 3 (AB21), an IN on chip pin 9, two board pins into one
+                                chip input, a bad 'F' checksum, 'G' with no table; then the good
+                                load + table + feed must still answer 'K' and read back as sent.
+  readback <port>               '?' and its decode.
+  --dry-run (any of run / refusals): print every frame that would be sent, open no port.
+
+THE WIRE (fpga/rtl/pe_bench_core.v header; every checksum: payload bytes + ck == 0 mod 256):
+  BREAK, A5 5A, image, ck   'K' = image kept, table cleared, chip held.   (fpga/host/load.py's frame)
+  'R' t0..t7 ck             t_i = {00, mode[1:0], chip_pin[3:0]} for board pin i
+  'F' nH nL entries ck      n 5-byte entries: off[23:16] off[15:8] off[7:0] {mark,00000,tag} byte
+  'G' flags                 bit 0 = loop
+  '?'                       'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck
+  once-run end              'S' STATUS after the lane-0 RX bytes
+
+BOARD PINS (index 0..7): J11 B20, J11 A20, AA20 (SD CLK), AB21 (SD CMD, 4.7k pull-up), AB18 (DAT0),
+AA18 (DAT1), AB22 (DAT2), AA21 (DAT3).  CHIP PINS: uio[0..7] = 0..7, uo_out[0..3] = 8..11.
+
+A RUN COUNTS only if: every reply is 'K'; a once-run ends with the 'S' trailer; status has no
+underrun (bit 1), TX-full (bit 4) or CONFIG_ERR (bit 5); RUNST has no late push (bit 5) and no
+glue FIFO overflow (bit 6); the readback's table / feed length / image checksum are what was sent;
+and the PC's bytes pass the config's PART judge:
+  * `expect_pc` -- ONLY where the real part's answer is known in advance (the W25Q128's JEDEC ID
+    EF 40 18, from its datasheet and the 12-11 bench): the PC's first bytes equal it;
+  * `part_judge` -- the name of a judge in fpga/host/part_judges.py that checks the part's OWN
+    correctness on the PC's bytes (a FRAM read-back equals what was written; a DS18B20 ROM and
+    scratchpad pass their CRC-8; a PHY's ID registers carry its datasheet OUI / model).
+  The simulation's bytes are kept in the config as `sim_pc` (information only: they are the
+  simulated peer's, not the part's) and are never a pass rule on the bench.
+Protocol-level judging of the pins (a DSLogic capture) is the program's own judge, run on the
+capture afterwards (fpga/host/capture_judge.py).
+
+THE RECORD (docs/HW_VALIDATION_PLAN.md §0 step 5): repo-relative paths only; the worktree's commit,
+branch and `HEAD:src` / `HEAD:fpga/rtl` trees and any uncommitted change under src/, fpga/rtl/,
+fpga/bench/switchboard/ or fpga/host/; the bitstream's sha256 and size; the programming log's
+lines; the build log's lines (when given); the image / feed / table hashes; every byte the PC got;
+the readback; the part judge's details; the verdict.
+
+Needs pyserial. Written 12-10 (agent 2), desk only: NOT YET RUN ON THE BOARD.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(ROOT, "test"))
+sys.path.insert(0, HERE)
+
+BAUD = 115200
+BREAK_S = 0.05                 # > the glue's 20 ms BREAK threshold (load.py's value)
+REPLY_S = 2.0                  # a 'K' / 'E' reply; the load's 512 bytes take ~45 ms to send
+DRAIN_IDLE_S = 0.3             # a once-run's output is over when nothing arrives for this long
+RUN_TIMEOUT_S = 10.0
+LOOP_DEFAULT_S = 30.0          # a loop config's run when --seconds is not given           # ... or after this long in all (a once-run is microseconds)
+PROGS_DIR = os.path.join(ROOT, "fpga", "bench", "switchboard", "progs")
+DEFAULT_BIT = os.path.join(ROOT, "fpga", "build", "pa100t_bench", "pa100t_bench.bit")
+
+BOARD_PINS = ["J11 B20", "J11 A20", "AA20 SD-CLK", "AB21 SD-CMD", "AB18 DAT0",
+              "AA18 DAT1", "AB22 DAT2", "AA21 DAT3"]
+MODES = {"OFF": 0, "IN": 1, "PP": 2, "OD": 3}
+MODE_NAMES = {v: k for k, v in MODES.items()}
+STATUS_BITS = {1: "UNDERRUN", 4: "TX-FULL", 5: "CONFIG_ERR"}
+RUNST_BITS = ["live", "ended", "loop", "table_ok", "img_ok", "late", "fifo_ovf", "feed_mark"]
+
+
+# ------------------------------------------------------------------ frames (pure, testable)
+def ck(payload):
+    return (-sum(payload)) & 0xFF
+
+
+def tbyte(mode, pin):
+    return ((mode & 3) << 4) | (pin & 0xF)
+
+
+def table_str(t):
+    return ", ".join("%s=%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
+                                  "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF))
+                     for i, b in enumerate(t))
+
+
+def frame_load(img, bad=False):
+    return b"\xA5\x5A" + bytes(img) + bytes([(ck(img) + (1 if bad else 0)) & 0xFF])
+
+
+def frame_r(table, bad=False):
+    assert len(table) == 8
+    return b"R" + bytes(table) + bytes([(ck(table) + (1 if bad else 0)) & 0xFF])
+
+
+def frame_f(wire_entries, bad=False):
+    """wire_entries: the 5-byte entries already on the wire (fpga/sim/bench_feed.wire)"""
+    n = len(wire_entries) // 5
+    assert len(wire_entries) == 5 * n
+    body = bytes([(n >> 8) & 0xFF, n & 0xFF]) + bytes(wire_entries)
+    return b"F" + body + bytes([(ck(body) + (1 if bad else 0)) & 0xFF])
+
+
+def frame_g(loop=False):
+    return b"G" + bytes([1 if loop else 0])
+
+
+def parse_readback(rb):
+    """the 15-byte '?' answer -> dict, or raise ValueError"""
+    if len(rb) != 15 or rb[0:1] != b"K":
+        raise ValueError("readback %r: want 'K' + 14 bytes" % rb.hex())
+    if sum(rb[1:]) & 0xFF:
+        raise ValueError("readback %s: checksum does not sum to 0" % rb.hex())
+    runst = rb[13]
+    return dict(table=list(rb[1:9]), feed_len=(rb[9] << 8) | rb[10], img_ck=rb[11],
+                status=rb[12], runst=runst,
+                flags={name: bool((runst >> i) & 1) for i, name in enumerate(RUNST_BITS)})
+
+
+def status_problems(status):
+    return ["status bit %d: %s" % (b, n) for b, n in STATUS_BITS.items() if (status >> b) & 1]
+
+
+# ------------------------------------------------------------------ files
+def read_hex_bytes(path):
+    with open(path, encoding="ascii") as fh:
+        return bytes(int(t, 16) for t in fh.read().split() if not t.startswith("//"))
+
+
+def sha256(path):
+    if not path or not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for blk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def sha256_text(path):
+    """a text file's sha256 over LF line ends (the repo's git bytes: a CRLF checkout under
+    core.autocrlf hashes the same -- the 12-07 frozen-sha lesson)"""
+    if not path or not os.path.isfile(path):
+        return None
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def load_config(path):
+    with open(path, encoding="utf-8") as fh:
+        cfg = json.load(fh)
+    base = os.path.dirname(os.path.abspath(path))
+    import load as L                                   # fpga/host/load.py: size + MAGIC checks
+    img = L.read_image(os.path.join(base, cfg["image"]))
+    feed = read_hex_bytes(os.path.join(base, cfg["feed"])) if cfg.get("feed") else b""
+    table = [tbyte(MODES[m], p) for m, p in cfg["table"]]
+    if cfg.get("phases"):
+        # a phased config: phases[0]'s feed IS cfg["feed"] (the refusal test and readbacks use it)
+        # A phase may carry its own `image` (a reload: BREAK, load, 'R' again) and its own
+        # `data_slots` (filled with the run's one set of fresh bytes)
+        cfg["_phase_feeds"] = [dict(feed=read_hex_bytes(os.path.join(base, ph["feed"])),
+                                    wait=float(ph.get("wait_after_s") or 0.0),
+                                    img=L.read_image(os.path.join(base, ph["image"]))
+                                    if ph.get("image") else img,
+                                    slots=ph.get("data_slots") or [])
+                               for ph in cfg["phases"]]
+        if cfg["_phase_feeds"][0]["feed"] != feed or cfg["_phase_feeds"][0]["img"] != img:
+            raise ValueError("%s: phases[0]'s feed / image are not the config's" % path)
+    return cfg, img, feed, table
+
+
+def fill_feed(feed, slots, data):
+    """the wire feed (5-byte entries) with data[j % len(data)] as slot j's byte (entry byte 4);
+    a slot past the feed, or on the mark entry, is refused"""
+    f = bytearray(feed)
+    n = len(f) // 5
+    for j, i in enumerate(slots):
+        if not 0 <= i < n - 1 or f[5 * i + 3] & 0x80:
+            raise ValueError("data slot %d is not a push entry of this feed (%d entries)" % (i, n))
+        f[5 * i + 4] = data[j % len(data)]
+    return bytes(f)
+
+
+def rel(path):
+    """a repo-relative path with forward slashes (a CI gate on another machine can match it);
+    a path outside the repo is kept as its base name only"""
+    if not path:
+        return None
+    a = os.path.abspath(path)
+    try:
+        r = os.path.relpath(a, ROOT)
+    except ValueError:                      # another drive
+        return os.path.basename(a)
+    return os.path.basename(a) if r.startswith("..") else r.replace(os.sep, "/")
+
+
+# ------------------------------------------------------------------ provenance (the record)
+#: the paths whose uncommitted changes would make the record's trees a lie about what ran
+DIRTY_PATHS = ("src", "fpga/rtl", "fpga/bench/switchboard/pa100t_bench_top.v",
+               "fpga/bench/switchboard/pa100t_bench.xdc", "fpga/bench/switchboard/build.tcl",
+               "fpga/bench/switchboard/progs", "fpga/host")
+
+
+def git(*args):
+    try:
+        r = subprocess.run(["git", "-C", ROOT] + list(args), capture_output=True, text=True,
+                           timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def provenance():
+    """the worktree's commit and the trees a bitstream is built from (audit #6)"""
+    dirty = git("status", "--porcelain", "--", *DIRTY_PATHS)
+    return dict(commit=git("rev-parse", "HEAD"), branch=git("rev-parse", "--abbrev-ref", "HEAD"),
+                src_tree=git("rev-parse", "HEAD:src"), glue_tree=git("rev-parse", "HEAD:fpga/rtl"),
+                uncommitted=[l for l in (dirty or "").splitlines() if l.strip()])
+
+
+#: Vivado's own success line for a JTAG configuration (Labtools 27-3164)
+STARTUP_HIGH = "End of startup status: HIGH"
+
+
+def prog_log_check(path, bit):
+    """the JTAG programming log (fpga/pa100t/program.tcl's) -> (lines kept, problems). The
+    log must name --bit's file at --bit's size, show the device IDCODE, and Vivado's DONE-high
+    line: proof the board was configured with THIS bitstream, not just that the file exists."""
+    p, keep = [], {}
+    if not path or not os.path.isfile(path):
+        return keep, ["programming log %r not found" % path]
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        lines = fh.read().splitlines()
+    bl = [l.strip() for l in lines if l.startswith("PE_PROGRAM: bitstream")]
+    il = [l.strip() for l in lines if l.startswith("PE_PROGRAM: device")]
+    ok = [l.strip() for l in lines if STARTUP_HIGH in l]
+    keep = dict(file=rel(path), sha256=sha256_text(path), bitstream_line=bl[-1] if bl else None,
+                device_line=il[-1] if il else None, startup_line=ok[-1] if ok else None)
+    if not bl:
+        p.append("programming log: no 'PE_PROGRAM: bitstream' line")
+    else:
+        m = re.match(r"PE_PROGRAM: bitstream (.+?) \((\d+) bytes", bl[-1])
+        if not m:
+            p.append("programming log: cannot parse %r" % bl[-1])
+        else:
+            if os.path.basename(m.group(1).replace("\\", "/")) != os.path.basename(bit):
+                p.append("programming log names %s, not --bit %s"
+                         % (os.path.basename(m.group(1)), os.path.basename(bit)))
+            if os.path.isfile(bit) and int(m.group(2)) != os.path.getsize(bit):
+                p.append("programming log: %s bytes, --bit is %d bytes (a different build)"
+                         % (m.group(2), os.path.getsize(bit)))
+    if not il:
+        p.append("programming log: no 'PE_PROGRAM: device ... IDCODE' line")
+    elif "xc7a100t" not in il[-1]:
+        p.append("programming log: the device is not an xc7a100t (%s)" % il[-1])
+    if not ok:
+        p.append("programming log: no '%s' line (Vivado's DONE-high)" % STARTUP_HIGH)
+    return keep, p
+
+
+def build_log_info(path, src_tree):
+    """the switchboard build's Vivado log -> (kept lines, problems). Builds from 12-11 on print
+    `PE_BENCH: src tree <sha>` (build.tcl); an older log has none, recorded as unverified."""
+    if not path:
+        return None, []
+    if not os.path.isfile(path):
+        return None, ["build log %r not found" % path]
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        pl = [l.strip() for l in fh if l.startswith("PE_BENCH:")]
+    keep = dict(file=rel(path), sha256=sha256_text(path), lines=pl, build_src_tree=None)
+    p = []
+    for l in pl:
+        m = re.match(r"PE_BENCH: src tree ([0-9a-f]{40})", l)
+        if m:
+            keep["build_src_tree"] = m.group(1)
+    if keep["build_src_tree"] is None:
+        keep["note"] = "UNVERIFIED: this build predates build.tcl's src-tree line (12-11)"
+    elif keep["build_src_tree"] != src_tree:
+        p.append("the bitstream was built from src tree %s, this worktree's HEAD:src is %s"
+                 % (keep["build_src_tree"], src_tree))
+    if any("***" in l for l in pl):
+        p.append("the build log has a failed check: %s" % [l for l in pl if "***" in l][0])
+    return keep, p
+
+
+# ------------------------------------------------------------------ the part's pass rule
+#: per program: what the REAL part is judged by (audit #1). `expect_pc` only where the part's
+#: answer is known before the run; `part_judge` otherwise. A program with neither is judged on
+#: its pins only (a DSLogic capture, fpga/host/capture_judge.py) -- its PC stream is empty.
+PART = {
+    "spiflash": dict(expect_pc="EF 40 18 EF 40 18 EF 40 18", part_judge="spiflash_jedec"),
+    "i2cfram": dict(part_judge="i2c_fram_readback"),
+    "ds18b20": dict(part_judge="ds18b20"),
+    "lan8720": dict(part_judge="lan8720_mdio"),
+    "spifram": dict(part_judge="spi_fram_rs64v"),
+    "w25q": dict(part_judge="w25q_data"),
+    "nec_rx": dict(part_judge="nec_rx"),
+    "uartrx": dict(part_judge="uart_rx"),
+    "can_ack": dict(part_judge="can_rx"),
+    "uartrec": dict(part_judge="uart_rec"),
+    "rs485": dict(part_judge="rs485"),
+    "ina233": dict(part_judge="ina233"),
+    "spitgt": dict(part_judge="spi_target"),
+}
+
+
+# ------------------------------------------------------------------ export (the one sim)
+def cmd_export(a):
+    sys.path.insert(0, os.path.join(ROOT, "fpga", "sim"))
+    import tempfile
+    import bench_feed as BF
+    tmp = tempfile.mkdtemp(prefix="pe_benchexport_")
+    d = BF.derive(a.prog, tmp)
+    if d["problems"] or len(d["entries"]) < (1 if d.get("rx_only") else 2):
+        print("*** %s: schedule problems %s" % (a.prog, d["problems"] or ["no push recorded"]))
+        return 1
+    out = os.path.join(a.out or PROGS_DIR, a.prog)
+    os.makedirs(out, exist_ok=True)
+    img = read_hex_bytes(d["img"])
+    with open(os.path.join(out, "image.hex"), "w", encoding="ascii", newline="\n") as fh:
+        fh.write("".join("%02x\n" % b for b in img))
+    if d.get("loop_point") is not None:
+        BF.write_hex(os.path.join(out, "feed.hex"), d["entries"], d["loop_point"])
+    else:
+        BF.write_hex(os.path.join(out, "feed.hex"), d["entries"])
+    part = PART.get(a.prog, {})
+    cfg = dict(program=a.prog, image="image.hex", feed="feed.hex",
+               table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]],
+               run_cycles=d["ncyc"], pushes=len(d["entries"]) - 1,
+               expect_pc=part.get("expect_pc"), part_judge=part.get("part_judge"),
+               data_slots=d.get("data_slots") or None,
+               data_len=len(d.get("data_pos") or []) or None, data_mask=d.get("data_mask"),
+               sim_pc=" ".join("%02X" % x for x in d["direct_rx"][:32]) or None,
+               note="exported by fpga/host/bench.py from the program's simulation "
+                    "(fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the "
+                    "SIMULATED peer's, information only. expect_pc (the real part's known answer) "
+                    "and part_judge (fpga/host/part_judges.py) are the bench's pass rules.")
+    if d.get("loop_point") is not None or d.get("loop_mark_only"):
+        # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
+        cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
+    if a.prog == "window":
+        import bench_progs as BP
+        W = BP.WindowPeer
+        # the bounds the switchboard sim measured (board-pin cycles A fall -> B fall): the Pico's
+        # window_peer.main(window_lo_cycles, window_hi_cycles, margin > window_band, ...)
+        cfg.update(window_lo_cycles=W.SIM_LO, window_hi_cycles=W.SIM_HI, window_band=W.BAND,
+                   window_derived=[W.GAP + W.LO, W.GAP + W.HI])
+    if a.prog == "lan8720":
+        import bench_progs as BP
+        cfg["mdio_plan"] = BP.MdioLAN8720.plan()       # the part judge's per-address read plan
+    if d.get("phases"):
+        # a phased program: phase n's feed in feed.hex / feed<n>.hex, its receive map (the part
+        # judge places the PC's bytes with it), the host's wait after it
+        cfg["phases"] = []
+        waits = d["wait_s"] if isinstance(d["wait_s"], list) else \
+            [d["wait_s"]] * (len(d["phases"]) - 1) + [0.0]
+        for n, ph in enumerate(d["phases"]):
+            fn = "feed.hex" if n == 0 else "feed%d.hex" % (n + 1)
+            if n:
+                BF.write_hex(os.path.join(out, fn), ph["entries"])
+            pc = dict(feed=fn, run_cycles=ph["ncyc"], pushes=len(ph["entries"]) - 1,
+                      wait_after_s=waits[n] if n < len(d["phases"]) - 1 else 0.0,
+                      sim_pc=" ".join("%02X" % x for x in ph["direct_rx"][:48]))
+            if ph.get("rxmap"):
+                pc["rxmap"] = [list(r) for r in ph["rxmap"]]
+            if ph.get("img") and read_hex_bytes(ph["img"]) != img:
+                iname = "image%d.hex" % (n + 1)
+                with open(os.path.join(out, iname), "w", encoding="ascii", newline="\n") as fh:
+                    fh.write("".join("%02x\n" % b for b in read_hex_bytes(ph["img"])))
+                pc["image"] = iname
+            elif n:
+                pc["image"] = "image.hex"
+            if ph.get("data_slots"):
+                pc["data_slots"] = ph["data_slots"]
+                cfg["data_len"] = len(ph.get("data_pos") or []) or cfg.get("data_len")
+            cfg["phases"].append(pc)
+    with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(cfg, fh, indent=2)
+        fh.write("\n")
+    print("%s -> %s: %d pushes + mark at %d, table [%s], expect_pc %s"
+          % (a.prog, out, cfg["pushes"], d["entries"][-1][0],
+             table_str(d["table"]), cfg["expect_pc"]))
+    return 0
+
+
+# ------------------------------------------------------------------ the board link
+class Link:
+    def __init__(self, port, dry=False):
+        self.dry, self.log = dry, []
+        if dry:
+            self.s = None
+        else:
+            import serial
+            self.s = serial.Serial(port, BAUD, timeout=0.05)
+            self.s.reset_input_buffer()
+
+    def close(self):
+        if self.s:
+            self.s.close()
+
+    def send(self, what, data):
+        self.log.append((what, data.hex()))
+        if self.dry:
+            print("  %-10s %4d bytes: %s%s" % (what, len(data), data[:24].hex(" "),
+                                              " ..." if len(data) > 24 else ""))
+            return
+        self.s.write(data)
+        self.s.flush()
+
+    def brk(self):
+        self.log.append(("BREAK", ""))
+        if self.dry:
+            print("  BREAK      %d ms" % (BREAK_S * 1000))
+            return
+        self.s.send_break(duration=BREAK_S)
+        time.sleep(0.01)
+        self.s.reset_input_buffer()
+
+    def read(self, n, timeout=REPLY_S):
+        if self.dry:
+            return b"K" * n if n == 1 else b""
+        got, t0 = b"", time.time()
+        while len(got) < n and time.time() - t0 < timeout:
+            got += self.s.read(n - len(got))
+        return got
+
+    def drain(self, idle=DRAIN_IDLE_S, total=RUN_TIMEOUT_S, hold=False):
+        """hold=True (a LOOP run): read for the whole `total`, never stop early -- a loop program
+        that sends the PC nothing (the I2S tone, WS2812, ...) must still run its full --seconds."""
+        if self.dry:
+            return b""
+        got, t0, last = b"", time.time(), time.time()
+        while time.time() - t0 < total:
+            b = self.s.read(256)
+            if b:
+                got += b
+                last = time.time()
+            elif hold:
+                continue
+            elif got and time.time() - last > idle:
+                break
+            elif not got and time.time() - t0 > 2.0:
+                break
+        return got
+
+    def cmd(self, what, data, want=b"K"):
+        self.send(what, data)
+        r = self.read(1)
+        ok = self.dry or r == want
+        print("  %-10s -> %r%s" % (what, r, "" if ok else "  *** want %r" % want))
+        return r, ok
+
+    def readback(self):
+        self.send("?", b"?")
+        if self.dry:
+            return None
+        rb = self.read(15)
+        return parse_readback(rb)
+
+
+def load_route_feed(L, img, table, feed):
+    """the setup every run and the refusal test share: BREAK + load, 'R', 'F'"""
+    probs = []
+    L.brk()
+    for what, data in (("LOAD", frame_load(img)), ("R", frame_r(table))) + \
+            ((("F", frame_f(feed)),) if feed else ()):
+        r, ok = L.cmd(what, data)
+        if not ok:
+            probs.append("%s answered %r" % (what, r))
+    return probs
+
+
+def check_readback(rb, img, table, feed, after_run):
+    p = []
+    if rb is None:
+        return p
+    if rb["table"] != table:
+        p.append("readback table [%s] != sent [%s]" % (table_str(rb["table"]), table_str(table)))
+    if rb["feed_len"] != len(feed) // 5:
+        p.append("readback feed length %d != sent %d" % (rb["feed_len"], len(feed) // 5))
+    if rb["img_ck"] != ck(img):
+        p.append("readback image checksum %02X != sent %02X" % (rb["img_ck"], ck(img)))
+    if not rb["flags"]["img_ok"] or not rb["flags"]["table_ok"]:
+        p.append("readback img_ok / table_ok not set (%s)" % rb["flags"])
+    if after_run:
+        p += status_problems(rb["status"])
+        if rb["flags"]["late"]:
+            p.append("RUNST late: a push went out after its cycle -- the run does not count")
+        if rb["flags"]["fifo_ovf"]:
+            p.append("RUNST fifo_ovf: the glue's UART FIFO overflowed -- bytes lost")
+    return p
+
+
+# ------------------------------------------------------------------ run
+def part_verdict(cfg, pc, loop):
+    """the config's part judge on the PC's bytes -> (problems, details). `expect_pc` only where
+    the real part's answer is known; `part_judge` for the part's own correctness."""
+    p, det = [], {}
+    want = cfg.get("expect_pc")
+    if want and not loop:
+        w = bytes.fromhex(want)
+        det["expect_pc"] = want
+        if pc[:len(w)] != w:
+            p.append("PC bytes %s != the part's known answer %s" % (pc[:len(w)].hex(" ").upper(), want))
+    name = cfg.get("part_judge")
+    if name:
+        import part_judges as PJ
+        jp, jd = PJ.judge(name, pc, cfg)
+        p += jp
+        det[name] = jd
+    return p, det
+
+
+def cmd_run(a):
+    if not a.dry_run and not (a.record and a.prog_log):
+        print("*** run: --record and --prog-log are required (only --dry-run runs without them)")
+        return 2
+    cfg, img, feed, table = load_config(a.config)
+    feed_template = feed
+    phases = cfg.get("_phase_feeds") or [dict(feed=feed, wait=0.0, img=img,
+                                             slots=cfg.get("data_slots") or [])]
+    if any(ph["slots"] for ph in phases):
+        # FRESH DATA FOR THIS RUN (v1's i2c_fram pattern): the program writes these bytes and
+        # reads them back; the push schedule is the master's own clock, independent of them
+        data = os.urandom(int(cfg.get("data_len") or 4)) if a.data is None else bytes.fromhex(a.data)
+        if cfg.get("data_mask"):                       # a reserved bit (INA233 D4h bit 15)
+            m = cfg["data_mask"]
+            data = bytes(b & m[i % len(m)] for i, b in enumerate(data))
+        for ph in phases:
+            if ph["slots"]:
+                ph["feed"] = fill_feed(ph["feed"], ph["slots"], data)
+        feed = phases[0]["feed"]
+        cfg["data_written"] = data.hex(" ").upper()
+        print("  data written this run: %s (feed slots %s)"
+              % (cfg["data_written"], [ph["slots"] for ph in phases]))
+    print("RUN %s on %s%s" % (cfg.get("program", a.config), a.port, " (dry run)" if a.dry_run else ""))
+    print("  table: %s" % table_str(table))
+    print("  feed: %d entries, image ck %02X" % (len(feed) // 5, ck(img)))
+    prov = provenance()
+    probs = []
+    plog, pp = (None, []) if a.dry_run else prog_log_check(a.prog_log, a.bit)
+    blog, bp = build_log_info(a.build_log, prov["src_tree"])
+    probs += pp + bp
+    if any(l[3:].startswith("src") for l in prov["uncommitted"]):
+        probs.append("src/ has uncommitted changes: the record's src tree is not what is on disk")
+    rec = dict(program=cfg.get("program"), config=rel(a.config), config_sha256=sha256_text(a.config),
+               when=time.strftime("%Y-%m-%dT%H:%M:%S"), port=a.port, provenance=prov,
+               bitstream=rel(a.bit), bitstream_sha256=sha256(a.bit),
+               bitstream_bytes=os.path.getsize(a.bit) if os.path.isfile(a.bit) else None,
+               program_log=plog, build_log=blog,
+               image_sha256=hashlib.sha256(img).hexdigest(),
+               feed_sha256=hashlib.sha256(feed).hexdigest(),
+               feed_template_sha256=hashlib.sha256(feed_template).hexdigest(),
+               data_written=cfg.get("data_written"),
+               table=[b for b in table], table_str=table_str(table), loop=a.loop,
+               seconds=a.seconds if a.loop else None,
+               capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
+                                          "(DSView saves the .dsl after the run)")
+    # PHASES (a 1-Wire Convert T; a flash erase / program / read, 12-11): a feed per phase -- and
+    # optionally its own image (a reload: BREAK, load, 'R' again) -- each a once-run, with a host
+    # wait after it (the chip HELD, every pad OFF: an open-drain bus idles high)
+    if cfg.get("loop") and not a.loop:
+        a.loop = True
+        print("  a LOOP config: looped")
+    if a.loop and a.seconds is None:
+        a.seconds = LOOP_DEFAULT_S
+    rec.update(loop=a.loop, seconds=a.seconds if a.loop else None)
+    if a.loop and len(phases) > 1:
+        print("*** run: --loop with a phased config")
+        return 2
+    rec["phases"] = [dict(feed_sha256=hashlib.sha256(ph["feed"]).hexdigest(),
+                          image_sha256=hashlib.sha256(ph["img"]).hexdigest(), wait_after_s=ph["wait"])
+                     for ph in phases] if len(phases) > 1 else None
+    L = Link(a.port, a.dry_run)
+    try:
+        if probs and not a.dry_run:
+            raise RuntimeError("provenance")
+        pcs = []
+        cur_img = None
+        for n, ph in enumerate(phases):
+            pfeed, wait_s, pimg = ph["feed"], ph["wait"], ph["img"]
+            tag = "phase %d: " % (n + 1) if len(phases) > 1 else ""
+            if pimg != cur_img:
+                probs += [tag + x for x in load_route_feed(L, pimg, table, pfeed)]
+                cur_img = pimg
+            else:
+                r, ok = L.cmd("F", frame_f(pfeed))
+                if not ok:
+                    probs.append(tag + "F answered %r" % r)
+            rb0 = L.readback()
+            probs += [tag + "before G: " + x for x in check_readback(rb0, pimg, table, pfeed, False)]
+            if probs and not a.dry_run:
+                raise RuntimeError("setup failed")
+            r, ok = L.cmd("G", frame_g(a.loop))
+            if not ok:
+                probs.append(tag + "G answered %r" % r)
+                raise RuntimeError("G refused")
+            if a.loop:
+                t_loop = time.time()
+                out = L.drain(idle=a.seconds + 1, total=a.seconds, hold=True) if not a.dry_run else b""
+                print("  loop ran %.1f s" % (time.time() - t_loop))
+                rec["loop_ran_s"] = round(time.time() - t_loop, 2)
+                L.brk()                                     # stops the chip, pads OFF
+                pc, st = out, None
+            else:
+                out = L.drain()
+                if not a.dry_run and (len(out) < 2 or out[-2:-1] != b"S"):
+                    probs.append(tag + "no 'S' + status trailer at the run's end (got %d bytes)"
+                                 % len(out))
+                    pc, st = out, None
+                else:
+                    pc, st = out[:-2], (out[-1] if out else None)
+            rb = L.readback()
+            if rb is not None:
+                probs += [tag + x for x in check_readback(rb, pimg, table, pfeed, True)]
+                if st is not None and rb["status"] != st:
+                    probs.append(tag + "readback status %02X != trailer %02X" % (rb["status"], st))
+            pcs.append(pc)
+            if rec["phases"]:
+                rec["phases"][n].update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
+            print("  %sPC bytes (%d): %s%s" % (tag, len(pc), pc[:24].hex(" ").upper(),
+                                               " ..." if len(pc) > 24 else ""))
+            if rb is not None:
+                print("  %sstatus %02X, runst %02X %s" % (tag, rb["status"], rb["runst"],
+                      [k for k, v in rb["flags"].items() if v]))
+            if wait_s and n < len(phases) - 1:
+                print("  %swait %.2f s (the chip held, pads OFF)" % (tag, wait_s))
+                if not a.dry_run:
+                    time.sleep(wait_s)
+        pc = b"".join(pcs)
+        cfg["_phase_pc"] = pcs if len(phases) > 1 else None
+        rec.update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
+        if not a.dry_run:
+            jp, jd = part_verdict(cfg, pc, a.loop)
+            probs += jp
+            rec["part"] = jd
+            for k, v in jd.items():
+                print("  part judge %s: %s" % (k, v))
+    except RuntimeError:
+        pass
+    finally:
+        L.close()
+    rec.update(problems=probs, verdict="DRY-RUN" if a.dry_run else ("PASS" if not probs else "FAIL"),
+               frames=L.log if a.dry_run else None)
+    for x in probs:
+        print("  *** " + x)
+    print("BENCH-RUN: %s" % rec["verdict"])
+    if a.record and not a.dry_run:
+        write_record(a.record, rec)
+        print("  record: %s" % rel(a.record))
+    return 0 if rec["verdict"] in ("PASS", "DRY-RUN") else 1
+
+
+def write_record(path, rec):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(rec, fh, indent=2)
+        fh.write("\n")
+
+
+# ------------------------------------------------------------------ refusals
+def cmd_refusals(a):
+    cfg, img, feed, table = load_config(a.config)
+    print("REFUSALS on %s%s" % (a.port, " (dry run)" if a.dry_run else ""))
+    L = Link(a.port, a.dry_run)
+    probs = []
+    pp_cmd = list(table)
+    pp_cmd[3] = tbyte(MODES["PP"], 0)                 # PP on AB21 (the 4.7k pull-up)
+    in9 = [0] * 8
+    in9[4] = tbyte(MODES["IN"], 9)                    # IN on uo_out[1]: an output-only chip pin
+    dup = [0] * 8
+    dup[4], dup[5] = tbyte(MODES["IN"], 0), tbyte(MODES["IN"], 0)   # two board pins into uio[0]
+    try:
+        L.brk()
+        r, ok = L.cmd("LOAD", frame_load(img))
+        if not ok:
+            probs.append("the good load answered %r" % r)
+        cases = [("G no table", frame_g(False)),
+                 ("R bad ck", frame_r(table, bad=True)),
+                 ("R PP@AB21", frame_r(pp_cmd)),
+                 ("R IN@9", frame_r(in9)),
+                 ("R dup in", frame_r(dup))]
+        for what, data in cases:
+            r, ok = L.cmd(what, data, want=b"E")
+            if not ok:
+                probs.append("%s answered %r, want 'E'" % (what, r))
+        if feed:
+            r, ok = L.cmd("F bad ck", frame_f(feed, bad=True), want=b"E")
+            if not ok:
+                probs.append("F bad ck answered %r, want 'E'" % r)
+        rb = L.readback()
+        if rb is not None:
+            if rb["flags"]["table_ok"] or rb["table"] != [0] * 8:
+                probs.append("after the refusals the table is %s (table_ok %s), want all OFF"
+                             % (table_str(rb["table"]), rb["flags"]["table_ok"]))
+            if rb["feed_len"] != 0:
+                probs.append("after a refused F the feed length is %d, want 0" % rb["feed_len"])
+        # the good frames still work after all that
+        for what, data in (("R good", frame_r(table)),) + ((("F good", frame_f(feed)),) if feed else ()):
+            r, ok = L.cmd(what, data)
+            if not ok:
+                probs.append("%s answered %r after the refusals" % (what, r))
+        probs += check_readback(L.readback(), img, table, feed, False)
+        L.brk()                                         # leave the chip held, pads OFF
+    finally:
+        L.close()
+    for x in probs:
+        print("  *** " + x)
+    v = "DRY-RUN" if a.dry_run else ("PASS" if not probs else "FAIL")
+    print("BENCH-REFUSALS: %s" % v)
+    return 0 if v in ("PASS", "DRY-RUN") else 1
+
+
+def cmd_readback(a):
+    L = Link(a.port)
+    try:
+        rb = L.readback()
+    finally:
+        L.close()
+    print("  table: %s" % table_str(rb["table"]))
+    print("  feed length %d, image ck %02X, status %02X %s, runst %02X %s"
+          % (rb["feed_len"], rb["img_ck"], rb["status"], status_problems(rb["status"]) or "",
+             rb["runst"], [k for k, v in rb["flags"].items() if v]))
+    return 0
+
+
+# ------------------------------------------------------------------ self-test (desk)
+def selftest():
+    """the frame encoders and the readback parser against the wire rules (no port, no sim)"""
+    img = bytes(range(256)) * 2
+    for f, body in ((frame_load(img), img), (frame_r([0x29, 0x2A, 0, 0, 0x10, 0, 0, 0]), None)):
+        assert sum(f[2:] if f[:2] == b"\xA5\x5A" else f[1:]) & 0xFF == 0, f[:8].hex()
+    fe = bytes([0, 0, 3, 0, 0x9F, 0, 0x23, 0x28, 0x80, 0])
+    ff = frame_f(fe)
+    assert ff[1:3] == b"\x00\x02" and sum(ff[1:]) & 0xFF == 0
+    assert sum(frame_f(fe, bad=True)[1:]) & 0xFF == 1
+    t = [0x29, 0x2A, 0x2B, 0, 0x10, 0, 0, 0]
+    body = bytes(t) + bytes([0, 8, 0x5C, 0x00, 0x98])
+    rb = parse_readback(b"K" + body + bytes([ck(body)]))
+    assert rb["table"] == t and rb["feed_len"] == 8 and rb["img_ck"] == 0x5C
+    assert rb["flags"]["feed_mark"] and rb["flags"]["img_ok"] and rb["flags"]["table_ok"]
+    assert not rb["flags"]["late"]
+    try:
+        parse_readback(b"K" + body + bytes([(ck(body) + 1) & 0xFF]))
+        raise AssertionError("a bad readback checksum was accepted")
+    except ValueError:
+        pass
+    assert status_problems(0x12) == ["status bit 1: UNDERRUN", "status bit 4: TX-FULL"]
+    # ---- the record's rules (audit #6) ----
+    import tempfile
+    assert rel(os.path.join(ROOT, "fpga", "host", "bench.py")) == "fpga/host/bench.py"
+    prov = provenance()
+    assert prov["commit"] and len(prov["commit"]) == 40, prov
+    assert prov["src_tree"] and len(prov["src_tree"]) == 40, prov
+    with tempfile.TemporaryDirectory() as td:
+        bit = os.path.join(td, "pa100t_bench.bit")
+        with open(bit, "wb") as fh:
+            fh.write(b"\x00" * 1234)
+        good = os.path.join(td, "program_bench.log")
+        with open(good, "w", encoding="utf-8") as fh:
+            fh.write("PE_PROGRAM: bitstream D:/x/fpga/build/pa100t_bench/pa100t_bench.bit (1234 bytes,"
+                     " built 2026-12-10 20:00:00)\nPE_PROGRAM: device xc7a100t_0 part xc7a100tfgg484-2"
+                     " IDCODE 0x13631093\nINFO: [Labtools 27-3164] End of startup status: HIGH\n")
+        keep, p = prog_log_check(good, bit)
+        assert not p and keep["startup_line"], p
+        for bad, why in (("(999 bytes", "size"), ("pa100t_bench.bit", "name"), ("HIGH", "done")):
+            badf = os.path.join(td, "bad.log")
+            with open(good, encoding="utf-8") as fh:
+                txt = fh.read()
+            txt = txt.replace("(1234 bytes", bad) if why == "size" else \
+                txt.replace("pa100t_bench.bit", "pa100t_top.bit") if why == "name" else \
+                txt.replace("status: HIGH", "status: LOW")
+            with open(badf, "w", encoding="utf-8") as fh:
+                fh.write(txt)
+            assert prog_log_check(badf, bit)[1], "a programming log with a wrong %s passed" % why
+        assert prog_log_check(os.path.join(td, "none.log"), bit)[1]
+        blog = os.path.join(td, "vivado_bench.log")
+        with open(blog, "w", encoding="utf-8") as fh:
+            fh.write("PE_BENCH: src tree %s glue tree %s commit %s\n" % ("a" * 40, "b" * 40, "c" * 40))
+        assert build_log_info(blog, "a" * 40)[1] == []
+        assert build_log_info(blog, "d" * 40)[1], "a build from another src tree passed"
+        with open(blog, "w", encoding="utf-8") as fh:
+            fh.write("PE_BENCH: setup WNS = 1.6 ns\n")
+        k, p = build_log_info(blog, "a" * 40)
+        assert not p and "UNVERIFIED" in k["note"]
+    # the part rule: expect_pc where the part's answer is known, the part judge otherwise
+    assert part_verdict(dict(expect_pc="EF 40 18", part_judge="spiflash_jedec"),
+                        bytes.fromhex("ef4018") * 3, False)[0] == []
+    assert part_verdict(dict(expect_pc="EF 40 18"), bytes.fromhex("ffffff"), False)[0]
+    assert part_verdict(dict(part_judge="nope"), b"", False)[0]
+    fe2 = bytes([0, 0, 3, 0, 0x11, 0, 0, 17, 0, 0x22, 0, 0, 40, 0x80, 0])
+    assert fill_feed(fe2, [0, 1], b"\xab\xcd") == bytes([0, 0, 3, 0, 0xAB, 0, 0, 17, 0, 0xCD,
+                                                         0, 0, 40, 0x80, 0])
+    try:
+        fill_feed(fe2, [2], b"\x00")
+        raise AssertionError("a data slot on the mark entry was accepted")
+    except ValueError:
+        pass
+    print("BENCH-HOST selftest: ok")
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    e = sub.add_parser("export")
+    e.add_argument("prog")
+    e.add_argument("--out")
+    r = sub.add_parser("run")
+    r.add_argument("port")
+    r.add_argument("config")
+    r.add_argument("--loop", action="store_true")
+    r.add_argument("--seconds", type=float, default=None)
+    r.add_argument("--bit", default=DEFAULT_BIT)
+    r.add_argument("--record")
+    r.add_argument("--prog-log")
+    r.add_argument("--data", help="hex bytes for the config's data slots (default: fresh random)")
+    r.add_argument("--build-log")
+    r.add_argument("--dry-run", action="store_true")
+    f = sub.add_parser("refusals")
+    f.add_argument("port")
+    f.add_argument("config")
+    f.add_argument("--dry-run", action="store_true")
+    q = sub.add_parser("readback")
+    q.add_argument("port")
+    sub.add_parser("selftest")
+    a = ap.parse_args()
+    return {"export": cmd_export, "run": cmd_run, "refusals": cmd_refusals,
+            "readback": cmd_readback, "selftest": lambda _a: selftest()}[a.cmd](a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

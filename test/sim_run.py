@@ -393,6 +393,17 @@ for _g, _s, _p, _w in (
                               "why": _w + " -- not by the A2 gap"}
 del _g, _s, _p, _w
 
+#: THE BENCH SWITCHBOARD'S OWN PROGRAMS (12-11, docs/HW_VALIDATION_PLAN.md A6): the images the
+#: switchboard simulation (fpga/sim/run_bench_core.py, via fpga/sim/bench_feed.py) writes for
+#: programs adapted to the real bench parts (fpga/sim/bench_progs.py) that belong to no Track 0
+#: runner's family. (The others keep their family's generator id and pattern.)
+SCRATCH_GENERATORS["run_bench_core"] = {
+    "script": "fpga/sim/run_bench_core.py", "pattern": "bench_*.hex", "clocked": True,
+    "why": "a bench program (fpga/sim/bench_progs.py) through the switchboard glue against a model "
+           "of the real part, judged by the part judge (fpga/host/part_judges.py) and the "
+           "protocol's own judge -- not by the A2 gap",
+    "v3": {"no_v3_layer": "fpga/sim/tb_bench_core.v"}}
+
 #: ⛔⛔ THE GENERATED SWEEP-ARM IMAGES (Wilson 11-21): each `coverage_arms` writer records
 #: provenance on the probe_cov file it writes, so a stale file from an earlier run cannot
 #: pass as current. One entry per writer, LOCKED TO ITS DIRECTORY (`dir`): any image name
