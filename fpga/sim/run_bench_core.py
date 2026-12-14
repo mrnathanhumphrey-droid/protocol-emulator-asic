@@ -879,7 +879,7 @@ def main():
     vlog = None
     for prog in (only or ALL_ARMS):
         d = BF.derive(ARM_PROG.get(prog, prog), tmp, vlog)
-        vlog = d["vvp"] or vlog
+        vlog = d.get("vvp") or vlog     # the compiled tb_t0 (a dict key, not a run)
         n = len(d["entries"])
         print("    %-11s %d pushes + mark at %d; first offsets %s; direct lane-0 RX %d bytes"
               % (prog, n - 1, d["entries"][-1][0] if d["entries"] else -1,

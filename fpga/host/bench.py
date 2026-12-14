@@ -763,7 +763,8 @@ def cmd_readback(a):
 # ------------------------------------------------------------------ self-test (desk)
 def selftest():
     """the frame encoders and the readback parser against the wire rules (no port, no sim)"""
-    img = bytes(range(256)) * 2
+    from pe_isa import STORE_BYTES                 # the store size from the one encoder
+    img = bytes(i & 0xFF for i in range(STORE_BYTES))
     for f, body in ((frame_load(img), img), (frame_r([0x29, 0x2A, 0, 0, 0x10, 0, 0, 0]), None)):
         assert sum(f[2:] if f[:2] == b"\xA5\x5A" else f[1:]) & 0xFF == 0, f[:8].hex()
     fe = bytes([0, 0, 3, 0, 0x9F, 0, 0x23, 0x28, 0x80, 0])

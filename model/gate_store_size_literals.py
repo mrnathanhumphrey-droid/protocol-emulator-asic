@@ -70,6 +70,38 @@ ALLOWED = {
     ("test/pe_isa.py", "if not 1 <= n <= 255:"): _BYTE,
     ("test/pe_isa.py", "bit (<= 255), 8 bits in ONE action"): _BYTE,
     ("test/pe_isa.py", "if not 0 <= b <= 255 or not 0 < d <= 255:"): _BYTE,
+    # the bench switchboard (a2/bench, merged 12-13): byte tables, peer models and fixed
+    # point, none of them the chip's program store
+    ("fpga/bench/pico/uart_sender.py", "div_q = round(div * 256) / 256"):
+        "the Pico PIO clock divider's 8-bit fraction (16.8 fixed point), not the store",
+    ("fpga/host/bench.py", "b = self.s.read(256)"): _SER,
+    ("fpga/host/capture_judge.py", "for x in range(256))"):
+        "a lookup table over every byte value (bit remap of a capture), not the store",
+    ("fpga/sim/run_bench_core.py", "for x in range(256))"):
+        "a lookup table over every byte value (bit remap of a capture), not the store",
+    ("fpga/host/part_judges.py", "for k in range(256)}"):
+        "the inverse of a UART pattern over every byte value, not the store",
+    ("fpga/sim/bench_feed.py", ".feed()[:256]"):
+        "the NEC carrier feed cut to the testbench's +FN=256 feed entries, not the store",
+    ("fpga/sim/bench_feed.py", "0 <= byte <= 255"): _BYTE.replace("the encoder's field checks", "a feed entry's check"),
+    ("fpga/sim/tb_bench_core.v", "wq_pa [0:255]"):
+        "the W25Q128 flash model's page-program buffer (a flash page is 256 bytes), not the store",
+    ("fpga/sim/tb_bench_core.v", "wq_pd [0:255]"):
+        "the W25Q128 flash model's page-program buffer (a flash page is 256 bytes), not the store",
+    ("fpga/sim/tb_bench_core.v", "wq_nprog < 256"):
+        "the W25Q128 flash model's page-program bound (a flash page is 256 bytes), not the store",
+    ("fpga/sim/tb_bench_core.v", "nec_units [0:255]"):
+        "the NEC remote peer's unit table (one frame is under 256 units), not the store",
+    ("fpga/sim/tb_bench_core.v", "cn_w1 [0:255]"):
+        "the CAN peer's frame bit buffer, not the store",
+    ("fpga/sim/tb_bench_core.v", "cn_w2 [0:255]"):
+        "the CAN peer's frame bit buffer, not the store",
+    ("fpga/sim/tb_bench_core.v", "wp_d [0:255]"):
+        "the window peer's per-pass delay list, not the store",
+    ("fpga/sim/tb_bench_core.v", "ic_mem [0:255]"):
+        "the I2C memory peer's 256-byte array (tb_t0's memory image), not the store",
+    ("fpga/sim/tb_bench_core.v", "for (i = 0; i < 256; i = i + 1) ic_mem[i]"):
+        "fills the I2C memory peer's 256-byte array, not the store",
 }
 
 

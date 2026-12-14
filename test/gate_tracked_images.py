@@ -53,6 +53,25 @@ EXEMPT = {
     "fpga/feeds/onewire_fpga_feed.hex": _HW % "model/gate_onewire_hw_witness.py",
 }
 
+#: the bench switchboard's exported programs (12-13): every DIR/<prog>/image[N].hex and
+#: DIR/<prog>/feed[N].hex under this directory is exempt, and nothing else there is
+BENCH_PROGS = "fpga/bench/switchboard/progs/"
+BENCH_NAME = re.compile(r"(image|feed)[0-9]?\.hex")   # image2 / feed2: a later phase
+BENCH_WHY = ("a bench switchboard program, written by `fpga/host/bench.py export` from "
+             "fpga/sim/bench_progs.py and run in simulation by fpga/sim/run_bench_core.py; "
+             "every board run's record (fpga/bench/switchboard/records/) pins the "
+             "image_sha256 / feed_sha256 it ran")
+
+
+def bench_exempt(files):
+    """the exempt map for the bench programs among `files` (a red if none matches)"""
+    out = {}
+    for f in files:
+        if (f.startswith(BENCH_PROGS) and f.count("/") == BENCH_PROGS.count("/") + 1
+                and BENCH_NAME.fullmatch(posixpath.basename(f))):
+            out[f] = BENCH_WHY
+    return out
+
 
 def tracked():
     r = subprocess.run(["git", "ls-files", "--"] + list(PATTERNS), cwd=ROOT,
@@ -93,21 +112,35 @@ def main():
         print("  *** COULD NOT RUN: %s" % e)
         print("  GATE tracked-images: COULD NOT RUN")
         return 1
-    probs = judge(files, pins, EXEMPT)
+    bench = bench_exempt(files)
+    exempt = dict(EXEMPT, **bench)
+    probs = judge(files, pins, exempt)
+    if not bench:
+        probs.append("BENCH_PROGS %s matches no tracked image" % BENCH_PROGS)
     n_pin = sum(1 for f in files if f in pins)
     print("  %d tracked image(s): %d pinned, %d exempt" % (len(files), n_pin,
                                                           len(files) - n_pin))
     for f in sorted(EXEMPT):
         print("    exempt %-38s %s" % (f, EXEMPT[f][:70]))
+    print("    exempt %d bench programs under %s: %s" % (len(bench), BENCH_PROGS,
+                                                       BENCH_WHY[:60]))
     for p in probs:
         print("  *** " + p)
     rc = 1 if probs else 0
     plant = "test/planted_unlisted_image.hex"
-    mp = judge(files + [plant], pins, EXEMPT)
+    mp = judge(files + [plant], pins, exempt)
     hit = any(plant in p for p in mp)
     print("  must-fire: a planted unlisted image          %s"
           % ("red  ok" if hit else "*** STAYED GREEN"))
     rc |= 0 if hit else 1
+    # the bench exemption is by name: another image in a program's directory stays red
+    plant2 = BENCH_PROGS + "spiflash/other.hex"
+    ff = files + [plant2]
+    mp2 = judge(ff, pins, dict(EXEMPT, **bench_exempt(ff)))
+    hit2 = any(plant2 in p for p in mp2)
+    print("  must-fire: a bench image not named image/feed %s"
+          % ("red  ok" if hit2 else "*** STAYED GREEN"))
+    rc |= 0 if hit2 else 1
     print()
     print("  GATE tracked-images: %s" % ("PASSED" if rc == 0 else "FAILED"))
     return rc

@@ -40,7 +40,7 @@ def edge_irq():
 
 
 def measure(k):
-    sm = rp2.StateMachine(0, edge_irq, freq=50_000_000, in_base=Pin(IN_PIN, Pin.IN))
+    sm = rp2.StateMachine(0, edge_irq, freq=50_000_000, in_base=Pin(IN_PIN, Pin.IN))   # clock-ok: the Pico PIO state machine's own rate, not the chip's or the board's clock
     sm.active(1)
     while sm.rx_fifo():
         sm.get()
