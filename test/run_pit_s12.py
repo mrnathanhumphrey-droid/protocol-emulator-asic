@@ -171,6 +171,20 @@ def pw_wide(n=18, seed=13):
     for _k in range(n):
         s += [(1, 26000 + r.choice([0, 14000]) + r.randint(0, 300)), (0, 27000 + r.randint(0, 9000))]
     return s
+def pw_ws2812_jit(leds=3, seed=6, jit=6):
+    """V21-9: WS2812 with +/-6 cycles (+/-100 ns) of jitter on the high -> PW_BIN L 1 (the old
+    [0.984a, 1.266a] band lost it to PW_VAL: the jitter is the band's killer)"""
+    r = random.Random(seed); s = []
+    for _k in range(leds * 24):
+        h = (48 if r.random() < .5 else 24) + r.randint(-jit, jit); s += [(1, h), (0, 75 - h)]
+    s[-1] = (0, 3000); return s
+def pw_spread(n=32, seed=1):
+    """V21-9: PWM, high 40..120 (one even spread over 3x) at a fixed 400-cycle period -> PW_VAL V1:
+    a spread is not two populations (the gap tests' killer)"""
+    r = random.Random(seed); s = []
+    for _k in range(n):
+        h = r.randint(40, 120); s += [(1, h), (0, 400 - h)]
+    return s
 def pw_multi():
     """V21-8: three width-class attempts in one capture, in walk order -- servo (wire 0: sets bok, v1, v2),
     the short burst (wire 1: steps to its second level, 2nd = 1), wide pulses (wire 2: its attempt clears
@@ -255,6 +269,9 @@ S12_WAVES = {
   #   s12_pw_multi: three width-class wires in one capture (pw_multi): the flags one attempt set fall in a
   #     later one (pw_2nd, pw_bok, pw_v1, pw_v2 1->0)
   "s12_pw_multi": pw_multi(),
+  # V21-9: the band without its tolerance term, and the gap tests
+  "s12_pw_ws2812_jit": {0: pw_ws2812_jit()},
+  "s12_pw_spread": {0: pw_spread()},
 }
 #: ⭐ THE RELOAD ARM (V21-8, 12-12): case -> the prescale of a SECOND image loaded for run 2 (tb_pit +RUNS=2
 #: +IMG2, no reset between). Run 1 is the case itself; run 2 replays its stimulus under the new image. The
@@ -267,7 +284,8 @@ PRE = {"s12_pre4_servo": 4, "s12_pre15_fast": 15}
 PW_PATHS = {"s12_pw_dshot": ("BIN", 1), "s12_pw_servo": ("VAL", 1), "s12_pw_nec": ("BIN", 1),
             "s12_pw_v2": ("VAL", 1), "s12_pw_tri": None, "s12_pw_ws2812": None,
             "s12_pw_short": None, "s12_pw_ovf": ("BIN", 0), "s12_pre4_servo": ("VAL", 1),
-            "s12_pre15_fast": None, "s12_pw_multi": ("VAL", 1)}
+            "s12_pre15_fast": None, "s12_pw_multi": ("VAL", 1),
+            "s12_pw_ws2812_jit": ("BIN", 1), "s12_pw_spread": ("VAL", 1)}
 #: ⭐ THE REVIEWED FLIPS (v2.1, 12-10): existing cases whose wire-0 record the width class changes.
 #: Both are VER-3's synthetic divider cases; their stage 1-2 passes (what they cover) still run, and the
 #: width claim is true of the waveform: p16_mid's level 1 holds two populations 2x apart (P, 2P; the 3P
@@ -493,13 +511,13 @@ MUTANTS = [
     ("M_S12_NO_SPAN", "span fallback off", ["s12_span"]),
     # v2.1, the width class
     ("M_S12_PW_POOL", "PW fold takes both levels", ["s12_pw_dshot"]),
-    ("M_S12_PW_C16", "band p16 = 16a, not 18a", ["s12_pw_dshot"]),
+    ("M_S12_PW_C16", "band p16 = 16a, not 18a", ["s12_pw_ws2812_jit"]),   # V21-9: its lows reach 1.67a
     ("M_S12_PW_NO_78", "PW 7/8 acceptance off", ["s12_pw_tri"]),
     ("M_S12_PW_ONE_LEVEL", "idle level never tried", ["s12_pw_nec"]),
     ("M_S12_PW_NO_V2", "PW_VAL's V2 off", ["s12_pw_v2"]),
     ("M_S12_PW_FIRST", "PW tried on every class", ["s12_pw_ws2812"]),
-    ("M_S12_PW_NO_SEP", "BIN's 1.5x separation off", ["s12_nobody"]),
     ("M_S12_PW_NO_VAR", "VAL's width variation off", ["s12_clock"]),
+    ("M_S12_PW_NO_GAP", "BIN's gap tests off", ["s12_pw_servo", "s12_pw_spread"]),
 ]
 
 

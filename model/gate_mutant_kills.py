@@ -107,7 +107,7 @@ KILLERS = {
     "M_S12_PW_POOL": "test/run_pit_s12.py", "M_S12_PW_C16": "test/run_pit_s12.py",
     "M_S12_PW_NO_78": "test/run_pit_s12.py", "M_S12_PW_ONE_LEVEL": "test/run_pit_s12.py",
     "M_S12_PW_NO_V2": "test/run_pit_s12.py", "M_S12_PW_FIRST": "test/run_pit_s12.py",
-    "M_S12_PW_NO_SEP": "test/run_pit_s12.py", "M_S12_PW_NO_VAR": "test/run_pit_s12.py",
+    "M_S12_PW_NO_GAP": "test/run_pit_s12.py", "M_S12_PW_NO_VAR": "test/run_pit_s12.py",
     # -- v2 PIT chunk 2: stage 0, the role table bit for bit vs the frozen model
     # -- v2 latch store (Wilson 10-31): the power-up fill's must-fires, killed by
     # gate store-latch (its "must-fire" rows: FILL NOT RANDOM, a narrow read of 0)

@@ -2353,7 +2353,7 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
   //   PW1  the band of a (p16 = 18a: m = 1 and hit <=> x in [0.984a, 1.266a]): c_lo, its mean mu_lo16;
   //        b = the least non-member; n_T = #T <= Tmin + Tmin/8; n_O = #o <= Omin + Omin/4
   //   PW2  the band of b (p16 = 18b): c_hi, mu_hi16
-  //   PW_BIN  c >= 16, a + a/2 < b < PW_BMAX, c_lo, c_hi >= max(2, c/16), c_lo + c_hi >= c - c/8
+  //   PW_BIN  c >= 16, b < PW_BMAX, c_lo, c_hi >= max(2, c/16), c_lo + c_hi >= c - c/8
   //   PW_VAL  else c >= 16, Xmax > a + a/4 and (n_T >= c - c/8: the period is fixed; or n_O >= #o - #o/8, #o >= 16)
   // Record: cls 6, why 0 (the one unused pair), cond 1, wh = 0 BIN / 1 VAL (layout at S_WR).
   // PW_BMAX 25,890 (not the desk's 29,127): a band member is <= 20.25 b in 16.4 fixed point, so
@@ -2373,6 +2373,13 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
 `define PW_ML  acc_s2[18:0]                  // mu_lo16 (from PW1D: OM / B are spent)
 `define PW_CL  acc_s2[27:19]                 // c_lo (from PW1D)
 `define PW_MS  acc_s2[35:28]                 // misses (BIN)
+// V21-9: the gap tests' values, all gathered in PW2 (in PW1 acc_s2[31:16] is b's). LX shares MS's bits
+// (MS is written only at PW2D, as LX is last read); B2 / HX use PW2's free accumulator fields (PW_XP is
+// not written in PW2, PW_NT / PW_NO only in PW1). acc_s2[43:28] is read elsewhere only by fb / frames,
+// which apply to NRZ_ASYNC alone (never a width wire).
+`define PW_LX  acc_s2[43:28]                 // Lmax: in PW2 the carrier x < b are exactly band a's members
+`define PW_B2  acc_bk[49:34]                 // b, kept for PW2D (PW_B's bits are mu_lo16's from PW1D)
+`define PW_HX  acc_bk[65:50]                 // Hmax, the largest band-b member (PW2)
 `define PW_SV  acc_s3[18:0]                  // p16 as stages 1-2 left it
 `define PW_A   acc_s3[34:19]                 // a
 `define PW_XM  acc_s3[50:35]                 // Xmax
@@ -2409,13 +2416,9 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
 `endif
   wire [9:0]  pw_sum  = {1'b0, `PW_CL} + {1'b0, `PW_C};
   wire [8:0]  pw_miss = pw_c - pw_sum[8:0];
-  // BIN: the two populations at least 1.5x apart (b > a + a/2; DShot, WS2812 2x, NEC 3x, 1-Wire 10x) -- a spread
-  // of widths is not two populations. VAL: the width varies (Xmax > a + a/4) -- a fixed width is a clock's duty.
-`ifdef M_S12_PW_NO_SEP
-  wire        pw_sep  = 1'b1;                    // the must-fire: no separation test
-`else
-  wire        pw_sep  = ({1'b0, `PW_B} > ({1'b0, pw_a} + {2'b00, pw_a[15:1]}));
-`endif
+  // BIN: the two populations apart -- b, a non-member of band a, is >= 1.6875a (16b >= 27a), so V21-9 dropped the
+  // old b > a + a/2 test (always true); DShot, WS2812 2x, NEC 3x, 1-Wire 10x; the gap tests below refuse a spread
+  // (a spread of widths is not two populations). VAL: the width varies (Xmax > a + a/4) -- a fixed width is a clock's duty.
 `ifdef M_S12_PW_NO_VAR
   wire        pw_var  = 1'b1;                    // the must-fire: a fixed width is a value
 `else
@@ -2430,6 +2433,15 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
   wire        pw_ok78 = 1'b1;                    // the must-fire: no 7/8 acceptance
 `else
   wire        pw_ok78 = (pw_sum >= {1'b0, pw_78});
+`endif
+  // V21-9: the gap b - Lmax at least the low band's spread (b + a >= 2 Lmax) and the high band's
+  // (2b >= Hmax + Lmax), both at PW2D (the golden's PW1 test fails to the same VAL / next-level path): two populations, not one spread of widths cut in two by a wide band
+`ifdef M_S12_PW_NO_GAP
+  wire        pw_gl   = 1'b1;                    // the must-fire: no gap tests
+  wire        pw_gh   = 1'b1;
+`else
+  wire        pw_gl   = ({2'b00, `PW_B2} + {2'b00, pw_a}) >= {1'b0, `PW_LX, 1'b0};
+  wire        pw_gh   = {1'b0, `PW_B2, 1'b0} >= ({2'b00, `PW_HX} + {2'b00, `PW_LX});
 `endif
   // ASYNC: the frame length under test, and the one found
   reg  [3:0]  L, a_L;
@@ -3048,7 +3060,7 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
         end else if (x_ph == 2'd0) begin
           if (pw_walk && (x_iv == OVF || st == S_PW0 || pw_oth || (st == S_PW1 && !pw_bok))) begin
             // the width passes' undivided intervals: OVF ends a T; PW0's ranges; PW1's counts
-            if (x_iv == OVF) `PW_XP <= 16'hFFFF;
+            if (x_iv == OVF) begin if (st != S_PW2) `PW_XP <= 16'hFFFF; end           // V21-9: PW2 holds B2 there
             else if (x_lvl == pw_l) begin
               `PW_XP <= x_iv;
               if (st == S_PW0) begin
@@ -3056,7 +3068,7 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
                 if (x_iv > pw_xm) `PW_XM <= x_iv;
               end
             end else begin
-              `PW_XP <= 16'hFFFF;
+              if (st != S_PW2) `PW_XP <= 16'hFFFF;
               if (st == S_PW0) begin
                 if (x_iv < pw_om) `PW_OM <= x_iv;
                 if (`PW_XP != 16'hFFFF && pw_t < pw_tm) `PW_TM <= pw_t;
@@ -3114,10 +3126,16 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
               x_ph <= 2'd2;
             end
             S_PW1, S_PW2: begin
-              // a carrier interval divided by the band's p16: a member has m = 1 and hit
-              if (pw_on && (m_r == 29'd1) && hit) begin `PW_C <= `PW_C + 9'd1; `PW_SI <= `PW_SI + {9'd0, x_iv}; end
+              // a carrier interval divided by the band's p16: a member has m = 1 (V21-9: no hit term),
+              // and in PW2 is above Lmax (no interval in both bands)
+              // in PW2, x < b are exactly band a's members (Lmax), and a band-b member must be >= b
+              if (st == S_PW2 && x_iv < `PW_B2) begin if (x_iv > `PW_LX) `PW_LX <= x_iv; end
+              else if (pw_on && (m_r == 29'd1)) begin
+                `PW_C <= `PW_C + 9'd1; `PW_SI <= `PW_SI + {9'd0, x_iv};
+                if (st == S_PW2 && x_iv > `PW_HX) `PW_HX <= x_iv;
+              end
               else if (st == S_PW1 && x_iv < `PW_B) `PW_B <= x_iv;
-              `PW_XP <= x_iv;
+              if (st == S_PW1) `PW_XP <= x_iv;
               x_v <= 1'b0; hold <= 1'b0;
             end
             default: begin   // S_SPAN
@@ -3277,9 +3295,9 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
 `else
           pw_v2 <= (pw_co >= 9'd16) && (`PW_NO >= pw_o78);
 `endif
-          if (pw_bok && `PW_B < PW_BMAX && pw_sep && `PW_C >= pw_min) begin
-            `PW_ML <= dv_q[18:0]; `PW_CL <= `PW_C; p16 <= pw_18b[18:0];
-            acc_bk <= 75'd0; walk_go <= 1'b1; st <= S_PW2;
+          if (pw_bok && `PW_B < PW_BMAX && `PW_C >= pw_min) begin
+            `PW_ML <= dv_q[18:0]; `PW_CL <= `PW_C; p16 <= pw_18b[18:0]; `PW_LX <= 16'd0;
+            acc_bk <= 75'd0; `PW_B2 <= `PW_B; walk_go <= 1'b1; st <= S_PW2;
 `ifdef M_S12_PW_NO_V2
           end else if (pw_var && (`PW_NT >= pw_78)) `PW_VAL
 `else
@@ -3295,7 +3313,7 @@ module pe_pit_s12 #(parameter integer AW = 9, parameter integer PW = 0) (   // P
           st <= S_PW2D;
         end
         S_PW2D: if (!dv_busy) begin
-          if (`PW_C >= pw_min && pw_ok78) begin
+          if (`PW_C >= pw_min && pw_ok78 && pw_gl && pw_gh) begin
             p16 <= dv_q[18:0];                                                  // mu_hi16
             `PW_MS <= (pw_sum >= {1'b0, pw_c}) ? 8'd0 : (pw_miss > 9'd255) ? 8'd255 : pw_miss[7:0];   // v1-literal-ok: an 8-bit saturation clamp, not a store address
             pw_rec <= 1'b1; cls <= C_UNK; why <= 3'd0; cond <= 1'b1; wh <= 1'b0; st <= S_WR;

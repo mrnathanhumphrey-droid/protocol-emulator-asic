@@ -228,7 +228,7 @@ EXPECT = {
     "M_S12_PW_ONE_LEVEL":  (6, "one plant, declared: the `PW_NEXT define (the idle level never tried) is expanded at its 3 sites -- S_PW0, S_PW1D, S_PW2D -- so the one delta reads as 3 lines per arm"),
     "M_S12_PW_NO_V2":      (4, None),
     "M_S12_PW_FIRST":      (2, None),
-    "M_S12_PW_NO_SEP":     (2, None),
+    "M_S12_PW_NO_GAP":     (4, None),
     "M_S12_PW_NO_VAR":     (2, None),
     # a second SNIFF run (Wilson 11-17): the `!run` clear of st_done deleted
     "M_PIT_STALE_DONE":   (1, None),

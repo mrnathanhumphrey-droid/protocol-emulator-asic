@@ -10,12 +10,13 @@ On a carrier level L (the active level = not the idle one first, then the idle
 level): x = L's non-OVF intervals, o = the other level's, T = an x plus the o
 right after it (an OVF interval ends a pending x).
   PW0  a = min x, Xmax = max x, Omin = min o, Tmin = min T
-  PW1  band(a): m = round(16 x / 18a) == 1 and |16x - 18a m| * 8 <= 18a.
-       c_lo, mu_lo16 = (16 SI + c_lo / 2) / c_lo, b = least non-member;
+  PW1  band(a): m = round(16 x / 18a) == 1 (V21-9: no tolerance term).
+       c_lo, mu_lo16 = (16 SI + c_lo / 2) / c_lo, Lmax = max member, b = least non-member;
        n_T = #T <= Tmin + Tmin / 8, n_O = #o <= Omin + Omin / 4
-  PW2  band(b): c_hi, mu_hi16
-  PW_BIN  c >= 16, a < 25,890, a + a/2 < b < 25,890, c_lo, c_hi >= max(2, c / 16),
-          c_lo + c_hi >= c - c / 8
+  PW2  band(b) and x > Lmax: c_hi, mu_hi16, Hmax = max member
+  PW_BIN  c >= 16, a < 25,890, b < 25,890 (b >= 1.6875a by band(a): V21-9 dropped b > a + a/2), c_lo, c_hi >= max(2, c / 16),
+          c_lo + c_hi >= c - c / 8, b + a >= 2 Lmax and 2b >= Hmax + Lmax (V21-9: the gap
+          b - Lmax at least each band's spread)
   PW_VAL  else c >= 16, Xmax > a + a/4 and (n_T >= c - c / 8, or #o >= 16 and n_O >= #o - #o / 8)
 Integer arithmetic throughout, as the RTL.
 """
@@ -31,9 +32,11 @@ ELIG_WHY = (2, 3, 4)          # not 5: a possible stretched clock (v2 refuses a 
 
 
 def _band(x, a):
+    """V21-9: m = round(16x / 18a) == 1 alone (x in [0.5625a, 1.6875a)); the gap tests in _level
+    replace the old |16x - 18a m| * 8 <= 18a tolerance, which lost jittered WS2812 / DShot"""
     d = 18 * a
     m = (16 * x + d // 2) // d
-    return m == 1 and abs(16 * x - m * d) * 8 <= d
+    return m == 1
 
 
 def _mean16(xs):
@@ -85,10 +88,13 @@ def _level(ivs, lc, n, n1):
     pmin = max(2, c >> 4)
     v1 = n_t >= c - (c >> 3)
     v2 = co >= 16 and n_o >= co - (co >> 3)
-    if bok and b < BMAX and b > a + (a >> 1) and len(lo) >= pmin:
-        hi = [i for i, l in ivs if i < OVF and l == lc and _band(i, b)]    # PW2
+    lmax = max(lo) if lo else 0
+    # V21-9 gap tests: the gap b - lmax is at least each band's own spread (two populations, not a spread)
+    if bok and b < BMAX and len(lo) >= pmin and b + a >= 2 * lmax:
+        hi = [i for i, l in ivs if i < OVF and l == lc and _band(i, b) and i > lmax]    # PW2
+        hmax = max(hi) if hi else 0
         s = len(lo) + len(hi)
-        if len(hi) >= pmin and s >= c - (c >> 3):
+        if len(hi) >= pmin and s >= c - (c >> 3) and 2 * b >= hmax + lmax:
             miss = 0 if s >= c else min(c - s, 255)
             return "BIN", {"L": lc, "mu_lo16": _mean16(lo), "mu_hi16": _mean16(hi),
                            "misses": miss, "c": c, "c_lo": len(lo), "c_hi": len(hi)}
