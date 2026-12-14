@@ -1,0 +1,130 @@
+{
+  "program": "nec_carrier_full",
+  "config": "fpga/bench/switchboard/progs/nec_carrier_full/config.json",
+  "config_sha256": "d187cbb9b8cbdf98f1b8be24ad40673413b9ca1bc85ceeb87e123f9352f52573",
+  "when": "2026-12-14T16:33:31",
+  "port": "COM6",
+  "provenance": {
+    "commit": "a4ff5166bf4a70131f26daa00e0737f309677189",
+    "branch": "a2/bench",
+    "src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "22e70831249e6ef64c219476e43a091f579324a2b1536c96b6f76027e8b14f17",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-14_hwsb4.log",
+    "sha256": "651579ae369dfe25f3c0bf377611d6d405d9e430b640f9780627f10722f77e16",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "52ef6c2544d401c8251a41fa7e5f1ddd2cc74f6d1cdd68161997d07106b3915b",
+  "feed_sha256": "7d09082e7f775c6c28abba68f597c06bf345ea2da97d3acdbe3c0c2de0c7b7e9",
+  "feed_template_sha256": "7d09082e7f775c6c28abba68f597c06bf345ea2da97d3acdbe3c0c2de0c7b7e9",
+  "data_written": null,
+  "table": [
+    0,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "DSLogic U3Pro16-la-261214-163326.dsl",
+    "sha256": "226c45746e4a6a33ef7a78c553ca9f6b82e9cb9880617cacfc7de2e8c1fa6da1",
+    "judged": "2026-12-14T16:36:15",
+    "samplerate_hz": 100000000.0,
+    "samples": 20000768,
+    "probes": {
+      "0": 1,
+      "1": 0
+    },
+    "bursts": [
+      {
+        "t_ms": 20.001,
+        "cycles": 4126941,
+        "problems": [],
+        "units": 121,
+        "sigrok": [
+          "AGC pulse",
+          "Long pause",
+          "Leader code",
+          "0",
+          "0",
+          "0"
+        ],
+        "carrier_periods": 1035,
+        "carrier_mean": 1579.993,
+        "receiver_sigrok": [
+          "Address: 0x00",
+          "Address#: 0xFF",
+          "Command: 0x45",
+          "Command#: 0xBA"
+        ],
+        "widths_ns_pin1": {
+          "13130": 32,
+          "13140": 11,
+          "13160": 681,
+          "13170": 1336,
+          "13200": 43,
+          "566160": 8,
+          "566170": 6,
+          "1698490": 12,
+          "1698500": 4
+        },
+        "widths_ns_pin0": {
+          "10": 4,
+          "597020": 3
+        }
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      0,
+      41,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 655,
+    "img_ck": 200,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "capture_verdict": "PASS"
+}

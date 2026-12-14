@@ -551,9 +551,20 @@ class NecCarrierFull:
         want = NEC.frame_units()
         got, per = cls.envelope_units(dump, len(want))
         p = []
-        halves = [x for x in (per or []) if x < 2 * NEC.HALF]
-        if not halves or any(abs(x - NEC.HALF) > 2 for x in halves):
-            p.append("carrier half-periods %s, want 790 +- 2" % sorted(set(halves))[:6])
+        # THE CARRIER: full periods (rise to rise) 2 x 790 +- 6 cycles, run_nec.carrier_judge's
+        # rule (A8). On the bench the pad is OFF (pulled low by the LED) until 'G' and the chip's
+        # pin idles HIGH, so the first rise is the pad turning on, not the carrier: rises before
+        # the stream's first fall are not periods (the sim's pin already idles high: none there).
+        # Half-periods are not judged one by one: at 100 MHz the analyser's edge on the LED's
+        # load moves +-40 ns (2.4 cycles) in short/long pairs whose sum stays 1580 (12-14 bench).
+        with open(dump, "rb") as fh:
+            v = [(b >> 1) & 1 for b in fh.read()]
+        falls = [i for i in range(1, len(v)) if v[i - 1] and not v[i]]
+        rises = [i for i in range(1, len(v)) if v[i] and not v[i - 1] and falls and i > falls[0]]
+        fper = [y - x for x, y in zip(rises, rises[1:]) if y - x < 4 * NEC.HALF]
+        if not fper or any(abs(x - 2 * NEC.HALF) > 6 for x in fper):
+            p.append("carrier periods %s, want %d +- 6"
+                     % (sorted(set(fper))[:6], 2 * NEC.HALF))
         if got != want:
             k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), len(got))
             p.append("envelope unit %d is %s, want %s (%d units decoded)"
@@ -571,7 +582,19 @@ class NecCarrierFull:
         with open(ep, "wb") as fh:
             fh.write(bytes(env))
         sp, txt = NEC.nec_judge(ep)
-        return p + sp, dict(units=len(got), sigrok=txt[:6])
+        det = dict(units=len(got), sigrok=txt[:6], carrier_periods=len(fper),
+                   carrier_mean=round(sum(fper) / len(fper), 3) if fper else None)
+        # THE RECEIVER (validation): a TSOP's OUT on dump bit 0 (capture_judge maps it there when
+        # the capture has a second probe), active LOW -> sigrok ir_nec: leader, 00 / 45
+        rx = [b & 1 for b in raw]
+        if any(x != rx[0] for x in rx):
+            rp = os.path.join(tmp, "nec_rx_env.bin")
+            with open(rp, "wb") as fh:
+                fh.write(bytes(0 if x else 2 for x in rx))
+            rq, rtxt = NEC.nec_judge(rp)
+            p += ["receiver: " + x for x in rq]
+            det["receiver_sigrok"] = [t for t in rtxt if "ddress" in t or "ommand" in t][:4]
+        return p + sp, det
 
 
 class NecReceive:

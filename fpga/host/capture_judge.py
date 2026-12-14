@@ -234,8 +234,17 @@ def j_lan8720(dump, tmp, cfg):
 
 
 def j_nec_carrier_full(dump, tmp, cfg):
+    """the carrier on the LED pin (probe 0); with a second probe on the TSOP's OUT (sheet B7,
+    probe 1) the receiver must decode the same frame: a flat receiver line is a FAIL"""
     import bench_progs as BP
-    return BP.NecCarrierFull.judge(dump, tmp)
+    p, det = BP.NecCarrierFull.judge(dump, tmp)
+    if cfg.get("_rx_probe") is not None and "receiver_sigrok" not in det:
+        p = p + ["receiver (probe %d): no edges -- the TSOP never answered" % cfg["_rx_probe"]]
+    return p, det
+
+
+#: program -> (probe, board-pin slot in the dump) for a RECEIVER's output that is no routed pin
+RX_PROBES = {"nec_carrier_full": (1, 0)}
 
 
 def j_i2s_tone(dump, tmp, cfg):
@@ -311,6 +320,14 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
         raise SystemExit("no capture judge for program %r (capture_judge.SPECS)" % prog)
     gap_s, pre, post, fn = SPECS[prog]
     pmap = probes or default_probes(cfg)
+    if not probes and prog in RX_PROBES:
+        rpr, rslot = RX_PROBES[prog]
+        hdr = zipfile.ZipFile(cap).read("header").decode()
+        if int(re.search(r"total probes = (\d+)", hdr).group(1)) > rpr and rpr not in pmap \
+                and rslot not in pmap.values():
+            pmap = dict(pmap)
+            pmap[rpr] = rslot
+            cfg = dict(cfg, _rx_probe=rpr)
     cwd = os.getcwd()
     os.chdir(os.path.join(ROOT, "test"))            # the runners' imports are test/-relative
     try:
