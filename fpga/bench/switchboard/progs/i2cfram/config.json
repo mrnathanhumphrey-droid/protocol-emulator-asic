@@ -47,6 +47,13 @@
     6
   ],
   "data_len": 4,
+  "data_mask": null,
   "sim_pc": "00 00 00 00 00 00 00 00 00 00 00 11 22 33 44",
-  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "pace": {
+    "board_pin": 0,
+    "chip_pin": 1,
+    "edge": "fall",
+    "offsets": "N[23:12] = the glue's fall count, d[11:0] = cycles after it (N = 0: the release)"
+  }
 }

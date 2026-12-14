@@ -59,6 +59,8 @@
 //            WHY THE FALL: on an open-drain bus the fall is DRIVEN (the chip's OD pull-down: fast,
 //            clean, no pull-up in it) and already carries all the drift before it; the rise is the
 //            pull-up's slow RC, the very thing that varies with the board's resistors.
+//            The feeder sees a new count one cycle after the edge it is stamped at, so d >= 1 for
+//            N >= 1 (d = 0 is always `late`; bench_feed.py uses d >= 2).
 //            An entry whose edge has already been passed by a LATER edge when it comes up (its
 //            edge's time is not kept) goes out at once and sets `late`. The mark entry is paced the
 //            same way (the run ends d cycles after its edge). LOOP + a pacing pin: 'G' refused.

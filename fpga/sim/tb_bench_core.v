@@ -1178,7 +1178,9 @@ module tb_bench_core;
     if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;
-    if ($value$plusargs("RISECYC=%d", b_rise)) rise_ns = (b_rise * PE_CLK_PERIOD_PS + 500) / 1000;
+    // RISECYC -> whole ns, rounded UP (a rise of n cycles must not land a hair inside cycle n: 26 x
+    // 16.667 = 433.3 ns rounded to 433 showed as 25 cycles)
+    if ($value$plusargs("RISECYC=%d", b_rise)) rise_ns = (b_rise * PE_CLK_PERIOD_PS + 999) / 1000;
     if (!$value$plusargs("RISENS=%d", b_rise)) b_rise = 0; else rise_ns = b_rise;
     if (rise_ns > 0) $display("RISE %0d ns on the +PULLUP pins %02x", rise_ns, pullup_x);
     if (!$value$plusargs("PUSHLOG=%d", pushlog)) pushlog = 0;

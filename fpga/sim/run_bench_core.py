@@ -39,9 +39,11 @@ ARMS
   MUST-FIRES (red for their own reason = the arm passes):
   i2cfram_time_r10k / ina233_time_r10k   the OLD time-paced (lagged) feed at the 10k rise -> TXFULL.
   i2cfram_time_fail3   the OLD feed at the rise of the bench's 12-13 fail capture (fail3.dsl: a
-               635-cycle SCL bit) -> TXFULL at the push that capture's run lost (see PACE_ARMS).
-  i2cfram_late the edge-paced feed with every push after the prefill PACE_LATE cycles later (past
-               the byte window) -> UNDERRUN.
+               635-cycle SCL bit) -> TXFULL, and the PC's bytes == that failed run's record
+               (capture3.json: 01 FF FF FF FF): the simulation reproduces the bench failure.
+  i2cfram_early the edge-paced feed with every push after the prefill PACE_EARLY cycles earlier
+               (before the pop that makes room) -> TXFULL. (A push late past the byte window is
+               not a fault on an I2C master: measured, see PACE_EARLY.)
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -810,24 +812,41 @@ def window_judge(res, d, dump, tmp):
 WIN_BOUNDS = {}
 
 
-#: THE PULL-UP RISE (12-13, the EDGE-PACED feed): the bench's DSLogic measured each SCL bit of the
-#: MB85RC256V breakout ~1.3 + 3.6 / kOhm cycles (60 MHz) longer than the simulation (31 cycles at
-#: 10k || 47k, 13 at 10k || 4.7k): an RC rise to the input threshold, C ~ 100 pF. Plain 10k (the
-#: breakout alone) -> 37.3 cycles a bit. tb_bench_core's +RISECYC delays a released +PULLUP line's
-#: rise; RISE_10K is the value that makes the SIMULATED bit 37 cycles longer than at rise 0
-#: (measured on the i2cfram arm's dump: `scl_period`), RISE_30K three times the stretch.
-RISE_10K = 37
-RISE_30K = 3 * RISE_10K
+#: THE PULL-UP RISE (12-13, the EDGE-PACED feed). tb_bench_core's +RISECYC delays a released
+#: +PULLUP line's rise (inertial) to the inputs' threshold; the chip parks each clocked I2C shift
+#: on the observed SCL rise, so the simulated in-byte SCL bit is 609 + RISECYC cycles (measured on
+#: the i2cfram arm's dump, `scl_period`: 609 / 641 / 713 at RISECYC 0 / 32 / 104, and 622 ... 657
+#: over 13 ... 48 in the 12-13 scan -- slope 1.00 once the rise is rounded UP to whole ns).
+#: THE BENCH (DSLogic, 100 MS/s, 12-13 captures, the same measure): 617 cycles with 10k || 4.7k
+#: (captures/i2cfram_4k7), 635 with 10k || 47k (captures/i2cfram_fail3); against tb_t0's own 604
+#: that is +13 / +31, the fit +1.3 + 3.6 / kOhm (an RC rise to the threshold: 60 ns / kOhm, C ~ 100
+#: pF at a mid-rail threshold). Plain 10k: 604 + 37.3 = 641.3 cycles -> RISECYC = 641.3 - 609 =
+#: 32 (the switchboard's registered pad + synchroniser already add 5 at rise 0, so it is NOT 37).
+#: 30k (three times the resistor): 604 + 1.3 + 108 - 609 = 104. The fail3 capture itself: 26.
+RISE_10K = 32
+RISE_30K = 104
+RISE_FAIL3 = 635 - 609
 #: the EDGE-PACED arms: name -> (program, rise cycles, feed: "edge" | "time" (the OLD time-paced
-#: lagged feed) | "late" (every push after the prefill PACE_LATE cycles later), judge, must-fire tag
-#: (None = a pass arm), the push the must-fire's TX-full must hit (0-based) or None)
-#: PACE_LATE: one I2C byte is 18 d = 5,436 cycles: past it, the queue's second byte is gone
-PACE_LATE = 6000
+#: lagged feed and table) | "early" (the edge-paced feed with every push after the prefill
+#: PACE_EARLY cycles earlier: before the pop that makes room), must-fire tag (None = a pass arm),
+#: the PC bytes the must-fire must reproduce (hex) or None).
+#: ⚠ MEASURED 12-13: a push LATE by more than the byte window (+6,000 cycles, arm `i2cfram_late`,
+#: since removed) is NOT a fault on an I2C master: the run passed clean (no underrun, the data
+#: right) -- the chip's clocked SHIFT waits for its byte (SCL held low) instead of underrunning. So
+#: the edge-paced feed's must-fire is the EARLY side, the one the bench hit (TX-full).
+PACE_EARLY = 2500
+#: records/i2cfram_2026-12-13_capture3.json's pc_bytes: the bench's fail at 10k || 47k (fail3's
+#: 635-cycle bit): T2's address-read ACK slot NACK (01), the four reads FF -- what the OLD feed's
+#: TX-full produces in simulation around that bit (12-13 scan: push 9 dropped at RISECYC 24 / 26,
+#: push 8 at 28 -- both in T2's address phase, the same PC bytes; push 11-13 at 13-20 give
+#: D0 D1 D2 FF, the other failed runs' bytes; push 6-7 at 37-48)
+PC_FAIL3 = "0000000000000000000001ffffffff"
 PACE_ARMS = {
     "i2cfram_r10k": ("i2cfram", RISE_10K, "edge", None, None),
     "i2cfram_r30k": ("i2cfram", RISE_30K, "edge", None, None),
-    "i2cfram_time_r10k": ("i2cfram", RISE_10K, "time", "TXFULL", 6),
-    "i2cfram_late": ("i2cfram", 0, "late", "UNDERRUN", None),
+    "i2cfram_time_r10k": ("i2cfram", RISE_10K, "time", "TXFULL", None),
+    "i2cfram_time_fail3": ("i2cfram", RISE_FAIL3, "time", "TXFULL", PC_FAIL3),
+    "i2cfram_early": ("i2cfram", 0, "early", "TXFULL", None),
     "ina233_r10k": ("ina233", RISE_10K, "edge", None, None),
     "ina233_time_r10k": ("ina233", RISE_10K, "time", "TXFULL", None),
 }
@@ -865,19 +884,19 @@ def pace_judge_for(name):
 
 
 def pace_mustfire(name, res):
-    """a PACE must-fire is red for ITS reason: the bench's tag (TXFULL / UNDERRUN), and for the
-    old feed's TX-full, at the push the bench saw (the 7th, 0-based 6: the 4th written byte)"""
-    prog, rise, feed, tag, at = PACE_ARMS[name]
+    """a PACE must-fire is red for ITS reason: the bench's tag (TXFULL / UNDERRUN); where the arm
+    reproduces a bench failure, the PC's bytes == that run's record, byte for byte"""
+    prog, rise, feed, tag, pc_want = PACE_ARMS[name]
     m = re.search(r"^TXFULL-AT push (\d+)", res["out"], re.M)
     u = re.search(r"^UNDERRUN-AT push (\d+)", res["out"], re.M)
-    print("    must-fire %s (%s feed, rise %d): tags %s; TX-full at push %s, underrun at push %s"
-          % (name, feed, rise, sorted(set(res["fails"])), m and m.group(1), u and u.group(1)))
+    pc = bytes(res["pcrx"]).hex()
+    print("    must-fire %s (%s feed, rise %d): tags %s; TX-full at push %s, underrun at push %s; PC %s"
+          % (name, feed, rise, sorted(set(res["fails"])), m and m.group(1), u and u.group(1), pc))
     p = []
     if tag not in res["fails"]:
         p.append("must-fire %s survived (tags %s, want %s)" % (name, sorted(set(res["fails"])), tag))
-    if at is not None and (not m or int(m.group(1)) != at):
-        p.append("must-fire %s: TX-full at push %s, the bench saw it at push %d (0-based)"
-                 % (name, m and m.group(1), at))
+    if pc_want is not None and pc != pc_want:
+        p.append("must-fire %s: PC %s, the bench's failed run recorded %s" % (name, pc, pc_want))
     return p
 
 
@@ -983,9 +1002,9 @@ def main():
             _p, rise, feed, _tag, _at = PACE_ARMS[prog]
             if feed == "time":                      # the OLD time-paced (lagged) feed and table
                 d["entries"], d["table"] = d["entries_time"], d["table_time"]
-            elif feed == "late":
+            elif feed == "early":
                 d["entries"], lp = BF.edge_paced(d["raw_pushes"], d["pace_falls"], d["lag"], d["ncyc"],
-                                                 extra=PACE_LATE)
+                                                 extra=-PACE_EARLY)
                 d["problems"] = BF.problems(d["entries"]) + lp
             d["bench_plus"] = list(d["bench_plus"]) + (["+RISECYC=%d" % rise] if rise else [])
             print("    %-11s %s feed, rise %d cycles" % (prog, feed, rise))

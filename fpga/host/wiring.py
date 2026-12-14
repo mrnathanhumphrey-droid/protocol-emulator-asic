@@ -72,12 +72,15 @@ SHEETS = {
         place="breakout's 8-pin header in a row strip (order VCC, GND, WP, SCL, SDA, A2, A1, A0 per its silkscreen)",
         pins={0: ("SCL", "M"), 1: ("SDA", "M")},
         power="VCC <- J11 pin 2 (3V3); GND <- J11 pin 1",
-        pullups="the breakout's own 10k on SCL and SDA (to its VCC = 3V3; J11 B20/A20 have no board "
-                "resistor) PLUS a 4.7k from each line to 3V3, REQUIRED with today's feed lag (1500 cycles): measured 12-13, the "
-                "10k (+47k by mistake) alone adds 31 cycles a bit (TX-full at the 7th push, 3 fail runs), +4.7k adds 13.",
+        pullups="the breakout's own 10k on SCL and SDA ONLY (to its VCC = 3V3; J11 B20/A20 have no board "
+                "resistor). NO extra resistor: the config is EDGE-PACED (HW-SB3, 12-13: the glue paces the feed "
+                "on SCL's falls, so the 10k's slower rise no longer runs the feed out; simulated at the plain-10k "
+                "and 3x rise). Needs the HW-SB3 bitstream. (12-13 on HW-SB2's time-paced feed: 10k + a 47k by "
+                "mistake failed TX-full, 31 cycles a bit; 10k || 4.7k passed 21/21, 13 cycles a bit.)",
         extra=["A0, A1, A2, WP left open (the breakout pulls them low: address 0x50, writes enabled)"],
         checks=["VCC is the board's 3V3, so the pull-ups are 3V3: no voltage check needed"],
-        notes="PASSED 12-13 with the 4.7k pull-ups (records/i2cfram_2026-12-13_4k7_capture.json + "
+        notes="TO RERUN on HW-SB3 with the plain 10k (the edge-paced config, re-exported 12-13). "
+              "PASSED 12-13 with the 4.7k pull-ups on HW-SB2's time-paced feed (records/i2cfram_2026-12-13_4k7_capture.json + "
               "records/i2cfram_repeats_2026-12-13/, 21/21; capture judge 97.4 kHz, UM10204 ok). The failed runs "
               "and their captures are kept (records/i2cfram_2026-12-13_fail*, captures/i2cfram_fail*). Fresh random "
               "bytes every run (bench.py data slots); the PC judge needs no capture, the capture judge adds UM10204 timing."),
@@ -291,7 +294,9 @@ SHEETS.update({
                "calibration register and TI_MFR_ID; a power measurement is a later step)"],
         checks=["rule S3 on SCL and SDA (the EVM's pull-up voltage is UNVERIFIED)"],
         notes="writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID "
-              "5449h; every write PEC must be ACKed by the device, every read PEC checked on chip."),
+              "5449h; every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED "
+              "config (12-13, as B3): needs the HW-SB3 bitstream; the EVM's unknown pull-ups no longer matter "
+              "to the feed (simulated at the plain-10k rise)."),
     "ws2812": dict(
         test="B14 WS2812B NeoPixel Stick 8 (new)",
         part="Adafruit NeoPixel Stick 8 (5V, GND, DIN) + a level shifter",

@@ -432,6 +432,10 @@ PACE_NMAX, PACE_DMAX = (1 << (24 - PACE_DW)) - 2, (1 << PACE_DW) - 1
 #: edge past its own (that is `late`); a board whose bit is a cycle or two shorter than the
 #: recording's still has PACE_GUARD - 14 cycles of room
 PACE_GUARD = 32
+#: the least d after a fall (N >= 1): the glue counts the fall at the edge it stamps e_t, and the
+#: feeder sees the new count one cycle later (rt = e_t + 1), so d = 0 would always be `late`
+#: (12-13: ina233's moved-onto-a-fall entries were, measured); 2 leaves a cycle to spare
+PACE_DMIN = 2
 #: the bench table's pacing bit (the glue's 'R' byte bit 7)
 PACE_BIT = 0x80
 
@@ -453,7 +457,7 @@ def edge_paced(pushes, falls, lag, ncyc, extra=0):
     the fall it was recorded after, however late that fall comes: the drift does not accumulate.
     The mark (end = the recording's end, as with_mark) is keyed the same way, d capped at
     PACE_DMAX (the run ends <= 4095 cycles after the last fall it waits for). `extra` (a
-    must-fire): every push after the prefill that much later still."""
+    must-fire): every push after the prefill that much later (< 0: earlier, kept >= 14 apart)."""
     import bisect
     seen = [j + PACE_L for j in falls]
     p = []
@@ -462,6 +466,8 @@ def edge_paced(pushes, falls, lag, ncyc, extra=0):
         n = bisect.bisect_right(seen, t)
         if n < len(seen) and seen[n] - t < PACE_GUARD:
             t, n = seen[n], n + 1
+        if n and t - seen[n - 1] < PACE_DMIN:
+            t = seen[n - 1] + PACE_DMIN
         d = t - (seen[n - 1] if n else 0)
         if cap:
             d = min(d, PACE_DMAX)
@@ -472,7 +478,8 @@ def edge_paced(pushes, falls, lag, ncyc, extra=0):
 
     ents, last = [], 0
     for i, (k, tg, b) in enumerate(pushes):
-        off, last = key(k if i < LOOP_POINT else k + lag + extra)
+        tgt = k if i < LOOP_POINT else max(k + lag + extra, last + PUSH_CYC)   # extra < 0: kept in order
+        off, last = key(tgt)
         ents.append((off, tg, b, 0))
     end = max([ncyc, last + PUSH_CYC])
     off, _t = key(end, cap=True)

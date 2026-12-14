@@ -339,7 +339,7 @@ Part: TI INA233EVM (its I2C header: SCL, SDA, GND; address jumpers A0 / A1 -- bo
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/ina233/config.json --record fpga/bench/switchboard/records/ina233_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/ina233/config.json --record <that record>`.
-- **Notes**: writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID 5449h; every write PEC must be ACKed by the device, every read PEC checked on chip.
+- **Notes**: writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID 5449h; every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED config (12-13, as B3): needs the HW-SB3 bitstream; the EVM's unknown pull-ups no longer matter to the feed (simulated at the plain-10k rise).
 
 ### B14 WS2812B NeoPixel Stick 8 (new) -- `ws2812`
 
@@ -525,14 +525,14 @@ Part: Adafruit #1895 MB85RC256V breakout (0x50). Placement: breakout's 8-pin hea
 | 3 | J11 pin 1 GND (F) | - | module GND (M) | DSLogic GND |
 
 - **Power**: VCC <- J11 pin 2 (3V3); GND <- J11 pin 1.
-- **Pull-ups**: the breakout's own 10k on SCL and SDA (to its VCC = 3V3; J11 B20/A20 have no board resistor) PLUS a 4.7k from each line to 3V3, REQUIRED with today's feed lag (1500 cycles): measured 12-13, the 10k (+47k by mistake) alone adds 31 cycles a bit (TX-full at the 7th push, 3 fail runs), +4.7k adds 13..
+- **Pull-ups**: the breakout's own 10k on SCL and SDA ONLY (to its VCC = 3V3; J11 B20/A20 have no board resistor). NO extra resistor: the config is EDGE-PACED (HW-SB3, 12-13: the glue paces the feed on SCL's falls, so the 10k's slower rise no longer runs the feed out; simulated at the plain-10k and 3x rise). Needs the HW-SB3 bitstream. (12-13 on HW-SB2's time-paced feed: 10k + a 47k by mistake failed TX-full, 31 cycles a bit; 10k || 4.7k passed 21/21, 13 cycles a bit.).
 - **Also**: A0, A1, A2, WP left open (the breakout pulls them low: address 0x50, writes enabled)
 - **Before power**: VCC is the board's 3V3, so the pull-ups are 3V3: no voltage check needed.
 - **Safety**: S1: the Pico's 3V3 (row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/i2cfram/config.json --record fpga/bench/switchboard/records/i2cfram_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/i2cfram/config.json --record <that record>`.
-- **Notes**: PASSED 12-13 with the 4.7k pull-ups (records/i2cfram_2026-12-13_4k7_capture.json + records/i2cfram_repeats_2026-12-13/, 21/21; capture judge 97.4 kHz, UM10204 ok). The failed runs and their captures are kept (records/i2cfram_2026-12-13_fail*, captures/i2cfram_fail*). Fresh random bytes every run (bench.py data slots); the PC judge needs no capture, the capture judge adds UM10204 timing.
+- **Notes**: TO RERUN on HW-SB3 with the plain 10k (the edge-paced config, re-exported 12-13). PASSED 12-13 with the 4.7k pull-ups on HW-SB2's time-paced feed (records/i2cfram_2026-12-13_4k7_capture.json + records/i2cfram_repeats_2026-12-13/, 21/21; capture judge 97.4 kHz, UM10204 ok). The failed runs and their captures are kept (records/i2cfram_2026-12-13_fail*, captures/i2cfram_fail*). Fresh random bytes every run (bench.py data slots); the PC judge needs no capture, the capture judge adds UM10204 timing.
 
 ### B4 1-Wire DS18B20, ROM + Convert T + scratchpad (HW-2) -- `ds18b20`
 
