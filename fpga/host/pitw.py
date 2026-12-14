@@ -171,6 +171,10 @@ def _tests():
     t["pitw_pico_below_s6"] = dict(src="pico", s=6, b=16,
                                    segs=alt_pattern(32, 75, 150, 3000, 6000, 0x44),
                                    expect=None)
+    # (V21-9, 12-14) THE TIER-1 TESTS: WS2812, DShot150 / 300 / 600, SENT -- which rule claims each wire
+    # on the locked chip, and the prescale that moves it into the width class (fpga/host/tier1.py)
+    import tier1 as _t1                          # noqa: E402  (fpga/host, next to this file)
+    t.update(_t1.bench_tests())
     for k, v in t.items():
         v.setdefault("step", k[len("pitw_pico_"):] if v["src"] == "pico" else None)
     return t
@@ -182,6 +186,12 @@ TESTS = _tests()
 #: the nominal pattern) and run on the bench only.
 SIM_ARMS = ["pitw_lb_bin_s0", "pitw_lb_val_s3", "pitw_lb_sep_in_s2", "pitw_lb_sep_out_s2",
             "pitw_pico_bin_s0", "pitw_pico_edge_in_s3", "pitw_pico_edge_out_s3", "pitw_pico_below_s6"]
+#: (V21-9) the tier-1 tests with a simulation arm: every loopback and Pico test, and the real-part
+#: configs' Pico stand-ins where the part's line is the Pico's step (the ESC). The WS2812 DOUT and the
+#: TLE4998S3 are the PARTS' own timing: bench only (their sim stand-ins are pitw_t1_pico_ws2812_s1 /
+#: pitw_t1_pico_sent_s6)
+T1_ARMS = [n for n in TESTS if n.startswith("pitw_t1_") and TESTS[n].get("part") not in ("ws2812", "tle4998")]
+SIM_ARMS += T1_ARMS
 #: the Pico steps (pulse_sweep.py modes): step name -> the segments (level, PIO cycles)
 PICO_STEPS = {}
 for _n, _t in TESTS.items():
@@ -299,21 +309,55 @@ def tol_ticks(test, w_cyc, mean=False, ppm=None):
     return t + (1.0 / 16 if mean else 0.0)
 
 
+#: (V21-9) v2's stage 1-2 class codes (results byte 0 bits 7..5; src/project.v pe_pit_s12)
+CLS_CODE = {"NONE": 0, "CLOCK": 1, "MANCHESTER": 2, "NRZ_ASYNC": 3, "NRZI_STUFFED": 4, "LEVEL_CODE": 5,
+            "UNKNOWN": 6, "ROLE": 7}
+CLS_NAME = {v: k for k, v in CLS_CODE.items()}
+
+
+def claim_of(store):
+    """the wire's claim as one word: BIN / VAL (a width record) or the v2 class name (UNKNOWN<why>)"""
+    w = parse(store)["wires"][WIRE]
+    if w.get("width"):
+        return w["width"]
+    n = CLS_NAME.get(w["cls"], "?")
+    return n + ("%d" % w["why"] if n == "UNKNOWN" else "")
+
+
 def judge(store, test, shift_ticks=0.0):
     """-> (problems, details). shift_ticks moves every EXPECTED width (the must-fire: a wrong
-    expectation must be red)."""
+    expectation must be red). (V21-9) expect kinds: BIN / VAL (a width record; a width given as a
+    list is a RANGE [min, max]; VAL's V2 checked if given), CLS (a v2 class claims the wire and there
+    is NO width record), ONEOF (any of a list; det["oneof"] = the one that passed)."""
+    ex = test["expect"]
+    if ex is not None and ex.get("kind") == "ONEOF":
+        tried = []
+        for k, sub in enumerate(ex["of"]):
+            p, det = judge(store, dict(test, expect=sub), shift_ticks)
+            if not p:
+                det["oneof"] = "%d:%s" % (k, sub.get("cls") or sub["kind"])
+                return p, det
+            tried.append("[%s] %s" % (sub.get("cls") or sub["kind"], "; ".join(p)))
+        return ["none of the %d expectations holds: %s" % (len(ex["of"]), " | ".join(tried))], det
     p = []
     r = parse(store)
     s = test["s"]
     tick = 1 << s
     w = r["wires"][WIRE]
-    det = dict(s=r["s"], truncated=r["truncated"], wire=WIRE, record=w["raw"], width=w.get("width"))
+    det = dict(s=r["s"], truncated=r["truncated"], wire=WIRE, record=w["raw"], width=w.get("width"),
+               claim=claim_of(store))
     if r["s"] != s or r["b2_mid"]:
         p.append("results byte 2 = %02X: s %d, want %d (bits 6..4 zero)" % (store[2], r["s"], s))
     for o in range(8):
         if o != WIRE and r["wires"][o]["cls"] != 0:
             p.append("wire %d (not sniffed) has class %d" % (o, r["wires"][o]["cls"]))
-    ex = test["expect"]
+    if ex is not None and ex.get("kind") == "CLS":
+        want = CLS_CODE[ex["cls"]]
+        if w.get("width") or w["cls"] != want:
+            p.append("wire %d: claim %s (record %s), want v2's %s with no width record"
+                     % (WIRE, det["claim"], w["raw"], ex["cls"]))
+        det["verdict"] = "v2's %s claims the wire" % CLS_NAME.get(w["cls"], "?")
+        return p, det
     if ex is None:
         if w.get("width"):
             p.append("wire %d: a %s width record (%s) where the class must claim nothing"
@@ -337,15 +381,18 @@ def judge(store, test, shift_ticks=0.0):
         if not lo <= got_ticks <= hi:
             p.append("%s %.4f ticks, want %.4f..%.4f (nominal %s cycles / 2^%d +- %.3f)"
                      % (name, got_ticks, lo, hi, nominal_cycles, s, t))
+    L_ = lambda v: list(v) if isinstance(v, (list, tuple)) else [v]
     if ex["kind"] == "BIN":
-        chk("mu_lo", w["mu_lo16"] / 16.0, ex["lo"], True)
-        chk("mu_hi", w["mu_hi16"] / 16.0, ex["hi"], True)
+        chk("mu_lo", w["mu_lo16"] / 16.0, L_(ex["lo"]), True)
+        chk("mu_hi", w["mu_hi16"] / 16.0, L_(ex["hi"]), True)
         det["misses"] = w["misses"]
     else:
-        chk("wmin", w["wmin"], [ex["wmin"]])
-        chk("wmax", w["wmax"], [ex["wmax"]])
-        chk("tmin", w["tmin"], [ex["tmin"]])
+        chk("wmin", w["wmin"], L_(ex["wmin"]))
+        chk("wmax", w["wmax"], L_(ex["wmax"]))
+        chk("tmin", w["tmin"], L_(ex["tmin"]))
         det["V2"] = w["V2"]
+        if "V2" in ex and w["V2"] != ex["V2"]:
+            p.append("VAL V2 = %d, want %d" % (w["V2"], ex["V2"]))
     return p, det
 
 
@@ -357,11 +404,26 @@ def mustfire(store, test):
         fake = dict(test, expect=dict(kind="BIN", L=1, lo=[1 << test["s"]], hi=[2 << test["s"]]))
         p, _d = judge(store, fake)
         return [] if p else ["must-fire: a BIN expectation on a no-claim result passed"]
+    if ex["kind"] == "CLS":
+        # (V21-9) the claim the width class would make if it ran FIRST (tier 1), or another v2 class:
+        # either expectation against this result must be red
+        p1, _d = judge(store, dict(test, expect=dict(kind="BIN", L=1, lo=[1 << test["s"]], hi=[2 << test["s"]])))
+        other = "NRZ_ASYNC" if ex["cls"] != "NRZ_ASYNC" else "MANCHESTER"
+        p2, _d = judge(store, dict(test, expect=dict(kind="CLS", cls=other)))
+        return [] if (p1 and p2) else ["must-fire: a %s expectation on a %s result passed"
+                                       % ("BIN" if not p1 else other, ex["cls"])]
+    if ex["kind"] == "ONEOF":
+        _p, det = judge(store, test)
+        k = int((det.get("oneof") or "0:").split(":")[0])
+        return mustfire(store, dict(test, expect=ex["of"][k]))
     biggest = max(v if isinstance(v, (int, float)) else max(v) for k, v in ex.items()
                   if k in ("lo", "hi", "wmin", "wmax", "tmin"))
-    p, _d = judge(store, test, shift_ticks=tol_ticks(test, biggest, True) + 1.0)
-    return [] if p else ["must-fire: an expected width %.2f ticks too high still passed"
-                         % (tol_ticks(test, biggest, True) + 1.0)]
+    # (V21-9) a RANGE expectation [min, max] moves by its own width too, so no value inside it survives
+    span = max([0.0] + [(max(v) - min(v)) / (1 << test["s"]) for k, v in ex.items()
+                        if k in ("lo", "hi", "wmin", "wmax", "tmin") and isinstance(v, (list, tuple))])
+    sh = tol_ticks(test, biggest, True) + 1.0 + span
+    p, _d = judge(store, test, shift_ticks=sh)
+    return [] if p else ["must-fire: an expected width %.2f ticks too high still passed" % sh]
 
 
 # ------------------------------------------------------------------ the golden (simulation side)
@@ -384,6 +446,44 @@ def golden_records(log, lv0, test, ncyc):
         # The golden does not define that case; the RTL divides by p16 = 0. Reported, not patched
         # (model/ is agent 1's lane): the arm states it and judges the chip on the no-claim rule.
         return None, {"error": "golden undefined: a = 0 (a carrier pulse narrower than one tick)"}
+
+
+def store_capture(store):
+    """(V21-9) the capture as the CHIP stored it, read back from its own store ('B'): bytes 128..511,
+    WHOLE records {28[5:0], 29}, the starting levels at byte 39 -> [(t, mask, levels)] as stage 0
+    reads it (pit_s0_golden.stored_capture's output shape), or None if it never stopped"""
+    sys.path.insert(0, os.path.join(ROOT, "model"))
+    import pit_capture_golden as PG               # noqa: E402
+    n = ((store[28] & 0x3F) << 8) | store[29]
+    if not (store[28] & 0xC0) and not (store[2] & 0x80) and n == 0:
+        return None
+    recs, _k = PG.decode(bytes(store[PG.CAP_BASE:PG.CAP_BASE + PG.CAP_BYTES]), n)
+    out, lv = [], store[PG.SLV_AT]
+    for t, mask in recs:
+        lv ^= mask
+        out.append((t, mask, lv))
+    return out
+
+
+def selfcheck(store):
+    """(V21-9) THE SOURCE-FREE JUDGE: the golden (v2's frozen rules + the width class) run on the
+    capture the chip stored must give the chip's own records 40..119, byte for byte. It needs no
+    knowledge of the source (a Pico in another clock domain, a real WS2812 / ESC / sensor), so every
+    bench run gets an exact verdict on the chip's analysis. -> (problems, detail)"""
+    sys.path.insert(0, os.path.join(ROOT, "test"))
+    import run_pit_s12 as R12                     # noqa: E402
+    cap = store_capture(store)
+    if cap is None:
+        return ["self-check: the capture never stopped (status bytes 28-29 zero)"], {}
+    try:
+        want, _res = R12.expect(cap)
+    except ZeroDivisionError:
+        return [], {"selfcheck": "golden undefined: a = 0 (a carrier pulse under one tick): not judged"}
+    got = bytes(store[REC_AT:REC_AT + 80])
+    if got != want:
+        return ["self-check: records 40..119 %s != the golden on the chip's own stored capture %s"
+                % (got.hex(), want.hex())], {"selfcheck": "MISMATCH"}
+    return [], {"selfcheck": "bit-exact (%d records)" % len(cap)}
 
 
 #: THE GLUE'S START, MEASURED 12-14 (switchboard sim, PITL / PITE): the PIT starts at the PROG fall
@@ -434,8 +534,8 @@ def main():
         p, det = judge(bytes(store), t)
         mf = mustfire(bytes(store), t)
         base = res.get(WIRE, {})
-        print("%-24s s=%d span %9.0f cyc budget 2^%d  %-4s %s  stage1-2 %s %s%s"
-              % (name, t["s"], span_cycles(t), t["b"], det.get("width") or "-",
+        print("%-27s s=%d span %9.0f cyc budget 2^%d  %-10s %s  stage1-2 %s %s%s"
+              % (name, t["s"], span_cycles(t), t["b"], det.get("claim") or "-",
                  "PASS" if not p else "*** " + "; ".join(p), base.get("cls"), base.get("why", "")[:30],
                  "" if not mf else "  *** " + mf[0]))
         bad += bool(p) + bool(mf)

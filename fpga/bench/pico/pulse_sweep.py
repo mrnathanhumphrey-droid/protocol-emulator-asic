@@ -82,6 +82,111 @@ def val_pattern(n, wmin, wmax, period, seed):
     return segs
 
 
+# ---- (V21-9, 12-14) REAL PROTOCOL FRAMES: WS2812, DShot, SENT. Integer segment lengths in ANY unit
+# (PIO cycles here; fpga/host/tier1.py calls the same functions in board cycles for the loopback), so
+# the Pico's frames and the PC's are one code. Every frame is a real one: WS2812 GRB MSB first,
+# DShot with its CRC, SENT with the J2716 recommended CRC-4.
+def ws2812_frame(leds, t0h, t0l, t1h, t1l, reset):
+    """leds = [0xGGRRBB, ...] -> [(level, len)]: 24 bits a LED, MSB first, then the reset low"""
+    segs = []
+    for c in leds:
+        for k in range(23, -1, -1):
+            if (c >> k) & 1:
+                segs += [(1, t1h), (0, t1l)]
+            else:
+                segs += [(1, t0h), (0, t0l)]
+    segs[-1] = (0, segs[-1][1] + reset)
+    return segs
+
+
+def dshot_word(throttle, telem=0, inverted=False):
+    """the 16-bit DShot frame: 11-bit value, telemetry bit, 4-bit CRC (bidirectional: CRC inverted)"""
+    v = ((throttle & 0x7FF) << 1) | (telem & 1)
+    crc = (v ^ (v >> 4) ^ (v >> 8)) & 0xF
+    if inverted:
+        crc ^= 0xF
+    return (v << 4) | crc
+
+
+def dshot_frames(words_, bit, t0h, t1h, period):
+    """each 16-bit word MSB first: high t0h / t1h, low to `bit`; frames `period` apart (start to start)"""
+    segs = []
+    for w in words_:
+        for k in range(15, -1, -1):
+            h = t1h if (w >> k) & 1 else t0h
+            segs += [(1, h), (0, bit - h)]
+        segs[-1] = (0, segs[-1][1] + period - 16 * bit)
+    return segs
+
+
+SENT_CRC4 = (0, 13, 7, 10, 14, 3, 9, 4, 1, 12, 6, 11, 15, 2, 8, 5)
+
+
+def sent_crc(data):
+    """SAE J2716 recommended CRC-4 (poly x^4 + x^3 + x^2 + 1, seed 0101) over the data nibbles,
+    with the extra zero nibble the recommended form appends"""
+    c = 5
+    for n in list(data) + [0]:
+        c = SENT_CRC4[c] ^ (n & 15)
+    return c
+
+
+def sent_frames(frames, tick, low=5, pause=0, lead=0):
+    """frames = [(status, [6 data nibbles]), ...] -> [(level, len)]: idle HIGH; each pulse = a `low`-tick
+    low then the high to its length (sync 56 ticks, a nibble 12 + v); `pause` > 0 adds a pause pulse of
+    that many ticks; `lead` ticks of high first"""
+    segs = [(1, lead * tick)] if lead else []
+    for st, data in frames:
+        lens = [56, 12 + (st & 15)] + [12 + (d & 15) for d in data] + [12 + sent_crc(data)]
+        if pause:
+            lens.append(pause)
+        for n in lens:
+            segs += [(0, low * tick), (1, (n - low) * tick)]
+    return segs
+
+
+def tle4998_frames(n, seed=0x4998):
+    """n TLE4998S3-like fast-channel frames: a 16-bit Hall value (4 nibbles) + an 8-bit temperature
+    (2 nibbles), the status nibble's two low bits a rolling counter (SHAPE only; the real part's
+    content is its own)"""
+    r = _prng(seed)
+    out = []
+    for f in range(n):
+        h = 0x8000 + (next(r) & 0x0FFF) - 0x0800
+        t = 0x55 + (f & 3)
+        out.append((f & 3, [(h >> 12) & 15, (h >> 8) & 15, (h >> 4) & 15, h & 15, (t >> 4) & 15, t & 15]))
+    return out
+
+
+#: the frames' content, shared by every step and the loopback (fpga/host/tier1.py)
+WS_LEDS = [0x10E040, 0x8020F0, 0x33CC0F]                        # 3 LEDs, GRB
+DSHOT_THROTTLE = [0x30, 0x2A5, 0x5B3, 0x14C, 0x7FF, 0x3D9]     # 48 .. 2047, varied bits
+
+
+def dshot_words(n, telem=0):
+    return [dshot_word(DSHOT_THROTTLE[k % len(DSHOT_THROTTLE)], telem) for k in range(n)]
+
+
+#: (V21-9) the protocol steps in PIO cycles at 150 MHz (6.667 ns): WS2812 at the datasheet's T0H 0.4 /
+#: T0L 0.85, T1H 0.8 / T1L 0.45 us (60 / 128 / 120 / 68 PIO: 0.853 and 0.453 us, the nearest), 300 us
+#: reset; DShot300 bit 3.333 us (500), T0H 37.5 % (188), T1H 75 % (375), frames 500 us apart; DShot150
+#: bit 6.667 us (1000), 375 / 750, 1 ms apart; SENT tick 3 us (450), 5-tick lows, no pause, a 2-frame
+#: lead of idle high is NOT needed (the step loops)
+STEP_WS2812 = lambda: ws2812_frame(WS_LEDS, 60, 128, 120, 68, 45_000)
+STEP_DSHOT300 = lambda: dshot_frames(dshot_words(6), 500, 188, 375, 75_000)
+STEP_DSHOT150 = lambda: dshot_frames(dshot_words(6), 1000, 375, 750, 150_000)
+STEP_SENT3US = lambda: sent_frames(tle4998_frames(4), 450)
+#: THE ESC's ARMING-SAFE STREAM: no throttle value ever. Frames alternate DShot command 0 (MOTOR_STOP,
+#: telemetry bit set: 0x0011) and command 1 (BEACON1, telemetry bit set: 0x0033) -- the ESC arms on the
+#: stops and beeps on the beacons (the audible witness that it decodes the frames); the motor never
+#: turns. Stop-only frames (two 1 bits in 16) were NOT robust in the desk study (v2's NRZ_ASYNC /
+#: MANCHESTER took 3-8 of 40 captures at every s); stop + beacon was 40 / 40 BIN (DShot300 s 1..3,
+#: DShot150 s 2..4). 1 ms apart.
+ESC_SAFE_WORDS = [dshot_word(0, 1), dshot_word(1, 1)] * 3
+STEP_ESC_SAFE300 = lambda: dshot_frames(ESC_SAFE_WORDS, 500, 188, 375, 150_000)
+STEP_ESC_SAFE150 = lambda: dshot_frames(ESC_SAFE_WORDS, 1000, 375, 750, 150_000)
+
+
 # PIO cycles at 150 MHz; the same arguments as fpga/host/pitw.py's tests
 STEPS = {
     "bin_s0": lambda: alt_pattern(32, 1500, 3000, 1500, 4500, 0x11),
@@ -89,6 +194,13 @@ STEPS = {
     "edge_out_s3": lambda: alt_pattern(32, 800, 1140, 1250, 3750, 0x22),
     "servo3ms": lambda: val_pattern(20, 165_000, 285_000, 450_000, 0x33),
     "below_s6": lambda: alt_pattern(32, 75, 150, 3000, 6000, 0x44),
+    # (V21-9) real protocol frames
+    "ws2812": STEP_WS2812,
+    "dshot300": STEP_DSHOT300,
+    "dshot150": STEP_DSHOT150,
+    "sent3us": STEP_SENT3US,
+    "esc_safe300": STEP_ESC_SAFE300,
+    "esc_safe150": STEP_ESC_SAFE150,
 }
 
 
@@ -120,22 +232,49 @@ if rp2 is not None:
         wrap()
 
 
+#: (V21-9) the steps whose segments are too short for the Python put loop (a WS2812 bit is two FIFO
+#: words in 1.25 us): fed by DMA from the array, paced by the PIO's TX DREQ. Each pass ends on a long
+#: low (the WS2812 reset, a DShot frame gap) or a SENT pulse (>= 5 ticks low + 7 high = 36 us); the
+#: FIFO's last 8 words cover the DMA re-arm between passes. TXSTALL still judges it.
+DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150")
+TXF0 = 0x010                            # PIO0 SM0's TX FIFO
+DREQ_PIO0_TX0 = 0
+
+
 def main(step="bin_s0", seconds=20):
     """play `step` in a loop for `seconds`, then stop with the pin low; print the TXSTALL verdict"""
     from array import array
     buf = array("I", words(STEPS[step]()))
     sm = rp2.StateMachine(0, pulses, freq=PIO_HZ, set_base=Pin(OUT_PIN))
     total = sum(n for _l, n in STEPS[step]())
-    print("PULSE-SWEEP step %s: %d segments, pattern %.1f us, %d s" % (step, len(buf), total / 150, seconds))
-    sm.put(buf[:8])                     # prime the FIFO before the SM starts
-    sm.active(1)
-    sm.put(buf[8:])
-    mem32[PIO0_BASE + FDEBUG] = 1 << 24          # clear SM0's TXSTALL (set while it waited to start)
-    t_end = time.ticks_add(time.ticks_ms(), int(seconds * 1000))
+    use_dma = step in DMA_STEPS
+    print("PULSE-SWEEP step %s: %d segments, pattern %.1f us, %d s%s" % (step, len(buf), total / 150, seconds,
+          ", DMA-fed" if use_dma else ""))
     n = 1
-    while time.ticks_diff(t_end, time.ticks_ms()) > 0:
-        sm.put(buf)
-        n += 1
+    t_end = time.ticks_add(time.ticks_ms(), int(seconds * 1000))
+    if use_dma:
+        dma = rp2.DMA()
+        ctrl = dma.pack_ctrl(size=2, inc_read=True, inc_write=False, treq_sel=DREQ_PIO0_TX0)
+        sm.put(buf[:8])                 # prime the FIFO before the SM starts
+        sm.active(1)
+        mem32[PIO0_BASE + FDEBUG] = 1 << 24
+        dma.config(read=memoryview(buf)[8:], write=PIO0_BASE + TXF0, count=len(buf) - 8, ctrl=ctrl, trigger=True)
+        while time.ticks_diff(t_end, time.ticks_ms()) > 0:
+            while dma.active():
+                pass
+            dma.config(read=buf, write=PIO0_BASE + TXF0, count=len(buf), ctrl=ctrl, trigger=True)
+            n += 1
+        while dma.active():
+            pass
+        dma.close()
+    else:
+        sm.put(buf[:8])                 # prime the FIFO before the SM starts
+        sm.active(1)
+        sm.put(buf[8:])
+        mem32[PIO0_BASE + FDEBUG] = 1 << 24          # clear SM0's TXSTALL (set while it waited to start)
+        while time.ticks_diff(t_end, time.ticks_ms()) > 0:
+            sm.put(buf)
+            n += 1
     stall = (mem32[PIO0_BASE + FDEBUG] >> 24) & 1
     time.sleep_ms(int(total / 150_000) + 2)      # let the last pattern out
     sm.active(0)
