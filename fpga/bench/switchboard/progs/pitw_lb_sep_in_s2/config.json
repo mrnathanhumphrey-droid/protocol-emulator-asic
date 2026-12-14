@@ -1,0 +1,73 @@
+{
+  "program": "pitw_lb_sep_in_s2",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 1536864,
+  "pushes": 48,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "gen": {
+    "board_pin": 2,
+    "note": "the glue's pulse generator drives this pad (table bit 6); nothing may be wired to it"
+  },
+  "pitw": {
+    "test": "pitw_lb_sep_in_s2",
+    "src": "loop",
+    "s": 2,
+    "budget_b": 15,
+    "wire": 3,
+    "expect": {
+      "kind": "BIN",
+      "L": 1,
+      "lo": [
+        160
+      ],
+      "hi": [
+        244
+      ]
+    },
+    "pico_step": null,
+    "mark_cycles": 1536864,
+    "sim_record": "c2800000028003d00000",
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16"
+  }
+}

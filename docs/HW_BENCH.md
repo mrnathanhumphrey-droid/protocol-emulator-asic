@@ -149,6 +149,7 @@ observer.
 | 12 | HW-12 | **IR** | A20 in, B20 out | TSOP38238 / TSAL6200; the Pico as the remote | pulse widths vs NEC | chip's IR out → TSOP → Pico decodes it | Pico: bad repeat code |
 | 13 | HW-13 | **I2S** | SD slot | PCM5102 + DSLogic I2S decode | BCK / LRCK / data alignment | a tone heard | - |
 | 14 | HW-7 | **Window peer** | lane B input | the Pico drives B at set offsets | lower and upper window bounds hit exactly | - | edges just inside and just outside each bound |
+| 15 | v2.1 PIT | **Pulse-width capture** (EN_PITW: the capture prescaler, SNIFF byte 2, and the width class; 12-14) | SNIFF on uio[3]; results read back with the glue's `B` | (a) LOOPBACK: the glue's own generator (GEN) on AA20, nothing wired; (b) the Pico's PIO pulses (pulse_sweep.py) on J11 B20 | the reported widths (BIN means, VAL Wmin / Wmax / Tmin, in ticks of 2^s cycles) within 1 tick (loopback; and byte-exact to the simulation's record) or 1 + (2 + W x 100 ppm) / 2^s ticks (Pico) | - | the separation boundary (b = 1.5 a + 1 tick vs exactly 1.5 a), the boundary at the Pico's resolution (63 vs 57 ticks at s = 3), overflow (3 ms servo at s = 0: no claim; at s = 1: VAL), below one tick (s = 6: no claim). Status: built, sim-passed, not yet on hardware (needs HW-SB4) |
 
 HW-1 (the v2 FPGA build) comes before all of them; HW-4 (TT board clock) needs silicon.
 
@@ -468,6 +469,26 @@ Part: the Pico 2 (fpga/bench/pico/window_peer.py). Placement: the Pico in rows 2
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/window/config.json --record fpga/bench/switchboard/records/window_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/window/config.json --record <that record>`.
 - **Notes**: the judge is the capture (capture_judge `window`): every pass's verdict on the pins, monotone in the measured A -> B offset up to the 2-cycle band, early / hit / late all seen; the PC stream is empty.
 
+### B19 PIT width LOOPBACK: the glue's pulse generator into the PIT capture (v2.1 EN_PITW) -- `pitw_lb_bin_s0`
+
+Part: none: the switchboard's own generator (pe_bench_core.v GEN) drives the AA20 pad; the chip samples that pad (IN, uio[3]) through its input buffer. Placement: nothing on the breadboard.
+
+| Wire | Board end (jumper end) | Mode, chip pin | Module end | DSLogic probe |
+|---|---|---|---|---|
+| 1 | sniffer CLK (AA20) (F) | input, uio[3] | NOTHING -- the glue drives this pad itself (push-pull, table bit 6 GEN): leave AA20 unconnected; a DSLogic probe on it is optional (it shows the generated pulses) (-) | 0 |
+| 2 | J11 pin 1 GND (F) | - | module GND (M) | DSLogic GND |
+
+- **Power**: none.
+- **Pull-ups**: none.
+- **Also**: the four configs, one run each (`bench.py run` reads the results with 'B' and judges them): pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), pitw_lb_val_s3 (s 3: 2,400..4,800-cycle highs at a 48,000-cycle period -> VAL), pitw_lb_sep_in_s2 (s 2: 40 / 61 ticks -> BIN, just inside b > 1.5 a), pitw_lb_sep_out_s2 (s 2: 40 / 60 ticks = 1.5 a -> NO width record)
+- **Also**: a Pico left wired to J11 B20 from the sweep does no harm here: the loopback uses AA20
+- **Before power**: AA20 (sniffer CLK) has nothing attached: the glue drives it push-pull while the run is live.
+- **Safety**: S1: the Pico's 3V3 (row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_lb_bin_s0/config.json --record fpga/bench/switchboard/records/pitw_lb_bin_s0_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_lb_bin_s0/config.json --record <that record>`.
+- **Notes**: needs the HW-SB4 bitstream (the GEN generator and the 'B' readback are glue changes of 12-14). Cycle-exact: each run's width record must equal the config's sim_record byte for byte, and pass the tolerance judge (1 tick).
+
 ### B1b SPI flash W25Q128 data: erase, program, SFDP + read-back (HW-10) -- `w25q`
 
 Part: Winbond W25Q128JV (the B1 part, same breakout). Placement: as B1 (rows 30-33).
@@ -513,6 +534,28 @@ Part: MB85RS64V (SOP-8 on a breakout: 1 /CS, 2 SO, 3 /WP, 4 VSS, 5 SI, 6 SCK, 7 
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/spifram/config.json --record fpga/bench/switchboard/records/spifram_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/spifram/config.json --record <that record>`.
 - **Notes**: PASSED 12-13 (records/spifram_2026-12-13.json + records/spifram_repeats_2026-12-13/, 21/21 runs, RDID 04 7F 03 02). The bench part is the Adafruit breakout (VCC GND HOLD SCK MISO MOSI CS WP): HOLD and WP jumpered to its VCC row, 10k CS to VCC. The B1 wiring with the FRAM in the flash's place; fresh random data every run.
+
+### B20 PIT width PICO SWEEP: PIO pulses across the prescaler range (v2.1 EN_PITW) -- `pitw_pico_bin_s0`
+
+Part: the Pico 2 (fpga/bench/pico/pulse_sweep.py: one PIO state machine at 150 MHz). Placement: the Pico in rows 2-21; the 330 ohm in the breadboard between GP15's row and the jumper.
+
+| Wire | Board end (jumper end) | Mode, chip pin | Module end | DSLogic probe |
+|---|---|---|---|---|
+| 1 | J11 pin 3 (B20) (F) | input, uio[3] | 330 ohm -> Pico GP15 (pin 20, left row 21) (M) | 0 |
+| 2 | J11 pin 1 GND (F) | - | module GND (M) | DSLogic GND |
+
+- **Power**: the Pico from USB; Pico GND (pin 18, left row 19) joined to J11 pin 1.
+- **Pull-ups**: none (the Pico drives the line push-pull; the chip pin is IN).
+- **Also**: per step: start the Pico FIRST -- `mpremote connect COM4 exec "import pulse_sweep; pulse_sweep.main('<step>', 20)"` -- then `bench.py run` the step's config within its 20 s; the Pico prints `stall 0` at the end (stall 1: the run does not count)
+- **Also**: steps -> configs: bin_s0 -> pitw_pico_bin_s0; edge_in_s3 -> pitw_pico_edge_in_s3; edge_out_s3 -> pitw_pico_edge_out_s3; servo3ms -> pitw_pico_ovf_s0 AND pitw_pico_val_s1 (the same pulses at s 0 and s 1); below_s6 -> pitw_pico_below_s6
+- **Also**: copy the script once: `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`
+- **Before power**: S1.
+- **Before power**: the 330 ohm in series on GP15 (a Pico pin against a pad that is OFF has no path; the resistor limits a wiring mistake to 10 mA).
+- **Safety**: S1: the Pico's 3V3 (row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_pico_bin_s0/config.json --record fpga/bench/switchboard/records/pitw_pico_bin_s0_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_pico_bin_s0/config.json --record <that record>`.
+- **Notes**: needs the HW-SB4 bitstream ('B'). Judged by tolerance only: 1 + (2 + W x 100 ppm) / 2^s ticks (+1/16 on a BIN mean); a no-claim step passes only with NO width record on uio[3].
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 

@@ -99,6 +99,7 @@ import run_onewire as RO                 # noqa: E402
 import bench_progs as BP                 # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "fpga", "host"))
 import part_judges as PJ                 # noqa: E402
+import pitw as PW                        # noqa: E402  (12-14) the v2.1 PIT width tests
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -900,6 +901,79 @@ def pace_mustfire(name, res):
     return p
 
 
+# ---- (12-14) THE v2.1 PIT WIDTH TESTS (fpga/host/pitw.py): a SNIFF run, then 'B' (the store) ----
+#: the arm's results, for the must-fire arms that re-judge them (no second simulation)
+PITW_RES = {}
+#: must-fire arm -> the pass arm whose result it re-judges against a WRONG expected width
+PITW_MF = {"pitw_lb_mf": "pitw_lb_bin_s0", "pitw_pico_mf": "pitw_pico_bin_s0"}
+
+
+def pitw_parse(out):
+    """tb_bench_core's RBK / PITL / PITE / PITDONE / PITHELD lines -> dict"""
+    mem = {int(a): int(v, 16) for a, v in re.findall(r"^RBK (\d+) ([0-9a-f]{2})$", out, re.M)}
+    lv = re.search(r"^PITL ([0-9a-f]{2})$", out, re.M)
+    done = re.search(r"^PITDONE (\d+)$", out, re.M)
+    held = re.search(r"^PITHELD (\d+)$", out, re.M)
+    return dict(store=bytes(mem.get(i, 0) for i in range(PW.STORE_BYTES)) if len(mem) == PW.STORE_BYTES
+                else None,
+                lv0=int(lv.group(1), 16) if lv else None,
+                log=[(int(c), int(m, 16)) for c, m in re.findall(r"^PITE (\d+) ([0-9a-f]{2})$", out, re.M)],
+                done=int(done.group(1)) if done else None, held=int(held.group(1)) if held else None)
+
+
+def pitw_judge_for(name):
+    def judge(res, d, dump, tmp):
+        t = PW.TESTS[name]
+        r = pitw_parse(res["out"])
+        p = []
+        if r["store"] is None:
+            return ["no store readback ('B': an RBK line per store byte)"]
+        if r["held"] is not None or r["done"] is None:
+            p.append("the glue held the chip at PIT cycle %s before stages 1-3 finished (the mark "
+                     "is too early)" % r["held"])
+        else:
+            ana = r["done"] - PW.budget_cycles(t)
+            print("    PIT: start levels %s, first edges %s" % (r["lv0"], r["log"][:3]))
+            print("    PIT: %d edges seen while it ran, stages 1-3 done at PIT cycle %d (%d after the budget 2^%d;"
+                  " the mark allows %d)" % (len(r["log"]), r["done"], ana, t["b"], PW.analysis_cycles(t)))
+        # 1. bit for bit against the golden of the capture the chip SAW
+        want, gres = PW.golden_records(r["log"], r["lv0"] or 0, t, PW.budget_cycles(t) + 10)
+        got = r["store"][PW.REC_AT:PW.REC_AT + 80]
+        if want is None:
+            print("    golden: %s" % gres.get("error"))
+        elif got != want:
+            p.append("records 40..119: chip %s != golden %s" % (got.hex(), want.hex()))
+        else:
+            print("    golden: records 40..119 bit-exact (wire %d %s)" % (PW.WIRE, got[30:40].hex()))
+        # 2. the loopback's export expectation (the desk prediction the bench compares against)
+        if t["src"] == "loop":
+            pr, _r = PW.predict(t)
+            if pr != got:
+                p.append("the export's predicted record %s != the chip's %s" % (pr and pr.hex(), got.hex()))
+        # 3. the host judge (the bench's: tolerance from s, the clock and, for the Pico, its ppm)
+        jp, det = PW.judge(r["store"], t)
+        print("    host judge: %s" % ({k: v for k, v in det.items() if k != "record"}))
+        p += jp
+        PITW_RES[name] = r
+        return p
+    return judge
+
+
+def pitw_mf_judge_for(name):
+    def judge(res, d, dump, tmp):
+        src = PITW_MF[name]
+        r = PITW_RES.get(src) or pitw_parse(res["out"])
+        if r["store"] is None:
+            return ["must-fire %s: no store to re-judge" % name]
+        t = PW.TESTS[src]
+        good, _d = PW.judge(r["store"], t)
+        mf = PW.mustfire(r["store"], t)
+        print("    must-fire (%s's result, every expected width + tol + 1 tick): %s"
+              % (src, "RED (good)" if not mf else "*** " + mf[0]))
+        return (["must-fire %s: its base result is not green: %s" % (name, good)] if good else []) + mf
+    return judge
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -914,12 +988,14 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
              "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
-             "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS}}
+             "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
+             **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
+             **{n: pitw_mf_judge_for(n) for n in PITW_MF}}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
             **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim",
-            **{n: v[0] for n, v in PACE_ARMS.items()}}
+            **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)
 #: + the arms that run in about a minute or two each; SLOW = the long ones (the NEC frames, 1-Wire,
@@ -927,7 +1003,10 @@ ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
 #: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
 SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
-             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812"]
+             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812",
+             # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
+             # must-fire (the glue's GEN + 'B' proof); the rest run here
+             *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf"]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 
@@ -936,6 +1015,12 @@ def dump_arm(name, d, vvp0, tmp):
           % (name, " ".join("%02x" % b for b in d["table"]),
              ", lag %d" % d["lag"] if d.get("lag") else ""))
     dump = os.path.join(tmp, "%s_bench.bin" % name)
+    if name in PITW_MF and PITW_MF[name] in PITW_RES:
+        # a PIT width must-fire on a result already simulated in this run: re-judged, not re-run
+        pr = DUMP_ARMS[name]({"out": ""}, d, dump, tmp)
+        for x in pr:
+            print("    *** " + x)
+        return ["%s: %s" % (name, x) for x in pr]
     runc = d["ncyc"] + sum(ph["ncyc"] + 100000 for ph in d.get("phases", [])[1:]) \
         + sum(PHASE_WAITS.get(name, [0]))
     res = sim(vvp0, d["img"], run_args(d, d["feed"], len(d["entries"]), ["+DUMP=%s" % dump]),

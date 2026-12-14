@@ -49,6 +49,9 @@ from toolchain import tool               # noqa: E402
 
 #: the glue's push and its checks (fpga/rtl/pe_bench_core.v: PUSH_CYC, FIRST_OFF, FEED_N)
 PUSH_CYC, FIRST_OFF, FEED_N = 14, 3, 1024
+#: (12-14) a LEVEL entry: the tag value that stands for flag bit 5 (`wire` ORs it into the flags
+#: byte), and the cycles it occupies in the schedule (pe_bench_core.v LVL_CYC)
+LVL, LVL_CYC = 0x20, 4
 OFF_MAX = (1 << 24) - 1
 ENTRY_BYTES = 5
 LOGGER = "fpga/sim/pushlog_mon.v"
@@ -355,6 +358,11 @@ def _programs():
         "onewire": dict(gen="run_onewire", name="ow_bench.hex", record=_ow_record,
                         table=[0, 0, 0, tbyte(OD, 2), tbyte(IN, 3), 0, 0, 0],
                         bench_plus=["+PEER=10"]),
+        # THE v2.1 PIT WIDTH TESTS (12-14, fpga/host/pitw.py): a SNIFF image (wire uio[3], budget
+        # 2^b, prescale s) and a schedule computed, not recorded: the loopback's LEVEL entries (the
+        # glue's GEN pin, board pin 0 -> uio[3], nothing wired) or the Pico's mark alone (its pulses
+        # on board pin 0 -> uio[3]; PEER 23 in the simulation). After the run, 'B' reads the store.
+        **{n: dict(pitw=n) for n in _pitw().TESTS},
     }
 
 
@@ -536,6 +544,7 @@ def problems(entries):
         p.append("%d entries > the buffer's %d" % (len(entries), FEED_N))
     prev_end = FIRST_OFF
     for i, (off, tag, byte, mark) in enumerate(entries):
+        lvl = tag == LVL                 # a LEVEL entry (the glue's GEN, 12-14): byte = the level
         if not 0 <= off <= OFF_MAX:
             p.append("entry %d: offset %d outside 24 bits" % (i, off))
         if off < prev_end:
@@ -543,9 +552,9 @@ def problems(entries):
                      % (i, off, prev_end))
         if mark and i != len(entries) - 1:
             p.append("entry %d: a mark that is not the last entry" % i)
-        if not (0 <= tag <= 3 and 0 <= byte <= 255):
+        if not ((0 <= tag <= 3 and 0 <= byte <= 255) or (lvl and byte in (0, 1) and not mark)):
             p.append("entry %d: tag %r / byte %r out of range" % (i, tag, byte))
-        prev_end = off + PUSH_CYC
+        prev_end = off + (LVL_CYC if lvl else PUSH_CYC)
     return p
 
 
@@ -676,11 +685,42 @@ def fill_data(entries, slots, data):
     return out
 
 
+def _pitw():
+    sys.path.insert(0, os.path.join(ROOT, "fpga", "host"))
+    import pitw                          # noqa: E402
+    return pitw
+
+
+def pitw_segfile(tmp, test):
+    """PEER 23's segments: "<level> <picoseconds>" per line (the Pico's PIO counts at 150 MHz)"""
+    W = _pitw()
+    path = os.path.join(tmp, "pwseg_%s.txt" % test["step"])
+    with open(path, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("".join("%d %.3f\n" % (l, n * 1e12 / W.PIO_HZ) for l, n in test["segs"]))
+    return path
+
+
+def _derive_pitw(name, tmp, vvp):
+    W = _pitw()
+    t = W.TESTS[name]
+    img = T.write("run_bench_core", tmp, "bench_%s.hex" % name, W.image(t))
+    entries = W.feed_entries(t)
+    plus = ["+RBK=1"]
+    if t["src"] == "pico":
+        plus += ["+PEER=23", "+PWPIN=%d" % W.BOARD_PIN_PICO, "+PWSEG=%s" % pitw_segfile(tmp, t)]
+    return dict(img=img, entries=entries, problems=problems(entries), ncyc=entries[-1][0],
+                table=W.table(t), bench_plus=plus, direct_rx=[], direct_out="", vvp=vvp, lag=0,
+                raw_pushes=[], data_slots=[], data_pos=None, loop_point=None,
+                rx_only=t["src"] == "pico", pitw=name)
+
+
 def derive(prog, tmp, vvp=None):
     """Write the program's image (under its own runner's scratch-generator id), record its push
     schedule on tb_t0, and return what the switchboard run needs."""
     P = _programs()[prog]
     extra = {}
+    if "pitw" in P:                      # a PIT width test (fpga/host/pitw.py): computed, no recording
+        return _derive_pitw(P["pitw"], tmp, vvp)
     if "phases_of" in P:                 # phases that are whole programs of their own (own image)
         phs = []
         for sub, wait in P["phases_of"]:

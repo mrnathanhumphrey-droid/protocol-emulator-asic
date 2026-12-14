@@ -58,7 +58,21 @@
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
+ *   +PEER=23              (12-14) A PULSE SOURCE -- the Pico 2's PIO in fpga/bench/pico/pulse_sweep.py --
+ *                         on board pin +PWPIN (default 0), from simulation time 0 (the Pico runs on
+ *                         its own, not from the release): +PWSEG=<file> holds +PWN lines "<level>
+ *                         <picoseconds>" (decimal), played in a loop; every duration is scaled by
+ *                         (1 + +PWPPM / 1e6) (the Pico's crystal against the board's, signed ppm).
+ *                         Real-time delays: the edges fall anywhere inside a board clock cycle.
  *                         Any other PEER: no peer.
+ *   (a table byte with bit 6: the glue's GEN pin -- its pad driven with the feed's LEVEL entries,
+ *    12-14; the monitor expects it driven with dut.gen while the run is live)
+ *   +RBK=1                (12-14) after the run, 'B': the chip's store (512 bytes) to the PC, then
+ *                         its checksum; prints RBK <addr> <hex> per byte. With a SNIFF image the
+ *                         bench also logs the PIT's view (tb_pit's): PITL <start levels>, PITE <pit
+ *                         cycle> <changed mask> per change of the masked synchronised bus, PITDONE
+ *                         <pit cycle> when stages 1-3 finish, PITHELD <pit cycle> if the glue held the
+ *                         chip first (the run's mark came too early: the results are not complete).
  *   +PULLUP=<hex>         board pins with a pull-up (an open-drain bus's resistor, a breakout's
  *                         own), OR-ed with AB21's (bit 3, always). Every other pin: PULLDOWN.
  *   +RISENS=<ns> / +RISECYC=<cycles>   (12-13) THE PULL-UP RISE: on the +PULLUP pins a released
@@ -286,6 +300,28 @@ module tb_bench_core;
         fail("READBACK", "'?' did not answer K + 13 bytes + a good checksum");
     end
   endtask
+  // 'B' (12-14): 'K', 512 store bytes, the checksum -> rbk_m[]; a bad answer is a failure of its own
+  reg  [7:0] rbk_m [0:PE_STORE_BYTES-1];
+  integer    rbkf;
+  task cmd_b;
+    begin
+      base = ngot; send("B");
+      t = 0;                       // 514 bytes at 10 x DIV cycles each, + the chip's reset and frames
+      while (ngot < base + PE_STORE_BYTES + 2 && t < (PE_STORE_BYTES + 40) * 10 * DIV + 60000) begin
+        @(negedge clk); t = t + 1;
+      end
+      sum = 8'h00;
+      for (i = 0; i < PE_STORE_BYTES; i = i + 1) begin
+        rbk_m[i] = (ngot > base + 1 + i) ? got[base + 1 + i] : 8'h00;
+        sum = sum + rbk_m[i];
+      end
+      sum = sum + ((ngot > base + 1 + PE_STORE_BYTES) ? got[base + 1 + PE_STORE_BYTES] : 8'h00);
+      if (ngot < base + PE_STORE_BYTES + 2 || got[base] != "K" || sum != 8'h00)
+        fail("RBK", "'B' did not answer K + 512 store bytes + a good checksum");
+      else $display("  B: K + %0d store bytes, checksum ok", PE_STORE_BYTES);
+      for (i = 0; i < PE_STORE_BYTES; i = i + 1) $display("RBK %0d %02x", i, rbk_m[i]);
+    end
+  endtask
   task expect_rep(input [7:0] r, input [7:0] want, input [8*12-1:0] tag, input [8*96-1:0] what);
     begin
       if (r == want) $display("  %0s: '%c'", what, r);
@@ -346,6 +382,7 @@ module tb_bench_core;
         else                     begin ce = 1'b0; cv = 1'b0; end
         exp_oe[mi] = exp_run && ((mm == 2'd2 && ce) || (mm == 2'd3 && mp < 8 && ce && !cv));
         exp_o[mi]  = (mm == 2'd2) ? cv : 1'b0;
+        if (tb_tbl[mi][6]) begin exp_oe[mi] = exp_run; exp_o[mi] = dut.gen; end   // GEN (12-14)
       end
       exp_oe_q = exp_oe; exp_o_q = exp_o; exp_run_q = exp_run; in_load_q = in_load;
     end
@@ -1113,6 +1150,61 @@ module tb_bench_core;
     ow_stk = {dut.chip.u_eng.lane_underrun[0], dut.chip.rx_drop_sticky,
               dut.chip.u_eng.config_err, dut.chip.tx_full_sticky};
 
+  // ---- the PIT's view (12-14, tb_pit's E / L lines): the masked synchronised bus from the PIT's
+  //      first cycle; PITDONE when stages 1-3 are done, PITHELD if the glue held the chip first ----
+  integer pit_pc = -1;
+  reg     pit_fin = 1'b0;
+  reg [7:0] pit_prev, pit_mk;
+  always @(posedge clk) begin
+    if (dut.chip_rst_n !== 1'b1) begin
+      if (pit_pc >= 0 && !pit_fin) begin $display("PITHELD %0d", pit_pc); pit_fin = 1'b1; end
+      pit_pc = -1;
+    end else if (dut.chip.pit_run === 1'b1 && !pit_fin) begin
+      pit_mk = (dut.chip.pit_mask == 8'h00) ? 8'hFF : dut.chip.pit_mask;
+      if (pit_pc < 0) begin
+        pit_pc = 0; pit_prev = dut.chip.uio_q1;
+        $display("PITL %h", dut.chip.uio_q1 & pit_mk);
+      end else begin
+        pit_pc = pit_pc + 1;
+        if (((dut.chip.uio_q1 ^ pit_prev) & pit_mk) != 8'h00)
+          $display("PITE %0d %h", pit_pc, (dut.chip.uio_q1 ^ pit_prev) & pit_mk);
+        if (dut.chip.u_s0.done === 1'b1) begin $display("PITDONE %0d", pit_pc); pit_fin = 1'b1; end
+      end
+      pit_prev = dut.chip.uio_q1;
+    end
+  end
+  // ---- PEER 23: the pulse source (the Pico's PIO), real-time, looped, from time 0 ----
+  integer   pw_n = 0, pw_pin = 0, pw_ppm = 0, pw_i, pw_fd, pw_r;
+  reg       pw_lv [0:4095];
+  real      pw_ps [0:4095];
+  reg [8*256-1:0] pw_file;
+  initial begin : pulse_src
+    integer lv; real d;
+    #1;
+    if (peer == 23) begin
+      if (!$value$plusargs("PWPIN=%d", pw_pin)) pw_pin = 0;
+      if (!$value$plusargs("PWPPM=%d", pw_ppm)) pw_ppm = 0;
+      if (!$value$plusargs("PWSEG=%s", pw_file)) pw_file = "none";
+      pw_fd = $fopen(pw_file, "r");
+      if (pw_fd == 0) $display("*** BENCH-FAIL PWSEG: %0s not readable", pw_file);
+      else begin
+        while (!$feof(pw_fd) && pw_n < 4096) begin
+          pw_r = $fscanf(pw_fd, "%d %f\n", lv, d);
+          if (pw_r == 2) begin pw_lv[pw_n] = lv; pw_ps[pw_n] = d; pw_n = pw_n + 1; end
+        end
+        $fclose(pw_fd);
+      end
+      $display("PULSESRC %0d segments on board pin %0d, %0d ppm", pw_n, pw_pin, pw_ppm);
+      if (pw_n > 0) begin
+        peer_oe[pw_pin] = 1'b1;
+        forever for (pw_i = 0; pw_i < pw_n; pw_i = pw_i + 1) begin
+          peer_v[pw_pin] = pw_lv[pw_i];
+          #(pw_ps[pw_i] * (1.0 + pw_ppm / 1.0e6) / 1000.0);
+        end
+      end
+    end
+  end
+
   // the peer and the dump run from the release (the monitor's run_armed), on falling edges,
   // after the monitor has sampled the pads
   always @(negedge clk) begin
@@ -1173,6 +1265,7 @@ module tb_bench_core;
     if (!$value$plusargs("NORUN=%d", norun)) norun = 0;
     if (!$value$plusargs("RELOADCHK=%d", reload)) reload = 0;
     if (!$value$plusargs("LOOP=%d", loopf)) loopf = 0;
+    if (!$value$plusargs("RBK=%d", rbkf)) rbkf = 0;
     if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
     if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
     if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
@@ -1270,7 +1363,10 @@ module tb_bench_core;
     cmd_r(64'h0000_0000_0000_001C, 0, rep); expect_rep(rep, "E", "IN12",   "R: IN on chip pin 12 (HI is PP only)");
     cmd_r(64'h0000_0000_0000_2222, 0, rep); expect_rep(rep, "E", "DUPPP",  "R: board pins 0 and 1 both PP on uio[2]");
     cmd_r(64'h0000_0000_0000_B1B2, 0, rep); expect_rep(rep, "E", "PACE2",  "R: two pacing pins (bit 7 on board pins 0 and 1)");
-    cmd_r(64'h0000_0000_0000_0071, 0, rep); expect_rep(rep, "E", "BIT6",   "R: bit 6 set (reserved)");
+    cmd_r(64'h0000_0000_0000_0071, 0, rep); expect_rep(rep, "E", "BIT6",   "R: bit 6 (GEN) on an OD entry");
+    cmd_r(64'h0000_0000_0000_5150, 0, rep); expect_rep(rep, "E", "GEN2",   "R: two GEN pins (bit 6 on board pins 0 and 1)");
+    cmd_r(64'h0000_0000_5000_0000, 0, rep); expect_rep(rep, "E", "GENAB21", "R: GEN on board pin 3 (AB21)");
+    cmd_r(64'h0000_0000_0000_0059, 0, rep); expect_rep(rep, "E", "GENUO",  "R: GEN on an IN to chip pin 9 (uo_out)");
     cmd_r(64'h0000_0000_0000_0029, 1, rep); expect_rep(rep, "E", "RCK",    "R: a good table, bad checksum");
     // two entries: offsets 3 and 17 (= 3 + 14), tag 0, 9F
     fx[0] = 8'h00; fx[1] = 8'h00; fx[2] = 8'h03; fx[3] = 8'h00; fx[4] = 8'h9F;
@@ -1282,7 +1378,14 @@ module tb_bench_core;
     cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "LPMARK", "F: the loop point on the mark entry");
     fx[3] = 8'h40; fx[8] = 8'h40;                             // two loop points (and no mark)
     cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "LPTWO", "F: two loop points");
+    fx[3] = 8'h20; fx[8] = 8'hA0;                             // a LEVEL entry flagged as the mark
+    cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "LVLMARK", "F: a LEVEL entry (bit 5) on the mark");
+    fx[3] = 8'h20; fx[7] = 8'h06; fx[8] = 8'h00;              // 6 < 3 + LVL_CYC (4) after a LEVEL entry
+    cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "LVLORDER", "F: an entry closer than LVL_CYC after a LEVEL entry");
+    fx[3] = 8'h10; fx[7] = 8'h11;                             // flag bit 4 (reserved)
+    cmd_f(1, 2, 0, rep); expect_rep(rep, "E", "FBIT4", "F: flag bit 4 set (reserved)");
     fx[3] = 8'h00; fx[8] = 8'h00;
+    base = ngot; send("B"); reply(rep); expect_rep(rep, "E", "BNOIMG", "B before any load");
     cmd_q;
     if ({rb[1], rb[2], rb[3], rb[4], rb[5], rb[6], rb[7], rb[8]} != 64'd0 || rb[13][3] || rb[9] != 0 || rb[10] != 0)
       fail("RB0", "after the refusals: the table or the feed is not empty (something was applied)");
@@ -1368,6 +1471,8 @@ module tb_bench_core;
         if (!loopf && (rb[13][0] || !rb[13][1])) fail("RUNST", "after the end: still live, or not marked ended");
         if (loopf && (rb[13][0] || !rb[13][2])) fail("RUNST", "after the loop's BREAK: still live, or loop not set");
       end
+      // ---- 4b. (12-14) the store readback ('B') after the run ----
+      if (rbkf) cmd_b;
       // ---- 5. a new load clears the table ----
       if (reload) begin
         cmd_load(rep); expect_rep(rep, "K", "RELOAD", "a second load");

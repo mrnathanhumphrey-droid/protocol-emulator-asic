@@ -50,7 +50,14 @@ THE WIRE (fpga/rtl/pe_bench_core.v header; every checksum: payload bytes + ck ==
   names the mode (`feed_mode`). An edge-paced config cannot loop.
   'G' flags                 bit 0 = loop
   '?'                       'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck
+  'B'                       (12-14) 'K', the chip's 512 store bytes, ck (a SNIFF run's results image)
   once-run end              'S' STATUS after the lane-0 RX bytes
+THE PIT WIDTH TESTS (12-14, fpga/host/pitw.py; configs pitw_*): a SNIFF image; a config with `gen`
+(board_pin) sets that pin's table bit 6 -- the glue's pulse generator drives the pad from the feed's
+LEVEL entries (flag bit 5) and the pad is the routed chip input (the loopback, nothing wired). After
+the once-run, `run` sends 'B', judges the results image with pitw.judge (the tolerance from s, the
+60 MHz clock and, for the Pico's steps, its ppm budget) and, for the loopback, compares the width
+record byte for byte with the config's `sim_record` (the simulation's).
 
 BOARD PINS (index 0..7): J11 B20, J11 A20, AA20 (SD CLK), AB21 (SD CMD, 4.7k pull-up), AB18 (DAT0),
 AA18 (DAT1), AB22 (DAT2), AA21 (DAT3).  CHIP PINS: uio[0..7] = 0..7, uo_out[0..3] = 8..11.
@@ -121,12 +128,14 @@ def tbyte(mode, pin):
 
 #: the table byte's PACING bit (12-13, the edge-paced feed): the glue counts this board pin's falls
 PACE_BIT = 0x80
+#: the table byte's GEN bit (12-14): the glue's pulse generator drives this (IN) board pin's pad
+GEN_BIT = 0x40
 
 
 def table_str(t):
-    return ", ".join("%s=%s%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
-                                    "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF),
-                                    " +PACE" if b & PACE_BIT else "")
+    return ", ".join("%s=%s%s%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
+                                      "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF),
+                                      " +PACE" if b & PACE_BIT else "", " +GEN" if b & GEN_BIT else "")
                      for i, b in enumerate(t))
 
 
@@ -162,6 +171,16 @@ def frame_f(wire_entries, bad=False):
 
 def frame_g(loop=False):
     return b"G" + bytes([1 if loop else 0])
+
+
+def parse_store(got):
+    """the 'B' answer ('K' + 512 bytes + ck) -> the 512 store bytes, or raise ValueError"""
+    from pe_isa import STORE_BYTES                 # the store size from the one encoder
+    if len(got) != STORE_BYTES + 2 or got[0:1] != b"K":
+        raise ValueError("'B' answered %d bytes (%r...): want 'K' + %d + ck" % (len(got), got[:4], STORE_BYTES))
+    if sum(got[1:]) & 0xFF:
+        raise ValueError("'B': the store bytes + ck do not sum to 0")
+    return bytes(got[1:1 + STORE_BYTES])
 
 
 def parse_readback(rb):
@@ -210,7 +229,7 @@ def load_config(path):
         cfg = json.load(fh)
     base = os.path.dirname(os.path.abspath(path))
     import load as L                                   # fpga/host/load.py: size + MAGIC checks
-    img = L.read_image(os.path.join(base, cfg["image"]))
+    img = L.read_image(os.path.join(base, cfg["image"]), sniff_ok=bool(cfg.get("pitw")))
     feed = read_hex_bytes(os.path.join(base, cfg["feed"])) if cfg.get("feed") else b""
     table = [tbyte(MODES[m], p) for m, p in cfg["table"]]
     if cfg.get("pace"):
@@ -220,6 +239,12 @@ def load_config(path):
         if cfg.get("loop"):
             raise ValueError("%s: an edge-paced feed cannot loop (the glue refuses 'G' loop)" % path)
         table[cfg["pace"]["board_pin"]] |= PACE_BIT
+    if cfg.get("gen"):
+        # THE GLUE'S PULSE GENERATOR (12-14): an IN pin whose pad the glue drives from LEVEL entries
+        gp = cfg["gen"]["board_pin"]
+        if not 0 <= gp < 8 or gp == 3 or (table[gp] >> 4) & 3 != MODES["IN"] or table[gp] & 0x8:
+            raise ValueError("%s: gen %r: an IN entry on a uio pin, not board pin 3" % (path, cfg["gen"]))
+        table[gp] |= GEN_BIT
     if cfg.get("phases"):
         # a phased config: phases[0]'s feed IS cfg["feed"] (the refusal test and readbacks use it)
         # A phase may carry its own `image` (a reload: BREAK, load, 'R' again) and its own
@@ -391,7 +416,7 @@ def cmd_export(a):
         BF.write_hex(os.path.join(out, "feed.hex"), d["entries"])
     part = PART.get(a.prog, {})
     cfg = dict(program=a.prog, image="image.hex", feed="feed.hex",
-               table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]],
+               table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]],   # (PACE / GEN: their keys)
                run_cycles=d["ncyc"], pushes=len(d["entries"]) - 1,
                expect_pc=part.get("expect_pc"), part_judge=part.get("part_judge"),
                data_slots=d.get("data_slots") or None,
@@ -416,6 +441,24 @@ def cmd_export(a):
         # window_peer.main(window_lo_cycles, window_hi_cycles, margin > window_band, ...)
         cfg.update(window_lo_cycles=W.SIM_LO, window_hi_cycles=W.SIM_HI, window_band=W.BAND,
                    window_derived=[W.GAP + W.LO, W.GAP + W.HI])
+    if d.get("pitw"):
+        # THE PIT WIDTH TESTS (12-14): the test's expectation and, for the loopback, the record the
+        # simulation predicts (run_bench_core checks the chip's equals it, bit for bit)
+        import pitw as PW
+        t = PW.TESTS[d["pitw"]]
+        if t["src"] == "loop":
+            cfg["gen"] = dict(board_pin=PW.BOARD_PIN_LB, note="the glue's pulse generator drives this pad "
+                              "(table bit 6); nothing may be wired to it")
+        rec, _res = PW.predict(t)
+        cfg["pitw"] = dict(test=d["pitw"], src=t["src"], s=t["s"], budget_b=t["b"], wire=PW.WIRE,
+                           expect=t["expect"], pico_step=t["step"] if t["src"] == "pico" else None,
+                           mark_cycles=PW.mark_cycles(t),
+                           sim_record=(rec[PW.REC_AT - 40 + 10 * PW.WIRE:][:10].hex()
+                                       if (rec is not None and t["src"] == "loop") else None),
+                           tolerance="loop: 1 tick; pico: 1 + (%d + W x %d ppm) / 2^s ticks; a BIN mean "
+                                     "+ 1/16" % (PW.EDGE_CYC, PW.PPM))
+        cfg["note"] = ("a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store "
+                       "('B') and judges the width record of uio[%d]" % PW.WIRE)
     if a.prog == "lan8720":
         import bench_progs as BP
         cfg["mdio_plan"] = BP.MdioLAN8720.plan()       # the part judge's per-address read plan
@@ -692,6 +735,10 @@ def cmd_run(a):
                 probs += [tag + x for x in check_readback(rb, pimg, table, pfeed, True)]
                 if st is not None and rb["status"] != st:
                     probs.append(tag + "readback status %02X != trailer %02X" % (rb["status"], st))
+            if cfg.get("pitw") and not a.dry_run:
+                probs += [tag + x for x in pitw_verdict(L, cfg, rec)]
+            elif cfg.get("pitw"):
+                L.send("B", b"B")
             pcs.append(pc)
             if rec["phases"]:
                 rec["phases"][n].update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
@@ -726,6 +773,27 @@ def cmd_run(a):
         write_record(a.record, rec)
         print("  record: %s" % rel(a.record))
     return 0 if rec["verdict"] in ("PASS", "DRY-RUN") else 1
+
+
+def pitw_verdict(L, cfg, rec):
+    """(12-14) the PIT width tests: 'B' -> the store -> pitw.judge (+ the loopback's sim_record)"""
+    import pitw as PW
+    L.send("B", b"B")
+    got = L.read(PW.STORE_BYTES + 2, timeout=REPLY_S)
+    try:
+        store = parse_store(got)
+    except ValueError as e:
+        rec["pitw"] = dict(error=str(e))
+        return [str(e)]
+    t = PW.TESTS[cfg["pitw"]["test"]]
+    p, det = PW.judge(store, t)
+    want = cfg["pitw"].get("sim_record")
+    got_rec = store[PW.REC_AT + PW.REC_BYTES * PW.WIRE:][:PW.REC_BYTES].hex()
+    if want and got_rec != want:
+        p.append("width record %s != the simulation's %s (the loopback is cycle-exact)" % (got_rec, want))
+    rec["pitw"] = dict(store=store.hex(), results=PW.parse(store), judge=det, sim_record=want)
+    print("  PIT width (%s): %s" % (cfg["pitw"]["test"], {k: v for k, v in det.items() if k != "record"}))
+    return p
 
 
 def write_record(path, rec):
@@ -909,6 +977,17 @@ def selftest():
         raise AssertionError("a data slot on the mark entry was accepted")
     except ValueError:
         pass
+    # ---- (12-14) the GEN bit and the 'B' answer ----
+    tg = [0, 0, 0x13 | GEN_BIT, 0, 0, 0, 0, 0]
+    assert table_str(tg).split(", ")[2] == "AA20 SD-CLK=IN:3 +GEN", table_str(tg)
+    st = bytes(i & 0xFF for i in range(STORE_BYTES))
+    assert parse_store(b"K" + st + bytes([ck(st)])) == st
+    for badb in (b"E", b"K" + st + bytes([(ck(st) + 1) & 0xFF]), b"K" + st):
+        try:
+            parse_store(badb)
+            raise AssertionError("a bad 'B' answer was accepted")
+        except ValueError:
+            pass
     print("BENCH-HOST selftest: ok")
     return 0
 

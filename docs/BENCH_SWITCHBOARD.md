@@ -107,6 +107,21 @@ Eight entries, one per board pin, each `{mode[1:0], chip_pin[3:0]}`:
 | `F` + length + entries + checksum | upload the feed buffer |
 | `G` + flags (loop / once) | release the chip, start the feeder |
 | `?` | read back: the table, the feed length, the image checksum, status bits (for the record) |
+| `B` (12-14) | the chip's STORE after a run: `K`, the 512 store bytes, a checksum. The chip is reset (the readback walk's rewind; the store is unreset) and held in load mode with no write, and its kind-7 frames go to the PC. `E` while a run is live or before an accepted load |
+
+### 2f. The PIT width tests' additions (12-14; a glue change: needs the rebuild HW-SB4)
+The v2.1 chip's capture prescaler and pulse-width class run on a **SNIFF image**, and a SNIFF image never
+runs the engine (`eng_run` has `~sniff`): the chip cannot make the pulses it measures, and its result is a
+results image in the store, which the glue had no way to send to the PC. Two small additions:
+- **GEN, the glue's pulse generator.** A feed entry with flag bit 5 (LEVEL) is not pushed: at its offset
+  the glue's `gen` line takes the entry's byte bit 0 (a LEVEL entry occupies 4 cycles of the schedule, a
+  push 14). A table byte with **bit 6** on an `IN` entry (a uio pin; never AB21; at most one) drives that
+  board pad push-pull with `gen` while the run is live, and the same pad -- read back through its input
+  buffer, as every IN pad -- is the routed chip input: a loopback through a real pad with nothing wired.
+  Refused: bit 6 on OD / PP / OFF, on a uo_out pin, on AB21, twice; a LEVEL entry on the mark.
+- **`B`, the store readback** (above): the results image (bytes 2, 28-29, the records at 40 + 10w, ...).
+Tests: `fpga/host/pitw.py` (loopback `pitw_lb_*`, the Pico sweep `pitw_pico_*`), arms in
+`fpga/sim/run_bench_core.py`, sheets B19 / B20.
 
 A host script `fpga/host/bench.py` runs one test from one config: load, route, feed, run, log, and pulls the
 DSLogic capture name into the same record.

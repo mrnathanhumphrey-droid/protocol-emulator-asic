@@ -1,0 +1,69 @@
+{
+  "program": "pitw_pico_bin_s0",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 1844632,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_pico_bin_s0",
+    "src": "pico",
+    "s": 0,
+    "budget_b": 16,
+    "wire": 3,
+    "expect": {
+      "kind": "BIN",
+      "L": 1,
+      "lo": [
+        600
+      ],
+      "hi": [
+        1200
+      ]
+    },
+    "pico_step": "bin_s0",
+    "mark_cycles": 1844632,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16"
+  }
+}

@@ -64,6 +64,18 @@
 //            An entry whose edge has already been passed by a LATER edge when it comes up (its
 //            edge's time is not kept) goes out at once and sets `late`. The mark entry is paced the
 //            same way (the run ends d cycles after its edge). LOOP + a pacing pin: 'G' refused.
+//   GEN      ⭐ THE PULSE GENERATOR (12-14, the v2.1 PIT width tests: a SNIFF image never runs the
+//            engine, so the chip cannot make the pulses it measures). A feed entry with flag bit 5
+//            (LVL) is NOT pushed: at its offset the glue's `gen` line takes the entry's byte bit 0.
+//            A table byte with bit 6 (GEN) on an IN entry drives that board pad PUSH-PULL with
+//            `gen` while the run is live, and the pad -- read back through its own input buffer,
+//            as every IN pad -- is the routed uio input: a loopback through a real pad, nothing
+//            wired. At most one GEN pin; IN on a uio pin only; never board pin 3 (AB21's pull-up).
+//            A LVL entry occupies LVL_CYC (4) cycles of the schedule (a push PUSH_CYC = 14).
+//   READBACK ⭐ 'B' (12-14): the chip's STORE to the PC after a run (a SNIFF run's results image).
+//            The chip is reset (the readback walk's rewind, HOST_INTERFACE "The readback
+//            contract"; the store is unreset) and held in load mode with no write: its kind-7
+//            frames (store bytes 0, 1, ...) go to the PC, 512 of them, then the chip is held again.
 //   HOST_RX  pe_fpga_core's decoder: 12-bit frames, LSB first, {marker, kind[2:0], data}. Every lane's
 //            (12-11; was lane 0's only)
 //            RX payload bytes go out of the board UART RAW. Status frames are OR-ed into `st_or`
@@ -76,12 +88,15 @@
 //            is kept in `lbuf`, the TABLE IS CLEARED, the chip stays HELD (it runs only on 'G').
 //            'E': image invalid (G refused) until a good load; the glue keeps listening for A5.
 //            A BREAK holds the chip at once (a live run stops; pads OFF).
-//   'R' t0..t7 ck          the table, t_i = {pace, 1'b0, mode[1:0], pin[3:0]} for board pin i
-//                          (pace = 1: board pin i is THE PACING PIN, see PACE; two refused).
+//   'R' t0..t7 ck          the table, t_i = {pace, gen, mode[1:0], pin[3:0]} for board pin i
+//                          (pace = 1: board pin i is THE PACING PIN, see PACE; two refused;
+//                          gen = 1: board pin i is THE GEN PIN, see GEN).
 //                          Refused while a run is live, on a bad checksum, or by the table check.
 //   'F' nH nL e.. ck       the feed: n (16-bit, big-endian) entries of 5 bytes each:
-//                            off[23:16] off[15:8] off[7:0] {mark, lp, 4'b0000, tag[1:0]} byte
+//                            off[23:16] off[15:8] off[7:0] {mark, lp, lvl, 3'b000, tag[1:0]} byte
 //                          lp = 1: THE LOOP POINT (12-11), at most one, never on the mark: see LOOP.
+//                          lvl = 1: a LEVEL entry (12-14, see GEN): not pushed, `gen` <= byte[0];
+//                          never the mark; the next entry may follow LVL_CYC (4) cycles later.
 //                          off = cycles after the release; mark = 1: the END / PERIOD entry
 //                          (not pushed; its offset ends a once-run or is a loop's period); it
 //                          must be the last entry. Checked as received: n <= FEED_N; off[0] >=
@@ -103,9 +118,12 @@
 //                          (A continuous stream -- I2S audio -- never lets its 2-deep queue drain,
 //                          so replaying the prefill each pass would push onto a full queue.)
 //                          Stopped only by a BREAK (then reload) or a new 'G'.
+//   'B'                    (12-14) the chip's store: 'K', then the 512 store bytes in address
+//                          order, then ck (the 512 bytes + ck sum to 0). 'E' while a run is
+//                          live, before an accepted load, or while a readback is running.
 //   '?'                    'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck   (15 bytes; ck makes the 13
 //                          bytes after 'K' plus ck sum to 0). t_i as sent (bit 7: the pacing
-//                          pin). FL = the accepted feed length,
+//                          pin; bit 6: the GEN pin). FL = the accepted feed length,
 //                          IMGCK = the accepted load's checksum byte, STATUS = st_or, RUNST =
 //                          {feed_mark, fifo_ovf, late, img_ok, table_ok, loop, ended, live}.
 //                          ⚠ During a live run the readback can interleave with forwarded RX
@@ -143,13 +161,15 @@ module pe_bench_core #(
 );
   //: the pads follow the chip's pins this many cycles late, in every mode (one register)
   localparam integer PAD_OUT_LAT = 1;
-  //: the feed buffer: 1024 entries x 35 bits ({mark, off[23:0], tag[1:0], byte}) = one RAMB36
+  //: the feed buffer: 1024 entries x 36 bits ({lvl, mark, off[23:0], tag[1:0], byte}) = one RAMB36
   //: (1K x 36) on a 7-series part. 1024 is the spec's "1024 entries is enough"; 10BASE-T's frame
   //: needs ~71 (69 bytes fed + the queue's priming), see fpga/sim/bench_feed.py.
   localparam integer FEED_N    = 1024;
   localparam integer FEED_AW   = 10;
   //: test/host_feed.vh's byte push: 2 x (2 + 3 + HF_HOLD-3) = 14 cycles with HF_HOLD = 5
   localparam integer PUSH_CYC  = 14;
+  //: GEN: a LEVEL entry's slot in the schedule (the feeder takes 3 cycles to fetch the next entry)
+  localparam integer LVL_CYC   = 4;
   //: host_feed.vh waits 3 cycles after PROG drops before the first push (CDC3)
   localparam integer FIRST_OFF = 3;
   //: as pe_fpga_core: cycles after the run's end before the status trailer, so the status frame
@@ -177,7 +197,9 @@ module pe_bench_core #(
   reg        go_ld;         // pulse: 'G' -- run the load sequence from lbuf, then release
 
   localparam [2:0] L_RST = 3'd0, L_PROG = 3'd1, L_PTR = 3'd2, L_PTR0 = 3'd3,
-                   L_BYTE = 3'd4, L_DONE = 3'd5, L_HOLD = 3'd6;
+                   L_BYTE = 3'd4, L_DONE = 3'd5, L_HOLD = 3'd6, L_RBK = 3'd7;
+  reg         go_rb;        // pulse: 'B' -- reset the chip, then hold it in load mode (READBACK)
+  reg         rb_mode;      // the sequence running is a readback's
   reg  [2:0]  lst;
   reg  [7:0]  lcnt;
   reg  [SB_W:0] laddr;
@@ -193,18 +215,18 @@ module pe_bench_core #(
     if (!rst_n) begin
       lst <= L_HOLD; lcnt <= 8'd0; laddr <= {(SB_W+1){1'b0}}; lph <= 3'd0;
       chip_rst_n <= 1'b0; prog <= 1'b0; ptr <= 1'b0; wr <= 1'b0;
-      ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0;
+      ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0; rb_mode <= 1'b0;
     end else if (hold) begin
       lst <= L_HOLD; chip_rst_n <= 1'b0; prog <= 1'b0; ptr <= 1'b0;
-      wr <= 1'b0; ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0;
-    end else if (go_ld) begin
-      lst <= L_RST; lcnt <= 8'd0; chip_rst_n <= 1'b0;
+      wr <= 1'b0; ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0; rb_mode <= 1'b0;
+    end else if (go_ld || go_rb) begin
+      lst <= L_RST; lcnt <= 8'd0; chip_rst_n <= 1'b0; rb_mode <= go_rb && !go_ld;
       prog <= 1'b0; ptr <= 1'b0; wr <= 1'b0; ldata <= 8'hFF; loading <= 1'b1; rel_q <= 1'b0;
     end else begin
       lcnt <= lcnt + 8'd1;
       case (lst)
         L_RST:  if (lcnt == 8'd15) begin chip_rst_n <= 1'b1; end
-                else if (lcnt == 8'd17) begin prog <= 1'b1; lst <= L_PROG; lcnt <= 8'd0; end
+                else if (lcnt == 8'd17) begin prog <= 1'b1; lst <= rb_mode ? L_RBK : L_PROG; lcnt <= 8'd0; end
         L_PROG: if (lcnt == 8'd3) begin ptr <= 1'b1; lst <= L_PTR;  lcnt <= 8'd0; end
         L_PTR:  if (lcnt == 8'd3) begin ptr <= 1'b0; lst <= L_PTR0; lcnt <= 8'd0; end
         L_PTR0: if (lcnt == 8'd3) begin lst <= L_BYTE; lph <= 3'd0; laddr <= {(SB_W+1){1'b0}}; end
@@ -227,8 +249,11 @@ module pe_bench_core #(
           if (prog) rel_q <= 1'b1;                 // == `rel`
           if (lcnt == 8'd4) loading <= 1'b0;       // byte held >= 4 cycles past WR
         end
-        L_HOLD: ;                                  // left only by `go_ld` (hold low)
-        default: lst <= L_RST;
+        L_HOLD: ;                                  // left only by `go_ld` / `go_rb` (hold low)
+        // READBACK: PROG high, no PTR, no WR -- the chip streams its store as kind-7 frames;
+        // `loading` stays 1 (the status OR and the run's payload path ignore the frames). Left
+        // by `hold` (the 512th byte, or a BREAK).
+        L_RBK:  ;
       endcase
     end
   end
@@ -238,6 +263,9 @@ module pe_bench_core #(
   reg        table_ok;       // a table has been accepted since the last load
   reg        pace_on;        // PACE: the accepted table names a pacing pin (edge-paced feed)
   reg  [2:0] pace_pin;       //       ... this board pin
+  reg        gen_on;         // GEN: the accepted table names a generator pin (bit 6) ...
+  reg  [2:0] gen_pin;        //      ... this board pin
+  reg        gen;            // the generator's level (LEVEL feed entries)
   // ⛔ THE ONLY PAD ENABLE: released by this glue's load, chip out of reset, a table accepted
   wire       run_ok = rel_q && chip_rst_n && table_ok;
 
@@ -295,6 +323,9 @@ module pe_bench_core #(
                  ((pm == M_PP && ce) || (pm == M_OD && p_uio && ce && !cv));
       o_d[pi]  = (pm == M_PP) ? cv : 1'b0;
       // ---- must-fire knobs (MF = 0 in every real build) ----
+      // GEN (12-14): the generator pin is driven push-pull with `gen` while the run is live;
+      // its table entry is IN, so the pad (read back) is also the routed uio input
+      if (gen_on && gen_pin == pi) begin oe_d[pi] = run_ok; o_d[pi] = gen; end
       if (MF == 1 && pi == 7 && rel_q && chip_rst_n) begin oe_d[pi] = 1'b1; o_d[pi] = uo_out[0]; end
       if (MF == 2 && loading && chip_rst_n)         begin oe_d[pi] = 1'b1; o_d[pi] = ldata[pi]; end
     end
@@ -379,6 +410,11 @@ module pe_bench_core #(
   reg         loop;
   reg         ended;
   reg         g_start;       // pulse, with go_ld: the feeder re-arms, st_or clears
+  reg         rbk_on;        // 'B': a store readback is running
+  reg  [SB_W:0] rbk_cnt;     //      store bytes forwarded so far
+  reg  [7:0]  rbk_sum;       //      their sum (the trailer is its negation)
+  // 'B' (12-14): the store's readback frames (kind 7), only while a readback runs
+  wire        f_rbk  = f_ok && !f_marker && f_kind == 3'd7 && rbk_on && lst == L_RBK;
   // replies: one byte ('K' / 'E'), or the readback / trailer sequences (below)
   reg         rp_req;
   reg  [7:0]  rp_data;
@@ -400,21 +436,28 @@ module pe_bench_core #(
   reg  [23:0]        f_lp_off, lp_off;
   reg  [1:0]  fe_tag;
   reg         fe_mark;
+  reg         fe_lvl;        // a LEVEL entry (GEN, 12-14)
   reg  [24:0] prev_end;
   reg         fw_en;
   reg  [FEED_AW-1:0] fw_a;
-  reg  [34:0] fw_d;
+  reg  [35:0] fw_d;
   wire        end_req;       // from the feeder: a once-run's end (after ST_SETTLE)
 
   // ⭐ THE TABLE CHECK (spec §2a), over the staged entries -- combinational, read at the checksum
   reg         tbl_bad;
   reg         r_pace;        // the staged table names a pacing pin (bit 7) ...
   reg  [2:0]  r_pace_pin;    // ... this one
+  reg         r_gen;         // the staged table names a GEN pin (bit 6) ...
+  reg  [2:0]  r_gen_pin;     // ... this one
   integer     ta, tb2;
   always @(*) begin
-    tbl_bad = 1'b0; r_pace = 1'b0; r_pace_pin = 3'd0;
+    tbl_bad = 1'b0; r_pace = 1'b0; r_pace_pin = 3'd0; r_gen = 1'b0; r_gen_pin = 3'd0;
     for (ta = 0; ta < 8; ta = ta + 1) begin
-      if (rstg[ta][6]) tbl_bad = 1'b1;                                            // reserved
+      if (rstg[ta][6]) begin                                                       // GEN
+        if (rstg[ta][5:4] != M_IN || rstg[ta][3] || ta == PAD_AB21) tbl_bad = 1'b1; // IN on uio, not AB21
+        if (r_gen) tbl_bad = 1'b1;                                                 // two GEN pins
+        r_gen = 1'b1; r_gen_pin = ta[2:0];
+      end
       if (rstg[ta][7]) begin                                                       // PACE
         if (r_pace) tbl_bad = 1'b1;                                                // two pacing pins
         r_pace = 1'b1; r_pace_pin = ta[2:0];
@@ -433,18 +476,27 @@ module pe_bench_core #(
 
   integer ci;
   always @(posedge clk) begin
-    go_ld <= 1'b0; g_start <= 1'b0; rp_req <= 1'b0; rb_req <= 1'b0; fw_en <= 1'b0;
+    go_ld <= 1'b0; go_rb <= 1'b0; g_start <= 1'b0; rp_req <= 1'b0; rb_req <= 1'b0; fw_en <= 1'b0;
     if (!rst_n) begin
       cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b0; img_ok <= 1'b0; img_ck <= 8'h00;
       live <= 1'b0; loop <= 1'b0; ended <= 1'b0; table_ok <= 1'b0; pace_on <= 1'b0; pace_pin <= 3'd0;
+      gen_on <= 1'b0; gen_pin <= 3'd0; rbk_on <= 1'b0; rbk_cnt <= {(SB_W+1){1'b0}}; rbk_sum <= 8'd0;
       feed_len <= 16'd0; feed_mark <= 1'b0; lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
       for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
     end else if (brk) begin
       // a BREAK: the chip held at once (a live run stops, pads OFF), the loader listens
-      cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b1; live <= 1'b0;
+      cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b1; live <= 1'b0; rbk_on <= 1'b0;
     end else begin
       if (end_req && live && !loop) begin
         hold <= 1'b1; live <= 1'b0; ended <= 1'b1;
+      end
+      // 'B': count the store bytes forwarded; after the last, hold the chip and send the sum
+      if (f_rbk) begin
+        rbk_cnt <= rbk_cnt + 1'b1; rbk_sum <= rbk_sum + f_data;
+        if (rbk_cnt == SB - 1) begin
+          rbk_on <= 1'b0; hold <= 1'b1;
+          rp_req <= 1'b1; rp_data <= 8'h00 - (rbk_sum + f_data);
+        end
       end
       if (rx_v) begin
         case (cs)
@@ -458,6 +510,14 @@ module pe_bench_core #(
               else begin cs <= C_FL1; fsum <= 8'd0; fbad <= 1'b0; end
             end else if (rx_b == "G") cs <= C_G;
             else if (rx_b == "?") rb_req <= 1'b1;
+            else if (rx_b == "B") begin                                 // (12-14) the store's readback
+              rp_req <= 1'b1;
+              if (live || !img_ok || rbk_on) rp_data <= "E";
+              else begin
+                rp_data <= "K"; hold <= 1'b0; go_rb <= 1'b1;
+                rbk_on <= 1'b1; rbk_cnt <= {(SB_W+1){1'b0}}; rbk_sum <= 8'd0;
+              end
+            end
             // anything else: ignored (as pe_fpga_core's listener)
           end
           // ---- the loader's frame (pe_fpga_core S_H2 / S_DATA / S_CK) ----
@@ -474,6 +534,7 @@ module pe_bench_core #(
               rp_data <= "K"; img_ok <= 1'b1; img_ck <= rx_b; brk_armed <= 1'b0;
               // ⛔ A NEW LOAD CLEARS THE TABLE (spec §2b)
               table_ok <= 1'b0; ended <= 1'b0; pace_on <= 1'b0; pace_pin <= 3'd0;
+              gen_on <= 1'b0; gen_pin <= 3'd0;
               for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
             end else begin
               rp_data <= "E";
@@ -488,6 +549,7 @@ module pe_bench_core #(
             rp_req <= 1'b1; cs <= C_IDLE;
             if ((rsum + rx_b == 8'd0 || ck_ign) && !tbl_bad) begin
               rp_data <= "K"; table_ok <= 1'b1; pace_on <= r_pace; pace_pin <= r_pace_pin;
+              gen_on <= r_gen; gen_pin <= r_gen_pin;
               for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= rstg[ci][5:0];
             end else begin
               rp_data <= "E";                       // nothing applied
@@ -509,8 +571,9 @@ module pe_bench_core #(
               3'd1: fe_off[15:8]  <= rx_b;
               3'd2: fe_off[7:0]   <= rx_b;
               3'd3: begin
-                fe_tag <= rx_b[1:0]; fe_mark <= rx_b[7];
-                if (rx_b[5:2] != 4'd0) fbad <= 1'b1;
+                fe_tag <= rx_b[1:0]; fe_mark <= rx_b[7]; fe_lvl <= rx_b[5];
+                if (rx_b[4:2] != 3'd0) fbad <= 1'b1;
+                if (rx_b[5] && rx_b[7]) fbad <= 1'b1;                    // a level entry is not the mark
                 if (rx_b[6]) begin                                       // the loop point
                   if (rx_b[7] || f_lp_seen) fbad <= 1'b1;                // not on the mark; one only
                   f_lp_seen <= 1'b1; f_lp_idx <= fe_kk[FEED_AW-1:0]; f_lp_off <= fe_off;
@@ -522,9 +585,9 @@ module pe_bench_core #(
                 fe_b <= 3'd0;
                 if (fe_kk < FEED_N) begin
                   fw_en <= 1'b1; fw_a <= fe_kk[FEED_AW-1:0];
-                  fw_d  <= {fe_mark, fe_off, fe_tag, rx_b};
+                  fw_d  <= {fe_lvl, fe_mark, fe_off, fe_tag, rx_b};
                 end
-                prev_end <= {1'b0, fe_off} + PUSH_CYC;
+                prev_end <= {1'b0, fe_off} + (fe_lvl ? LVL_CYC : PUSH_CYC);
                 last_mark <= fe_mark;
                 fe_kk <= fe_kk + 16'd1;
                 if (fe_kk == flen - 16'd1) cs <= C_FCK;
@@ -558,8 +621,8 @@ module pe_bench_core #(
   end
 
   // ============================================================ the feeder
-  reg  [34:0] fmem [0:FEED_N-1];
-  reg  [34:0] fb_q;
+  reg  [35:0] fmem [0:FEED_N-1];
+  reg  [35:0] fb_q;
   reg  [FEED_AW-1:0] fb_ra;
   always @(posedge clk) begin
     if (fw_en) fmem[fw_a] <= fw_d;
@@ -567,16 +630,18 @@ module pe_bench_core #(
   end
 
   localparam [3:0] F_IDLE = 4'd0, F_PF1 = 4'd1, F_PF2 = 4'd2, F_ARMD = 4'd3, F_WAIT = 4'd4,
-                   F_PUSH = 4'd5, F_LP1 = 4'd6, F_LP2 = 4'd7, F_SETTLE = 4'd8, F_DONE = 4'd9;
+                   F_PUSH = 4'd5, F_LP1 = 4'd6, F_LP2 = 4'd7, F_SETTLE = 4'd8, F_DONE = 4'd9,
+                   F_LVL = 4'd10;
   reg  [3:0]  fs;
   reg  [3:0]  fph;
   reg  [39:0] rt;            // cycles since the release: after the release edge P0 it holds 1,
                              // so at edge Pk its (old) value is k
   reg  [39:0] base;          // loop: the start of the current pass
-  reg  [34:0] cur, nxt;
+  reg  [35:0] cur, nxt;
   reg  [10:0] fidx;
   reg         late;          // sticky: a push went out after its cycle
   reg  [15:0] npush;         // bytes pushed this run
+  reg  [15:0] nlvl;          // LEVEL entries applied this run (GEN)
   reg  [8:0]  settle;
   reg         end_q;
   // PACE: the falls of the pacing pin since the release, and the cycle (rt's old value) the glue
@@ -612,7 +677,7 @@ module pe_bench_core #(
     if (!rst_n || brk || g_start) begin
       fs <= g_start ? F_PF1 : F_IDLE; fb_ra <= {FEED_AW{1'b0}}; fidx <= 11'd0;
       base <= 40'd0; fph <= 4'd0; p_wr <= 1'b0; p_nib <= 4'd0; p_tag <= 2'd0;
-      settle <= 9'd0; npush <= 16'd0;
+      settle <= 9'd0; npush <= 16'd0; nlvl <= 16'd0; gen <= 1'b0;
       if (!rst_n || g_start) late <= 1'b0;
     end else begin
       if (rel) rt <= 40'd1;
@@ -631,8 +696,13 @@ module pe_bench_core #(
             end
           end else if (!e_wait && rt >= due) begin
             if (rt != due) late <= 1'b1;
-            p_nib <= cur[7:4]; p_tag <= cur[9:8];              // HIGH NIBBLE FIRST, tag with it
-            fph <= 4'd1; fs <= F_PUSH;
+            if (cur[35]) begin                                 // GEN: a LEVEL entry, no push
+              gen <= cur[0];
+              fph <= 4'd1; fs <= F_LVL;
+            end else begin
+              p_nib <= cur[7:4]; p_tag <= cur[9:8];            // HIGH NIBBLE FIRST, tag with it
+              fph <= 4'd1; fs <= F_PUSH;
+            end
             fb_ra <= fidx[FEED_AW-1:0] + 1'b1;                 // prefetch the next entry
           end
         end
@@ -654,6 +724,15 @@ module pe_bench_core #(
             end
             default: ;
           endcase
+        end
+        // GEN: the next entry lands in fb_q two edges after the prefetch; LVL_CYC = 4 >= 3
+        F_LVL: begin
+          fph <= fph + 4'd1;
+          if (fph == 4'd2) begin
+            fph <= 4'd0; nlvl <= nlvl + 16'd1;
+            if ({5'd0, fidx} + 16'd1 >= feed_len) fs <= F_DONE;
+            else begin cur <= fb_q; fidx <= fidx + 11'd1; fs <= F_WAIT; end
+          end
         end
         F_SETTLE: begin
           settle <= settle + 9'd1;
@@ -701,14 +780,14 @@ module pe_bench_core #(
   always @(*) begin
     case (sq_i)
       4'd0:  rb_byte = "K";
-      4'd1:  rb_byte = {pace_on && pace_pin == 3'd0, 1'b0, tbl[0]};
-      4'd2:  rb_byte = {pace_on && pace_pin == 3'd1, 1'b0, tbl[1]};
-      4'd3:  rb_byte = {pace_on && pace_pin == 3'd2, 1'b0, tbl[2]};
-      4'd4:  rb_byte = {pace_on && pace_pin == 3'd3, 1'b0, tbl[3]};
-      4'd5:  rb_byte = {pace_on && pace_pin == 3'd4, 1'b0, tbl[4]};
-      4'd6:  rb_byte = {pace_on && pace_pin == 3'd5, 1'b0, tbl[5]};
-      4'd7:  rb_byte = {pace_on && pace_pin == 3'd6, 1'b0, tbl[6]};
-      4'd8:  rb_byte = {pace_on && pace_pin == 3'd7, 1'b0, tbl[7]};
+      4'd1:  rb_byte = {pace_on && pace_pin == 3'd0, gen_on && gen_pin == 3'd0, tbl[0]};
+      4'd2:  rb_byte = {pace_on && pace_pin == 3'd1, gen_on && gen_pin == 3'd1, tbl[1]};
+      4'd3:  rb_byte = {pace_on && pace_pin == 3'd2, gen_on && gen_pin == 3'd2, tbl[2]};
+      4'd4:  rb_byte = {pace_on && pace_pin == 3'd3, gen_on && gen_pin == 3'd3, tbl[3]};
+      4'd5:  rb_byte = {pace_on && pace_pin == 3'd4, gen_on && gen_pin == 3'd4, tbl[4]};
+      4'd6:  rb_byte = {pace_on && pace_pin == 3'd5, gen_on && gen_pin == 3'd5, tbl[5]};
+      4'd7:  rb_byte = {pace_on && pace_pin == 3'd6, gen_on && gen_pin == 3'd6, tbl[6]};
+      4'd8:  rb_byte = {pace_on && pace_pin == 3'd7, gen_on && gen_pin == 3'd7, tbl[7]};
       4'd9:  rb_byte = feed_len[15:8];
       4'd10: rb_byte = feed_len[7:0];
       4'd11: rb_byte = img_ck;
@@ -753,7 +832,8 @@ module pe_bench_core #(
   // ⭐ 12-11: EVERY lane's payload (kind = the lane, 0..4), not lane 0's only: CAN receives on
   // CAN_LANE (1), RS-485's receive lane is 1. A parked lane pushes nothing, so a lane-0 program's
   // stream is unchanged. (A glue change: the switchboard needs a REBUILD.)
-  wire       f_chip  = f_ok && !f_marker && f_kind <= 3'd4 && !loading;   // any lane's payload
+  wire       f_lane  = f_ok && !f_marker && f_kind <= 3'd4 && !loading;   // any lane's payload
+  wire       f_chip  = f_lane || f_rbk;
   reg        pend_v;
   reg [7:0]  pend_d;
   wire       c_push  = !sq_push && (pend_v || f_chip);

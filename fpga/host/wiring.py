@@ -399,6 +399,45 @@ SHEETS["usb"] = dict(
     checks=["the breakout's colours against its silkscreen; VBUS isolated"],
     notes="needs the rebuilt switchboard (PP feedback + the HI pin); the host's enumeration is the judge.")
 
+# (12-14) THE v2.1 PIT WIDTH TESTS (fpga/host/pitw.py): one sheet per family; every config of the
+# family has the same wiring (the notes list them and their Pico step)
+SHEETS["pitw_lb_bin_s0"] = dict(
+    test="B19 PIT width LOOPBACK: the glue's pulse generator into the PIT capture (v2.1 EN_PITW)",
+    part="none: the switchboard's own generator (pe_bench_core.v GEN) drives the AA20 pad; the chip "
+         "samples that pad (IN, uio[3]) through its input buffer",
+    place="nothing on the breadboard",
+    pins={2: ("NOTHING -- the glue drives this pad itself (push-pull, table bit 6 GEN): leave AA20 "
+              "unconnected; a DSLogic probe on it is optional (it shows the generated pulses)", "-")},
+    power="none",
+    pullups="none",
+    extra=["the four configs, one run each (`bench.py run` reads the results with 'B' and judges them): "
+           "pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), pitw_lb_val_s3 (s 3: 2,400..4,800-cycle "
+           "highs at a 48,000-cycle period -> VAL), pitw_lb_sep_in_s2 (s 2: 40 / 61 ticks -> BIN, just "
+           "inside b > 1.5 a), pitw_lb_sep_out_s2 (s 2: 40 / 60 ticks = 1.5 a -> NO width record)",
+           "a Pico left wired to J11 B20 from the sweep does no harm here: the loopback uses AA20"],
+    checks=["AA20 (sniffer CLK) has nothing attached: the glue drives it push-pull while the run is live"],
+    notes="needs the HW-SB4 bitstream (the GEN generator and the 'B' readback are glue changes of 12-14). "
+          "Cycle-exact: each run's width record must equal the config's sim_record byte for byte, and "
+          "pass the tolerance judge (1 tick).")
+SHEETS["pitw_pico_bin_s0"] = dict(
+    test="B20 PIT width PICO SWEEP: PIO pulses across the prescaler range (v2.1 EN_PITW)",
+    part="the Pico 2 (fpga/bench/pico/pulse_sweep.py: one PIO state machine at 150 MHz)",
+    place="the Pico in rows 2-21; the 330 ohm in the breadboard between GP15's row and the jumper",
+    pins={0: ("330 ohm -> Pico GP15 (pin 20, left row 21)", "M")},
+    power="the Pico from USB; Pico GND (pin 18, left row 19) joined to J11 pin 1",
+    pullups="none (the Pico drives the line push-pull; the chip pin is IN)",
+    extra=["per step: start the Pico FIRST -- `mpremote connect COM4 exec \"import pulse_sweep; "
+           "pulse_sweep.main('<step>', 20)\"` -- then `bench.py run` the step's config within its 20 s; "
+           "the Pico prints `stall 0` at the end (stall 1: the run does not count)",
+           "steps -> configs: bin_s0 -> pitw_pico_bin_s0; edge_in_s3 -> pitw_pico_edge_in_s3; edge_out_s3 -> "
+           "pitw_pico_edge_out_s3; servo3ms -> pitw_pico_ovf_s0 AND pitw_pico_val_s1 (the same pulses at "
+           "s 0 and s 1); below_s6 -> pitw_pico_below_s6",
+           "copy the script once: `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`"],
+    checks=["S1", "the 330 ohm in series on GP15 (a Pico pin against a pad that is OFF has no path; the "
+            "resistor limits a wiring mistake to 10 mA)"],
+    notes="needs the HW-SB4 bitstream ('B'). Judged by tolerance only: 1 + (2 + W x 100 ppm) / 2^s ticks "
+          "(+1/16 on a BIN mean); a no-claim step passes only with NO width record on uio[3].")
+
 SHEETS["10baset_loop"]["notes"] = (
     "the frame every 16 ms with an NLP each period (link pulses 8-24 ms apart, so the "
     "NIC brings the link up). Judge on the PC: Wireshark shows the frame dest ff:ff:ff:ff:ff:ff "
