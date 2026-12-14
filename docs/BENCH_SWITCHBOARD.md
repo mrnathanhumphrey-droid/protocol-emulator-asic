@@ -62,7 +62,8 @@ Eight entries, one per board pin, each `{mode[1:0], chip_pin[3:0]}`:
   IRIG, I2S, Manchester, SPI master, I2C master) pop on the chip's own clock, so the simulated schedule is
   the real one. A program whose pops wait on a peer's edge needs either a margin (push one slot early, the
   queues are 2 deep) or a schedule anchored to that edge, as the 1-Wire glue anchors to the first DQ fall.
-- **The edge-paced feed (built 12-13, HW-SB3).** Measured on the bench 12-13: on the MB85RC256V breakout's
+- **The edge-paced feed (glue + simulation done 12-13; the bitstream HW-SB3 is NOT built yet: the
+  rebuild waits for the merge of the locked v2.1 src, tag v2.1-lock).** Measured on the bench 12-13: on the MB85RC256V breakout's
   own 10k pull-ups each SCL bit ran ~1.3 + 3.6 / kΩ cycles longer than in the recording (the chip parks
   each clocked shift on the OBSERVED SCL rise, which the pull-up's RC delays), and the drift accumulates
   over the run: the time-paced schedule's 1,500-cycle lag (`bench_feed.lagged`) is used up after ~40
@@ -89,7 +90,11 @@ Eight entries, one per board pin, each `{mode[1:0], chip_pin[3:0]}`:
     however late that fall comes. Used by **i2cfram** and **ina233** (the I2C programs that write);
     i2cread (a gate arm) and every other program stay time-paced.
   - **Proven in simulation** (`run_bench_core`, `tb_bench_core.v +RISECYC`: an inertial pull-up rise on
-    the +PULLUP pins): see the PACE arms in `fpga/sim/run_bench_core.py` and FPGA_BRINGUP HW-SB3.
+    the +PULLUP pins): the PACE arms in `fpga/sim/run_bench_core.py` -- i2cfram passes at the
+  plain-10k rise (RISECYC 32) and at 30k (104), ina233 at 10k; the OLD time-paced feed goes TX-full
+  at 10k, and at the 12-13 fail capture's own bit (RISECYC 26) it reproduces that failed run's PC
+  bytes exactly. A push LATE past the byte window is not a fault on an I2C master (its SHIFT waits
+  for the byte): only the early side (TX-full) is.
 - It can **loop** the buffer (agent 3's sims cycle a pattern), or run it once.
 - Underrun and `tx_full_sticky` are reported back to the PC at the end of a run, and a run with either set
   is marked "does not count", as in the sims.
