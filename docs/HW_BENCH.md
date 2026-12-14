@@ -226,6 +226,33 @@ hardware.
 - **Pad current**: every switchboard pad is DRIVE 8 (8 mA). A load that would pull more gets a series
   resistor sized in its sheet (the MagJack: 2 x 220 ohm; the IR LED: 270 ohm).
 
+### How every new wiring is done (Nathan's rule, 12-14) -- THIS IS HOW IT IS DONE
+
+1. **All jumpers come fully off the breadboard** before a new test. Nothing is carried over from the last wiring.
+2. **Agent 2 names the next part** (what it is, what the test proves).
+3. **We discuss the layout** -- which row each of the part's pins lands in, checked against Nathan's photo and
+   orientation ("A0 on row 50 going up") -- **until agent 2 is 100% sure**.
+4. **Only then: one table, FPGA pin -> breadboard row -> part pin**, in board order (J11 pin 1, 2, 3, 4, then
+   the sniffer pins), plus a row map of the part, plus any on-board jumpers / resistors by row. No vague
+   "wire X to Y" lists; no table until the rows are known.
+
+The model (B2 SPI FRAM, 12-14):
+
+| Row | 25 | 26 | 27 | 28 | 29 | 30 | 31 | 32 |
+|---|---|---|---|---|---|---|---|---|
+| Pin | VCC | GND | HOLD | SCK | MISO | MOSI | CS | WP |
+
+| # | Board end (F) | Row (M) | Pin |
+|---|---|---|---|
+| 1 | J11 pin 1 (board edge) | 26 | GND |
+| 2 | J11 pin 2 | 25 | VCC |
+| 3 | J11 pin 3 | 28 | SCK |
+| 4 | J11 pin 4 (inner pin) | 30 | MOSI |
+| 5 | sniffer CLK (AA20) | 31 | CS |
+| 6 | sniffer DAT0 (AB18) | 29 | MISO |
+
+Plus: 27 -> 25 (HOLD), 32 -> 25 (WP), 10k 31 -> 25 (CS).
+
 <!-- WIRING-SHEETS BEGIN (fpga/host/wiring.py) -->
 
 ## 9. Wiring sheets (generated from each config.json by `fpga/host/wiring.py`; do not edit by hand)
