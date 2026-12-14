@@ -40,6 +40,9 @@
   "pushes": 7,
   "expect_pc": "EF 40 18 EF 40 18 EF 40 18",
   "part_judge": "spiflash_jedec",
-  "sim_pc": "EF 40 18 EF 40 18 EF 40 18",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": "EF 40 18 EF 40 18 EF 40 18 EF 40 18",
   "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
 }
