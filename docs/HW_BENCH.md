@@ -596,7 +596,7 @@ Part: PCM5102A module (pins VIN, GND, LCK, DIN, BCK, SCK; back jumpers H1L FLT, 
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/i2s_tone/config.json --record fpga/bench/switchboard/records/i2s_tone_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/i2s_tone/config.json --record <that record>`.
-- **Notes**: 48.08 kHz (BCK 1.538 MHz = 32 fS): the PLL mode has no 8 kHz entry (TI SLAS859C Table 11), so the 8 kHz `i2s` config can only be judged on the DSLogic. A 1 kHz square wave at -18 dBFS; the run loops (--seconds, default 30).
+- **Notes**: PASSED 12-13: capture judge 864 words (records/i2s_tone_2026-12-13.json, captures/i2s_tone_2026-12-13.dsl); HEARD over a 30.0 s loop (records/i2s_tone_2026-12-13_heard.json). First power-up from the Pico 3V3 alone: LED on, Pico alive. The bench module: 6-pin header in the breadboard (VIN GND LCK DIN BCK SCK), SCK jumpered to GND; the 9 side holes need no pins (H1L-H4L set FLT/DEMP/XSMT/FMT). 48.08 kHz (BCK 1.538 MHz = 32 fS): the PLL mode has no 8 kHz entry (TI SLAS859C Table 11), so the 8 kHz `i2s` config can only be judged on the DSLogic. A 1 kHz square wave at -18 dBFS; the run loops (--seconds, default 30).
 
 ### B7 NEC IR TX, the whole frame on the 38 kHz carrier (HW-12) -- `nec_carrier_full`
 

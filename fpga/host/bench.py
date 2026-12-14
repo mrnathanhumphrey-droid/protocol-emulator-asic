@@ -460,7 +460,9 @@ class Link:
             got += self.s.read(n - len(got))
         return got
 
-    def drain(self, idle=DRAIN_IDLE_S, total=RUN_TIMEOUT_S):
+    def drain(self, idle=DRAIN_IDLE_S, total=RUN_TIMEOUT_S, hold=False):
+        """hold=True (a LOOP run): read for the whole `total`, never stop early -- a loop program
+        that sends the PC nothing (the I2S tone, WS2812, ...) must still run its full --seconds."""
         if self.dry:
             return b""
         got, t0, last = b"", time.time(), time.time()
@@ -469,6 +471,8 @@ class Link:
             if b:
                 got += b
                 last = time.time()
+            elif hold:
+                continue
             elif got and time.time() - last > idle:
                 break
             elif not got and time.time() - t0 > 2.0:
@@ -628,7 +632,10 @@ def cmd_run(a):
                 probs.append(tag + "G answered %r" % r)
                 raise RuntimeError("G refused")
             if a.loop:
-                out = L.drain(idle=a.seconds + 1, total=a.seconds) if not a.dry_run else b""
+                t_loop = time.time()
+                out = L.drain(idle=a.seconds + 1, total=a.seconds, hold=True) if not a.dry_run else b""
+                print("  loop ran %.1f s" % (time.time() - t_loop))
+                rec["loop_ran_s"] = round(time.time() - t_loop, 2)
                 L.brk()                                     # stops the chip, pads OFF
                 pc, st = out, None
             else:

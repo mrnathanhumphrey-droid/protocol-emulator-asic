@@ -158,7 +158,7 @@ SHEETS = {
                "earbuds / an amplifier on the 3.5 mm jack, LOW volume first"],
         checks=["first power-up: the module alone on J11 3V3, nothing else connected: the board's "
                 "3V3 must stay up (the board's power LED) -- no hidden short"],
-        notes="48.08 kHz (BCK 1.538 MHz = 32 fS): the PLL mode has no 8 kHz entry (TI SLAS859C "
+        notes="PASSED 12-13: capture judge 864 words (records/i2s_tone_2026-12-13.json, captures/i2s_tone_2026-12-13.dsl); HEARD over a 30.0 s loop (records/i2s_tone_2026-12-13_heard.json). First power-up from the Pico 3V3 alone: LED on, Pico alive. The bench module: 6-pin header in the breadboard (VIN GND LCK DIN BCK SCK), SCK jumpered to GND; the 9 side holes need no pins (H1L-H4L set FLT/DEMP/XSMT/FMT). 48.08 kHz (BCK 1.538 MHz = 32 fS): the PLL mode has no 8 kHz entry (TI SLAS859C "
               "Table 11), so the 8 kHz `i2s` config can only be judged on the DSLogic. A 1 kHz "
               "square wave at -18 dBFS; the run loops (--seconds, default 30)."),
     "10baset_loop": dict(
