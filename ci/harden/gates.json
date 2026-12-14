@@ -13,7 +13,8 @@
     "_why": "global-route resource usage is what separated the runs that routed from the one that did not: every routed run on this flow read <= 66.19 % (kh27a_c025rc), today's e72e47f read 73.47 % and reached 82k DRT violations after 4 passes. Total overflow alone does not separate them (kh27a_a0_027rh routed at overflow 9,712; e72e47f failed at 8,007), so it is reported, not gated."
   },
   "J3": {
-    "drt_pass_max": {"0": 45000, "3": 5000},
+    "drt_pass_max": {"0": 55000, "3": 5000},
+    "_v21_9": "12-14 (branch a1/v21-9 only): pass 0 45,000 -> 55,000. Run 49396173691 (fa4c2f7, coef 0.026) read 49,895 at pass 0 and routed to 0 violations (passes [49895, 25390, 23146, 1589, 96, 12, 12, 0], repair passes ending 0); the gate is read after the router finishes, so it failed a clean route. Pass 3 stays 5,000 (that run: 1,589; the run that did not route, e72e47f: 83,554).",
     "_why": "detailed-routing violations at the end of pass 0 were 15k-38k on every routed run and 90,229 on e72e47f; at pass 3 the routed runs were <= 4,020 (rec_025m5h25) and e72e47f 83,554. A count above the line at that pass stops the job instead of grinding through 64 passes."
   },
   "J4": {
