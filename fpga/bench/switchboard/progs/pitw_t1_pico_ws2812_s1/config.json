@@ -36,7 +36,7 @@
       0
     ]
   ],
-  "run_cycles": 7536864,
+  "run_cycles": 13296864,
   "pushes": 0,
   "expect_pc": null,
   "part_judge": null,
@@ -71,7 +71,7 @@
       ]
     },
     "pico_step": "ws2812",
-    "mark_cycles": 7536864,
+    "mark_cycles": 13296864,
     "sim_record": null,
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
     "what": "the Pico's WS2812 at s 1: BIN 36 / 40, MANCHESTER 4 / 40 in the desk study -- the claim moves with the sampling phase (WS2812 needs the width class FIRST: v2.2's tier 1)"

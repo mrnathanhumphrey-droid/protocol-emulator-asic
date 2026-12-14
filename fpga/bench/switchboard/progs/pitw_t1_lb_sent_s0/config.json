@@ -36,7 +36,7 @@
       0
     ]
   ],
-  "run_cycles": 1810168,
+  "run_cycles": 2910168,
   "pushes": 55,
   "expect_pc": null,
   "part_judge": null,
@@ -60,7 +60,7 @@
       "cls": "NRZ_ASYNC"
     },
     "pico_step": null,
-    "mark_cycles": 1810168,
+    "mark_cycles": 2910168,
     "sim_record": "62800b40006132360007",
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
     "what": "SENT tick 3 us at s 0: v2's NRZ_ASYNC claims it first"

@@ -574,7 +574,7 @@ Part: none: the switchboard's generator (pe_bench_core.v GEN) plays the frames o
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_lb_ws2812_s0/config.json --record fpga/bench/switchboard/records/pitw_t1_lb_ws2812_s0_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_lb_ws2812_s0/config.json --record <that record>`.
-- **Notes**: needs HW-SB4 (GEN + 'B'). A pass: the run prints `PIT width (...)` with the expected claim, the record == sim_record, and `self-check: bit-exact` (the golden on the chip's own stored capture).
+- **Notes**: needs HW-SB4 (GEN + 'B'). A pass: the run prints `PIT width (...)` with the expected claim, the record == sim_record.
 
 ### B22 V21-9 tier 1 PICO FRAMES: real DShot300 / DShot150 / SENT / WS2812 frames from PIO -- `pitw_t1_pico_dshot300_s0`
 
@@ -597,7 +597,7 @@ Part: the Pico 2 (fpga/bench/pico/pulse_sweep.py: one PIO state machine at 150 M
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_pico_dshot300_s0/config.json --record fpga/bench/switchboard/records/pitw_t1_pico_dshot300_s0_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_pico_dshot300_s0/config.json --record <that record>`.
-- **Notes**: needs HW-SB4 ('B'). Judged by tolerance (1 + (2 + W x 100 ppm) / 2^s ticks, +1/16 on a BIN mean) AND the self-check (the golden on the chip's own stored capture == its records, byte for byte).
+- **Notes**: needs HW-SB4 ('B'). Judged by tolerance (1 + (2 + W x 100 ppm) / 2^s ticks, +1/16 on a BIN mean) (the record's `selfcheck` line is information only: stage 3 owns store 128..135).
 
 ### B23 V21-9 tier 1 on a REAL ESC's signal line: DShot300 / DShot150, stop + beacon frames only -- `pitw_t1_part_esc300_s2`
 
@@ -624,7 +624,7 @@ Part: one ESC (BLHeli_32 / AM32 / Bluejay, DShot) with its motor, mounted, NO PR
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_part_esc300_s2/config.json --record fpga/bench/switchboard/records/pitw_t1_part_esc300_s2_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_part_esc300_s2/config.json --record <that record>`.
-- **Notes**: needs HW-SB4 ('B'). Judged by tolerance and the self-check; the ESC's arming tone + beeps are recorded in the run's note (they show the frames are valid DShot to a real decoder).
+- **Notes**: needs HW-SB4 ('B'). Judged by tolerance; the ESC's arming tone + beeps are recorded in the run's note (they show the frames are valid DShot to a real decoder).
 
 ### B24 V21-9 tier 1 on a REAL WS2812B: LED 1's own re-timed DOUT -- `pitw_t1_part_ws2812_dout_s1`
 
@@ -648,7 +648,7 @@ Part: a short WS2812B strip (>= 2 LEDs; cut from the reel), the Pico 2 driving i
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_part_ws2812_dout_s1/config.json --record fpga/bench/switchboard/records/pitw_t1_part_ws2812_dout_s1_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_part_ws2812_dout_s1/config.json --record <that record>`.
-- **Notes**: needs HW-SB4 ('B'). The claim is BIN or MANCHESTER (the desk study: the claim moves with the timing; WS2812 needs the width class FIRST, v2.2's tier 1): the run records which, judges the widths against the WS2812B tables (T0H 0.22-0.55, T1H 0.58-1.0 us), and the self-check must be bit-exact.
+- **Notes**: needs HW-SB4 ('B'). The claim is BIN or MANCHESTER (the desk study: the claim moves with the timing; WS2812 needs the width class FIRST, v2.2's tier 1): the run records which, judges the widths against the WS2812B tables (T0H 0.22-0.55, T1H 0.58-1.0 us).
 
 ### B25 V21-9 tier 1 on a REAL SENT sensor: TLE4998S3 (its own SENT output, tick 3 us +- its oscillator) -- `pitw_t1_part_tle4998_s6`
 
@@ -663,7 +663,7 @@ Part: an Infineon TLE4998S3 (3-pin SSO; PIN TABLE FROM ITS DATASHEET BEFORE POWE
 - **Pull-ups**: 4.7 kohm from OUT to J11 pin 2 (3V3): the open drain is pulled to the BOARD's 3.3 V, never to 5 V.
 - **Also**: S3 FIRST: before the J11 B20 jumper goes on, power the sensor and measure OUT with fpga/bench/pico/vcheck.py: idle ~3.3 V, never over 3.6 V
 - **Also**: no Pico step plays on this line (pulse_sweep stays stopped; GP15 not connected to row 42)
-- **Also**: `bench.py run` pitw_t1_part_tle4998_s6 with the magnet still, then again with it moving (the Hall nibbles change; the claim and the self-check must hold on both)
+- **Also**: `bench.py run` pitw_t1_part_tle4998_s6 with the magnet still, then again with it moving (the Hall nibbles change; the claim must hold on both)
 - **Before power**: S1.
 - **Before power**: S3.
 - **Before power**: the pin table from the datasheet.
@@ -672,7 +672,7 @@ Part: an Infineon TLE4998S3 (3-pin SSO; PIN TABLE FROM ITS DATASHEET BEFORE POWE
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Run**: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_part_tle4998_s6/config.json --record fpga/bench/switchboard/records/pitw_t1_part_tle4998_s6_<date>.json --prog-log <program log>`; capture: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_part_tle4998_s6/config.json --record <that record>`.
-- **Notes**: needs HW-SB4 ('B'). Judged: VAL V2 with Wmin / Wmax / Tmin inside the SENT ranges for a 3 us +- 20 % tick (a pause pulse allowed), and the self-check bit-exact. The sensor's tick is its own: the desk map has s 6 VAL at every tick 2.4-3.6 us and both 4- and 5-tick lows.
+- **Notes**: needs HW-SB4 ('B'). Judged: VAL V2 with Wmin / Wmax / Tmin inside the SENT ranges for a 3 us +- 20 % tick (a pause pulse allowed). The sensor's tick is its own: the desk map has s 6 VAL at every tick 2.4-3.6 us and both 4- and 5-tick lows.
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 

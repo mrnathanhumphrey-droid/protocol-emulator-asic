@@ -280,12 +280,27 @@ def traces():
 #: expectations: kind BIN / VAL (pitw's), CLS = a v2 class claims the wire (no width record), ONEOF =
 #: any of a list (a source whose claim the desk study showed moving: judged, and recorded which).
 #: Widths in board cycles; a list = a range [min, max].
+#: the analysis budget a capture edge (cycles from the budget's end to stages 1-3 done, per edge) for
+#: every tier-1 test; see pitw.analysis_cycles. MEASURED 12-14 (switchboard): a v2-claimed wire 29.4 k
+#: (pitw_t1_lb_ws2812_s0, MANCHESTER, 145 edges -> 4.26 M) and 30.6 k (pitw_t1_lb_dshot300_s0, NRZ_ASYNC,
+#: 129 edges -> 3.94 M) a capture edge; a width-class wire ~16.5 k. 45 k = ~1.5x the worst.
+ANA_PER_EDGE = 45000
+
+
+def _ana(expect):
+    """a test expecting a v2 class (CLS, or ONEOF that allows one) gets ANA_PER_EDGE; a width claim keeps
+    pitw's 25 k (measured ~16.5 k a width-class edge)"""
+    k = (expect or {}).get("kind")
+    return ANA_PER_EDGE if k in ("CLS", "ONEOF") else 25000
+
+
 def bench_tests():
     t = {}
     K = BOARD_HZ / PIO_HZ
 
     def lb(name, segs, s, expect, note):
-        t[name] = dict(src="loop", s=s, b=budget_b(segs, 1000.0), segs=segs, expect=expect, note=note)
+        t[name] = dict(src="loop", s=s, b=budget_b(segs, 1000.0), segs=segs, expect=expect, note=note,
+                       ana_per_edge=_ana(expect))
 
     ws = ns_int(ws2812_us())
     lb("pitw_t1_lb_ws2812_s0", ws, 0, dict(kind="CLS", cls="MANCHESTER"),
@@ -319,7 +334,8 @@ def bench_tests():
        "SENT tick 3 us at s 6: the width class, VAL V2")
 
     def pico(name, step, s, b, expect, note, part=None):
-        t[name] = dict(src="pico", s=s, b=b, segs=PS.STEPS[step](), step=step, expect=expect, note=note)
+        t[name] = dict(src="pico", s=s, b=b, segs=PS.STEPS[step](), step=step, expect=expect, note=note,
+                       ana_per_edge=_ana(expect))
         if part:
             t[name]["part"] = part
 

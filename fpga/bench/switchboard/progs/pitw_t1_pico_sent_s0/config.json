@@ -36,7 +36,7 @@
       0
     ]
   ],
-  "run_cycles": 2060168,
+  "run_cycles": 3360168,
   "pushes": 0,
   "expect_pc": null,
   "part_judge": null,
@@ -56,7 +56,7 @@
       "cls": "NRZ_ASYNC"
     },
     "pico_step": "sent3us",
-    "mark_cycles": 2060168,
+    "mark_cycles": 3360168,
     "sim_record": null,
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
     "what": "the Pico's SENT (tick 3 us) at s 0: NRZ_ASYNC (40 / 40)"

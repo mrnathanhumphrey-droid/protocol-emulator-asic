@@ -36,7 +36,7 @@
       0
     ]
   ],
-  "run_cycles": 3569632,
+  "run_cycles": 6129632,
   "pushes": 128,
   "expect_pc": null,
   "part_judge": null,
@@ -60,7 +60,7 @@
       "cls": "NRZ_ASYNC"
     },
     "pico_step": null,
-    "mark_cycles": 3569632,
+    "mark_cycles": 6129632,
     "sim_record": "62000320002f7b7f0007",
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
     "what": "DShot150 at s 0: v2's NRZ_ASYNC claims it first"

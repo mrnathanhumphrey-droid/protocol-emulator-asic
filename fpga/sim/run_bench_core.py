@@ -953,8 +953,8 @@ def pitw_judge_for(name):
             pr, _r = PW.predict(t)
             if pr != got:
                 p.append("the export's predicted record %s != the chip's %s" % (pr and pr.hex(), got.hex()))
-        # 3. (V21-9) the bench's source-free judge: the golden on the capture the chip STORED (read
-        # back by 'B', as on the board) must give its records
+        # 3. (V21-9) INFORMATION ONLY: the golden on the capture as read back by 'B' (partial: stage 3
+        # owns store 128..135, pitw.S3_HEAD)
         sp, sd = PW.selfcheck(r["store"])
         print("    self-check (golden on the stored capture): %s" % (sd.get("selfcheck") or sp))
         p += sp

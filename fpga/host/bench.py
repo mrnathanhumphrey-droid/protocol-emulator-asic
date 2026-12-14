@@ -791,7 +791,7 @@ def pitw_verdict(L, cfg, rec):
         return [str(e)]
     t = PW.TESTS[cfg["pitw"]["test"]]
     p, det = PW.judge(store, t)
-    # (V21-9) the source-free judge: the golden on the capture the chip stored == its records
+    # (V21-9) information only: the golden on the capture as read back (partial: pitw.S3_HEAD)
     sp, sd = PW.selfcheck(store)
     p += sp
     det.update(sd)

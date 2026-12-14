@@ -36,7 +36,7 @@
       0
     ]
   ],
-  "run_cycles": 4435168,
+  "run_cycles": 7635168,
   "pushes": 0,
   "expect_pc": null,
   "part_judge": null,
@@ -56,7 +56,7 @@
       "cls": "NRZ_ASYNC"
     },
     "pico_step": "dshot300",
-    "mark_cycles": 4435168,
+    "mark_cycles": 7635168,
     "sim_record": null,
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
     "what": "the Pico's DShot300 at s 0: NRZ_ASYNC (40 / 40 in the desk study)"

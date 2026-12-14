@@ -460,7 +460,7 @@ SHEETS["pitw_t1_lb_ws2812_s0"] = dict(
            "pitw_t1_lb_sent_s0 (NRZ_ASYNC), pitw_t1_lb_sent_s6 (VAL V2: 7 / 51 / 12 ticks of 3 us)"],
     checks=["AA20 (sniffer CLK) has nothing attached: the glue drives it push-pull while the run is live"],
     notes="needs HW-SB4 (GEN + 'B'). A pass: the run prints `PIT width (...)` with the expected claim, the "
-          "record == sim_record, and `self-check: bit-exact` (the golden on the chip's own stored capture).")
+          "record == sim_record.")
 SHEETS["pitw_t1_pico_dshot300_s0"] = dict(
     test="B22 V21-9 tier 1 PICO FRAMES: real DShot300 / DShot150 / SENT / WS2812 frames from PIO",
     part="the Pico 2 (fpga/bench/pico/pulse_sweep.py: one PIO state machine at 150 MHz, DMA-fed)",
@@ -480,7 +480,7 @@ SHEETS["pitw_t1_pico_dshot300_s0"] = dict(
            "test, B23, uses the esc_safe steps)"],
     checks=["S1", "the 330 ohm in series on GP15"],
     notes="needs HW-SB4 ('B'). Judged by tolerance (1 + (2 + W x 100 ppm) / 2^s ticks, +1/16 on a BIN mean) "
-          "AND the self-check (the golden on the chip's own stored capture == its records, byte for byte).")
+          "(the record's `selfcheck` line is information only: stage 3 owns store 128..135).")
 SHEETS["pitw_t1_part_esc300_s2"] = dict(
     test="B23 V21-9 tier 1 on a REAL ESC's signal line: DShot300 / DShot150, stop + beacon frames only",
     part="one ESC (BLHeli_32 / AM32 / Bluejay, DShot) with its motor, mounted, NO PROPELLER; the Pico 2 "
@@ -507,7 +507,7 @@ SHEETS["pitw_t1_part_esc300_s2"] = dict(
     checks=["S1", "no propeller on the motor", "the ESC's supply current-limited; its leads only on the "
             "ESC power pads", "the BEC lead insulated", "the signal pair's ground is the thin lead beside "
             "the signal, not the power ground"],
-    notes="needs HW-SB4 ('B'). Judged by tolerance and the self-check; the ESC's arming tone + beeps are "
+    notes="needs HW-SB4 ('B'). Judged by tolerance; the ESC's arming tone + beeps are "
           "recorded in the run's note (they show the frames are valid DShot to a real decoder).")
 SHEETS["pitw_t1_part_ws2812_dout_s1"] = dict(
     test="B24 V21-9 tier 1 on a REAL WS2812B: LED 1's own re-timed DOUT",
@@ -532,8 +532,7 @@ SHEETS["pitw_t1_part_ws2812_dout_s1"] = dict(
             "band toward the strip"],
     notes="needs HW-SB4 ('B'). The claim is BIN or MANCHESTER (the desk study: the claim moves with the "
           "timing; WS2812 needs the width class FIRST, v2.2's tier 1): the run records which, judges the "
-          "widths against the WS2812B tables (T0H 0.22-0.55, T1H 0.58-1.0 us), and the self-check must be "
-          "bit-exact.")
+          "widths against the WS2812B tables (T0H 0.22-0.55, T1H 0.58-1.0 us).")
 SHEETS["pitw_t1_part_tle4998_s6"] = dict(
     test="B25 V21-9 tier 1 on a REAL SENT sensor: TLE4998S3 (its own SENT output, tick 3 us +- its oscillator)",
     part="an Infineon TLE4998S3 (3-pin SSO; PIN TABLE FROM ITS DATASHEET BEFORE POWER: the desk assumption "
@@ -547,10 +546,10 @@ SHEETS["pitw_t1_part_tle4998_s6"] = dict(
            "fpga/bench/pico/vcheck.py: idle ~3.3 V, never over 3.6 V",
            "no Pico step plays on this line (pulse_sweep stays stopped; GP15 not connected to row 42)",
            "`bench.py run` pitw_t1_part_tle4998_s6 with the magnet still, then again with it moving (the "
-           "Hall nibbles change; the claim and the self-check must hold on both)"],
+           "Hall nibbles change; the claim must hold on both)"],
     checks=["S1", "S3", "the pin table from the datasheet", "the pull-up to J11 pin 2 (3V3), NOT to VBUS"],
     notes="needs HW-SB4 ('B'). Judged: VAL V2 with Wmin / Wmax / Tmin inside the SENT ranges for a 3 us +- 20 % "
-          "tick (a pause pulse allowed), and the self-check bit-exact. The sensor's tick is its own: the "
+          "tick (a pause pulse allowed). The sensor's tick is its own: the "
           "desk map has s 6 VAL at every tick 2.4-3.6 us and both 4- and 5-tick lows.")
 
 SHEETS["10baset_loop"]["notes"] = (
