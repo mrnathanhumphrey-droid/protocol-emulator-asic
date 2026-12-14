@@ -246,6 +246,8 @@ if rp2 is not None:
 DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150")
 TXF0 = 0x010                            # PIO0 SM0's TX FIFO
 DREQ_PIO0_TX0 = 0
+DMA_BASE = 0x50000000                   # RP2350 DMA; channel n's registers at + 0x40 n
+AL3_READ_ADDR_TRIG = 0x03C              # alias 3: writing READ_ADDR here also triggers the channel
 
 
 def main(step="bin_s0", seconds=20):
@@ -260,20 +262,32 @@ def main(step="bin_s0", seconds=20):
     n = 1
     t_end = time.ticks_add(time.ticks_ms(), int(seconds * 1000))
     if use_dma:
-        dma = rp2.DMA()
-        ctrl = dma.pack_ctrl(size=2, inc_read=True, inc_write=False, treq_sel=DREQ_PIO0_TX0)
-        sm.put(buf[:8])                 # prime the FIFO before the SM starts
+        # (12-14, bench) TWO CHAINED CHANNELS, no CPU in the loop. The 12-14 bench run re-armed one channel
+        # from Python between passes: slower than the FIFO's last words, so TXSTALL read 1 on ws2812 /
+        # dshot300 / dshot150 (a stretched inter-frame gap). Now `data` streams buf into the PIO and chains
+        # to `ctl`, which writes buf's address into data's AL3_READ_ADDR_TRIG: data restarts at once (its
+        # TRANS_COUNT reloads on the trigger). Stop: disable ctl, so the chain ends after the current pass.
+        import uctypes
+        data, ctl = rp2.DMA(), rp2.DMA()
+        head = array("I", [uctypes.addressof(buf)])
+        data.config(read=buf, write=PIO0_BASE + TXF0, count=len(buf), trigger=False,
+                    ctrl=data.pack_ctrl(size=2, inc_read=True, inc_write=False, treq_sel=DREQ_PIO0_TX0,
+                                        chain_to=ctl.channel))
+        ctl.config(read=head, write=DMA_BASE + 0x40 * data.channel + AL3_READ_ADDR_TRIG, count=1, trigger=False,
+                   ctrl=ctl.pack_ctrl(size=2, inc_read=False, inc_write=False))
         sm.active(1)
-        mem32[PIO0_BASE + FDEBUG] = 1 << 24
-        dma.config(read=memoryview(buf)[8:], write=PIO0_BASE + TXF0, count=len(buf) - 8, ctrl=ctrl, trigger=True)
+        data.active(1)                  # the first pass; every later one comes from the chain
+        time.sleep_ms(1)
+        mem32[PIO0_BASE + FDEBUG] = 1 << 24          # clear the start-up TXSTALL (the SM waited for data)
         while time.ticks_diff(t_end, time.ticks_ms()) > 0:
-            while dma.active():
-                pass
-            dma.config(read=buf, write=PIO0_BASE + TXF0, count=len(buf), ctrl=ctrl, trigger=True)
-            n += 1
-        while dma.active():
-            pass
-        dma.close()
+            time.sleep_ms(10)
+        n = max(1, int(seconds * 150_000_000 // total))   # passes played (the chain does not count them)
+        stall = (mem32[PIO0_BASE + FDEBUG] >> 24) & 1    # judged BEFORE the stop (the stop itself drains)
+        ctl.active(0)
+        time.sleep_ms(int(total / 150_000) + 2)
+        data.active(0)
+        ctl.close()
+        data.close()
     else:
         sm.put(buf[:8])                 # prime the FIFO before the SM starts
         sm.active(1)
@@ -282,7 +296,8 @@ def main(step="bin_s0", seconds=20):
         while time.ticks_diff(t_end, time.ticks_ms()) > 0:
             sm.put(buf)
             n += 1
-    stall = (mem32[PIO0_BASE + FDEBUG] >> 24) & 1
+    if not use_dma:
+        stall = (mem32[PIO0_BASE + FDEBUG] >> 24) & 1
     time.sleep_ms(int(total / 150_000) + 2)      # let the last pattern out
     sm.active(0)
     Pin(OUT_PIN, Pin.OUT).value(0)
