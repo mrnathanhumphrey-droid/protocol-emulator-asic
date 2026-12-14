@@ -50,6 +50,13 @@ BASELINE = "v1-lock"
 
 #: gate -> why its record is stale on purpose, and what re-binds it
 DECLARED = {
+    # V21-9 (12-14, branch a1/v21-9): pe_pit_s12's width band changed after v2.1's harden of
+    # record; the V21-9 trial harden re-measures both, and the records re-bind if it is kept
+    "model/gate_harden_record.py":
+        "V21-9 changed pe_pit_s12 after v2.1's harden of record; the V21-9 harden "
+        "re-runs it and the record re-binds",
+    "model/b6_slack.py":
+        "V21-9 changed pe_pit_s12 after b6 was measured; the V21-9 harden re-measures b6",
     "model/gate_ce5_freeze.py":
         "CE5 was certified on v1's frozen set; step 2 widens its RTL and "
         "bench, so CE5 is re-certified and FREEZE_BLOBS re-pinned at v2",
@@ -111,6 +118,8 @@ DECLARED = {
 #: must equal DECLARED's (`debt_problems`).
 _V2_LOCK = "the v2 lock (PE_TAG=1, where STALE blocks)"
 DEBT = {
+    "model/gate_harden_record.py": ("the V21-9 harden (harden.yml on a1/v21-9)", _V2_LOCK),
+    "model/b6_slack.py": ("the V21-9 harden (b6 re-measured on its sign-off STA)", _V2_LOCK),
     "model/gate_ce5_freeze.py": ("CE5 re-certification at v2", _V2_LOCK),
     "model/gate_ln1_record.py": ("the LN1 --record re-run on v2", "before step 2 merges"),
     "model/gate_a2_record.py": ("the A2 re-certification", "before the entry is final"),
