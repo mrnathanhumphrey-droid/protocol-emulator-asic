@@ -151,3 +151,5 @@ test/pit_mask00_b13_image.hex
 test/pit_mask00_b33_image.hex
 # agent / Wilson comms and drafts (Nate 11-14: in the repo tree, never committed)
 /comms/
+formal/s12off_equiv/
+formal/s12off_equiv_mut/

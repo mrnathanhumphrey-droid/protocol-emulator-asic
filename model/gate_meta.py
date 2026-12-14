@@ -193,6 +193,7 @@ SEAMS = (
     ("model/gate_rowmux_equiv.py", "gate_rowmux_equiv.verdict", "slow", "OK"),
     ("model/gate_rtl_lint.py", "gate_rtl_lint.judge", "slow", "E0"),
     ("model/gate_hold_offset.py", "gate_hold_offset.judge", "slow", "E0"),
+    ("model/gate_replay_k6.py", "gate_replay_k6.judge", "slow", "E"),
     ("test/run_uartrx.py", "uart_rx.build", "slow", "NORAISE"),
     ("test/run_wirefeed_mf.py", "zero_spacing.find", "slow", "E"),
     ("test/run_onewire.py", "run_onewire.judge", "slow", "ALLOK"),
@@ -443,6 +444,34 @@ CI_INPUTS = {
 }
 #: seams of a CI_INPUTS gate that do NOT need its input (they run, and must go red, locally)
 CI_INPUTS_NOT_NEEDED = {("model/gate_halt_reset.py", "gate_halt_reset.check_text")}
+#: gates whose own must-fires rewrite a SHARED repo file in place (gate_sim_runs: the "MF
+#: stale probe_cov file" plant truncates and rewrites a probe_cov manifest, then restores it).
+#: Two stubbed copies of such a gate at once race: one reads the manifest mid-rewrite and dies
+#: on an empty file (CI 48851775204, full-1: sim_run.check, JSONDecodeError, calls=None).
+#: Their seams run one after another, in ONE pool task; every other seam keeps its own task.
+SELF_EXCLUSIVE = {"model/gate_sim_runs.py"}
+#: THE SLOW TIER'S PER-SEAM LIMIT IS 3600 s (12-12), about twice the slowest seam ever measured. It was
+#: 1800 s, and CI runners vary: meta-2's whole job ran 128 / 153 / 221 min on the same code (48752365673,
+#: 48851775204, 48955810434), its slowest seam uart_rx.build 16.8 / 20.9 / 30.0 min -- the third killed at
+#: the limit; run_pit_s0.table_problems went 26.6 -> >30 min the same way (48851775204 meta-1). meta-slow's
+#: job limit (330 min) still bounds a part. SEAM_TIMEOUT: a seam that needs MORE than the tier's limit,
+#: each with its measured time (none today).
+SLOW_SEAM_S = 3600
+SEAM_TIMEOUT = {}
+
+
+def batches(todo):
+    """pool tasks: each SELF_EXCLUSIVE gate's rows as one sequential batch, every other row alone"""
+    out, grouped = [], {}
+    for row in todo:
+        if row[0] in SELF_EXCLUSIVE:
+            if row[0] not in grouped:
+                grouped[row[0]] = []
+                out.append(grouped[row[0]])
+            grouped[row[0]].append(row)
+        else:
+            out.append([row])
+    return out
 
 
 def skipped_ci(gate, env=None, seam=None):
@@ -589,10 +618,12 @@ def main() -> int:
     print("=" * 78)
     print("  %s: %d seam(s) over %d gate(s), %d job(s)"
           % ("seam " + seam if seam else "tier " + tier, len(todo), len({g for g, _s, _p in todo}), jobs))
-    timeout = 1800 if tier != "fast" or seam is not None else 600
+    timeout = SLOW_SEAM_S if tier != "fast" or seam is not None else 600
     with cf.ThreadPoolExecutor(max_workers=jobs) as ex:
-        results = list(ex.map(lambda gs: one(gs[0], gs[1], gs[2], timeout),
-                              todo))
+        results = [r for batch in ex.map(
+            lambda rows: [one(g, sm, pol, SEAM_TIMEOUT.get(sm, timeout)) for g, sm, pol in rows],
+            batches(todo))
+            for r in batch]
     for gate, seam, rc, calls, first in sorted(results):
         gap = (gate, seam) in KNOWN_GAPS
         verdict = ("SKIPPED-CI  (%s)" % first if rc == "SKIPPED-CI" else
@@ -659,6 +690,27 @@ def main() -> int:
         print("    %-46s %s" % (what, "ok" if ok else "*** MISSED"))
         if not ok:
             rc = 1
+    # a SELF_EXCLUSIVE gate's seams never share the pool: one batch, nothing else in it
+    rows = select("all", None)
+    bt = batches(rows)
+    for g in sorted(SELF_EXCLUSIVE):
+        mine = [b for b in bt if any(r[0] == g for r in b)]
+        n = sum(1 for r in rows if r[0] == g)
+        ok = n > 1 and len(mine) == 1 and len(mine[0]) == n and all(r[0] == g for r in mine[0])
+        print("    %-46s %s" % ("%s: %d seams, one sequential batch" % (os.path.basename(g), n),
+                                "ok" if ok else "*** MISSED"))
+        if not ok:
+            rc = 1
+    flat = [r for b in bt for r in b]
+    ok = sorted(flat) == sorted(rows)
+    print("    %-46s %s" % ("the batches run every row exactly once", "ok" if ok else "*** MISSED"))
+    if not ok:
+        rc = 1
+    # every SEAM_TIMEOUT key names a real seam (a typo would silently keep the 1800 s limit)
+    ok = all(select("all", k) for k in SEAM_TIMEOUT)
+    print("    %-46s %s" % ("every SEAM_TIMEOUT key names a SEAMS row", "ok" if ok else "*** MISSED"))
+    if not ok:
+        rc = 1
     # a --seam that names no row would run nothing and pass (the CI matrix job)
     red = not select("slow", "no_such.seam")
     print("    %-46s %s" % ("a --seam naming no SEAMS row",

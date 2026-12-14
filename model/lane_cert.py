@@ -574,6 +574,11 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
         for p in preds[w]:
             x = g[p][0]
             if PC.arm_is_ft(x, I) and w == p + 1:
+                if arm_win(x, I):
+                    # POS-1 (12-10): a windowed ARM's timeout path is released by the window's
+                    # fire, whose latest is hi * P after WIN -- not its delay field: unanchored
+                    out.append((None, None))
+                    continue
                 out.append(("FT timeout", acc + _price(x, I)))   # correction A's path
                 continue
             if arm_kind(x, I) == "edge" and preds[p] and all(
@@ -981,6 +986,9 @@ OUT_REG = 1
 REC_DMIN_MUT = False
 REC_EPS_MUT = False
 CAN_ACK_MUT = False
+#: must-fire switch (gate_lane_cert check 29, M_LC_CANACK_OWNER_OFF): the CRC owner rule off --
+#: every VPIN 13 branch on CAN_LANE read as CRC15 again (crc_owned_words, 12-07)
+CAN_ACK_OWNER_MUT = False
 WIN_MUT = False
 
 
@@ -1144,6 +1152,37 @@ def rec_problems(img, decl=None, k=None):
     return out
 
 
+def crc_owned_words(g, I):
+    """THE OWNER RULE (Nathan 12-07): the words of lane graph `g` that run ONLY after one of the
+    lane's own CRC STARTs. The RTL reads VPIN 13 as `crc_mine ? crc_ok : (CAN lane ? can_crc_ok :
+    usb_crc_ok)`, `crc_mine = crc_own_v & (cur == crc_own)`, and a START sets crc_own_v / crc_own
+    to its lane until reset. So a VPIN 13 branch at such a word reads the CRC unit's verdict, not
+    CAN's CRC15 (pe_isa.crc_problems refuses a CAN-mode receive on a CAN_LANE owner, so the
+    two never share a lane). A word reachable from the lane's base WITHOUT passing a START is not
+    owned: there VPIN 13 is still CRC15, and the ACK check applies (fail closed). Words no path
+    reaches at all are not owned either."""
+    op = getattr(I, "OP_CRC", None)
+    if op is None or not g:
+        return set()
+    starts = {w for w in g if g[w][0]["op"] == op and g[w][0]["mod"] == I.CRC_START}
+    if not starts:
+        return set()
+
+    def reach(seeds, avoid):
+        seen, todo = set(), [s for s in seeds if s not in avoid]
+        while todo:
+            w = todo.pop()
+            if w in seen or w not in g:
+                continue
+            seen.add(w)
+            todo.extend(s for s in g[w][1] if s not in avoid and s not in seen)
+        return seen
+
+    pre = reach([min(g)], starts)                 # runs with VPIN 13 still CAN's on some path
+    post = reach([s for st in starts for s in g[st][1]], set())
+    return post - pre
+
+
 def can_ack_problems(img, decl=None, k=None):
     """[refusal] for the CAN ACK reflex (PRICING section 2, form A). An ACK is a BRANCH_BIT on
     VPIN 13 (CRC15_OK on CAN_LANE); its taken target is the ACK LEVEL (dominant, 0). Checked:
@@ -1155,16 +1194,21 @@ def can_ack_problems(img, decl=None, k=None):
     decl = decl or {}
     out = []
     can_ack_problems.last = []
+    can_ack_problems.crc_unit = []
     lane = getattr(I, "CAN_LANE", None)
     if lane is None:
         return out
     progs = I.lane_programs(img)
     g = lane_graph(img, lane, I)
     preds = {w: [p for p in g if w in g[p][1]] for w in g}
+    owned = crc_owned_words(g, I)
+    can_ack_problems.crc_unit = sorted(owned)
     for w in sorted(g):
         x = g[w][0]
         if not (x["op"] == I.OP_BRANCH_BIT and x["pin"] == I.VPIN_CRC_OK):
             continue
+        if w in owned and not CAN_ACK_OWNER_MUT:
+            continue                              # the CRC unit's verdict, not CRC15 (crc_owned_words)
         rx = [p for p in preds[w] if is_can_rx(g[p][0], I)]
         if not rx or len(rx) != len(preds[w]):
             out.append("word %d: CRC15_OK branch not directly after the CAN receive (the shape "
@@ -1325,6 +1369,50 @@ def win_problems(img, decl=None, k=None):
             if l_ is not None and l_ < st["late"]:
                 out.append("word %d (lane %d): declared LATE from %d but only from %d is "
                            "certainly LATE" % (w, lane, l_, st["late"]))
+    return out
+
+
+#: must-fire switch (POS-1): the window counter's edge floor not applied (a plain windowed ARM's
+#: successor priced from the early fire's floor, as before 12-10)
+WIN_FLOOR_MUT = False
+
+
+def win_edge_floors(img, lane, k=None):
+    """{ARM word: cycles} -- POS-1 (12-10): THE COUNTER'S FLOOR on a PLAIN windowed ARM's release
+    gap. A plain windowed ARM continues only on its edge path (a fire, early or late, takes the
+    timeout path: the lane halts), and the edge is a HIT only once the count reaches lo
+    (pe_engine.v arm_hit = arm_raw & ~win_early & ~win_late). The count at cycle c is at most
+    ceil((c - t_W - 1) / P), so a hit needs c >= t_W + (lo - 1) P + 2; the ARM is released by
+    its arming, at most t_W + Bmax (win_verdict_bounds' blind interval). So the successor's
+    release gap is at least (lo - 1) P + 2 - Bmax -- the chip's guarantee, not a peer premise.
+    A FALLTHROUGH windowed ARM gets none: an early fire releases PC+1 from the arming on."""
+    I = _isa()
+    k = k or PC.load()
+    out = {}
+    if WIN_FLOOR_MUT or not hasattr(I, "OP_WIN"):
+        return out
+    progs = I.lane_programs(img)
+    g = lane_graph(img, lane, I)
+    preds = {w: [p for p in g if w in g[p][1]] for w in g}
+    for w in sorted(g):
+        x = g[w][0]
+        if not arm_win(x, I) or PC.arm_is_ft(x, I):
+            continue
+        pw, mid = preds[w], None
+        if len(pw) == 1 and g[pw[0]][0]["op"] == I.OP_LEVEL:
+            mid = pw[0]
+            pw = preds[mid]
+        if len(pw) != 1 or g[pw[0]][0]["op"] != I.OP_WIN:
+            continue                      # win_problems refuses it; no floor
+        xw = g[pw[0]][0]
+        P = I.WIN_PRESCALE[xw["mod"] & 3]
+        lo, hi = I.win_lo(xw), x["delay"]
+        gap = _price(xw, I) + (_price(g[mid][0], I) if mid is not None else 0)
+        b = win_verdict_bounds(P, lo, hi, gap, lane_R(I, lane, progs, k),
+                               2 if mid is not None else 1, k["dispatch_cycles"])
+        f = (lo - 1) * P + 2 - b["Bmax"]
+        if lo > 0 and f > 0:
+            out[w] = f
     return out
 
 

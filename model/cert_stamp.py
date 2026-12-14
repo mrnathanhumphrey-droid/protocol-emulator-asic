@@ -145,7 +145,7 @@ def budget_entry(img):
     return next((v for v in rec.values() if v.get("sha") == sha), None)
 
 
-def stamp(img, budget=None):
+def stamp(img, budget=None, win_decl=None):
     """THE FIELD: {'status': 'certified' | 'uncertified', 'reason', 'd_min', 'J'}.
     Certified needs BOTH:
       * pe_asm.compute_j accepts the image's lanes (the J floor);
@@ -162,14 +162,14 @@ def stamp(img, budget=None):
     # it compresses spacing under D*), CAN mode, the CAN ACK, a windowed ARM -- certify only
     # through lane_cert's refusals, with their declared premises; none declared: uncertified
     import lane_cert as LC
-    v2 = LC.v2_problems(bytes(img))
+    v2 = LC.v2_problems(bytes(img), win_decl)   # POS-1: the compiler's declared windows
     if v2:
         return dict(st, status="uncertified", reason="lane_cert v2: %s" % "; ".join(v2[:2]))
     e = budget if budget is not None else budget_entry(img)
     if e is None:
         # no record entry: A2's certificate, live -- the record's own function (live_price)
         import branch_budget as BB
-        e = BB.image_budget(bytes(img))
+        e = BB.image_budget(bytes(img), win_decl=win_decl)
     # Wilson 11-15: ONE certificate, one verdict -- the stamp reads A2's (no finite B: uncertified)
     if e.get("B") is None and not A2_MUT:
         return dict(st, status="uncertified", reason="A2: %s" % e.get("reason"))

@@ -80,6 +80,9 @@ MF_MISMATCH = {
     "MF_bufswap_m20": "row 2 -> 3: sel0: model true, rtl false",
     "MF_nowait_m20": "row 5 -> 6: pst: model JLane.PState.wait, rtl JLane.PState.cap",
 }
+# MF_tf1late_m20: no mismatch before row 29258; from there, the stale-key refill pick (see judge()).
+TF1LATE_ROW = 29258
+TF1LATE_MISMATCH = "row 29258 -> 29259: pl: model 3, rtl 4"
 
 LINE = re.compile(
     r"^(ok|FAIL) .*?trace_(\S+)\.csv: fmt=(\S+) checked=(\d+) oos_at=(\S+) "
@@ -276,8 +279,18 @@ def judge(arm, r, rows, out):
         want("oos_at", "never"); want("start", "ok")
         for k in zero: want(k, "0")
     elif arm == "MF_tf1late_m20":
-        want("status", "FAIL"); want("mismatch", "none"); want("oos_at", "never")
-        want("start", "ok"); want("checked", str(rows - 1))
+        # 12-09 (agent 2's ruling; CI run 48437687868, the first full 200k LN1 since 10-25): M_TF1_LATE
+        # loads `key_q` from the current values, so the prefetch's earliest-deadline pick (`edf_key_off`
+        # = `key_q`) runs a cycle stale. When two candidate lanes swap order in exactly that cycle, the
+        # mutant refills a different lane than the model's fresh keys pick: at m20 row 29258 the RTL
+        # refilled lane 4 and the model lane 3 (`pl` = the lane the in-flight refill serves). That is the
+        # mutant caught a second way, by conformance; every unmutated arm matches on all 200k rows.
+        # A run that reaches row 29259 pins the mismatch; a shorter one (the 20k push run) sees none.
+        want("status", "FAIL"); want("oos_at", "never"); want("start", "ok")
+        if rows > TF1LATE_ROW + 1:
+            want("mismatch", TF1LATE_MISMATCH); want("checked", str(TF1LATE_ROW))
+        else:
+            want("mismatch", "none"); want("checked", str(rows - 1))
         for k in ("not_ready", "wc_viol"):
             if int(r[k]) <= 0:
                 p.append("%s=%s, expected > 0" % (k, r[k]))

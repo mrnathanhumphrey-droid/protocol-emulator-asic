@@ -20,8 +20,10 @@ def nextLane (l : Lane) : Lane := ⟨(l.val + 1) % K, Nat.mod_lt _ (by decide)�
 
 /-- §1 branch 1: the registered target (`winq`), still live, with an empty head. Shipped (TF3):
 the target is the registered dispatch winner, `winner_q`. Batch 9c0df0c ((b′)): the registered
-pick `pf_q` (`Program.pick`, `winqNext`), the `ft_flush` term being `FlushStep.liveFl`'s mask:
-anchor `if (pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q]) begin`. -/
+pick `pf_q` (`Program.pick`, `winqNext`), the `ft_flush` term being `FlushStep.liveFl`'s mask.
+The slot buffer (Wilson 11-22) adds `(!sq_v || sq_yield[pf_q])` to the RTL line: branch 1 yields to
+a held slot request except on USB receive's lane. The RTL anchor is on `BufEng.portNextB`, the port
+with the slot (re-anchored 12-07, LATER-4); this is its branch 1. -/
 def br1 (P : Program) (e : Engine) : Option Lane :=
   match e.winq with
   | some w => if P.live w && !e.headValid w then some w else none
@@ -37,8 +39,9 @@ structure Port where
 
 /-- §1–§2: the prefetch FSM's next registers.
 * scan, branch 1: serve the winner's head; `prr` untouched.
-* scan, branch 2: anchor `end else if (l_live[prr] && want_fetch(prr) && !ft_flush[prr]) begin`
-  (batch 9c0df0c: `ft_flush` is `FlushStep.liveFl`'s mask, all-zero off a FALLTHROUGH flush).
+* scan, branch 2: the round robin (batch 9c0df0c: the RTL's `ft_flush` term is
+  `FlushStep.liveFl`'s mask, all-zero off a FALLTHROUGH flush). The slot buffer masks it off a lane
+  holding a buffered word (`rr_mask`, `EngB.wantM`); its RTL anchor is on `BufEng.portNextB`.
 * scan, branch 3: anchor `prr <= (prr == LANE_LAST) ? {LW{1'b0}} : prr + 1'b1;`.
 * req/wait: anchors `P_REQ:  pst <= P_WAIT;`, `P_WAIT: pst <= P_CAP;`.
 * cap: anchor `if (!pbr1) prr <= (pl == LANE_LAST) ? {LW{1'b0}} : pl + 1'b1;`. -/

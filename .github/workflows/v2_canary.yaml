@@ -36,8 +36,9 @@ jobs:
       # which is ci/pdk.sha (89d42ee6), checked after the harden below
       # moved to ttihp27a @ c3bc88b (12-06): tt-support-tools 53ac72e,
       # LibreLane 3.1.0.dev8, whose own PDK pin is ci/pdk.sha (e73adb40)
-      TT_REF: 53ac72e47ea11d042505263ca35e0a7683d12a86
-      LL_VER: 3.1.0.dev8
+      # moved to ttihp27a @ 715292c (12-10): TT re-cut the tag on 12-08 (LibreLane 3.1.0.dev8 -> 3.1.0rc1 for sg13cmos5l); tt-support-tools main a329b99 (the template floats main: precheck gained the IHP pin/label-over-metal and LEF-outside-macro checks 12-06..12-10). PDK unchanged (e73adb40).
+      TT_REF: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd
+      LL_VER: 3.1.0rc1
       PDK_ROOT: /home/runner/pdk
       PDK: ihp-sg13cmos5l
       TO_STEP: OpenROAD.STAPostPNR

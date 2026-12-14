@@ -1,58 +1,245 @@
 {
  "what": "THE PUBLISHED TIMING OF RECORD and the flow config it was measured with. model/gate_flow_config.py recomputes the hash from src/config.json and is red on drift (Wilson 10-17). Human-readable ledger: docs/ADOPT_RESET_NETWORK.md.",
- "measured_on": ["canary-rst 04253a2 (60 %)", "d1c6b0d (57 %)", "bf2a40d (63 %)"],
- "source_commit": "04253a2",
- "flow": "local C1 canary (probe_c1/c1_run.sh): tt-support-tools d66cf17, LibreLane 3.1.0.dev3, IHP-Open-PDK 2bbec755, to OpenROAD.STAPostPNR",
- "rtl": "src/ as of 04253a2; proven equivalent to the lock branch's src/ by model/rtl_equiv.py --base 04253a2 (4547 / 4547 $equiv cells, 0 unproven; must-fire 3366 unproven)",
+ "measured_on": [
+  "GitHub harden.yml run 49030728435 on 85d7738 (60 %)"
+ ],
+ "source_commit": "85d7738",
+ "flow": "GitHub harden.yml (J1-J4, TT precheck, gl_test) on Tiny Tapeout's ttihp27a as re-cut 12-08 (tt-gds-action 715292c, LibreLane 3.1.0rc1, tt-support-tools a329b99, IHP-Open-PDK e73adb40), to sign-off STA (OpenROAD.STAPostPNR, J4); its reports are the run's sta-j4 artifact",
+ "rtl": "src/ as of 85d7738 = 374b018's (no src/ change between them; harden 48728434225 on 374b018 gave the same numbers)",
  "ship_density_pct": 60,
- "tiles": "6x4",
+ "tiles": "8x4",
  "tools_of_record": {
-  "tt_support_tools": "53ac72e47ea11d042505263ca35e0a7683d12a86",
-  "librelane": "3.1.0.dev8",
+  "tt_support_tools": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd",
+  "librelane": "3.1.0rc1",
   "ihp_open_pdk": "e73adb4045731ddec21634146d536380057f6a26",
-  "where_pinned": ".github/workflows/gds.yaml + v2_canary.yaml + ci/pdk.sha (TT release ttihp27a, Wilson 11-10; moved to ttihp27a @ c3bc88b (12-06): was tt-support-tools 9d13ff3, LibreLane 3.1.0.dev4, PDK 89d42ee6)"
+  "where_pinned": ".github/workflows/gds.yaml + harden-setup + v2_canary.yaml + ci/pdk.sha (TT release ttihp27a as re-cut 12-08, 1b5c491)"
  },
  "measured_with": {
-  "tt_support_tools": "d66cf179e7bc4d296362ab7e2e3b344dc3c4f665",
-  "librelane": "3.1.0.dev3",
-  "ihp_open_pdk": "2bbec755dc67ca3db0261c3d6163e15735d66710",
-  "note": "11-10 (Wilson): the slacks and layouts in THIS record were measured on these, the pre-ttihp27a flow. The tools moved to ttihp27a ahead of a new measurement: the bundle-6 baseline on the new pin is PENDING, and these numbers are superseded by it, not reproduced by it. The SRAM macro and the cmos5l stdcell liberty/LEF are byte-identical across 2bbec755 -> 89d42ee6 (delta, v2_flow_ttihp27a_delta.md, internal notes); the flow (CTS buffers, synthesis maps, Yosys, TIMING_VIOLATION_CORNERS '*') is not."
+  "tt_support_tools": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd",
+  "librelane": "3.1.0rc1",
+  "ihp_open_pdk": "e73adb4045731ddec21634146d536380057f6a26",
+  "note": "12-12: measured on the tools of record (the 10-17 record measured on the pre-ttihp27a flow; this one replaces it)"
  },
- "ci_harden_action": "TinyTapeout/tt-gds-action@c3bc88b5690120c76e1dbd802544452cd36fa40c",
- "ci_tools_ref": "53ac72e47ea11d042505263ca35e0a7683d12a86",
+ "ci_harden_action": "TinyTapeout/tt-gds-action@715292c32fb10dbb8efe8e4378e66828e6977c05",
+ "ci_tools_ref": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd",
  "ci_tools_ref_note": "FULL SHA since 10-21: the abbreviation d66cf17 (the same commit, 'feat(ihp): 8x4 tile size for ihp-sg13cmos5l', resolved via the GitHub API) was fetched by the action's actions/checkout as refs/heads/d66cf17* and failed the first harden that used it (gds run 39712867598). gate_flow_config now requires 40 hex.",
- "ci_harden_action_note": "moved to ttihp27a @ c3bc88b (12-06): TT re-cut the ttihp27a tag on 12-03 (annotated tag 47edc74 -> commit c3bc88b); the action to c3bc88b on every step, tools-ref the tt-support-tools main SHA 53ac72e on every step that accepts it, librelane-version 3.1.0.dev8 (the tag's default for ihp-sg13cmos5l), PDK e73adb40 (LibreLane dev8's pdk_hashes pin and the tag's precheck pin). 11-10 (Wilson): MOVED to TT's release ttihp27a -- the tag's commit e7a50f8 (pinned by SHA, never the tag name), tools-ref the tt-support-tools main SHA 9d13ff3 on every step that accepts it (main action, precheck, docs, fpga), librelane-version 3.1.0.dev4 explicit. Before that: PINNED (Wilson 10-18): the action to a commit SHA (ihp-cmos5l branch head of 2026-09-14, 'fix: install ihp-sg13cmos5l from the merged IHP-Open-PDK tree #52') on all four steps, and tools-ref d66cf17 on the two that accept it (the main action and precheck; gl_test and viewer take no tools input). Before the pin the action was the branch ref @ihp-cmos5l.",
- "flow_config_sha256": "dada746cd015f3ce7d3a0915b30ab08f1ecdb9ca44c3a9393d680dafce0dc8da",
+ "ci_harden_action_note": "moved to ttihp27a as re-cut 12-08 (715292c: LibreLane 3.1.0.dev8 -> 3.1.0rc1), 1b5c491; was c3bc88b (12-06)",
+ "flow_config_sha256": "a8c9467156388a179b1fb1677e88de4e028dfad9d149c6a67e8e598de3a80600",
  "flow_keys": {
-  "BOTTOM_MARGIN_MULT": 1,
-  "CLOCK_PERIOD": 20,
+  "PL_WIRE_LENGTH_COEF": 0.025,
+  "OPENROAD_THREADS": 3,
+  "CLOCK_PERIOD": 16.667,
+  "IO_DELAY_CONSTRAINT": 30,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.0,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "PNR_SDC_FILE": "dir::hold_signoff.sdc",
+  "SIGNOFF_SDC_FILE": "dir::hold_signoff.sdc",
+  "RUN_POST_GRT_RESIZER_TIMING": 1,
+  "LAYERS_RC": [
+   [
+    "*",
+    [
+     [
+      "Metal2",
+      [
+       [
+        "res",
+        0.00051958
+       ],
+       [
+        "cap",
+        0.0001607
+       ]
+      ]
+     ],
+     [
+      "Metal3",
+      [
+       [
+        "res",
+        0.00051698
+       ],
+       [
+        "cap",
+        0.00019915
+       ]
+      ]
+     ],
+     [
+      "Metal4",
+      [
+       [
+        "res",
+        0.00050979
+       ],
+       [
+        "cap",
+        0.00016009
+       ]
+      ]
+     ]
+    ]
+   ]
+  ],
+  "SIGNAL_WIRE_RC_LAYERS": [
+   "Metal2",
+   "Metal3",
+   "Metal4"
+  ],
+  "CLOCK_WIRE_RC_LAYERS": [
+   "Metal2",
+   "Metal3",
+   "Metal4"
+  ],
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 2.5,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 4.0,
+  "PL_TIMING_DRIVEN": 1,
+  "RUN_POST_GRT_DESIGN_REPAIR": 1,
+  "SYNTH_STRATEGY": "AREA 0",
+  "SYNTH_ABC_NEW": true,
+  "SYNTH_ABC_STRATEGY_SCRIPT": "dir::abc_area_gia.abc",
+  "MAX_TRANSITION_CONSTRAINT": 1.5,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 40,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 30,
+  "RUN_LINTER": 1,
+  "LINTER_INCLUDE_PDK_MODELS": 1,
   "CLOCK_PORT": "clk",
+  "VERILOG_DEFINES": [
+   "PE_IHP_CELLS",
+   "PE_SRAM_MACRO"
+  ],
+  "RSZ_DONT_TOUCH_RX": ".*g_hold.*u_hold[.]u_d$",
+  "meta": [
+   [
+    "flow",
+    "Classic"
+   ],
+   [
+    "substituting_steps",
+    [
+     [
+      "+OpenROAD.GeneratePDN",
+      "Project.ExtendPowerStripes"
+     ],
+     [
+      "+OpenROAD.ResizerTimingPostGRT",
+      "Project.HoldRepairPostGRT"
+     ]
+    ]
+   ]
+  ],
+  "MACROS": [
+   [
+    "RM_IHPSG13_1P_256x32_c2_bm_bist",
+    [
+     [
+      "instances",
+      [
+       [
+        "u_store.genblk2.g_mem.u_macro.u_sram",
+        [
+         [
+          "location",
+          [
+           3.36,
+           3.78
+          ]
+         ],
+         [
+          "orientation",
+          "FS"
+         ]
+        ]
+       ]
+      ]
+     ],
+     [
+      "gds",
+      [
+       "pdk_dir::libs.ref/sg13cmos5l_sram/gds/RM_IHPSG13_1P_256x32_c2_bm_bist.gds"
+      ]
+     ],
+     [
+      "lef",
+      [
+       "pdk_dir::libs.ref/sg13cmos5l_sram/lef/RM_IHPSG13_1P_256x32_c2_bm_bist.lef"
+      ]
+     ],
+     [
+      "lib",
+      [
+       [
+        "*_typ_*",
+        [
+         "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_typ_1p20V_25C.lib"
+        ]
+       ],
+       [
+        "*_fast_*",
+        [
+         "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_fast_1p32V_m55C.lib"
+        ]
+       ],
+       [
+        "*_slow_*",
+        [
+         "pdk_dir::libs.ref/sg13cmos5l_sram/lib/RM_IHPSG13_1P_256x32_c2_bm_bist_slow_1p08V_125C.lib"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ]
+  ],
+  "PDN_MACRO_CONNECTIONS": [
+   "u_store\\.genblk2\\.g_mem\\.u_macro\\.u_sram VPWR VGND VDD! VSS!",
+   "u_store\\.genblk2\\.g_mem\\.u_macro\\.u_sram VPWR VGND VDDARRAY! VSS!"
+  ],
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "ERROR_ON_PDN_VIOLATIONS": 0,
+  "RUN_MAGIC_DRC": 0,
+  "ERROR_ON_ILLEGAL_OVERLAPS": 0,
+  "RUN_KLAYOUT_XOR": 0,
+  "RUN_KLAYOUT_DRC": 0,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
-  "FP_IO_HLENGTH": 2,
-  "FP_IO_VLENGTH": 2,
-  "FP_PDN_MULTILAYER": 0,
-  "FP_PDN_VPITCH": 50.0,
-  "FP_PDN_VWIDTH": 2.1,
+  "TOP_MARGIN_MULT": 1,
+  "BOTTOM_MARGIN_MULT": 1,
+  "LEFT_MARGIN_MULT": 6,
+  "RIGHT_MARGIN_MULT": 6,
   "FP_SIZING": "absolute",
   "GRT_ALLOW_CONGESTION": 1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "LEFT_MARGIN_MULT": 6,
-  "LINTER_INCLUDE_PDK_MODELS": 1,
-  "MAGIC_DEF_LABELS": 0,
-  "MAGIC_WRITE_LEF_PINONLY": 1,
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "RIGHT_MARGIN_MULT": 6,
+  "RUN_IRDROP_REPORT": 0,
+  "IO_PIN_H_LENGTH": 2,
+  "IO_PIN_V_LENGTH": 2,
+  "PDN_VPITCH": 44.96,
+  "PDN_VWIDTH": 2.1,
+  "PDN_VSPACING": 3.52,
+  "PDN_VOFFSET": 6.15,
   "RUN_CTS": 1,
-  "RUN_KLAYOUT_DRC": 0,
-  "RUN_KLAYOUT_XOR": 0,
-  "RUN_LINTER": 1,
-  "RUN_POST_GRT_RESIZER_TIMING": 1,
-  "TOP_MARGIN_MULT": 1
+  "PDN_MULTILAYER": 0,
+  "MAGIC_DEF_LABELS": 0,
+  "MAGIC_WRITE_LEF_PINONLY": 1
  },
  "timing": [
-  {"layout": "reset network, 57 %", "slow_setup_ns": 1.87, "worst_hold_ns": 0.106},
-  {"layout": "reset network, 60 %", "slow_setup_ns": 2.68, "worst_hold_ns": 0.105},
-  {"layout": "reset network, 63 %", "slow_setup_ns": 1.78, "worst_hold_ns": 0.101}
+  {
+   "layout": "60 %, slow corner",
+   "slow_setup_ns": 2.9307,
+   "worst_hold_ns": 0.33
+  },
+  {
+   "layout": "60 %, typical corner",
+   "slow_setup_ns": 7.9017,
+   "worst_hold_ns": 0.1708
+  },
+  {
+   "layout": "60 %, fast corner",
+   "slow_setup_ns": 9.7425,
+   "worst_hold_ns": 0.0621
+  }
  ],
- "harden_of_record_prediction": "the lock's harden of record must reproduce these: slow setup +1.87 / +2.68 / +1.78 by density, hold clean on all corners; a miss is reported and explained before tagging (Wilson 10-17)"
+ "timing_note": "per corner from the run's sign-off summary.rpt (setup worst slack, hold worst slack; 0 setup and 0 hold violations at every corner). The same summary lists max-capacitance violations 2 at each corner and max-slew violations 30 slow / 2 typical / 0 fast: electrical design-rule warnings, not timing; the J4 gate and TT's precheck pass with them.",
+ "harden_of_record_prediction": "re-measured 12-12 on the harden of record itself (49030728435): slow setup +2.93 ns, hold +0.062 ns worst (fast corner); the prediction this field carried (10-17: +1.87 / +2.68 / +1.78 by density) is superseded"
 }

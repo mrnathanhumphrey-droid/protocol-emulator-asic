@@ -42,7 +42,7 @@ module tr_mon;
   //   pc<l> l_pc, paddr paddr: (byte - ACT_BASE) / ACT_BYTES, -1 when not a word address
   // npfw is the RTL's own no-prefetch term (g_sreq h_npf / s_npf): pre_cls C_BR, or C_REARM at
   // level 0 (a chaining re-arm).
-  integer k6, bufm, bnpfm, npfm, bedm, sedm, hitm, xdv, pcw [0:4], paw;
+  integer k6, bufm, bnpfm, npfm, bedm, sedm, hitm, xdv, pcw [0:4], paw, wfm;
   function integer npfw(input [63:0] w);
     reg [63:0] c;
     begin
@@ -84,7 +84,7 @@ module tr_mon;
               `E.l_t[4]);
       // TR-2: the v1 header unchanged up to `oos`, the v2 columns after it
       $fwrite(fd, "cycle,now,st,cur,pst,pl,prr,pbr1,pslot,winq_v,winq,win_v,win,wb_dly,ts0,ts1,ts2,ts3,ts4,sel,actv,oos,hkind0,hkind1,hkind2,hkind3,hkind4,hcnt0,hcnt1,hcnt2,hcnt3,hcnt4,ckph0,ckph1,ckph2,ckph3,ckph4,armed,notmo,cappend");
-      if (k6) $fwrite(fd, ",buf,bnpf,pb,npf,pkill,pedge,bedge,sedge,win_raw_v,win_raw,sreq_v,sreq,pick_v,pick,usb_rx,hit,ret,xd,fnpf,pc0,pc1,pc2,pc3,pc4,paddr");
+      if (k6) $fwrite(fd, ",buf,bnpf,pb,npf,pkill,pedge,bedge,sedge,win_raw_v,win_raw,sreq_v,sreq,pick_v,pick,usb_rx,hit,ret,xd,fnpf,pc0,pc1,pc2,pc3,pc4,paddr,wf");
       $fwrite(fd, "\n");
     end
     if (started && cyc < maxrows) begin
@@ -174,13 +174,19 @@ module tr_mon;
         xdv = xdv - `E.l_t[`E.cur];
       end
       paw = wix(`E.paddr);
-      $fwrite(fd, ",%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
+      // POS-1 item 2 (12-10): the window counter's fire per lane (pe_engine win_fire: EARLY or
+      // LATE) -- the lane's timestamp := now and its no-timeout bit cleared, so its next pick
+      // takes the ARM's timeout path; the K6 model takes it as the input `wf`
+      wfm = 0;
+      for (l = 0; l < 5; l = l + 1)
+        wfm = wfm | (`E.win_fire[l] << l);
+      $fwrite(fd, ",%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d,%0d",
               bufm, bnpfm, `E.pb, npfm, `E.pkill, (`E.pedge && `E.pst != 0) ? 1 : 0, bedm, sedm,
               `E.winner_v, `E.winner, `E.sq_v, `E.sq_w, `E.pf_v, `E.pf_w,
               (`E.st == 2 && `E.usb_act) ? 1 : 0, hitm,
               (`E.st == 2 && `E.act_retire) ? 1 : 0, xdv,
               (`E.pst == 3) ? npfw(`E.cap_word) : 0,
-              pcw[0], pcw[1], pcw[2], pcw[3], pcw[4], paw);
+              pcw[0], pcw[1], pcw[2], pcw[3], pcw[4], paw, wfm);
       end
       $fwrite(fd, "\n");
       cyc = cyc + 1;

@@ -1,0 +1,98 @@
+{
+ "eq": {
+  "job": "eq",
+  "A": {
+   "rc": 0,
+   "wall_s": 80.0,
+   "maxrss_gb": 0.73,
+   "n_cells": 15924
+  },
+  "S": {
+   "done": 120,
+   "of": 120,
+   "bad": [],
+   "requeued": 0,
+   "max_rss_gb": 2.92,
+   "max_wall_s": 520.2,
+   "sum_wall_s": 39402
+  },
+  "C": {
+   "rc": 0,
+   "wall_s": 2120.6,
+   "maxrss_gb": 3.34,
+   "n_total": 15924,
+   "n_proven_by_slices": 3318,
+   "n_unproven_by_slices": 12606,
+   "c_handed": 12606,
+   "handed_matches": true,
+   "token": true,
+   "assert_unproven": null,
+   "verdict": "PROVEN"
+  },
+  "verdict": "PROVEN"
+ },
+ "mf": {
+  "job": "mf",
+  "A": {
+   "rc": 0,
+   "wall_s": 105.0,
+   "maxrss_gb": 0.73,
+   "n_cells": 15924
+  },
+  "S": {
+   "done": 120,
+   "of": 120,
+   "bad": [],
+   "requeued": 0,
+   "max_rss_gb": 2.94,
+   "max_wall_s": 565.2,
+   "sum_wall_s": 39977
+  },
+  "C": {
+   "rc": 1,
+   "wall_s": 10579.8,
+   "maxrss_gb": 4.41,
+   "n_total": 15924,
+   "n_proven_by_slices": 3317,
+   "n_unproven_by_slices": 12607,
+   "c_handed": 12607,
+   "handed_matches": true,
+   "token": false,
+   "assert_unproven": 1,
+   "verdict": "NOT PROVEN"
+  },
+  "verdict": "NOT PROVEN"
+ },
+ "eq_proven": true,
+ "mustfire_red": true,
+ "manifest": {
+  "base": "4025e7173e0b56d69850d7777e8bcd8afe286748",
+  "head": "c1565d6822b47f77924b54e069842bbfdc68b56d",
+  "src_dirty": false,
+  "files": {
+   "eq/gold/pe_store.v": "4e267f493c15bc58442100684111005f8bec9ef890c0243568403db5646bee62",
+   "eq/gate/pe_store.v": "4e267f493c15bc58442100684111005f8bec9ef890c0243568403db5646bee62",
+   "eq/gold/pe_engine.v": "921b03aa1baeffdaa3f20ea87666b8ad9aa1f42f848dc2ceaa3e15381479b9aa",
+   "eq/gate/pe_engine.v": "6c0e1c86c374320c2e12a74204750e0dfd575504411e2c03fc77cac6a5558da7",
+   "eq/gold/project.v": "7a62876e290816511201cecf62fef001be6ec95e8b35b1265b221095f38eb1c3",
+   "eq/gate/project.v": "bd2d2b2191e80914c43efc825178b0b917598ce59a68c764a64d77edb9cc0b75",
+   "mf/gold/pe_store.v": "4e267f493c15bc58442100684111005f8bec9ef890c0243568403db5646bee62",
+   "mf/gate/pe_store.v": "4e267f493c15bc58442100684111005f8bec9ef890c0243568403db5646bee62",
+   "mf/gold/pe_engine.v": "921b03aa1baeffdaa3f20ea87666b8ad9aa1f42f848dc2ceaa3e15381479b9aa",
+   "mf/gate/pe_engine.v": "6c0e1c86c374320c2e12a74204750e0dfd575504411e2c03fc77cac6a5558da7",
+   "mf/gold/project.v": "7a62876e290816511201cecf62fef001be6ec95e8b35b1265b221095f38eb1c3",
+   "mf/gate/project.v": "a303d92b8c25f34112953a4c6dff4400b218e09bf1f398f90eaab354ccbe9f75",
+   "rtl_equiv.py": "1e7eaabadd775fd9d98c7b525975a613b8824efc448a62d4efbbc3ed0e4de6d6"
+  },
+  "gate_params": {
+   "EN_CRC": "0"
+  },
+  "gold_sub": {
+   "spec": "ver7_gold_crc_refusal.json",
+   "sha256": "0735d248c6f020c9278f401b0d672cd39656046127fc9793333346b60297a988",
+   "why": "VER-7 (12-07): with EN_CRC = 0 the chip refuses a dispatched opcode-15 word at writeback (config_err, lane dead; src/pe_engine.v OP_CRC arm), where the pre-CRC RTL let it fall to `default: ;`. The loader refuses opcode 15 in both (BUILT_OPS bit 15 clear), so no image reaches that arm, but induction starts from any state. The first run (gold = the pre-CRC RTL unchanged) was NOT PROVEN on exactly those 16 cells: config_err_m, l_live[0..4], rel_due[0..4], rel_q[0..4]. This plant adds the same refusal to the GOLD copy only, so the proof states the exact claim: the chip with the CRC unit off is the pre-CRC chip plus this one refusal.",
+   "n": 1
+  }
+ },
+ "yosys_banner": "Yosys 0.52 (git sha1 fee39a3284c90249e1d9684cf6944ffbbcbb8f90)"
+}

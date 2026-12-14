@@ -16,6 +16,10 @@
   "//": "v2: a PLACEHOLDER until the canary sweep picks it (59/60/61, the median read). ci/make_canary.py builds a canary by changing ONLY the value below; the canary check refuses any other difference.",
   "PL_TARGET_DENSITY_PCT": 60,
 
+  "//": "SUBMISSION FLOW = HARDEN FLOW (12-10): every harden of record ran with these two, set by harden.yml's setup step. Stated here too so TT's single-job gds.yaml builds the same layout; harden.yml still writes the same values.",
+  "PL_WIRE_LENGTH_COEF": 0.025,
+  "OPENROAD_THREADS": 3,
+
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds: 16.667 ns == 60 MHz (info.yaml clock_hz; gate_clock_consistency holds the two to 1 ps).",
   "CLOCK_PERIOD": 16.667,
@@ -51,6 +55,10 @@
   "//": "Stage 3 closure (Wilson 11-07/08, option C + one window): the ORFS delay synthesis script (default AREA 0; DELAY 4 closed where AREA 0 left -2.79), slew held to 1.5 ns (the library allows 2.507), repair margins 40 % at placement and 30 % after global routing (defaults 20 / 10).",
   "//": "AREA 0, the configuration of record (Wilson 11-14): DELAY 4 was needed only while the wire estimate was wrong. With the calibrated LAYERS_RC above and hold margin 0.20, AREA 0 passes every bar at coef 0.25 / 0.26 / 0.27 (slow setup +4.437 / +3.694 / +3.921, fast hold >= +0.104, DRC 0) and places at 83 % of the area line against DELAY 4's 88.5 % -- about 41k um^2 of placed headroom recovered.",
   "SYNTH_STRATEGY": "AREA 0",
+  "//": "SYNTH_ABC_NEW (12-10): TT's ttihp27a as re-cut 12-08 ships LibreLane 3.1.0rc1 = yosys 0.71 (b4c586fd3), whose final ABC mapping aborts on this design: yosys hands ABC a gate with a duplicated fanin (node 30732: {9071 9071}), fx skips it, mfs asserts (abcTiming.c:1498 Abc_NtkUpdateReverseLevel, LevFanin >= Lev). Reproduced locally on pyosys 0.71 with rc1's own synthesize.py; AREA 1/2, DELAY 0, legacy refactor/rewrite and USE_MFS3 abort the same. abc_new (the newer yosys<->ABC interface) maps it: ~6 % more cell area (642.0k vs the dev8 mapping's ~605k um^2) and it ignores SYNTH_STRATEGY. SYNTH_ABC_DFF also passes but merges / retimes 58 flip-flops (4518 -> 4460): refused (duplicated flops, synchronisers). Drop this key when TT ships a yosys whose ABC carries the repeated-fanin fix (cf. berkeley-abc/abc#595).",
+  "SYNTH_ABC_NEW": true,
+  "//": "SYNTH_ABC_STRATEGY_SCRIPT (12-11): under SYNTH_ABC_NEW LibreLane ignores SYNTH_STRATEGY and abc_new runs yosys's DELAY-oriented default (5 x &syn2; &if -g -K 6; &synch2 -r; &nf) -- 642.0k um^2, J2 global-route usage 71.09 % > 67 % (48712452733). An AREA-oriented script in ABC's & language (abc_new hands ABC an AIG, so the classic AREA 0 script's first command finds an empty network): &st; &syn2; &dch; &nf -R 1000 maps to 602.0k um^2, below the dev8 classic mapping's ~605k, all 4518 flip-flops kept (measured locally on pyosys 0.71 with rc1's synthesize.py, as are &st; &dch -f; &nf -R 1000 at 614.0k and &st; &dch -f; &nf at 615.4k).",
+  "SYNTH_ABC_STRATEGY_SCRIPT": "dir::abc_area_gia.abc",
   "MAX_TRANSITION_CONSTRAINT": 1.5,
   "DESIGN_REPAIR_MAX_SLEW_PCT": 40,
   "DESIGN_REPAIR_MAX_CAP_PCT": 40,
@@ -117,6 +125,9 @@
   "FP_SIZING": "absolute",
 
   "GRT_ALLOW_CONGESTION": 1,
+
+  "//": "IR-drop report off (12-10): LibreLane 3.1.0.dev8's OpenROAD flags each SRAM-column VPWR stripe as shorted where it crosses the macro's LEF obstruction band (y 77.355-83.475) and fails the step on VPWR connectivity. The macro GDS has no Metal4 in that band at any of those columns: the stripe only joins VDD! (above) to VDDARRAY! (below), both VPWR. Same geometry signed off LVS-clean on dev4; DRC, LVS, precheck and the gate-level test still run.",
+  "RUN_IRDROP_REPORT": 0,
 
   "//": "moved to ttihp27a @ c3bc88b (12-06): FP_IO_HLENGTH / FP_IO_VLENGTH -> IO_PIN_H_LENGTH / IO_PIN_V_LENGTH and FP_PDN_VPITCH / VWIDTH / VSPACING / VOFFSET / MULTILAYER -> PDN_*, as TT's template renamed them 11-25. Names only, every value unchanged: LibreLane 3.1.0.dev4 and dev8 both list the FP_* names as deprecated_names of these variables.",
   "IO_PIN_H_LENGTH": 2,

@@ -21,6 +21,7 @@ one. The CI gates (`ci/run_gates.sh`) are the current truth.
 | [V2_STATUS.md](V2_STATUS.md) | **v2**, by evidence: built and verified / built and simulated, hardware pending / in progress |
 | [V2_PLAN.md](V2_PLAN.md) | **v2**, the project's plan and to-do list: what is done (with commits), what is left with owners and state, decisions and open decisions |
 | [SCOPE.md](SCOPE.md) | what v1 claims, each with its evidence, and what it does not claim |
+| [TRACK0_PLAN.md](TRACK0_PLAN.md) | **v2**, fourteen protocols as programs (JTAG, SWD, MDIO, 10BASE-T, SMBus, IRIG-B, DMX512 and more): each one's fit, gate, outside judge, limit and commit |
 | [HOST_INTERFACE.md](HOST_INTERFACE.md) | pins, the program-load protocol, serial framing and frame kinds (lane RX, USB reset, window verdict, readback), the readback contract |
 | [PORT_SPEC.md](PORT_SPEC.md) | the fetch port and dispatch pipeline, read from the RTL |
 | [J_LANE_PROOF.md](J_LANE_PROOF.md) | the per-lane jitter bound, argued from the RTL, and where the argument stops |
@@ -44,6 +45,9 @@ one. The CI gates (`ci/run_gates.sh`) are the current truth.
 | [SPEC_V4_J_SOUND.md](SPEC_V4_J_SOUND.md) | the jitter-sound analysis pipeline |
 | [SPEC_V4_J_LANE_AND_SPL.md](SPEC_V4_J_LANE_AND_SPL.md) | the per-lane jitter term and the slot count |
 | [SPEC_V4_C_SATURATION.md](SPEC_V4_C_SATURATION.md) | the service time `C` under saturation |
+| [A2_STATUS.md](A2_STATUS.md) | agent 2's rows of the plan (the Lean model, the lane certificate, the replay), with commits |
+| [S6_K6_REPOINT_MAP.md](S6_K6_REPOINT_MAP.md) | every step of the slot-on composition and its K6 theorem; the certificate's FALLTHROUGH rules on K6P; what the RTL replay measured |
+| [REPLAY_FIELD_MAP.md](REPLAY_FIELD_MAP.md) | the field map between the Lean engine model's state and the RTL trace columns, for the cycle-by-cycle replay |
 | [TA01_RESULTS.md](TA01_RESULTS.md) | UART conformance as a decidable timed-automata query |
 | [TA01bc_RESULTS.md](TA01bc_RESULTS.md) | the infinite run, and a timing band computed rather than tested |
 | [TA02_RESULTS.md](TA02_RESULTS.md) | a generic table interpreter as timed automata, and two defects it found |
@@ -84,6 +88,7 @@ How each part of the design was specified, built and corrected.
 | [SPEC_V4_R0_PINMAP.md](SPEC_V4_R0_PINMAP.md) | the host data channel against the pin map |
 | [SPEC_V4_D1_D2.md](SPEC_V4_D1_D2.md) | the per-pin drive-class rule, which had never been built |
 | [SPEC_V4_RULING_AUDIT.md](SPEC_V4_RULING_AUDIT.md) | an audit of every design decision against the RTL |
+| [CRC_DESIGN.md](CRC_DESIGN.md) | v2: the programmable CRC unit (opcode 15), its word, its contract and its build log |
 
 ## Verification method
 

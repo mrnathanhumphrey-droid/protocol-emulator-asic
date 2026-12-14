@@ -31,9 +31,17 @@ if { ![info exists ::grt_preamble] } {
 estimate_parasitics -global_routing
 
 proc hold2_report {tag} {
-    foreach corner [sta::corners] {
-        set name [$corner name]
-        puts "\[HOLD2\] $tag worst hold $name [format %.4f [sta::time_sta_ui [sta::worst_slack_corner $corner min]]] ns, setup [format %.4f [sta::time_sta_ui [sta::worst_slack_corner $corner max]]] ns"
+    # Report only: a missing STA command must never stop the step (sta::corners is absent from
+    # the OpenROAD in CI's LibreLane, which killed the 12-10 chip harden at J2).
+    if { [catch {
+        puts "\[HOLD2\] $tag worst hold [format %.4f [sta::worst_slack_cmd min]] ns, setup [format %.4f [sta::worst_slack_cmd max]] ns"
+    } err] } {
+        if { [catch {
+            report_worst_slack -min
+            report_worst_slack -max
+        } err2] } {
+            puts "\[HOLD2\] $tag worst slack: n/a ($err2)"
+        }
     }
     if { [catch {set n [sta::endpoint_violation_count min]} err] } {
         puts "\[HOLD2\] $tag hold violators (slack < 0): n/a ($err)"

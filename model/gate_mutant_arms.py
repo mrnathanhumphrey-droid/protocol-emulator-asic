@@ -214,6 +214,22 @@ EXPECT = {
     "M_PIT_NO_OVERRUN":   (3, "`room` is a two-line expression; the mutant keeps only its full test"),
     "M_PIT_WHY_DROP":     (2, None),
     "M_PIT_NO_SAT":       (2, None),
+    # v2.1 (12-10): the capture prescaler's must-fires (package A)
+    "M_PIT_PRE_AFTER_SAT": (6, "one plant in two places, declared: count cycles (tinc 1) and code tcnt >> s (tiv) -- the shift after the clamp -- AND cycle 0's tcnt <= 1 for tick0: both halves of 'cycles, then shift' or the arms disagree at cycle 0"),
+    "M_PIT_PRE_RECORD_ONE": (2, None),
+    "M_PIT_PRE_PHASE":     (3, None),
+    "M_PIT_PRE_ECHO_DROP": (2, None),
+    # v2.1: the build switch's proof must-fire (EN_PITW = 0 with the prescale latch and the width class live)
+    "M_PITW_LEAK":         (4, None),
+    # v2.1 (12-10): the width class's must-fires (package B)
+    "M_S12_PW_POOL":       (2, None),
+    "M_S12_PW_C16":        (4, None),
+    "M_S12_PW_NO_78":      (2, None),
+    "M_S12_PW_ONE_LEVEL":  (6, "one plant, declared: the `PW_NEXT define (the idle level never tried) is expanded at its 3 sites -- S_PW0, S_PW1D, S_PW2D -- so the one delta reads as 3 lines per arm"),
+    "M_S12_PW_NO_V2":      (4, None),
+    "M_S12_PW_FIRST":      (2, None),
+    "M_S12_PW_NO_SEP":     (2, None),
+    "M_S12_PW_NO_VAR":     (2, None),
     # a second SNIFF run (Wilson 11-17): the `!run` clear of st_done deleted
     "M_PIT_STALE_DONE":   (1, None),
     # the budget stop and the starting levels (Wilson 10-29)

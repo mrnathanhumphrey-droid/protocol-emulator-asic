@@ -60,7 +60,19 @@ SPREAD_KEY = "PL_WIRE_LENGTH_COEF"
 #: was removed by the stage-3 store build, 12-02; a record still naming it reads STALE, not red --
 #: the record is re-baselined at the harden of record, Wilson 12-02.)
 B6_MODULES = (("src/project.v", "pe_pit_s12"),)
-MAX_RPT = os.path.join("runs", "wokwi", "58-openroad-stapostpnr", "nom_slow_1p08V_125C", "max.rpt")
+#: the post-route STA step's slow-corner report, found BY NAME: its number is the flow's step count (58 in
+#: the single-job flow; 04 in harden.yml's J4, which starts at OpenROAD.FillInsertion -- 12-12), so a run
+#: dir must hold exactly one `*-openroad-stapostpnr` step
+MAX_RPT_GLOB = os.path.join("runs", "wokwi", "*-openroad-stapostpnr", "nom_slow_1p08V_125C", "max.rpt")
+
+
+def max_rpt(run_dir):
+    import glob
+    hits = sorted(glob.glob(os.path.join(run_dir, MAX_RPT_GLOB)))
+    if len(hits) != 1:
+        raise SystemExit("b6_slack: %s holds %d post-route STA slow-corner reports, want exactly 1: %s"
+                         % (run_dir, len(hits), hits))
+    return hits[0]
 
 
 def scan(rpt_text):
@@ -134,7 +146,7 @@ def write(run_dirs, commit):
     runs = {}
     for d in run_dirs:
         name = os.path.basename(os.path.normpath(d))
-        with open(os.path.join(d, MAX_RPT), errors="replace") as fh:
+        with open(max_rpt(d), errors="replace") as fh:
             sl = scan(fh.read())
         with open(os.path.join(d, "runs", "wokwi", "resolved.json")) as fh:
             coef = json.load(fh).get(SPREAD_KEY)

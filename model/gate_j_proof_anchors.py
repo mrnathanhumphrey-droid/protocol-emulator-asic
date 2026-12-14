@@ -51,10 +51,19 @@ PREMISES = [
     # (`pf_q`, registered like TF3's winner). Agent 2's Lean premise follows it.
     # (11-14) both selection lines carry `!ft_flush[..]`: the scan never selects
     # a lane whose FALLTHROUGH edge flushes it that cycle (the scan-race fix)
-    ("P3", "LATE-HEAD-FIRST: the port serves the earliest released lane's empty head first",
-     "if (pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q]) begin"),
-    ("P4", "spare fills are strictly lower priority (the else-if), at the pointer",
-     "end else if (l_live[prr] && want_fetch(prr) && !ft_flush[prr]) begin"),
+    # ⛔ THE SLOT BUFFER (Wilson 11-22, pieces 2-5; re-anchored 12-07, LATER-4): branch 1 yields
+    # to a held slot request except on USB receive's lane (`sq_yield`); the slot is the new
+    # branch between; the round robin is masked off a lane holding a buffered word (`rr_mask`).
+    # Lean: BufEng.portNextB (usbFirst -> portNextM; else sreq; else portNextM, wantM masked),
+    # head_valid_when_readyB charging every slot fetch to the other lanes (docs/J_LANE_PROOF.md A5).
+    ("P3", "LATE-HEAD-FIRST: the port serves the earliest released lane's empty head first, "
+           "unless a slot request is held and the lane is not USB receive's (sq_yield)",
+     "if (pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q] && (!sq_v || sq_yield[pf_q])) begin"),
+    ("P3s", "the slot: the oldest requester's next word, after branch 1, before the round robin",
+     "end else if (sq_v) begin"),
+    ("P4", "spare fills are strictly lower priority (the last else-if), at the pointer, "
+           "masked off a lane holding a buffered word",
+     "end else if (l_live[prr] && want_fetch(prr) && !rr_mask[prr] && !ft_flush[prr]) begin"),
     ("P4r", "only a round-robin refill advances the pointer (TF3)",
      "if (!pbr1) prr <= (pl == LANE_LAST) ? {LW{1'b0}} : pl + 1'b1;"),
     # ⛔ TF2-R1/R2: the winner's head-valid bit is now picked from per-lane
@@ -141,13 +150,10 @@ BOUND_T1 = 2 * L_REFILL + J_WINNER_REG          # 9
 BOUND_T2 = N_LANES * L_REFILL + J_WINNER_REG    # 21
 
 
-#: Wilson 11-22 (slot buffer piece 2, ruling 2): P3 and P4's port lines are rewritten by the
-#: slot buffer; agent 2 re-anchors them to `portNextB` at piece 5. While these -- and ONLY these
-#: -- are missing, the gate reads STALE (model/stale_records.py), not PASSED.
-STALE_ANCHORS = (
-    "if (pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q]) begin",
-    "end else if (l_live[prr] && want_fetch(prr) && !ft_flush[prr]) begin",
-)
+#: Wilson 11-22 (slot buffer piece 2, ruling 2): P3 and P4's port lines were rewritten by the
+#: slot buffer and excused here until the re-anchor to `portNextB`. Re-anchored 12-07 (LATER-4):
+#: nothing is excused. A future excusal goes here and in model/stale_records.py together.
+STALE_ANCHORS = ()
 GATE = "model/gate_j_proof_anchors.py"
 
 PORT_SPEC = os.path.join(ROOT, "docs", "PORT_SPEC.md")

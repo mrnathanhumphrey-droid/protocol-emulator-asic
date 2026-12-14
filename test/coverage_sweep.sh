@@ -125,7 +125,14 @@ print('\n'.join(seen[k] for k in seen))
 # be trusted (measured 10-26: 5 of 10 slots recorded; v1's 240 bits fit).
 FLAGS="--cc --exe --main --timing --coverage --coverage-max-width 512 --public-flat-rw -Wno-fatal"
 nbuild=0; nbfail=0
-for line in "${BUILDS[@]}"; do
+# ⭐ THE BUILDS RUN UP TO PE_COV_BUILD_JOBS AT ONCE (12-13; default 3, make -j 2 each). One at a time
+# they took 71 min of a 192-min cov shard (CI 48851775204) and 86 min of the run cut at the job
+# limit (49053584689): Verilator's C++ generation is single-threaded, so the runner's cores sat idle.
+# Each build keeps its own log and directory; its verdict lines go to $OUT/buildout_<key>.txt and are
+# printed afterwards in build order, so the log reads as the serial one did.
+BUILD_JOBS="${PE_COV_BUILD_JOBS:-3}"
+build_one() {
+  local line="$1" key rest top gp srcs bdir gen_rc MAIN
   key="${line%% *}"; rest="${line#* }"
   top="${rest%% *}"; rest="${rest#* }"
   gp="${rest%% -- *}"; srcs="${rest#* -- }"
@@ -149,15 +156,24 @@ for line in "${BUILDS[@]}"; do
         echo "    *** the patch did not take -- no topp->final() to anchor to" \
           >> "$OUT/build_$key.log"; }
     fi
-    make -C "$bdir" -f "V${top}.mk" -j 4 >> "$OUT/build_$key.log" 2>&1
+    make -C "$bdir" -f "V${top}.mk" -j 2 >> "$OUT/build_$key.log" 2>&1
   fi
   if [ -x "$OUT/build_$key/$key.sim" ]; then
-    nbuild=$((nbuild + 1)); printf '  build %-18s ok %s\n' "$key" "$gp"
+    printf '  build %-18s ok %s\n' "$key" "$gp"
   else
-    nbfail=$((nbfail + 1)); printf '  build %-18s *** FAILED (see %s)\n' \
-        "$key" "$OUT/build_$key.log"
+    printf '  build %-18s *** FAILED (see %s)\n' "$key" "$OUT/build_$key.log"
     grep '^%Error' "$OUT/build_$key.log" | head -3 | sed 's/^/      /'
   fi
+}
+for line in "${BUILDS[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "$BUILD_JOBS" ]; do wait -n; done
+  build_one "$line" > "$OUT/buildout_${line%% *}.txt" 2>&1 &
+done
+wait
+for line in "${BUILDS[@]}"; do
+  key="${line%% *}"
+  cat "$OUT/buildout_$key.txt"
+  if [ -x "$OUT/build_$key/$key.sim" ]; then nbuild=$((nbuild + 1)); else nbfail=$((nbfail + 1)); fi
 done
 
 echo
@@ -211,6 +227,7 @@ print('\n'.join(json.load(open(sys.argv[1]))[int(sys.argv[2])]['args']))
   # images are named by relative path) and that arms must stay SEQUENTIAL --
   # two at once would race for the same default filename.
   rm -f coverage.dat "$dat"
+  arm_t0=$(date +%s)
   # (12-03, Wilson) the per-arm cap is 2700 s, was 900: with the three reset modes running at
   # once on a 4-core runner, tb_pit s12_long passed 900 s in modes +0 and +2 (CI 47092978014,
   # rc 124, 2 of 1,524 arms) -- slower under contention, not failing. No logic change.
@@ -218,6 +235,12 @@ print('\n'.join(json.load(open(sys.argv[1]))[int(sys.argv[2])]['args']))
       timeout 2700 "$bin" "+verilator+rand+reset+$RMODE" "+verilator+coverage+file+$dat" \
       "${ARGS[@]}" > "$log" 2>&1
   rc=$?
+  # ⭐ LIVE, ONE LINE PER ARM (12-13): the mode's own lines are printed only after all three modes end,
+  # so a job cut at its time limit showed nothing of where the time went (CI 49053584689: the run phase
+  # took > 236 min against 96 the run before, and no arm could be named). fd 3 is the job log itself.
+  arm_dt=$(( $(date +%s) - arm_t0 ))
+  printf '  [m%s %s] %-11s %-24s rc=%s %4ds%s\n' "$RMODE" "$(date +%H:%M:%S)" "$top" "$label" "$rc" "$arm_dt" \
+      "$([ "$arm_dt" -ge 600 ] && echo '  <-- SLOW')" >&3 2>/dev/null || true
   # ⛔ AND IT IS SEARCHED FOR, NOT ASSUMED TO BE IN THE CWD. Under Verilator
   # 5.020 the arms RAN AND PASSED (rc=0, no failure line) and produced no
   # `coverage.dat` where 5.032 puts one -- so "where the file lands" is itself
@@ -302,6 +325,7 @@ done   # arms
 echo "$npass $nfail" > "$OUT/mode_$RMODE.cnt"
 }
 rm -f "$OUT"/mode_*.cnt "$OUT"/mode_*.out
+exec 3>&1                                   # the live per-arm lines (run_mode writes them to fd 3)
 for RMODE in $RMODES; do
   run_mode "$RMODE" > "$OUT/mode_$RMODE.out" 2>&1 &
 done

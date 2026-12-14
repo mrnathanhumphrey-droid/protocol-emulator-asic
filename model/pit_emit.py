@@ -127,7 +127,8 @@ def claims(results, clock_hz=None):
     if len(r) < RESULTS_BYTES:
         raise SpecError("results: %d bytes, need %d" % (len(r), RESULTS_BYTES))
     out = {"clock_hz": int(clock_hz or clock.hz()), "partial": None, "roles": {},
-           "wires": {}, "crc": None, "bus": None, "unknown": [], "patterns": []}
+           "wires": {}, "crc": None, "bus": None, "unknown": [], "patterns": [],
+           "prescale": r[2] & 0x0F, "pw": {}}
     unk = out["unknown"]
     if r[2] & 0x80:
         n = (r[28] & 0x3F) << 8 | r[29]
@@ -157,7 +158,12 @@ def claims(results, clock_hz=None):
         cls, why, cond = rec[0] >> 5, (rec[0] >> 2) & 7, (rec[0] >> 1) & 1
         if cls in (C_NONE, C_ROLE):
             continue
-        p16 = _p16(rec)
+        # v2.1: a record's times are ticks of 2^s cycles (results byte 2's low nibble); the claims are in
+        # CYCLES, so every reader of p16 (the round trip, host/poset) is right at any prescale
+        p16 = _p16(rec) << out["prescale"]
+        if cls == C_UNK and why == 0:          # v2.1: the width class (stages 1-2's (6, 0) escape)
+            out["pw"][w] = _pw(rec, cond, out["prescale"])
+            continue
         if cls == C_UNK:
             if why in WHY_TIMING or why == 6 or p16 == 0:
                 unk.append(("uio%d.rate" % w, WHY.get(why, "no timing")))
@@ -210,6 +216,18 @@ def claims(results, clock_hz=None):
     return out
 
 
+def _pw(rec, cond, s=0):
+    """the width-class record (v2.1): BIN {L} mu_lo16 mu_hi16 {mu_lo[18:16], mu_hi[18:16]} misses;
+    VAL {L, V2, Tmin[16]} Wmin Wmax Tmin. The record's ticks -> cycles (x 2^s); mu in 16.4."""
+    if not rec[0] & 1:
+        return {"kind": "BIN", "level": rec[1] >> 7, "given": bool(cond),
+                "lo16": (((rec[8] >> 5) & 7) << 16 | rec[4] << 8 | rec[5]) << s,
+                "hi16": (((rec[8] >> 2) & 7) << 16 | rec[6] << 8 | rec[7]) << s, "misses": rec[9]}
+    return {"kind": "VAL", "level": rec[1] >> 7, "given": bool(cond), "v2": (rec[1] >> 3) & 1,
+            "wmin": (rec[4] << 8 | rec[5]) << s, "wmax": (rec[6] << 8 | rec[7]) << s,
+            "tmin": (((rec[1] >> 1) & 1) << 16 | rec[8] << 8 | rec[9]) << s}
+
+
 def _rev(v, n):
     return int(bin(v)[2:].zfill(n)[::-1], 2)
 
@@ -258,8 +276,11 @@ def _hex(v, width):
 
 def render(cl):
     hz = cl["clock_hz"]
+    sc = 1 << cl.get("prescale", 0)         # v2.1: the tick (the claims' times are already cycles)
     L = ["-- PE PIT spec v1: the chip's claims only (results bytes 0..135)",
          "spec sniff is", "  captured at %d Hz;" % hz]
+    if sc > 1:
+        L.append("  tick %d cycles;" % sc)
     if cl["partial"]:
         L.append("  partial %s after %d records;" % cl["partial"])
     for w in sorted(cl["roles"]):
@@ -296,6 +317,20 @@ def render(cl):
             t += " bit %s ns" % _ns(v["p16"], hz)
         if v["fb"] is not None:
             t += " frame %d bits" % v["fb"]
+        if v["given"]:
+            t += " given " + CONDITION
+        L.append(t + ";")
+    for w in sorted(cl.get("pw", {})):
+        v = cl["pw"][w]
+        if v["kind"] == "BIN":
+            t = "  wire uio%d : PULSE_WIDTH level %d short %s ns long %s ns misses %d" % (
+                w, v["level"], _ns(v["lo16"], hz), _ns(v["hi16"], hz), v["misses"])
+        else:
+            t = "  wire uio%d : PULSE_VALUE level %d width %s ns to %s ns %s %s ns" % (
+                w, v["level"], _ns(v["wmin"] * 16, hz), _ns(v["wmax"] * 16, hz),
+                "min-period" if v["v2"] else "period", _ns(v["tmin"] * 16, hz))
+            if v["v2"]:
+                t += " other-level fixed"
         if v["given"]:
             t += " given " + CONDITION
         L.append(t + ";")
@@ -339,7 +374,7 @@ def _wire(tok):
 
 def parse(text):
     cl = {"clock_hz": None, "partial": None, "roles": {}, "wires": {}, "crc": None,
-          "bus": None, "unknown": [], "patterns": []}
+          "bus": None, "unknown": [], "patterns": [], "prescale": 0, "pw": {}}
     body = [ln.strip() for ln in text.splitlines()]
     body = [ln for ln in body if ln and not ln.startswith("--")]
     if not body or body[0] != "spec sniff is" or body[-1] != "end sniff;":
@@ -365,6 +400,13 @@ def parse(text):
         tk = s.split()
         if tk[:2] == ["captured", "at"] and tk[3:] == ["Hz"]:
             cl["clock_hz"] = int(tk[2])
+        elif tk[0] == "tick" and tk[2:] == ["cycles"]:
+            sc = int(tk[1])
+            if sc < 2 or sc & (sc - 1) or sc > 1 << 15:
+                raise SpecError("tick: %d cycles is not 2^1..2^15" % sc)
+            cl["prescale"] = sc.bit_length() - 1
+        elif tk[0] == "wire" and tk[2] == ":" and len(tk) > 3 and tk[3] in ("PULSE_WIDTH", "PULSE_VALUE"):
+            cl["pw"][_wire(tk[1])] = _parse_pw(_wire(tk[1]), tk[3:])
         elif tk[0] == "partial" and tk[2] == "after" and tk[4] == "records":
             cl["partial"] = (tk[1], int(tk[3]))
         elif tk[0] == "wire" and tk[2] == ":":
@@ -378,10 +420,46 @@ def parse(text):
     if cl["clock_hz"] is None:
         raise SpecError("no `captured at` line")
     hz = cl["clock_hz"]
-    for v in cl["wires"].values():          # real time -> the record's 16.4 period
+    for v in cl["wires"].values():          # real time -> the 16.4 period in cycles
         kind, x = v.pop("_t")
         v["p16"] = round(hz * 16.0 / x) if kind == "Bd" else round(x * 1e-9 * hz * 16.0)
+    for v in cl["pw"].values():
+        for k in [k for k in v if k.startswith("_")]:
+            x = v.pop(k)
+            v[k[1:]] = round(x * 1e-9 * hz * 16.0) if k in ("_lo16", "_hi16") else round(x * 1e-9 * hz)
     return cl
+
+
+def _parse_pw(w, tk):
+    """wire uioW : PULSE_WIDTH level L short X ns long Y ns misses M [given ...]
+                   PULSE_VALUE level L width X ns to Y ns (period | min-period) T ns [other-level fixed] [given ...]"""
+    kind = "BIN" if tk[0] == "PULSE_WIDTH" else "VAL"
+    v = {"kind": kind, "level": None, "given": False}
+    if kind == "VAL":
+        v["v2"] = 0
+    i = 1
+    while i < len(tk):
+        k = tk[i]
+        if k == "level":
+            v["level"], i = int(tk[i + 1]), i + 2
+        elif kind == "BIN" and k in ("short", "long") and tk[i + 2] == "ns":
+            v["_lo16" if k == "short" else "_hi16"], i = float(tk[i + 1]), i + 3
+        elif kind == "BIN" and k == "misses":
+            v["misses"], i = int(tk[i + 1]), i + 2
+        elif kind == "VAL" and k == "width" and tk[i + 2] == "ns" and tk[i + 3] == "to" and tk[i + 5] == "ns":
+            v["_wmin"], v["_wmax"], i = float(tk[i + 1]), float(tk[i + 4]), i + 6
+        elif kind == "VAL" and k in ("period", "min-period") and tk[i + 2] == "ns":
+            v["_tmin"], i = float(tk[i + 1]), i + 3
+        elif kind == "VAL" and k == "other-level" and tk[i + 1] == "fixed":
+            v["v2"], i = 1, i + 2
+        elif k == "given" and tk[i + 1] == CONDITION:
+            v["given"], i = True, i + 2
+        else:
+            raise SpecError("wire uio%d: %r" % (w, k))
+    need = ("level", "_lo16", "_hi16", "misses") if kind == "BIN" else ("level", "_wmin", "_wmax", "_tmin")
+    if any(k not in v or v[k] is None for k in need):
+        raise SpecError("wire uio%d: %s needs %s" % (w, tk[0], ", ".join(n.lstrip("_") for n in need)))
+    return v
 
 
 def _parse_wire(cl, w, tk):

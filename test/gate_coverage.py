@@ -207,7 +207,7 @@ CLASSIFIED = {
 
     # ---- src/project.v ----------------------------------------------------
     # ⭐ PIT chunk 2, stage 0 (Wilson 10-29, both proofs accepted)
-    ("src/project.v", 1991, "v_branch", "if"): (
+    ("src/project.v", 2009, "v_branch", "if"): (
         UNREACHABLE,
         "stage 0's clock_like guard: each level needs >= 4 intervals. P_CLVL "
         "is entered only from P_CNEXT, which requires cnt[ci] >= "
@@ -215,7 +215,7 @@ CLASSIFIED = {
         "ALTERNATE level (each edge toggles it), so 16 edges give 15 "
         "intervals split 8 / 7 between the two levels: nlv0, nlv1 >= 7 > 4. "
         "The guard mirrors the frozen model's own check and stays."),
-    ("src/project.v", 2174, "v_line", "case"): (
+    ("src/project.v", 2192, "v_line", "case"): (
         UNREACHABLE,
         "stage 0's sequencer `default`. `ph` is [4:0] with 19 named states "
         "P_IDLE .. P_DONE = 5'd0 .. 5'd18; every `ph <=` writes a named P_* "
@@ -495,71 +495,63 @@ CLASSIFIED[('src/pe_store.v', 529, 'v_branch', 'if')] = (
 # PAID 11-18 (Wilson 11-18 ruling, removed): project.v 1728 / 1729 (dirty-rise / dirty-fall data
 # edge), 2062 (CS active high), 2064 (CS level unclear). Pinned 5.053, three-mode sweeps: count 0
 # at fdb3074, 144 / 151 / 2 / 2 with the st_done batch's run_pit_clk cases.
-CLASSIFIED[('src/project.v', 2928, 'v_branch', 'else')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval (an edge gap longer than the interval counter) in the PRE pass, which skips it for n / n1 / IVMAX.")
-CLASSIFIED[('src/project.v', 2935, 'v_line', 'elsif')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval reaching the stage-1 division pass (div_ip), which drops it -- a long idle gap inside the capture.")
-CLASSIFIED[('src/project.v', 2936, 'v_line', 'elsif')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval reaching refine 2 (S_REF2), which drops it -- a long idle gap inside the capture.")
-CLASSIFIED[('src/project.v', 2939, 'v_line', 'if')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: an OVF interval in stage 2 outside the phase walk: an idle run, which takes no divide.")
-CLASSIFIED[('src/project.v', 2979, 'v_branch', 'cond_then')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_ASYNC's run length of an OVF interval (saturated at 16) -- a long idle gap in an async capture.")
-CLASSIFIED[('src/project.v', 3053, 'v_line', 'if')] = (
-    OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_HARM reaching the end of the period walk with every rival harmonic (p_end): the best period accepted after the harmonic check.")
-CLASSIFIED[('src/project.v', 3067, 'v_branch', 'else')] = (
+# PAID 12-08 (removed): project.v 2928 / 2935 / 2936 / 2939 / 2979 (an OVF interval in PRE, at the
+# stage-1 divide, at refine 2, as a stage-2 idle run, and S_ASYNC's saturated run length) by
+# run_pit_s12's s12_long_gap (UART, one 70000-clock gap); 3053 (S_HARM's p_end) by the same sweep.
+# Pinned 5.053, three-mode sweep 12-08: counts 1 / 499 / 1 / 5 / 4 / 1 at reset +0.
+CLASSIFIED[('src/project.v', 3209, 'v_branch', 'else')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2 with NO hit at refine 1's P_hat (acc_bk[74:52] == 0): no divide is started.")
-CLASSIFIED[('src/project.v', 3075, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3217, 'v_branch', 'else')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: refine 2's result not taken because it had no hit (acc_bk[74:52] == 0) -- the same capture as 2933.")
-CLASSIFIED[('src/project.v', 3107, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3249, 'v_branch', 'else')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_SPAN with the walk ending on a span close (no open span to count, acc_s2[21:9] == 0).")
-CLASSIFIED[('src/project.v', 3109, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3251, 'v_branch', 'if')] = (
     OWED, "OWED: a stage 1-2 corner that none of run_pit_s12's 17 cases (swept since ac3443d, +S0WAIT=2) drives at reset +0. Owed to a run_pit_s12 case whose capture makes this true: S_SPAN's final OPEN span being the longest span of the walk (acc_s2[21:9] > acc_s2[34:22]).")
-CLASSIFIED[('src/project.v', 3202, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3404, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: a frame bound below S3_MIN_FB: the refusal s3_why 1, straight to the GCD init.")
-CLASSIFIED[('src/project.v', 3602, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3804, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the fl = fb * p16 shift-add overflowing (acc_s3[29] or hi5[4]): the sticky high flag S3_HLE.")
-CLASSIFIED[('src/project.v', 3212, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3414, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: fl saturated (all ones) after an overflow -- the same capture as 3070.")
-CLASSIFIED[('src/project.v', 3231, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3433, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_LOC outside a message advancing on a valid interval (x_v) before the scan is exhausted.")
-CLASSIFIED[('src/project.v', 3245, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3447, 'v_branch', 'else')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_SPL closing a message with the message count already saturated at 255.")
-CLASSIFIED[('src/project.v', 3268, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3470, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_XE's position saturating (al[25]) -- a sum past 2^25.")
-CLASSIFIED[('src/project.v', 2690, 'v_line', 'case')] = (
+CLASSIFIED[('src/project.v', 2803, 'v_line', 'case')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the multiply's saturating fill U_ONFL (fl := all ones), entered only from T_MULE on S3_HLE | bx_nz -- the overflow capture of 3210 (12-03, the stage-3 store's byte engine).")
-CLASSIFIED[('src/project.v', 2716, 'v_line', 'case')] = (
+CLASSIFIED[('src/project.v', 2829, 'v_line', 'case')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the saturating fill U_ONX (x := all ones), entered only from T_XE2 on bx_bl -- the position overflow of 3266 (12-03, the stage-3 store's byte engine).")
-CLASSIFIED[('src/project.v', 2774, 'v_line', 'case')] = (
+CLASSIFIED[('src/project.v', 2887, 'v_line', 'case')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: FN_ONES, the byte function of U_ONFL / U_ONX and of nothing else -- reached with 2688 or 2714 (12-03, the stage-3 store's byte engine).")
-CLASSIFIED[('src/project.v', 3197, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3399, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: a frame bound with fb bit 8 set (byte 1's bit 7): no swept capture sets it (the else arm, count 3 at 5.053, 12-03). A long frame -- a slow clock against the interval counter -- reaches it.")
-CLASSIFIED[('src/project.v', 3616, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/project.v', 3818, 'v_branch', 'cond_then')] = (
     UNREACHABLE, "a COUNT-DOWN step in the swap's second write (B_W2 with u_dn). B_W2 is entered only for an op with u_w2, and the only two are U_SWAB and U_SWUV (src/project.v micro-op table, 12-03), neither of which sets u_dn (default 0): a swap always walks its bytes upward. The ternary is shared text with B_W's step (3609), where u_dn is live; this copy's count-down arm cannot fire.")
-CLASSIFIED[('src/project.v', 3626, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3828, 'v_branch', 'if')] = (
     UNREACHABLE, 'the `if (bx_hr)` inside `BX_RET` at the bit-loop return (LP_BIT / LP_BITJ finishing). bx_hr is set only by BX_CALLH; the bit-loop routines are U_LF8, U_LFJ and U_LFX (the only ops with u_lp = LP_BIT / LP_BITJ) and every call to them is a plain BX_CALL (P_D4, P_P2, P_P5, P_Y4, P_X4, 12-03). The engine has one return register, so no held call is outstanding when one of them returns; the visible condition is covered (LP_BIT true 16,926 times at 5.053).')
-CLASSIFIED[('src/project.v', 3275, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3477, 'v_branch', 'else')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_END with no message open: the decode ends between messages.")
-CLASSIFIED[('src/project.v', 3277, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 3479, 'v_branch', 'else')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: T_END closing a message with the count saturated at 255.")
-CLASSIFIED[('src/project.v', 3442, 'v_branch', 'cond_then')] = (
+CLASSIFIED[('src/project.v', 3644, 'v_branch', 'cond_then')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: the GCD record says no polynomial and stage 3 found frames, with the GCD skipped and not tried -> s3_why 2 (else 3).")
-CLASSIFIED[('src/project.v', 3462, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3664, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: P_E3: the length count no greater than the data-bit count -- `no data bits: not a length`.")
-CLASSIFIED[('src/project.v', 3526, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3728, 'v_branch', 'if')] = (
     OWED, "OWED to the sweep: stage 3's ASYNC decode / GCD record path past what tb_pit's swept arms reach; test/run_pit_s3.py (gate pit-s3) runs stage 3 but is not in the sweep. Retired by a run_pit_s3.coverage_arms(), or -- if no pit-s3 case reaches it -- a case that drives: P_V2D: the verification remainder non-zero (a != 0, the byte engine's NZ scan) -> the refusal s3_why 5.")
-CLASSIFIED[('src/project.v', 3645, 'v_line', 'case')] = (
+CLASSIFIED[('src/project.v', 3847, 'v_line', 'case')] = (
     UNREACHABLE, "pe_pit_s12's sequencer `default`. `st` is [4:0] with 18 named states S_IDLE .. S_S3 = 5'd0 .. 5'd17, every one with its own case arm, and every `st <=` in the module writes a named S_* state, so 5'd18 .. 5'd31 is reachable only by corruption of a reset-bearing flop. A defensive return to S_IDLE.")
-CLASSIFIED[('src/project.v', 3682, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3884, 'v_branch', 'if')] = (
     UNREACHABLE, 'check s12-7 (12-02, the byte engine) as a simulation assertion: every pass is five bytes, counted apart from the engine. A failure $finishes the run, so a passing run never reaches it; a tripwire, not a path (its must-fire M_BX_K4 in run_pit_gcd).')
-CLASSIFIED[('src/project.v', 3691, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3893, 'v_branch', 'if')] = (
     UNREACHABLE, 'check s12-6 (12-02, the byte engine) as a simulation assertion: its writes are spare-half writes to offsets 32..63 and no other stage-3 write uses the spare half. A failure $finishes the run, so a passing run never reaches it; a tripwire, not a path (its must-fire M_BX_LOW in run_pit_gcd).')
 CLASSIFIED[('src/pe_store.v', 507, 'v_branch', 'if')] = (
     UNREACHABLE, 'the store spare half check (12-02) as a simulation assertion: a spare-half access is at offsets 32..63 and never with a wide read. A failure $finishes the run, so a passing run never reaches it; a tripwire, not a path.')
-CLASSIFIED[('src/project.v', 3666, 'v_branch', 'if')] = (
+CLASSIFIED[('src/project.v', 3868, 'v_branch', 'if')] = (
     UNREACHABLE, 'b2-i check s12-5 as a simulation assertion: no divide is running on the edge into stage 3, so the entry copy of the divider registers into s3_q / s3_r / s3_d misses no step. A failure $finishes the run, so a passing run never reaches it; a tripwire, not a path.')
-CLASSIFIED[('src/project.v', 4167, 'v_branch', 'else')] = (
+CLASSIFIED[('src/project.v', 4416, 'v_branch', 'else')] = (
     UNREACHABLE, 'the saturation arm of `ck_nmsg` (messages kept, sat 255). ck_nmsg is cleared at each clocked-capture start (line 4008), and a message is counted only when kept (`s_keep`: s_mlen != 0), so each takes >= 2 bytes ([len][>= 1 byte]) of the capture region CAP_BASE 128 .. S_END 384 (s_full stops the capture at 384): at most 128 messages per capture, never 255. THE BOUND DEPENDS ON THREE CONSTANTS in pe_pit\'s clocked capture: (1) the MINIMUM MESSAGE SIZE, 2 bytes = the one length byte at s_la (`s_end = s_la + 1 + s_mlen`) plus the >= 1 data byte `s_keep` demands (`s_mlen != 8\'d0`); (2) `CAP_BASE = 128` (localparam integer, next to CAP_BITS); (3) `S_END = 10\'d384` (localparam, enforced by `s_full`). Max messages = (S_END - CAP_BASE) / min size = 256 / 2 = 128. The arm needs a 256th kept message, i.e. (S_END - CAP_BASE) / min size reaching the 256 the 8-bit count saturates below: the region growing to ~512 bytes, or s_keep admitting a 0-data-byte message (min size 1, 256 / 1 -- then this entry is wrong and must be re-measured). Re-check this entry whenever s_keep, CAP_BASE or S_END changes.')
 
 # 11-20: the second sweep batch's written reasons (assertion fire arms, a
@@ -574,7 +566,7 @@ CLASSIFIED[('src/pe_engine.v', 5147, 'v_branch', 'else')] = (
 # ---- the slot buffer's points (Wilson 11-24: every assertion gets a must-fire; a point a
 # lemma proves is UNREACHABLE citing it; the rest OWED). Lines measured 11-24 against ab4d2fc's
 # uncovered list (probe_cov_1124b) and mapped to this tree; each fire arm's mutant was RUN and seen
-# to print THIS line's message (R:/claude_scratch/s12c/park1/assertmap.out -- scratch evidence; the
+# to print THIS line's message (assertmap.out -- scratch evidence, not in the repo; the
 # gated kill is the runner named).
 CLASSIFIED[('src/pe_engine.v', 3855, 'v_branch', 'if')] = (
     OWED, "OWED, REACHABLE (Nathan 12-02, Q1): the assertion's condition can hold before the first reset -- a corpus run (3a8f49d's corpus_trace) saw six monitors fire pre-reset (FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE) -- and then this arm IS taken, its report suppressed by the `ck_live` print gate at line 3706 (whose ELSE arm is OWED with it); after the first reset a passing run never reaches it. The sweep's benches start in reset and leave it dark. the SLOTRAISE assertion's fire arm (issue at capture: an ARM captured last cycle has its slot request raised). After the first reset a passing run never reaches it. It fires under `M_SLOT_RAISE_LATE`, measured 11-24 on slotbuf_fcfs, killed by test/run_slotbuf.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
@@ -732,7 +724,16 @@ TOGGLE_CEILING = {
     # V2E6 arms now drive). The list is test/coverage_points/src__pe_engine.v.txt, updated row by row from the log.
     # ⚠ 2472 -> 2424 (-48) 12-06: CAN SJW = d/4 (f62fbe9) -- r_sjw is no longer a constant 15, so its
     # bits in lanes 1-4 now toggle (48 PAID, 0 NEW; local sweep, Verilator 5.053, 1,539 / 1,539 arms).
-    "src/pe_engine.v": 2424,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70; 12-06 SJW d/4 -48
+    # ⚠ 2424 -> 2280 (-144) 12-07: the CRC unit (opcode 15) and its coverage arms (run_crc SEQ arms
+    # t_pause / q_reconf / q_bad on owner lanes 0 / 3 / 4 / 2, run_can's VPIN 13/14 verdict images;
+    # local sweep, Verilator 5.053, 1,614 / 1,614 arms): 162 PAID, 18 NEW. PAID: the owner lanes'
+    # l_act / l_base / l_buf / ld_n / hc / hw / g_rec[4] head bits, rx_lane[2], pin_isck[5..6] and the
+    # symbol generator's byte bits, all driven by the multi-lane CRC images. NEW, every one a constant
+    # or a capped count, none a test owed: crc_initm[0..7]:1->0 (8) and crc_mask[0..7]:1->0 (8) --
+    # the low byte is 1 in every width (8 / 16 / 32), so those bits never fall; crc_n[3] both edges
+    # (2) -- pe_isa refuses an EMIT / CHECK count above width/8 (at most 4), so the count register's
+    # bit 3 is never set.
+    "src/pe_engine.v": 2280,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70; 12-06 SJW d/4 -48; 12-07 CRC arms -144
     # ⚠ 6 -> 28 (+22) for v2: the wide read's reserved bits (16), the row
     # index's top bits (4: v1 images fit rows 0..31) and wraddr bits 0-1 (4:
     # the engine writes whole words) -- same field-by-field check, 0 lost.
@@ -778,7 +779,7 @@ TOGGLE_CEILING = {
     # ⚠ 173 -> 888 (+715) FOR v2 PIT CHUNK 1 (Wilson 10-28: named design
     # growth, as LOOP's). `pe_pit` adds 1,772 toggle points and 714 are dark;
     # ⛔ ZERO points that were covered went dark, in any file (name by name
-    # against the CMP baseline's own sweep, R:/claude_scratch/toggle_diff.py).
+    # against the CMP baseline's own sweep, by a scratch toggle-diff script not in the repo).
     # The dark ones are STRUCTURAL to a packer: the high bits of fixed-width
     # record wires a small k and short intervals never set (kmask 124,
     # v_raw 81, unary 66, v_esc 65, v_gr / v_all / v_rec 136, acc / acc_d
@@ -829,7 +830,9 @@ TOGGLE_CEILING = {
     # dv_d / dv_r, and err latches err_c (a function of dv_d / dv_r) every cycle, so stage 3's
     # values toggled those high bits. No stage-1/2 divide in the suite has a divisor or remainder
     # of 2^14 or more, so the old count was carried by scratch data, not by the divider. Whether a
-    # real divide can reach those bits is an open question (a long-gap PIT arm), not settled here.
+    # real divide can reach those bits was settled 12-08 (VER-3): 24 are UNREACHABLE (check_divider_bound:
+    # the SM bound, and the remainder bound for dv_r[20]); the other 54 are paid by s12_phat_top /
+    # s12_sm_top / s12_p16_mid (see the two 12-08 entries below).
     # ⚠ 1827 -> 1926 (+99) RE-RECORDED 12-03 with pe_engine's (same sweep, ebfa21e), measured name by
     # name: 160 NEW, 61 PAID. PAID: pe_pit_s12's old divider-side scratch (p_dm 43, w_p16 14, p_sx 2,
     # p_sh 2), gone with the stage-3 store build (pieces 3 + 1, Wilson 12-02). NEW in pe_pit_s12 (119):
@@ -838,7 +841,39 @@ TOGGLE_CEILING = {
     # arms are OWED, 2688 / 2714 / 3195 / 3210 / 3266). NEW in the top (41): the window plumbing
     # (wn_early 9, wn_pend 8, e_win_fire 8, wn_sel / wn_sel3 12, e_win_early 4) on lanes no swept
     # program windows.
-    "src/project.v": 1926,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99
+    # ⚠ 1926 -> 1904 (-22) 12-07, same sweep as pe_engine's CRC re-record: 22 PAID, 0 NEW -- pe_pit
+    # bud_cfg[1..5] / mask_cfg[0..2,6] and the top's pit_bud / pit_mask copies (the CRC images' PIT
+    # settings), e_pin_isck[5..6], e_rx_lane[2], rx_pend_lane[2] (an RX push on lane 4).
+    # ⚠ 1904 -> 1813 (-91) 12-08, the VER-3 sweep (541 arms x 3 modes, 1,623 / 1,623 ok) with
+    # run_pit_s12's s12_phat_top / s12_sm_top / s12_long_gap: 91 PAID, 0 NEW. pe_pit_s12 51: the
+    # divider side dv_d[17..20] 8, dv_r[14..19] 12, err / err_c[13..19] 28, p16[18] 2, s3_d[18] 1.
+    # pe_pit_s0 36 (high bits of four_h / half / two_h / med0 / med1 / med_l / m_ans),
+    # pe_pit acc[17] / acc_d[25] 4.
+    # ⚠ 1813 -> 1796 (-17) 12-08, second VER-3 sweep (542 arms x 3 modes, 1,626 / 1,626 ok) with
+    # s12_p16_mid (p16 120,272): 17 PAID, 0 NEW -- pe_pit_s12 dv_d[14..16] 6, p16[10,12,14..16] 10,
+    # pe_pit sum[13] 1. The divider side is now closed: its 24 dark points are check_divider_bound's
+    # (dv_r[20] by D4, the remainder bound, red-teamed 12-08).
+    # 1796 -> 1841 (+45) 12-11, CI 48752365673 on a1/v21 374b018: v2.1 (EN_PITW) +81 NEW -- the capture
+    # prescaler (pe_pit tinc / pmask / pre_cfg, pit_pre: the sweep runs prescale 0 only) and the width
+    # class's rarer paths (pw_min, pw_o78, pw_co, pw_18a/b, pw_v1/v2/on one edge each), OWED to V21-8's
+    # s > 0 and width cases; -36 PAID -- acc_bk / acc_s2 / acc_s3 / p16 bits the width passes now drive
+    # (6 of them were capacity-bound UNREACHABLE entries, removed below), pe_pit_s0 four_h/two_h/half/med0
+    # 1841 -> 1832 (-9) 12-12, V21-8: the four new run_pit_s12 cases (s12_pw_short, s12_pw_ovf,
+    # s12_pre4_servo, s12_pre15_fast) pay pe_pit pmask[8..14] 0->1, pre_cfg[2] 0->1 and pit_pre[2] 0->1
+    # (measured: those cases' own rand-reset +0 coverage files from a local sweep on CI's Verilator; the
+    # rest of the list cannot move, the change only adds arms); 72 v2.1 rows were left, then:
+    # 1832 -> 1742 (-90) 12-12, V21-8 part 2: s12_pw_multi (three width attempts in one capture) and
+    # s12_pre15_fast_reload (a second SNIFF image, s 15 -> 0, no reset) pay the 24 reachable v2.1 rows --
+    # pmask[1..14] / pre_cfg[1..3] / pit_pre[1..3] 1->0 and pw_2nd / pw_bok / pw_v1 / pw_v2 1->0 -- and 66
+    # more (stage 0's counters, medians and pending interval falling, `refused` and why_bud falling: the
+    # reload's second run). The v2.1 rows still listed (48):
+    #   STRUCTURAL (43): STRUCTURAL_POINTS, pinned and checked (check_structural): tinc[1..15], pw_18a/b[0],
+    #     pw_min[5..8] both edges, pw_on 1->0.
+    #   STAGE 3'S n / n1 (5): pw_co[8] and pw_o78[8] both edges, pw_o78[7] 1->0. pw_co / pw_o78 are wires of
+    #     n / n1, which stage 3 reuses as its own fields (S3_MLEN, G_CNT, P_YF, S3_LA, P_A1); their high
+    #     bits move only there, with no width-class meaning (a width attempt's n is one wire's interval count).
+    #     Reachable through stage 3's paths (tb_gcd's runs raise pw_o78[7]), left listed rather than chased.
+    "src/project.v": 1742,     # primitive 1's arms -10, primitive 2's -4, PIT c1 +670, c2a +80, c2 +815, bud_init +2, lever 1 + item 1 -15; 11-24 first list +108; 11-29 b1 re-sweep -84; 11-30 b2-i re-sweep +78; 12-03 store re-record +99; 12-07 CRC arms -22; 12-08 VER-3 arms -91, s12_p16_mid -17; 12-11 v2.1 +81 NEW -36 PAID; 12-12 V21-8 cases -9, part 2 -90
     # ⭐ RATCHETED DOWN BY THE SELF-CLOCKED CORPUS, and the cause is worth
     # recording: the rewritten corpus drives WHOLE BYTES through the peer
     # models instead of two bits per clock, so `fram_spi` went 54 -> 30
@@ -931,9 +966,9 @@ ANCHOR_TEXT = {
     # was recorded beside the line number, so the deletion had to account for
     # the anchor instead of leaving a live number pointing at whatever moved
     # into line 557.
-    ("src/project.v", 1991):
+    ("src/project.v", 2009):
         "P_CLVL: if (nlv0 < 9'd4 || nlv1 < 9'd4) begin regular <= 1'b0; ph <= P_CHALF; end",
-    ("src/project.v", 2174):
+    ("src/project.v", 2192):
         "default: ph <= P_IDLE;",
     ("test/fram_i2c.v", 281):
         "P_WDATA: begin",
@@ -960,39 +995,33 @@ ANCHOR_TEXT.update({
     ('src/pe_store.v', 499): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && wre === 1'b1 && (wr === 1'b1 || re === 1'b1 || (pw === 1'b1 && pa[AWW-1] !== 1'b1))) begin",
     ('src/pe_store.v', 515): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && (wr === 1'b1 || bwe === 1'b1) && pw === 1'b1 && rd_now === 1'b1) begin",
     ('src/pe_store.v', 529): "if (pw && pa == {{(AWW-(AW-WB_W)){1'b0}}, a[AW-1:WB_W]}) wd = (wd & ~pbm) | (pd & pbm);",
-    ('src/project.v', 2928): 'if (x_iv != OVF) begin',
-    ('src/project.v', 2935): "if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end     // stage 1: data excludes OVF",
-    ('src/project.v', 2936): "else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end",
-    ('src/project.v', 2939): 'else if (x_iv == OVF) begin                                         // stage 2: an idle run',
-    ('src/project.v', 2979): "acc_s2[19:15] <= (x_iv == OVF) ? 5'd16 : m16;                       // RUN",
-    ('src/project.v', 3053): "end else if (p_end) begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end",
-    ('src/project.v', 3067): "if (acc_bk[74:52] != 23'd0) begin",
-    ('src/project.v', 3075): "if (acc_bk[74:52] != 23'd0) p16 <= dv_q[18:0];",
-    ('src/project.v', 3107): "if (acc_s2[21:9] != 13'd0) begin",
-    ('src/project.v', 3109): 'if (acc_s2[21:9] > acc_s2[34:22]) acc_s2[34:22] <= acc_s2[21:9];',
-    ('src/project.v', 3202): 'if (!bx_nz && rdata < S3_MIN_FB[7:0]) begin',
-    ('src/project.v', 3602): "if (bx_xv[5] | bx_mul[6]) `S3_HLE <= 1'b1;               // the product passed 2^30 (sticky)",
-    ('src/project.v', 3212): 'T_MULE: if (`S3_HLE | bx_nz) `BX_CALL(U_ONFL, T_MULF)         // then tot = 0, clen = 0',
-    ('src/project.v', 3231): 'if (x_v) `T3((T_ADV)); else if (exh) `T3((T_END));',
-    ('src/project.v', 3245): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
-    ('src/project.v', 3268): 'T_XE2:  if (bx_bl) `BX_CALLH(U_ONX, T_XE3)                     // saturated: all ones',
-    ('src/project.v', 2690): "U_ONFL: begin u_w1 = 1'b1; u_ws = X_FL; u_fn = FN_ONES; u_k1 = 3'd3; u_nx = U_ZTOT; end",
-    ('src/project.v', 2716): "U_ONX:  begin u_w1 = 1'b1; u_ws = X_X; u_fn = FN_ONES; u_k1 = 3'd3; end",
-    ('src/project.v', 2774): "FN_ONES: bx_r = 8'hFF;",
-    ('src/project.v', 3197): "if (rdata[7]) bx_nz <= 1'b1; wb <= 4'd9;",
-    ('src/project.v', 3616): "else begin bx_k <= u_dn ? bx_k - 3'd1 : bx_k + 3'd1; `T3((B_LX)); end",
-    ('src/project.v', 3626): "else if (u_lp == LP_BIT || `P_J == 8'd1) `BX_RET",
-    ('src/project.v', 3275): 'if (`S3_OPEN) begin',
-    ('src/project.v', 3277): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
-    ('src/project.v', 3442): "if (s3_found && !s3_fbs) s3_why <= (g_skip && !g_try) ? 4'd2 : 4'd3;",
-    ('src/project.v', 3462): 'if (`P_LC <= p_nb) `T3((P_E0));                       // no data bits: not a length',
-    ('src/project.v', 3526): "P_V2D:  if (bx_nz) begin `T3((P_F)); s3_why <= 4'd5; end",
-    ('src/project.v', 3645): 'default: st <= S_IDLE;',
-    ('src/project.v', 3682): "if (s12_rst_seen && rst_n === 1'b1 && s12_bxn != {1'b0, u_k1} + 4'd1) begin",
-    ('src/project.v', 3691): "if (s12_rst_seen && rst_n === 1'b1 && we === 1'b1 &&",
+    ('src/project.v', 3209): "if (acc_bk[74:52] != 23'd0) begin",
+    ('src/project.v', 3217): "if (acc_bk[74:52] != 23'd0) p16 <= dv_q[18:0];",
+    ('src/project.v', 3249): "if (acc_s2[21:9] != 13'd0) begin",
+    ('src/project.v', 3251): 'if (acc_s2[21:9] > acc_s2[34:22]) acc_s2[34:22] <= acc_s2[21:9];',
+    ('src/project.v', 3404): 'if (!bx_nz && rdata < S3_MIN_FB[7:0]) begin',
+    ('src/project.v', 3804): "if (bx_xv[5] | bx_mul[6]) `S3_HLE <= 1'b1;               // the product passed 2^30 (sticky)",
+    ('src/project.v', 3414): 'T_MULE: if (`S3_HLE | bx_nz) `BX_CALL(U_ONFL, T_MULF)         // then tot = 0, clen = 0',
+    ('src/project.v', 3433): 'if (x_v) `T3((T_ADV)); else if (exh) `T3((T_END));',
+    ('src/project.v', 3447): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
+    ('src/project.v', 3470): 'T_XE2:  if (bx_bl) `BX_CALLH(U_ONX, T_XE3)                     // saturated: all ones',
+    ('src/project.v', 2803): "U_ONFL: begin u_w1 = 1'b1; u_ws = X_FL; u_fn = FN_ONES; u_k1 = 3'd3; u_nx = U_ZTOT; end",
+    ('src/project.v', 2829): "U_ONX:  begin u_w1 = 1'b1; u_ws = X_X; u_fn = FN_ONES; u_k1 = 3'd3; end",
+    ('src/project.v', 2887): "FN_ONES: bx_r = 8'hFF;",
+    ('src/project.v', 3399): "if (rdata[7]) bx_nz <= 1'b1; wb <= 4'd9;",
+    ('src/project.v', 3818): "else begin bx_k <= u_dn ? bx_k - 3'd1 : bx_k + 3'd1; `T3((B_LX)); end",
+    ('src/project.v', 3828): "else if (u_lp == LP_BIT || `P_J == 8'd1) `BX_RET",
+    ('src/project.v', 3477): 'if (`S3_OPEN) begin',
+    ('src/project.v', 3479): "if (s3_nmsg != 8'hFF) s3_nmsg <= s3_nmsg + 8'd1;",
+    ('src/project.v', 3644): "if (s3_found && !s3_fbs) s3_why <= (g_skip && !g_try) ? 4'd2 : 4'd3;",
+    ('src/project.v', 3664): 'if (`P_LC <= p_nb) `T3((P_E0));                       // no data bits: not a length',
+    ('src/project.v', 3728): "P_V2D:  if (bx_nz) begin `T3((P_F)); s3_why <= 4'd5; end",
+    ('src/project.v', 3847): 'default: st <= S_IDLE;',
+    ('src/project.v', 3884): "if (s12_rst_seen && rst_n === 1'b1 && s12_bxn != {1'b0, u_k1} + 4'd1) begin",
+    ('src/project.v', 3893): "if (s12_rst_seen && rst_n === 1'b1 && we === 1'b1 &&",
     ('src/pe_store.v', 507): "always @(posedge clk) if (rst_seen && rst_n === 1'b1 && ((re === 1'b1 && rhi === 1'b1) || (wr === 1'b1 && whi === 1'b1))",
-    ('src/project.v', 3666): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_NEXT && w == 3'd7 && dv_busy) begin",
-    ('src/project.v', 4167): "if (ck_nmsg != 8'hFF) ck_nmsg <= ck_nmsg + 8'd1;",
+    ('src/project.v', 3868): "if (s12_rst_seen && rst_n === 1'b1 && run && st == S_NEXT && w == 3'd7 && dv_busy) begin",
+    ('src/project.v', 4416): "if (ck_nmsg != 8'hFF) ck_nmsg <= ck_nmsg + 8'd1;",
     ('src/pe_engine.v', 1889): 'if (fl_n > 1)',
     ('src/pe_engine.v', 2223): 'if (flush_ev[k8_i] && (k8_f1[k8_i] || k8_f2[k8_i]))',
     ('src/pe_engine.v', 5147): 'end else if (pin_real) begin',
@@ -1205,6 +1234,33 @@ CLASSIFIED[('src/pe_engine.v', 4627, 'v_branch', 'if')] = (
 ANCHOR_TEXT.update({
     ('src/pe_engine.v', 3244): ': wcap[gi] ? now_n - WCAP_LATE          // V2E4: the lateness cap (see `wcap`)',
     ('src/pe_engine.v', 4627): 'if (wcap[i]) l_timestamp[i] <= now_n - WCAP_LATE;',
+})
+
+# 12-07: the CRC unit's byte-spacing monitor (CRCOVR, sim-only), the same three entries as every
+# monitor above: fire arm OWED (Q1), print gate IF UNREACHABLE, print gate ELSE OWED
+CLASSIFIED[('src/pe_engine.v', 3499, 'v_branch', 'if')] = (
+    OWED, "OWED, REACHABLE (Nathan 12-02, Q1): the assertion's condition can hold before the first reset, as for every monitor here (with rst_n high at power-up and the unit's timer and fold strobes in an arbitrary state), and then this arm IS taken, its report suppressed by the `ck_live` print gate at line 3500 (whose ELSE arm is OWED with it); after the first reset a passing run never reaches it. The CRCOVR assertion's fire arm (12-06, the byte-spacing contract: a byte reached the CRC unit inside its busy window; pe_isa refuses such a program, CRC_MIN_SPACING). It fires on the CLEAN build under run_crc's planted overrun image (four SERs 4 cycles apart, loaded past pe_isa), a declared clean-build must-fire in test/monitor_mustfire.py; the coverage sweep does not load refused images. A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3500, 'v_branch', 'if')] = (
+    UNREACHABLE, "the CRCOVR monitor's print gate, IF arm: `if (ck_live) $display(...)` nested in that assertion's fire arm at line 3499 (3a8f49d: every `*** ASSERT pe_engine` monitor speaks only once a reset has been seen, `ck_live`). It is taken only when line 3499's condition holds AFTER reset -- a real assertion failure, which a passing run never has; the fire arm's own entry names the planted image that makes it fire (run_crc's overrun). A tripwire, not a path.")
+CLASSIFIED[('src/pe_engine.v', 3500, 'v_branch', 'else')] = (
+    OWED, "the CRCOVR monitor's print gate, ELSE arm: line 3499's condition true BEFORE the first reset, the report suppressed (3a8f49d). OWED, REACHABLE (Nathan 12-02, Q1), on the same basis as every monitor's ELSE arm here: under an arbitrary power-up state the monitored state can satisfy the condition before reset, and suppressing that is this arm's job. The swept benches start in reset and leave it dark. Owed to a swept arm that clocks the chip before its first reset; reaching it also takes line 3499's fire arm, OWED with it on the same basis.")
+ANCHOR_TEXT.update({
+    ('src/pe_engine.v', 3499): 'if (rst_n && (crc_fold | crc_take) && (crc_tmr != 4\'d0))',
+    ('src/pe_engine.v', 3500): 'if (ck_live) $display("*** ASSERT pe_engine CRCOVR: a byte reached the CRC unit on lane %0d with %0d busy cycle(s) left, at %0t",',
+})
+
+#: ---- v2.1 (EN_PITW, the PIT's width class), new uncovered points, 12-10 (CI run 48632088609) ----
+CLASSIFIED[('src/project.v', 467, 'v_branch', 'cond_else')] = (
+    DEAD_CONFIG, "DEAD_CONFIG, not UNREACHABLE: EN_PITW defaults to 1 in src/project.v (a top-only switch, "
+    "like EN_PIT; FALLBACK_TOP_ONLY holds the default) and no swept bench overrides it, so the sweep builds "
+    "only EN_PITW = 1 and this arm (the prescaler forced to 0) is constant-false in it. In the EN_PITW = 0 "
+    "build it is the arm that runs; that build is proven equal to v2 by the split equivalence (V21-7, "
+    "package B, eq_v21b_pitw0) rather than by the sweep.")
+CLASSIFIED[('src/project.v', 3291, 'v_branch', 'else')] = (
+    UNREACHABLE, "S_PW2 entered with an empty second band (`PW_C == 0`; V21-8, 12-12, replacing the 12-10 OWED entry as it allowed). S_PW2 is entered only with `PW_B < PW_BMAX` (S_PW1D), and `PW_B` starts each S_PW1 at 0xFFFF, so it holds b, a carrier-level non-OVF interval of this capture that missed band(a). S_PW2's walk revisits that interval: not OVF (b < 25 890), not S_PW0, not `pw_oth`, so it takes the divided path with dv_q = 16 b, dv_d = p16 = `pw_18b` = 18 b. Quotient 0, remainder 16 b; `rnd_c` (32 b >= 18 b) rounds up, so `m_r` = 1 with `err` = 18 b - 16 b = 2 b, and `hit` ({err, 3'b0} = 16 b <= 18 b) holds: b is a member of its own band and `PW_C` >= 1 at `pass_end`. (b < 25 890 keeps 16 b and 18 b inside dv_q / p16.) model/pit_pw_golden.py's band(b, b) is the same arithmetic: m = (16 b + 9 b) // 18 b = 1, |16 b - 18 b| * 8 <= 18 b.")
+ANCHOR_TEXT.update({
+    ('src/project.v', 467): "if (ptr == {{(AW-2){1'b0}}, 2'b10}) pit_pre <= (EN_PITW != 0) ? uio_q1[3:0] : 4'h0;",
+    ('src/project.v', 3291): "if (`PW_C != 9'd0) begin",
 })
 
 #: ⛔⛔ EVERY COVERAGE FIGURE IS LABELLED WITH THE TOOL THAT MEASURED IT
@@ -2040,7 +2096,7 @@ def check_full_case() -> int:
     # recorded text re-read on its new line); model/reanchor.py stopped on its global-shift
     # heuristic (several shifts in one edit, and project.v's +2 under pe_engine's median), so the
     # map replaced it. Reason prose that cites line numbers was not rewritten (already older).
-    # The CRC block's own branch points are NEW and unclassified until the sweep reads them.
+    # The CRC block's own branch points were read by the 12-07 sweep (a5bddb1): covered, or classified.
     for line in (4619, 5170, 5869):
         sel, arms = _case_arms(lines, line)
         if sel is None:
@@ -2254,7 +2310,7 @@ ANCHOR_TEXT.update({
 FALLBACK_SWITCHES = ("EN_SLOTBUF", "EN_SYMGEN", "EN_FLAGS", "EN_DS", "EN_WIN", "EN_CRC")
 #: the top-only rung (Wilson 11-27, joined to the classification 11-29): declared in
 #: src/project.v alone and not passed to pe_engine
-FALLBACK_TOP_ONLY = ("EN_PIT",)
+FALLBACK_TOP_ONLY = ("EN_PIT", "EN_PITW")   # 12-10: EN_PITW (v2.1, the width class)
 FALLBACK_PASS = ".EN_SLOTBUF(EN_SLOTBUF), .EN_SYMGEN(EN_SYMGEN), .EN_FLAGS(EN_FLAGS), .EN_DS(EN_DS),"
 #: 12-01: EN_WIN (the window counter) joins the ladder; it is passed on its own line
 #: 12-06: EN_CRC (the CRC unit, opcode 15) joins it, on the same line
@@ -2311,15 +2367,12 @@ def check_fallback_defaults(texts=None) -> int:
 
 _CAP_WHY = ("the counter is per pass and its peak, bounded by the capture's interval count under "
             "CAP_BITS and stage 0's rate floor (F1, F2 and the exhaustive count), stays below this bit")
+#: 12-11: 8 -> 2 entries. v2.1's width class drives acc_bk[16], acc_bk[17] and acc_s2[8] (the passes'
+#: band sums and counts reuse those registers), so CI 48752365673 measured them covered: those six
+#: entries are removed as paid. acc_bk[26] (H, bank-pass hits bit 8) stays unreached, its bound unchanged.
 CAPACITY_BOUND_POINTS = {
-    "pe_pit_s12 acc_bk[16]:0->1": "HI (idle-level hits) bit 7: HI <= 125; " + _CAP_WHY,
-    "pe_pit_s12 acc_bk[16]:1->0": "HI (idle-level hits) bit 7: HI <= 125; " + _CAP_WHY,
-    "pe_pit_s12 acc_bk[17]:0->1": "HI (idle-level hits) bit 8: HI <= 125; " + _CAP_WHY,
-    "pe_pit_s12 acc_bk[17]:1->0": "HI (idle-level hits) bit 8: HI <= 125; " + _CAP_WHY,
     "pe_pit_s12 acc_bk[26]:0->1": "H (bank-pass hits) bit 8: H <= 250; " + _CAP_WHY,
     "pe_pit_s12 acc_bk[26]:1->0": "H (bank-pass hits) bit 8: H <= 250; " + _CAP_WHY,
-    "pe_pit_s12 acc_s2[8]:0->1": "BODY / FR (stage 2 body intervals, S_ASYNC frames) bit 8: <= 250; " + _CAP_WHY,
-    "pe_pit_s12 acc_s2[8]:1->0": "BODY / FR (stage 2 body intervals, S_ASYNC frames) bit 8: <= 250; " + _CAP_WHY,
 }
 #: (file, what it pins, the exact source text, which must occur exactly once). P_FIRST is NOT
 #: pinned: once F2 bounds every counter by N, the bound no longer uses the hit rule.
@@ -2337,7 +2390,10 @@ CAPACITY_PINS = [
     ("src/project.v", "the k field is 4 bits", "wire [6:0]  l_all = kpre ? l_rec + 7'd4 : l_rec;"),
     # the record-length expression, verbatim as F1 proves it (raw = 24 bits, escape = 40)
     ("src/project.v", "F1: ke", "wire [4:0]  ke    = {1'b0, k};"),
-    ("src/project.v", "F1: q", "wire [CW-1:0] q   = tcnt >> ke;"),
+    # v2.1 (12-10): the coder codes tiv, the stored interval in ticks (= tcnt at prescale 0). F1 is a bound
+    # on the STORED value x, so it holds unchanged; tiv is tcnt shifted only under M_PIT_PRE_AFTER_SAT.
+    ("src/project.v", "F1: q", "wire [CW-1:0] q   = tiv >> ke;"),
+    ("src/project.v", "F1: the stored interval is tcnt (ticks)", "wire [CW-1:0] tiv  = tcnt;"),
     ("src/project.v", "F1: esc", "wire        esc   = (q >= 16'd16);"),
     ("src/project.v", "F1: l_gr", "wire [6:0]  l_gr  = {2'b0, q[4:0]} + 7'd1 + {2'b0, ke} + 7'd8;"),
     ("src/project.v", "F1: l_rec (raw 24, escape 40)", "wire [6:0]  l_rec = rawr ? 7'd24 : esc ? 7'd40 : l_gr;"),
@@ -2384,6 +2440,230 @@ def check_capacity_bound(agg, texts=None) -> int:
     if rc == 0:
         print("    %d points, %d pins, every pin matches and every point is still dark"
               % (len(CAPACITY_BOUND_POINTS), len(CAPACITY_PINS)))
+    return rc
+
+
+#: ⭐ V21-8 (12-12): TOGGLE POINTS THAT ARE CONSTANT IN THE SHIPPED TEXT (43). Each reason is a fact of one
+#: pinned source line: a bit the expression can never set (or a constant that never falls). A pin that no
+#: longer reads as recorded turns every entry red -- re-derive before keeping them.
+_TINC_WHY = ("tinc = {0, tick}: bits 1..15 are the constant 0 in the shipped build (the counted-cycles form, "
+             "1 every cycle, is M_PIT_PRE_AFTER_SAT's plant only, never a swept build)")
+_EVEN_WHY = ("p16 = 18 x = {x, 4'd0} + {x, 1'b0}: both terms have bit 0 = 0, so bit 0 of the band divisor is "
+             "always 0 (the must-fire M_S12_PW_C16's 16 x form is even too)")
+_PWMIN_WHY = ("pw_min = max(2, pw_c[8:4]): pw_c is 9 bits, so pw_c[8:4] <= 31 and pw_min < 32 -- bits 5..8 "
+              "are always 0")
+STRUCTURAL_POINTS = {}
+for _i in range(1, 16):
+    for _e in ("0->1", "1->0"):
+        STRUCTURAL_POINTS["pe_pit tinc[%d]:%s" % (_i, _e)] = _TINC_WHY
+for _s in ("pw_18a", "pw_18b"):
+    for _e in ("0->1", "1->0"):
+        STRUCTURAL_POINTS["pe_pit_s12 %s[0]:%s" % (_s, _e)] = _EVEN_WHY
+for _i in range(5, 9):
+    for _e in ("0->1", "1->0"):
+        STRUCTURAL_POINTS["pe_pit_s12 pw_min[%d]:%s" % (_i, _e)] = _PWMIN_WHY
+STRUCTURAL_POINTS["pe_pit_s12 pw_on:1->0"] = (
+    "pw_on = (PW != 0): a constant of the parameter; every swept build has PW = 1 (EN_PITW = 1), so it is 1 "
+    "from the first cycle and never falls")
+#: (file, what it pins, the exact code text, which must occur exactly once)
+STRUCTURAL_PINS = [
+    ("src/project.v", "tinc = {0, tick} (shipped)", "wire [CW-1:0] tinc = {{(CW-1){1'b0}}, tick};"),
+    ("src/project.v", "pw_18a = 16a + 2a", "wire [20:0] pw_18a  = {1'b0, `PW_A, 4'd0} + {4'd0, `PW_A, 1'b0};"),
+    ("src/project.v", "pw_18b = 16b + 2b", "wire [20:0] pw_18b  = {1'b0, `PW_B, 4'd0} + {4'd0, `PW_B, 1'b0};"),
+    ("src/project.v", "pw_on = (PW != 0)", "wire        pw_on   = (PW != 0);"),
+    ("src/project.v", "pw_min = max(2, pw_c[8:4])", "wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {4'd0, pw_c[8:4]};"),
+]
+
+
+def check_structural(agg, texts=None) -> int:
+    """V21-8's structural toggle points: every pin still matches, every point is still uncovered,
+    every reason substantive. `texts`: {file: planted source} (must-fire)."""
+    print()
+    print("  --- toggle points CONSTANT in the shipped text (V21-8, 12-12) ---")
+    rc, bad = 0, []
+    for fn, what, line in STRUCTURAL_PINS:
+        if texts is not None and fn in texts:
+            src = texts[fn]
+        else:
+            with open(os.path.join(ROOT, fn), encoding="utf-8", errors="replace") as fh:
+                src = fh.read()
+        n = sum(1 for ln in src.splitlines() if ln.split("//")[0].strip() == line.split("//")[0].strip())
+        ok = n == 1
+        print("    pin %-58s %s" % (what, "ok" if ok else "*** CHANGED (%d exact copies)" % n))
+        if not ok:
+            bad.append(what)
+    if bad:
+        print("    *** A PINNED LINE NO LONGER READS AS RECORDED -- ALL %d ENTRIES ARE STALE"
+              % len(STRUCTURAL_POINTS))
+        rc = 1
+    if agg is not None:
+        unc = uncovered_points(agg, "src/project.v")
+        for p in sorted(STRUCTURAL_POINTS):
+            if unc.get(p, 0) == 0:
+                print("    *** THE REASON WAS FALSE: %s is covered (or gone) in this data" % p)
+                rc = 1
+    for p, why in sorted(STRUCTURAL_POINTS.items()):
+        if len(why) < 60:
+            print("    *** REASON TOO SHORT  %s" % p)
+            rc = 1
+    if rc == 0:
+        print("    %d points, %d pins, every pin matches and every point is still dark"
+              % (len(STRUCTURAL_POINTS), len(STRUCTURAL_PINS)))
+    return rc
+
+
+#: ⭐ VER-3 (12-08): THE DIVIDER'S TOP BITS, UNREACHABLE BY A PROVEN BOUND. pe_pit_s12's shared divider
+#: (stages 1-2 only, b2-i) is 29 / 23 bits; its top bits went dark at b2-i (11-30), when stage 3's
+#: scratch left it. 78 points were dark; 54 are reachable and are swept by run_pit_s12's s12_phat_top
+#: (the divisor p16 past 2^18), s12_p16_mid (p16 bits 14..16) and s12_sm_top (the divisor SM past
+#: 2^20). These 24 cannot be reached (22 by D1-D3, dv_r[20] by D4):
+#:   D1 (the writers): dv_d is loaded at exactly 4 sites, plus reset: {8'd0, p} / {4'd0, p16} (the walk),
+#:      {8'd0, min(p, bp)} (S_RIVAL), acc_bk[74:52] = SM (S_RB, S_REF2). p <= 16207 (the bank's last P:
+#:      P_FIRST 4, P_LAST 16384, step max(1, p >> 5)); p16 is 19 bits. So only SM can pass 2^19.
+#:      v2.1 (12-10), the width class: two more loads, S_PW1 / S_PW2's band means, divide by a band
+#:      count {14'd0, c} < 2^9 (c <= n < 2^9); the walk's band divides use p16 = 18a / 18b, 19 bits by
+#:      the register (and < 466,002 when used: a, b < PW_BMAX 25,890). D1 holds as stated; D4's "every
+#:      other divisor is < 2^19" holds (the PW divides' remainders are < 2^9).
+#:   D2 (the bound on SM): every hit has m <= x / 4 + 1 / 8 (|x - m p| <= p >> 3 with p >= 4 -- p 4..7
+#:      hit exactly, so P_hat >= 4 and p16 >= 64 at refine 2 too) and x <= 0xFFFE (OVF intervals are
+#:      dropped before the bank and refine 2). With F1 (a coded record costs >= 10 + floor(log2 x)
+#:      bits for every k) and CAP_BITS 3072 (15 raw intervals of 24 bits, the k field), the exhaustive
+#:      knapsack gives SM <= 1,998,726 < 2^21 (margin 98,426). Break point: CAP_BITS ~3328 (3200 holds).
+#:   D3 (the divider): dv_r is cleared at every load and stays < dv_d (restoring; dv_try's borrow is
+#:      exact because dv_d < 2^23), so dv_r < 2^21. err_c = rnd ? dv_d - dv_r : dv_r <= dv_d / 2 < 2^20,
+#:      and err is err_c registered.
+#:   D4 (dv_r[20], the remainder bound, 12-08): dv_r >= 2^19 only in the two SM divides (every other
+#:      divisor is < 2^19). There D = 16 SI + floor(SM / 2) and each partial remainder is
+#:      floor(D / 2^s) mod SM <= SM * frac(Q / 2^s), Q = D / SM. The hits are judged against
+#:      A = 16 bp (RB, dv_d = bp) or A = p16 (REF2): |16 x - m A| * 8 <= A, so 16 SI = A SM + E with
+#:      |E| <= hits * A / 8 and Q = A + 1/2 + eta, |eta| <= (|E| + 1) / SM. REF1's p16 is 16 bp exactly
+#:      for bp <= 7 (8 err <= bp forces err 0) and >= 112 for bp 8 (E >= -SM), >= 128 for bp >= 9; at
+#:      A >= 122 SM's own knapsack (m <= 16 x / A + 1/8) stays <= 2^20. Over A in {64, 80, 96} and
+#:      112..121 the worst is A 119: remainder < 1,008,298, margin 40,278 under 2^20. Break point:
+#:      CAP_BITS 3200 (tighter than D2's 3328). Covered by s12_sm_top: dv_r[19]; s12_p16_mid:
+#:      dv_d[14..16] (p16 120,272).
+#: ⛔ THE BOUND HOLDS ONLY FOR THE PINNED SOURCE. check_divider_bound turns all 24 red on any change.
+_DIV_WHY = ("the divisor passes 2^19 only as SM, the bank's hit sum, and SM <= 1,998,726 < 2^21 by the "
+            "capacity bound (F1, CAP_BITS 3072, the hit rule m <= x/4 + 1/8, OVF dropped)")
+DIVIDER_BOUND_POINTS = {}
+for _b in (21, 22):
+    for _e in ("0->1", "1->0"):
+        DIVIDER_BOUND_POINTS["pe_pit_s12 dv_d[%d]:%s" % (_b, _e)] = (
+            "dv_d bit %d needs a divisor >= 2^%d; %s" % (_b, _b, _DIV_WHY))
+for _b in (21, 22, 23):
+    for _e in ("0->1", "1->0"):
+        DIVIDER_BOUND_POINTS["pe_pit_s12 dv_r[%d]:%s" % (_b, _e)] = (
+            "dv_r bit %d: the remainder stays below the divisor (restoring, cleared at every load)%s; %s"
+            % (_b, " and the divisor is 23 bits" if _b == 23 else "", _DIV_WHY))
+for _e in ("0->1", "1->0"):
+    DIVIDER_BOUND_POINTS["pe_pit_s12 dv_r[20]:%s" % _e] = (
+        "dv_r bit 20: only the two SM divides have a divisor past 2^20, and there every partial "
+        "remainder is <= SM * frac(Q / 2^s) with Q = 16 SI / SM + 1/2 near A + 1/2, A = 16 bp or "
+        "REF1's p16 (16 bp exactly for bp <= 7, >= 112 for bp 8); the worst case, A 119, stays below "
+        "1,008,298 < 2^20 at CAP_BITS 3072 (D4; breaks at 3200)")
+for _sig in ("err", "err_c"):
+    for _b in (20, 21, 22):
+        for _e in ("0->1", "1->0"):
+            DIVIDER_BOUND_POINTS["pe_pit_s12 %s[%d]:%s" % (_sig, _b, _e)] = (
+                "%s bit %d: the rounding distance is at most half the divisor, < 2^20; %s"
+                % (_sig, _b, _DIV_WHY))
+#: (file, what, exact code text, how many copies). The record-length and CAP pins are CAPACITY_PINS'.
+DIVIDER_PINS = [
+    ("src/project.v", "the divider's widths: remainder 24", "reg  [23:0] dv_r;", 1),
+    ("src/project.v", "the divider's widths: divisor 23", "reg  [22:0] dv_d;", 1),
+    ("src/project.v", "dv_try (the borrow)", "wire [23:0] dv_try = {dv_r[22:0], dv_q[28]} - {1'b0, dv_d};", 1),
+    ("src/project.v", "err_c (the rounding distance)", "wire [22:0] err_c  = rnd_c ? (dv_d - dv_r[22:0]) : dv_r[22:0];", 1),
+    ("src/project.v", "rnd_c", "wire        rnd_c  = ({dv_r[22:0], 1'b0} >= {1'b0, dv_d});", 1),
+    ("src/project.v", "the hit rule (err * 8 <= divisor)",
+     "hit <= (m_r_c != 29'd0) && ({err_c, 3'b000} <= {3'b000, dv_d});", 1),
+    ("src/project.v", "the bank: P_FIRST 4, P_LAST 16384", "localparam [14:0] P_FIRST = 15'd4, P_LAST = 15'd16384;", 1),
+    ("src/project.v", "the bank's step", "wire [14:0] p_step = (p[14:5] == 10'd0) ? 15'd1 : {5'd0, p[14:5]};", 1),
+    ("src/project.v", "p16 is 19 bits", "reg  [18:0] p16;", 1),
+    ("src/project.v", "the interval saturates at OVF", "wire [15:0] x_iv = (p1_civ > {9'd0, OVF}) ? OVF : p1_civ[15:0];", 1),
+    ("src/project.v", "OVF dropped in the bank", "if (x_iv == OVF && div_ip) begin x_v <= 1'b0; hold <= 1'b0; end", 1),
+    ("src/project.v", "OVF dropped at refine 2", "else if (x_iv == OVF && st == S_REF2) begin x_v <= 1'b0; hold <= 1'b0; end", 1),
+    ("src/project.v", "SM adds m once per hit", "acc_bk[74:52] <= acc_bk[74:52] + m_r[22:0];", 1),
+    ("src/project.v", "load: the walk", "dv_d <= div_ip ? {8'd0, p} : {4'd0, p16};", 1),
+    ("src/project.v", "load: S_RIVAL", "dv_q <= {14'd0, (p > bp) ? p : bp}; dv_d <= {8'd0, (p > bp) ? bp : p};", 1),
+    ("src/project.v", "load: S_RB and S_REF2 (SM)",
+     "dv_q <= {acc_bk[51:27], 4'd0} + {7'd0, acc_bk[74:53]}; dv_d <= acc_bk[74:52];", 2),
+    ("src/project.v", "load: S_PW1 and S_PW2 (the width class: a band count < 2^9)",
+     "dv_q <= {`PW_SI, 4'd0} + {21'd0, acc_bk[8:1]}; dv_d <= {14'd0, `PW_C};", 2),
+    ("src/project.v", "the width class's band count is 9 bits", "`define PW_C   acc_bk[8:0]", 1),
+    # D4 (dv_r[20]): the rounded quotient, SI, the RB walk at bp, and where p16 comes from
+    ("src/project.v", "m rounds to nearest", "wire [28:0] m_r_c  = dv_q + {28'd0, rnd_c};", 1),
+    ("src/project.v", "SI adds x once per hit", "acc_bk[51:27] <= acc_bk[51:27] + {9'd0, x_iv};", 1),
+    ("src/project.v", "the RB walk runs at bp (each of the 3 entries to S_RB)",
+     "p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB; end", 3),
+    ("src/project.v", "REF2's p16 is REF1's quotient",
+     "p16 <= dv_q[18:0]; acc_bk <= 75'd0; acc_s2 <= 66'd0; acc_s3 <= 75'd0; walk_go <= 1'b1; st <= S_REF2;", 1),
+]
+#: every write of dv_d / dv_r / p16 in pe_pit_s12's code text: reset 1 + the 4 loads + PW1 / PW2 (dv_d);
+#: reset 1 + 2 steps + 4 loads + PW1 / PW2 (dv_r); 2 clears + REF1 + REF2D, and the width class's
+#: 18a / 18b / mu_hi16 / the restore of the saved p16 (its define has two texts, M_S12_PW_ONE_LEVEL's
+#: and the default) (p16). A new writer is a new divisor (or remainder, or period) the bound has not seen.
+DIVIDER_WRITERS = {"dv_d": 7, "dv_r": 9, "p16": 9}
+#: and every entry to S_RB (a 4th entry could start the RB walk at a p other than bp)
+DIVIDER_ENTRIES = {"st <= S_RB;": 3}
+
+
+def _divider_problems(texts=None):
+    src = {}
+    for fn in sorted({p[0] for p in DIVIDER_PINS} | {p[0] for p in CAPACITY_PINS}):
+        if texts is not None and fn in texts:
+            src[fn] = texts[fn]
+        else:
+            with open(os.path.join(ROOT, fn), encoding="utf-8", errors="replace") as fh:
+                src[fn] = fh.read()
+    code = {fn: [ln.split("//")[0].strip() for ln in s.splitlines()] for fn, s in src.items()}
+    bad = []
+    for fn, what, line in CAPACITY_PINS:
+        if sum(1 for c in code[fn] if c == line.split("//")[0].strip()) != 1:
+            bad.append("capacity pin: " + what)
+    for fn, what, line, n in DIVIDER_PINS:
+        got = sum(1 for c in code[fn] if c.endswith(line) or c == line)
+        if got != n:
+            bad.append("%s (%d copies, want %d)" % (what, got, n))
+    joined = "\n".join(code["src/project.v"])
+    for reg, n in DIVIDER_WRITERS.items():
+        got = len(re.findall(r"\b%s\s*<=" % reg, joined))
+        if got != n:
+            bad.append("%s has %d writers, want %d" % (reg, got, n))
+    for txt, n in DIVIDER_ENTRIES.items():
+        got = joined.count(txt)
+        if got != n:
+            bad.append("'%s' appears %d times, want %d" % (txt, got, n))
+    return bad
+
+
+def check_divider_bound(agg, texts=None) -> int:
+    """VER-3's 24 divider UNREACHABLE toggle points: every pin matches, the writers are the known
+    ones, every point is still dark, every reason substantive. `texts`: planted sources (must-fire)."""
+    print()
+    print("  --- the divider's top bits, UNREACHABLE by the SM bound (VER-3, 12-08) ---")
+    rc = 0
+    bad = _divider_problems(texts)
+    for b in bad:
+        print("    *** CHANGED: %s" % b)
+    if bad:
+        print("    *** THE BOUND NO LONGER DESCRIBES THE SOURCE -- ALL %d ENTRIES ARE STALE."
+              % len(DIVIDER_BOUND_POINTS))
+        print("        Re-derive D1-D4 (the SM knapsack, the remainder bound) before keeping them.")
+        rc = 1
+    if agg is not None:
+        unc = uncovered_points(agg, "src/project.v")
+        for p in sorted(DIVIDER_BOUND_POINTS):
+            if unc.get(p, 0) == 0:
+                print("    *** THE REASON WAS FALSE: %s is covered (or gone) in this data" % p)
+                rc = 1
+    for p, why in sorted(DIVIDER_BOUND_POINTS.items()):
+        if len(why) < 60:
+            print("    *** REASON TOO SHORT  %s" % p)
+            rc = 1
+    if rc == 0:
+        print("    %d points, %d pins + %d capacity pins, writers %s: every pin matches, every point dark"
+              % (len(DIVIDER_BOUND_POINTS), len(DIVIDER_PINS), len(CAPACITY_PINS),
+                 ", ".join("%s %d" % kv for kv in sorted(DIVIDER_WRITERS.items()))))
     return rc
 
 
@@ -2636,6 +2916,25 @@ def main() -> int:
           % ("red  ok" if _red else "*** MISSED"))
     rc |= 0 if _red else 1
     rc |= check_capacity_bound(agg)
+    rc |= check_structural(agg)
+    # must-fire (V21-8): a pinned line edited -> every structural entry red; a too-short reason -> red
+    with open(os.path.join(ROOT, "src/project.v"), encoding="utf-8", errors="replace") as fh:
+        _pv0 = fh.read()
+    _plant = _pv0.replace("wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {4'd0, pw_c[8:4]};",
+                          "wire [8:0]  pw_min  = (pw_c[8:4] < 5'd2) ? 9'd2 : {3'd0, pw_c[8:3]};", 1)
+    _red = _plant != _pv0 and check_structural(None, {"src/project.v": _plant}) != 0
+    print("    must-fire: pw_min's line edited turns the structural entries red   %s"
+          % ("red  ok" if _red else "*** MISSED"))
+    rc |= 0 if _red else 1
+    _saved = dict(STRUCTURAL_POINTS)
+    STRUCTURAL_POINTS["pe_pit_s12 pw_on:1->0"] = "constant"
+    try:
+        _red = check_structural(None) != 0
+    finally:
+        STRUCTURAL_POINTS.clear(); STRUCTURAL_POINTS.update(_saved)
+    print("    must-fire: a structural reason cut to one word turns it red         %s"
+          % ("red  ok" if _red else "*** MISSED"))
+    rc |= 0 if _red else 1
     _pv = open(os.path.join(ROOT, "src", "project.v"), encoding="utf-8").read()
     rc |= check_fallback_defaults()
     # ⛔ each must-fire needs ITS OWN planted problem: present when planted, absent
@@ -2663,6 +2962,31 @@ def main() -> int:
         _planted = next(iter(_txt.values())) != (_pv if "src/project.v" in _txt else _pg)
         _red = _planted and check_capacity_bound(None, _txt) != 0
         print("    must-fire: %-14s turns the capacity-bound entries red   %s"
+              % (_lbl, "red  ok" if _red else "*** MISSED"))
+        rc |= 0 if _red else 1
+    rc |= check_divider_bound(agg)
+    # must-fire (VER-3): each plant must produce ITS OWN problem, absent from the base
+    _dbase = _divider_problems()
+    for _lbl, _txt, _want in (
+            ("CAP_BITS 3328", {"src/project.v": _pv.replace("CAP_BITS = 384 * 8;", "CAP_BITS = 416 * 8;")},
+             "capacity pin: CAP_BITS = 3072 (the capture's bit budget)"),
+            ("CAP_BITS 3200", {"src/project.v": _pv.replace("CAP_BITS = 384 * 8;", "CAP_BITS = 400 * 8;")},
+             "capacity pin: CAP_BITS = 3072 (the capture's bit budget)"),
+            ("p16 not REF1's", {"src/project.v": _pv.replace(
+                "p16 <= dv_q[18:0]; acc_bk <= 75'd0;", "p16 <= dv_q[18:0] - 19'd5; acc_bk <= 75'd0;", 1)},
+             "REF2's p16 is REF1's quotient (0 copies, want 1)"),
+            ("RB not at bp", {"src/project.v": _pv.replace(
+                "begin p <= bp; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB;",
+                "begin p <= p; s1ok <= 1'b1; walk_go <= 1'b1; st <= S_RB;", 1)},
+             "the RB walk runs at bp (each of the 3 entries to S_RB) (2 copies, want 3)"),
+            ("p16 20 bits", {"src/project.v": _pv.replace("reg  [18:0] p16;", "reg  [19:0] p16;")},
+             "p16 is 19 bits (0 copies, want 1)"),
+            ("a 5th divisor", {"src/project.v": _pv.replace(
+                "S_REF1: if (!dv_busy) begin", "S_REF1: if (!dv_busy) begin dv_d <= acc_bk[74:52] + 23'd1;", 1)},
+             "dv_d has %d writers, want %d" % (DIVIDER_WRITERS["dv_d"] + 1, DIVIDER_WRITERS["dv_d"]))):
+        _planted = _txt["src/project.v"] != _pv
+        _red = _planted and _want in _divider_problems(_txt) and _want not in _dbase
+        print("    must-fire: %-14s turns the divider-bound entries red    %s"
               % (_lbl, "red  ok" if _red else "*** MISSED"))
         rc |= 0 if _red else 1
     rc |= check_toggle(agg)

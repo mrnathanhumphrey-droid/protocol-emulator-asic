@@ -14,6 +14,19 @@ runs it on one chip with a PEER that pulls B low DLY cycles after each CS fall i
                deadline and BEFORE B (the timeout path, PC+1 -> PC+2)
 Each case also reports the measured gaps against the lowering's own numbers (pre, T).
 
+THE WIN FORM (POS-1, 12-10): the same statement with NO peer premise (`observed 3`), so lo is the
+chip's to catch -- WIN, A's LEVEL, the windowed ARM (host/poset/run_poset_compile.WIN_LO). B is
+placed against the window CERTIFICATE's own bounds (lane_cert.win_problems, the compile result's
+`bounds`: certain hits, certain EARLY, certain LATE), never against numbers typed here:
+  W5  abort,    B one cycle inside lo         a HIT: no timeout, no notice, SCK after B
+  W6  abort,    B one cycle inside hi         a HIT
+  W7  abort,    B at the last certain EARLY   EARLY: timeout, notice early bit 1, lane halted
+  W8  abort,    B before the ARM is armed     EARLY at the arming (the blind interval's snapshot)
+  W9  abort,    B past the first certain LATE LATE: timeout, notice early bit 0, lane halted
+  W10 continue, B inside                      the edge path: live, SCK after B, no notice
+  W11 continue, B early                       the timeout path: live, a notice (early bit 1)
+                                              per frame
+
 iverilog on Windows (never WSL). Every run under a psutil watchdog: killed above CAP_MB or
 CAP_S. POSITIVE TOKEN: `GATE within_mf: PASSED`.
 """
@@ -93,12 +106,14 @@ def sim(vvp, tmp, tag, img, cs, sck, b, dly):
                                "+B=%d" % b, "+DLY=%d" % dly, "+NCYC=%d" % NCYC], images=[ip]))
     if not os.path.isfile(op):
         raise RuntimeError("tb_within wrote no log: %s" % out[-600:])
-    ev = {"A": [], "B": [], "K": [], "T": []}
+    ev = {"A": [], "B": [], "K": [], "T": [], "N": []}
     st = {}
     with open(op, encoding="ascii") as fh:
         for ln in fh:
             t = ln.split()
-            if t and t[0] in ev:
+            if t and t[0] == "N":
+                ev["N"].append((int(t[1]), int(t[2])))     # (cycle, {early, 0000, lane})
+            elif t and t[0] in ev:
                 ev[t[0]].append(int(t[1]))
             elif t and t[0] == "S":
                 st = {k: int(v) for k, v in (kv.split("=") for kv in t[1:])}
@@ -174,6 +189,9 @@ def main() -> int:
                                                    and (f[1] is None or f[2] < f[1]))]
                     if bad:
                         probs.append("W4: frames not on the timeout path: %s" % bad[:3])
+        rows2, probs2 = win_form(vvp, tmp)
+        rows += rows2
+        probs += probs2
     print("within must-fires (tb_within, iverilog; lo %d, hi %d cycles)" % (lo, hi))
     for ln in rows:
         print(ln)
@@ -183,6 +201,70 @@ def main() -> int:
         print("  ***", p)
     print("GATE within_mf: %s" % ("PASSED" if not probs else "FAILED (%d)" % len(probs)))
     return 1 if probs else 0
+
+
+def win_form(vvp, tmp):
+    """W5..W11: the WIN form (POS-1) on the RTL, B placed against the window certificate"""
+    import compile as C
+    import run_poset_compile as RPC
+    rows, probs = [], []
+    for kind, cases in (("abort", ("W5", "W6", "W7", "W8", "W9")), ("continue", ("W10", "W11"))):
+        r = C.compile_spec(RPC.body(RPC.WIN_LO % kind), seed=7)
+        w = r["windows"][0]
+        if w.get("form") != "win" or not w.get("bounds"):
+            probs.append("%s: the compile is not the WIN form (%s)" % (cases[0], w.get("form")))
+            continue
+        bd = w["bounds"]
+        cs = C._route_pin(r["route"], 3) - C.I.UO0
+        sck = C._route_pin(r["route"], 1) - C.I.UO0
+        b = C._route_pin(r["route"], 5)
+        a0, a1 = bd["accept"]
+        place = {"W5": ("hit", a0 + 1), "W6": ("hit", a1 - 1), "W7": ("early", bd["early"][1]),
+                 "W8": ("early", max(1, bd["blind"][0] // 2)), "W9": ("late", bd["late"] + 2),
+                 "W10": ("hit", (a0 + a1) // 2), "W11": ("early", bd["early"][1] // 2)}
+        for name in cases:
+            want, dly = place[name]
+            ev, st = sim(vvp, tmp, "wf_%s" % name, r["image"], cs, sck, b, dly)
+            fr = frames(ev)
+            done = [f for f in fr if f[2] is not None]
+            notes = [n for n in ev["N"]]
+            rows.append("  %-4s %-8s B %-5s DLY %4d: %d CS falls, %d with SCK, timeout %s, live %s, "
+                        "ovr %s, notices %s" % (name, kind, want, dly, len(fr), len(done),
+                                                ev["T"][:1] or "-", st.get("live0"), st.get("ovr"),
+                                                [(c, "E" if v & 0x80 else "L") for c, v in notes[:3]]))
+            if not st:
+                probs.append("%s: no final status line" % name)
+                continue
+            if want == "hit":
+                if ev["T"] or notes:
+                    probs.append("%s: a legal B fired the window (timeout %s, notices %s)"
+                                 % (name, ev["T"][:1], notes[:2]))
+                if st["live0"] != 1 or len(done) < 3:
+                    probs.append("%s: lane live %s, %d frames ran" % (name, st["live0"], len(done)))
+                bad = [f for f in done if f[1] is None or f[2] <= f[1]]
+                if bad:
+                    probs.append("%s: SCK before B: %s" % (name, bad[:3]))
+                continue
+            if not notes:
+                probs.append("%s: no window notice for an %s B" % (name, want.upper()))
+                continue
+            early_bit = bool(notes[0][1] & 0x80)
+            if early_bit != (want == "early"):
+                probs.append("%s: the notice says %s for an %s B" % (name, "EARLY" if early_bit
+                                                                      else "LATE", want.upper()))
+            if (notes[0][1] & 7) != 0:
+                probs.append("%s: the notice names lane %d" % (name, notes[0][1] & 7))
+            if kind == "abort":
+                after = [k for k in ev["K"] if ev["T"] and k > ev["T"][0]]
+                if not ev["T"] or after or st["live0"] != 0 or st["ovr"] != 1:
+                    probs.append("%s: abort: timeout %s, %d SCK edges after it, live %s, ovr %s"
+                                 % (name, ev["T"][:1], len(after), st["live0"], st["ovr"]))
+            else:
+                # the timeout path (PC+1 -> PC+2): the lane goes on, one notice per frame
+                if st["live0"] != 1 or len(done) < 3 or len(notes) < len(done):
+                    probs.append("%s: continue: live %s, %d frames, %d notices"
+                                 % (name, st["live0"], len(done), len(notes)))
+    return rows, probs
 
 
 if __name__ == "__main__":

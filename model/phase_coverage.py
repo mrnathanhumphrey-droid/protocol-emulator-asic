@@ -79,6 +79,11 @@ ROWS = {
     "test/tb_recv.v": ("CHIP_DRIVEN", "clock recovery + CAN mode (Wilson 11-26): the chip samples a "
                        "peer's NRZ / CAN frame at the recovered phase; the peer drives in real time "
                        "and does not sample the chip's pins"),
+    "test/tb_crc.v": ("NOT_TIMING", "the CRC unit (opcode 15, 12-06; run_crc): the claims are the "
+                      "unit's byte values -- what it folds, emits and checks, judged against "
+                      "crc_model -- not sub-cycle timing; the RX peer drives whole cycles, and the "
+                      "receive's synchroniser phase is walked by tb_uartrx and tb_usbrx (IN_SUITE), "
+                      "the same pin_in path"),
     "test/tb_within.v": ("CHIP_DRIVEN", "the `within` / `else` must-fires (Wilson 11-15, "
                          "agent 2): the peer only REACTS to the chip's own CS fall, pulling B "
                          "low a whole number of cycles (+DLY) after it and releasing it with "

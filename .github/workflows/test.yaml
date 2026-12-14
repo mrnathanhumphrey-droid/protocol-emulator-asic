@@ -20,6 +20,13 @@ on:
       ln1_rows:
         description: "LN1 rows per arm (200000 = the full run)"
         default: "200000"
+      # 12-09: empty = the full suite. Names (space-separated, from ci/shards.txt) = ONLY those shards, as one
+      # job, and no meta-seams / ln1 / cocotb -- to finish the shards a cut full run left without a verdict
+      # (run 48298820527). A picked run is a partial verdict; it never stands for the full suite on its own.
+      # The name `ln1` picks the LN1 job too (it is not a shard); `ln1` alone runs LN1 and nothing else.
+      shards:
+        description: "Shards to run, space-separated; `ln1` adds the LN1 job (empty = the full suite)"
+        default: ""
 # ⭐ A NEWER PUSH TO THE SAME BRANCH CANCELS THE OLDER RUN (Nate 11-23): one
 # result per branch head, never a queue of superseded runs. A dispatch has its
 # own group, so the full LN1 run is never cancelled by a push.
@@ -36,9 +43,11 @@ jobs:
   ln1:
     # 11-25 option 1: part of the dispatched full suite, after the meta-seams (no push run, no parallel lane)
     needs: [meta-slow]
-    if: always() && github.event_name == 'workflow_dispatch'
+    if: always() && github.event_name == 'workflow_dispatch' && (inputs.shards == '' || contains(format(' {0} ', inputs.shards), ' ln1 '))
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 12-09: 30 -> 120. Run 48298820527 (fb011c6, 200000 rows) was cut at 30 min still replaying, with no
+    # verdict; 10-25 took 15 min on fewer arms. Re-measure from the next full LN1 and size this from it.
+    timeout-minutes: 120
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
@@ -139,7 +148,7 @@ jobs:
   # here: a seam added to the table is in CI with no workflow edit, and none
   # can drop out of CI silently.
   meta-seams:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -166,7 +175,7 @@ jobs:
 
   meta-slow:
     # ⛔⛔ 11-25 option 1: NOT one job per seam (47 jobs per push was the spike). The seams run in sequential
-    # parts after the shards, one runner at a time; gate_meta's own per-seam limit (30 min) still applies inside.
+    # parts after the shards, one runner at a time; gate_meta's own per-seam limit (60 min, SLOW_SEAM_S) still applies inside.
     needs: [meta-seams, test]
     if: always() && github.event_name == 'workflow_dispatch' && needs.meta-seams.result == 'success'
     name: meta-slow (${{ matrix.part.name }})
@@ -301,7 +310,8 @@ jobs:
   # S1g at the CI layer): a leg that never started must not read as a pass.
   meta-complete:
     needs: [meta-seams, meta-slow]
-    if: always() && github.event_name == 'workflow_dispatch'
+    # 12-09: not on a picked dispatch (`shards` set): the meta-seams do not run there, so there is nothing to check
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -340,6 +350,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
+          PICK: ${{ inputs.shards }}
         run: |
           set -euo pipefail
           python ci/shards.py check
@@ -347,7 +358,7 @@ jobs:
           python ci/prepush.py check
           all="$(python ci/shards.py list)"
           python3 - "$all" "$EVENT" <<'PY2' >> "$GITHUB_OUTPUT"
-          import json, sys
+          import json, os, sys
           allsh = json.loads(sys.argv[1]); ev = sys.argv[2]
           c = json.load(open("ci/ci_chunks.json"))
           full = [x for ch in c["dispatch"] for x in ch["shards"].split()]
@@ -360,6 +371,14 @@ jobs:
                                    capture_output=True, text=True, check=True).stdout
               sys.stderr.write(out)
               chunks = json.loads(out.split("chunks=", 1)[1].strip())
+          elif os.environ.get("PICK", "").strip():
+              # 12-09: a dispatch naming shards runs only those, as one job (each name must be a real shard)
+              raw = os.environ["PICK"].split()
+              bad = [x for x in raw if x not in allsh and x != "ln1"] + sorted({x for x in raw if raw.count(x) > 1})
+              if bad:
+                  sys.stderr.write(f"*** the shards input names {bad}: not shards (or ln1), or twice" + chr(10)); sys.exit(1)
+              pick = [x for x in raw if x != "ln1"]   # ln1 is its own job (its `if` reads the input), not a shard
+              chunks = [{"name": "pick", "shards": " ".join(pick)}] if pick else []
           else:
               chunks = c["dispatch"]
           run = [x for ch in chunks for x in ch["shards"].split()]
@@ -375,14 +394,19 @@ jobs:
     name: test (${{ matrix.chunk.name }})
     runs-on: ubuntu-24.04
     # ⛔⛔ NO FAN-OUT (Wilson + Nate 11-25): the 11-15 suspension was 11 shards + 47 seams running at once,
-    # ~12 runner-hours per push. Now a push runs the shards its changes call for (ci/push_plan.py), in
-    # sequence, one runner at a time; the full suite is a manual dispatch of sequential chunks (ci/ci_chunks.json).
+    # ~12 runner-hours per push. Now a push runs the shards its changes call for (ci/push_plan.py), spread
+    # over at most 3 chunks run side by side; the full suite is a manual dispatch of 4 chunks (ci/ci_chunks.json; 3 at once, 12-09).
+    # max-parallel 3 (Nathan 12-07: "go to 3 runners ... no need to go 4"); was 1 from 11-25. gate_ci_budget B2
+    # caps it at 3 and holds it equal to push_plan.py's MAX_PARALLEL.
     # One limit for push and dispatch: a push chunk is planned up to job_budget_min (300) like a dispatch
     # chunk; 120 here cut run 45715643365's push-1 at 2h00m (gate_ci_budget B5).
-    timeout-minutes: 330
+    # 330 -> 360 (12-13, GitHub's hosted-runner maximum): CI 49053584689's cov chunk ran its sweep's arm
+    # phase at > 2.5x the previous run's time and was cut at 330 mid-sweep; the margin, with the sweep's
+    # builds now 3 at a time and every arm's time printed live (test/coverage_sweep.sh).
+    timeout-minutes: 360
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 3
       matrix:
         chunk: ${{ fromJSON(needs.shards.outputs.chunks) }}
     steps:
@@ -499,10 +523,34 @@ jobs:
           sudo mkdir -p /opt/oss-cad-suite
           sudo tar -xzf /tmp/oss-cad-suite.tgz -C /opt/oss-cad-suite --strip-components=1
 
+      # ⭐ 12-11: A SECOND SUITE, FOR THE NETLIST GATES' YOSYS ONLY. The pinned suite's yosys deadlocks
+      # in its abc pipe pool on the v2.1 RTL (YosysHQ/yosys#6448, fixed in 0.71): gate_predecode_netlist
+      # timed out at its cap in CI 48632088609 and 48752365673 with yosys blocked on the pipe and the
+      # runner idle. The netlist gates (gate_rowmux_equiv.yosys_argv: predecode, rowmux, cdc_qual) take
+      # this suite's yosys via PE_YOSYS_NETLIST_DIR; Verilator, sby and iverilog stay on the pinned suite
+      # above, so the coverage counts and the formal arms do not move.
+      - name: Cache the netlist-gate OSS CAD Suite (yosys 0.71+)
+        id: osscad071
+        uses: actions/cache@v4
+        with:
+          path: /opt/oss-cad-suite-071
+          key: oss-cad-suite-linux-x64-20261114
+
+      - name: Download the netlist-gate OSS CAD Suite
+        if: steps.osscad071.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          URL=https://github.com/YosysHQ/oss-cad-suite-build/releases/download/2026-11-14/oss-cad-suite-linux-x64-20261114.tgz
+          curl -fL --retry 3 -o /tmp/oss-cad-suite-071.tgz "$URL"
+          sudo mkdir -p /opt/oss-cad-suite-071
+          sudo tar -xzf /tmp/oss-cad-suite-071.tgz -C /opt/oss-cad-suite-071 --strip-components=1
+
       - name: Report the pinned Verilator
         shell: bash
         run: |
           /opt/oss-cad-suite/bin/verilator --version
+          echo "netlist gates' yosys: $(/opt/oss-cad-suite-071/bin/yosys -V | head -1)"
           echo "apt verilator (NOT used by the sweep): $(verilator --version)"
           echo "yosys stays at: $(yosys -V | head -1)"
           echo "iverilog stays at: $(iverilog -V | head -1)"
@@ -584,6 +632,8 @@ jobs:
           # the formal-miter gate's SymbiYosys, from the same pinned suite; its
           # bin dir goes on PATH for the sby run only (its yosys + yices prove)
           PE_SBY: /opt/oss-cad-suite/bin/sby
+          # the netlist gates' yosys (12-11): the second suite's, past the 0.6x abc pipe deadlock
+          PE_YOSYS_NETLIST_DIR: /opt/oss-cad-suite-071/bin
           # CE5's 1-Wire gate runs its simulations 3 at a time (~4 min serial)
           PE_OW_JOBS: "3"
           # the bound store (Wilson 11-03): the PDK's cell models, and the
@@ -627,6 +677,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SHARDS: ${{ needs.shards.outputs.shards }}
+          PICK: ${{ inputs.shards }}
         run: |
           set -uo pipefail
           echo "shards: ${{ needs.shards.result }}  test: ${{ needs.test.result }}"
@@ -634,6 +685,9 @@ jobs:
           [ "${{ needs.shards.result }}" = "success" ] || { echo "*** the shard list job did not succeed"; rc=1; }
           if [ "$(echo "${SHARDS:-[]}" | tr -d '[]", ')" = "" ] && [ "${{ github.event_name }}" = "push" ]; then
             echo "  this push changed nothing a shard tests (ci/push_plan.py): nothing to run"; exit 0
+          fi
+          if [ "$(echo "${SHARDS:-[]}" | tr -d '[]", ')" = "" ] && [ "$(echo "${PICK:-}" | tr -d ' ')" = "ln1" ]; then
+            echo "  this dispatch picked ln1 only: no shards to check (LN1 reports in its own job)"; exit 0
           fi
           [ "${{ needs.test.result }}" = "success" ] || { echo "*** not every shard job succeeded"; rc=1; }
           gh run download "${{ github.run_id }}" -R "${{ github.repository }}" -p 'shard-*' -D verdicts || true
@@ -658,7 +712,7 @@ jobs:
   cocotb:
     # 11-25 option 1: full-suite dispatch only, last in the chain
     needs: [ln1]
-    if: always() && github.event_name == 'workflow_dispatch'
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.shards == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

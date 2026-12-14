@@ -81,6 +81,9 @@ SLOT_PC3_MUT = False
 SLOT_BRPC1_MUT = False
 
 
+#: must-fire switch (POS-1 item 2): the branch-1 budget counts the victim's OWN late words again
+#: (image-wide, as before 12-10) -- sound but not what hB needs; per victim is BV[y]
+BR1_SELF_MUT = False
 #: must-fire switch (gate_lane_cert check 26): the three FT premise refusals off
 FT_PREM_MUT = False
 #: 12-06 (K6 run of record, slot_on_composition_k6; Nathan's go): the renaming premises RETIRED
@@ -90,10 +93,13 @@ FT_PREM_MUT = False
 #:            the spec engine (K6Ord shapes A / B, K6Arm), not a renamed BufEng head;
 #:   hsurv -- the timeout-surviving PC+1 fetch lands in K6's step (k5_timeout_survive proved:
 #:            K6Ord.surv_of_ord derives Ok6.surv).
-#: hnpf stays refused: its case (a no-prefetch edge word) is argued away on K6's placement (the
-#: edge word waits in the spare behind an EMPTY head, so wantFetch refills regardless of npf) but
-#: not yet measured on an RTL trace with a no-prefetch PC+2.
-FT_PREM_RETIRED = frozenset({"hsrn", "hsurv"})
+#:   hnpf  -- (12-07, item 6) a no-prefetch edge word: on K6's placement the edge word waits in
+#:            the spare behind an EMPTY head, so wantFetch refills regardless of npf. MEASURED on
+#:            the RTL: check 26's planted hnpf image (FT ARM w3, PC+2 op 8) traced on tb_arm2
+#:            (+K6COLS, a1/pitarea RTL) at 15 edge phases, every trace replayed against the K6
+#:            model (replay_k6) GREEN on every row -- 15 edges, 209 timeouts, 225 fetches blocked
+#:            behind the npf word, 0 asserts (record: docs/S6_K6_REPOINT_MAP.md, "hnpf measured").
+FT_PREM_RETIRED = frozenset({"hnpf", "hsrn", "hsurv"})
 #: must-fire switch (gate_lane_cert check 26): the retirement undone (every refusal enforced)
 FT_RETIRE_MUT = False
 
@@ -138,7 +144,7 @@ def ft_premise_rows(graphs, I, k=None, lat=None):
         for a, (c1, c2) in sorted(LC.ft_paths(g, I).items()):
             off = a - min(g)
             op = g[c2][0]["op"] if c2 in g else None
-            T = g[a][0]["delay"]
+            T = ft_timeout_room(g[a][0], I)
             hsurv = None
             if lat is not None:
                 L = lat.get(l, {}).get(a, 0)
@@ -204,6 +210,16 @@ def ft_premise_reason(rows, which):
     return None
 
 
+def ft_timeout_room(x, I):
+    """the cycles from a FALLTHROUGH ARM's release to its timeout path's release at the EARLIEST:
+    its delay for a timed ARM; for a WINDOWED one (POS-1, 12-10) the window's fire, which an
+    early edge brings from the arming on -- lane_cert.WIN_FIRE_FLOOR after the release -- so
+    its delay field (hi, in window ticks) is no timeout room at all"""
+    if x["op"] == I.OP_ARM and x.get("count", 0) & getattr(I, "ARM_CNT_WIN", 0):
+        return LC.WIN_FIRE_FLOOR
+    return x["delay"]
+
+
 def ft_timeout_rule(g, a):
     """The readiness rule of FT ARM `a`'s timeout word (PC+1). S3 (Wilson 11-25 / 11-29): at lane
     offset 0 priming loads both words before the ARM's capture, so the writeback swaps and the
@@ -228,7 +244,7 @@ def slot_timeout_drop(g, I, ready, lat, k=None, contend=0, rr=None, charge=None)
     for a, (c1, _c2) in LC.ft_paths(g, I).items():
         if c1 not in ready:
             continue
-        T = g[a][0]["delay"]
+        T = ft_timeout_room(g[a][0], I)
         if ft_timeout_rule(g, a) == "ft_timeout":
             if not (SLOT_TIMEOUT_MUT or "timeout_room" in COND_OFF) and \
                     T < k["p1b2_fill_scan"] + contend + lat.get(a, 0):
@@ -354,7 +370,8 @@ READY_RULES = {
     # 12-06 K6 repoint: K6Keep.ready_ft_edge_tagRun6 (the kept index names the tagged slot word,
     # KeepTag -- measured on RTL-6 quick_b7) via K6Edge.ready_ft_edge_K6 / edge_survives6
     "ft_edge": {"status": "proved",
-                "theorems": ("Slot.p1b_margin_scan", "K6P.ready_ft_edge_tagP6",
+                "theorems": ("Slot.p1b_margin_scan", "K6P.ready_ft_edge_tagP6H",
+                             "K6P.ready_ft_edge_tagP6",
                              "K6Keep.ready_ft_edge_tagRun6",
                              "K6Edge.ready_ft_edge_K6", "K6Edge.edge_survives6",
                              "ContendB.slot_wait_fcfs_two"),
@@ -432,7 +449,7 @@ RUN_THM = {
     # hold on the RTL-side run over a window where every armed lane is FT-latched (FTWin) --
     # ready_ft_edge_tagP6 / pc1_heldP6 / pc1_readyP6; ft_window: no OTHER lane can be armed plain
     # or parked inside the window (ft_window_drop)
-    "ft_edge": {"run_thm": "ready_ft_edge_tagP6", "run_status": "proved",
+    "ft_edge": {"run_thm": "ready_ft_edge_tagP6H", "run_status": "proved",
                 "applies": ("ft_window",)},
     # ready_ft_timeout_T (OrderT, Wilson 11-20): per-image conditions -- the timeout's room,
     # T >= FILL + wait + L, and (S3, Wilson 11-25) req_before_wb: hq2 / hold2 hold only where both
@@ -870,6 +887,12 @@ def _edf_R(y, lanes, graphs, rmax, lmax, ds, mmax=40):
 def _graphs(img, lanes, premise_gaps, prem, I):
     """{lane: lane_cert.build(...)} with the named peer premises' gaps applied to their ARMs"""
     graphs = {l: LC.build(img, l, prem, I) for l in lanes}
+    # POS-1 (12-10): the window counter's floor on a plain windowed ARM (lane_cert.win_edge_floors:
+    # no HIT before lo, so the edge path's successor is that far out -- the chip's, from the image)
+    for l in lanes:
+        for w, gp in LC.win_edge_floors(img, l).items():
+            if w in graphs[l][2]:
+                graphs[l][2][w] = [max(graphs[l][2][w][0], gp)] + graphs[l][2][w][1:]
     for l, pg in (premise_gaps or {}).items():
         for w, gp in pg.items():
             if l in graphs and w in graphs[l][2]:
@@ -887,10 +910,10 @@ def ft_window_drop(graphs, I):
     (ArmP's latches on K6's step) over a window where every armed lane is FT-latched with a
     timeout and no edge offset, nothing is halted, no lane parks and no watchdog fires
     (EngBP.FTWin, hpk, hwd). The FT lane itself is armed by its FT ARM through the window; so the
-    window holds wherever the ARM is not HALF (POS-4: its edge rebases to edge + l_t / 2) and no
-    OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's halt), a HALF FT ARM, or
-    a self-clocked SHIFT / SHIFTIN (an open-drain HIGH phase parks; the watchdog fires only on a
-    parked lane)."""
+    window holds wherever no OTHER lane carries a non-FT ARM (a plain end, or a timed plain ARM's
+    halt), a HALF FT ARM (its edge rebases inside the window), or a self-clocked SHIFT / SHIFTIN
+    (an open-drain HIGH phase parks; the watchdog fires only on a parked lane). The ARM's own
+    HALF (POS-4) is covered: ready_ft_edge_tagP6H (12-06)."""
     if FT_WINDOW_MUT or "ft_window" in COND_OFF:
         return {}
 
@@ -914,11 +937,9 @@ def ft_window_drop(graphs, I):
         fp = LC.ft_paths(g, I)
         if fp and badl - {l}:
             out[l] = {w for c1, c2 in fp.values() for w in (c1, c2)}
-        # an FT ARM with HALF (POS-4) rebases its edge past the flush (K6P.EngBP.pe6): its own
-        # window is not FTWin (offset 0), so its words are not under the K6P theorems
-        hw = {w for a, (c1, c2) in fp.items() if half_ft(g[a][0]) for w in (c1, c2)}
-        if hw:
-            out.setdefault(l, set()).update(hw)
+        # an FT ARM with HALF (POS-4) on its own lane is in: its edge is ready_ft_edge_tagP6H
+        # (K6's step, then the rebase past the flush), its timeout path is K6's step (no edge,
+        # no rebase: FTWin). Another lane's HALF FT edge inside the window rebases: bad above
     return out
 
 
@@ -955,7 +976,7 @@ def ft_edge_inputs(img, premise_gaps=None, ready=None):
             for l in lanes}
 
 
-def image_budget(img, iters=80, premise_gaps=None, ready=None):
+def image_budget(img, iters=80, premise_gaps=None, ready=None, win_decl=None):
     """The certificate with the window response bound (RespWinN.wb_bound_win_n), and, when that
     finds none, with the EDF response bounds (RespEdfClose.wb_close_edf, Wilson 11-15): one
     scheme per image, so each certificate rests on one closure theorem. The record's images
@@ -968,7 +989,9 @@ def image_budget(img, iters=80, premise_gaps=None, ready=None):
     # DEF-16 (12-06): ONE verdict with the stamp (Wilson 11-15) -- a v2 word lane_cert refuses
     # (a recovered receive below d = 34, an undeclared bus premise, a CAN ACK or a window outside
     # its bound) leaves no finite B; the lanes' numbers stay, for the report
-    v2 = LC.v2_problems(bytes(img))
+    # POS-1 (12-10): `win_decl` is the compiler's declared window per windowed ARM (lane_cert
+    # win_problems' `decl`), from the spec; None for every image of record (unchanged)
+    v2 = LC.v2_problems(bytes(img), win_decl)
     if v2 and r["B"] is not None:
         r = dict(r, B=None, reason="lane_cert v2: %s" % "; ".join(v2[:2]))
     return r
@@ -1046,7 +1069,15 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         usb_rx_late = last.get("usb_rx_late", 0)
         usb_arm_margin = min(last.get("arm_margins") or [0])
     generic = [l for l in lanes if not (usb and l == I.USB_LANE)]
+    # ⭐ PER-VICTIM BRANCH-1 BUDGET (POS-1 item 2, 12-10). hB, the premise every lane's lateness
+    # bound takes (GapRun / K6Wait.chargeSumT6), caps chargeSum y: the branch-1 refills granted to
+    # lanes OTHER than y (Port.charge: `w ≠ y`; BufEng.chargeB alike). The image-wide count
+    # charged each lane for its own late words too -- sound, never required: a lane's own
+    # branch-1 refill is the fetch it waits for. BV[y] counts the other lanes' late words per
+    # 23 + BV[y] window (Br1Sep). The image's B (A2, the record, the stamp) is max over BV: each
+    # lane's own budget is <= it. Must-fire switch BR1_SELF_MUT: the self-count restored.
     B = k["l_refill"] * usb_n
+    BV = {l: B for l in generic}
     R = {l: k["R_base"] for l in generic}
     SB = {l: 0 for l in generic}          # the guaranteed slot's charge on lane l (per victim)
     # the certificate's trace (Wilson 11-17, check 10 end to end): calls to the timeout rule
@@ -1061,7 +1092,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             # valid by its release + flush_refill_late + B (FlushLate.flush_head_late); the
             # timeout's decision only disarms, so PC+1 waits one more decision (disarm_noDec)
             fts = LC.ft_paths(g, I)
-            Bl = B + SB[l]
+            Bl = BV[l] + SB[l]
             floor = {c2: LC.ft_flush_late(Bl) for _c1, c2 in fts.values() if c2 in g}
             xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
             while True:
@@ -1113,6 +1144,8 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 K = Kn
             Rn[y] = K - 1
         late = sum(LC.br1_window_count(graphs[l][0], graphs[l][2], lat[l], 23 + B) for l in generic)
+        late_v = {y: sum(LC.br1_window_count(graphs[l][0], graphs[l][2], lat[l], 23 + BV[y])
+                         for l in generic if l != y or BR1_SELF_MUT) for y in generic}
         if usb and late:
             return {"B": None, "reason": "a non-USB lane is late beside the USB receive (its refills "
                     "would charge the USB lane: not covered)", "lanes": {}}
@@ -1120,7 +1153,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         if SLOT:
             fpa = SLOT_PER_ARM if SLOT_PER_ARM is not None else k["slot_fetches_per_arm"]
             per = {l: fpa * arm_window_count(graphs[l][0], graphs[l][2], lat[l],
-                                                      23 + B + SB[l], I) for l in generic}
+                                                      23 + BV[l] + SB[l], I) for l in generic}
             if usb and any(per.values()):
                 return {"B": None, "reason": "guaranteed slot: a non-USB lane's ARM fetches "
                         "beside the USB receive (they would charge the USB lane: not covered)",
@@ -1132,8 +1165,9 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             # Slot.chargeS_le: SLOT_CHARGE per fetch for another lane (proof_constants)
             SBn = {l: k["slot_charge"] * sum(n for z, n in per.items() if z != l or SLOT_SELF)
                    for l in generic}
-        Bn = k["l_refill"] * (late + usb_n)
-        if Bn == B and Rn == R and SBn == SB:
+        BVn = {y: k["l_refill"] * (late_v[y] + usb_n) for y in generic}
+        Bn = max(BVn.values()) if BVn else k["l_refill"] * usb_n
+        if Bn == B and BVn == BV and Rn == R and SBn == SB:
             out = {}
             for l in generic:
                 ag = arm_gate(img, l, graphs[l], lat[l], I)
@@ -1203,7 +1237,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
         if Bn > LIMIT or any(v > LIMIT for v in Rn.values()):
             return {"B": None, "reason": "no finite B (B %d -> %d, max R %d)"
                     % (B, Bn, max(Rn.values())), "lanes": {}}
-        B, R, SB = Bn, Rn, SBn
+        B, BV, R, SB = Bn, BVn, Rn, SBn
     return {"B": None, "reason": "no fixpoint in %d rounds (B %d)" % (iters, B), "lanes": {}}
 
 

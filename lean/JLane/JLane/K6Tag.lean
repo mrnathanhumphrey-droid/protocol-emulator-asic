@@ -12,8 +12,10 @@ word it holds -- read here at the step, as the named premise `TagProv` (owed: th
 
 * `TagProv.iss` -- at a tagged issue for `y`: `y`'s head is valid (the ARM, or the word ahead of it,
   is held), the issue is not branch 1's (branch 1 refetches a branch target, never an edge word),
-  `y` is not retiring that cycle, and `y`'s arming does not end that cycle (an edge word is not
-  fetched in the cycle its lane is flushed);
+  `y` is not retiring that cycle -- or, retiring, its spare is valid with no no-swap writeback
+  (12-07, measured: dwrace2 row 3005, the word ahead of the FT ARM retires as the slot issues the
+  ARM's edge word; the issue is then a second fetch, `pbNext_full`) -- and `y`'s arming does not
+  end that cycle (an edge word is not fetched in the cycle its lane is flushed);
 * `TagProv.ret` -- at a retiring writeback of `y` that is NOT the FT ARM's own (`ftw y = false`)
   while its tagged, unkilled fetch is in flight (P_REQ / P_WAIT): the fetch is a second fetch
   (`pb`, the ARM in the spare behind the word ahead), the spare is valid, and the writeback swaps
@@ -40,6 +42,52 @@ namespace JLane
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
+
+/-- **An issue to a full lane is a second fetch** (12-07, item 7b): from the scan, an issue to `y`
+(not branch 1's) whose head and spare are both valid is the slot's -- the round robin wants no fetch
+for a full lane -- so it is filed as a second fetch. -/
+theorem pbNext_full (x : EngB) (y : Lane) (hp : x.e.pst = .scan)
+    (hne : (portNextB P usb sreq x).pst ≠ .scan) (hy : (portNextB P usb sreq x).pl = y)
+    (hb : br1 P x.e ≠ some y) (hh : x.e.headValid y = true) (hs : x.e.spareValid y = true) :
+    pbNext P usb sreq x = true := by
+  have hwf : x.e.wantFetch y = false := by
+    unfold Engine.wantFetch; rw [hh, hs]; rfl
+  unfold portNextB at hne hy
+  unfold pbNext
+  rw [hp] at hne hy ⊢
+  simp only at hne hy ⊢
+  cases hu : usbFirst P usb x.e with
+  | true =>
+    rw [if_pos hu] at hy
+    unfold usbFirst at hu
+    cases hbr : br1 P x.e with
+    | none => rw [hbr] at hu; simp at hu
+    | some w =>
+      rw [portNextM_br1 P x hp hbr] at hy
+      exact absurd (hbr.trans (congrArg some hy)) hb
+  | false =>
+    simp only [hu, Bool.false_eq_true, ↓reduceIte] at hne hy ⊢
+    cases hsr : sreq x with
+    | some w =>
+      rw [hsr] at hy
+      simp only at hy ⊢
+      rw [hy]; exact hs
+    | none =>
+      rw [hsr] at hne hy
+      simp only at hne hy
+      cases hbr : br1 P x.e with
+      | some w =>
+        rw [portNextM_br1 P x hp hbr] at hy
+        exact absurd (hbr.trans (congrArg some hy)) hb
+      | none =>
+        by_cases hc : (P.live x.e.prr && x.wantM x.e.prr) = true
+        · rw [portNextM_br2 P x hp hbr hc] at hy
+          simp only at hy
+          unfold EngB.wantM at hc
+          rw [hy, hwf] at hc
+          simp at hc
+        · rw [portNextM_skip P x hp hbr hc] at hne
+          exact absurd rfl hne
 
 /-- A P_REQ port came from the scan. -/
 theorem portNextB_req_from (x : EngB) (h : (portNextB P usb sreq x).pst = .req) :
@@ -90,7 +138,9 @@ structure TagProv (y : Lane) (ftw : Lane → Bool) (pet : Bool) (k : Lane → Na
     Prop where
   iss : pet = true → A.X.x.e.pst = .scan → (portNextB P usb sreq A.X.base).pst ≠ .scan →
     (portNextB P usb sreq A.X.base).pl = y →
-    A.X.x.e.headValid y = true ∧ br1 P A.X.x.e ≠ some y ∧ ¬RetL P A.X.x y ∧ A.ends win y = false
+    A.X.x.e.headValid y = true ∧ br1 P A.X.x.e ≠ some y ∧
+      (¬RetL P A.X.x y ∨ (A.X.x.e.spareValid y = true ∧ nwK ftw A.X y = false)) ∧
+      A.ends win y = false
   ret : A.X.pedge = true → (A.X.x.e.pst = .req ∨ A.X.x.e.pst = .wait) → A.X.pkill = false →
     A.X.x.e.pl = y → RetL P A.X.x y → ftw y = false →
     A.X.x.pb = true ∧ A.X.x.e.spareValid y = true ∧ nwK ftw A.X y = false
@@ -321,7 +371,7 @@ theorem capW_run (h0 : A0.X.x.e.pst = .scan) (y : Lane) (n : Nat)
     have hpe2 : (𝓡 (i + 2)).X.pedge = true := f2.2.2.2.symm.trans hpe
     have hpe1 : (𝓡 (i + 1)).X.pedge = true := f1.2.2.2.symm.trans hpe2
     have hpet : pett (𝓡 i).X.x.e.now = true := is0.1.symm.trans hpe1
-    obtain ⟨hv0, -, hnr0, hf0⟩ := (hT i (by omega) (by omega)).iss hpet hs0 hne0 hy0
+    obtain ⟨hv0, hbr0, hnr0, hf0⟩ := (hT i (by omega) (by omega)).iss hpet hs0 hne0 hy0
     have hps1 : (𝓡 (i + 1)).X.x.e.pslot = !(𝓡 i).X.x.e.sel y := by
       rw [is0.2.2 hpet, hy0]
     -- y's select and head through the flight
@@ -338,11 +388,29 @@ theorem capW_run (h0 : A0.X.x.e.pst = .scan) (y : Lane) (n : Nat)
     rw [← hR (i + 2)] at hd2
     have hT1 := hT (i + 1) (by omega) (by omega)
     have hT2 := hT (i + 2) (by omega) (by omega)
-    obtain ⟨hsel1, hhv1⟩ := hd0.1 hnr0
-    have hv1 := hhv1 hv0
+    -- y's head after the issue cycle: kept (not retiring), or the spare's word (12-07: the word
+    -- ahead of the FT ARM retiring at the issue, the ARM in the spare -- dwrace2 row 3005)
+    have hv1 : (𝓡 (i + 1)).X.x.e.headValid y = true := by
+      by_cases hr : RetL P (𝓡 i).X.x y
+      · rcases hnr0 with hn | ⟨hsv, hnwk⟩
+        · exact absurd hr hn
+        · exact hd0.2 hr hnwk hsv
+      · exact (hd0.1 hr).2 hv0
     -- the capture's target, and the head at it
     cases hb : (𝓡 (i + 1)).X.x.pb with
     | false =>
+      -- a first fetch: the head did not retire at the issue (retiring with the spare valid
+      -- makes the issue a second fetch, pbNext_full)
+      have hnr0' : ¬RetL P (𝓡 i).X.x y := fun hr => by
+        rcases hnr0 with hn | ⟨hsv, -⟩
+        · exact hn hr
+        · have hpb : (𝓡 (i + 1)).X.x.pb = true := by
+            rw [hR i, stT6_pb]
+            exact pbNext_full P usb sreq (𝓡 i).X.base y (by rw [base_e]; exact hs0) hne0 hy0
+              (by rw [base_e]; exact hbr0) (by rw [base_e]; exact hv0)
+              (by rw [base_e]; exact hsv)
+          rw [hb] at hpb; exact absurd hpb (by decide)
+      have hsel1 := (hd0.1 hnr0').1
       have hb3 : (𝓡 (i + 1 + 1 + 1)).X.x.pb = false := f2.2.1.trans (f1.2.1.trans hb)
       have hnr1 : ¬RetL P (𝓡 (i + 1)).X.x y := fun hr => by
         have h := (hT1.ret hpe1 (Or.inl hq1) hk1 hy1 hr (hnw (i + 1) (by omega) (by omega))).1

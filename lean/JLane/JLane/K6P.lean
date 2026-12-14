@@ -18,8 +18,12 @@ park and the watchdog -- all as `ArmP`.
 
 * `EngBP.pe6` -- the edge's rebase: a plain edge, or an FT edge with an offset (POS-4's HALF FT
   on the USB lane rebases to `edge + l_t / 2` past the flush; measured on usbdev 12-06);
-* `stepBPR6_A_eq` -- **on a state where every ARMED lane is latched FALLTHROUGH with a timeout and
-  no edge offset, and nothing is halted (`EngBP.FTWin`), with no park and no watchdog this cycle, the step IS K6's
+* `stepBPR6_A_reb` -- **on a state where every ARMED lane is latched FALLTHROUGH with a timeout and
+  nothing is halted (`EngBP.FTWinE`), the step is K6's followed by the edge's rebase**;
+  `ready_ft_edge_tagP6H` -- K6's edge theorem through it: head valid, the next retirement index,
+  and `ts` = the edge cycle + the latched offset (POS-4's HALF FT edge, `l_t / 2`, included);
+* `stepBPR6_A_eq` -- **on a state that is also free of edge rebases this cycle (`EngBP.FTWin`;
+  a HALF FT ARM's timeout path is inside it), with no park and no watchdog this cycle, the step IS K6's
   `stepBT6`.** Unarmed lanes' latches are not read (an end needs the lane armed), so a lane that
   ran plain ARMs earlier is no obstacle once it is disarmed;
 * `runBPR6_A_eq` -- the same over a window: while every state of the window is `FTWin`, the
@@ -97,13 +101,16 @@ theorem runBPR6_add (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt
 
 end
 
-/-- **Every armed lane latched FALLTHROUGH with a timeout and no edge offset, nothing halted.**
-(A HALF FT ARM -- POS-4 -- rebases its edge past the flush: outside the window.) -/
-def EngBP.FTWin (B : EngBP) : Prop :=
-  (∀ l, B.A.armed l = true → B.ft l = true ∧ B.nt l = false ∧ B.off l = 0) ∧
-    (∀ l, B.halt l = false)
+/-- **Every armed lane latched FALLTHROUGH with a timeout, nothing halted.** -/
+def EngBP.FTWinE (B : EngBP) : Prop :=
+  (∀ l, B.A.armed l = true → B.ft l = true ∧ B.nt l = false) ∧ (∀ l, B.halt l = false)
 
-theorem FTWin_tmo (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
+/-- **The window: `FTWinE` and no edge rebase this cycle** (`pe6`: no plain edge, and no FT edge
+with an offset). A HALF FT ARM (POS-4) is inside it on every cycle but its own edge's: its
+timeout path is K6's step exactly; its edge is `stepBPR6_A_reb`. -/
+def EngBP.FTWin (B : EngBP) : Prop := B.FTWinE ∧ ∀ l, B.pe6 l = false
+
+theorem FTWin_tmo (B : EngBP) (win : Engine → Option Lane) (h : B.FTWinE) :
     B.tmo win = B.A.tmo win := by
   funext l
   unfold EngBP.tmo
@@ -111,15 +118,15 @@ theorem FTWin_tmo (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
   | false =>
     have : B.A.tmo win l = false := by unfold EngBA.tmo; rw [ha]; simp
     rw [this]; simp
-  | true => rw [(h.1 l ha).2.1]; simp
+  | true => rw [(h.1 l ha).2]; simp
 
-theorem FTWin_ends (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
+theorem FTWin_ends (B : EngBP) (win : Engine → Option Lane) (h : B.FTWinE) :
     B.ends win = B.A.ends win := by
   funext l
   unfold EngBP.ends EngBA.ends
   rw [FTWin_tmo B win h]
 
-theorem FTWin_fl (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
+theorem FTWin_fl (B : EngBP) (win : Engine → Option Lane) (h : B.FTWinE) :
     B.fl win = B.A.ends win := by
   funext l
   unfold EngBP.fl
@@ -131,20 +138,24 @@ theorem FTWin_fl (B : EngBP) (win : Engine → Option Lane) (h : B.FTWin) :
     rw [this]; simp
   | true => rw [(h.1 l ha).1]; simp
 
-theorem FTWin_pe6 (B : EngBP) (h : B.FTWin) : ∀ l, B.pe6 l = false := by
-  intro l
+theorem FTWin_pe6 (B : EngBP) (h : B.FTWin) : ∀ l, B.pe6 l = false := h.2
+
+theorem FTWin_mask (B : EngBP) (h : B.FTWinE) : B.mask = B.A.armed := by
+  funext l
+  unfold EngBP.mask
+  rw [h.2 l]
+  simp
+
+/-- An armed lane latched FT with offset 0 never rebases (`pe6`): the old window condition. -/
+theorem FTWin_of_off (B : EngBP) (hE : B.FTWinE)
+    (h0 : ∀ l, B.A.armed l = true → B.off l = 0) : B.FTWin := by
+  refine ⟨hE, fun l => ?_⟩
   unfold EngBP.pe6
   cases ha : B.A.armed l with
   | false =>
     have : B.A.hit l = false := by unfold EngBA.hit; rw [ha]; simp
     rw [this]; simp
-  | true => rw [(h.1 l ha).1, (h.1 l ha).2.2]; simp
-
-theorem FTWin_mask (B : EngBP) (h : B.FTWin) : B.mask = B.A.armed := by
-  funext l
-  unfold EngBP.mask
-  rw [h.2 l]
-  simp
+  | true => rw [(hE.1 l ha).1, h0 l ha]; simp
 
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
@@ -157,14 +168,41 @@ theorem stepBPR6_A_eq (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (
     (hF : B.FTWin) (hpk : isPark B.A.X.base = false) (hwd : ∀ l, wd l = false) :
     (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A
       = stepBT6 P win usb sreq isArm edge ftw pet k B.A := by
+  have hP : P.haltP B.halt = P := haltP_none P B.halt hF.1.2
+  have hpk' : ∀ l, B.parks isPark l = false := by
+    intro l; unfold EngBP.parks; rw [hpk]; simp
+  unfold stepBPR6 stepBT6
+  dsimp only
+  simp only [hpk', hwd, Bool.or_false]
+  rw [rebase_none _ _ _ _ (FTWin_pe6 B hF), FTWin_tmo B win hF.1, FTWin_ends B win hF.1,
+    FTWin_fl B win hF.1, FTWin_mask B hF.1, hP]
+
+/-- **On an `FTWinE` state the step is K6's, then the edge's rebase** (`pe6`): the RTL's
+`ck_rebase` after the flush -- POS-4's HALF FT edge included. -/
+theorem stepBPR6_A_reb (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP)
+    (hF : B.FTWinE) (hpk : isPark B.A.X.base = false) (hwd : ∀ l, wd l = false) :
+    (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A
+      = { stepBT6 P win usb sreq isArm edge ftw pet k B.A with
+          X := EngBK.rebase B.pe6 B.A.X.x.e.now B.off
+            (stepBT6 P win usb sreq isArm edge ftw pet k B.A).X } := by
   have hP : P.haltP B.halt = P := haltP_none P B.halt hF.2
   have hpk' : ∀ l, B.parks isPark l = false := by
     intro l; unfold EngBP.parks; rw [hpk]; simp
   unfold stepBPR6 stepBT6
   dsimp only
   simp only [hpk', hwd, Bool.or_false]
-  rw [rebase_none _ _ _ _ (FTWin_pe6 B hF), FTWin_tmo B win hF, FTWin_ends B win hF,
-    FTWin_fl B win hF, FTWin_mask B hF, hP]
+  rw [FTWin_tmo B win hF, FTWin_ends B win hF, FTWin_fl B win hF, FTWin_mask B hF, hP]
+
+/-- At an edge K6's step puts `ts` at the edge cycle (the flush's `ts := now`). -/
+theorem stepBT6_ts_hit (ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : EngBA) (y : Lane)
+    (hh : A.hit y = true) :
+    (stepBT6 P win usb sreq isArm edge ftw pet k A).X.x.e.ts y = A.X.x.e.now := by
+  have h1 : (stepBT6 P win usb sreq isArm edge ftw pet k A).X.x.e.ts y
+      = (if A.tmo win y = true then A.X.x.e.ts y
+         else if A.ends win y = true then A.X.base.e.now else tsNext P A.X.base.e y) := rfl
+  have he : A.ends win y = true := by unfold EngBA.ends; rw [hh]; simp
+  rw [h1, hit_tmo_excl A win y hh, he, base_e]
+  simp
 
 /-- **Over an `FTWin` window the RTL-side run is K6's**, state by state. -/
 theorem runBPR6_A_eq (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat → Lane → Nat)
@@ -281,6 +319,41 @@ theorem pc1_readyP6 (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt
   rw [hE (d + 1) (by omega)]
   exact pc1_readyT6 P win usb sreq isArm edge ftwt pett kt y hy B.A b d hd hW hnc harm hfl hend hh
     hb0 hpet hsp hB hkeep
+
+/-- **`ft_edge` on the RTL-side run, POS-4 included** (`K6Keep.ready_ft_edge_tag6` through
+`stepBPR6_A_reb`): at an edge of `y` on an `FTWinE` state whose kept index names a tagged slot,
+the next state's head is valid and holds the next retirement index, and `ts` is the edge cycle
+plus the latched offset -- `0` for a plain-offset FT ARM, `l_t / 2` for POS-4's HALF FT ARM on
+the USB lane (measured on usbdev, 12-06). The rebase moves only `ts` and the rebase bit. -/
+theorem ready_ft_edge_tagP6H (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP)
+    (y : Lane) (hF : B.FTWinE) (hpk : isPark B.A.X.base = false) (hwd : ∀ l, wd l = false)
+    (hW : Wf6 B.A.X) (hnc : ArmNCA B.A) (hhit : B.A.hit y = true)
+    (hk : KeepTagAt B.A y (k y)) :
+    (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.headValid y
+        = true ∧
+      (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.sq y
+        ((stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.sel y)
+        = (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.nr y ∧
+      (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.ts y
+        = B.A.X.x.e.now + B.off y := by
+  rw [stepBPR6_A_reb P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B hF hpk hwd]
+  obtain ⟨h1, h2, _⟩ := ready_ft_edge_tag6 P win usb sreq isArm edge (fun _ => ftw) (fun _ => pet)
+    (fun _ => k) B.A y 0 hW hnc hhit hk
+  have hts := stepBT6_ts_hit P win usb sreq isArm edge ftw pet k B.A y hhit
+  have harm : B.A.armed y = true := by
+    unfold EngBA.hit at hhit; simp only [Bool.and_eq_true] at hhit; exact hhit.1
+  refine ⟨h1, h2, ?_⟩
+  unfold EngBK.rebase
+  dsimp only
+  by_cases hp : B.pe6 y = true
+  · rw [if_pos hp]
+  · rw [if_neg hp, hts]
+    have h0 : B.off y = 0 := by
+      unfold EngBP.pe6 at hp
+      rw [hhit, (hF.1 y harm).1] at hp
+      simp at hp
+      exact hp
+    rw [h0]; rfl
 
 /-- **`ft_edge` on the RTL-side run** (`K6Keep.ready_ft_edge_tag6` through `stepBPR6_A_eq`): at
 an edge of `y` on an `FTWin` state whose kept index names a tagged slot, the next state's head is

@@ -755,6 +755,22 @@ def split_mods(lanes, pinbs=None):
                 continue
             m = int(a[6])
             pb = int(a[7]) if len(a) >= 8 else None
+            if int(a[0]) == getattr(pe_isa, "OP_WIN", -1):
+                # ⭐ POS-1 (12-10): WIN (the window counter, opcode 24) -- mod is the prescale
+                # index (0 x1 .. 3 x4096) and lo (10 bits) rides in {count, q, pinb}, exactly as
+                # pe_isa.act_win packs it; pin / level name B. The compiler writes the 8-field
+                # form; pe_isa.arm_problems judges the WIN / windowed-ARM pairing on the image.
+                if not 0 <= m < len(pe_isa.WIN_PRESCALE):
+                    raise Reject("lane %d action %d: WIN mod %d -- the prescale index is "
+                                 "0..%d" % (ln, i, m, len(pe_isa.WIN_PRESCALE) - 1))
+                if pb is None or not 0 <= pb < (1 << pe_isa.PINB_W):
+                    raise Reject("lane %d action %d: WIN needs pinb (lo's low %d bits) in "
+                                 "0..%d, got %s" % (ln, i, pe_isa.PINB_W,
+                                                   (1 << pe_isa.PINB_W) - 1, pb))
+                mods[(ln, i)] = m
+                if pinbs is not None:
+                    pinbs[(ln, i)] = pb
+                continue
             bad_op = int(a[0]) != pe_isa.OP_ARM and MODS_MUT != "M_ASM_MOD_ANY_OP"
             bad_val = (m not in (pe_isa.ARM_MOD_FT, lvl2, lvl2 | pe_isa.ARM_MOD_FT)
                        and MODS_MUT != "M_ASM_MOD_ANY_VALUE")

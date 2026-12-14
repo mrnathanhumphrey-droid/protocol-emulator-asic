@@ -30,6 +30,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILES = ["src/pe_store.v", "src/pe_engine.v", "src/project.v"]
 PINNED = {"ArithOpMismatch": 0, "SignConversion": 0}   # DEF-7 (12-01): the four pinned lines sized explicitly; 0 outside pe_pit_s12
+# 12-10 (v2.1, 5ecd779): ONE SignCompare, src/project.v's PIT prescaler mask
+# `for (pi = 0; pi < PCW; pi = pi + 1) if (pi < pre_cfg) pmask[pi] = 1'b1;` -- the loop's `integer`
+# against the 4-bit unsigned pre_cfg. Benign: pi runs 0..PCW-1, never negative, so Verilog's
+# unsigned compare is the signed one. Pinned, not fixed, because the line is in the hardened v2.1
+# RTL that the running EN_PITW = 0 equivalence (package B) is bound to; size it explicitly
+# (`pi[3:0] < pre_cfg` or a 4-bit loop index) at the next v2.1 RTL edit and return this pin to 0.
+PINNED["SignCompare"] = 1
 LW_PORTS = ("host_lane", "rx_lane")
 
 try:

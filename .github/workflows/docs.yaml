@@ -31,7 +31,8 @@ jobs:
       # sky130A: info.yaml would be checked against sky130's tile sizes), so
       # it is set to the chip's PDK, as TT's template does.
       - name: Build docs
-        uses: TinyTapeout/tt-gds-action/docs@c3bc88b5690120c76e1dbd802544452cd36fa40c
+        # moved to ttihp27a @ 715292c (12-10): TT re-cut the tag on 12-08 (LibreLane 3.1.0.dev8 -> 3.1.0rc1 for sg13cmos5l); tt-support-tools main a329b99 (the template floats main: precheck gained the IHP pin/label-over-metal and LEF-outside-macro checks 12-06..12-10). PDK unchanged (e73adb40).
+        uses: TinyTapeout/tt-gds-action/docs@715292c32fb10dbb8efe8e4378e66828e6977c05
         with:
           pdk: ihp-sg13cmos5l
-          tools-ref: 53ac72e47ea11d042505263ca35e0a7683d12a86
+          tools-ref: a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd

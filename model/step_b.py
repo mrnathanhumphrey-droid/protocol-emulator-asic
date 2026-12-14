@@ -692,7 +692,12 @@ def tmo_a(A, l, win):
     dispatcher idle, the scheduler (unmasked, `win`) naming the lane, no edge this cycle"""
     x = A["X"]["x"]
     return (A["armed"][l] and x["ts"][l] <= x["now"] and x["st"] == "idle" and win == l
-            and not hit_a(A, l))
+            and (TIE_MUT or not hit_a(A, l)))
+
+
+#: must-fire (model/mf_tie.py, LATER-26): the timeout ignores an edge on its own pick cycle -- the
+#: pre-6eec010 plain-ARM tie (V2E5), the deadline exclusive
+TIE_MUT = False
 
 
 def ends_a(A, l, win):
@@ -941,6 +946,10 @@ def step_bt6(P, A, ext):
     return {"X": X2, "armed": armed, "armE": armE}
 
 
+#: must-fire (gate_replay_k6 M_RK6_NOWF, POS-1 item 2): the window's fire input dropped
+WF_MUT = False
+
+
 def step_bpr6(P, Bs, ext):
     """K6P.stepBPR6: ArmP.stepBPR's latches on K6's flush step (step_bk6). State
     Bs = {"A": <step_bt6 state>, "ft", "off", "nt", "halt"}; ext as step_bpr's plus `ftw`. Only a
@@ -980,6 +989,13 @@ def step_bpr6(P, Bs, ext):
     reb = [bool(reb0[l]) if tm[l] else X2["reb"][l] for l in L]
     X2["x"]["ts"] = [x["now"] + Bs["off"][l] if pe[l] else ts[l] for l in L]  # EngBK.rebase
     X2["reb"] = [(Bs["off"][l] == 0) if pe[l] else reb[l] for l in L]
+    # POS-1 item 2 (12-10): the window's fire (pe_engine win_fire, EARLY or LATE) on an armed
+    # windowed lane: l_timestamp := now and its no-timeout bit cleared, so its next pick takes
+    # the ARM's timeout path. Exclusive with its edge (arm_hit masks a fire) and with a timeout
+    # (a windowed ARM is armed no-timeout until it fires).
+    wf = [False] * K if WF_MUT else _g(ext, "wf", [False] * K)
+    X2["x"]["ts"] = [x["now"] if wf[l] else X2["x"]["ts"][l] for l in L]
+    X2["reb"] = [False if wf[l] else X2["reb"][l] for l in L]
     armed = [False if (en[l] or wd[l]) else (True if (ar[l] or pk[l]) else A["armed"][l])
              for l in L]
     armE = [edge[l] if (ar[l] or pk[l]) else A["armE"][l] for l in L]
@@ -988,8 +1004,8 @@ def step_bpr6(P, Bs, ext):
                    for l in L],
             "off": [int(_g(ext, "hd_w", 0)) if pk[l] else
                     (int(_g(ext, "off_w", 0)) if ar[l] else Bs["off"][l]) for l in L],
-            "nt": [True if pk[l] else (bool(_g(ext, "nt_w", False)) if ar[l] else Bs["nt"][l])
-                   for l in L],
+            "nt": [False if wf[l] else (True if pk[l] else
+                   (bool(_g(ext, "nt_w", False)) if ar[l] else Bs["nt"][l])) for l in L],
             "halt": [Bs["halt"][l] or ph[l] or bool(wd[l]) for l in L]}
 
 
@@ -1052,12 +1068,17 @@ def issue_target(P, A, sreq):
 
 
 def pet_index(P, A, sreq, gh):
-    """The tag, in index form: the issue fetches an FT-armed lane's PC+2 (its edge word)."""
+    """The tag, in index form: the issue fetches an FT-armed lane's PC+2 (its edge word), while
+    the lane's head is valid. 12-07 (item 7a): the RTL tags only while the ARM is still in the
+    lane (in the head, or in the spare behind a valid head), so the head is valid. The index
+    form alone tagged issues to K6's flush-keep state (head empty, kept edge word in the spare;
+    legal by Wf6.hf), which broke TagProv.iss on synthetic seeds 0, 1, 3."""
     t = issue_target(P, A, sreq)
     if t is None:
         return False
     w, idx = t
-    return bool(A["armed"][w] and gh["ft"][w] and idx == gh["nr"][w] + 1)
+    return bool(A["armed"][w] and gh["ft"][w] and idx == gh["nr"][w] + 1
+                and head_valid(A["X"]["x"], w))
 
 
 def gh_track(gh, A, ext, A2):

@@ -753,6 +753,20 @@ SPEC_SYMBOLS = {
     # with three must-fires (CAP_BITS 3200, RTL floor 4, golden floor 4).
     ("test/gate_coverage.py", "CAPACITY_BOUND_POINTS"),
     ("test/gate_coverage.py", "CAPACITY_PINS"),
+    # ⭐ THE DIVIDER BOUND'S CITATION (VER-3, 12-08): `DIVIDER_PINS` is VERBATIM RTL
+    # text with its copy count (the widths, the hit rule, the four divisor loads,
+    # where refine 2's p16 comes from) and `DIVIDER_WRITERS` counts the writers of
+    # dv_d / dv_r / p16; `check_divider_bound` re-finds both in the source on every
+    # run. Not measurements: a change turns all 24 DIVIDER_BOUND_POINTS red there,
+    # with six must-fires (CAP_BITS 3328 / 3200, p16 20 bits, a 5th divisor,
+    # p16 not REF1's, the RB walk not at bp).
+    ("test/gate_coverage.py", "DIVIDER_PINS"),
+    # ⭐ THE STRUCTURAL TOGGLE POINTS' CITATION (V21-8, 12-12): `STRUCTURAL_PINS` is VERBATIM RTL (tinc,
+    # pw_18a / pw_18b, pw_on, pw_min) that check_structural requires exactly once; the digits are widths and
+    # literals of those lines, not measurements. A change turns all 43 STRUCTURAL_POINTS red there, with two
+    # must-fires (pw_min's line edited, a reason cut to one word).
+    ("test/gate_coverage.py", "STRUCTURAL_PINS"),
+    ("test/gate_coverage.py", "DIVIDER_WRITERS"),
     # ⭐ THE FALLBACK LADDER'S DEAD_CONFIG KEYS (81e1088; ruled (c), Wilson
     # 11-29): five (file, line, kind, arm) coverage keys, each with the switch
     # it belongs to. Line ANCHORS like CLASSIFIED's, drift caught by
@@ -938,6 +952,25 @@ SPEC_SYMBOLS = {
     # the bit-exact compare against frozen classify_bus, judged live.
     ("test/run_pit_s12.py", "S12_WAVES"),
     ("test/run_pit_s12.py", "WHY"),
+    # v2.1 (12-10), the prescaler and the width class: PRE_FOR / NCYC_FOR are each new capture case's
+    # CHOSEN prescale and run length, MUTANTS (both benches) the must-fire inventory with the cases each
+    # must turn red, PW_PATHS the path each s12_pw_* case exists for (width kind, carrier level) --
+    # design; the results are the bit-exact compares against the goldens, judged live.
+    ("test/run_pit_capture.py", "PRE_FOR"),
+    ("test/run_pit_capture.py", "NCYC_FOR"),
+    ("test/run_pit_capture.py", "MUTANTS"),
+    ("test/run_pit_s12.py", "MUTANTS"),
+    ("test/run_pit_s12.py", "PW_PATHS"),
+    # V21-8 (12-12): PATHS is the stage 1-2 path each case exists for (class, reason code: s12_pw_short's
+    # why 2 = eligible for the width class, s12_pre15_fast's why 6 = stage 0 refused) -- design; the
+    # results are the bit-exact compares against the goldens, judged live.
+    ("test/run_pit_s12.py", "PATHS"),
+    # ELIG_WHY: the stage 1-2 reason codes the width class may override (2..4) -- a rule of the design
+    # (src/project.v pw_elig), judged live by pit-s12 bit for bit.
+    ("model/pit_pw_golden.py", "ELIG_WHY"),
+    # SURVIVORS: the declared-survivor inventory's reasons (prose; its numbers are design values such as
+    # EN_PITW = 0), not readings.
+    ("model/gate_mutant_kills.py", "SURVIVORS"),
     # stage 3 piece 1 (11-05): MODBUS and CRC32 are published Rocksoft CRC
     # parameters (specifications) and S3_WAVES the cases' STIMULUS (frame
     # lengths, seeds) -- design; the result is the bit-exact compare against
@@ -1041,6 +1074,17 @@ SPEC_SYMBOLS = {
     # recording: the coverage check's value is that it does not care whose file
     # it is, and it has now never once been triggered by someone else.
     ("model/gate_j_proof_anchors.py", "PREMISES"),
+    # The Lean premise lists (Wilson 11-19, item 5 12-07): their numbers are each theorem's
+    # count of unnamed Pi-conclusion arrows (`anon`), a specification of the signature, not a
+    # reading -- gate_lean_build check 6 compares every count EXACTLY with the build's
+    # binder walk (a count off by one is its must-fire), so a stale one is red there.
+    ("model/gate_lean_build.py", "PREMISES"),
+    # The K6 replay's edge phases (item 7b, 12-07): cycles after arming at which the bench flips
+    # uio[0] -- inputs the gate simulates with, a specification of the run set, not a reading.
+    ("model/gate_replay_k6.py", "PHA_RUNS"),
+    # The windowed runs' B phases (POS-1 item 2, 12-10): cycles after arming at which the bench
+    # flips B -- at the arming, early, inside, never; inputs of the run set, not readings.
+    ("model/gate_replay_k6.py", "WIN_RUNS"),
     # ⭐ THE BENCH-RACE ALLOWLIST'S NUMBERS ARE SOURCE TEXT: each entry is
     # matched by a bench line (`ui_in[4:1] = n; ui_in[5] = 1'b0; ...`), so its
     # digits are Verilog literals, a specification like PREMISES. ⚠ Caught by
@@ -1136,6 +1180,10 @@ SPEC_SYMBOLS = {
     ("test/pe_isa.py", "CRC_WIDTHS"),
     ("test/run_crc.py", "ARMS"),
     ("test/run_crc.py", "MUTANTS"),
+    # run_crc's SEQ (12-07, the unit's state after use): STIMULUS like ARMS -- each phase's owner
+    # lane, bit order and script (configurations, data bytes, PAUSE / RESUME, EMIT counts);
+    # judged live against crc_model on tb_crc each run, phase by phase.
+    ("test/run_crc.py", "SEQ"),
     # gate_v2_plan's PLANTED: bad to-do tables (a duplicate ID, a done row with no hash, ...)
     # each check must call -- a must-fire fixture, not a result, like PLANT_DISPATCH.
     ("model/gate_v2_plan.py", "PLANTED"),

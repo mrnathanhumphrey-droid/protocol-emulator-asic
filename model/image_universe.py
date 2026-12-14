@@ -12,7 +12,7 @@ Every image-enumerating writer and gate now calls this module instead.
 THE UNIVERSE, by PATH:
   * test/*.hex          (not probe_*)
   * fpga/images/*.hex   (not probe_*)
-  * every image a benchset arm names with `+IMG=` (generated first, by the
+  * every image a benchset arm names with `+IMG=` / `+IMG2=` (generated first, by the
     sweep's own builder, so the set does not depend on whether a sweep ran)
 
 ⭐ v2 PIT (10-28): an image carrying the SNIFF magic 'S' 'N' at bytes 30-31 is
@@ -59,6 +59,10 @@ class Universe:
         return sorted(self.paths.items())
 
 
+#: an arm's image plusarg: `+IMG=`, or `+IMG2=` -- tb_crc's second phase, loaded after a reset
+#: (12-07); an image a bench loads is in the universe whichever plusarg names it
+ARM_IMG = r"\+IMG2?=(.+\.hex)$"
+
 #: the +IMG paths of the GENERATED (`pygen`) arms, filled by the last building
 #: scan -- gate_image_bounds G6 holds every one of them to the universe
 GENERATED_ARM_IMAGES = set()
@@ -87,7 +91,7 @@ def _bench_arm_paths(generate=True):
         for r in recs:
             if benchset.CONFIG.get(r["top"], {}).get("pygen"):
                 for a in r["args"]:
-                    m = re.match(r"\+IMG=(.+\.hex)$", a)
+                    m = re.match(ARM_IMG, a)
                     if m:
                         GENERATED_ARM_IMAGES.add(
                             os.path.normpath(os.path.join(ROOT, m.group(1))))
@@ -99,7 +103,7 @@ def _bench_arm_paths(generate=True):
                 arglists += [a for arm in arms for a in arm[1:] if isinstance(a, list)]
     for args in arglists:
         for a in args:
-            m = re.match(r"\+IMG=(.+\.hex)$", a)
+            m = re.match(ARM_IMG, a)
             if m:
                 paths.add(os.path.normpath(os.path.join(ROOT, m.group(1))))
     return paths, probs
@@ -157,6 +161,11 @@ def scan(dirs=DIRS, arms=True, generate=True):
             dups.append((name, keep, other))
         paths[name] = keep
     sniff = {n: p for n, p in paths.items() if _is_sniff(p)}
+    for n, p in sniff.items():          # v2.1 ruling Q8: byte 2 is the prescale s, its high nibble 0
+        b2 = _sniff_byte(p, 2)
+        if b2 is not None and b2 & 0xF0:
+            probs.append("%s: SNIFF image byte 2 = 0x%02X -- the prescale is the low nibble, the high "
+                         "nibble must be 0 (the RTL ignores it; the toolchain refuses it)" % (n, b2))
     for n in sniff:
         del paths[n]
     return Universe(paths, dups, probs, sniff)
@@ -164,6 +173,22 @@ def scan(dirs=DIRS, arms=True, generate=True):
 
 #: the SNIFF magic (src/project.v SNIFF_HI / SNIFF_LO) at the v2 magic's bytes
 SNIFF_MAGIC, SNIFF_AT = (0x53, 0x4E), 30
+
+
+def _sniff_byte(path, i):
+    """byte i of a byte-per-line .hex image (None if it is not there or not hex)"""
+    toks = []
+    with open(path, encoding="ascii", errors="replace") as fh:
+        for ln in fh:
+            ln = ln.split("//")[0].strip()
+            if ln and not ln.startswith("@"):
+                toks += ln.split()
+            if len(toks) > i:
+                break
+    try:
+        return int(toks[i], 16)
+    except (IndexError, ValueError):
+        return None
 
 
 def _is_sniff(path):

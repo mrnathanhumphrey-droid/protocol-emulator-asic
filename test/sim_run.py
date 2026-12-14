@@ -206,6 +206,13 @@ SCRATCH_GENERATORS: dict = {
                " the edge swept cycle by cycle on tb_arm2, judged by pe_engine's FT"
                " flush assertions (K1-K6) and their must-fires, not by the A2 gap",
         "v3": {"no_v3_layer": "test/tb_arm2.v"}},
+    "gate_replay_k6": {
+        "script": "model/gate_replay_k6.py", "pattern": "replayk6_*.hex",
+        "clocked": True,
+        "why": "item 7 (12-07): run_ftflush's FALLTHROUGH images and gate_lane_cert check 26's"
+               " hnpf image traced on tb_arm2 (+K6COLS), judged by the K6 model replay"
+               " (replay_k6: every field, TagProv) and pe_engine's assertions, not by the A2 gap",
+        "v3": {"no_v3_layer": "test/tb_arm2.v"}},
     "run_drive_sample": {
         "script": "test/run_drive_sample.py", "pattern": "ds_*.hex",
         "clocked": True,
@@ -303,8 +310,10 @@ for _g, _s, _p, _w in (
         ("run_w_sweep", "test/run_w_sweep.py", "w_*.hex",
          "W1's five-lane families (make_smoke_image.build_five), judged by the sweep's kill audit"),
         ("run_within_mf", "test/run_within_mf.py",
-         ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex"),
-         "the poset compiler's WITHIN arms, judged by their frames and the lane's final status"),
+         ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex",
+          "wf_*.hex"),
+         "the poset compiler's WITHIN arms (wf_*: the WIN form, POS-1), judged by their frames, "
+         "notices and the lane's final status"),
         ("run_window", "test/run_window.py", "win_*.hex",
          "the window counter's arms (WIN + windowed ARM, every prescale), judged by run_window"),
         ("run_window_top", "test/run_window_top.py", "win_*.hex",
@@ -887,9 +896,10 @@ def images_in(args):
     ones the run will load. ⚠ An image a bench `$readmemh`s by a HARDCODED
     path, or binds at compile time, is not in any plusarg; such callers name
     it themselves."""
-    # +IMG= everywhere; tb_reload also reads +IMG0= (its first program)
+    # +IMG= everywhere; tb_reload also reads +IMG0= (its first program), tb_crc +IMG2= (its
+    # second phase, after a reset; 12-07)
     return [a.split("=", 1)[1] for a in args
-            if isinstance(a, str) and a.startswith(("+IMG=", "+IMG0="))]
+            if isinstance(a, str) and a.startswith(("+IMG=", "+IMG0=", "+IMG2="))]
 
 
 def hardcoded_images(bench):

@@ -15,6 +15,9 @@ so they belong here.
 ARMS (each generator, then `sby -f`):
   argmin clean -> PASS        argmin --mutate / --mutate-oh -> FAIL
   preselect clean -> PASS     preselect --mutate / --mutate-ck -> FAIL
+  s12off clean -> PASS        s12off --mutate-pw / --mutate-reg -> FAIL
+  (V21-7 step C, 12-12: v2.1's pe_pit_s12 with the width class off == v2's, by register
+  correspondence -- formal/make_s12off_miter.py; about two minutes, the gate's long arm)
 ⛔ A PASS IS read from the log, never the exit code alone: `DONE (PASS, rc=0)`
   AND `successful proof by k-induction.`
 ⛔ A FAIL MUST BE A COUNTEREXAMPLE: `DONE (FAIL, rc=2)`, a `counterexample
@@ -33,7 +36,8 @@ on PATH FOR THE SBY RUN ONLY, so its yosys and yices are the ones that prove
 
 MUST-FIRES (scratch copies, never the tree): L1 the argmin BEGIN marker gone
 -> the generator refuses; L2 the preselect `hix` landmark edited -> refused;
-L3 the preselect block's last line gone -> refused; V1 a FAIL log with no
+L3 the preselect block's last line gone -> refused; L4 a register only v2.1 has
+(a shared one renamed in its copy) -> the s12off generator refuses; V1 a FAIL log with no
 counterexample -> red; V4 a counterexample on another assertion than the
 mutant's -> red; V2 a PASS log without the induction line -> red; V3 a
 log cut off before `DONE` -> red; T1 `PE_SBY` naming no file -> COULD NOT RUN.
@@ -74,7 +78,14 @@ ARMS = (
      "FAIL", "assert (w_act   =="),
     ("preselect --mutate-ck", "preselect", "--mutate-ck",
      "preselect_equiv_mut.sby", "FAIL", "assert (w_ck    =="),
+    ("s12off clean", "s12off", None, "s12off_equiv.sby", "PASS", None),
+    ("s12off --mutate-pw", "s12off", "--mutate-pw", "s12off_equiv_mut.sby",
+     "FAIL", "assert (t_pw == 7'd0);"),
+    ("s12off --mutate-reg", "s12off", "--mutate-reg", "s12off_equiv_mut.sby",
+     "FAIL", "assert (g_fx == t_fx);"),
 )
+#: the resolved sby, handed to a generator that elaborates with the suite's yosys (s12off)
+TOOL = None
 
 DONE = re.compile(r"\] DONE \((PASS|FAIL|ERROR|UNKNOWN|TIMEOUT), rc=(\d+)\)")
 FAILED_AT = re.compile(r"summary:\s+failed assertion \S+ at (\S+?\.sv):(\d+)\.")
@@ -175,6 +186,8 @@ def load_generator(name):
 def generate(name, flag):
     """Run the generator in-process; return (rc, output, miter path)."""
     mod = load_generator(name)
+    if hasattr(mod, "SBY"):
+        mod.SBY = TOOL
     saved = sys.argv
     sys.argv = [mod.__file__] + ([flag] if flag else [])
     buf = io.StringIO()
@@ -188,7 +201,7 @@ def generate(name, flag):
 
 
 def main() -> int:
-    print("GATE formal-miters: the dispatch-select proofs on the shipped RTL")
+    print("GATE formal-miters: the dispatch-select and s12 switch-off proofs on the shipped RTL")
     bad = mustfires()
     try:
         how, sby = resolve()
@@ -197,6 +210,9 @@ def main() -> int:
         print("GATE formal-miters: COULD NOT RUN")
         return 1
     banner(how, sby)
+    global TOOL
+    TOOL = (how, sby)
+    bad += mustfires_s12off()
     for label, gen, flag, sbyf, expect, breaks in ARMS:
         rc, msg, miter = generate(gen, flag)
         if rc != 0:
@@ -220,6 +236,38 @@ def main() -> int:
         return 1
     print("GATE formal-miters: PASSED")
     return 0
+
+
+def mustfires_s12off():
+    """L4: a register only v2.1 has (a shared one renamed in v2.1's copy) -> the s12off generator
+    refuses: the correspondence would no longer cover every flip-flop. Needs the suite's yosys."""
+    tmp = tempfile.mkdtemp(prefix="pe_formal_s12_")
+    try:
+        mod = load_generator("s12off")
+        mod.SBY = TOOL
+        with open(mod.RTL, encoding="utf-8") as fh:
+            rtl = fh.read()
+        a = rtl.index("module pe_pit_s12")
+        b = rtl.index("endmodule", a)
+        planted = rtl[:a] + re.sub(r"\bidle_lvl\b", "idle_lvx", rtl[a:b]) + rtl[b:]
+        mod.RTL = os.path.join(tmp, "project.v")
+        mod.OUT = os.path.join(tmp, "build", "s12off_miter.sv")
+        with open(mod.RTL, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(planted)
+        saved, sys.argv = sys.argv, [mod.__file__]
+        buf = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(buf):
+                rc = mod.main()
+        finally:
+            sys.argv = saved
+        ok = (planted != rtl and rc != 0 and "idle_lvx" in buf.getvalue()
+              and "outside the correspondence" in buf.getvalue() and not os.path.exists(mod.OUT))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    print("  %s must-fire L4 a register only v2.1 has -> s12off generator refuses"
+          % ("red ok" if ok else "*** NOT RED:"))
+    return 0 if ok else 1
 
 
 def mustfires():
