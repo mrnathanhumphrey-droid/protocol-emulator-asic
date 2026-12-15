@@ -388,9 +388,16 @@ that argument is checked rather than trusted: 24 of 31 pin-feasible subsets, 54
 (lane, subset) pairs, 0 disagreements with pyRTA.
 
 **Refill spacing.** `d_min ≥ D* = 20 → J = 1`: a lane whose actions are at least
-20 cycles apart never waits on the shared fetch port. D* = 20 is proven in Lean
-on a model of the engine ([`docs/J_LANE_PROOF.md`](docs/J_LANE_PROOF.md)). Zero
-refill stalls measured at d = 20–60 on v1. On v2 the sweep reads
+20 cycles apart never waits on the shared fetch port. What Lean proves today
+([`docs/J_LANE_PROOF.md`](docs/J_LANE_PROOF.md)): on a model of the engine's
+earlier dispatcher, `dstar` gives D* = 20 *given* the response bound (R ≤ 14)
+as a hypothesis, and `dstar39` needs no outside hypothesis at d ≥ 39. The
+shipped dispatcher only picks a lane whose next word is already fetched, so it
+cannot stall by construction (`stall_free_bprime`). The matching claim for it --
+a waiting lane's next word is fetched by its release -- is proved in Lean for
+every lane with no deliberately late word (`head_at_release_K6`), and with it
+the per-lane response bound (`wb_closeA_D_head`). The late-word case (the USB
+lane has 10) is the next proof. Zero refill stalls measured at d = 20–60 on v1. On v2 the sweep reads
 zero at every point from d = 20 to 60, but its below-D* control reads zero too,
 so the v2 zeros are not yet counted as a measurement.
 
@@ -454,11 +461,14 @@ no longer exercises the real check is caught.
 TChecker, IMITATOR and sigrok each decide a verdict somewhere; removing each one
 must turn its gate red, so no verdict quietly falls back to our own arithmetic.
 
-**Property proofs, not only equivalence.** The Lean model proves the engine
-never stalls a dispatch when every lane's actions are at least D* apart
-(`dstar`, `dstar29`, `dstar39`, resting only on Lean's standard axioms, checked
-in CI). The model is tied to the RTL by replaying RTL traces through it on every
-push.
+**Property proofs, not only equivalence.** The Lean model proves refill-spacing
+and per-lane response bounds (`dstar`, `dstar39`, and the closures on the
+engine's armed run), resting only on Lean's standard axioms, checked in CI on
+every push along with each published theorem's exact list of premises. Every
+scheduler premise is shown satisfiable by a concrete scheduler
+(`SchedSat.sched_contract_sat`). The Lean model is tied to the RTL by a replay
+of RTL traces (LN1, run on request), and the per-cycle Python model it mirrors
+is replayed against the RTL on every push.
 
 **Checks on the netlist that ships.** Some properties only exist after
 synthesis. The tool flow's own synthesis — not a generic one — is run in CI to

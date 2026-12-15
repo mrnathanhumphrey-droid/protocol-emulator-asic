@@ -583,7 +583,7 @@ fired" is not evidence of a stall: at `d = 19` it fires with none
 and image, so step 1 holds there as measured. The induction must not use a
 branch-1 fire as its stall signal.
 
-## A4 — Ruling CE1 changes P8: a lane's gaps are `d` or `d/2` (2026-10-09)
+## A4b — Ruling CE1 changes P8: a lane's gaps are `d` or `d/2` (2026-10-09)
 
 **What changed.** A clocked lane may now be `HALF_HIGH`. Its HIGH phase lasts
 `d/2`: the writeback adds `wb_dly` = `a_dly >> 1` for the HIGH phase of a
