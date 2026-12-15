@@ -1,11 +1,11 @@
 {
  "what": "THE PUBLISHED TIMING OF RECORD and the flow config it was measured with. model/gate_flow_config.py recomputes the hash from src/config.json and is red on drift (Wilson 10-17). Human-readable ledger: docs/ADOPT_RESET_NETWORK.md.",
  "measured_on": [
-  "GitHub harden.yml run 49030728435 on 85d7738 (60 %)"
+  "GitHub harden.yml run 49537013293 on 63004a9 (60 %)"
  ],
- "source_commit": "85d7738",
+ "source_commit": "63004a9",
  "flow": "GitHub harden.yml (J1-J4, TT precheck, gl_test) on Tiny Tapeout's ttihp27a as re-cut 12-08 (tt-gds-action 715292c, LibreLane 3.1.0rc1, tt-support-tools a329b99, IHP-Open-PDK e73adb40), to sign-off STA (OpenROAD.STAPostPNR, J4); its reports are the run's sta-j4 artifact",
- "rtl": "src/ as of 85d7738 = 374b018's (no src/ change between them; harden 48728434225 on 374b018 gave the same numbers)",
+ "rtl": "src/ as of 63004a9 (V21-9: pe_pit_s12's width band without its tolerance term, plus the gap tests; e3728bc)",
  "ship_density_pct": 60,
  "tiles": "8x4",
  "tools_of_record": {
@@ -24,9 +24,9 @@
  "ci_tools_ref": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd",
  "ci_tools_ref_note": "FULL SHA since 10-21: the abbreviation d66cf17 (the same commit, 'feat(ihp): 8x4 tile size for ihp-sg13cmos5l', resolved via the GitHub API) was fetched by the action's actions/checkout as refs/heads/d66cf17* and failed the first harden that used it (gds run 39712867598). gate_flow_config now requires 40 hex.",
  "ci_harden_action_note": "moved to ttihp27a as re-cut 12-08 (715292c: LibreLane 3.1.0.dev8 -> 3.1.0rc1), 1b5c491; was c3bc88b (12-06)",
- "flow_config_sha256": "a8c9467156388a179b1fb1677e88de4e028dfad9d149c6a67e8e598de3a80600",
+ "flow_config_sha256": "d77fa956515e26a69f4b1857b09d790999b5edbe1f142843b2d058bf09fbba2e",
  "flow_keys": {
-  "PL_WIRE_LENGTH_COEF": 0.025,
+  "PL_WIRE_LENGTH_COEF": 0.026,
   "OPENROAD_THREADS": 3,
   "CLOCK_PERIOD": 16.667,
   "IO_DELAY_CONSTRAINT": 30,
@@ -226,20 +226,20 @@
  "timing": [
   {
    "layout": "60 %, slow corner",
-   "slow_setup_ns": 2.9307,
-   "worst_hold_ns": 0.33
+   "slow_setup_ns": 3.8464,
+   "worst_hold_ns": 0.2669
   },
   {
    "layout": "60 %, typical corner",
-   "slow_setup_ns": 7.9017,
-   "worst_hold_ns": 0.1708
+   "slow_setup_ns": 8.5762,
+   "worst_hold_ns": 0.1733
   },
   {
    "layout": "60 %, fast corner",
-   "slow_setup_ns": 9.7425,
-   "worst_hold_ns": 0.0621
+   "slow_setup_ns": 10.2418,
+   "worst_hold_ns": 0.0725
   }
  ],
- "timing_note": "per corner from the run's sign-off summary.rpt (setup worst slack, hold worst slack; 0 setup and 0 hold violations at every corner). The same summary lists max-capacitance violations 2 at each corner and max-slew violations 30 slow / 2 typical / 0 fast: electrical design-rule warnings, not timing; the J4 gate and TT's precheck pass with them.",
- "harden_of_record_prediction": "re-measured 12-12 on the harden of record itself (49030728435): slow setup +2.93 ns, hold +0.062 ns worst (fast corner); the prediction this field carried (10-17: +1.87 / +2.68 / +1.78 by density) is superseded"
+ "timing_note": "per corner from the run's sign-off summary.rpt (setup worst slack, hold worst slack; 0 setup and 0 hold violations at every corner). The same summary lists max-capacitance violations 0 at every corner and max-slew violations 62 slow / 6 typical / 2 fast: electrical design-rule warnings, not timing; the J4 gate and TT's precheck pass with them (v2.1's record: max-cap 2, max-slew 30 / 2 / 0).",
+ "harden_of_record_prediction": "re-measured 12-15 on the harden of record itself (49537013293 on 63004a9): slow setup +3.85 ns, hold +0.072 ns worst (fast corner); v2.1's record (49030728435 on 85d7738: +2.93 / +0.062) is superseded"
 }
