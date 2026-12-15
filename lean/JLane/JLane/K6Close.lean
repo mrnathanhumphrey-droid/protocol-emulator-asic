@@ -446,7 +446,6 @@ theorem wb_stepA (h0 : (R 0).X.x.e.st = .idle)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hb : BPrimeWin win) (hws : NamesReadyValid P win)
-    (hhead : ∀ y n, (R n).X.x.e.st = .idle → WaitE win y (R n) → (R n).X.x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
     (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
     (hgap : ∀ y x, IsWB y (R x).X.x.e →
@@ -462,6 +461,8 @@ theorem wb_stepA (h0 : (R 0).X.x.e.st = .idle)
     (hK : ∀ y, 3 * (m L0 + m L1 + m L2 + m L3 + m L4 - m y) + S y + 3 ≤ K y)
     (t : Nat) (IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
       (R t').X.x.e.now ≤ (R t').X.rel z + K z + 2)
+    (hhead : ∀ y n, n < t → P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true)
     (y : Lane) (hy : P.live y = true) (hwb : IsWB y (R t).X.x.e)
     (hDt : ∀ c, c + K y + 2 ≤ t → cntA (pickO win y) R c (K y) ≤ S y) :
     (R t).X.x.e.now ≤ (R t).X.rel y + K y + 2 := by
@@ -498,7 +499,7 @@ theorem wb_stepA (h0 : (R 0).X.x.e.st = .idle)
     have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y)
       (pickO win y) R c (K y)
       (fun s hs hq => noDec_pickO P win y (R (c + s)) hy (hw s hs) (hK11 _) hws
-        (fun hst => hhead y (c + s) hst (hw s hs)) hb hq)
+        (fun hst => hhead y (c + s) (by omega) hy hst (hw s hs)) hb hq)
     have h2 := hDt c hc
     omega
   have hSA : ∀ c, c + K y + 2 ≤ t → (∀ i, i < K y → WaitA win y (R (c + i))) →
@@ -653,7 +654,8 @@ theorem wb_closeA (h0 : (R 0).X.x.e.st = .idle)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hb : BPrimeWin win) (hws : NamesReadyValid P win)
-    (hhead : ∀ y n, (R n).X.x.e.st = .idle → WaitE win y (R n) → (R n).X.x.e.headValid y = true)
+    (hhead : ∀ y n, P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
     (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
     (hgap : ∀ y x, IsWB y (R x).X.x.e →
@@ -681,8 +683,8 @@ theorem wb_closeA (h0 : (R 0).X.x.e.st = .idle)
       intro t ht y hy hwb
       rcases Nat.lt_or_ge t N with htn | htn
       · exact ih t htn y hy hwb
-      exact wb_stepA P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb hws hhead hK11 K S m G
-        hm1 hgap hspan hG hK t (fun t' h' => ih t' (by omega)) y hy hwb
+      exact wb_stepA P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb hws hK11 K S m G
+        hm1 hgap hspan hG hK t (fun t' h' => ih t' (by omega)) (fun y n _ => hhead y n) y hy hwb
         (fun c hc => hD y c (fun x z hx hz hxw => ih x (by omega) z hz hxw))
   intro t y hy hwb
   exact key (t + 1) t (Nat.lt_succ_self t) y hy hwb

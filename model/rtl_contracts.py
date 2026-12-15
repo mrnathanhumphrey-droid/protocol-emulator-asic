@@ -273,11 +273,16 @@ RTL_CONTRACTS = {
     # 12-15 (agent 1, Lean audit): what the restricted hws leaves to the refill
     "head_at_release": {
         "what": "in an idle cycle where a live lane waits released and undecided, its head is "
-                "valid: the prefetch refilled it by its release (the refill-spacing claim D*, "
-                "for programs with d >= D*). Must-fire (agent 1): a planted late refill -- a "
-                "released lane waiting with an empty head -- caught",
+                "valid: the prefetch refilled it by its release (the refill-spacing claim D*). "
+                "Holds only for a lane with no late word (lane_cert.certificate's lat = 0 on "
+                "it): a word the certificate makes late is, by design, released before its "
+                "refill lands. Must-fire (agent 1): a planted late refill -- a released lane "
+                "waiting with an empty head -- caught",
         "lean": "premise hhead of K6Close.wb_closeA / K6Disarm.wb_closeA_D / "
-                "CloseBKSpan.wb_closeBK_span_K11; to be discharged in Lean from D*",
+                "CloseBKSpan.wb_closeBK_span_K11. PROVED on K6's armed run (12-15, step 2): "
+                "K6HeadClose.head_at_release_K6, with wb_closeA_D_head / hR_stretchA_D_head "
+                "(no hhead), from the stretch certificate with lateness 0 (head_cert_on_time) "
+                "and each arming window's refill (rr_room); still a premise on runBK",
         "must_fire": {"status": OWED, "name": None}},
 }
 
@@ -683,6 +688,11 @@ COMPOSITION = {
              "theorems": ('pc2_edge_headT6',)},
             {"step": "the timeout pick's lateness and the disarm count", "status": "proved",
              "theorems": ('pick_boundA', 'pickZ_spaceA', 'disarmA', 'closeA_joint')},
+            # step 2 (12-15, Lean audit): the head at release (hhead, contract head_at_release)
+            # proved with the closure in one induction, for a lane with no late word
+            {"step": "the head at release (hhead) and the closure without it", "status": "proved",
+             "theorems": ('head_armed_wait6', 'head_wait_cert6', 'closeA_joint_head',
+                          'head_at_release_K6', 'wb_closeA_D_head', 'hR_stretchA_D_head')},
         ]},
     # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
     # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;

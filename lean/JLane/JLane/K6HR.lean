@@ -45,7 +45,8 @@ theorem hR_stretchA_D (R : Nat → EngBA) (hR : IsRunBT6 P win usb sreq isArm ed
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hb : BPrimeWin win) (hws : NamesReadyValid P win)
-    (hhead : ∀ y n, (R n).X.x.e.st = .idle → WaitE win y (R n) → (R n).X.x.e.headValid y = true)
+    (hhead : ∀ y n, P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
     (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
     (hgap : ∀ y x, IsWB y (R x).X.x.e →
