@@ -1079,6 +1079,13 @@ SPEC_SYMBOLS = {
     # reading -- gate_lean_build check 6 compares every count EXACTLY with the build's
     # binder walk (a count off by one is its must-fire), so a stale one is red there.
     ("model/gate_lean_build.py", "PREMISES"),
+    # Check 13r's premise-class tables (Lean audit step 2c, 12-15): each entry's text restates a
+    # Lean premise (`lat + 2 <= Rr`, `T >= Rr + 26 + B`) -- the inequality the check evaluates on
+    # lane_cert's live numbers every run, a specification, not a reading. Their keys are matched
+    # both ways with gate_lean_build.PREMISES' applies classes (check 13r), so a stale one is red.
+    ("model/gate_lane_cert.py", "CLOSE_EVAL"),
+    ("model/gate_lane_cert.py", "CLOSE_NOT_EVAL"),
+    ("model/gate_lane_cert.py", "USB_EVAL"),
     # The K6 replay's edge phases (item 7b, 12-07): cycles after arming at which the bench flips
     # uio[0] -- inputs the gate simulates with, a specification of the run set, not a reading.
     ("model/gate_replay_k6.py", "PHA_RUNS"),

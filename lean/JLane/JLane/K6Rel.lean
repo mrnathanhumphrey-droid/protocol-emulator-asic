@@ -4,8 +4,8 @@ import JLane.K6Late
 
 `K6Late` closes the late-word induction with the bound `release + lat y + K y + 2` and asks the
 stretch certificate (`CertC`) with response `Rr = K + 1 + lat` in TIMESTAMP terms. `lane_cert`'s
-certificate is computed in RELEASE terms (its gap after an edge-entered word is one short of the
-delay, `word_gaps`' `REBASE`) with `Rr = lat + R + xr`, `R = K - 1`, `xr = 1` on a FALLTHROUGH ARM's
+certificate is computed in RELEASE terms (its first gap after an edge-entered word is one short
+of the delay, `word_gaps`' `REBASE`, on every word type since the 12-15 fix) with `Rr = lat + R + xr`, `R = K - 1`, `xr = 1` on a FALLTHROUGH ARM's
 PC+1. Its numbers did not discharge `K6Late`'s premises literally (step 2b's finding). This file
 restates them so they do:
 

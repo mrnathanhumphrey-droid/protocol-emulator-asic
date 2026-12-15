@@ -99,16 +99,16 @@ every must-fire must turn its check red, or the gate is not testing what it says
            window scheme certifies (gen_branch_budget.corpus, slot off) lane_cert's own lat / Z /
            Rr / xr and branch_budget's K / m / S discharge rr_base (hRr, hRrT), head_cert_rel
            (CertCR on the release gaps), nonarm_gap (hgap) and span_min / span_fixpoint (hG, hK
-           per pair). The release gap: lane_cert's gap less one on the first writeback of a
-           SHIFT / SHIFTIN / SHIFTI / BRANCH word entered by an ARM's edge (K6Close.cA). A
-           planted lane (ARM -> self-timed SHIFT at gap Rr + 3) passes check 22 and is refused here
+           per pair). The release gap: lane_cert's own gap (word_gaps takes the edge's rebase
+           cycle on the first writeback of every word an ARM's edge enters, K6Close.cA). A
+           planted lane (ARM -> self-timed SHIFT at price Rr + 3) is refused by check 22 and here
   M_LC_CLOSE_XR_OFF     Rr without the FT PC+1's xr = 1: hRrT fails (check 13r red)
   M_LC_CLOSE_Z_SHORT    every Z one short: CertCR's Rr <= Z fails (check 13r red)
-  M_LC_CLOSE_REBASE_OFF the release gaps read as lane_cert's: the planted lane passes (red)
+  M_LC_CLOSE_REBASE_OFF lane_cert.EDGE_REBASE off: the planted lane passes (red)
   M_LC_CLOSE_M_ONE      m(y, z) = 1 for every pair: hG fails (check 13r red)
            The USB lane (task 2): K6Prio.wb_prio_K6 / head_prio_K6's classes on every
            window-certified USB image's (b') certificate: usb_rr_base and usb_gap discharged;
-           usb_cert_rel's shortfall exactly USB_CERT_REL_OPEN (an OPEN finding, both ways)
+           and usb_cert_rel discharged (USB_CERT_REL_OPEN empty, checked both ways)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1391,28 +1391,28 @@ USB_EVAL = {
     "usb_gap": "hgap: release gap >= Rr + 3 on every writeback of a non-ARM word; an FT ARM's "
                "timeout T >= Rr + 3",
     "usb_cert_rel": "CertCR with lane_cert's USB Rr / Z / lat on the release gaps; its shortfall "
-                    "must be exactly USB_CERT_REL_OPEN",
+                    "must be exactly USB_CERT_REL_OPEN (empty)",
 }
 USB_NOT_EVAL = {
     "rr_room": "checked by check 13's ft_timeout_rr rule (branch_budget.RR_ROOM)",
 }
-#: ⛔ OPEN FINDING (step 2c, 12-15; for agent 1 / Nate to rule -- NOT an exemption): on the release
-#: gaps, lane_cert's (b') USB chain values Z are one short at these words (a BRANCH entered by a
-#: plain ARM's edge keeps its full price in word_gaps; the release gap is one less). Re-running
-#: lane_cert.certificate on the release gaps moves only these Z values: lat, Rr, B and the record
-#: are unchanged. The USB theorems' hC0 / hCf are NOT discharged by lane_cert's own Z here. Listed
-#: both ways: a new shortfall, or one fixed and still listed, turns check 13r red
-USB_CERT_REL_OPEN = {("usbdev_dev.hex", 29), ("usbdev_dev.hex", 38), ("usbdev_dev.hex", 41),
-                     ("usbdev_fpga.hex", 29), ("usbdev_fpga.hex", 38), ("usbdev_fpga.hex", 41)}
+#: CLOSED 12-15 (Nate's ruling): step 2c found lane_cert's (b') USB Z one short at usbdev_dev /
+#: usbdev_fpga w29 / w38 / w41 (a BRANCH entered by a plain ARM's edge kept its full price in
+#: word_gaps). word_gaps now takes the edge's rebase on every word type (lane_cert._edge_rebased);
+#: those Z moved 9 -> 10, lat / Rr / B / the record did not. Kept, empty, both ways: any
+#: shortfall turns check 13r red
+USB_CERT_REL_OPEN = set()
 #: must-fire switches for check 13r
 CLOSE_MUT = None
 
 
 def release_gaps(LC, PC, I, g, preds, gaps):
-    """(gaps on the RELEASE, [words corrected]): lane_cert's gaps with the first writeback of a
-    word entered by an ARM's edge one short where word_gaps kept the price (a SHIFT / SHIFTIN /
-    SHIFTI or a BRANCH word; the generic word already has REBASE). K6 sets the rebase bit at an
-    edge: the release chain counts dly + ext - reb (K6Close.cA). CLOSE_MUT "rebase_off": none"""
+    """(gaps on the RELEASE, [edge-entered words]): K6 sets the rebase bit at an edge, so the
+    release chain counts dly + ext - reb (K6Close.cA). Since 12-15 lane_cert.word_gaps takes that
+    cycle itself on every word type (_edge_rebased), so its gaps ARE the release gaps; returned
+    as they are. The list: the SHIFT / SHIFTIN / SHIFTI / BRANCH words an ARM's edge enters
+    (the ones the 12-15 fix moved), counted for non-vacuity. CLOSE_MUT "rebase_off" switches
+    lane_cert.EDGE_REBASE off (check_close_premises)"""
     fts = LC.ft_paths(g, I)
     out, fixed = {}, []
     for w, gs in gaps.items():
@@ -1424,11 +1424,9 @@ def release_gaps(LC, PC, I, g, preds, gaps):
         kept = op in I.BRANCH_OPS or st
         edge_in = any(not PC.arm_is_ft(g[p][0], I) or fts.get(p, (None, None))[1] == w
                       for p in armp)
-        if armp and kept and edge_in and CLOSE_MUT != "rebase_off":
-            out[w] = [max(gs[0] - 1, 0)] + list(gs[1:])
+        out[w] = list(gs)
+        if armp and kept and edge_in:
             fixed.append(w)
-        else:
-            out[w] = list(gs)
     return out, fixed
 
 
@@ -1497,8 +1495,8 @@ def close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K, kw, cert):
 
 def _close_plant(LC, PC, I, k):
     """check 13r's planted lane: plain ARM 0 -> self-timed SHIFT 1 (8 bits at price p) -> LEVEL 2
-    -> 0, R 10, with p = Rr[1] + 3: lane_cert's gap meets check 22, the release gap after the
-    ARM's edge (p - 1) does not. {class: [problem]}"""
+    -> 0, R 10, with p = Rr[1] + 3: after the ARM's edge the release gap is p - 1 (lane_cert's
+    _edge_rebased), so check 22 and the closure both refuse it. {class: [problem]}"""
     R = 10
     arm = {"op": I.OP_ARM, "mod": 0, "delay": 0}
     lvl = {"op": I.OP_LEVEL, "mod": 0, "delay": 40}
@@ -1508,7 +1506,7 @@ def _close_plant(LC, PC, I, k):
     gaps = {0: [40], 1: [40] * 8, 2: [40]}
     cert = LC.certificate(probe, preds, gaps, k, 0, 0, rbase=R)
     p = cert[2][1] + 3
-    gaps = {0: [40], 1: [p] * 8, 2: [40]}
+    gaps = {0: [40], 1: LC._edge_rebased([p] * 8, CLOSE_MUT != "rebase_off"), 2: [40]}
     cert = LC.certificate(probe, preds, gaps, k, 0, 0, rbase=R)
     pr, _n1, _nf = close_cert_problems(LC, PC, I, k, probe, preds, gaps, 0, R + 1, {}, cert)
     # an FT ARM (T 40): its PC+1 carries xr = 1 (full_report / branch_budget's xr), hRrT's case
@@ -1573,7 +1571,9 @@ def check_close_premises(BB, LC, PC, I):
     nusb = nc1u = 0
     usb_short = set()
     LC.certificate, BB._graphs = spy, gspy
+    saved_rb = LC.EDGE_REBASE
     try:
+        LC.EDGE_REBASE = CLOSE_MUT != "rebase_off"
         BB.SLOT = None
         for name, img in GB.corpus():
             calls.clear()
@@ -1655,14 +1655,15 @@ def check_close_premises(BB, LC, PC, I):
     finally:
         LC.certificate, BB._graphs = orig_cert, orig_graphs
         BB.SLOT = saved
+        LC.EDGE_REBASE = saved_rb
     if usb_short != USB_CERT_REL_OPEN:
         probs.append("USB usb_cert_rel: short and not listed %s; listed and no longer short %s"
                      % (sorted(usb_short - USB_CERT_REL_OPEN)[:4],
                         sorted(USB_CERT_REL_OPEN - usb_short)[:4]))
     pl, short22, plF, nF = _close_plant(LC, PC, I, k)
-    if not pl["nonarm_gap"] or short22:
-        probs.append("planted lane: release gap %s, check 22 %s (want refused / passed)"
-                     % ("refused" if pl["nonarm_gap"] else "PASSED", "SHORT" if short22 else "ok"))
+    if not pl["nonarm_gap"] or not short22:
+        probs.append("planted lane: release gap %s, check 22 %s (want both refused)"
+                     % ("refused" if pl["nonarm_gap"] else "PASSED", "SHORT" if short22 else "PASSED"))
     # the FT ARM's PC+1 (hRrT): no window-certified generic lane of the record carries an FT ARM
     # today, so the planted FT lane is where hRrT is exercised; its own classes must hold
     probs += ["planted FT lane %s: %s" % (c, x) for c, ps in sorted(plF.items()) for x in ps[:2]]
@@ -1677,8 +1678,7 @@ def check_close_premises(BB, LC, PC, I):
                   "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
                   "discharge them; the planted release gap refused. %s on %d USB lanes (%d FT "
-                  "PC+1 words): usb_rr_base, usb_gap discharged; usb_cert_rel short exactly the "
-                  "OPEN %d (lane_cert's Z on the release gaps)"
+                  "PC+1 words): usb_rr_base, usb_gap, usb_cert_rel discharged (OPEN %d)"
                   % ("/".join(CLOSE_THMS), ", ".join(sorted(CLOSE_EVAL)),
                      ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair,
                      "/".join(USB_THMS), nusb, nc1u, len(USB_CERT_REL_OPEN)))

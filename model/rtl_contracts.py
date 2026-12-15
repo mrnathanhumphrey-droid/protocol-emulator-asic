@@ -752,12 +752,12 @@ COMPOSITION = {
                      "USB lane included; a variant taking the USB lane's writeback bound "
                      "(wb_prio_K6) and its timeout-pick bound (for disarmA) from K6Prio, with the "
                      "window premises on the other lanes only"},
-            {"step": "the USB certificate's chain values on the release gaps (usbdev)",
-             "status": "owed",
-             "what": "lane_cert's (b') USB Z at usbdev_dev / usbdev_fpga w29, w38, w41 is one short "
-                     "of CertCR's chain on the release gaps (a BRANCH entered by an ARM's edge keeps "
-                     "its full price in word_gaps); lat / Rr / B unchanged on a re-run. "
-                     "gate_lane_cert USB_CERT_REL_OPEN; for agent 1 / Nate to rule"},
+            # closed 12-15 (Nate's ruling): word_gaps takes the edge's rebase on every word type;
+            # usbdev Z w29 / w38 / w41 9 -> 10, lat / Rr / B / the record unchanged
+            {"step": "the USB certificate's chain values on the release gaps (usbdev): lane_cert's "
+                     "(b') Rr / Z / lat discharge CertCR (lane-cert check 13r, USB_CERT_REL_OPEN "
+                     "empty)", "status": "proved",
+             "theorems": ('wb_prio_K6', 'head_prio_K6')},
         ]},
     # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
     # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;

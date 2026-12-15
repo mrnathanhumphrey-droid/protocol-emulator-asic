@@ -240,12 +240,23 @@ def _price(x, I):
     return I.dispatch_delay(x, {"t": x.get("lane_t")})
 
 
-def word_gaps(x, after_arm, after_se0, prem, I, half_t=0):
+def _edge_rebased(gs, edge_in):
+    """an ARM's edge rebases the lane (K6: ts := now at the edge, released now + 1), so the
+    word it enters is released one cycle early on its FIRST writeback (K6Close.cA: dly + ext -
+    reb). Branch and self-timed words take that cycle like every other word (K6Rel)."""
+    if edge_in and gs and EDGE_REBASE:
+        return [max(gs[0] - REBASE, 0)] + list(gs[1:])
+    return gs
+
+
+def word_gaps(x, after_arm, after_se0, prem, I, half_t=0, edge_in=False):
     """the release gaps of the word's writebacks, in order (the last one is its retirement).
-    `half_t`: HALF's extra release beyond a plain ARM, max(1, l_t // 2) - 1 (ArmHalf)."""
+    `half_t`: HALF's extra release beyond a plain ARM, max(1, l_t // 2) - 1 (ArmHalf).
+    `edge_in`: an ARM's EDGE continuation enters this word (any plain ARM predecessor, or an
+    FT ARM whose PC+2 is this word): its first release gap is one less (_edge_rebased)."""
     op = x["op"]
     if op in I.BRANCH_OPS:
-        return [_price(x, I)]
+        return _edge_rebased([_price(x, I)], edge_in)
     if op == I.OP_ARM:
         g = prem["arm_j"] if (arm_kind(x, I) == "edge" and after_se0) else prem["arm_floor"]
         g += half_t if arm_half(x, I) else 0
@@ -261,7 +272,7 @@ def word_gaps(x, after_arm, after_se0, prem, I, half_t=0):
         return [g]
     st = (op in (I.OP_SHIFT, I.OP_SHIFTIN) and x["mod"] & I.MOD_SELF_TIMED) or op == I.OP_SHIFTI
     if op == I.OP_SHIFTI:
-        return [_price(x, I)] * 8
+        return _edge_rebased([_price(x, I)] * 8, edge_in)
     if (DEF16_GAPS and st and op == I.OP_SHIFTIN and x["level"]
             and x.get("lane", I.USB_LANE) != I.USB_LANE):
         # DEF-16: the RECOVERED receive (REC_LANES) / CAN mode (CAN_LANE, mod[0]): each bit's
@@ -272,11 +283,11 @@ def word_gaps(x, after_arm, after_se0, prem, I, half_t=0):
         n = max(1, x["count"])
         if is_can_rx(x, I):
             n = I.can_stuffed_bits(n)
-        return [min(d, PC.rean_floor(d))] * n
+        return _edge_rebased([min(d, PC.rean_floor(d))] * n, edge_in)
     if st and op == I.OP_SHIFTIN:
-        return [min(_price(x, I), prem["rean_floor"])] * max(1, x["count"])
+        return _edge_rebased([min(_price(x, I), prem["rean_floor"])] * max(1, x["count"]), edge_in)
     if st:
-        return [_price(x, I)] * 8
+        return _edge_rebased([_price(x, I)] * 8, edge_in)
     d = _price(x, I) - (REBASE if after_arm else 0)
     return [max(d, 0)]
 
@@ -297,7 +308,9 @@ def build(img, lane, prem, I=None):
         after_arm = any(g[p][0]["op"] == I.OP_ARM for p in preds[w])
         # arm_j: an edge ARM entered only from an SE0 (two-pin level) ARM -- its J edge ends that SE0
         after_se0 = bool(preds[w]) and all(arm_kind(g[p][0], I) == "se0" for p in preds[w])
-        gaps[w] = word_gaps(x, after_arm, after_se0, prem, I, half_t)
+        edge_in = any(g[p][0]["op"] == I.OP_ARM and (not PC.arm_is_ft(g[p][0], I) or w == p + 2)
+                      for p in preds[w])
+        gaps[w] = word_gaps(x, after_arm, after_se0, prem, I, half_t, edge_in)
     return g, preds, gaps
 
 
@@ -333,8 +346,11 @@ ARM_RETIRE = True
 #: to Lean's ARM_RETIRE_GAP, so the checker never carries its own copy
 ARM_RETIRE_GAP = PC.load()["arm_retire_gap"]
 #: the rebase cycle: the word after an ARM opens a release gap one short of its delay
-#: (word_gaps' after_arm)
+#: (word_gaps' after_arm; on a branch / self-timed word, its first writeback, _edge_rebased)
 REBASE = 1
+#: must-fire switch (gate_lane_cert M_LC_CLOSE_REBASE_OFF): False = an edge-entered branch /
+#: self-timed word keeps its full price on its first writeback (the pre-12-15 optimism)
+EDGE_REBASE = True
 
 
 def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,

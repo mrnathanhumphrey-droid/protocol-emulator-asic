@@ -911,7 +911,7 @@ PREMISES = {
     # a timeout -- lane_cert's USB Rr = lat + 2 + tail + xr), usb_gap (hgap: Rr + 3 + rebase <= gap
     # on the release), usb_cert_rel (hlat, hC0, hCf: CertCR with lane_cert's USB Rr / Z / lat) and
     # rr_room (hwinA). gate_lane_cert check 13r evaluates the first three on every
-    # window-certified USB image (USB_EVAL; usb_cert_rel's open shortfall named, USB_CERT_REL_OPEN).
+    # window-certified USB image (USB_EVAL; USB_CERT_REL_OPEN empty since the 12-15 word_gaps fix).
     # contract: the priority (hpri: usb_priority_k6), (b') for the armed head, the K6 run contracts
     **{t: {
         "applies": {"usb_rr_base": ("hRr", "hRrT"), "usb_gap": ("hgap",),
