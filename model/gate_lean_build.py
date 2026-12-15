@@ -488,7 +488,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # closure before t) or the arming window (armed: swap held, or S3b's no-swap window to the
        # deadline); writebacks, picks and heads in one strong induction; the closures with no hhead
        "head_armed_wait6", "head_wait_cert6", "closeA_joint_head", "head_at_release_K6",
-       "wb_closeA_D_head", "hR_stretchA_D_head")
+       "wb_closeA_D_head", "hR_stretchA_D_head",
+       # K6Late.lean (step 2b, 12-15): the same joint induction with late words -- a per-cycle
+       # lateness lat (constant off retirements and edges) moves the start of the wait: the
+       # writeback within release + lat + K + 2, the head valid once armed or lat past the
+       # release; the window lemmas with the lateness carried
+       "wb_bound_relAL", "wb_bound_tmoAL", "wb_stepAL", "pick_boundAL", "head_wait_certL",
+       "closeA_joint_late", "head_late_K6", "wb_closeA_D_late")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -843,6 +849,27 @@ PREMISES = {
         "anon": anon}
        for t, extra, anon in (("wb_closeA_D_head", (), 2), ("head_at_release_K6", (), 3),
                               ("hR_stretchA_D_head", ("hy",), 2))},
+    # K6Late (step 2b, 12-15): wb_closeA_D_head / head_at_release_K6 with late words. applies: the
+    # same classes with the lateness carried -- nonarm_gap (hgap: K + lat + 3 + reb <= gap, check
+    # 22's gap >= Rr + 3 with Rr = lat + rbase), span_min / span_fixpoint (hspan's bound and hG:
+    # K y + K z + lat z <= G z, branch_budget._decisions' rmax z), and head_cert_late in place of
+    # head_cert_on_time: the stretch certificate with Rr = K + 1 + lat and L = lat of the next
+    # word (hC0, hCf; lane_cert.certificate's lat), lat constant off retirements and edges (hlat).
+    # contract: wb_closeA_D_head's
+    **{t: {
+        "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                    "span_fixpoint": ("hG", "hK"), "disarm_s": ("hnD1", "hspanD", "hGD", "hSD"),
+                    "head_cert_late": ("hlat", "hC0", "hCf"), "rr_room": ("hwinA",)},
+        "contract": dict(_wf6_contract("hW"),
+                         disp_released_only=("hwin",), sched_bprime=("hb",),
+                         sched_names_ready=("hws",), sched_k11=("hK11",),
+                         slot_requester=("hW", "hok"), edge_tag=("hW", "hT", "hedge", "hwinA"),
+                         ft_arming=("hW", "hft"), fetch_order=("hedge",),
+                         k6_timeout_keep=("hW", "hedge"), k6_pc1_first=("hwinA",)),
+        "shape": ("h0", "h0rel", "h0a", "h0reb", "h0p", "hk0", "hn0", "hH0"),
+        # the conclusion's antecedents (unnamed arrows)
+        "anon": anon}
+       for t, anon in (("wb_closeA_D_late", 2), ("head_late_K6", 4))},
     # K6Close: the release chain (rel_chainBK_ge's counterpart); no edge-timing premise on K6
     "rel_chainA_ge": {
         "applies": {"arm_gap": ("hgw", "hge")},

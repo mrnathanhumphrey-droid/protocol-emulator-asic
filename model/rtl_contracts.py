@@ -282,7 +282,11 @@ RTL_CONTRACTS = {
                 "CloseBKSpan.wb_closeBK_span_K11. PROVED on K6's armed run (12-15, step 2): "
                 "K6HeadClose.head_at_release_K6, with wb_closeA_D_head / hR_stretchA_D_head "
                 "(no hhead), from the stretch certificate with lateness 0 (head_cert_on_time) "
-                "and each arming window's refill (rr_room); still a premise on runBK",
+                "and each arming window's refill (rr_room); still a premise on runBK. Late words "
+                "(12-15, step 2b): K6Late.head_late_K6 -- a waiting lane's head is valid once it "
+                "is armed or its lateness lat past its release, and wb_closeA_D_late bounds each "
+                "writeback by release + lat + K + 2 (head_cert_late: the certificate with "
+                "Rr = K + 1 + lat)",
         "must_fire": {"status": OWED, "name": None}},
 }
 
@@ -696,6 +700,13 @@ COMPOSITION = {
             {"step": "the head at release (hhead) and the closure without it", "status": "proved",
              "theorems": ('head_armed_wait6', 'head_wait_cert6', 'closeA_joint_head',
                           'head_at_release_K6', 'wb_closeA_D_head', 'hR_stretchA_D_head')},
+            # step 2b (12-15): the same with late words -- the lateness moves the start of the
+            # wait (bound release + lat + K + 2; the head valid once armed or lat past release)
+            {"step": "late words: the head after its lateness and the closure with it",
+             "status": "proved",
+             "theorems": ('wb_bound_relAL', 'wb_bound_tmoAL', 'wb_stepAL', 'pick_boundAL',
+                          'head_wait_certL', 'closeA_joint_late', 'head_late_K6',
+                          'wb_closeA_D_late')},
         ]},
     # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
     # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;
