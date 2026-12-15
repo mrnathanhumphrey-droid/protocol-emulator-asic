@@ -57,6 +57,9 @@ DECLARED = {
         "re-runs it and the record re-binds",
     "model/b6_slack.py":
         "V21-9 changed pe_pit_s12 after b6 was measured; the V21-9 harden re-measures b6",
+    "model/gate_flow_config.py":
+        "V21-9 adopts placement coefficient 0.026 (src/config.json), the one its harden "
+        "routed with; the timing record re-binds to the harden of that commit",
     "model/gate_ce5_freeze.py":
         "CE5 was certified on v1's frozen set; step 2 widens its RTL and "
         "bench, so CE5 is re-certified and FREEZE_BLOBS re-pinned at v2",
@@ -120,6 +123,7 @@ _V2_LOCK = "the v2 lock (PE_TAG=1, where STALE blocks)"
 DEBT = {
     "model/gate_harden_record.py": ("the V21-9 harden (harden.yml on a1/v21-9)", _V2_LOCK),
     "model/b6_slack.py": ("the V21-9 harden (b6 re-measured on its sign-off STA)", _V2_LOCK),
+    "model/gate_flow_config.py": ("the V21-9 harden of record (coef 0.026 in src/config.json)", _V2_LOCK),
     "model/gate_ce5_freeze.py": ("CE5 re-certification at v2", _V2_LOCK),
     "model/gate_ln1_record.py": ("the LN1 --record re-run on v2", "before step 2 merges"),
     "model/gate_a2_record.py": ("the A2 re-certification", "before the entry is final"),
