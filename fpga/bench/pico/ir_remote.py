@@ -35,6 +35,7 @@ ADDR, CMD = 0x00, 0x45
 @rp2.asm_pio(set_init=rp2.PIO.OUT_LOW, out_shiftdir=rp2.PIO.SHIFT_RIGHT)
 def nec_tx():
     wrap_target()
+    label("top")
     pull(block)
     out(y, 1)                    # bit 0: mark?
     out(x, 31)                   # the length - 1, carrier cycles
@@ -43,12 +44,11 @@ def nec_tx():
     set(pins, 1)[12]
     set(pins, 0)[11]
     jmp(x_dec, "mark")
-    jmp("done")
+    jmp("top")                   # not a label past the last instruction: that jumped off the program
     label("space")
     set(pins, 0)[12]
     nop()[11]
     jmp(x_dec, "space")
-    label("done")
     wrap()
 
 
