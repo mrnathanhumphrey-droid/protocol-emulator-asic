@@ -93,6 +93,19 @@ every must-fire must turn its check red, or the gate is not testing what it says
                       premises hq2 / hold2 can fail there (check 13 red)
   M_LC_FT_TMO_RR      ft_timeout_rr's room unchecked (branch_budget.FT_TMO_RR_MUT, Wilson 11-29):
                       the planted FT ARM at T = Rr + 25 + B keeps its PC+1 (check 13 red)
+  check 13r THE CLOSURE'S PREMISES ON LANE_CERT'S NUMBERS (step 2c, 12-15; part of check 13):
+           K6Rel.wb_closeA_D_rel / head_rel_K6's applies classes (gate_lean_build.PREMISES)
+           equal CLOSE_EVAL + CLOSE_NOT_EVAL both ways; on every generic lane of every image the
+           window scheme certifies (gen_branch_budget.corpus, slot off) lane_cert's own lat / Z /
+           Rr / xr and branch_budget's K / m / S discharge rr_base (hRr, hRrT), head_cert_rel
+           (CertCR on the release gaps), nonarm_gap (hgap) and span_min / span_fixpoint (hG, hK
+           per pair). The release gap: lane_cert's gap less one on the first writeback of a
+           SHIFT / SHIFTIN / SHIFTI / BRANCH word entered by an ARM's edge (K6Close.cA). A
+           planted lane (ARM -> self-timed SHIFT at gap Rr + 3) passes check 22 and is refused here
+  M_LC_CLOSE_XR_OFF     Rr without the FT PC+1's xr = 1: hRrT fails (check 13r red)
+  M_LC_CLOSE_Z_SHORT    every Z one short: CertCR's Rr <= Z fails (check 13r red)
+  M_LC_CLOSE_REBASE_OFF the release gaps read as lane_cert's: the planted lane passes (red)
+  M_LC_CLOSE_M_ONE      m(y, z) = 1 for every pair: hG fails (check 13r red)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1342,6 +1355,256 @@ def check_registry(BB, PC, I, rules=None, run=None):
                           nconds, ", ".join("%s -> %s" % kv for kv in sorted(BB.BRIDGES.items()))))
 
 
+#: check 13r (step 2c, 12-15): the closure's premise classes (gate_lean_build.PREMISES applies of
+#: CLOSE_THMS) evaluated on lane_cert's own numbers. Each evaluated class names what it checks;
+#: CLOSE_NOT_EVAL names where the others are checked, or why not -- together equal to the
+#: theorems' applies, both ways
+CLOSE_THMS = ("wb_closeA_D_rel", "head_rel_K6")
+CLOSE_EVAL = {
+    "rr_base": "hRr: K + lat <= Rr + 1 at every word (Rr = lat + R + xr, R = K - 1); hRrT: "
+               "K + lat <= Rr at each FT ARM's PC+1 (the first writeback after a timeout)",
+    "head_cert_rel": "CertCR with lane_cert's Rr / Z / lat on the release gaps: Rr <= Z, "
+                     "Rr + D* + B <= Z at a branch, the Z chain, the head lateness HD / HN",
+    "nonarm_gap": "hgap: release gap >= Rr + 3 on every writeback of a non-ARM word and of an FT "
+                  "ARM (a plain ARM's arming meets the second disjunct: no timeout before its "
+                  "edge, as check 22)",
+    "span_min": "hm1 / hspan: m(y, z) = branch_budget._decisions >= 1, G(y, z) its least span on "
+                "z's release gaps (the release chain, K6Close.rel_chainA_ge)",
+    "span_fixpoint": "hG: K y + Rr z <= G(y, z) for every word of z; hK: 3 M + S + 3 <= K y",
+}
+CLOSE_NOT_EVAL = {
+    "disarm_s": "NOT evaluated: branch_budget._disarm_S counts FALLTHROUGH disarms (0 for a lane "
+                "with none) where hnD1 / hspanD count every end of z (nD >= 1) -- reported "
+                "(lean_step2c_notes.md), not discharged literally",
+    "rr_room": "checked by check 13's ft_timeout_rr rule (branch_budget.RR_ROOM: T >= Rr + 26 + B)",
+}
+#: must-fire switches for check 13r
+CLOSE_MUT = None
+
+
+def release_gaps(LC, PC, I, g, preds, gaps):
+    """(gaps on the RELEASE, [words corrected]): lane_cert's gaps with the first writeback of a
+    word entered by an ARM's edge one short where word_gaps kept the price (a SHIFT / SHIFTIN /
+    SHIFTI or a BRANCH word; the generic word already has REBASE). K6 sets the rebase bit at an
+    edge: the release chain counts dly + ext - reb (K6Close.cA). CLOSE_MUT "rebase_off": none"""
+    fts = LC.ft_paths(g, I)
+    out, fixed = {}, []
+    for w, gs in gaps.items():
+        x = g[w][0]
+        op = x["op"]
+        armp = [p for p in preds[w] if g[p][0]["op"] == I.OP_ARM]
+        st = ((op in (I.OP_SHIFT, I.OP_SHIFTIN) and x["mod"] & I.MOD_SELF_TIMED)
+              or op == I.OP_SHIFTI)
+        kept = op in I.BRANCH_OPS or st
+        edge_in = any(not PC.arm_is_ft(g[p][0], I) or fts.get(p, (None, None))[1] == w
+                      for p in armp)
+        if armp and kept and edge_in and CLOSE_MUT != "rebase_off":
+            out[w] = [max(gs[0] - 1, 0)] + list(gs[1:])
+            fixed.append(w)
+        else:
+            out[w] = list(gs)
+    return out, fixed
+
+
+def close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K, kw, cert):
+    """{class: [problem]} for rr_base, head_cert_rel and nonarm_gap of one lane: its certificate
+    `cert` = (lat, Z, Rr) as lane_cert.certificate computed it with `kw` (xr, floor), its window
+    K (rbase = K - 1), on the release gaps. Also (#FT PC+1 checked, #words corrected)."""
+    lat, Z, Rr = cert
+    if CLOSE_MUT == "xr_off":
+        Rr = {w: Rr[w] - (kw.get("xr") or {}).get(w, 0) for w in Rr}
+    if CLOSE_MUT == "z_short":
+        Z = {w: Z[w] - 1 for w in Z}
+    D, HS = k["dstar"], k["head_slack"]
+    gc, fixed = release_gaps(LC, PC, I, g, preds, gaps)
+    npf = {w: g[w][0]["op"] in I.BRANCH_OPS for w in g}
+    gp = {w: gc[w][-1] for w in g}
+    rd = {(a, b): gp[a] + sum(gc[b][:-1]) for a in g for b in g[a][1]}
+    ret = {a for a in g if LC.ARM_RETIRE and g[a][0]["op"] == I.OP_ARM
+           and not g[a][0]["mod"] & I.ARM_MOD_LEVEL2 and not g[a][0]["mod"] & I.ARM_MOD_FT}
+    floor = kw.get("floor") or {}
+
+    def zr(a, b):
+        if a not in ret:
+            return Z[a] - rd[(a, b)]
+        prop = max([Z[p] + D + B - rd[(p, a)] for p in preds[a]] or [-10 ** 9])
+        return max(min(Rr[a] - rd[(a, b)], -LC.ARM_RETIRE_GAP), prop - rd[(a, b)])
+    pr = {"rr_base": [], "head_cert_rel": [], "nonarm_gap": []}
+    c1s = {c1 for c1, _c2 in LC.ft_paths(g, I).values() if c1 in g}
+    for w in g:
+        if K + lat[w] > Rr[w] + 1:
+            pr["rr_base"].append("hRr w%d: K %d + lat %d > Rr %d + 1" % (w, K, lat[w], Rr[w]))
+        if w in c1s and K + lat[w] > Rr[w]:
+            pr["rr_base"].append("hRrT w%d (FT PC+1): K %d + lat %d > Rr %d" % (w, K, lat[w], Rr[w]))
+    for w in g:
+        need = Rr[w] + (D + B if npf[w] else 0)
+        for p in preds[w]:
+            need = max(need, zr(p, w) + D + B)
+        if Z[w] < need:
+            pr["head_cert_rel"].append("Z[w%d] %d < %d" % (w, Z[w], need))
+    for c in g:
+        v = floor.get(c, 0)
+        for b in preds[c]:
+            if npf[b]:
+                v = max(v, Rr[b] + HS + B - gp[b])
+            for a in preds[b]:
+                v = max(v, zr(a, b) + HS + B - gp[b])
+        if lat[c] < v:
+            pr["head_cert_rel"].append("lat[w%d] %d < %d" % (c, lat[c], v))
+    for w in g:
+        if g[w][0]["op"] == I.OP_ARM and not PC.arm_is_ft(g[w][0], I):
+            continue
+        for i, gg in enumerate(gc[w]):
+            if gg < Rr[w] + 3:
+                pr["nonarm_gap"].append("w%d wb %d: release gap %d < Rr %d + 3" % (w, i, gg, Rr[w]))
+    return pr, len(c1s), len(fixed)
+
+
+def _close_plant(LC, PC, I, k):
+    """check 13r's planted lane: plain ARM 0 -> self-timed SHIFT 1 (8 bits at price p) -> LEVEL 2
+    -> 0, R 10, with p = Rr[1] + 3: lane_cert's gap meets check 22, the release gap after the
+    ARM's edge (p - 1) does not. {class: [problem]}"""
+    R = 10
+    arm = {"op": I.OP_ARM, "mod": 0, "delay": 0}
+    lvl = {"op": I.OP_LEVEL, "mod": 0, "delay": 40}
+    probe = {0: (arm, [1]), 1: ({"op": I.OP_SHIFT, "mod": I.MOD_SELF_TIMED, "delay": 40}, [2]),
+             2: (lvl, [0])}
+    preds = {0: [2], 1: [0], 2: [1]}
+    gaps = {0: [40], 1: [40] * 8, 2: [40]}
+    cert = LC.certificate(probe, preds, gaps, k, 0, 0, rbase=R)
+    p = cert[2][1] + 3
+    gaps = {0: [40], 1: [p] * 8, 2: [40]}
+    cert = LC.certificate(probe, preds, gaps, k, 0, 0, rbase=R)
+    pr, _n1, _nf = close_cert_problems(LC, PC, I, k, probe, preds, gaps, 0, R + 1, {}, cert)
+    # an FT ARM (T 40): its PC+1 carries xr = 1 (full_report / branch_budget's xr), hRrT's case
+    ft = {"op": I.OP_ARM, "mod": I.ARM_MOD_FT, "delay": 40}
+    gF = {0: (ft, [1, 2]), 1: (lvl, [3]), 2: (lvl, [3]), 3: (lvl, [0])}
+    pF = {0: [3], 1: [0], 2: [0], 3: [1, 2]}
+    gpF = {0: [40], 1: [40], 2: [40], 3: [40]}
+    kwF = {"xr": {1: 1}}
+    certF = LC.certificate(gF, pF, gpF, k, 0, 0, rbase=R, **kwF)
+    prF, nF, _nf = close_cert_problems(LC, PC, I, k, gF, pF, gpF, 0, R + 1, kwF, certF)
+    return pr, LC.hfree_short(probe, gaps, cert[2], I, 3), prF, nF
+
+
+def check_close_premises(BB, LC, PC, I):
+    """check 13r (step 2c, 12-15): the closure in the certificate's terms (K6Rel.wb_closeA_D_rel /
+    head_rel_K6). Its applies classes (gate_lean_build.PREMISES) equal CLOSE_EVAL + CLOSE_NOT_EVAL
+    both ways; every evaluated class holds on lane_cert's own numbers for every generic lane of
+    every image the window scheme certifies (the record, slot off): rr_base, head_cert_rel and
+    nonarm_gap on the lane's final certificate; span_min / span_fixpoint per pair of lanes with
+    branch_budget's m(y, z), K y, S y. The planted lane (_close_plant) is refused for its release
+    gap while check 22's lane_cert gap passes it. Non-vacuous: lanes, FT PC+1 words and
+    edge-corrected gaps all seen."""
+    import gate_lean_build as LB
+    import gen_branch_budget as GB
+    k = PC.load()
+    probs = []
+    for thm in CLOSE_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = set(CLOSE_EVAL) | set(CLOSE_NOT_EVAL)
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    if set(CLOSE_EVAL) & set(CLOSE_NOT_EVAL):
+        probs.append("a class both evaluated and not")
+    orig_cert, orig_graphs = LC.certificate, BB._graphs
+    calls, gref = {}, {}
+
+    def spy(g, preds, gaps, kk, B, tail, *a, **kw):
+        r = orig_cert(g, preds, gaps, kk, B, tail, *a, **kw)
+        calls[id(g)] = (preds, B, kw, r)
+        return r
+
+    def gspy(*a, **kw):
+        r = orig_graphs(*a, **kw)
+        gref["g"] = r
+        return r
+    saved = BB.SLOT
+    nimg = nlane = nc1 = nfix = npair = 0
+    LC.certificate, BB._graphs = spy, gspy
+    try:
+        BB.SLOT = None
+        for name, img in GB.corpus():
+            calls.clear()
+            gref.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = BB._image_budget(img, scheme="window")
+            if r["B"] is None:
+                continue
+            nimg += 1
+            graphs = gref["g"]
+            usb = I.USB_LANE if I.USB_LANE in graphs and graphs[I.USB_LANE][1] is None else None
+            lanes = sorted(graphs)
+            rmax, K = {}, {}
+            for l in lanes:
+                g, preds, gaps = graphs[l]
+                if l == usb:
+                    rmax[l] = LC.full_report.last["usb_maxRr"]
+                    continue
+                preds_c, B, kw, cert = calls[id(g)]
+                K[l] = kw["rbase"] + 1
+                if K[l] != r["lanes"][l]["R"] + 1:
+                    probs.append("%s lane %d: certificate rbase %d, record R %d"
+                                 % (name, l, kw["rbase"], r["lanes"][l]["R"]))
+                rmax[l] = max(cert[2].values())
+                pr, n1, nf = close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K[l], kw, cert)
+                nlane += 1
+                nc1 += n1
+                nfix += nf
+                for c, ps in pr.items():
+                    probs += ["%s lane %d %s: %s" % (name, l, c, x) for x in ps[:2]]
+            for y in K:
+                M = 0
+                for z in lanes:
+                    if z == y:
+                        continue
+                    gz, pz, gpz = graphs[z]
+                    if pz is None:
+                        pz = {w: [p for p in gz if w in gz[p][1]] for w in gz}
+                    m = BB._decisions(gz, gpz, K[y], rmax[z])
+                    if CLOSE_MUT == "m_one":
+                        m = 1
+                    if m is None or m < 1:
+                        probs.append("%s: m(%d, %d) %s" % (name, y, z, m))
+                        continue
+                    gcz, _f = release_gaps(LC, PC, I, gz, pz, gpz)
+                    G = LC.span_min(gz, gcz, m)
+                    npair += 1
+                    if K[y] + rmax[z] > G:
+                        probs.append("%s span_fixpoint hG: K %d (lane %d) + Rr %d (lane %d) > "
+                                     "G %d (m %d, release gaps)" % (name, K[y], y, rmax[z], z, G, m))
+                    M += m
+                S = BB._disarm_S(y, lanes, graphs, rmax, K[y])
+                if 3 * M + S + 3 > K[y]:
+                    probs.append("%s span_fixpoint hK: 3 * %d + %d + 3 > K %d (lane %d)"
+                                 % (name, M, S, K[y], y))
+    finally:
+        LC.certificate, BB._graphs = orig_cert, orig_graphs
+        BB.SLOT = saved
+    pl, short22, plF, nF = _close_plant(LC, PC, I, k)
+    if not pl["nonarm_gap"] or short22:
+        probs.append("planted lane: release gap %s, check 22 %s (want refused / passed)"
+                     % ("refused" if pl["nonarm_gap"] else "PASSED", "SHORT" if short22 else "ok"))
+    # the FT ARM's PC+1 (hRrT): no window-certified generic lane of the record carries an FT ARM
+    # today, so the planted FT lane is where hRrT is exercised; its own classes must hold
+    probs += ["planted FT lane %s: %s" % (c, x) for c, ps in sorted(plF.items()) for x in ps[:2]]
+    if not nimg or not nlane or not (nc1 + nF) or not nfix or not npair:
+        probs.append("vacuous: %d images, %d lanes, %d + %d planted FT PC+1, %d corrected gaps, "
+                     "%d pairs" % (nimg, nlane, nc1, nF, nfix, npair))
+    if probs:
+        return False, "; ".join(probs[:4])
+    return True, ("%s: classes %s evaluated, %s placed; on %d window-certified images (slot off), "
+                  "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
+                  "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
+                  "discharge them; the planted release gap refused"
+                  % ("/".join(CLOSE_THMS), ", ".join(sorted(CLOSE_EVAL)),
+                     ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair))
+
+
 def _cond_case(BB, I, k, rule, cond):
     """(g, gaps, contend, word): `rule`'s word on _slot_graph with every condition met except
     `cond` (None: all met). A spare-capture rule (BB.SPARE_BASE) is its base rule's case with the
@@ -2220,6 +2483,20 @@ def main():
     kills.append(("M_LC_FT_TMO_RR", not kr,
                   "ft_timeout_rr's room off: the planted FT ARM at T = Rr + 25 + B keeps PC+1: "
                   "check 13 red"))
+    # check 13r (step 2c): the closure's premises on lane_cert's own numbers
+    ok13r, msg13r = check_close_premises(BB, LC, PC, I)
+    print("  check 13r %s  %s" % ("GREEN" if ok13r else "RED  ", msg13r))
+    ok13 = ok13 and ok13r
+    for mut, what in (("xr_off", "Rr without the FT PC+1's xr: hRrT fails (rr_base)"),
+                      ("z_short", "every Z one short: the chain's base fails (head_cert_rel)"),
+                      ("rebase_off", "the release gaps not rebased: the planted lane passes"),
+                      ("m_one", "m(y, z) = 1 for every pair: hG fails (span_fixpoint)")):
+        globals()["CLOSE_MUT"] = mut
+        try:
+            kr, _m = check_close_premises(BB, LC, PC, I)
+        finally:
+            globals()["CLOSE_MUT"] = None
+        kills.append(("M_LC_CLOSE_" + mut.upper(), not kr, "%s: check 13r red" % what))
     # check 14: the slot under contention (ContendB, Wilson 11-17)
     ok14, msg14 = check_slot_contend(BB, PC, I)
     print("  check 14 %s  %s" % ("GREEN" if ok14 else "RED  ", msg14))

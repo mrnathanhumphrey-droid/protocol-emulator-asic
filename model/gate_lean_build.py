@@ -494,7 +494,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # writeback within release + lat + K + 2, the head valid once armed or lat past the
        # release; the window lemmas with the lateness carried
        "wb_bound_relAL", "wb_bound_tmoAL", "wb_stepAL", "pick_boundAL", "head_wait_certL",
-       "closeA_joint_late", "head_late_K6", "wb_closeA_D_late")
+       "closeA_joint_late", "head_late_K6", "wb_closeA_D_late",
+       # K6Rel.lean (step 2c, 12-15): the closure in the certificate's own terms -- the bound
+       # release + Rr + 2 with lane_cert's Rr (window path K + lat <= Rr + 1, the first writeback
+       # after a timeout K + lat <= Rr: xr = 1), the stretch certificate in release terms (CertCR:
+       # lane_cert's Rr / Z / lat literal, the rebase bit carried), m / G / nD / GD per pair
+       "cntA_pos_at", "dec_spanAR", "decOther_spanAR", "wb_stepAR", "pick_boundAR",
+       "head_wait_certR", "closeA_joint_rel", "wb_closeA_D_rel", "head_rel_K6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -870,6 +876,30 @@ PREMISES = {
         # the conclusion's antecedents (unnamed arrows)
         "anon": anon}
        for t, anon in (("wb_closeA_D_late", 2), ("head_late_K6", 4))},
+    # K6Rel (step 2c, 12-15): wb_closeA_D_late / head_late_K6 restated so lane_cert's own numbers
+    # discharge them -- gate_lane_cert check 13r evaluates each class below on every
+    # window-certified image's generic lanes (CLOSE_EVAL): rr_base (hRr: K + lat <= Rr + 1, hRrT:
+    # K + lat <= Rr on the first writeback after a timeout -- Rr = lat + R + xr, R = K - 1, xr = 1
+    # on an FT ARM's PC+1), head_cert_rel (hlat, hC0, hCf: CertCR with lane_cert's Rr / Z / lat
+    # on the release gaps), nonarm_gap (hgap: Rr + 3 + rebase <= gap, check 22 on the release
+    # gap), span_min / span_fixpoint (per pair: m(y, z) = branch_budget._decisions, G its span on
+    # the release gaps, hG: K y + Rr z <= G y z, hK: 3 M + S + 3 <= K). disarm_s and rr_room are
+    # not evaluated there (CLOSE_NOT_EVAL says where they are / why not). contract: as K6Late
+    **{t: {
+        "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                    "span_fixpoint": ("hG", "hK"), "disarm_s": ("hnD1", "hspanD", "hGD", "hSD"),
+                    "head_cert_rel": ("hlat", "hC0", "hCf"), "rr_base": ("hRr", "hRrT"),
+                    "rr_room": ("hwinA",)},
+        "contract": dict(_wf6_contract("hW"),
+                         disp_released_only=("hwin",), sched_bprime=("hb",),
+                         sched_names_ready=("hws",), sched_k11=("hK11",),
+                         slot_requester=("hW", "hok"), edge_tag=("hW", "hT", "hedge", "hwinA"),
+                         ft_arming=("hW", "hft"), fetch_order=("hedge",),
+                         k6_timeout_keep=("hW", "hedge"), k6_pc1_first=("hwinA",)),
+        "shape": ("h0", "h0rel", "h0a", "h0reb", "h0p", "hk0", "hn0", "hH0"),
+        # the conclusion's antecedents (unnamed arrows)
+        "anon": anon}
+       for t, anon in (("wb_closeA_D_rel", 2), ("head_rel_K6", 4))},
     # K6Close: the release chain (rel_chainBK_ge's counterpart); no edge-timing premise on K6
     "rel_chainA_ge": {
         "applies": {"arm_gap": ("hgw", "hge")},

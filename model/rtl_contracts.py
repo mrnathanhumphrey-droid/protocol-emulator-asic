@@ -286,7 +286,10 @@ RTL_CONTRACTS = {
                 "(12-15, step 2b): K6Late.head_late_K6 -- a waiting lane's head is valid once it "
                 "is armed or its lateness lat past its release, and wb_closeA_D_late bounds each "
                 "writeback by release + lat + K + 2 (head_cert_late: the certificate with "
-                "Rr = K + 1 + lat)",
+                "Rr = K + 1 + lat). In the certificate's own terms (12-15, step 2c): "
+                "K6Rel.head_rel_K6 / wb_closeA_D_rel -- release + Rr + 2 with lane_cert's Rr, "
+                "the stretch certificate in release terms (head_cert_rel: lane_cert's Rr / Z / "
+                "lat literal), evaluated per image by gate_lane_cert check 13r",
         "must_fire": {"status": OWED, "name": None}},
 }
 
@@ -707,6 +710,13 @@ COMPOSITION = {
              "theorems": ('wb_bound_relAL', 'wb_bound_tmoAL', 'wb_stepAL', 'pick_boundAL',
                           'head_wait_certL', 'closeA_joint_late', 'head_late_K6',
                           'wb_closeA_D_late')},
+            # step 2c (12-15): the closure in the certificate's own terms -- release + Rr + 2 with
+            # lane_cert's Rr, the release-term certificate, m / G per pair (check 13r)
+            {"step": "the closure in the certificate's terms (lane_cert's Rr / Z / lat literal)",
+             "status": "proved",
+             "theorems": ('dec_spanAR', 'decOther_spanAR', 'wb_stepAR', 'pick_boundAR',
+                          'head_wait_certR', 'closeA_joint_rel', 'head_rel_K6',
+                          'wb_closeA_D_rel')},
         ]},
     # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
     # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;
