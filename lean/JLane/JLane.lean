@@ -145,3 +145,4 @@ import JLane.K6Fire
 import JLane.K6HeadClose
 import JLane.K6Late
 import JLane.K6Rel
+import JLane.K6Prio

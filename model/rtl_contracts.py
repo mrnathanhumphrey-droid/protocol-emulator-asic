@@ -291,6 +291,17 @@ RTL_CONTRACTS = {
                 "the stretch certificate in release terms (head_cert_rel: lane_cert's Rr / Z / "
                 "lat literal), evaluated per image by gate_lane_cert check 13r",
         "must_fire": {"status": OWED, "name": None}},
+    # 12-15 (step 2c task 2): the USB lane's priority, in K6's terms
+    "usb_priority_k6": {
+        "what": "in an idle cycle where the USB (priority) lane is released (release <= now) with "
+                "a valid head, the scheduler names it -- unarmed (it is decided) or armed past "
+                "its deadline (its timeout pick). PrioResp.usb_wins / hpri_b derive it on run from "
+                "EDF with the deadline margin and (b'); on K6's armed run it is a premise. "
+                "Must-fire (agent 1, RTL batch): a planted scheduler that passes over the "
+                "released, head-valid USB lane for another lane, caught",
+        "lean": "premise hpri of K6Prio.prio_winA / prio_tmoA / prio_stepAR / prio_joint_K6 / "
+                "wb_prio_K6 / head_prio_K6",
+        "must_fire": {"status": OWED, "name": None}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL
@@ -348,6 +359,11 @@ CONTRACT_PREMISES = {
         "rtl": ("head_at_release",),
         "why": "hhead: a lane waiting released and undecided in an idle cycle has a valid head, "
                "so hws applies to it and no idle cycle of its wait goes undecided"},
+    "usb_priority_k6": {
+        "rtl": ("usb_priority_k6",),
+        "why": "hpri: the USB lane is named at an idle cycle where it is released with a valid "
+               "head, so it is decided (or, armed, timed out) at the first such cycle -- the "
+               "response lat + 2 (+ 1 after a timeout pick) that lane_cert prices"},
     "flush_spacing": {
         "rtl": ("K8",),
         "proof": "contract K8; proof (b) proved on the armed run (ComposeB.flush_spacing_runBA, "
@@ -717,6 +733,31 @@ COMPOSITION = {
              "theorems": ('dec_spanAR', 'decOther_spanAR', 'wb_stepAR', 'pick_boundAR',
                           'head_wait_certR', 'closeA_joint_rel', 'head_rel_K6',
                           'wb_closeA_D_rel')},
+        ]},
+    # step 2c task 2 (12-15): the USB lane's certified figure on K6 (the model of record). The
+    # lane's own bound and head are proved (prio_resp's counterpart, under usb_priority_k6); the
+    # composition with the generic closure on a USB image and the certificate's chain values on
+    # usbdev are owed
+    "usb_lane_k6": {
+        "status": "owed",
+        "of_record": False,
+        "steps": [
+            {"step": "the USB lane's response and head on K6 (priority, lane_cert's USB Rr)",
+             "status": "proved",
+             "theorems": ('idle3A', 'runA_tmo_idle', 'prio_winA', 'prio_tmoA', 'prio_stepAR',
+                          'prio_joint_K6', 'wb_prio_K6', 'head_prio_K6')},
+            {"step": "the generic closure on a USB image with the USB lane's bound supplied",
+             "status": "owed",
+             "what": "K6Rel.closeA_joint_rel asks hRr (K + lat <= Rr + 1) of EVERY live lane, the "
+                     "USB lane included; a variant taking the USB lane's writeback bound "
+                     "(wb_prio_K6) and its timeout-pick bound (for disarmA) from K6Prio, with the "
+                     "window premises on the other lanes only"},
+            {"step": "the USB certificate's chain values on the release gaps (usbdev)",
+             "status": "owed",
+             "what": "lane_cert's (b') USB Z at usbdev_dev / usbdev_fpga w29, w38, w41 is one short "
+                     "of CertCR's chain on the release gaps (a BRANCH entered by an ARM's edge keeps "
+                     "its full price in word_gaps); lat / Rr / B unchanged on a re-run. "
+                     "gate_lane_cert USB_CERT_REL_OPEN; for agent 1 / Nate to rule"},
         ]},
     # Wilson 11-21 (usbdev ruling, top priority): the two shipped images have a FALLTHROUGH ARM
     # on the USB lane, so their slot-off run is run3T -> runF (flushes, disarm cycles), not run;

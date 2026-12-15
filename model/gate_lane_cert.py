@@ -106,6 +106,9 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_CLOSE_Z_SHORT    every Z one short: CertCR's Rr <= Z fails (check 13r red)
   M_LC_CLOSE_REBASE_OFF the release gaps read as lane_cert's: the planted lane passes (red)
   M_LC_CLOSE_M_ONE      m(y, z) = 1 for every pair: hG fails (check 13r red)
+           The USB lane (task 2): K6Prio.wb_prio_K6 / head_prio_K6's classes on every
+           window-certified USB image's (b') certificate: usb_rr_base and usb_gap discharged;
+           usb_cert_rel's shortfall exactly USB_CERT_REL_OPEN (an OPEN finding, both ways)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1365,9 +1368,9 @@ CLOSE_EVAL = {
                "K + lat <= Rr at each FT ARM's PC+1 (the first writeback after a timeout)",
     "head_cert_rel": "CertCR with lane_cert's Rr / Z / lat on the release gaps: Rr <= Z, "
                      "Rr + D* + B <= Z at a branch, the Z chain, the head lateness HD / HN",
-    "nonarm_gap": "hgap: release gap >= Rr + 3 on every writeback of a non-ARM word and of an FT "
-                  "ARM (a plain ARM's arming meets the second disjunct: no timeout before its "
-                  "edge, as check 22)",
+    "nonarm_gap": "hgap: release gap >= Rr + 3 on every writeback of a non-ARM word; an FT ARM's "
+                  "timeout T (its delay, less the rebase after an ARM) >= Rr + 3 (a plain ARM's "
+                  "arming meets the second disjunct: no timeout before its edge, as check 22)",
     "span_min": "hm1 / hspan: m(y, z) = branch_budget._decisions >= 1, G(y, z) its least span on "
                 "z's release gaps (the release chain, K6Close.rel_chainA_ge)",
     "span_fixpoint": "hG: K y + Rr z <= G(y, z) for every word of z; hK: 3 M + S + 3 <= K y",
@@ -1378,6 +1381,29 @@ CLOSE_NOT_EVAL = {
                 "(lean_step2c_notes.md), not discharged literally",
     "rr_room": "checked by check 13's ft_timeout_rr rule (branch_budget.RR_ROOM: T >= Rr + 26 + B)",
 }
+#: check 13r, the USB lane (step 2c task 2): K6Prio.wb_prio_K6 / head_prio_K6's applies classes,
+#: on the USB lane of every window-certified image with a USB receive, the (b') certificate
+#: (lane_cert.full_report, tail 2)
+USB_THMS = ("wb_prio_K6", "head_prio_K6")
+USB_EVAL = {
+    "usb_rr_base": "hRr: lat + 2 <= Rr at every word (Rr = lat + 2 + tail + xr); hRrT: lat + 3 <= "
+                   "Rr at each FT ARM's PC+1",
+    "usb_gap": "hgap: release gap >= Rr + 3 on every writeback of a non-ARM word; an FT ARM's "
+               "timeout T >= Rr + 3",
+    "usb_cert_rel": "CertCR with lane_cert's USB Rr / Z / lat on the release gaps; its shortfall "
+                    "must be exactly USB_CERT_REL_OPEN",
+}
+USB_NOT_EVAL = {
+    "rr_room": "checked by check 13's ft_timeout_rr rule (branch_budget.RR_ROOM)",
+}
+#: ⛔ OPEN FINDING (step 2c, 12-15; for agent 1 / Nate to rule -- NOT an exemption): on the release
+#: gaps, lane_cert's (b') USB chain values Z are one short at these words (a BRANCH entered by a
+#: plain ARM's edge keeps its full price in word_gaps; the release gap is one less). Re-running
+#: lane_cert.certificate on the release gaps moves only these Z values: lat, Rr, B and the record
+#: are unchanged. The USB theorems' hC0 / hCf are NOT discharged by lane_cert's own Z here. Listed
+#: both ways: a new shortfall, or one fixed and still listed, turns check 13r red
+USB_CERT_REL_OPEN = {("usbdev_dev.hex", 29), ("usbdev_dev.hex", 38), ("usbdev_dev.hex", 41),
+                     ("usbdev_fpga.hex", 29), ("usbdev_fpga.hex", 38), ("usbdev_fpga.hex", 41)}
 #: must-fire switches for check 13r
 CLOSE_MUT = None
 
@@ -1452,7 +1478,16 @@ def close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K, kw, cert):
         if lat[c] < v:
             pr["head_cert_rel"].append("lat[w%d] %d < %d" % (c, lat[c], v))
     for w in g:
-        if g[w][0]["op"] == I.OP_ARM and not PC.arm_is_ft(g[w][0], I):
+        if g[w][0]["op"] == I.OP_ARM:
+            if not PC.arm_is_ft(g[w][0], I):
+                continue
+            # an FT ARM's writeback: hgap's first case reads its delay, the timeout T (the
+            # deadline, ArmFT.arm_release_T), less the rebase after an ARM -- not lane_cert's gap,
+            # which is the edge path's distance
+            T = LC._price(g[w][0], I) - (1 if any(g[p][0]["op"] == I.OP_ARM for p in preds[w])
+                                         else 0)
+            if T < Rr[w] + 3:
+                pr["nonarm_gap"].append("w%d (FT ARM): timeout %d < Rr %d + 3" % (w, T, Rr[w]))
             continue
         for i, gg in enumerate(gc[w]):
             if gg < Rr[w] + 3:
@@ -1509,7 +1544,16 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
-    if set(CLOSE_EVAL) & set(CLOSE_NOT_EVAL):
+    for thm in USB_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = set(USB_EVAL) | set(USB_NOT_EVAL)
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    if set(CLOSE_EVAL) & set(CLOSE_NOT_EVAL) or set(USB_EVAL) & set(USB_NOT_EVAL):
         probs.append("a class both evaluated and not")
     orig_cert, orig_graphs = LC.certificate, BB._graphs
     calls, gref = {}, {}
@@ -1517,6 +1561,7 @@ def check_close_premises(BB, LC, PC, I):
     def spy(g, preds, gaps, kk, B, tail, *a, **kw):
         r = orig_cert(g, preds, gaps, kk, B, tail, *a, **kw)
         calls[id(g)] = (preds, B, kw, r)
+        calls[(id(g), tail)] = (preds, B, kw, r)
         return r
 
     def gspy(*a, **kw):
@@ -1525,6 +1570,8 @@ def check_close_premises(BB, LC, PC, I):
         return r
     saved = BB.SLOT
     nimg = nlane = nc1 = nfix = npair = 0
+    nusb = nc1u = 0
+    usb_short = set()
     LC.certificate, BB._graphs = spy, gspy
     try:
         BB.SLOT = None
@@ -1544,6 +1591,29 @@ def check_close_premises(BB, LC, PC, I):
                 g, preds, gaps = graphs[l]
                 if l == usb:
                     rmax[l] = LC.full_report.last["usb_maxRr"]
+                    pu = {w: [p for p in g if w in g[p][1]] for w in g}
+                    _pu, Bu, kwu, cu = calls[(id(g), 2)]
+                    if cu is None:
+                        probs.append("%s: no (b') USB certificate" % name)
+                        continue
+                    pr, n1, _nf = close_cert_problems(LC, PC, I, k, g, pu, gaps, Bu, 0, kwu, cu)
+                    nusb += 1
+                    nc1u += n1
+                    latu, _Zu, Rru = cu
+                    if CLOSE_MUT == "xr_off":
+                        Rru = {w: Rru[w] - (kwu.get("xr") or {}).get(w, 0) for w in Rru}
+                    c1u = {c1 for c1, _c2 in LC.ft_paths(g, I).values() if c1 in g}
+                    for w in g:
+                        if latu[w] + 2 > Rru[w] or (w in c1u and latu[w] + 3 > Rru[w]):
+                            probs.append("%s USB usb_rr_base w%d: lat %d, Rr %d%s"
+                                         % (name, w, latu[w], Rru[w],
+                                            " (FT PC+1)" if w in c1u else ""))
+                    probs += ["%s USB usb_gap: %s" % (name, x) for x in pr["nonarm_gap"][:2]]
+                    for x in pr["head_cert_rel"]:
+                        if x.startswith("Z[w"):
+                            usb_short.add((name, int(x[3:x.index("]")])))
+                        else:
+                            probs.append("%s USB usb_cert_rel: %s" % (name, x))
                     continue
                 preds_c, B, kw, cert = calls[id(g)]
                 K[l] = kw["rbase"] + 1
@@ -1585,6 +1655,10 @@ def check_close_premises(BB, LC, PC, I):
     finally:
         LC.certificate, BB._graphs = orig_cert, orig_graphs
         BB.SLOT = saved
+    if usb_short != USB_CERT_REL_OPEN:
+        probs.append("USB usb_cert_rel: short and not listed %s; listed and no longer short %s"
+                     % (sorted(usb_short - USB_CERT_REL_OPEN)[:4],
+                        sorted(USB_CERT_REL_OPEN - usb_short)[:4]))
     pl, short22, plF, nF = _close_plant(LC, PC, I, k)
     if not pl["nonarm_gap"] or short22:
         probs.append("planted lane: release gap %s, check 22 %s (want refused / passed)"
@@ -1592,6 +1666,8 @@ def check_close_premises(BB, LC, PC, I):
     # the FT ARM's PC+1 (hRrT): no window-certified generic lane of the record carries an FT ARM
     # today, so the planted FT lane is where hRrT is exercised; its own classes must hold
     probs += ["planted FT lane %s: %s" % (c, x) for c, ps in sorted(plF.items()) for x in ps[:2]]
+    if not nusb:
+        probs.append("vacuous: no window-certified USB image")
     if not nimg or not nlane or not (nc1 + nF) or not nfix or not npair:
         probs.append("vacuous: %d images, %d lanes, %d + %d planted FT PC+1, %d corrected gaps, "
                      "%d pairs" % (nimg, nlane, nc1, nF, nfix, npair))
@@ -1600,9 +1676,12 @@ def check_close_premises(BB, LC, PC, I):
     return True, ("%s: classes %s evaluated, %s placed; on %d window-certified images (slot off), "
                   "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
-                  "discharge them; the planted release gap refused"
+                  "discharge them; the planted release gap refused. %s on %d USB lanes (%d FT "
+                  "PC+1 words): usb_rr_base, usb_gap discharged; usb_cert_rel short exactly the "
+                  "OPEN %d (lane_cert's Z on the release gaps)"
                   % ("/".join(CLOSE_THMS), ", ".join(sorted(CLOSE_EVAL)),
-                     ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair))
+                     ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair,
+                     "/".join(USB_THMS), nusb, nc1u, len(USB_CERT_REL_OPEN)))
 
 
 def _cond_case(BB, I, k, rule, cond):

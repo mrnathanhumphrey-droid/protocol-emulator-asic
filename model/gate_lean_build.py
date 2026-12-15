@@ -500,7 +500,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # after a timeout K + lat <= Rr: xr = 1), the stretch certificate in release terms (CertCR:
        # lane_cert's Rr / Z / lat literal, the rebase bit carried), m / G / nD / GD per pair
        "cntA_pos_at", "dec_spanAR", "decOther_spanAR", "wb_stepAR", "pick_boundAR",
-       "head_wait_certR", "closeA_joint_rel", "wb_closeA_D_rel", "head_rel_K6")
+       "head_wait_certR", "closeA_joint_rel", "wb_closeA_D_rel", "head_rel_K6",
+       # K6Prio.lean (step 2c task 2, 12-15): the USB lane's tight bound on K6's armed run --
+       # PrioResp.prio_resp's argument with arming, edges and the timeout pick: every writeback
+       # within release + Rr + 2, Rr = lat + 2 + tail + xr (lane_cert's USB response), the lane's
+       # head alongside (the release-term certificate or the arming window)
+       "winA_of_unarmed", "idle3A", "runA_tmo_idle", "runA_rel_flat", "prio_winA", "prio_tmoA",
+       "prio_stepAR", "prio_joint_K6", "wb_prio_K6", "head_prio_K6")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -900,6 +906,24 @@ PREMISES = {
         # the conclusion's antecedents (unnamed arrows)
         "anon": anon}
        for t, anon in (("wb_closeA_D_rel", 2), ("head_rel_K6", 4))},
+    # K6Prio (step 2c task 2, 12-15): the USB lane's response on K6 (prio_resp's counterpart).
+    # applies: usb_rr_base (hRr: lat + 2 <= Rr, hRrT: lat + 3 <= Rr on the first writeback after
+    # a timeout -- lane_cert's USB Rr = lat + 2 + tail + xr), usb_gap (hgap: Rr + 3 + rebase <= gap
+    # on the release), usb_cert_rel (hlat, hC0, hCf: CertCR with lane_cert's USB Rr / Z / lat) and
+    # rr_room (hwinA). gate_lane_cert check 13r evaluates the first three on every
+    # window-certified USB image (USB_EVAL; usb_cert_rel's open shortfall named, USB_CERT_REL_OPEN).
+    # contract: the priority (hpri: usb_priority_k6), (b') for the armed head, the K6 run contracts
+    **{t: {
+        "applies": {"usb_rr_base": ("hRr", "hRrT"), "usb_gap": ("hgap",),
+                    "usb_cert_rel": ("hlat", "hC0", "hCf"), "rr_room": ("hwinA",)},
+        "contract": dict(_wf6_contract("hW"), usb_priority_k6=("hpri",), sched_bprime=("hb",),
+                         slot_requester=("hW", "hok"), edge_tag=("hW", "hT", "hedge", "hwinA"),
+                         ft_arming=("hW", "hft"), fetch_order=("hedge",),
+                         k6_timeout_keep=("hW", "hedge"), k6_pc1_first=("hwinA",)),
+        "shape": ("h0", "hu", "h0rel", "h0a", "h0p", "hk0", "hn0", "hH0"),
+        # the conclusion's antecedents (unnamed arrows)
+        "anon": anon}
+       for t, anon in (("wb_prio_K6", 1), ("head_prio_K6", 3))},
     # K6Close: the release chain (rel_chainBK_ge's counterpart); no edge-timing premise on K6
     "rel_chainA_ge": {
         "applies": {"arm_gap": ("hgw", "hge")},
