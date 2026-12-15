@@ -109,6 +109,9 @@ every must-fire must turn its check red, or the gate is not testing what it says
            The USB lane (task 2): K6Prio.wb_prio_K6 / head_prio_K6's classes on every
            window-certified USB image's (b') certificate: usb_rr_base and usb_gap discharged;
            and usb_cert_rel discharged (USB_CERT_REL_OPEN empty, checked both ways)
+           The closure on a USB image (step 2d): K6Usb.wb_closeA_D_usb / head_usb_K6's classes
+           equal the two tables above plus USBJ_EVAL, both ways; usb_pick_lag (hKu: the USB
+           lane's K u = 4) within _disarm_S's USB window (K u <= 1 + usb_maxRr)
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1396,6 +1399,20 @@ USB_EVAL = {
 USB_NOT_EVAL = {
     "rr_room": "checked by check 13's ft_timeout_rr rule (branch_budget.RR_ROOM)",
 }
+#: check 13r, the closure on a USB image (step 2d, 12-15): K6Usb.wb_closeA_D_usb / head_usb_K6's
+#: applies classes are CLOSE's (asked of the lanes other than the USB lane), USB's (the USB lane)
+#: and the USB lane's pick lag. Every class but usb_pick_lag is evaluated (or placed) above on
+#: the same lanes: the generic lanes' classes on every lane but the USB one, its pairs with the
+#: USB lane as a competitor included (rmax = usb_maxRr), the USB classes on the USB lane
+USBJ_THMS = ("wb_closeA_D_usb", "head_usb_K6")
+#: the Lean K u of the USB lane (hKu: 4 <= K u; K6Usb.prio_pickA: its pick within release + 2)
+USB_PICK_LAG = 4
+USBJ_EVAL = {
+    "usb_pick_lag": "hKu: K u = 4 (prio_pickA: the USB lane's timeout pick within release + 2, "
+                    "so now + 1 <= ts + 4); K u <= 1 + usb_maxRr, so branch_budget._disarm_S's "
+                    "window for the USB lane (K y + 1 + rmax) covers the K y + K u - 1 that hGD "
+                    "spaces its picks over",
+}
 #: CLOSED 12-15 (Nate's ruling): step 2c found lane_cert's (b') USB Z one short at usbdev_dev /
 #: usbdev_fpga w29 / w38 / w41 (a BRANCH entered by a plain ARM's edge kept its full price in
 #: word_gaps). word_gaps now takes the edge's rebase on every word type (lane_cert._edge_rebased);
@@ -1551,7 +1568,18 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
-    if set(CLOSE_EVAL) & set(CLOSE_NOT_EVAL) or set(USB_EVAL) & set(USB_NOT_EVAL):
+    for thm in USBJ_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = (set(CLOSE_EVAL) | set(CLOSE_NOT_EVAL) | set(USB_EVAL) | set(USB_NOT_EVAL)
+                | set(USBJ_EVAL))
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    if (set(CLOSE_EVAL) & set(CLOSE_NOT_EVAL) or set(USB_EVAL) & set(USB_NOT_EVAL)
+            or set(USBJ_EVAL) & (set(CLOSE_NOT_EVAL) | set(USB_NOT_EVAL))):
         probs.append("a class both evaluated and not")
     orig_cert, orig_graphs = LC.certificate, BB._graphs
     calls, gref = {}, {}
@@ -1568,7 +1596,7 @@ def check_close_premises(BB, LC, PC, I):
         return r
     saved = BB.SLOT
     nimg = nlane = nc1 = nfix = npair = 0
-    nusb = nc1u = 0
+    nusb = nc1u = nlag = 0
     usb_short = set()
     LC.certificate, BB._graphs = spy, gspy
     saved_rb = LC.EDGE_REBASE
@@ -1591,6 +1619,11 @@ def check_close_premises(BB, LC, PC, I):
                 g, preds, gaps = graphs[l]
                 if l == usb:
                     rmax[l] = LC.full_report.last["usb_maxRr"]
+                    # usb_pick_lag (step 2d): the Lean K u within _disarm_S's USB window
+                    nlag += 1
+                    if USB_PICK_LAG > 1 + rmax[l]:
+                        probs.append("%s USB usb_pick_lag: K u %d > 1 + usb_maxRr %d"
+                                     % (name, USB_PICK_LAG, rmax[l]))
                     pu = {w: [p for p in g if w in g[p][1]] for w in g}
                     _pu, Bu, kwu, cu = calls[(id(g), 2)]
                     if cu is None:
@@ -1667,8 +1700,8 @@ def check_close_premises(BB, LC, PC, I):
     # the FT ARM's PC+1 (hRrT): no window-certified generic lane of the record carries an FT ARM
     # today, so the planted FT lane is where hRrT is exercised; its own classes must hold
     probs += ["planted FT lane %s: %s" % (c, x) for c, ps in sorted(plF.items()) for x in ps[:2]]
-    if not nusb:
-        probs.append("vacuous: no window-certified USB image")
+    if not nusb or not nlag:
+        probs.append("vacuous: no window-certified USB image (%d, pick lag %d)" % (nusb, nlag))
     if not nimg or not nlane or not (nc1 + nF) or not nfix or not npair:
         probs.append("vacuous: %d images, %d lanes, %d + %d planted FT PC+1, %d corrected gaps, "
                      "%d pairs" % (nimg, nlane, nc1, nF, nfix, npair))
@@ -1678,10 +1711,12 @@ def check_close_premises(BB, LC, PC, I):
                   "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
                   "discharge them; the planted release gap refused. %s on %d USB lanes (%d FT "
-                  "PC+1 words): usb_rr_base, usb_gap, usb_cert_rel discharged (OPEN %d)"
+                  "PC+1 words): usb_rr_base, usb_gap, usb_cert_rel discharged (OPEN %d). "
+                  "%s: the classes above, both ways, and usb_pick_lag (K u %d) on %d USB lanes"
                   % ("/".join(CLOSE_THMS), ", ".join(sorted(CLOSE_EVAL)),
                      ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair,
-                     "/".join(USB_THMS), nusb, nc1u, len(USB_CERT_REL_OPEN)))
+                     "/".join(USB_THMS), nusb, nc1u, len(USB_CERT_REL_OPEN),
+                     "/".join(USBJ_THMS), USB_PICK_LAG, nlag))
 
 
 def _cond_case(BB, I, k, rule, cond):

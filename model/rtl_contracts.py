@@ -300,7 +300,11 @@ RTL_CONTRACTS = {
                 "Must-fire (agent 1, RTL batch): a planted scheduler that passes over the "
                 "released, head-valid USB lane for another lane, caught",
         "lean": "premise hpri of K6Prio.prio_winA / prio_tmoA / prio_stepAR / prio_joint_K6 / "
-                "wb_prio_K6 / head_prio_K6",
+                "wb_prio_K6 / head_prio_K6, and of K6Usb.prio_pickA / closeA_joint_usb / "
+                "wb_closeA_D_usb / head_usb_K6 (the closure on a USB image, which takes no K11: "
+                "K11 at every cycle contradicts this contract at the USB lane's timeout pick, "
+                "K6Usb.k11_prio_unsat; satisfiable with (b') / names-ready / hwin, "
+                "K6Usb.usb_sched_sat)",
         "must_fire": {"status": OWED, "name": None}},
 }
 
@@ -736,22 +740,29 @@ COMPOSITION = {
         ]},
     # step 2c task 2 (12-15): the USB lane's certified figure on K6 (the model of record). The
     # lane's own bound and head are proved (prio_resp's counterpart, under usb_priority_k6); the
-    # composition with the generic closure on a USB image and the certificate's chain values on
-    # usbdev are owed
+    # certificate's chain values on usbdev closed 12-15 (word_gaps fix); the composition with the
+    # generic closure on a USB image proved 12-15 (step 2d, K6Usb) -- every step proved
     "usb_lane_k6": {
-        "status": "owed",
+        "status": "proved",
         "of_record": False,
         "steps": [
             {"step": "the USB lane's response and head on K6 (priority, lane_cert's USB Rr)",
              "status": "proved",
              "theorems": ('idle3A', 'runA_tmo_idle', 'prio_winA', 'prio_tmoA', 'prio_stepAR',
                           'prio_joint_K6', 'wb_prio_K6', 'head_prio_K6')},
+            # step 2d (12-15): K6Usb -- the USB lane's writeback from prio_stepAR and its timeout
+            # pick within release + 2 (prio_pickA, hKu: 4 <= K u for the other lanes' disarm
+            # count), every other lane at the window bound with its premises asked for y != u
+            # only; no K11 (it contradicts the priority at the USB lane's timeout pick:
+            # k11_prio_conflict / k11_prio_unsat); the scheduler premises with the priority
+            # satisfiable together (usb_sched_sat)
             {"step": "the generic closure on a USB image with the USB lane's bound supplied",
-             "status": "owed",
-             "what": "K6Rel.closeA_joint_rel asks hRr (K + lat <= Rr + 1) of EVERY live lane, the "
-                     "USB lane included; a variant taking the USB lane's writeback bound "
-                     "(wb_prio_K6) and its timeout-pick bound (for disarmA) from K6Prio, with the "
-                     "window premises on the other lanes only"},
+             "status": "proved",
+             "theorems": ('ite_pickOU_le', 'cntA_pickOU_le', 'noDec_pickOU',
+                          'disarmAU', 'prio_pickA', 'wb_stepAU', 'pick_boundAU',
+                          'closeA_joint_usb', 'wb_closeA_D_usb', 'head_usb_K6',
+                          'hpri_of_prioWin', 'usb_sched_sat', 'k11_prio_conflict',
+                          'k11_prio_unsat')},
             # closed 12-15 (Nate's ruling): word_gaps takes the edge's rebase on every word type;
             # usbdev Z w29 / w38 / w41 9 -> 10, lat / Rr / B / the record unchanged
             {"step": "the USB certificate's chain values on the release gaps (usbdev): lane_cert's "

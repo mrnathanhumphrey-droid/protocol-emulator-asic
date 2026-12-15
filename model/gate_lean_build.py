@@ -506,7 +506,16 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # within release + Rr + 2, Rr = lat + 2 + tail + xr (lane_cert's USB response), the lane's
        # head alongside (the release-term certificate or the arming window)
        "winA_of_unarmed", "idle3A", "runA_tmo_idle", "runA_rel_flat", "prio_winA", "prio_tmoA",
-       "prio_stepAR", "prio_joint_K6", "wb_prio_K6", "head_prio_K6")
+       "prio_stepAR", "prio_joint_K6", "wb_prio_K6", "head_prio_K6",
+       # K6Usb.lean (step 2d, 12-15): the generic closure on a USB image with the USB lane's bound
+       # supplied -- the USB lane from K6Prio (its writeback and its timeout pick within
+       # release + 2), every other lane at the window bound with its premises asked of it alone;
+       # no K11 (it contradicts the priority at the USB lane's timeout pick: k11_prio_conflict /
+       # k11_prio_unsat), the disarm count over every other lane's pick (pickOU); the scheduler
+       # premises with the priority satisfiable together (usb_sched_sat)
+       "ite_pickOU_le", "cntA_pickOU_le", "noDec_pickOU", "disarmAU", "prio_pickA", "wb_stepAU",
+       "pick_boundAU", "closeA_joint_usb", "wb_closeA_D_usb", "head_usb_K6", "hpri_of_prioWin",
+       "usb_sched_sat", "k11_prio_conflict", "k11_prio_unsat")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -924,6 +933,32 @@ PREMISES = {
         # the conclusion's antecedents (unnamed arrows)
         "anon": anon}
        for t, anon in (("wb_prio_K6", 1), ("head_prio_K6", 3))},
+    # K6Usb (step 2d, 12-15): the closure on a USB image -- K6Rel's classes asked of the lanes
+    # other than the USB lane u (rr_base, nonarm_gap, span_min, span_fixpoint, disarm_s: each
+    # premise quantified over y != u), K6Prio's classes for u (usb_rr_base: hRrU / hRrTU,
+    # usb_gap: hgapU), the release-term certificate for every live lane (hlat / hC0 / hCf: the
+    # generic lanes' head_cert_rel and the USB lane's usb_cert_rel), rr_room (hwinA), and the
+    # USB lane's pick lag usb_pick_lag (hKu: 4 <= K u, prio_pickA's release + 2 -- the K u that
+    # hGD reads for the other lanes' disarm count). gate_lane_cert check 13r places every class.
+    # contract: K6Rel's less sched_k11 (no hK11: it contradicts hpri, k11_prio_unsat), plus the
+    # priority (hpri: usb_priority_k6)
+    **{t: {
+        "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                    "span_fixpoint": ("hG", "hK"), "disarm_s": ("hnD1", "hspanD", "hGD", "hSD"),
+                    "head_cert_rel": ("hlat", "hC0", "hCf"), "rr_base": ("hRr", "hRrT"),
+                    "rr_room": ("hwinA",), "usb_rr_base": ("hRrU", "hRrTU"),
+                    "usb_gap": ("hgapU",), "usb_cert_rel": ("hlat", "hC0", "hCf"),
+                    "usb_pick_lag": ("hKu",)},
+        "contract": dict(_wf6_contract("hW"),
+                         disp_released_only=("hwin",), sched_bprime=("hb",),
+                         sched_names_ready=("hws",), usb_priority_k6=("hpri",),
+                         slot_requester=("hW", "hok"), edge_tag=("hW", "hT", "hedge", "hwinA"),
+                         ft_arming=("hW", "hft"), fetch_order=("hedge",),
+                         k6_timeout_keep=("hW", "hedge"), k6_pc1_first=("hwinA",)),
+        "shape": ("h0", "h0rel", "h0a", "h0reb", "h0p", "hk0", "hn0", "hH0"),
+        # the conclusion's antecedents (unnamed arrows)
+        "anon": anon}
+       for t, anon in (("wb_closeA_D_usb", 2), ("head_usb_K6", 4))},
     # K6Close: the release chain (rel_chainBK_ge's counterpart); no edge-timing premise on K6
     "rel_chainA_ge": {
         "applies": {"arm_gap": ("hgw", "hge")},
