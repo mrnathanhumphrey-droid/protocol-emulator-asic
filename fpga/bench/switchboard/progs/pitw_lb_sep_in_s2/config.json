@@ -55,19 +55,10 @@
     "s": 2,
     "budget_b": 15,
     "wire": 3,
-    "expect": {
-      "kind": "BIN",
-      "L": 1,
-      "lo": [
-        160
-      ],
-      "hi": [
-        244
-      ]
-    },
+    "expect": null,
     "pico_step": null,
     "mark_cycles": 1536864,
-    "sim_record": "c2800000028003d00000",
+    "sim_record": "c80000000000002f0000",
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16"
   }
 }

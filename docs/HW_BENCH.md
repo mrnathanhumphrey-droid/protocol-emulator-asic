@@ -742,7 +742,7 @@ Part: none: the switchboard's own generator (pe_bench_core.v GEN) drives the AA2
 | 2 | sniffer CLK (AA20) | none | NOTHING -- the glue drives AA20 itself (push-pull, table bit 6 GEN): leave it unconnected | uio[3], input |
 
 - **Run, in this order**:
-  1. one run per config: pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> BIN), pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record): `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/<config>/config.json --record fpga/bench/switchboard/records/<config>_<date>.json --prog-log <program log>`
+  1. one run per config: pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> NO width record on V21-9: 61 is inside a's band [0.5625 a, 1.6875 a); v2.1 gave BIN), pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record): `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/<config>/config.json --record fpga/bench/switchboard/records/<config>_<date>.json --prog-log <program log>`
 
 - **Power**: none.
 - **Pull-ups**: none.

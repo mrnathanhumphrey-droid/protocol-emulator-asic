@@ -51,16 +51,7 @@
     "s": 3,
     "budget_b": 15,
     "wire": 3,
-    "expect": {
-      "kind": "BIN",
-      "L": 1,
-      "lo": [
-        320
-      ],
-      "hi": [
-        504
-      ]
-    },
+    "expect": null,
     "pico_step": "edge_in_s3",
     "mark_cycles": 1486864,
     "sim_record": null,

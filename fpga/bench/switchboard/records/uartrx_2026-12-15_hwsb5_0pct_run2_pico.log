@@ -1,0 +1,2 @@
+UART-SENDER mode ok: asked +0.00 % -> 115200.0 baud, achieved 115199.1 baud (-0.001 %)
+UART-SENDER done: 111897 frames

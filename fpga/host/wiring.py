@@ -744,7 +744,8 @@ SHEETS["pitw_lb_bin_s0"] = dict(
     part="none: the switchboard's own generator (pe_bench_core.v GEN) drives the AA20 pad; the chip samples "
          "that pad (IN, uio[3]) through its input buffer. Nothing on the breadboard",
     setups=[dict(_NOTHING, steps=["one run per config: pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), "
-                                  "pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> BIN), "
+                                  "pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> NO width record "
+                                  "on V21-9: 61 is inside a's band [0.5625 a, 1.6875 a); v2.1 gave BIN), "
                                   "pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record): " + RUN("<config>")])],
     power="none",
     pullups="none",

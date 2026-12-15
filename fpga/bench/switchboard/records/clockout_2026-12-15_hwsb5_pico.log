@@ -1,0 +1,4 @@
+CLOCK-CHECK run 0: 10000 edges, 999.9984 Hz -> board 59999900.0 Hz, -1.67 ppm (vs the Pico's crystal)
+CLOCK-CHECK run 1: 10000 edges, 999.9986 Hz -> board 59999920.0 Hz, -1.31 ppm (vs the Pico's crystal)
+CLOCK-CHECK run 2: 10000 edges, 1000.0017 Hz -> board 60000104.0 Hz, +1.79 ppm (vs the Pico's crystal)
+CLOCK-CHECK: mean -0.40 ppm, spread 3.46 ppm over 3 runs

@@ -11,11 +11,14 @@ record at 40 + 10 w; class 6 with why 0 = a WIDTH RECORD, byte 0 bit 0 its kind:
          mu16 = 16 x the population's mean width, IN TICKS (16.4 fixed point).
   kind 1 VAL (pulse value): b1 = {L, 000, V2, 0, Tmin[16], 0}, b4..b5 = Wmin, b6..b7 = Wmax,
          b8..b9 = Tmin[15:0] (the shortest carrier + following other-level period), all in ticks.
-A tick is 2^s board cycles (60 MHz). The class rules (model/pit_pw_golden.py): c >= 16 carrier
-pulses; BIN iff b > a + a/2 (a = the shortest pulse, b = the shortest outside a's band
-[0.984 a, 1.266 a]), b < 25,890 ticks, each population >= max(2, c/16), misses <= c/8; VAL iff not
-BIN, Xmax > a + a/4 and the period (or the other level) is fixed to 1/8. Only a wire stages 1-2
-leave UNKNOWN (why 2..4) or LEVEL_CODE is tried.
+A tick is 2^s board cycles (60 MHz). The class rules (model/pit_pw_golden.py; V21-9 = v2.2, LOCKED
+12-15): c >= 16 carrier pulses; BIN iff b < 25,890 ticks (a = the shortest pulse, b = the shortest
+outside a's band, which V21-9 widened to m = round(16x / 18a) == 1 alone: [0.5625 a, 1.6875 a), so
+b >= 1.6875 a; the v2.1 test b > a + a/2 and its [0.984 a, 1.266 a] band are gone), each population
+>= max(2, c/16), misses <= c/8, and the GAP TESTS b + a >= 2 Lmax, 2b >= Hmax + Lmax (Lmax / Hmax =
+each band's widest member: two populations, not one spread cut in two); VAL iff not BIN, Xmax >
+a + a/4 and the period (or the other level) is fixed to 1/8. Only a wire stages 1-2 leave UNKNOWN
+(why 2..4) or LEVEL_CODE is tried.
 
 THE TWO TESTS
   LOOPBACK (pitw_lb_*): the glue's pulse generator (pe_bench_core.v GEN: LEVEL feed entries drive a
@@ -134,12 +137,17 @@ def _tests():
     # ticks), period 48,000 (6,000 ticks) -> VAL V1, Wmin 300, Wmax 600, Tmin 6000
     t["pitw_lb_val_s3"] = dict(src="loop", s=3, b=20, segs=val_pattern(18, 2400, 4800, 48000, 0x5E),
                                expect=dict(kind="VAL", L=1, wmin=2400, wmax=4800, tmin=48000))
-    # THE SEPARATION BOUNDARY (b > a + a/2), s = 2 (4 cycles a tick), widths multiples of 4 (exact
-    # ticks): a = 40 ticks; b = 61 ticks -> BIN; b = 60 ticks = a + a/2 exactly -> NOT BIN, and the
-    # lows vary (no fixed period / other level) -> no width record at all
+    # THE v2.1 SEPARATION BOUNDARY (b > a + a/2), s = 2 (4 cycles a tick), widths multiples of 4 (exact
+    # ticks): a = 40 ticks; b = 61 ticks -> BIN on v2.1; b = 60 ticks = a + a/2 exactly -> NOT BIN, and
+    # the lows vary (no fixed period / other level) -> no width record at all.
+    # (V21-9 = v2.2, LOCKED 12-15) a's band is now [0.5625 a, 1.6875 a) = [22.5, 67.5) ticks: 61 AND 60
+    # are both inside it (one population), so BOTH configs now give NO width record (record c8...2f0000,
+    # class 6 why 2, byte-identical to sep_out's); sep_in's expectation moved BIN -> None (the golden
+    # and the RTL, 12-15). The patterns are unchanged (the feeds are the v2.1 ones): neither config sits on
+    # V21-9's boundary any more (b >= 1.6875 a plus the gap tests); the names are kept for the records
     t["pitw_lb_sep_in_s2"] = dict(src="loop", s=2, b=15,
                                   segs=alt_pattern(24, 160, 244, 200, 440, 0x3A),
-                                  expect=dict(kind="BIN", L=1, lo=[160], hi=[244]))
+                                  expect=None)
     t["pitw_lb_sep_out_s2"] = dict(src="loop", s=2, b=15,
                                    segs=alt_pattern(24, 160, 240, 200, 440, 0x3A),
                                    expect=None)
@@ -148,12 +156,16 @@ def _tests():
     t["pitw_pico_bin_s0"] = dict(src="pico", s=0, b=16,
                                  segs=alt_pattern(32, 1500, 3000, 1500, 4500, 0x11),
                                  expect=dict(kind="BIN", L=1, lo=[600], hi=[1200]))
-    # s = 3, AT THE BOUNDARY, inside: a = 40 ticks (320 cycles = 800 PIO), b = 63 ticks (504 cycles =
-    # 1260 PIO) = 1.575 a, 3 ticks inside the separation (b > 60) -> BIN
+    # s = 3, AT THE v2.1 BOUNDARY, inside: a = 40 ticks (320 cycles = 800 PIO), b = 63 ticks (504 cycles =
+    # 1260 PIO) = 1.575 a, 3 ticks inside the separation (b > 60) -> BIN on v2.1.
+    # (V21-9 = v2.2, LOCKED 12-15) 63 ticks is inside a's band [0.5625 a, 1.6875 a) = [22.5, 67.5): one
+    # population -> NO width record (the golden 40 / 40 over Pico phases at the board's start, UNKNOWN 2 or
+    # LEVEL_CODE; the v2.1 golden: BIN 40 / 40). Expectation moved BIN -> None; the step is unchanged
     t["pitw_pico_edge_in_s3"] = dict(src="pico", s=3, b=15,
                                      segs=alt_pattern(32, 800, 1260, 1250, 3750, 0x22),
-                                     expect=dict(kind="BIN", L=1, lo=[320], hi=[504]))
-    # s = 3, outside: b = 57 ticks (456 cycles = 1140 PIO) < 60 -> no width record
+                                     expect=None)
+    # s = 3, outside: b = 57 ticks (456 cycles = 1140 PIO) < 60 -> no width record (V21-9: inside a's band,
+    # one population -> still no width record)
     t["pitw_pico_edge_out_s3"] = dict(src="pico", s=3, b=15,
                                       segs=alt_pattern(32, 800, 1140, 1250, 3750, 0x22),
                                       expect=None)
