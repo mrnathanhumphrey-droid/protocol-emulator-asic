@@ -42,9 +42,22 @@
   "loop": false,
   "seconds": null,
   "capture": {
-    "file": "DSLogic U3Pro16-la-261214-163114.dsl",
+    "file": "fpga/bench/switchboard/captures/nec_carrier_full_2026-12-14_hwsb4_run4_10mhz.dsl",
     "sha256": "06c7769460984dd1ff367584b2a318e45816832b3e829b1673affb1c6a60c8d9",
-    "judged": "2026-12-14T16:36:17",
+    "judged": "2026-12-15T11:13:35",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c3cb0f53982b004eb37892248eb2ae03125c936e2d84a3fb71788d10077ade88",
+        "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+        "fpga/sim/bench_progs.py": "d0d798e8cabb6964f555b59b5b55a141bd2bde834f0891e65250fdb7ff7e3999"
+      },
+      "commit": "c308710",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/host/part_judges.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
     "samplerate_hz": 10000000.0,
     "samples": 2000896,
     "probes": {
@@ -91,7 +104,9 @@
         }
       }
     ],
-    "verdict": "PASS"
+    "verdict": "PASS",
+    "note": "B7 run 4 (10 MHz). capture.file held DSView's name 'DSLogic U3Pro16-la-261214-163114.dsl' (sha256 06c77694... = captures/nec_carrier_full_2026-12-14_hwsb4_run4_10mhz.dsl): linked to the repo path, re-judged by the current judge; verdicts unchanged.",
+    "dsview_file": "DSLogic U3Pro16-la-261214-163114.dsl"
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
@@ -127,5 +142,69 @@
   "problems": [],
   "verdict": "PASS",
   "frames": null,
-  "capture_verdict": "PASS"
+  "capture_verdict": "PASS",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-15T11:13:35",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": "PASS",
+      "judge_commit": "ab36531 (inferred: judged 2026-12-14T16:36:17 by the capture_judge.py / bench_progs.py committed in ab36531 at 16:36:30)",
+      "note": "B7 run 4 (10 MHz). capture.file held DSView's name 'DSLogic U3Pro16-la-261214-163114.dsl' (sha256 06c77694... = captures/nec_carrier_full_2026-12-14_hwsb4_run4_10mhz.dsl): linked to the repo path, re-judged by the current judge; verdicts unchanged.",
+      "capture_section": {
+        "file": "DSLogic U3Pro16-la-261214-163114.dsl",
+        "sha256": "06c7769460984dd1ff367584b2a318e45816832b3e829b1673affb1c6a60c8d9",
+        "judged": "2026-12-14T16:36:17",
+        "samplerate_hz": 10000000.0,
+        "samples": 2000896,
+        "probes": {
+          "0": 1,
+          "1": 0
+        },
+        "bursts": [
+          {
+            "t_ms": 20.012,
+            "cycles": 4126961,
+            "problems": [],
+            "units": 121,
+            "sigrok": [
+              "AGC pulse",
+              "Long pause",
+              "Leader code",
+              "0",
+              "0",
+              "0"
+            ],
+            "carrier_periods": 1035,
+            "carrier_mean": 1579.994,
+            "receiver_sigrok": [
+              "Address: 0x00",
+              "Address#: 0xFF",
+              "Command: 0x45",
+              "Command#: 0xBA"
+            ],
+            "widths_ns_pin1": {
+              "13100": 703,
+              "13200": 1402,
+              "566100": 6,
+              "566200": 10,
+              "1698500": 15
+            },
+            "widths_ns_pin0": {
+              "534900": 3,
+              "596400": 3,
+              "596600": 3,
+              "596900": 3,
+              "597000": 5,
+              "1667800": 3,
+              "1668100": 3
+            }
+          }
+        ],
+        "verdict": "PASS"
+      }
+    }
+  ],
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
 }

@@ -198,7 +198,7 @@
         "got_us": 800.0
       },
       "V2": 0,
-      "selfcheck": "MISMATCH"
+      "selfcheck": "differs (expected: the first 2 records + the 3rd interval are stage 3's bytes 128..135) -- information only"
     },
     "sim_record": "c3800000012c02581770"
   },
@@ -231,9 +231,70 @@
     }
   },
   "part": {},
-  "problems": [
-    "self-check: records 40..119 000000000000000000000000000000000000000000000000000000000000c3800000012c0258177000000000000000000000000000000000000000000000000000000000000000000000000000000000 != the golden on the chip's own stored capture 000000000000000000000000000000000000000000000000000000000000c380000001370258177000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "history": [
+    {
+      "replaced": "2026-12-15T11:13:37",
+      "verdict": "FAIL",
+      "problems": [
+        "self-check: records 40..119 000000000000000000000000000000000000000000000000000000000000c3800000012c0258177000000000000000000000000000000000000000000000000000000000000000000000000000000000 != the golden on the chip's own stored capture 000000000000000000000000000000000000000000000000000000000000c380000001370258177000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      ],
+      "pitw_judge": {
+        "s": 3,
+        "truncated": false,
+        "wire": 3,
+        "record": "c3800000012c02581770",
+        "width": "VAL",
+        "claim": "VAL",
+        "wmin": {
+          "got_ticks": 300,
+          "want_ticks": [
+            300.0,
+            300.0
+          ],
+          "tol": 1.0,
+          "got_us": 40.0
+        },
+        "wmax": {
+          "got_ticks": 600,
+          "want_ticks": [
+            600.0,
+            600.0
+          ],
+          "tol": 1.0,
+          "got_us": 80.0
+        },
+        "tmin": {
+          "got_ticks": 6000,
+          "want_ticks": [
+            6000.0,
+            6000.0
+          ],
+          "tol": 1.0,
+          "got_us": 800.0
+        },
+        "V2": 0,
+        "selfcheck": "MISMATCH"
+      },
+      "judge_commit": "2088ee7 (the record's provenance: bench.pitw_verdict with pitw.selfcheck as a pass criterion, before 81d6f3f)",
+      "note": "B19: the run's only problem was the self-check (the golden on the stored capture vs the chip's records 40..119), then a pass criterion. 81d6f3f found the self-check wrong (stage 3 writes 8 bytes at store 128..135 over the capture head) and made it information only; a4ff516 reports this run PASS (its width record == sim_record byte for byte). Re-judged offline from the stored store by the current steps of bench.pitw_verdict."
+    }
   ],
-  "verdict": "FAIL",
-  "frames": null
+  "chip_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py",
+  "judge": {
+    "files": {
+      "fpga/host/pitw.py": "a08c3e297c3f007620bcfd3bd25b6140ea970a0f8568a541dc1865f68ffe3677",
+      "fpga/host/capture_judge.py": "c3cb0f53982b004eb37892248eb2ae03125c936e2d84a3fb71788d10077ade88"
+    },
+    "commit": "c308710",
+    "uncommitted": [
+      "fpga/host/capture_judge.py"
+    ],
+    "bench_py_at_head": "aca97f6293a6f729e796eecca8ed1825c68e4eb5",
+    "path": "bench.pitw_verdict's steps (HEAD) on rec.pitw.store, offline: pitw.judge + pitw.selfcheck (information) + sim_record",
+    "when": "2026-12-15T11:13:37"
+  }
 }

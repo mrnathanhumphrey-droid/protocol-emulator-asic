@@ -317,12 +317,26 @@ def w25q_data(pc, cfg):
 #: NEC timing (562.5 us units) in the receive program's samples (fpga/sim/bench_progs.NecReceive:
 #: one sample every 8,438 cycles at 60 MHz = a quarter unit)
 NEC_SAMPLES_PER_UNIT = 4.0
+#: THE LEADER'S SPACE, in units, and its bands. A frame's is 8 (4.5 ms), a repeat code's 4 (2.25 ms),
+#: each +- NEC_SPACE_TOL: the sampling's quarter unit and the TSOP38238's pulse distortion (a few
+#: carrier cycles, ~0.3 unit) both fit well inside 1. ⛔ 12-15: the frame's band was +- 2 units
+#: (near(x, 8, 0.25)), which took the Pico's broken repeat -- ir_remote.py repeat_words(bad=True):
+#: 129 carrier cycles = 3.395 ms = NEC_BADREPEAT_SPACE units -- as a frame's leader and then
+#: failed it as "bit 0: space". Between the two bands (5..7 units) nothing is a valid NEC leader.
+NEC_FRAME_SPACE, NEC_REPEAT_SPACE, NEC_SPACE_TOL = 8.0, 4.0, 1.0
+NEC_BADREPEAT_SPACE = 129 / 38000.0 / 562.5e-6
+#: a 'badrepeat' fault run: each broken repeat's space within this of NEC_BADREPEAT_SPACE (it stays
+#: inside the gap between the bands: 6.04 +- 0.75 = 5.29 .. 6.79)
+NEC_BADREPEAT_TOL = 0.75
 
 
 def nec_decode(samples, spu=NEC_SAMPLES_PER_UNIT, active_low=True):
-    """samples (0/1, in time order) -> [frames]; a frame = dict(addr, naddr, cmd, ncmd, ok, why).
-    Run lengths in units: leader mark 16 (+-25 %), space 8; a bit = mark 1 + space 1 (0) or 3 (1);
-    32 bits LSB first; a REPEAT code (mark 16, space 4, mark 1) is reported as such."""
+    """samples (0/1, in time order) -> [frames]; a frame = dict(kind, repeat, ok, why, ...).
+    Run lengths in units: leader mark 16 (+-25 %), then its space: 8 +- 1 a FRAME (a bit = mark 1 +
+    space 1 (0) or 3 (1); 32 bits LSB first; addr, naddr, cmd, ncmd), 4 +- 1 a REPEAT code (then a
+    1-unit mark). A leader whose space is in neither band is reported, never skipped: kind
+    "badrepeat" when it is followed by a repeat code's 1-unit mark and then silence (a broken
+    repeat: ir_remote.py 'badrepeat'), else kind "badleader". `space` = the leader's space, units."""
     mark = [(1 - s) if active_low else s for s in samples]
     runs = []
     for v in mark:
@@ -332,19 +346,34 @@ def nec_decode(samples, spu=NEC_SAMPLES_PER_UNIT, active_low=True):
             runs.append([v, 1])
     u = [(v, n / spu) for v, n in runs]
     near = lambda x, want, tol=0.3: abs(x - want) <= max(tol * want, 0.6)
+    in_band = lambda x, want: abs(x - want) <= NEC_SPACE_TOL
+    # after a repeat code's 1-unit mark: silence (a long space, or the end of the samples)
+    silent = lambda k: k >= len(u) or (u[k][0] == 0 and (u[k][1] >= NEC_FRAME_SPACE or k == len(u) - 1))
     frames, i = [], 0
     while i < len(u) - 1:
         if u[i][0] == 1 and near(u[i][1], 16, 0.25) and u[i + 1][0] == 0:
-            if near(u[i + 1][1], 4, 0.3) and i + 2 < len(u) and u[i + 2][0] == 1 and near(u[i + 2][1], 1):
-                frames.append(dict(repeat=True, ok=True))
-                i += 3
+            sp = u[i + 1][1]
+            tail = i + 2 < len(u) and u[i + 2][0] == 1 and near(u[i + 2][1], 1)
+            if in_band(sp, NEC_REPEAT_SPACE):
+                frames.append(dict(kind="repeat", repeat=True, ok=bool(tail), space=sp,
+                                   why=None if tail else "repeat code: no 1-unit mark after its "
+                                                         "%.2f-unit space" % sp))
+                i += 3 if tail else 2
                 continue
-            if not near(u[i + 1][1], 8, 0.25):
-                # a leader followed by neither a frame's 4.5 ms nor a repeat's 2.25 ms space (a bad
-                # repeat code: ir_remote.py 'badrepeat'): reported, never silently skipped
-                frames.append(dict(repeat=False, ok=False, why="leader then a %.2f-unit space"
-                                   % u[i + 1][1]))
-                i += 2
+            if not in_band(sp, NEC_FRAME_SPACE):
+                # a leader followed by neither a frame's 4.5 ms (8 units) nor a repeat's 2.25 ms (4)
+                # space: reported, never silently skipped
+                if tail and silent(i + 3):
+                    frames.append(dict(kind="badrepeat", repeat=True, ok=False, space=sp,
+                                       why="broken repeat code: leader, a %.2f-unit space (a repeat's "
+                                           "is %g, a frame's %g), the 1-unit mark"
+                                           % (sp, NEC_REPEAT_SPACE, NEC_FRAME_SPACE)))
+                    i += 3
+                else:
+                    frames.append(dict(kind="badleader", repeat=False, ok=False, space=sp,
+                                       why="leader then a %.2f-unit space (a frame's is %g, a "
+                                           "repeat's %g)" % (sp, NEC_FRAME_SPACE, NEC_REPEAT_SPACE)))
+                    i += 2
                 continue
             bits, j, why = [], i + 2, None
             while len(bits) < 32 and j + 1 < len(u):
@@ -364,7 +393,7 @@ def nec_decode(samples, spu=NEC_SAMPLES_PER_UNIT, active_low=True):
                 if not (j < len(u) and u[j][0] == 1 and near(u[j][1], 1)):
                     why = "no stop mark"
             byt = [sum(bits[8 * k + b] << b for b in range(8)) for k in range(len(bits) // 8)]
-            f = dict(repeat=False, bytes=byt, why=why)
+            f = dict(kind="frame", repeat=False, bytes=byt, why=why, space=sp)
             if len(byt) == 4:
                 f.update(addr=byt[0], naddr=byt[1], cmd=byt[2], ncmd=byt[3])
             f["ok"] = why is None and len(byt) == 4 and byt[0] ^ byt[1] == 0xFF and byt[2] ^ byt[3] == 0xFF
@@ -377,26 +406,54 @@ def nec_decode(samples, spu=NEC_SAMPLES_PER_UNIT, active_low=True):
 
 def nec_rx(pc, cfg):
     """fpga/sim/bench_progs.NecReceive: the PC's bytes are the chip's samples of the TSOP output,
-    8 a byte, LSB = the earliest. Pass: at least one whole NEC frame decodes with both complements
-    right and address / command == cfg["nec_expect"] (default 00 / 45: fpga/bench/pico/ir_remote.py),
-    and no frame decodes wrong (a repeat code is allowed)."""
+    8 a byte, LSB = the earliest. CLEAN pass: at least one whole NEC frame decodes with both
+    complements right and address / command == cfg["nec_expect"] (default 00 / 45:
+    fpga/bench/pico/ir_remote.py), no frame decodes wrong, no broken leader / repeat (a valid repeat
+    code is allowed).
+    THE FAULT cfg["nec_badrepeat"] (`bench.py run --fault badrepeat`; ir_remote.main('badrepeat'):
+    one frame, then repeat codes whose space is 3.4 ms instead of 2.25): pass only if >= 1 broken
+    repeat is decoded AS one (kind "badrepeat", its space NEC_BADREPEAT_SPACE +- NEC_BADREPEAT_TOL),
+    NO valid repeat code is decoded (one would be the fault not sent, or a receiver that accepts
+    it), and every whole frame seen is right. A good frame is not required: the window (279 ms)
+    catches the remote's first frame only when the run starts before the Pico."""
     want = cfg.get("nec_expect") or [0x00, 0x45]
+    fault = bool(cfg.get("nec_badrepeat"))
     samples = [(b >> k) & 1 for b in pc for k in range(8)]
     fr = nec_decode(samples)
-    good = [f for f in fr if not f["repeat"] and f["ok"]]
+    good = [f for f in fr if f["kind"] == "frame" and f["ok"]]
+    bad = [f for f in fr if f["kind"] in ("frame", "badleader") and not f["ok"]]
+    reps = [f for f in fr if f["kind"] == "repeat" and f["ok"]]
+    badreps = [f for f in fr if f["kind"] == "badrepeat" or (f["kind"] == "repeat" and not f["ok"])]
     p = []
-    if not good:
+    if not good and not fault:
         p.append("no whole NEC frame decoded from %d samples (%s)" % (len(samples),
                  [f.get("why") for f in fr][:3] or "no leader"))
-    bad = [f for f in fr if not f["repeat"] and not f["ok"]]
     if bad:
         p.append("%d NEC frame(s) decoded wrong: %s" % (len(bad), [f.get("why") or f.get("bytes") for f in bad][:3]))
     wrong = [f for f in good if [f["addr"], f["cmd"]] != list(want)]
     if wrong:
         p.append("decoded address / command %s, want %02X / %02X"
                  % (["%02X/%02X" % (f["addr"], f["cmd"]) for f in wrong][:3], want[0], want[1]))
-    return p, dict(frames=len([f for f in fr if not f["repeat"]]), repeats=len([f for f in fr if f["repeat"]]),
-                   good=len(good), samples=len(samples))
+    if fault:
+        if not badreps:
+            p.append("the badrepeat fault: no broken repeat code decoded (%d valid repeats, %d frames)"
+                     % (len(reps), len(good)))
+        off = [f for f in badreps if f["kind"] != "badrepeat"
+               or abs(f["space"] - NEC_BADREPEAT_SPACE) > NEC_BADREPEAT_TOL]
+        if off:
+            p.append("the badrepeat fault: %d broken repeat(s) not the remote's (space %s units, want "
+                     "%.2f +- %.2f): %s" % (len(off), ["%.2f" % f["space"] for f in off][:3],
+                                            NEC_BADREPEAT_SPACE, NEC_BADREPEAT_TOL,
+                                            [f.get("why") for f in off][:2]))
+        if reps:
+            p.append("the badrepeat fault: %d VALID repeat code(s) decoded (the fault wants every repeat "
+                     "broken)" % len(reps))
+    elif badreps:
+        p.append("%d broken repeat code(s): %s" % (len(badreps), [f.get("why") for f in badreps][:2]))
+    return p, dict(frames=len([f for f in fr if not f["repeat"]]), repeats=len(reps),
+                   broken_repeats=len(badreps), good=len(good), samples=len(samples),
+                   broken_repeat_space=["%.2f" % f["space"] for f in badreps][:4] or None,
+                   fault="badrepeat" if fault else None)
 
 
 def uart_pattern(k):
@@ -404,48 +461,161 @@ def uart_pattern(k):
     return (37 * k + 5) & 0xFF
 
 
-def uart_rx(pc, cfg):
-    """fpga/sim/bench_progs.UartRx (test/uart_rx.py): two PC bytes a frame -- the data, then
-    {stop, d7..d1}. Pass: >= cfg["uart_min"] (default 8) frames; every frame's stop bit 1 and its
-    second byte consistent with the first (d7..d1); the data the sender's pattern, consecutive.
-    The first frame may be skipped (the window opened mid-frame on the bench). With
-    cfg["uart_badstop"] = True (the fault): EXACTLY ONE framing error is wanted, the rest good."""
-    pairs = [(pc[i], pc[i + 1]) for i in range(0, len(pc) - 1, 2)]
-    p, det = [], dict(frames=len(pairs))
+#: THE PICO'S UART FAULTS (fpga/bench/pico/uart_sender.py, FAULT_EVERY = 50): sender frame k --
+#: counted from the sender's start -- is faulted when k % 50 == 49. 'badstop': that frame's stop
+#: bit is 0. 'break': BEFORE that frame, the line LOW for 60 bit times, then 20 idle bits, then the
+#: frame itself (the break is INSERTED: no frame is lost). The bench window (279.6 ms) opens at an
+#: arbitrary phase of the stream, so it holds about frames / 50 faults on one lattice.
+UART_FAULT_EVERY = 50
+
+
+def _uart_judge(recs, partial, cfg, gap_default):
+    """THE SHARED RULE of uart_rx / uart_rec on the chip's records, each (data, start sample, stop
+    sample, consistent). What the chip records (src/pe_engine.v: a one-pin ARM fires on an EDGE --
+    `arm_raw` = pin_fall -- so a line held low cannot re-trigger it):
+      a good frame      the data, start 0, stop 1
+      a 'badstop' frame the data (still the sender's), stop 0
+      a 'break'         ONE record of data 00, start 0, stop 0 (every sample inside the 60-bit
+                        low); the ARM then waits for the NEXT fall -- frame k's start bit
+    The walk: the first record anchors the sender's index k (the pattern 37k + 5 is one-to-one mod
+    256); every later frame must be k + 1 -- across a break too (cfg uart_break_lost: frames a break
+    REPLACES; 0 = the Pico's, which inserts it; tb_bench_core's PEER 16 replaces 2). The first record
+    is dropped when the walk without it has fewer errors (the window opened mid-frame: the ARM took a
+    data bit's fall). A trailing partial record (the window closed mid-frame) is kept only if its
+    bytes are the next frame's.
+    CLEAN (no fault flag): every stop 1 -- a framing error or a break fails the run.
+    FAULT (uart_badstop / uart_break): every framing error (badstop) / break record (break) sits on
+    ONE lattice of UART_FAULT_EVERY sender frames (consecutive faults exactly 50 apart), every
+    lattice point inside the frames caught has its fault (a break just before the first frame or
+    after the last is optional: the window may have opened / closed inside it), the count is within
+    +-1 of (frames caught) / 50, and every other record is a good frame of the pattern."""
     seq = cfg.get("uart_seq")                   # a repeating message instead of the 37k + 5 pattern
     pat = (lambda k: seq[k % len(seq)]) if seq else uart_pattern
-    if len(pc) % 2:
-        p.append("an odd number of PC bytes (%d): a frame's second byte is missing" % len(pc))
-    if not pairs:
-        return p + ["no frame received"], det
-    # the sender's index of the first plausible frame (0 or 1: a mid-frame start)
+    mod = len(seq) if seq else 256
     inv = {}
-    for k in range(256 if not seq else len(seq)):
+    for k in range(mod):
         inv.setdefault(pat(k), k)
-    start = 0 if pairs[0][0] in inv and (pairs[0][1] & 0x7F) == pairs[0][0] >> 1 else 1
-    use = pairs[start:]
-    det["skipped_first"] = bool(start)
-    if len(use) < int(cfg.get("uart_min", 8)):
-        p.append("%d whole frames, want >= %d" % (len(use), int(cfg.get("uart_min", 8))))
-    ferr = [i for i, (d, s) in enumerate(use) if not s & 0x80]
-    incons = [i for i, (d, s) in enumerate(use) if (s & 0x7F) != d >> 1]
-    det.update(framing_errors=len(ferr), first=("%02X" % use[0][0]) if use else None)
-    if incons:
-        p.append("frames %s: the stop byte's d7..d1 differ from the data byte" % incons[:4])
-    if cfg.get("uart_badstop"):
-        if len(ferr) != 1:
-            p.append("%d framing errors, the fault wants exactly 1" % len(ferr))
-    elif ferr:
-        p.append("framing errors at frames %s" % ferr[:4])
-    if use and use[0][0] in inv:
-        k0 = inv[use[0][0]]
-        bad = [i for i, (d, _s) in enumerate(use) if d != pat(k0 + i)]
-        if bad:
-            p.append("%d of %d bytes break the sender's pattern (first at frame %d: %02X, want %02X)"
-                     % (len(bad), len(use), bad[0], use[bad[0]][0], pat(k0 + bad[0])))
-    else:
-        p.append("the first byte %s is not the sender's" % (("%02X" % use[0][0]) if use else None))
+    badstop, brk = bool(cfg.get("uart_badstop")), bool(cfg.get("uart_break"))
+    every = int(cfg.get("uart_fault_every", UART_FAULT_EVERY))
+    lost = int(cfg.get("uart_break_lost", 0))
+    p, det = [], dict(records=len(recs))
+    if not recs:
+        return p + ["no frame received"], det
+
+    #: the walk's error classes, one problem line each (capture_judge filters the framing line out
+    #: when it judges the wire's own records: a pattern error must never share it)
+    ERR = (("pattern", "the data break the sender's pattern"), ("framing", "framing errors (stop 0)"),
+           ("break", "BREAK records (data 00, stop 0) with no break fault"),
+           ("start", "the start sample reads 1"), ("cons", "the stop byte's d7..d1 differ from the data"))
+
+    def walk(s):
+        ev, k, after = [], None, False
+        errs = {c: [] for c, _t in ERR}
+        for i in range(s, len(recs)):
+            d, st, sp, cons = recs[i]
+            if brk and d == 0 and st == 0 and sp == 0:
+                ev.append(["break", None if k is None else k + 1, i])
+                after = True
+                continue
+            if d == 0 and st == 0 and sp == 0 and not (k is not None and pat(k + 1) == 0):
+                # a BREAK's record with no break fault flag: one error, and the walk is not re-anchored
+                errs["break"].append("record %d" % i)
+                continue
+            if k is None:
+                if d not in inv:
+                    errs["pattern"].append("record %d: data %02X is not the sender's" % (i, d))
+                    continue
+                k = inv[d]
+                for e in ev:                    # a break before the first frame caught
+                    if e[1] is None:
+                        e[1] = k - lost
+            else:
+                want = k + 1 + (lost if after else 0)
+                if d != pat(want):
+                    errs["pattern"].append("record %d: data %02X, the sender's next is %02X%s"
+                                           % (i, d, pat(want), " (after a break)" if after else ""))
+                    k = want + ((inv[d] - want) % mod if d in inv else 0)
+                else:
+                    k = want
+            after = False
+            if st:
+                errs["start"].append("record %d (data %02X)" % (i, d))
+            if not cons:
+                errs["cons"].append("record %d (data %02X)" % (i, d))
+            if not sp:
+                if badstop:
+                    ev.append(["badstop", k, i])
+                else:
+                    errs["framing"].append("record %d (data %02X)" % (i, d))
+            ev.append(["frame", k, i])
+        return dict(ev=ev, errs=errs, nerr=sum(len(v) for v in errs.values()), k=k, after=after, start=s)
+
+    w = walk(0)
+    if len(recs) > 1:
+        w1 = walk(1)
+        if w1["nerr"] < w["nerr"]:
+            w = w1
+    det["skipped_first"] = bool(w["start"])
+    ks = [e[1] for e in w["ev"] if e[0] == "frame"]
+    det.update(frames=len(ks), framing_errors=sum(1 for d, _a, sp, _c in recs[w["start"]:] if not sp),
+               first=("%02X" % pat(ks[0])) if ks else None)
+    if len(ks) < int(cfg.get("uart_min", 8)):
+        p.append("%d whole frames, want >= %d" % (len(ks), int(cfg.get("uart_min", 8))))
+    for c, txt in ERR:
+        if w["errs"][c]:
+            p.append("%s: %d record(s), %s" % (txt, len(w["errs"][c]), w["errs"][c][:4]))
+    # the window closed mid-frame: the partial record's bytes must be the next frame's
+    if partial is not None:
+        det["trailing_partial"] = list(partial)
+        nxt = None if w["k"] is None else pat(w["k"] + 1 + (lost if w["after"] else 0))
+        pst, pd = partial
+        if pst or (pd is not None and pd != nxt and not (brk and pd == 0)):
+            p.append("a trailing partial record %s is not the sender's next frame (%s)"
+                     % (partial, None if nxt is None else "%02X" % nxt))
+    if not ks:
+        return p, det
+    k0, k1 = ks[0], ks[-1]
+    span = k1 - k0 + 1
+    det.update(span=span)
+    if cfg.get("run_cycles"):                   # information: what a full window holds
+        T = 521                                 # 115200 at the board's 60 MHz (bench_progs.UartRx)
+        cap = int(cfg["run_cycles"]) / ((10 + int(cfg.get("uart_gap", gap_default))) * T)
+        det["window_capacity_frames"] = round(cap)
+    if not (badstop or brk):
+        return p, det
+    name = "framing error" if badstop else "break"
+    faults = sorted(e[1] for e in w["ev"] if e[0] in ("badstop", "break") and e[1] is not None)
+    det.update(fault="badstop" if badstop else "break", faults=len(faults),
+               fault_at=[j - k0 for j in faults][:30], fault_expect=round(span / float(every), 2))
+    if not faults:
+        return p + ["the %s fault: no %s seen in %d frames (the sender's every %d -> about %.1f)"
+                    % (det["fault"], name, span, every, span / float(every))], det
+    gaps = sorted(set(b - a for a, b in zip(faults, faults[1:])))
+    if any(g != every for g in gaps):
+        p.append("the %s fault: %ss %s frames apart, want every %d (frames %s, relative)"
+                 % (det["fault"], name, gaps, every, [j - k0 for j in faults][:12]))
+    lo = k0 + (1 if brk else 0)
+    missing = [j for j in range(lo, k1 + 1) if (j - faults[0]) % every == 0 and j not in faults]
+    if missing:
+        p.append("the %s fault: no %s at sender frame(s) %s (relative) on the %d-frame lattice"
+                 % (det["fault"], name, [j - k0 for j in missing][:8], every))
+    if abs(len(faults) - span / float(every)) > 1:
+        p.append("the %s fault: %d %ss in %d frames, want %.1f +- 1"
+                 % (det["fault"], len(faults), name, span, span / float(every)))
     return p, det
+
+
+def uart_rx(pc, cfg):
+    """fpga/sim/bench_progs.UartRx (test/uart_rx.py): two PC bytes a frame -- the data, then
+    {stop, d7..d1} (the stop SHIFTIN shifts the data register right once). Pass: >= cfg["uart_min"]
+    (default 8) frames and `_uart_judge`'s rule: the data the sender's pattern, consecutive; clean:
+    every stop 1; the faults (cfg uart_badstop / uart_break: `bench.py run --fault badstop|break`)
+    on the Pico's 50-frame lattice. A break is ONE record (00, 00): the 8 samples and the stop all
+    inside the 60-bit low."""
+    n = len(pc) // 2
+    recs = [(pc[2 * i], 0, pc[2 * i + 1] >> 7, (pc[2 * i + 1] & 0x7F) == pc[2 * i] >> 1) for i in range(n)]
+    partial = (0, pc[-1]) if len(pc) % 2 else None
+    return _uart_judge(recs, partial, cfg, 20)
 
 
 #: the bench's CAN frame (fpga/sim/bench_progs.CanAck): ID 123h, DLC 2, data A5 5A; its 50
@@ -470,90 +640,153 @@ def can_frame_bits(can_id=CAN_ID, data=CAN_DATA):
     return b + [(c >> (14 - k)) & 1 for k in range(15)]
 
 
+def can_stuff(bits):
+    """CAN bit stuffing (ISO 11898-1): after 5 equal bits, one of the opposite level"""
+    out, run, last = [], 0, None
+    for b in bits:
+        out.append(b)
+        run = run + 1 if b == last else 1
+        last = b
+        if run == 5:
+            out.append(1 - b)
+            last, run = 1 - b, 1
+    return out
+
+
+def can_chip_destuff(wire, n):
+    """THE CHIP'S CAN-MODE DESTUFFER (src/pe_engine.v CAN mode: at the SOF `can_prev` = 1, `can_run`
+    = 0; after 5 equal bits the next sample is the STUFF SLOT -- dropped whatever its level (a level
+    equal to the run sets STUFF_ERR, which the bench program does not read) and it starts the next
+    run): the first n data bits it shifts in from `wire` (SOF first)"""
+    prev, run, out = 1, 0, []
+    for b in wire:
+        if len(out) == n:
+            break
+        if run == 5:
+            run, prev = 1, b
+            continue
+        run = run + 1 if b == prev else 1
+        prev = b
+        out.append(b)
+    return out
+
+
+#: fpga/bench/pico/can_frames.py's modes, as `bench.py run --fault` names them (config can_frames)
+CAN_PICO_FAULTS = ("badcrc", "stuff", "fast", "slow")
+
+
+def can_pico_fault_bits(mode, can_id=CAN_ID, data=CAN_DATA):
+    """the destuffed bits SOF..CRC the chip records for can_frames.py's CORRUPTED frame (its
+    frame(mode), lines 53-68): 'badcrc' = destuffed bit 25 (a data bit) flipped after the CRC was
+    computed, then stuffed; 'stuff' = the stuffed frame with 6 copies of wire bit 13 inserted at 14 (a
+    stuff error), read through the chip's destuffer"""
+    b = can_frame_bits(can_id, data)
+    if mode == "badcrc":
+        b = b[:25] + [1 - b[25]] + b[26:]
+        return b
+    if mode == "stuff":
+        w = can_stuff(b)
+        w = w[:14] + [w[13]] * 6 + w[14:]
+        return can_chip_destuff(w + [1] * 13, len(b))
+    raise ValueError("no corrupted frame for mode %r" % mode)
+
+
+def can_pack(bits):
+    """the chip's pushes of a frame's bits (LSB first, 8 a push; the last push's r bits in its top
+    r bits, its low bits 0 here -- on the chip they are the register's leftovers)"""
+    nb = len(bits)
+    r = nb % 8 or 8
+    out = [0] * ((nb + 7) // 8)
+    for k, b in enumerate(bits):
+        out[k // 8] |= b << ((k % 8) if k < nb - r else (8 - r) + (k - (nb - r)))
+    return bytes(out)
+
+
 def can_rx(pc, cfg):
     """fpga/sim/bench_progs.CanAck: the PC gets each received frame's destuffed bits SOF..CRC,
-    LSB-first, 7 bytes a frame (50 bits; the 7th push carries 2 bits, in its top two). Per 7-byte group: the bits; its CRC15 recomputed here
-    (ISO 11898-1: x^15+x^14+x^10+x^8+x^7+x^4+x^3+1, init 0, over SOF..data) == the frame's; the
-    ID / DLC / data == the dongle's frame. Pass: >= cfg["can_good"] (default 1) good frames and,
-    unless cfg["can_fault"], none bad. (Whether the DONGLE saw our ACK is the dongle's own
-    report on the PC -- its TX-OK / no ACK-error counters -- recorded beside this verdict.)"""
-    want = can_frame_bits(cfg.get("can_id", CAN_ID), tuple(cfg.get("can_data", CAN_DATA)))
+    LSB-first, 7 bytes a frame (50 bits; the 7th push carries 2 bits, in its top two). Per 7-byte
+    group: the bits; its CRC15 recomputed here (ISO 11898-1: x^15+x^14+x^10+x^8+x^7+x^4+x^3+1, init
+    0, over SOF..data) == the frame's; the ID / DLC / data == the bench frame (123h, A5 5A).
+    The first group is dropped when it is neither a good frame nor the fault's and more follow (the
+    window opened mid-frame: the ARM took a data edge for the SOF); a trailing partial group (the
+    window closed mid-frame) must be the first bytes of an expected frame.
+    CLEAN (config can_ack: the dongle in NORMAL mode sends the frame; config can_frames with no
+    --fault, or --fault fast / slow: the Pico's can_frames.py at 0 / +1.5 / -1.5 % bit rate):
+    >= cfg["can_good"] (default 1) good frames, none bad.
+    THE PICO'S CORRUPTED FRAMES (config can_frames, --fault badcrc / stuff: can_fault = the mode):
+    >= cfg["can_good"] (default 1) frames, EVERY one exactly the corrupted frame the chip must
+    record (`can_pico_fault_bits`: CRC BAD), none good. That the chip did NOT ACK them is the
+    Pico's own report (CAN-FRAMES ... 0/n ACKed), recorded beside this verdict.
+    cfg can_fault = True (the simulation's CAN_ARMS): bad frames allowed beside can_good good ones.
+    (Whether the DONGLE saw our ACK is the dongle's own report on the PC -- its TX-OK / no
+    ACK-error counters -- recorded beside this verdict.)"""
+    cid, cdata = cfg.get("can_id", CAN_ID), tuple(cfg.get("can_data", CAN_DATA))
+    want = can_frame_bits(cid, cdata)
+    mode = cfg.get("can_fault")
+    if isinstance(mode, str) and mode not in CAN_PICO_FAULTS:
+        return ["unknown can_fault %r (can_frames.py's modes: %s)" % (mode, CAN_PICO_FAULTS)], {}
+    corrupt = mode in ("badcrc", "stuff")
+    fbits = can_pico_fault_bits(mode, cid, cdata) if corrupt else None
     nb = len(want)
     per = (nb + 7) // 8
     groups = [pc[i:i + per] for i in range(0, len(pc) - per + 1, per)]
-    good, bad = 0, []
     r = nb % 8 or 8                      # the last push's bit count (50 = 6 x 8 + 2)
     # an n-bit LSB-first push shifts in at bit 7: its n bits sit in bits 8-n .. 7 (the low bits
     # are the register's leftovers -- 12-11 sim: the 2-bit tail read 3A, its top bits 00)
     pos = lambda k: (k % 8) if k < nb - r else (8 - r) + (k - (nb - r))
-    for g in groups:
+
+    def kind(g):
         bits = [(g[k // 8] >> pos(k)) & 1 for k in range(nb)]
         crc_ok = can_crc15(bits[:-15]) == sum(b << (14 - k) for k, b in enumerate(bits[-15:]))
         if bits == want and crc_ok:
-            good += 1
-        else:
-            bad.append((g.hex(" ").upper(), "CRC ok" if crc_ok else "CRC BAD"))
+            return "good", crc_ok
+        if fbits is not None and bits == fbits:
+            return "fault", crc_ok
+        return "bad", crc_ok
+    ks = [kind(g) for g in groups]
+    skip = 1 if len(ks) > 1 and ks[0][0] == "bad" else 0
+    good = sum(1 for k, _c in ks[skip:] if k == "good")
+    flt = sum(1 for k, _c in ks[skip:] if k == "fault")
+    bad = [(g.hex(" ").upper(), "CRC ok" if c else "CRC BAD") for g, (k, c) in zip(groups[skip:], ks[skip:])
+           if k == "bad"]
     p = []
-    if good < int(cfg.get("can_good", 1)):
-        p.append("%d good frames, want >= %s" % (good, cfg.get("can_good", 1)))
-    if bad and not cfg.get("can_fault"):
-        p.append("%d frame(s) differ from the dongle's: %s" % (len(bad), bad[:2]))
-    if len(pc) % per:
-        p.append("%d trailing PC bytes (a partial frame)" % (len(pc) % per))
-    return p, dict(frames=len(groups), good=good, bad=len(bad))
+    need = int(cfg.get("can_good", 1))
+    if corrupt:
+        if flt < need:
+            p.append("the %s fault: %d corrupted frame(s) as the Pico sends them, want >= %d" % (mode, flt, need))
+        if good:
+            p.append("the %s fault: %d GOOD frame(s) on the bus (can_frames.py sends only corrupted "
+                     "ones; is the dongle in LISTEN-ONLY?)" % (mode, good))
+        if bad:
+            p.append("the %s fault: %d frame(s) neither good nor the corrupted one: %s" % (mode, len(bad), bad[:2]))
+    else:
+        if good < need:
+            p.append("%d good frames, want >= %s" % (good, need))
+        if bad and mode is not True:
+            p.append("%d frame(s) differ from the bench frame: %s" % (len(bad), bad[:2]))
+    tail = pc[len(groups) * per:]
+    if tail:
+        heads = [can_pack(want)] + ([can_pack(fbits)] if fbits else [])
+        if not any(h[:len(tail)] == tail for h in heads):     # whole pushes only: exact bytes
+            p.append("%d trailing PC bytes %s: not the first bytes of a frame"
+                     % (len(tail), tail.hex(" ").upper()))
+    return p, dict(frames=len(groups), good=good, bad=len(bad), corrupted=flt if corrupt else None,
+                   skipped_first=bool(skip), trailing=len(tail) or None,
+                   fault=mode if isinstance(mode, str) else None)
 
 
 def uart_rec(pc, cfg):
     """fpga/sim/bench_progs.UartRec (the RECOVERED receive, 8N1): THREE PC bytes a frame -- the
     start sample (a 1-bit push: bit 7), the data byte, the stop sample (bit 7). Pass: >= uart_min
-    frames; every start 0; the data the sender's pattern (37 k + 5), consecutive, the first frame
-    skippable (the window opened mid-frame); every stop 1 -- except the faults: uart_badstop wants
-    exactly one stop 0; uart_break wants a BREAK seen (a frame of data 00 with stop 0) and the
-    pattern resumed after it (bytes lost in the break are allowed there only)."""
-    tr = [tuple(pc[i:i + 3]) for i in range(0, len(pc) - 2, 3)]
-    p, det = [], dict(frames=len(tr))
-    if len(pc) % 3:
-        p.append("%d PC bytes: not whole frames of 3" % len(pc))
-    if not tr:
-        return p + ["no frame received"], det
-    inv = {uart_pattern(k): k for k in range(256)}
-    ok0 = lambda t: not (t[0] >> 7) & 1 and t[1] in inv and (t[2] >> 7) & 1
-    start = 0 if ok0(tr[0]) else 1
-    use = tr[start:]
-    det["skipped_first"] = bool(start)
-    if len(use) < int(cfg.get("uart_min", 8)):
-        p.append("%d whole frames, want >= %d" % (len(use), int(cfg.get("uart_min", 8))))
-    bad_start = [i for i, t in enumerate(use) if (t[0] >> 7) & 1]
-    ferr = [i for i, t in enumerate(use) if not (t[2] >> 7) & 1]
-    brk = [i for i, t in enumerate(use) if t[1] == 0x00 and not (t[2] >> 7) & 1]
-    det.update(framing_errors=len(ferr), breaks=len(brk))
-    if bad_start:
-        p.append("frames %s: the start sample reads 1" % bad_start[:4])
-    if cfg.get("uart_break"):
-        if not brk:
-            p.append("no BREAK seen (a frame of data 00 with stop 0)")
-        good = [t for i, t in enumerate(use) if i not in ferr]
-    else:
-        if cfg.get("uart_badstop"):
-            if len(ferr) != 1:
-                p.append("%d framing errors, the fault wants exactly 1" % len(ferr))
-        elif ferr:
-            p.append("framing errors at frames %s" % ferr[:4])
-        good = use
-    seq = [t[1] for t in good]
-    if seq and seq[0] in inv:
-        k0 = inv[seq[0]]
-        # consecutive, except across a break (the sender's frames lost there)
-        ks = [inv.get(b) for b in seq]
-        steps = [(b - a) % 256 for a, b in zip(ks, ks[1:]) if a is not None and b is not None]
-        jumps = [s for s in steps if s != 1]
-        if None in ks or (jumps and not (cfg.get("uart_break") and len(jumps) == 1)):
-            p.append("the data break the sender's pattern (steps %s)" % sorted(set(steps))[:5])
-        det["first"] = "%02X" % seq[0]
-        det["k0"] = k0
-    else:
-        p.append("the first byte is not the sender's")
-    return p, det
+    frames and `_uart_judge`'s rule: every start 0; the data the sender's pattern (37 k + 5),
+    consecutive; clean: every stop 1; the faults (cfg uart_badstop / uart_break: `bench.py run
+    --fault badstop|break`) on the Pico's 50-frame lattice. A break is ONE record (start 0, data 00,
+    stop 0). The simulation's PEER 16 break REPLACES two frames: its arm passes uart_break_lost=2."""
+    n = len(pc) // 3
+    recs = [(pc[3 * i + 1], pc[3 * i] >> 7, pc[3 * i + 2] >> 7, True) for i in range(n)]
+    tail = pc[3 * n:]
+    partial = (tail[0] >> 7, tail[1] if len(tail) > 1 else None) if tail else None
+    return _uart_judge(recs, partial, cfg, 30)
 
 
 #: the RS-485 message (fpga/sim/bench_progs.Rs485.MSG): "RS48"
@@ -727,36 +960,160 @@ def selftest():
                 un += [1] + [0] * (3 if (byte >> i) & 1 else 1)
         return un + [1]
 
-    def nec_pc(units):
-        s = [1] * 40 + [1 - x for x in units for _ in range(4)] + [1] * 60
+    def nec_pc(units, samples=False):
+        s = [1] * 40 + [1 - x for x in units for _ in range(1 if samples else 4)] + [1] * 60
         s += [1] * (-len(s) % 8)
         return bytes(sum(s[i + k] << k for k in range(8)) for i in range(0, len(s), 8))
     assert nec_rx(nec_pc(nec_units(0x00, 0x45)), {})[0] == []
     assert nec_rx(nec_pc(nec_units(0x00, 0x46)), {})[0], "a wrong command passed"
     assert nec_rx(nec_pc(nec_units(0x00, 0x45, ncmd=0xBB)), {})[0], "a bad complement passed"
     assert nec_rx(bytes([0xFF] * 40), {})[0], "silence passed"
-    # UART receive: pairs (data, {stop, d7..d1})
-    ub = lambda k, stop=1: bytes([uart_pattern(k), (stop << 7) | (uart_pattern(k) >> 1)])
-    good = b"".join(ub(k) for k in range(3, 15))
+    # NEC repeat codes, in SAMPLES (4 a unit): ir_remote.py repeat_words -- leader 342 carrier cycles
+    # (64 samples), space 86 (2.26 ms: 16 samples) or, 'badrepeat', 129 (3.395 ms: 24 samples), the
+    # 21-cycle mark (4 samples), then silence to the next element 108 ms on (~770 samples)
+    def rep_s(space):
+        return [1] * 64 + [0] * space + [1] * 4 + [0] * 300
+    fr_s = [x for x in nec_units(0x00, 0x45) for _ in range(4)] + [0] * 300
+    ok2, bad2 = fr_s + rep_s(16) + rep_s(16), fr_s + rep_s(24) + rep_s(24)
+    p, d = nec_rx(nec_pc(ok2, samples=True), {})
+    assert not p and d["repeats"] == 2 and d["good"] == 1, (p, d)
+    fr = nec_decode([1 - x for x in rep_s(24)])
+    assert [f["kind"] for f in fr] == ["badrepeat"] and "broken repeat" in fr[0]["why"], fr
+    assert abs(fr[0]["space"] - NEC_BADREPEAT_SPACE) < NEC_BADREPEAT_TOL, fr
+    p, d = nec_rx(nec_pc(bad2, samples=True), {})
+    assert any("broken repeat" in x for x in p) and not any("bit 0" in x for x in p), (p, d)
+    p, d = nec_rx(nec_pc(bad2, samples=True), dict(nec_badrepeat=True))
+    assert not p and d["broken_repeats"] == 2 and d["good"] == 1, (p, d)
+    p, d = nec_rx(nec_pc(rep_s(24) * 3, samples=True), dict(nec_badrepeat=True))
+    assert not p and d["broken_repeats"] == 3, ("the window caught only repeats", p, d)
+    assert nec_rx(nec_pc(ok2, samples=True), dict(nec_badrepeat=True))[0], "the fault with valid repeats passed"
+    assert nec_rx(nec_pc(fr_s, samples=True), dict(nec_badrepeat=True))[0], "the fault with no repeat passed"
+    assert nec_rx(nec_pc(fr_s + rep_s(24) + rep_s(16), samples=True), dict(nec_badrepeat=True))[0], \
+        "the fault with one valid repeat passed"
+    assert nec_rx(nec_pc(fr_s + rep_s(21), samples=True), dict(nec_badrepeat=True))[0], \
+        "a broken repeat not the remote's (a 5.25-unit space) passed"
+    badlead = [1] * 64 + [0] * 24 + [x for x in nec_units(0x00, 0x45)[24:] for _ in range(4)] + [0] * 300
+    fr = nec_decode([1 - x for x in badlead])
+    assert fr and fr[0]["kind"] == "badleader", fr
+    assert nec_rx(nec_pc(fr_s + badlead, samples=True), {})[0], "a frame with a 6-unit leader space passed"
+    # ---- UART receive (uart_rx: (data, {stop, d7..d1}); uart_rec: (start, data, stop)), the chip's
+    # records of the Pico's uart_sender.py stream from sender frame k0 on
+    def uart_recs(k0, n, mode="ok", rec=False, drop=(), flip=(), lost=0):
+        """-> [(k, kind, bytes)] the chip's records. mode 'ok' / 'badstop' / 'break' (uart_sender.py:
+        frame k faulted at k % 50 == 49; a break is INSERTED before it and is one record); drop:
+        sender frames the chip lost; flip: sender frames whose stop is flipped; lost: frames a break
+        replaces (the simulation's PEER 16: 2)"""
+        out, reg, skip = [], 0, 0
+        for k in range(k0, k0 + n):
+            f = k % UART_FAULT_EVERY == UART_FAULT_EVERY - 1
+            if mode == "break" and f:
+                out.append((k, "break", bytes([reg >> 1, 0, 0]) if rec else b"\x00\x00"))
+                reg, skip = 0, lost
+            if skip:
+                skip -= 1
+                continue
+            if k in drop:
+                continue
+            d = uart_pattern(k)
+            stop = (0 if (mode == "badstop" and f) else 1) ^ (1 if k in flip else 0)
+            # uart_rec: the 1-bit pushes sit in bit 7 over the shift register's leftovers
+            out.append((k, "frame", bytes([reg >> 1, d, (stop << 7) | (d >> 1)]) if rec
+                        else bytes([d, (stop << 7) | (d >> 1)])))
+            reg = (stop << 7) | (d >> 1)
+        return out
+    pcb = lambda rs: b"".join(b for _k, _t, b in rs)
+    good = pcb(uart_recs(3, 12))
     assert uart_rx(good, {})[0] == []
-    assert uart_rx(b"".join(ub(k) for k in (3, 4, 6, 7, 8, 9, 10, 11, 12)), {})[0], "a lost byte passed"
-    one_bad = b"".join(ub(k, 0 if k == 7 else 1) for k in range(3, 15))
-    assert uart_rx(one_bad, {})[0], "a framing error passed"
-    assert uart_rx(one_bad, dict(uart_badstop=True))[0] == []
+    assert uart_rx(pcb(uart_recs(3, 12, drop=(5,))), {})[0], "a lost byte passed"
+    assert uart_rx(pcb(uart_recs(3, 12, flip=(7,))), {})[0], "a framing error passed"
     assert uart_rx(good, dict(uart_badstop=True))[0], "the fault with no framing error passed"
+    # one problem line per class: a lost frame's line never says "framing" (capture_judge drops that
+    # line when it judges the wire's records, and must still see the pattern break)
+    p, _d = uart_rx(pcb(uart_recs(3, 12, drop=(5,), flip=(9,))), {})
+    assert any("pattern" in x and "framing" not in x for x in p) and any("framing" in x for x in p), p
     rb = lambda x: bytes([x, 0x80 | (x >> 1)])
     msgs = b"".join(rb(RS485_MSG[k % 4]) for k in range(1, 13))
     assert rs485(msgs, {})[0] == [], rs485(msgs, {})
     assert rs485(b"".join(rb(RS485_MSG[k % 4]) for k in (1, 2, 3, 5, 6, 7, 8, 9, 10)), {})[0], "a lost byte passed"
-    # the recovered UART: (start bit 7 = 0, data, stop bit 7 = 1)
-    tri = lambda k, stop=1: bytes([0x00, uart_pattern(k), 0x80 if stop else 0x00])
-    assert uart_rec(b"".join(tri(k) for k in range(2, 26)), dict(uart_min=20))[0] == []
-    assert uart_rec(b"".join(tri(k, 0 if k == 9 else 1) for k in range(2, 26)), dict(uart_min=20))[0]
-    assert uart_rec(b"".join(tri(k, 0 if k == 9 else 1) for k in range(2, 26)),
-                    dict(uart_min=20, uart_badstop=True))[0] == []
-    brk = b"".join(tri(k) for k in range(2, 10)) + bytes([0, 0, 0]) + b"".join(tri(k) for k in range(12, 26))
-    assert uart_rec(brk, dict(uart_min=20, uart_break=True))[0] == [], uart_rec(brk, dict(uart_min=20, uart_break=True))
-    assert uart_rec(brk, dict(uart_min=20))[0], "a break passed without the fault flag"
+    # the simulation's arms (tb_bench_core PEER 16: 24 frames from k = 0, +UARTBADSTOP=5; +UARTBREAK=6
+    # REPLACES frames 6 and 7 by the break: run_bench_core's uartrec_break must pass uart_break_lost=2)
+    assert uart_rx(pcb(uart_recs(0, 24, flip=(5,))), dict(uart_min=20, uart_badstop=True))[0] == []
+    assert uart_rec(pcb(uart_recs(0, 24, rec=True, flip=(5,))), dict(uart_min=20, uart_badstop=True))[0] == []
+    tb_brk = pcb(uart_recs(0, 6, rec=True)) + bytes(3) + pcb(uart_recs(8, 16, rec=True))
+    assert uart_rec(tb_brk, dict(uart_min=20, uart_break=True, uart_break_lost=2))[0] == []
+    assert uart_rec(tb_brk, dict(uart_min=20, uart_break=True))[0], "2 frames lost at a Pico break passed"
+    # THE BENCH WINDOW: 279.6 ms of the Pico's stream at an arbitrary phase -- uartrx 1073 frames
+    # (30 bits each): ~21 faults; uartrec 805 frames (40 bits): ~16; k0 = the sender's frame at the
+    # window's start. Plus a mid-frame start (a garbage first record) and end (a partial record).
+    for judge, rec, n, k0, garbage in ((uart_rx, False, 1073, 1037, b"\xF3\x79"),
+                                       (uart_rec, True, 805, 2222, b"\x00\xF3\x80")):
+        nm = judge.__name__
+        cl = pcb(uart_recs(k0, n, rec=rec))
+        p, d = judge(cl, {})
+        assert not p and d["frames"] == n, (nm, p, d)
+        part = bytes([uart_pattern(k0 + n)]) if not rec else bytes([0x00, uart_pattern(k0 + n)])
+        p, d = judge(garbage + cl + part, {})
+        assert not p and d["skipped_first"] and d["trailing_partial"], (nm, "mid-frame start / end", p, d)
+        assert judge(cl + (b"\x5A" if not rec else b"\x00\x5A"), {})[0], (nm, "a wrong trailing byte passed")
+        lat = [k for k in range(k0, k0 + n) if k % 50 == 49]
+        mid = lat[len(lat) // 2]
+        for mode in ("badstop", "break"):
+            flag = dict(uart_badstop=True) if mode == "badstop" else dict(uart_break=True)
+            other = dict(uart_break=True) if mode == "badstop" else dict(uart_badstop=True)
+            rs = uart_recs(k0, n, mode, rec=rec)
+            st = pcb(rs)
+            p, d = judge(st, flag)
+            assert not p and d["faults"] == len(lat) and d["frames"] == n, (nm, mode, p, d)
+            assert abs(d["faults"] - n / 50.0) <= 1 and 15 <= d["faults"] <= 22, (nm, mode, d)
+            p, d = judge(garbage + st + part, flag)
+            assert not p and d["skipped_first"], (nm, mode, "mid-frame start / end", p, d)
+            assert judge(st, {})[0], (nm, mode, "the fault's stream passed as clean")
+            assert judge(st, other)[0], (nm, mode, "passed as the other fault")
+            assert judge(cl, flag)[0], (nm, mode, "a clean stream passed as the fault")
+            # NEGATIVES: wrong spacing (one fault a frame late) and wrong count (the first and last
+            # faults missing: 2 fewer than the lattice wants)
+            if mode == "badstop":
+                late = uart_recs(k0, n, mode, rec=rec, flip=(mid, mid + 1))
+                miss = uart_recs(k0, n, mode, rec=rec, flip=(lat[0], lat[-1]))
+            else:
+                i = [j for j, (k, t, _b) in enumerate(rs) if t == "break" and k == mid][0]
+                late = rs[:i] + [rs[i + 1], rs[i]] + rs[i + 2:]            # the break after frame mid
+                miss = [r for r in rs if not (r[1] == "break" and r[0] in (lat[0], lat[-1]))]
+            p, d = judge(pcb(late), flag)
+            assert any("apart" in x for x in p), (nm, mode, "wrong spacing passed", p, d)
+            p, d = judge(pcb(miss), flag)
+            assert any("lattice" in x for x in p) and any("+- 1" in x for x in p), \
+                (nm, mode, "wrong count passed", p, d)
+        # a break followed by a lost frame: the pattern must continue across the fault
+        p, d = judge(pcb(uart_recs(k0, n, "break", rec=rec, drop=(lat[3],))), dict(uart_break=True))
+        assert any("after a break" in x for x in p), (nm, "a frame lost after a break passed", p, d)
+        # the window opened inside a break (no break record before the first frame): still a pass
+        rs = uart_recs(lat[2], n, "break", rec=rec)[1:]
+        p, d = judge(pcb(rs), dict(uart_break=True))
+        assert not p and d["faults"] == len([k for k in range(lat[2], lat[2] + n) if k % 50 == 49]) - 1, (nm, p, d)
+    # ---- CAN: the bench frame, and can_frames.py's corrupted ones as the chip records them
+    gf = can_pack(can_frame_bits())
+    assert can_crc15(can_frame_bits()) == 0
+    bc, sf = can_pack(can_pico_fault_bits("badcrc")), can_pack(can_pico_fault_bits("stuff"))
+    assert can_crc15(can_pico_fault_bits("badcrc")) and can_crc15(can_pico_fault_bits("stuff")), "a fault frame's CRC checks"
+    assert len({gf, bc, sf}) == 3
+    assert can_rx(gf * 3, {})[0] == []
+    p, d = can_rx(sf[:5][::-1] + bytes(2) + gf * 3 + gf[:4], {})
+    assert not p and d["skipped_first"] and d["good"] == 3, ("mid-frame start / end", p, d)
+    assert can_rx(gf * 3 + gf[:3][::-1], {})[0], "a trailing partial not a frame's start passed"
+    assert can_rx(gf + bc + gf, {})[0], "a bad frame passed clean"
+    assert can_rx(gf + bc + gf + gf, dict(can_fault=True, can_good=3))[0] == [], "the simulation's CAN_ARMS rule"
+    for m, fb in (("badcrc", bc), ("stuff", sf)):
+        p, d = can_rx(fb * 4, dict(can_fault=m))
+        assert not p and d["corrupted"] == 4, (m, p, d)
+        assert can_rx(fb * 3 + gf, dict(can_fault=m))[0], (m, "a good frame in a corrupted run passed")
+        assert can_rx(b"", dict(can_fault=m))[0], (m, "no frame passed")
+        assert can_rx(gf * 3, dict(can_fault=m))[0], (m, "good frames passed as the fault")
+    assert can_rx(bc * 3, dict(can_fault="stuff"))[0], "badcrc frames passed as the stuff fault"
+    for m in ("fast", "slow"):
+        assert can_rx(gf * 3, dict(can_fault=m))[0] == [], m
+        assert can_rx(gf + bc + gf, dict(can_fault=m))[0], (m, "a bad frame passed")
+    assert can_rx(gf, dict(can_fault="nope"))[0], "an unknown CAN fault passed"
     print("PART-JUDGES selftest: ok")
     return 0
 

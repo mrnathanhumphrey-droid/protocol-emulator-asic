@@ -48,8 +48,10 @@ def main(mode="ok", timeout_s=30):
     sck_hz = 2_000_000 if mode == "fast" else 500_000
     cs = Pin(CS, Pin.OUT, value=1)
     ready = Pin(READY, Pin.IN)
+    # in_base: Pin(MISO, Pin.IN), not Pin(MISO): a bare Pin(id) leaves the pad as it was, and on the
+    # RP2350 a pad nobody configured since reset has its input isolated (the PIO would read 0s)
     sm = rp2.StateMachine(0, spi16, freq=4 * sck_hz, out_base=Pin(MOSI), sideset_base=Pin(SCK),
-                          in_base=Pin(MISO))
+                          in_base=Pin(MISO, Pin.IN))
     sm.active(1)
     print("SPI-MASTER mode %s: SCK %d Hz (SM at %d Hz, 4 cycles a bit)" % (mode, sck_hz, 4 * sck_hz))
     t_end = time.ticks_add(time.ticks_ms(), timeout_s * 1000)

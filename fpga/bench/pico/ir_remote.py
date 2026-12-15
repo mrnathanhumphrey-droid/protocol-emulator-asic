@@ -1,5 +1,6 @@
 # ir_remote.py -- the Pico 2 as an NEC IR REMOTE (HW-12 IR receive; HW_BENCH §6 row 12's fault:
-# a bad repeat code). MicroPython 1.29, RP2350. Desk-written 12-11, NOT YET RUN.
+# a bad repeat code). MicroPython 1.29, RP2350. Desk-written 12-11; RUN on the bench 12-14: B7b
+# PASS on HW-SB4 (c308710, mode 'frames', the LED on GP14), after the PIO hang fix below.
 #
 # ONE PIO state machine makes the 38 kHz carrier and the NEC envelope: each FIFO word is one
 # element, bit 0 = mark (carrier) / space, bits 31..1 = its length in carrier cycles - 1. The SM
@@ -8,15 +9,19 @@
 # mark (552.6 us, -1.8 % of 562.5) + 21 (0) or 64 (1) of space, stop mark 21; a repeat code =
 # 342 mark, 86 space (2.25 ms), 21 mark; frames 108 ms apart (NEC).
 #
-# WIRING: GP15 (Pico pin 20, breadboard row 21) -- 220 ohm -- IR LED (TSAL6200) anode; cathode
-# -- Pico GND (pin 18, row 19). (3.3 - 1.2 V) / 220 = 9.5 mA: inside the RP2350 pad's 12 mA.
-# Point it at the TSOP38238 from 10-30 cm. The TSOP's OUT goes to the board (wiring sheet
-# `nec_rx`): VS from J11 3V3, NOT from the Pico (safety rule S1); Pico GND and J11 GND joined.
+# WIRING AS RUN 12-14 (sheet B7b `nec_rx`): GP14 (Pico pin 19, breadboard row 20) -- 220 ohm --
+# row 25 -- jumper -- row 34 = IR LED (TSAL6200) long leg (anode); short leg (cathode) row 35 --
+# jumper -- Pico GND (pin 18, row 19). (3.3 - 1.2 V) / 220 = 9.5 mA: inside the RP2350 pad's
+# 12 mA. The TSOP38238 in rows 38 (VS) / 39 (GND) / 40 (OUT), its dome toward the LED, powered
+# from J11 (VS from J11 3V3, NOT from the Pico: safety rule S1), 4.7k from OUT to VS (B20's
+# pull-down beats the TSOP's own pull-up). The Pico and the board share nothing but light.
 #
 # RUN (mpremote soft-resets the Pico on connect, so copy the file and call main):
 #   mpremote connect COM4 cp fpga/bench/pico/ir_remote.py :ir_remote.py
-#   mpremote connect COM4 exec "import ir_remote; ir_remote.main('ok', 20)"
-# MODES: 'ok'         frame (address 00, command 45) every 108 ms, then repeat codes
+#   mpremote connect COM4 exec "import ir_remote; ir_remote.LED_PIN=14; ir_remote.main('frames', 100)"
+#   (a whole frame every 108 ms for 10.8 s), then `bench.py run` nec_rx within those 10.8 s.
+#   Use 'frames' for B7b: 'ok' sends ONE frame, then only repeat codes.
+# MODES: 'ok'         frame (address 00, command 45), then repeat codes every 108 ms
 #        'frames'     a full frame every 108 ms (no repeat codes)
 #        'badrepeat'  frame, then repeat codes with a WRONG space (3.4 ms instead of 2.25):
 #                     a receiver must reject them (the fault row)
@@ -26,7 +31,7 @@ import time
 from machine import Pin
 
 SM_HZ = 988_000                  # 26 SM cycles = one 38.0 kHz carrier cycle
-LED_PIN = 15
+LED_PIN = 15                     # the desk default; B7b's bench wiring is GP14: set ir_remote.LED_PIN=14
 CARRIER = 38_000
 FRAME_PERIOD_MS = 108
 ADDR, CMD = 0x00, 0x45

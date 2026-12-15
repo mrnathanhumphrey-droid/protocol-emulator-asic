@@ -242,6 +242,14 @@ def _programs():
                         rx_only=BP.CanAck.WINDOW,
                         table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
                         bench_plus=["+PEER=17", "+PULLUP=01"]),
+        # (12-15) THE SAME PROGRAM, PINS AND WINDOW, the second bench SETUP (B10): the Pico's
+        # can_frames.py through a second SN65HVD230 sends the frames (good, or its faults: a bad CRC,
+        # a stuff error, +-1.5 % bit rate) with the dongle in LISTEN-ONLY; can_ack is the dongle in
+        # NORMAL mode. Its own config so the record names the setup and its --fault names
+        "can_frames": dict(gen=BP.CanAck.GEN, name="can_ack_bench.hex", image=BP.CanAck.image,
+                           rx_only=BP.CanAck.WINDOW,
+                           table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
+                           bench_plus=["+PEER=17", "+PULLUP=01"]),
         "can_ack_sim": dict(gen=BP.CanAck.GEN, name="can_ack_bench.hex", image=BP.CanAck.image,
                             rx_only=5000 + 4 * 90 * 125,
                             table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
@@ -299,9 +307,17 @@ def _programs():
                        bench_plus=["+PEER=20"]),
         # HW-3 USB device pins (bench_progs.UsbPins): D+ uio[3] PP <-> J11 B20 (0), D- uio[2] PP <->
         # J11 A20 (1), the attach pull-up HI (chip pin 12) PP -> AB18 (4). No feed: a window.
+        # (12-15) the BENCH's "usb" is LOOPED (the mark alone, as clockout / servo): HI is up only
+        # while the run is live, and a host's attach debounce alone is >= 100 ms -- the once-run's
+        # 200,000 cycles (3.3 ms) could never be seen. `bench.py run` loops it for --seconds. The
+        # switchboard arm's once-run window is "usb_sim" (run_bench_core ARM_PROG "usb": "usb_sim").
         "usb": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
+                    loop_mark_only=True,
                     table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
                     bench_plus=["+PEER=21"]),
+        "usb_sim": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
+                        table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
+                        bench_plus=["+PEER=21"]),
         # UART RECEIVE, RECOVERED (bench_progs.UartRec): RX = uio[3] <- J11 B20 (0), IN; lane 1.
         # The bench's "uartrec" (279 ms) and the arms' "uartrec_sim" (24 frames of PEER 16, gap 30)
         "uartrec": dict(gen=BP.UartRec.GEN, name=BP.UartRec.NAME, image=BP.UartRec.image,

@@ -643,9 +643,11 @@ class UartRx:
     ..., 8N1, each frame followed by GAP_BITS idle bits -- the chip pushes TWO bytes a frame
     (the data, then {stop, d7..d1}), so the PC link at 115200 needs the line at most 1/2 busy:
     10 + 20 idle bits a frame = 1/3, the glue's FIFO never fills.
-    Judge (part_judges.uart_rx): the pairs; every stop bit 1 (a framing error is reported, and in
-    the badstop fault exactly ONE is wanted); the data bytes = the pattern, consecutive (k + 1
-    each), the first pair skipped if the window opened mid-frame."""
+    Judge (part_judges.uart_rx): the pairs; every stop bit 1 (a framing error is reported); the data
+    bytes = the pattern, consecutive (k + 1 each), the first pair skipped if the window opened
+    mid-frame. The faults (`bench.py run --fault badstop | break`, 12-15): every framing error / BREAK
+    record (00 00: the edge ARM fires once in the 60-bit low) on the Pico's 50-frame lattice, about
+    frames / 50 of them, the pattern unbroken across them (part_judges._uart_judge)."""
     GEN = "run_uartrx"
     NAME = "uart_bench_rx.hex"
     GAP_BITS = 20
@@ -1263,7 +1265,8 @@ class UartRec:
     5 %). RX = uio[3] <- J11 B20 (board 0, IN). No feed: a window. The PC link: 3 bytes a frame at
     115200 -> the sender leaves >= 30 bit times a frame (GAP_BITS 30: uart_sender.py gap=30).
     Judge (part_judges.uart_rec): start sample 0, stop sample 1 (a framing error is reported: the
-    badstop / break faults want them), the data the sender's pattern, consecutive."""
+    badstop / break faults want them, on the Pico's 50-frame lattice: part_judges._uart_judge), the
+    data the sender's pattern, consecutive."""
     GEN = "run_bench_core"
     NAME = "bench_uart_rec.hex"
     RX, LANE = 3, 1

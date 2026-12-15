@@ -549,7 +549,7 @@ UART_ARMS = {"uartrx_0": (0, [], {}), "uartrx_p3": (30, [], {}), "uartrx_m3": (-
 UREC_ARMS = {"uartrec_0": (0, [], {}), "uartrec_p3": (30, [], {}), "uartrec_m3": (-30, [], {}),
              "uartrec_p5": (50, [], {}), "uartrec_m5": (-50, [], {}),
              "uartrec_badstop": (0, ["+UARTBADSTOP=5"], dict(uart_badstop=True)),
-             "uartrec_break": (0, ["+UARTBREAK=6"], dict(uart_break=True)),
+             "uartrec_break": (0, ["+UARTBREAK=6"], dict(uart_break=True, uart_break_lost=2)),   # PEER 16's break REPLACES 2 frames (the Pico inserts one)
              "uartrec_p7": (70, [], {}), "uartrec_m7": (-70, [], {})}
 
 
@@ -1003,7 +1003,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
-            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim",
+            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
             **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)

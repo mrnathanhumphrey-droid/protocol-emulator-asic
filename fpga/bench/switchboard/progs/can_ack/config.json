@@ -44,5 +44,6 @@
   "data_len": null,
   "data_mask": null,
   "sim_pc": null,
-  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "setup": "THE ACK RUN: the USB-CAN dongle in NORMAL mode sends the bench frame (ID 123h, DLC 2, A5 5A, 500 kbit/s); the chip's ACK is the dongle's TX-OK / no ACK-error report. No --fault (the dongle sends good frames only)."
 }

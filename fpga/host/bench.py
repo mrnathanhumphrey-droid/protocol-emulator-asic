@@ -27,6 +27,10 @@ SUBCOMMANDS
                                 src tree the bitstream was built from) go into the record; the src
                                 tree is checked against this worktree's HEAD:src.
         [--loop --seconds S]    loop the schedule for S seconds, then BREAK (stops the chip).
+        [--fault NAME]          (12-15) a FAULT run: NAME one of the config's "faults" (`FAULTS`:
+                                the peer's own mode name -- uartrx / uartrec badstop | break,
+                                nec_rx badrepeat, can_frames badcrc | stuff | fast | slow); sets
+                                the part judge's flags, and the record keeps `fault` + the flags.
         [--bit FILE]            the bitstream on the board, for its sha256 in the record
                                 (default fpga/build/pa100t_bench/pa100t_bench.bit).
         (a DSLogic capture is NOT hashed here: DSView saves it after the run. It is hashed and
@@ -36,8 +40,9 @@ SUBCOMMANDS
                                 board pin 3 (AB21), an IN on chip pin 9, two board pins into one
                                 chip input, a bad 'F' checksum, 'G' with no table; then the good
                                 load + table + feed must still answer 'K' and read back as sent.
-  readback <port>               '?' and its decode.
-  --dry-run (any of run / refusals): print every frame that would be sent, open no port.
+  readback <port>               BREAK (the parser's resync, as `run`; holds the chip, never starts a
+                                run), then '?' and its decode.
+  --dry-run (any of run / refusals / readback): print every frame that would be sent, open no port.
 
 THE WIRE (fpga/rtl/pe_bench_core.v header; every checksum: payload bytes + ck == 0 mod 256):
   BREAK, A5 5A, image, ck   'K' = image kept, table cleared, chip held.   (fpga/host/load.py's frame)
@@ -78,7 +83,7 @@ capture afterwards (fpga/host/capture_judge.py).
 
 THE RECORD (docs/HW_VALIDATION_PLAN.md §0 step 5): repo-relative paths only; the worktree's commit,
 branch and `HEAD:src` / `HEAD:fpga/rtl` trees and any uncommitted change under src/, fpga/rtl/,
-fpga/bench/switchboard/ or fpga/host/; the bitstream's sha256 and size; the programming log's
+fpga/bench/switchboard/, fpga/host/ or fpga/bench/pico/; the bitstream's sha256 and size; the programming log's
 lines; the build log's lines (when given); the image / feed / table hashes; every byte the PC got;
 the readback; the part judge's details; the verdict.
 
@@ -289,7 +294,8 @@ def rel(path):
 #: the paths whose uncommitted changes would make the record's trees a lie about what ran
 DIRTY_PATHS = ("src", "fpga/rtl", "fpga/bench/switchboard/pa100t_bench_top.v",
                "fpga/bench/switchboard/pa100t_bench.xdc", "fpga/bench/switchboard/build.tcl",
-               "fpga/bench/switchboard/progs", "fpga/host")
+               "fpga/bench/switchboard/progs", "fpga/host",
+               "fpga/bench/pico")             # the Pico peers' scripts: the far side of a run
 
 
 def git(*args):
@@ -392,7 +398,68 @@ PART = {
     "rs485": dict(part_judge="rs485"),
     "ina233": dict(part_judge="ina233"),
     "spitgt": dict(part_judge="spi_target"),
+    "can_frames": dict(part_judge="can_rx"),
 }
+
+#: (12-15) THE FAULT RUNS: per program, the `run --fault NAME` names and the cfg flags each sets
+#: for the part judge (fpga/host/part_judges.py reads them). The names are the PEER's own mode
+#: names (fpga/bench/pico/: uart_sender.py mode=, ir_remote.py, can_frames.py), so the sheet's
+#: Pico command and the bench command say the same word. `export` writes the program's entry into
+#: config.json as "faults"; `run --fault` is validated against the CONFIG's "faults" (the config,
+#: hashed into the record, is the rule) and records the name and the flags.
+#:   uartrx / uartrec  badstop  every 50th frame's stop = 0      -> part_judges._uart_judge's lattice
+#:                     break    a BREAK before every 50th frame  -> (one record, the frame after it)
+#:   nec_rx            badrepeat repeat codes with a 3.4 ms space -> nec_rx: broken repeats only
+#:   can_frames        badcrc / stuff (every frame corrupted, the chip must not ACK: the Pico's
+#:                     report) and fast / slow (+-1.5 % bit rate, every frame good and ACKed)
+FAULTS = {
+    "uartrx": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
+    "uartrec": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
+    "nec_rx": {"badrepeat": {"nec_badrepeat": True}},
+    "can_frames": {m: {"can_fault": m} for m in ("badcrc", "stuff", "fast", "slow")},
+}
+#: every flag a fault sets: it may come ONLY from --fault, never sit in a config itself
+FAULT_FLAGS = sorted({k for f in FAULTS.values() for fl in f.values() for k in fl})
+
+#: (12-15) the bench setup a config needs beyond its wiring sheet, written into config.json
+SETUP = {
+    "can_ack": "THE ACK RUN: the USB-CAN dongle in NORMAL mode sends the bench frame (ID 123h, DLC 2, "
+               "A5 5A, 500 kbit/s); the chip's ACK is the dongle's TX-OK / no ACK-error report. "
+               "No --fault (the dongle sends good frames only).",
+    "can_frames": "THE PICO'S FRAMES (fpga/bench/pico/can_frames.py): the dongle in LISTEN-ONLY (or "
+                  "off the bus), the Pico's GP2 -> transceiver 2 D, its R -> GP3, both transceivers "
+                  "on one bus. The same chip program and table as can_ack. Start "
+                  "can_frames.main(mode, n) with n large enough to outlast the 279.6 ms window, then "
+                  "run; no --fault for mode 'ok', else --fault <mode>. The ACKs are the Pico's report "
+                  "(CAN-FRAMES ... n/n ACKed: all for ok / fast / slow, none for badcrc / stuff).",
+    "usb": "LOOPED (12-15): HI (chip pin 12, the 1.5k soft-attach pull-up on AB18) is up for the whole "
+           "--seconds (default %d s), past a host's >= 100 ms attach debounce. The device program "
+           "(test/usbdev.py) answers IN with NAK until the host feed loads its buffer (READY), and "
+           "the glue takes no feed during a live run, so a host sees the attach, resets the bus and "
+           "sends SETUP GET_DESCRIPTOR, which the program receives and ACKs; the IN data stage gets "
+           "NAK and the host reports a descriptor-request failure. Attach + SETUP is what this run "
+           "can show, not a full enumeration (that needs a feed during the run: a glue change)."
+           % int(LOOP_DEFAULT_S),
+}
+
+
+def apply_fault(cfg, name):
+    """`run --fault NAME` -> the cfg flags it sets (cfg updated), or ValueError. NAME must be one
+    of the config's own "faults"; a fault flag already in the config is refused (it would make
+    every run of that config a fault run)."""
+    stray = [k for k in FAULT_FLAGS if k in cfg]
+    if stray:
+        raise ValueError("%s: fault flag(s) %s in the config itself -- faults come from --fault only"
+                         % (cfg.get("program"), stray))
+    if name is None:
+        return None
+    allowed = cfg.get("faults") or {}
+    if name not in allowed:
+        raise ValueError("--fault %r: %s allows %s" % (name, cfg.get("program"),
+                                                       sorted(allowed) or "no fault"))
+    flags = dict(allowed[name])
+    cfg.update(flags)
+    return flags
 
 
 # ------------------------------------------------------------------ export (the one sim)
@@ -492,6 +559,10 @@ def cmd_export(a):
                 pc["data_slots"] = ph["data_slots"]
                 cfg["data_len"] = len(ph.get("data_pos") or []) or cfg.get("data_len")
             cfg["phases"].append(pc)
+    if a.prog in FAULTS:                               # (12-15) the `run --fault` names
+        cfg["faults"] = FAULTS[a.prog]
+    if a.prog in SETUP:
+        cfg["setup"] = SETUP[a.prog]
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2)
         fh.write("\n")
@@ -631,11 +702,30 @@ def part_verdict(cfg, pc, loop):
     return p, det
 
 
+def _peer_kv(text):
+    """--peer k=v,k=v -> dict; numbers become float (12-15: the Pico's asked settings in the record)"""
+    out = {}
+    for part in text.split(","):
+        k, _, v = part.partition("=")
+        if not k.strip() or not _:
+            raise argparse.ArgumentTypeError("--peer wants k=v[,k=v]: %r" % part)
+        try:
+            out[k.strip()] = float(v)
+        except ValueError:
+            out[k.strip()] = v.strip()
+    return out
+
+
 def cmd_run(a):
     if not a.dry_run and not (a.record and a.prog_log):
         print("*** run: --record and --prog-log are required (only --dry-run runs without them)")
         return 2
     cfg, img, feed, table = load_config(a.config)
+    try:
+        fault_flags = apply_fault(cfg, a.fault)          # (12-15) --fault NAME: the config's own names
+    except ValueError as e:
+        print("*** run: %s" % e)
+        return 2
     feed_template = feed
     phases = cfg.get("_phase_feeds") or [dict(feed=feed, wait=0.0, img=img,
                                              slots=cfg.get("data_slots") or [])]
@@ -654,6 +744,8 @@ def cmd_run(a):
         print("  data written this run: %s (feed slots %s)"
               % (cfg["data_written"], [ph["slots"] for ph in phases]))
     print("RUN %s on %s%s" % (cfg.get("program", a.config), a.port, " (dry run)" if a.dry_run else ""))
+    if a.fault:
+        print("  FAULT %s: the part judge's flags %s" % (a.fault, fault_flags))
     print("  table: %s" % table_str(table))
     print("  feed: %d entries, %s, image ck %02X" % (len(feed) // 5, feed_mode(table), ck(img)))
     prov = provenance()
@@ -672,6 +764,8 @@ def cmd_run(a):
                feed_sha256=hashlib.sha256(feed).hexdigest(),
                feed_template_sha256=hashlib.sha256(feed_template).hexdigest(),
                data_written=cfg.get("data_written"),
+               fault=a.fault, fault_flags=fault_flags,
+               peer=a.peer,
                table=[b for b in table], table_str=table_str(table),
                feed_mode=feed_mode(table), pace=cfg.get("pace"), loop=a.loop,
                seconds=a.seconds if a.loop else None,
@@ -868,11 +962,26 @@ def cmd_refusals(a):
 
 
 def cmd_readback(a):
-    L = Link(a.port)
+    """BREAK, then '?'. The BREAK is `run`'s own resync (load_route_feed): it returns the glue's
+    command parser to idle wherever an earlier, interrupted frame left it (mid-'R', mid-'F', mid-load:
+    a bare '?' would be eaten as that frame's data). It never starts a run -- it HOLDS the chip (a
+    live run stops, pads OFF) -- and keeps everything '?' reports but `live` (pe_bench_core.v: a
+    BREAK sets cs idle / hold / brk_armed and clears live + the 'B' readback; the table, feed
+    length, image checksum, status, late and ended are untouched)."""
+    L = Link(a.port, a.dry_run)
     try:
-        rb = L.readback()
+        print("  BREAK first (resyncs the glue's parser; holds the chip -- a live run stops, pads OFF)")
+        L.brk()
+        try:
+            rb = L.readback()
+        except ValueError as e:
+            print("*** readback: %s" % e)
+            return 1
     finally:
         L.close()
+    if rb is None:                                  # --dry-run
+        print("BENCH-READBACK: DRY-RUN")
+        return 0
     print("  table: %s" % table_str(rb["table"]))
     print("  feed: %s" % feed_mode(rb["table"]))
     print("  feed length %d, image ck %02X, status %02X %s, runst %02X %s"
@@ -920,7 +1029,7 @@ def selftest():
                     pace=dict(board_pin=0, chip_pin=1, edge="fall"))
         import load as Lmod
         real_read = Lmod.read_image
-        Lmod.read_image = lambda _p: bytes(512)
+        Lmod.read_image = lambda _p, sniff_ok=False: bytes(512)    # load_config passes sniff_ok=
         try:
             for extra, ok in ((dict(), True), (dict(loop=True), False),
                               (dict(pace=dict(board_pin=0, edge="rise")), False)):
@@ -996,6 +1105,36 @@ def selftest():
             raise AssertionError("a bad 'B' answer was accepted")
         except ValueError:
             pass
+    # ---- (12-15) --fault: the config's own names only; the flags reach the part judge ----
+    import part_judges as PJ
+    c = dict(program="uartrx", faults=FAULTS["uartrx"])
+    assert apply_fault(c, "badstop") == {"uart_badstop": True} and c["uart_badstop"] is True
+    assert apply_fault(dict(program="x"), None) is None          # a clean run: no flag set
+    for bad_cfg, name in ((dict(program="uartrx", faults=FAULTS["uartrx"]), "badrepeat"),
+                          (dict(program="spiflash"), "badstop"),
+                          (dict(program="uartrx", faults=FAULTS["uartrx"], uart_break=True), None)):
+        try:
+            apply_fault(bad_cfg, name)
+            raise AssertionError("--fault %r on %s accepted" % (name, bad_cfg))
+        except ValueError:
+            pass
+    for prog, fs in FAULTS.items():
+        # the committed config carries exactly this table (export writes it; run reads the config's)
+        with open(os.path.join(PROGS_DIR, prog, "config.json"), encoding="utf-8") as fh:
+            pc = json.load(fh)
+        assert pc.get("faults") == fs, (prog, "the config's faults are not bench.FAULTS'", pc.get("faults"))
+        assert pc.get("part_judge") == PART[prog]["part_judge"], prog
+        for name, flags in fs.items():                 # each fault's flags: a rule of the judge
+            jp, _jd = PJ.judge(pc["part_judge"], b"", dict(pc, **flags))
+            assert jp and not any("unknown" in x for x in jp), (prog, name, jp)
+    # B10's two setups share one program: can_frames' image / feed / table are can_ack's
+    for fn in ("image.hex", "feed.hex"):
+        with open(os.path.join(PROGS_DIR, "can_ack", fn), "rb") as f1, \
+                open(os.path.join(PROGS_DIR, "can_frames", fn), "rb") as f2:
+            assert f1.read() == f2.read(), ("can_frames' %s is not can_ack's" % fn)
+    with open(os.path.join(PROGS_DIR, "usb", "config.json"), encoding="utf-8") as fh:
+        uc = json.load(fh)
+    assert uc.get("loop") is True and uc.get("loop_period_cycles"), "B17 usb is not a LOOP config"
     print("BENCH-HOST selftest: ok")
     return 0
 
@@ -1016,6 +1155,11 @@ def main():
     r.add_argument("--prog-log")
     r.add_argument("--data", help="hex bytes for the config's data slots (default: fresh random)")
     r.add_argument("--build-log")
+    r.add_argument("--fault", default=None,
+                   help="a fault run: one of the config's \"faults\" (the peer's mode name, e.g. "
+                        "badstop / break / badrepeat / badcrc); sets its part-judge flags")
+    r.add_argument("--peer", default=None, type=_peer_kv,
+                   help="the peer's asked settings, recorded in the run record for the capture judge, e.g. err_pct=3,mode=ok,gap=20 (uart_sender.main's arguments)")
     r.add_argument("--dry-run", action="store_true")
     f = sub.add_parser("refusals")
     f.add_argument("port")
@@ -1023,6 +1167,7 @@ def main():
     f.add_argument("--dry-run", action="store_true")
     q = sub.add_parser("readback")
     q.add_argument("port")
+    q.add_argument("--dry-run", action="store_true")
     sub.add_parser("selftest")
     a = ap.parse_args()
     return {"export": cmd_export, "run": cmd_run, "refusals": cmd_refusals,

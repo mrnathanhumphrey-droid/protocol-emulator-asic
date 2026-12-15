@@ -1,6 +1,7 @@
 # pulse_sweep.py -- the Pico 2 as the PULSE SOURCE for the v2.1 PIT width sweep (pitw_pico_*:
 # the capture prescaler + the pulse-width class, fpga/host/pitw.py). MicroPython 1.29, RP2350
-# (150 MHz). Desk-written 12-14, NOT YET RUN.
+# (150 MHz). Desk-written 12-14; RUN on the bench 12-14: B20 6/6 + B22 PASS on HW-SB4 (69b99cf;
+# the DMA steps rerun with chained DMA, stall 0: 42f24c1).
 #
 # One PIO state machine at the full 150 MHz (no fractional divider: no divider jitter). Each FIFO
 # word is one segment: bit 0 = the level, bits 31..1 = its length in PIO cycles - 6. The program
@@ -18,9 +19,10 @@
 # stubbed) and checks every step's segments equal pitw.PICO_STEPS -- the judge's nominal widths
 # are the Pico's own.
 #
-# WIRING (sheet `pitw_pico` in docs/HW_BENCH.md §9): Pico GP15 (pin 20, left row 21) -> 330 ohm ->
-# J11 B20 (board pin 0: the switchboard routes it IN to the chip's uio[3]); Pico GND (pin 18, row 19)
-# to J11 pin 1 (GND). NO 3V3 link (rule S1: the Pico's 3V3 is never joined to J11 3V3).
+# WIRING (sheets B20 `pitw_pico_bin_s0` / B22 in docs/HW_BENCH.md §9): Pico GP15 (pin 20, left row
+# 21) -> 330 ohm -> row 25 <- J11 B20 (board pin 0: the switchboard routes it IN to the chip's
+# uio[3]); Pico GND (pin 18, left row 19) to J11 pin 1 (GND). NO 3V3 link (rule S1: the Pico's
+# 3V3 is never joined to J11 3V3).
 # RUN (one step per bench run; start the Pico FIRST, then `bench.py run` the step's config):
 #   mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py
 #   mpremote connect COM4 exec "import pulse_sweep; pulse_sweep.main('bin_s0', 20)"

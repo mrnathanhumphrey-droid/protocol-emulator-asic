@@ -1,0 +1,63 @@
+{
+  "program": "can_frames",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      2
+    ],
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 16773120,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": "can_rx",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "faults": {
+    "badcrc": {
+      "can_fault": "badcrc"
+    },
+    "stuff": {
+      "can_fault": "stuff"
+    },
+    "fast": {
+      "can_fault": "fast"
+    },
+    "slow": {
+      "can_fault": "slow"
+    }
+  },
+  "setup": "THE PICO'S FRAMES (fpga/bench/pico/can_frames.py): the dongle in LISTEN-ONLY (or off the bus), the Pico's GP2 -> transceiver 2 D, its R -> GP3, both transceivers on one bus. The same chip program and table as can_ack. Start can_frames.main(mode, n) with n large enough to outlast the 279.6 ms window, then run; no --fault for mode 'ok', else --fault <mode>. The ACKs are the Pico's report (CAN-FRAMES ... n/n ACKed: all for ok / fast / slow, none for badcrc / stuff)."
+}

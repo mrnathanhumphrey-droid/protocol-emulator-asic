@@ -42,9 +42,22 @@
   "loop": false,
   "seconds": null,
   "capture": {
-    "file": "DSLogic U3Pro16-la-261214-162947.dsl",
+    "file": "fpga/bench/switchboard/captures/nec_carrier_full_2026-12-14_hwsb4_run3_threshold33.dsl",
     "sha256": "903f2a124d2fb0d13efcdea9a152fe96ffac591af869b1a01e0d36acdbcba59c",
-    "judged": "2026-12-14T16:36:18",
+    "judged": "2026-12-15T11:13:34",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c3cb0f53982b004eb37892248eb2ae03125c936e2d84a3fb71788d10077ade88",
+        "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+        "fpga/sim/bench_progs.py": "d0d798e8cabb6964f555b59b5b55a141bd2bde834f0891e65250fdb7ff7e3999"
+      },
+      "commit": "c308710",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/host/part_judges.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
     "samplerate_hz": 10000000.0,
     "samples": 2000896,
     "probes": {
@@ -141,7 +154,9 @@
         "widths_ns_pin0": {}
       }
     ],
-    "verdict": "FAIL"
+    "verdict": "FAIL",
+    "note": "B7 run 3 (DSView threshold 3.3 V). capture.file held DSView's name 'DSLogic U3Pro16-la-261214-162947.dsl' (sha256 903f2a12... = captures/nec_carrier_full_2026-12-14_hwsb4_run3_threshold33.dsl): linked to the repo path, re-judged by the current judge. The top-level verdict now follows VERDICT_RULE: it was bench.py's PASS while the capture said FAIL (the capture judge never set it: capture_judge.py:409-412 before this fix). ab36531 keeps runs 1-3 as FAIL evidence.",
+    "dsview_file": "DSLogic U3Pro16-la-261214-162947.dsl"
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
@@ -175,7 +190,121 @@
   },
   "part": {},
   "problems": [],
-  "verdict": "PASS",
+  "verdict": "FAIL",
   "frames": null,
-  "capture_verdict": "FAIL"
+  "capture_verdict": "FAIL",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-15T11:13:34",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "ab36531 (inferred: judged 2026-12-14T16:36:18 by the capture_judge.py / bench_progs.py committed in ab36531 at 16:36:30)",
+      "note": "B7 run 3 (DSView threshold 3.3 V). capture.file held DSView's name 'DSLogic U3Pro16-la-261214-162947.dsl' (sha256 903f2a12... = captures/nec_carrier_full_2026-12-14_hwsb4_run3_threshold33.dsl): linked to the repo path, re-judged by the current judge. The top-level verdict now follows VERDICT_RULE: it was bench.py's PASS while the capture said FAIL (the capture judge never set it: capture_judge.py:409-412 before this fix). ab36531 keeps runs 1-3 as FAIL evidence.",
+      "capture_section": {
+        "file": "DSLogic U3Pro16-la-261214-162947.dsl",
+        "sha256": "903f2a124d2fb0d13efcdea9a152fe96ffac591af869b1a01e0d36acdbcba59c",
+        "judged": "2026-12-14T16:36:18",
+        "samplerate_hz": 10000000.0,
+        "samples": 2000896,
+        "probes": {
+          "0": 1,
+          "1": 0
+        },
+        "bursts": [
+          {
+            "t_ms": 20.008,
+            "cycles": 4111463,
+            "problems": [
+              "carrier periods [12, 18, 24, 30, 36, 42], want 1580 +- 6",
+              "receiver (probe 1): no edges -- the TSOP never answered"
+            ],
+            "units": 121,
+            "sigrok": [
+              "AGC pulse",
+              "Long pause",
+              "Leader code",
+              "0",
+              "0",
+              "0"
+            ],
+            "carrier_periods": 2395,
+            "carrier_mean": 689.121,
+            "widths_ns_pin1": {
+              "100": 2077,
+              "200": 266,
+              "300": 143,
+              "400": 93,
+              "500": 58,
+              "600": 29,
+              "700": 17,
+              "800": 18,
+              "900": 4,
+              "1000": 6,
+              "1100": 4,
+              "7600": 3,
+              "7800": 10,
+              "7900": 7,
+              "8000": 27,
+              "8100": 37,
+              "8200": 36,
+              "8300": 43,
+              "8400": 49,
+              "8500": 60,
+              "8600": 51,
+              "8700": 62,
+              "8800": 65,
+              "8900": 50,
+              "9000": 68,
+              "9100": 71,
+              "9200": 49,
+              "9300": 70,
+              "9400": 62,
+              "9500": 64,
+              "9600": 60,
+              "9700": 43,
+              "9800": 35,
+              "9900": 24,
+              "10000": 16,
+              "10100": 5,
+              "15400": 3,
+              "15500": 5,
+              "15600": 7,
+              "15800": 3,
+              "15900": 14,
+              "16000": 18,
+              "16100": 36,
+              "16200": 45,
+              "16300": 43,
+              "16400": 60,
+              "16500": 63,
+              "16600": 63,
+              "16700": 52,
+              "16800": 57,
+              "16900": 67,
+              "17000": 46,
+              "17100": 47,
+              "17200": 56,
+              "17300": 46,
+              "17400": 50,
+              "17500": 41,
+              "17600": 55,
+              "17700": 31,
+              "17800": 30,
+              "17900": 21,
+              "18000": 28,
+              "18100": 24,
+              "18200": 12,
+              "18300": 7,
+              "569800": 3
+            },
+            "widths_ns_pin0": {}
+          }
+        ],
+        "verdict": "FAIL"
+      }
+    }
+  ],
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
 }
