@@ -1,0 +1,70 @@
+{
+  "program": "pitw_t1_pico_b26_s1",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 8369632,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_t1_pico_b26_s1",
+    "src": "pico",
+    "s": 1,
+    "budget_b": 16,
+    "wire": 3,
+    "expect": {
+      "kind": "BIN",
+      "L": 1,
+      "lo": [
+        24.0
+      ],
+      "hi": [
+        48.0
+      ]
+    },
+    "pico_step": "b26",
+    "mark_cycles": 8369632,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
+    "what": "B26 the full loop's SNIFF: the Pico's b26 frame (RED, GREEN, BLUE) at s 1: BIN 0.40 / 0.80 us; loop_ws2812 builds the chip's WS2812 program from this run's record alone"
+  }
+}

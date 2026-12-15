@@ -892,6 +892,78 @@ SHEETS["pitw_t1_part_tle4998_s6"] = dict(
     notes="needs HW-SB4 ('B'). Judged: VAL V2 with Wmin / Wmax / Tmin inside the SENT ranges for a 3 us +- 20 % tick.")
 
 
+SHEETS["loop_ws2812"] = dict(
+    test="B26 THE FULL LOOP on one wire, WS2812: the Pico sends, the chip sniffs, the host builds, the chip speaks, "
+         "the stick shows (filmed)",
+    part="the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiring -- AND, at the same time, the "
+         "Adafruit NeoPixel Stick 8 (5VDC, GND, DIN leads) behind a BSS138-type level shifter (LV, LV1, GND, HV, HV1) "
+         "-- B14's, moved down to rows 30-34 -- the stick and the shifter OFF the breadboard on M-F jumpers / leads, "
+         "5 V from the Pico's VBUS; plus 1 kohm (B14's HV pull-up). BOTH wires stay in place for the whole run: the "
+         "camera never sees a rewire",
+    setups=[dict(
+        title="ONE SETUP, BOTH WIRES: the SNIFF runs read J11 B20 (the Pico), the SPEAK run drives J11 A20 (the stick)",
+        also="pitw_t1_pico_b26_s1",
+        rows=[(25, "the Pico's wire: the 330 ohm's far leg (its other leg in row 21 = Pico GP15) + J11 B20's jumper "
+                   "+ DSLogic probe 0"),
+              (30, "3V3 node: J11 pin 2 + the shifter's LV"),
+              (31, "GND node: J11 pin 1 + the shifter's GND (both sides if it has two) + the stick's GND + jumper from "
+                   "Pico GND + the DSLogic's GND"),
+              (32, "LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 1"),
+              (33, "5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top"),
+              (34, "HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom")],
+        wires=[("J1", 31, "GND node (the ONE shared ground)"), ("J2", 30, "shifter LV (the BOARD's 3V3)"),
+               (0, 25, "330 ohm -> Pico GP15 (the SNIFF runs: the chip listens)"),
+               (1, 32, "shifter LV1 (the SPEAK run: the chip drives)")],
+        extra=[("330 ohm", P(20), 25, "GP15's series resistor (B22's)"),
+               ("jumper", P(18), 31, "Pico GND (pin 18) to the GND node"),
+               ("jumper", P(40), 33, "the Pico's VBUS = USB 5 V for the stick and the shifter's HV (B14's)"),
+               ("1 kohm", 34, 33, "the HV pull-up (NOT the shifter's 10k alone: B14's speed check, 66 ns rise)")],
+        probes=[(0, 25), (1, 32), ("GND", 31)],
+        dsview="NOT the 1.5 V: THRESHOLD 1.0 V for this sheet (DSView's 1.8 V-logic setting, ~0.9 V, will do), 100 MHz, 10M samples "
+               "(0.1 s), TRIGGER: probe 1 FALLING edge (the speak program's first LEVEL low after the release), "
+               "pre-trigger 10 %; start it BEFORE the loop. WHY 1.0 V: while J11 A20 is OFF (every sniff run, and "
+               "after the speak) the HV 1k feeds the BSS138 and LV1 idles at ~1.7 V (3.3 V - its Vth) -- at 1.5 V "
+               "that is marginal (spurious edges, a false trigger); at 1.0 V it reads a clean 1, the chip's lows a "
+               "clean 0",
+        steps=[CP("pulse_sweep"),
+               "board ON (HW-SB4), the stick on its leads: dark from power-up (no frame yet)",
+               "start the Pico FIRST: " + EXEC("import pulse_sweep; pulse_sweep.main('b26', 600)") +
+               " -- 10 minutes of the b26 frame (pixel 1 RED, 2 GREEN, 3 BLUE)",
+               "DSView: the settings above, START (it waits for the trigger)",
+               SECOND + "`python fpga/host/loop_ws2812.py run COM6 --prog-log <program log> --build-log <build log>` "
+               "-- the banners 1 SNIFF (up to 6 tries: each one a bench run of pitw_t1_pico_b26_s1), 2 SPEC (T0H / T1H, "
+               "the pixels and their colours), 3 PROGRAM (built: its image and feed sha256), 4 SPEAK; the stick lights at 4",
+               "DSView triggered at 4: save it as fpga/bench/switchboard/captures/loop_ws2812_<date>.dsl",
+               "`python fpga/host/loop_ws2812.py capture fpga/bench/switchboard/records/loop_ws2812_<date>/loop.json "
+               "fpga/bench/switchboard/captures/loop_ws2812_<date>.dsl` -- 5 THE WIRES: PASS (the chip's frame == the "
+               "Pico's, bit for bit), LOOP PASS",
+               "the Pico prints `stall 0` at the end (stall 1: the run does not count)"],
+        capture_line="- **Capture judge**: step 7 (`loop_ws2812.py capture`: the run's own generated config, both wires; it "
+                     "writes the speak record's capture section and the loop record's verdict)")],
+    power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 33; the shifter's "
+          "LV from J11 3V3 (row 30); ONE ground (row 31). The Pico from USB",
+    pullups="the shifter's own 10k on LV1 / HV1, + 1 kohm from HV1 (row 34) to 5 V (row 33: B14's speed fix). With J11 "
+            "A20 OFF the stick's DIN idles HIGH (~4.2 V: the 1k through the BSS138): harmless -- the speak run's first "
+            "act is 300 us low (a reset), and after its latch the idle high starts no bit the stick ever finishes, so "
+            "the colours hold. J11 B20 has none (the Pico drives push-pull)",
+    checks=["S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 33",
+            "the 5 V never reaches a pad: J11 A20 only on row 32 (the LV side), J11 B20 only on row 25",
+            "the DSLogic only on rows 25 and 32 (3.3 V lines), never on row 34 (5 V data)",
+            "the 330 ohm in series on GP15", "nothing else on J11 B20 / A20"],
+    notes="needs HW-SB4 ('B'). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store "
+          "holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the "
+          "chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); "
+          "exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: "
+          "records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). "
+          "The tables: the Pico's 0.40 / 0.80 us are the OLDER WS2812B datasheet's (not V5's T0H <= 380 ns): the program "
+          "must stay inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from "
+          "VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check "
+          "first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage "
+          "banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's "
+          "pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or "
+          "order is a FAIL on camera, whatever the record says.")
+
+
 # ------------------------------------------------------------------------------------------------
 def load(prog):
     with open(os.path.join(PROGS, prog, "config.json"), encoding="utf-8") as fh:
@@ -972,6 +1044,14 @@ def sheet(prog):
         scfg = cfg
         if sprog != prog and os.path.isfile(os.path.join(PROGS, sprog, "config.json")):
             scfg = load(sprog)
+        if s.get("also"):
+            # (B26, 12-15) ONE setup for TWO configs run back to back (the sniff's and the speak's): every
+            # board pin either routes; a pin both route is a conflict
+            acfg = load(s["also"])
+            both = [i for i, (x, y) in enumerate(zip(scfg["table"], acfg["table"])) if x[0] != "OFF" and y[0] != "OFF"]
+            if both:
+                probs.append("%s: board pin(s) %s routed by both %s and %s" % (prog, both, sprog, s["also"]))
+            scfg = dict(scfg, table=[x if x[0] != "OFF" else y for x, y in zip(scfg["table"], acfg["table"])])
         probs += ["%s%s: %s" % (prog, "" if k == 0 else " setup %d" % (k + 1), p) for p in check_setup(prog, scfg, s)]
         if s.get("title"):
             out += ["**Setup %d -- %s.**" % (k + 1, s["title"]), ""]
@@ -999,7 +1079,7 @@ def sheet(prog):
                        % (f["name"] or f["tag"].lstrip("_"), EXEC(f["pico"]), SECOND, RUN(sprog, f["tag"], opts),
                           f["expect"]))
         if s.get("dsview"):
-            out.append("- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> "
+            out.append(s.get("capture_line") or "- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> "
                        "fpga/bench/switchboard/progs/%s/config.json --record <that record>`." % sprog)
         out.append("")
     out += ["- **Power**: %s." % sh["power"], "- **Pull-ups**: %s." % sh["pullups"]]

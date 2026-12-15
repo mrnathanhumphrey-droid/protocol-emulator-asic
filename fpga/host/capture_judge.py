@@ -825,6 +825,15 @@ def j_servo(sr, ed, a0, b0, n, cfg):
 
 
 #: program -> (gap_s between bursts, judge) -- the EDGE judges
+def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
+    """(B26, 12-15) THE FULL LOOP's speak run: BOTH wires -- J11 B20 (the Pico's frames, board pin 0) and
+    J11 A20 (the chip's generated frame, board pin 1) -- by fpga/host/loop_ws2812.speak_judge: the chip's
+    frame == the Pico's, bit for bit; every chip pulse inside the program's WS2812B table(s); its latch;
+    the Pico's frame == the spec's bits (the sniff read it right). One burst: the Pico never pauses 2 s."""
+    import loop_ws2812 as LW
+    return LW.capture_edges_judge(sr, ed, a0, b0, n, cfg)
+
+
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
@@ -832,7 +841,14 @@ EDGE_SPECS = {
     "rs485": (0.05, j_rs485),
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
+    "loop_ws2812": (2.0, j_loop_ws2812),
 }
+
+
+#: program -> its default probe map when it is not the routed pins' (`default_probes`): B26's speak
+#: config routes J11 A20 only, but its capture holds the Pico's wire too (the B26 sheet: probe 0 on J11
+#: B20, probe 1 on J11 A20)
+PROBE_MAPS = {"loop_ws2812": {0: 0, 1: 1}}
 
 
 # ------------------------------------------------------------------ clockout (B16), streamed
@@ -943,7 +959,9 @@ def judge_clockout(cap, cfg, pmap, quiet=False):
 
 # ------------------------------------------------------------------ one capture
 def default_probes(cfg):
-    """probe k = the k-th routed (non-OFF) board pin, in board-pin order"""
+    """probe k = the k-th routed (non-OFF) board pin, in board-pin order (PROBE_MAPS: a program's own)"""
+    if cfg.get("program") in PROBE_MAPS:
+        return dict(PROBE_MAPS[cfg["program"]])
     pins = [i for i, (m, _p) in enumerate(cfg["table"]) if m != "OFF"]
     return {k: pin for k, pin in enumerate(pins)}
 
@@ -1386,6 +1404,34 @@ def _selftest_edges(tmp):
     print("  can_ack / ina233 / usb / w25q / pitw_*: NO-JUDGE (%s)" % (NO_JUDGE_NOTE % "can_ack"))
 
 
+def _selftest_loop(tmp):
+    """(B26) loop_ws2812: a synthetic 100 MHz capture, probe 0 = the Pico's frames (J11 B20), probe 1 = the
+    chip's generated frame (J11 A20, after its pre-frame high); the same with one chip bit flipped: FAIL"""
+    import tier1 as T1
+    sr = 100e6
+    leds = T1.PS.B26_LEDS
+    bits = "".join("1" if (w >> k) & 1 else "0" for w in leds for k in range(23, -1, -1))
+    cfg = dict(program="loop_ws2812", table=[["OFF", 0], ["PP", 9]] + [["OFF", 0]] * 6,
+               b26=dict(tables=["WS2812B"], spec=dict(bits=bits)))
+    pico = [(0, 100000.0)] + T1.PS.ws2812_frame(leds, 406.7, 860.0, 806.7, 460.0, 300470.0) * 3
+    for flip, ok in ((None, True), (7, False)):
+        chip = T1.PS.ws2812_frame(leds, 400.0, 866.7, 800.0, 466.7, 300466.7)
+        if flip is not None:
+            h = chip[2 * flip][1]
+            chip[2 * flip], chip[2 * flip + 1] = (1, 800.0 if h == 400.0 else 400.0), (0, 466.7 if h == 400.0 else 866.7)
+        chip = [(0, 150000.0), (1, 2033.0), (0, 300466.7)] + chip
+        ns = lambda segs: [(lv, d * sr / 1e9) for lv, d in segs]
+        e0, l0, n0 = _levels_to_edges(ns(pico))
+        e1, l1, n1 = _levels_to_edges(ns(chip))
+        path = write_dsl(os.path.join(tmp, "loop.dsl"), sr, [(e0, l0), (e1, l1)], int(max(n0, n1)) + 1000)
+        r = judge_capture(path, cfg, quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok, (flip, b["problems"])
+        print("  loop_ws2812 (B26) chip %s the Pico: %s, Pico %s chip %s%s"
+              % ("==" if ok else "!= (bit %d flipped)" % flip, r["verdict"], b.get("pico_grb"), b.get("chip_grb"),
+                 "" if ok else " -- " + b["problems"][0][:60]))
+
+
 def _selftest_witness():
     """the stored B7b witness (nec_rx run 2, 12-14): 4 whole frames 00 / 45 at the chip's 140.6 us step"""
     cap = os.path.join(CAPTURES, "nec_rx_2026-12-14_hwsb4_run2_witness.dsl")
@@ -1449,6 +1495,7 @@ def selftest():
               % (len(r["bursts"]), r["bursts"][0]["fcs"], r["bursts"][0]["tp_idl_cycles"]))
         os.chdir(os.path.join(ROOT, "test"))
         _selftest_edges(tmp)
+        _selftest_loop(tmp)
         _selftest_witness()
         _selftest_record(tmp)
     finally:

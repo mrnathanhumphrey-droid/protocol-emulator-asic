@@ -293,11 +293,9 @@ def _programs():
                          table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
         # WS2812B NeoPixel Stick 8 (bench_progs.Ws2812: the T1L fix): uo_out[1] (9) -> J11 A20 (1)
         # PP, through the level shifter to the stick's DIN. One frame + the latch low, once.
-        "ws2812": dict(gen=BP.Ws2812.GEN, name=BP.Ws2812.NAME, image=BP.Ws2812.image,
-                       ncyc=24 * BP.Ws2812.BYTE + 2 * BP.Ws2812.LATCH_US * 60 + 3000,   # pre-low + frame + latch
-                       t0_plus=lambda tmp: ["+PEER=8", "+FN=24",
-                                            "+FEEDHEX=%s" % _hexfeed(tmp, "ws_feed.hex", BP.Ws2812.feed())],
-                       table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
+        "ws2812": ws2812_entry(BP.Ws2812),
+        # (B26) a program generated at run time (fpga/host/loop_ws2812.py `register`)
+        **EXTRA,
         # HW-6 SPI TARGET (bench_progs.SpiTarget): an ANALYTIC schedule (the master paces the pops;
         # the master runs on READY's clock): SCK uio[4] <- AA20 (2), MOSI uio[5] <- AB21 (3), CS
         # uio[6] <- AB18 (4), all IN; MISO uio[7] -> AA18 (5), READY uo_out[1] -> AB22 (6), PP.
@@ -380,6 +378,31 @@ def _programs():
         # on board pin 0 -> uio[3]; PEER 23 in the simulation). After the run, 'B' reads the store.
         **{n: dict(pitw=n) for n in _pitw().TESTS},
     }
+
+
+def ws2812_entry(W):
+    """a WS2812 program's entry (bench_progs.Ws2812 or a variant of it): one frame + the latch low,
+    once; recorded on tb_t0 with its GRB feed (PEER 8: no peer, the pops are its own clock's).
+    uo_out[1] (9) -> J11 A20 (board pin 1), PP."""
+    return dict(gen=W.GEN, name=W.NAME, image=W.image,
+                ncyc=W.ncyc(),                                   # pre-low + frame + latch
+                t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(W.feed()),
+                                     "+FEEDHEX=%s" % _hexfeed(tmp, "ws_%s_feed.hex" % W.NAME.split(".")[0],
+                                                              W.feed())],
+                table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[])
+
+
+#: (B26, 12-15) programs REGISTERED AT RUN TIME: name -> entry. fpga/host/loop_ws2812.py registers the
+#: WS2812 program it builds from a sniff, then exports it through `fpga/host/bench.py export`'s own
+#: code (derive -> record on tb_t0), the path every bench program takes.
+EXTRA = {}
+
+
+def register(name, entry):
+    """add (or replace) a run-time program; refused if it would shadow a fixed one"""
+    if name in _programs() and name not in EXTRA:
+        raise ValueError("%s is a fixed program of bench_feed" % name)
+    EXTRA[name] = entry
 
 
 #: tb_onewire's tail after the feed is consumed (its `repeat (6400) @(negedge clk)`)

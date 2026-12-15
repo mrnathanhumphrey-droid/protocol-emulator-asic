@@ -355,6 +355,14 @@ def bench_tests():
          dict(kind="ONEOF", of=[dict(kind="BIN", L=1, lo=[P(60)], hi=[P(120)]), dict(kind="CLS", cls="MANCHESTER")]),
          "the Pico's WS2812 at s 1: BIN 36 / 40, MANCHESTER 4 / 40 in the desk study -- the claim moves "
          "with the sampling phase (WS2812 needs the width class FIRST: v2.2's tier 1)")
+    # (B26, 12-15) THE FULL LOOP's SNIFF (fpga/host/loop_ws2812.py): the Pico's b26 frame (3 pixels, the
+    # ws2812 step's timing) at s 1 as B22, budget 2^16 -- the store fills first (~211 records); 2^15 cut a
+    # reset short when the capture opened inside one (desk study, loop_ws2812: 58 % of sniffs give BIN + a
+    # whole frame at 2^16, 28 % at 2^15). BIN ONLY: a MANCHESTER / VAL claim leaves no T0H / T1H (and a v2
+    # data class re-uses the capture area), so for B26 it is a failed sniff, and the loop sniffs again
+    pico("pitw_t1_pico_b26_s1", "b26", 1, 16, dict(kind="BIN", L=1, lo=[P(60)], hi=[P(120)]),
+         "B26 the full loop's SNIFF: the Pico's b26 frame (RED, GREEN, BLUE) at s 1: BIN 0.40 / 0.80 us; "
+         "loop_ws2812 builds the chip's WS2812 program from this run's record alone")
     # ---- the real parts (the Pico's steps with a part on the line, or the part's own output)
     pico("pitw_t1_part_esc300_s2", "esc_safe300", 2, 18, dict(kind="BIN", L=1, lo=[P(188)], hi=[P(375)]),
          "a real ESC's signal line, DShot300 stop + beacon frames (no throttle), s 2: BIN (40 / 40)",

@@ -1090,9 +1090,32 @@ class Ws2812:
     WIN = {"T0H": ((220, 380), (250, 550)), "T1H": ((580, 1000), (650, 950)),
            "T0L": ((580, 1000), (700, 1000)), "T1L": ((580, 1000), (300, 600))}
 
+    #: the latch (and the pre-frame low) in cycles; None = LATCH_US x 60 (the B14 program's 19,200)
+    LATCH_CYC = None
+
+    @classmethod
+    def latch_cycles(cls):
+        return cls.LATCH_CYC if cls.LATCH_CYC is not None else cls.LATCH_US * 60
+
+    @classmethod
+    def ncyc(cls):
+        """the recording's / the bench run's length: the pre-frame low, the frame, the latch, 3,000"""
+        return 3 * len(cls.COLOURS) * cls.BYTE + 2 * cls.latch_cycles() + 3000
+
+    @classmethod
+    def variant(cls, name, slots, colours, latch_cycles, hexname):
+        """(B26, 12-15) THE SAME PROGRAM with other numbers: the symbol generator's slots [a, d, c]
+        (A = [HIGH, D, LOW]: T0H a, T1H a + d, the bit a + d + c; each 1..63, SYMDEF's own check),
+        the pixels' (r, g, b), the latch in cycles. fpga/host/loop_ws2812.py builds one from a sniff.
+        The class's both-tables `judge` is B14's rule; a variant is judged by loop_ws2812 per table."""
+        slots = tuple(int(x) for x in slots)
+        return type(name, (cls,), dict(NAME=hexname, SLOTS=slots, BIT=sum(slots), BYTE=8 * sum(slots),
+                                       COLOURS=[tuple(int(v) for v in c) for c in colours],
+                                       LATCH_CYC=int(latch_cycles)))
+
     @classmethod
     def feed(cls):
-        """GRB per pixel (the WS2812's order), 24 bytes"""
+        """GRB per pixel (the WS2812's order), 3 bytes a pixel (B14: 24 bytes)"""
         out = []
         for r, g, b in cls.COLOURS:
             out += [g, r, b]
@@ -1104,13 +1127,15 @@ class Ws2812:
         # uo_out idles HIGH after the load (12-11 sim: a 4 us high before bit 0): drive DIN LOW and
         # hold it LATCH_US first -- a clean reset before the frame
         p = [I.act(I.OP_LEVEL, cls.PIN, 0, 20)]
-        p += E.wait_words(cls.LATCH_US * 60, len(p))
+        p += E.wait_words(cls.latch_cycles(), len(p))
         p += I.act_symdef(list(cls.SLOTS), [I.SG_HIGH, I.SG_D, I.SG_LOW], [I.SG_LOW] * 3, 0, 0, cls.LAT)
         ser = lambda d: I.act_ser(cls.PIN, I.UO2, 8, d)
-        p += [ser(cls.BYTE)] * 24
-        latch = cls.LATCH_US * 60
+        p += [ser(cls.BYTE)] * (3 * len(cls.COLOURS))
+        latch = cls.latch_cycles()
         while latch > 0:
             x = min(latch, 1000)
+            if 0 < latch - x < 20:              # no LEVEL shorter than 20 cycles (as DShot600's rest)
+                x = latch - 20
             p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
             latch -= x
         return p

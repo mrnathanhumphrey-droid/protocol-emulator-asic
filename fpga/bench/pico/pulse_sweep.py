@@ -40,6 +40,21 @@
 #   sent3us      pitw_t1_pico_sent_s0 / _s6           4 TLE4998S3-like SENT frames, tick 3 us
 #   esc_safe300  pitw_t1_part_esc300_s2 (a real ESC)  DShot300 commands 0 (stop) + 1 (beacon) only
 #   esc_safe150  pitw_t1_part_esc150_s3 (a real ESC)  the same at DShot150
+# (B26, 12-15) THE FULL LOOP's sender (fpga/host/loop_ws2812.py; sheet B26 `loop_ws2812`):
+#   b26          pitw_t1_pico_b26_s1   3 pixels RED, GREEN, BLUE at 0x3C (GRB 003C00 3C0000 00003C), the
+#                ws2812 step's timing and 300 us reset, DMA-fed. 3 pixels = what the chip's store holds
+#                WHOLE (~100 bits a capture; loop_ws2812's docstring). Run it LONG (the loop's sniff tries,
+#                the speak and the capture): main('b26', 600).
+#   DESK-CHECKED 12-15 (the bug class that hung two scripts this week): b26 adds NO PIO code and NO pin
+#   handling -- it is the ws2812 step's DMA path with other words. The program `pulses` has 9
+#   instructions; its jumps go to "lo" and "cnt", both inside it; wrap() is the last instruction. The
+#   only Pin() after the StateMachine is created is `Pin(OUT_PIN, Pin.OUT).value(0)` AFTER sm.active(0).
+# ⚠ MEASURED 12-15 (the B22 / B20 hardware stores, loop_ws2812's agent): the loop below takes x + 7 PIO
+#   cycles a segment, not x + 6 -- after `set` come jmp/nop (1), x + 1 turns of `jmp x--`, then pull,
+#   out, out, jmp (4), and the next `set` is cycle x + 7. Every segment is ONE PIO cycle (6.7 ns) longer
+#   than its nominal count: the WS2812 bit is 190 PIO = 76 board cycles (measured: 38 ticks at s 1), B20
+#   bin_s0 600.44 / 1200.6 cycles for 600 / 1200. Inside every judge's tolerance; NOT changed here (the
+#   B20 / B22 records were made with it) -- the parent decides.
 try:
     import rp2
     from machine import Pin, mem32
@@ -194,6 +209,12 @@ STEP_SENT3US = lambda: sent_frames(tle4998_frames(4), 450)
 ESC_SAFE_WORDS = [dshot_word(0, 1), dshot_word(1, 1)] * 3
 STEP_ESC_SAFE300 = lambda: dshot_frames(ESC_SAFE_WORDS, 500, 188, 375, 150_000)
 STEP_ESC_SAFE150 = lambda: dshot_frames(ESC_SAFE_WORDS, 1000, 375, 750, 150_000)
+#: (B26) THE LOOP's frame: pixel 1 RED, 2 GREEN, 3 BLUE, each one channel at 0x3C (60 / 255: bright on
+#: camera, ~5 mA a LED; four 1 bits a channel, so the width class sees both populations), GRB words.
+#: The B26 judge NEVER reads this list as an input: loop_ws2812 builds the chip's program from the
+#: chip's sniff alone; the list is what the frame on the wire is checked against afterwards.
+B26_LEDS = [0x003C00, 0x3C0000, 0x00003C]
+STEP_B26 = lambda: ws2812_frame(B26_LEDS, 60, 128, 120, 68, 45_000)
 
 
 # PIO cycles at 150 MHz; the same arguments as fpga/host/pitw.py's tests
@@ -210,6 +231,7 @@ STEPS = {
     "sent3us": STEP_SENT3US,
     "esc_safe300": STEP_ESC_SAFE300,
     "esc_safe150": STEP_ESC_SAFE150,
+    "b26": STEP_B26,                    # (B26) the full loop's sender
 }
 
 
@@ -245,7 +267,7 @@ if rp2 is not None:
 #: words in 1.25 us): fed by DMA from the array, paced by the PIO's TX DREQ. Each pass ends on a long
 #: low (the WS2812 reset, a DShot frame gap) or a SENT pulse (>= 5 ticks low + 7 high = 36 us); the
 #: FIFO's last 8 words cover the DMA re-arm between passes. TXSTALL still judges it.
-DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150")
+DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150", "b26")
 TXF0 = 0x010                            # PIO0 SM0's TX FIFO
 DREQ_PIO0_TX0 = 0
 DMA_BASE = 0x50000000                   # RP2350 DMA; channel n's registers at + 0x40 n
