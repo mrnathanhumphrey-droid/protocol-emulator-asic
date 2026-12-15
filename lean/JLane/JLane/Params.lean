@@ -1,7 +1,8 @@
 /-!
 # Parameters of the PE engine
 Values fixed to the built configuration of `src/pe_engine.v`
-(`N_LANES = 5`, `SPL = 2` in both pe_engine.v and project.v; 50 MHz).
+(`N_LANES = 5`, `SPL = 2` in both pe_engine.v and project.v). The model counts clock cycles;
+the chip runs at 60 MHz (the timing analysis was first done at 50 MHz).
 -/
 namespace JLane
 

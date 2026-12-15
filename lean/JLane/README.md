@@ -79,6 +79,9 @@ lake build            # the library: every theorem
 lake build replay     # the trace-replay executable
 ```
 
+A full build from scratch takes about 2 minutes on one CPU core and under
+1 GB of memory.
+
 From the repository root, `python model/gate_lean_build.py` does the full check:
 - rebuilds the project;
 - checks there is no `sorry` or `axiom`;

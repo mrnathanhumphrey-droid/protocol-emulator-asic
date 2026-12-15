@@ -10,6 +10,10 @@ unless `d ≤ 38`.
 -/
 namespace JLane
 
+/-- **D\* with no outside hypotheses.** From a primed start, with every live lane's spacing at
+least 39 cycles, any scheduler that picks a released lane and names one whenever a lane is
+released (the earlier dispatcher model) never picks a lane whose next word is missing and never
+issues a branch-1 refill. Programs with no no-prefetch-past-branch word (`hfn`, `hn0`). -/
 theorem dstar39 (P : Program) (win : Engine → Option Lane) (e0 : Engine)
     (hW : Wf e0) (hfull : ∀ l s, P.live l = true → e0.actv l s = true)
     (hfn : ∀ e, P.fnpf e = false) (hn0 : e0.NoNpf)

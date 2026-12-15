@@ -17,6 +17,13 @@ namespace JLane
 def NoStall (win : Engine → Option Lane) (e : Engine) : Prop :=
   e.st = .idle → ∀ w, win e = some w → e.headValid w = true
 
+/-- **D\*, with the response bound as a hypothesis.** From a primed start, under a dispatcher
+that may pick any released lane (the earlier dispatcher model; the shipped one also checks the
+head, `BPrime.stall_free_bprime`), no pick ever finds the winner's next word missing -- provided
+every live lane's spacing `dly` is at least `DSTAR + B` and `R + HEAD_SLACK + B ≤ 2 · dly`, where
+the response bound `R` (`hEDF`) and the branch-1 budget `B` (`hB`) are assumed on stall-free
+prefixes only, so the induction is not circular. With `R ≤ 14` and `B = 0` this is `D* = 20`.
+Programs with no no-prefetch-past-branch word (`hfn`, `hn0`). -/
 theorem dstar (P : Program) (win : Engine → Option Lane) (e0 : Engine)
     (R : Lane → Nat) (B : Nat)
     (hW : Wf e0) (hfull : ∀ l s, P.live l = true → e0.actv l s = true)
