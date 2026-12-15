@@ -1,4 +1,5 @@
 import JLane.K6Free
+import JLane.SchedSat
 /-!
 # Option 2, S4c item 3, piece 1d -- the per-lane bounds closed on K6's armed run, span form
 
@@ -82,12 +83,13 @@ section
 variable (P : Program) (win : Engine → Option Lane)
 
 /-- **An undecided idle cycle where `y` waits is another armed lane's pick while `y` is armed**
-(or `y`'s own pick). `y` is ready from its release; `hws` names a winner; (b′) makes the mask the
+(or `y`'s own pick). `y` is ready from its release with its head valid (`hvy`), so `hws` names a winner; (b′) makes the mask the
 only drop, so the winner is armed; the winner `y` would be `y`'s timeout; K11 excludes an armed
 winner while `y` is unarmed and ready. -/
 theorem noDec_pickO (y : Lane) (A : EngBA) (hy : P.live y = true) (hwt : WaitE win y A)
     (hK : K11At P win A.armed A.X.x.e)
-    (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none) (hb : BPrimeWin win)
+    (hws : NamesReadyValid P win) (hvy : A.X.x.e.st = .idle → A.X.x.e.headValid y = true)
+    (hb : BPrimeWin win)
     (hq : (noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) = true) : pickO win y A = true := by
   obtain ⟨hrel, _, hnh⟩ := hwt
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hq
@@ -99,7 +101,7 @@ theorem noDec_pickO (y : Lane) (A : EngBA) (hy : P.live y = true) (hwt : WaitE w
     exact h'.1
   have hts : A.X.x.e.ts y ≤ A.X.x.e.now := Nat.le_trans (EngBK.ts_le_rel A.X y) hrel
   have hrdy : Ready P y A.X.x.e := ⟨hy, hts⟩
-  have hne := hws y A.X.x.e hst hrdy
+  have hne := hws y A.X.x.e hst hrdy (hvy hst)
   cases hw : win A.X.x.e with
   | none => exact absurd hw hne
   | some v =>
@@ -443,7 +445,8 @@ theorem wb_stepA (h0 : (R 0).X.x.e.st = .idle)
     (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
-    (hb : BPrimeWin win) (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (hhead : ∀ y n, (R n).X.x.e.st = .idle → WaitE win y (R n) → (R n).X.x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
     (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
     (hgap : ∀ y x, IsWB y (R x).X.x.e →
@@ -494,7 +497,8 @@ theorem wb_stepA (h0 : (R 0).X.x.e.st = .idle)
     intro c hc hw
     have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y)
       (pickO win y) R c (K y)
-      (fun s hs hq => noDec_pickO P win y (R (c + s)) hy (hw s hs) (hK11 _) hws hb hq)
+      (fun s hs hq => noDec_pickO P win y (R (c + s)) hy (hw s hs) (hK11 _) hws
+        (fun hst => hhead y (c + s) hst (hw s hs)) hb hq)
     have h2 := hDt c hc
     omega
   have hSA : ∀ c, c + K y + 2 ≤ t → (∀ i, i < K y → WaitA win y (R (c + i))) →
@@ -648,7 +652,8 @@ theorem wb_closeA (h0 : (R 0).X.x.e.st = .idle)
     (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
-    (hb : BPrimeWin win) (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (hhead : ∀ y n, (R n).X.x.e.st = .idle → WaitE win y (R n) → (R n).X.x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
     (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
     (hgap : ∀ y x, IsWB y (R x).X.x.e →
@@ -676,7 +681,7 @@ theorem wb_closeA (h0 : (R 0).X.x.e.st = .idle)
       intro t ht y hy hwb
       rcases Nat.lt_or_ge t N with htn | htn
       · exact ih t htn y hy hwb
-      exact wb_stepA P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb hws hK11 K S m G
+      exact wb_stepA P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb hws hhead hK11 K S m G
         hm1 hgap hspan hG hK t (fun t' h' => ih t' (by omega)) y hy hwb
         (fun c hc => hD y c (fun x z hx hz hxw => ih x (by omega) z hz hxw))
   intro t y hy hwb

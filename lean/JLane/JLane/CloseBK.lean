@@ -1,6 +1,7 @@
 import JLane.CountBK
 import JLane.HfreeR
 import JLane.SchedK11
+import JLane.SchedSat
 /-!
 # Brick C3e — the per-lane response bounds closed on `runBK` (`slot_on_composition`, closure step 4b)
 
@@ -198,7 +199,7 @@ theorem unarmed_in_window (y : Lane) (c K : Nat)
 /-- **`hS = 0` under K11 and (b′)** on the bridged run: in the window where `y` waits, no idle
 cycle goes undecided. -/
 theorem noDec_zero_K11 (hb : BPrimeWin win)
-    (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hws : NamesReadyValid P win)
     (hK11 : ∀ n, K11At P win (runBA P win usb sreq isArm edge kt n A0).armed
       (runBA P win usb sreq isArm edge kt n A0).X.x.e)
     (y : Lane) (c K : Nat)
@@ -206,6 +207,10 @@ theorem noDec_zero_K11 (hb : BPrimeWin win)
         (flS P win usb sreq isArm edge kt A0) kt (c + i) A0.X).x.e ∧
       ¬Dec (winS P win usb sreq isArm edge kt A0) y (runBK P (winS P win usb sreq isArm edge kt A0)
         usb sreq (flS P win usb sreq isArm edge kt A0) kt (c + i) A0.X).x.e)
+    (hv : ∀ i, i < K → (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt (c + i) A0.X).x.e.st = .idle →
+      (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt (c + i) A0.X).x.e.headValid y = true)
     (hdec : Dec (winS P win usb sreq isArm edge kt A0) y
       (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
         (flS P win usb sreq isArm edge kt A0) kt (c + K) A0.X).x.e)
@@ -228,7 +233,7 @@ theorem noDec_zero_K11 (hb : BPrimeWin win)
   | idle =>
     cases hwn : win (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
         (flS P win usb sreq isArm edge kt A0) kt (c + i) A0.X).x.e with
-    | none => exact hws y _ hst (hw i hi).1 hwn
+    | none => exact hws y _ hst (hw i hi).1 (hv i hi hst) hwn
     | some v =>
       rw [hwn] at hn
       simp [hb _ v hwn] at hn
@@ -243,7 +248,15 @@ theorem wb_closeBK_K11 (hedge : ∀ t l, t + 1 ≤ edge t l) (hA : ArmInvB A0)
     (h0 : A0.X.x.e.st = .idle) (h0a : ∀ l, A0.armed l = false)
     (h0ts : ∀ l, A0.X.x.e.now ≤ A0.X.x.e.ts l)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
-    (hb : BPrimeWin win) (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (hhead : ∀ y n, (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e.st = .idle →
+      Ready P y (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e →
+      ¬Dec (winS P win usb sreq isArm edge kt A0) y (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e →
+      (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (runBA P win usb sreq isArm edge kt n A0).armed
       (runBA P win usb sreq isArm edge kt n A0).X.x.e)
     (T : Nat) (R m σ : Lane → Nat) (hσ : ∀ z, 1 ≤ σ z) (hσ4 : ∀ z, σ z ≤ 4)
@@ -271,7 +284,8 @@ theorem wb_closeBK_K11 (hedge : ∀ t l, t + 1 ≤ edge t l) (hA : ArmInvB A0)
     (flS P win usb sreq isArm edge kt A0) kt A0.X T 0 R m σ h0 h0ts
     (fun e w h => (hwin e w (winA_some win _ e w h)).1) hσ
     (fun y c _ _ hrd hd hf => Nat.le_of_eq
-      (noDec_zero_K11 P win usb sreq isArm edge kt A0 hb hws hK11 y c (R y + 1) hrd hd hf))
+      (noDec_zero_K11 P win usb sreq isArm edge kt A0 hb hws hK11 y c (R y + 1) hrd
+        (fun i hi hst => hhead y (c + i) hst (hrd i hi).1 (hrd i hi).2) hd hf))
     (fun z a b hab hda hdb hr => hsep_bridged P win usb sreq isArm edge kt A0 hedge hA h0 h0a
       (fun e w h => (hwin e w h).2) z (σ z) (R z) (hσ4 z)
       (fun x hx ha => (hgap z x hx ha).1) b a hab hda hdb hr)

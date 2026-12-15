@@ -44,7 +44,8 @@ theorem hR_stretchA_D (R : Nat → EngBA) (hR : IsRunBT6 P win usb sreq isArm ed
     (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
-    (hb : BPrimeWin win) (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (hhead : ∀ y n, (R n).X.x.e.st = .idle → WaitE win y (R n) → (R n).X.x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (R n).armed (R n).X.x.e)
     (K S m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
     (hgap : ∀ y x, IsWB y (R x).X.x.e →
@@ -71,7 +72,7 @@ theorem hR_stretchA_D (R : Nat → EngBA) (hR : IsRunBT6 P win usb sreq isArm ed
           + (K y + (if (R (s + x)).X.reb y = true then 1 else 0)) + 2 :=
   hR_stretchA P R y K
     (fun t hwb => wb_closeA_D P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin
-      hb hws hK11 K S m G hm1 hgap hspan hG hK nD GD hnD1 hspanD hGD hSD t y hy hwb) s T
+      hb hws hhead hK11 K S m G hm1 hgap hspan hG hK nD GD hnD1 hspanD hGD hSD t y hy hwb) s T
 
 end
 

@@ -224,7 +224,15 @@ theorem wb_closeBK_span_K11 (hedge : ∀ t l, t + 1 ≤ edge t l) (hA : ArmInvB 
     (h0ts : ∀ l, A0.X.x.e.now ≤ A0.X.x.e.ts l)
     (h0reb : ∀ l, A0.X.reb l = true → A0.X.x.e.ts l < A0.X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
-    (hb : BPrimeWin win) (hws : ∀ y e, e.st = .idle → Ready P y e → win e ≠ none)
+    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (hhead : ∀ y n, (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e.st = .idle →
+      Ready P y (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e →
+      ¬Dec (winS P win usb sreq isArm edge kt A0) y (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e →
+      (runBK P (winS P win usb sreq isArm edge kt A0) usb sreq
+        (flS P win usb sreq isArm edge kt A0) kt n A0.X).x.e.headValid y = true)
     (hK11 : ∀ n, K11At P win (runBA P win usb sreq isArm edge kt n A0).armed
       (runBA P win usb sreq isArm edge kt n A0).X.x.e)
     (T : Nat) (R m G : Lane → Nat) (hm1 : ∀ z, 1 ≤ m z)
@@ -263,7 +271,8 @@ theorem wb_closeBK_span_K11 (hedge : ∀ t l, t + 1 ≤ edge t l) (hA : ArmInvB 
     (flS P win usb sreq isArm edge kt A0) kt A0.X T 0 R m G h0 h0ts h0reb
     (fun e w h => hwin e w (winA_some win _ e w h)) hm1
     (fun y c _ _ hrd hd hf => Nat.le_of_eq
-      (noDec_zero_K11 P win usb sreq isArm edge kt A0 hb hws hK11 y c (R y + 1) hrd hd hf))
+      (noDec_zero_K11 P win usb sreq isArm edge kt A0 hb hws hK11 y c (R y + 1) hrd
+        (fun i hi hst => hhead y (c + i) hst (hrd i hi).1 (hrd i hi).2) hd hf))
     hspan
     (fun y => hrelR_bridged P win usb sreq isArm edge kt A0 hedge hA h0 y (R y + 1)
       (fun x hx ha => by

@@ -262,9 +262,22 @@ RTL_CONTRACTS = {
         "lean": "premise hpet of K6Ready.pc1_headT6 / pc1_readyT6",
         "must_fire": {"status": OWED, "name": None}},
     "sched_names_ready": {
-        "what": "in an idle cycle with some lane ready, the dispatcher names a lane. Must-fire "
-                "(agent 1): a planted idle cycle with a ready lane and no decision, caught",
-        "lean": "premise hws of CloseBK.noDec_zero_K11 / wb_closeBK_K11 (LemmaA's hws)",
+        "what": "in an idle cycle with some lane ready AND head-valid, the dispatcher names a "
+                "lane (12-15: the restricted form, SchedSat.NamesReadyValid -- the unrestricted "
+                "'some lane ready' form contradicts (b') once a lane is live, "
+                "SchedSat.global_names_ready_unsat). Must-fire (agent 1): a planted idle cycle "
+                "with a ready, head-valid lane and no decision, caught",
+        "lean": "premise hws (NamesReadyValid) of CloseBK.noDec_zero_K11 / wb_closeBK_K11 and "
+                "K6Close.noDec_pickO / wb_closeA",
+        "must_fire": {"status": OWED, "name": None}},
+    # 12-15 (agent 1, Lean audit): what the restricted hws leaves to the refill
+    "head_at_release": {
+        "what": "in an idle cycle where a live lane waits released and undecided, its head is "
+                "valid: the prefetch refilled it by its release (the refill-spacing claim D*, "
+                "for programs with d >= D*). Must-fire (agent 1): a planted late refill -- a "
+                "released lane waiting with an empty head -- caught",
+        "lean": "premise hhead of K6Close.wb_closeA / K6Disarm.wb_closeA_D / "
+                "CloseBKSpan.wb_closeBK_span_K11; to be discharged in Lean from D*",
         "must_fire": {"status": OWED, "name": None}},
 }
 
@@ -317,7 +330,12 @@ CONTRACT_PREMISES = {
                "cycle goes undecided (CloseBK.noDec_zero_K11: hS = 0)"},
     "sched_names_ready": {
         "rtl": ("sched_names_ready",),
-        "why": "hws: an idle cycle with a ready lane names one (CloseBK.noDec_zero_K11: hS = 0)"},
+        "why": "hws: an idle cycle with a ready, head-valid lane names one "
+               "(CloseBK.noDec_zero_K11: hS = 0, with hhead)"},
+    "head_at_release": {
+        "rtl": ("head_at_release",),
+        "why": "hhead: a lane waiting released and undecided in an idle cycle has a valid head, "
+               "so hws applies to it and no idle cycle of its wait goes undecided"},
     "flush_spacing": {
         "rtl": ("K8",),
         "proof": "contract K8; proof (b) proved on the armed run (ComposeB.flush_spacing_runBA, "

@@ -240,6 +240,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # CloseBK.lean (closure step 4b): wb_closeBK; hS = 0 under K11 + (b′) on the bridged run
        "cntBK_decAny_split", "cntBK_zero_of", "wb_closeBK", "armed_persist", "unarmed_in_window",
        "noDec_zero_K11", "wb_closeBK_K11",
+       # SchedSat.lean (12-15, Lean audit): the unrestricted scheduler contract has no model under
+       # (b'); the restricted one (NamesReadyValid) and (b') hold together (winSat)
+       "global_names_ready_unsat", "winSat_bprime", "winSat_released", "winSat_names",
+       "sched_contract_sat",
        # CloseBKSpan.lean (Wilson 11-21 span ruling): the closure in the certificate's span form
        "dec_sepBK", "wb_iff_decBK", "cntBK_wb_shift", "wb_closeBK_span", "wb_closeBK_span_K11",
        # CloseFSpan.lean (Wilson 11-21 usbdev ruling): the span closure on the flush run (usbdev stamps)
@@ -727,7 +731,7 @@ PREMISES = {
                     "span_fixpoint": ("hG", "hK")},
         "contract": {"edge_timing": ("hedge",), "disp_released_only": ("hwin",),
                      "sched_bprime": ("hb",), "sched_names_ready": ("hws",),
-                     "sched_k11": ("hK11",)},
+                     "head_at_release": ("hhead",), "sched_k11": ("hK11",)},
         "shape": ("hA", "h0", "h0ts", "h0reb"),
         # the conclusion's antecedents: t < T, P.live y, IsWB y (unnamed arrows)
         "anon": 3,
@@ -804,7 +808,8 @@ PREMISES = {
         "applies": {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
                     "span_fixpoint": ("hG", "hK"), "disarm_s": ("hnD1", "hspanD", "hGD", "hSD")},
         "contract": {"disp_released_only": ("hwin",), "sched_bprime": ("hb",),
-                     "sched_names_ready": ("hws",), "sched_k11": ("hK11",)},
+                     "sched_names_ready": ("hws",), "head_at_release": ("hhead",),
+                     "sched_k11": ("hK11",)},
         "shape": ("hR", "h0", "h0rel", "h0a", "h0reb"),
         # the conclusion's antecedents: P.live y, IsWB y (unnamed arrows)
         "anon": 2,
