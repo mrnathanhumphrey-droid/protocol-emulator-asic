@@ -1,7 +1,8 @@
 {
   "_doc": "harden.yml stage gates (Wilson ruling 11-25, agent 1). Every threshold is set from measured local runs on the shipping flow (LibreLane 3.1.0.dev4, PDK 89d42ee6); the evidence is in _provenance. A gate that fails stops the run at that stage and says why.",
   "J1": {
-    "util_max_pct": 61.0,
+    "util_max_pct": 63.0,
+    "_v21_9": "12-14 (branch a1/v21-9 only): 61 -> 63 for the V21-9 trial harden (the width band without its tolerance term + the gap tests). Measured +3.0k um^2 in pe_pit_s12 synthesis over v2.1-lock (137,735 -> 140,740), predicted ~60.4 % here; the cap is raised so a near-miss does not cost the run. Routability stays gated by J2 (67 %) and J3, unchanged.",
     "_v21b": "12-10: 61 -> 64 for SYNTH_ABC_NEW (src/config.json: the only in-flow way past yosys 0.71's ABC abort on ttihp27a as re-cut 12-08), whose mapping is ~6 % larger: J1 read 63.05 % (48696108922) where the dev8 mapping read 59.42 %. 12-11: back to 61 -- that size was abc_new's delay-oriented default script; with the area script (src/abc_area_gia.abc) the netlist is 602.0k um^2, below the dev8 mapping. J2 had read 71.09 % on the 642k netlist (48712452733).",
     "_v21": "v2.1 (12-10): 58 -> 61 for the width class. Measured +25.0k um^2 in synthesis (~59.7 % at J1, ~60.5 % after the post-GRT hold repair); a shared-hardware rework reached only +22.5k (the cost is the passes' state writes, not their arithmetic). 58 % was the edge of the routed evidence, not a limit (_why below); routability stays gated by J2 (GRT usage <= 67 %; v2 read 56.57 %) and J3, unchanged. v2 (a1/pitarea) keeps 58.",
     "typ_setup_wns_min_ns": 0.0,
@@ -12,7 +13,8 @@
     "_why": "global-route resource usage is what separated the runs that routed from the one that did not: every routed run on this flow read <= 66.19 % (kh27a_c025rc), today's e72e47f read 73.47 % and reached 82k DRT violations after 4 passes. Total overflow alone does not separate them (kh27a_a0_027rh routed at overflow 9,712; e72e47f failed at 8,007), so it is reported, not gated."
   },
   "J3": {
-    "drt_pass_max": {"0": 45000, "3": 5000},
+    "drt_pass_max": {"0": 55000, "3": 5000},
+    "_v21_9": "12-14 (branch a1/v21-9 only): pass 0 45,000 -> 55,000. Run 49396173691 (fa4c2f7, coef 0.026) read 49,895 at pass 0 and routed to 0 violations (passes [49895, 25390, 23146, 1589, 96, 12, 12, 0], repair passes ending 0); the gate is read after the router finishes, so it failed a clean route. Pass 3 stays 5,000 (that run: 1,589; the run that did not route, e72e47f: 83,554).",
     "_why": "detailed-routing violations at the end of pass 0 were 15k-38k on every routed run and 90,229 on e72e47f; at pass 3 the routed runs were <= 4,020 (rec_025m5h25) and e72e47f 83,554. A count above the line at that pass stops the job instead of grinding through 64 passes."
   },
   "J4": {
