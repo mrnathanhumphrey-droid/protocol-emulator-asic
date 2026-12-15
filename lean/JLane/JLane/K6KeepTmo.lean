@@ -35,6 +35,7 @@ theorem pc1_head_atT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt :
     (hh : A.X.x.e.headValid y = false)
     (hb0 : A.X.x.buf y = true → A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pst
         ≠ .scan →
@@ -119,6 +120,7 @@ theorem tmo_keep_noswapT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (
     (hh : A.X.x.e.headValid y = false)
     (hb0 : A.X.x.buf y = true → A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pst
         ≠ .scan →
@@ -172,6 +174,7 @@ def NoSwapWin6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Nat �
     (y : Lane) (A : EngBA) (B d : Nat) : Prop :=
   23 + B < d ∧ A.X.x.e.headValid y = false ∧ (A.X.x.buf y = true → A.X.bedge y = false) ∧
   (∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pst
         ≠ .scan →

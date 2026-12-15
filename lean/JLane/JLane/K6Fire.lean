@@ -117,6 +117,7 @@ theorem pc1_readyT6_fire (wf : Lane → Bool) (t : Nat) (A0 : EngBA)
     (hh : A0.X.x.e.headValid y = false)
     (hb0 : A0.X.x.buf y = true → A0.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j (A0.fire wf t)).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j (A0.fire wf t)).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j (A0.fire wf t)).X.base).pst
         ≠ .scan →

@@ -444,7 +444,10 @@ CONTRACT_PREMISES = {
     "k6_pc1_first": {
         "rtl": ("pc1_first", "pedge"),
         "why": "K6Ready.pc1_headT6's hpet: no fetch issued for y in the window after its no-swap "
-               "writeback carries the edge word's tag -- PC+1 is fetched first (case C), so every "
+               "writeback, while y's head is still empty, carries the edge word's tag (12-15: the "
+               "Lean premise asked it over the whole 23 + B window, stronger than this contract; "
+               "after PC+1 lands the edge word may issue tagged) -- PC+1 is fetched first (case "
+               "C), so every "
                "later capture of y fills the head (Clean). The tag is the run input pett (pedge)"},
     "k6_timeout_keep": {
         "rtl": ("K6",),

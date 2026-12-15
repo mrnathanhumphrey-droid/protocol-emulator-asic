@@ -82,6 +82,8 @@ theorem pc2_edge_headT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt
       (runBT6 P win usb sreq isArm edge ftwt pett kt (f + 1) A0)).X)
     (hpet : ∀ j, j < 23 + B →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j
+        (runBT6 P win usb sreq isArm edge ftwt pett kt (f + 1) A0)).X.x.e.headValid y = false →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j
         (runBT6 P win usb sreq isArm edge ftwt pett kt (f + 1) A0)).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j
         (runBT6 P win usb sreq isArm edge ftwt pett kt (f + 1) A0)).X.base).pst ≠ .scan →

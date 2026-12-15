@@ -427,6 +427,7 @@ theorem pc1_headT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Na
     (hh : A.X.x.e.headValid y = false)
     (hb0 : A.X.x.buf y = true → A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pst
         ≠ .scan →
@@ -493,7 +494,7 @@ theorem pc1_headT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : Na
       · have hCc := ih (by omega) (by omega)
         rw [hR c]
         exact cleanT6 P win usb sreq isArm edge _ _ _ _ (hW c (by omega)) y (hfl c (by omega)) hCc
-          (hpet c (by omega))
+          (hpet c (by omega) (hE' c (by omega)))
       · have : a = c + 1 := by omega
         subst this; exact hCa
   have hrem : ∀ (p : Port), p.pst ≠ .scan → p.pl = y → phi y p ≤ 2 := by
@@ -576,6 +577,7 @@ theorem pc1_readyT6 (ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt : N
     (hh : A.X.x.e.headValid y = false)
     (hb0 : A.X.x.buf y = true → A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j A).X.base).pst
         ≠ .scan →

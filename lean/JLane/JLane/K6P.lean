@@ -295,6 +295,7 @@ theorem pc1_readyP6 (wdt ftwt : Nat → Lane → Bool) (pett : Nat → Bool) (kt
     (hh : B.A.X.x.e.headValid y = false)
     (hb0 : B.A.X.x.buf y = true → B.A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + b →
+      (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.x.e.headValid y = false →
       (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.x.e.pst = .scan →
       (portNextB P usb sreq (runBT6 P win usb sreq isArm edge ftwt pett kt j B.A).X.base).pst
         ≠ .scan →
