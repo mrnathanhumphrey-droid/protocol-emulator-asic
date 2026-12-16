@@ -17,7 +17,7 @@ the assembler's per-target checks.
 | Their worst-case response times are bounded: published bound min margin 11 cycles (pyRTA), our analysis may only be more pessimistic | `model/a2/run_a2.py` (pyRTA cross-check, subsets 0 disagreements) |
 | The design closes timing at 50 MHz | the CI harden of record: slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations; `model/gate_harden_record.py` holds the tree to what it hardened |
 | Every timing bench's peer phase is covered | `model/gate_phase_coverage.py`: a row per bench; in-suite walks, or sweeps bound by blob hash to the tree |
-| Refill spacing `d ≥ D* = 20` gives `J = 1` | measured (`test/run_dstar_check.py`) and proved in Lean (`dstar`, `dstar29`, `dstar39`), under the hypotheses those theorems state |
+| Refill spacing `d ≥ D* = 20` gives `J = 1` | measured (`test/run_dstar_check.py`). Lean's `dstar` / `dstar39` prove refill spacing on a model of the engine's earlier dispatcher, not the shipped engine; for the shipped engine Lean proves the per-program bound instead (see `lean/JLane/README.md`) |
 | The restructured lane select and dispatch pick equal what they replaced | SymbiYosys proofs with refuted mutants (`formal/`) |
 | Every check can fail | each gate's must-fires, and `model/gate_meta.py` (each check stubbed to always pass must turn its gate red) |
 | UART-tx baud accuracy: 115,200 baud is 434 cycles per bit, 50 MHz / 434 = 115,207 baud, +0.006 % | the divider arithmetic: the chip's TX edges are set by its own clock, so no sweep backs this (Wilson 10-25) |
