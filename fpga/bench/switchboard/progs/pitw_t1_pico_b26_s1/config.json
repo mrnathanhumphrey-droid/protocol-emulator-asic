@@ -55,16 +55,16 @@
       "kind": "BIN",
       "L": 1,
       "lo": [
-        24.0
+        20.0
       ],
       "hi": [
-        48.0
+        43.6
       ]
     },
     "pico_step": "b26",
     "mark_cycles": 8369632,
     "sim_record": null,
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
-    "what": "B26 the full loop's SNIFF: the Pico's b26 frame (RED, GREEN, BLUE) at s 1: BIN 0.40 / 0.80 us; loop_ws2812 builds the chip's WS2812 program from this run's record alone"
+    "what": "B26 the full loop's SNIFF: the Pico's b26 frame (RED, GREEN, BLUE) at s 1: BIN 0.333 / 0.727 us (retimed 12-15 inside both tables); loop_ws2812 builds the chip's WS2812 program from this run's record alone"
   }
 }

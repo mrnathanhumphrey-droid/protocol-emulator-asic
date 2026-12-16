@@ -370,8 +370,8 @@ def bench_tests():
     # reset short when the capture opened inside one (desk study, loop_ws2812: 58 % of sniffs give BIN + a
     # whole frame at 2^16, 28 % at 2^15). BIN ONLY: a MANCHESTER / VAL claim leaves no T0H / T1H (and a v2
     # data class re-uses the capture area), so for B26 it is a failed sniff, and the loop sniffs again
-    pico("pitw_t1_pico_b26_s1", "b26", 1, 16, dict(kind="BIN", L=1, lo=[P(60)], hi=[P(120)]),
-         "B26 the full loop's SNIFF: the Pico's b26 frame (RED, GREEN, BLUE) at s 1: BIN 0.40 / 0.80 us; "
+    pico("pitw_t1_pico_b26_s1", "b26", 1, 16, dict(kind="BIN", L=1, lo=[P(50)], hi=[P(109)]),
+         "B26 the full loop's SNIFF: the Pico's b26 frame (RED, GREEN, BLUE) at s 1: BIN 0.333 / 0.727 us (retimed 12-15 inside both tables); "
          "loop_ws2812 builds the chip's WS2812 program from this run's record alone")
     # ---- the real parts (the Pico's steps with a part on the line, or the part's own output)
     pico("pitw_t1_part_esc300_s2", "esc_safe300", 2, 18, dict(kind="BIN", L=1, lo=[P(188)], hi=[P(375)]),

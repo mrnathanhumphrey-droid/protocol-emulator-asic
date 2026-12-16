@@ -17,8 +17,8 @@ J11 B20 (its PIO counts, looped from time 0: the Pico runs on its own).
                Pico's bit for bit, every chip pulse inside the program's table(s), the latch; and the
                bench's own verdict (status, trailer, readback).
   STAGE mf     MUST-FIRES, each must be RED:
-               mf_table  the sniff store with its width record's T0H moved to 0.20 us: the generator
-                         refuses (outside BOTH WS2812B tables) -- no program is built
+               mf_table  the sniff store with its width record's T0H moved to 0.10 us: the generator
+                         refuses (outside EVERY table: WS2812B-V5, WS2812B, SK6812) -- no program is built
                mf_flip   the spec with bit 5 flipped: generated, exported and spoken in the switchboard
                          like the real one; the speak judge (against the Pico's wire) must be red for
                          the flipped bit ("did NOT speak the bits the Pico sent")
@@ -221,16 +221,17 @@ def stage_mf(state):
     t0 = time.time()
     rec, store, spec = _spec(state)
     p = []
-    # mf_table: the width record's T0H -> 0.20 us (6 ticks at s 1): the generator must refuse
+    # mf_table: the width record's T0H -> 0.10 us (3 ticks at s 1; 12-15: 0.20 us is inside SK6812's
+    # 150..450 ns): the generator must refuse
     bad = bytearray(store)
     r = PW.REC_AT + PW.REC_BYTES * PW.WIRE
-    bad[r + 4:r + 6] = bytes([0, 16 * 6])
+    bad[r + 4:r + 6] = bytes([0, 16 * 3])
     s2, sp = LW.spec_from_store(bytes(bad))
-    red = s2 is None and any("outside BOTH" in x for x in sp)
-    print("  mf_table (T0H 0.20 us in the width record): %s" % ("RED: %s" % sp[0][:110] if red else
+    red = s2 is None and any("outside EVERY" in x for x in sp)
+    print("  mf_table (T0H 0.10 us in the width record): %s" % ("RED: %s" % sp[0][:110] if red else
                                                                 "*** SURVIVED (%s)" % (sp or s2["grb"])))
     if not red:
-        p.append("mf_table survived: the generator did not refuse a T0H of 0.20 us")
+        p.append("mf_table survived: the generator did not refuse a T0H of 0.10 us")
     # mf_flip: bit 5 flipped in the spec, generated + spoken: the judge must be red FOR THAT BIT
     sf = flipped(spec, 5)
     bp, jp, _det = speak(state, sf, "mf_flip", spec["bits"], dict(must_fire="bit 5 flipped"))

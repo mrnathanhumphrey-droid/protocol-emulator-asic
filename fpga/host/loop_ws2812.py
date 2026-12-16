@@ -81,6 +81,13 @@ SPEAK_BOARD_PIN, PICO_BOARD_PIN = 1, PW.BOARD_PIN_PICO
 #: (index 0 = WS2812B-V5, 1 = the older WS2812B) and its docstring's RES
 TABLES = {name: dict({w: BP.Ws2812.WIN[w][k] for w in ("T0H", "T1H", "T0L", "T1L")}, RES=res)
           for k, (name, res) in enumerate((("WS2812B-V5", 280000), ("WS2812B", 50000)))}
+#: the WS2812B tables alone: the data-low / opening bounds below are theirs (unchanged 12-15)
+WS_TABLES = dict(TABLES)
+#: (12-15) THE BENCH'S STICK IS AN SK6812: Adafruit 1426 "8 NeoPixel Stick with SKC6812" (Nathan's photo).
+#: The SK6812 datasheet's table, ns: T0H 0.3 / T1H 0.6 / T0L 0.9 / T1L 0.6 us, each +-150 ns; RES >= 80 us.
+#: (The SK6812 RGB 5050 sheet's values; the SKC6812 part's own sheet is not checked here.) A sniff inside
+#: it obliges the generated program to stay inside it too (the per-table rule above)
+TABLES["SK6812"] = dict(T0H=(150, 450), T1H=(450, 750), T0L=(750, 1050), T1L=(450, 750), RES=80000)
 #: a low this long ends a frame (the older table's RES: the shortest reset any WS2812B latches on)
 RESET_NS_MIN = 50000
 #: records 0..2 of a stored capture carry stage 3's bytes (pitw.S3_HEAD = 8 bytes = 2 raw records + an
@@ -91,7 +98,7 @@ FIRST_GOOD = 3
 MEAN_TOL_TICKS = 1.0 + 1.0 / 16
 #: the longest DATA low either table allows (T0L / T1L hi), ns: every stored low must be at most this
 #: (+ DATA_LOW_SLACK_NS: the sampling's +-1 cycle and the pad's skew) or a reset (>= RESET_NS_MIN)
-DATA_LOW_MAX_NS = max(tb[w][1] for tb in TABLES.values() for w in ("T0L", "T1L"))
+DATA_LOW_MAX_NS = max(tb[w][1] for tb in WS_TABLES.values() for w in ("T0L", "T1L"))
 DATA_LOW_SLACK_NS = 100
 #: THE OPENING (12-15, measured on the B22 hardware store): a capture that starts inside a reset has the
 #: reset's remainder in interval 1 and the first bit's high in interval 2 -- both under stage 3's bytes.
@@ -319,7 +326,7 @@ def spec_from_store(store):
     w_ns = {k: round(ns_of(v), 1) for k, v in w_cyc.items()}
     tabs, miss = tables_inside(w_ns, ns_of(reset))
     if not tabs:
-        p.append("the sniffed widths are outside BOTH WS2812B tables: %s"
+        p.append("the sniffed widths are outside EVERY table (WS2812B-V5, WS2812B, SK6812): %s"
                  % "; ".join("%s: %s" % (k, ", ".join(v)) for k, v in miss.items()))
     pix = [frame[24 * i:24 * i + 24] for i in range(len(frame) // 24)]
     byte = lambda bb: sum(b << (7 - i) for i, b in enumerate(bb))
@@ -943,13 +950,14 @@ def selftest():
         if not ok and (spec is not None or not any("no WHOLE frame" in x for x in sp)):
             p.append("b26 %s: not refused (%s)" % (what, spec and spec["grb"]))
     good, _tot = synthetic_store(segs, frame + 3000, mu_ticks=mu)
-    # 3. REFUSALS: the width record's T0H moved to 0.20 us (outside both tables); a VAL record; a 25-bit frame
+    # 3. REFUSALS: the width record's T0H moved to 0.10 us (outside EVERY table: V5 >= 220, WS2812B >= 250,
+    # SK6812 >= 150 ns; 12-15: 0.20 us is inside SK6812's); a VAL record; a 25-bit frame
     bad = bytearray(good)
     r = PW.REC_AT + PW.REC_BYTES * PW.WIRE
-    bad[r + 4:r + 6] = bytes([0, 16 * 6])                    # mu_lo16 = 6 ticks = 200 ns
+    bad[r + 4:r + 6] = bytes([0, 16 * 3])                    # mu_lo16 = 3 ticks = 100 ns
     spec, sp = spec_from_store(bytes(bad))
-    if spec is not None or not any("outside BOTH" in x for x in sp):
-        p.append("a T0H of 200 ns was not refused: %s" % sp)
+    if spec is not None or not any("outside EVERY" in x for x in sp):
+        p.append("a T0H of 100 ns was not refused: %s" % sp)
     val = bytearray(good)
     val[r] = 0xC3                                            # kind 1: VAL
     spec, sp = spec_from_store(bytes(val))

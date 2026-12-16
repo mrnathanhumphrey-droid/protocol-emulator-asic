@@ -45,7 +45,7 @@
 #   esc_safe150  pitw_t1_part_esc150_s3 (a real ESC)  the same at DShot150
 # (B26, 12-15) THE FULL LOOP's sender (fpga/host/loop_ws2812.py; sheet B26 `loop_ws2812`):
 #   b26          pitw_t1_pico_b26_s1   3 pixels RED, GREEN, BLUE at 0x3C (GRB 003C00 3C0000 00003C), the
-#                ws2812 step's timing and 300 us reset, DMA-fed. 3 pixels = what the chip's store holds
+#                timing inside BOTH WS2812B tables (12-15; STEP_B26) and 300 us reset, DMA-fed. 3 pixels = what the chip's store holds
 #                WHOLE (~100 bits a capture; loop_ws2812's docstring). Run it LONG (the loop's sniff tries,
 #                the speak and the capture): main('b26', 600).
 #   DESK-CHECKED 12-15 (the bug class that hung two scripts this week): b26 adds NO PIO code and NO pin
@@ -67,7 +67,11 @@ except ImportError:                     # imported on the PC by pitw.py --pico-c
 
 OUT_PIN = 15
 PIO_HZ = 150_000_000
-OVERHEAD = 6                            # PIO cycles a segment costs beyond its x + 0
+OVERHEAD = 7                            # PIO cycles a segment costs beyond its x + 0
+# (12-15) 6 -> 7: MEASURED on the B20 / B22 hardware stores, every segment ran ONE PIO cycle long
+# (set, jmp/nop, x + 1 turns of jmp x--, then pull / out / out / jmp before the next set = x + 7).
+# With 7 the wire carries exactly the nominal counts, as the simulation's PEER 23 plays them (the
+# B20 / B22 records of 12-14 / 12-15 were made at +1 PIO a segment, inside every judge's tolerance)
 PIO0_BASE = 0x50200000                  # RP2350 PIO0
 FDEBUG = 0x008                          # TXSTALL = bits 27..24 (one per SM), write 1 to clear
 
@@ -217,7 +221,11 @@ STEP_ESC_SAFE150 = lambda: dshot_frames(ESC_SAFE_WORDS, 1000, 375, 750, 150_000)
 #: The B26 judge NEVER reads this list as an input: loop_ws2812 builds the chip's program from the
 #: chip's sniff alone; the list is what the frame on the wire is checked against afterwards.
 B26_LEDS = [0x003C00, 0x3C0000, 0x00003C]
-STEP_B26 = lambda: ws2812_frame(B26_LEDS, 60, 128, 120, 68, 45_000)
+#: (12-15, Nathan: option 1) RETIMED INSIDE BOTH WS2812B TABLES (V5 and the older one): T0H 50 PIO
+#: (333 ns), T0L 147 (980), T1H 109 (727), T1L 88 (587); bit 197 PIO = 1313 ns = 78.8 board cycles.
+#: The chip's sniff -> spec -> program then rounds to its own Ws2812 slots [20, 24, 35] (333 / 733 /
+#: 983 / 583 ns): every width the chip speaks is inside both tables, whatever die the stick has
+STEP_B26 = lambda: ws2812_frame(B26_LEDS, 50, 147, 109, 88, 45_000)
 
 
 # PIO cycles at 150 MHz; the same arguments as fpga/host/pitw.py's tests
