@@ -520,40 +520,41 @@ Part: TI INA233EVM OFF the breadboard (its I2C header: SCL, SDA, GND; address ju
 
 ### B14 WS2812B NeoPixel Stick 8 (new) -- `ws2812`
 
-Part: Adafruit NeoPixel Stick 8 (5VDC, GND, DIN leads) + a BSS138-type level shifter (LV, LV1, GND, HV, HV1), both OFF the breadboard, M-F jumpers / leads to the rows; 5 V from the Pico's VBUS.
+Part: Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN, 5VDC, GND -- one GND lead is enough) + a BSS138-type 4-channel level shifter (top row HV1 HV2 HV GND HV3 HV4, bottom row LV1 LV2 LV GND LV3 LV4), both OFF the breadboard, M-F jumpers to the rows; 5 V from the Pico's VBUS. THE B26 LAYOUT (re-laid 12-16, rows 3 apart): B14 is B26 without the Pico's wire.
 
 | Row | What goes in it |
 |---|---|
-| 25 | 3V3 node: J11 pin 2 + the shifter's LV |
-| 26 | GND node: J11 pin 1 + the shifter's GND (both sides if it has two) + the stick's GND + jumper from Pico GND |
-| 27 | LV data: J11 A20's jumper + the shifter's LV1 |
-| 28 | 5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top |
-| 29 | HV data: the shifter's HV1 + the stick's DIN + the 1 kohm |
+| 30 | 3V3 node: J11 pin 2 + the shifter's LV |
+| 33 | GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND + jumper from Pico GND |
+| 36 | LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 0 |
+| 39 | 5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top |
+| 42 | HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom |
 
 | # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
 |---|---|---|---|---|
-| 1 | J11 pin 1 GND (the board EDGE pin) | row 26 | GND node | - |
-| 2 | J11 pin 2 3V3 | row 25 | shifter LV | - |
-| 3 | J11 pin 4 (A20, the inner pin) | row 27 | shifter LV1 | uo_out[1], push-pull out |
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 33 | GND node | - |
+| 2 | J11 pin 2 3V3 | row 30 | shifter LV | - |
+| 3 | J11 pin 4 (A20, the inner pin) | row 36 | shifter LV1 | uo_out[1], push-pull out |
 
 - **Plus, on the breadboard**:
-  - jumper: row 2 RIGHT (Pico pin 40 VBUS (USB 5 V); hole i/j) -> row 28  (the Pico's VBUS = USB 5 V for the stick and the shifter's HV)
-  - jumper: row 4 RIGHT (Pico pin 38 GND; hole i/j) -> row 26  (Pico GND to the GND node)
-  - 1 kohm: row 29 -> row 28  (the HV pull-up (NOT 10k): see the speed check)
-- **DSLogic** (threshold 1.5 V; 100 MHz, 1M samples; probe 0 on the LV side (row 27) ONLY): probe 0 -> row 27, GND -> row 26.
+  - jumper: row 2 RIGHT (Pico pin 40 VBUS (USB 5 V); hole i/j) -> row 39  (the Pico's VBUS = USB 5 V for the stick and the shifter's HV)
+  - jumper: row 19 LEFT (Pico pin 18 GND; hole a/b) -> row 33  (Pico GND to the GND node)
+  - 1 kohm: row 42 -> row 39  (the HV pull-up (NOT 10k): see the speed check)
+- **DSLogic** (threshold 1.5 V; THRESHOLD 1.0 V (the 1.8 V-logic setting), 100 MHz, 1M samples, trigger probe 0 FALLING; probe 0 on the LV side (row 36) ONLY. 1.0 V: with J11 A20 OFF (before the run) LV1 idles ~1.7 V through the BSS138 -- marginal at 1.5 V): probe 0 -> row 36, GND -> row 19 LEFT (Pico pin 18 GND; hole a/b).
 - **Run, in this order**:
   1. DSView: arm the capture
   2. `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/ws2812/config.json --record fpga/bench/switchboard/records/ws2812_<date>.json --prog-log <program log>`
 - **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/ws2812/config.json --record <that record>`.
 
-- **Power**: the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 28; the shifter's LV from J11 3V3 (row 25); one GND (row 26).
-- **Pull-ups**: the shifter's own 10k on LV1 / HV1 + 1 kohm from HV1 (row 29) to 5 V (row 28). SPEED CHECK: with 10k and ~30 pF the HV rise is 660 ns 10-90 % -- longer than T0H (333 ns); with 1k 66 ns, and the low side sinks 5 V / 1k = 5 mA into the pad (<= 8 mA).
-- **Before power**: the 5 V never reaches a pad: J11 A20 only on row 27 (the LV side).
-- **Before power**: the DSLogic only on row 27: its input on the 5 V line (row 29) is UNVERIFIED.
+- **Power**: the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39; the shifter's LV from J11 3V3 (row 30); one GND (row 33).
+- **Pull-ups**: the shifter's own 10k on LV1 / HV1 + 1 kohm from HV1 (row 42) to 5 V (row 39). SPEED CHECK: with 10k and ~30 pF the HV rise is 660 ns 10-90 % -- longer than T0H (333 ns); with 1k 66 ns, and the low side sinks 5 V / 1k = 5 mA into the pad (<= 8 mA).
+- **Before power**: the 5 V never reaches a pad: J11 A20 only on row 36 (the LV side).
+- **Before power**: the DSLogic only on row 36: its input on the 5 V line (row 42) is UNVERIFIED.
+- **Before power**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row; VBUS (5 V) only on row 39.
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: 8 pixels, dim distinct colours (part of the judge is your eye: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange).
+- **Notes**: 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.
 
 ### B15 ESC: DShot600 zero-throttle packets, LOOPED (new) -- PROPS OFF -- `dshot600`
 
@@ -1029,7 +1030,7 @@ Part: an Infineon TLE4998S3 (3-pin SSO; PIN TABLE FROM ITS DATASHEET BEFORE POWE
 
 ### B26 THE FULL LOOP on one wire, WS2812: the Pico sends, the chip sniffs, the host builds, the chip speaks, the stick shows (filmed) -- `loop_ws2812`
 
-Part: the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiring -- AND, at the same time, the Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (marked P1426F; its DIN-end header, soldered 12-15: GND, DIN, 5VDC, GND -- one GND lead is enough) behind a BSS138-type level shifter (LV, LV1, GND, HV, HV1) -- B14's, moved down to rows 30-34 -- the stick and the shifter OFF the breadboard on M-F jumpers / leads, 5 V from the Pico's VBUS; plus 1 kohm (B14's HV pull-up). BOTH wires stay in place for the whole run: the camera never sees a rewire.
+Part: the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiring -- AND, at the same time, the Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (marked P1426F; its DIN-end header, soldered 12-15: GND, DIN, 5VDC, GND -- one GND lead is enough) behind a BSS138-type level shifter (LV, LV1, GND, HV, HV1) -- B14's, rows 30-42, 3 apart (re-laid 12-16) -- the stick and the shifter OFF the breadboard on M-F jumpers / leads, 5 V from the Pico's VBUS; plus 1 kohm (B14's HV pull-up). BOTH wires stay in place for the whole run: the camera never sees a rewire.
 
 **Setup 1 -- ONE SETUP, BOTH WIRES: the SNIFF runs read J11 B20 (the Pico), the SPEAK run drives J11 A20 (the stick).**
 
@@ -1037,24 +1038,24 @@ Part: the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiri
 |---|---|
 | 25 | the Pico's wire: the 330 ohm's far leg (its other leg in row 21 = Pico GP15) + J11 B20's jumper + DSLogic probe 0 |
 | 30 | 3V3 node: J11 pin 2 + the shifter's LV |
-| 31 | GND node: J11 pin 1 + the shifter's GND (both sides if it has two) + the stick's GND + jumper from Pico GND + the DSLogic's GND |
-| 32 | LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 1 |
-| 33 | 5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top |
-| 34 | HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom |
+| 33 | GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND + jumper from Pico GND |
+| 36 | LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 1 |
+| 39 | 5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top |
+| 42 | HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom |
 
 | # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
 |---|---|---|---|---|
-| 1 | J11 pin 1 GND (the board EDGE pin) | row 31 | GND node (the ONE shared ground) | - |
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 33 | GND node (the ONE shared ground) | - |
 | 2 | J11 pin 2 3V3 | row 30 | shifter LV (the BOARD's 3V3) | - |
 | 3 | J11 pin 3 (B20) | row 25 | 330 ohm -> Pico GP15 (the SNIFF runs: the chip listens) | uio[3], input |
-| 4 | J11 pin 4 (A20, the inner pin) | row 32 | shifter LV1 (the SPEAK run: the chip drives) | uo_out[1], push-pull out |
+| 4 | J11 pin 4 (A20, the inner pin) | row 36 | shifter LV1 (the SPEAK run: the chip drives) | uo_out[1], push-pull out |
 
 - **Plus, on the breadboard**:
   - 330 ohm: row 21 LEFT (Pico pin 20 GP15; hole a/b) -> row 25  (GP15's series resistor (B22's))
-  - jumper: row 19 LEFT (Pico pin 18 GND; hole a/b) -> row 31  (Pico GND (pin 18) to the GND node)
-  - jumper: row 2 RIGHT (Pico pin 40 VBUS (USB 5 V); hole i/j) -> row 33  (the Pico's VBUS = USB 5 V for the stick and the shifter's HV (B14's))
-  - 1 kohm: row 34 -> row 33  (the HV pull-up (NOT the shifter's 10k alone: B14's speed check, 66 ns rise))
-- **DSLogic** (threshold 1.5 V; NOT the 1.5 V: THRESHOLD 1.0 V for this sheet (DSView's 1.8 V-logic setting, ~0.9 V, will do), 100 MHz, 10M samples (0.1 s), TRIGGER: probe 1 FALLING edge (the speak program's first LEVEL low after the release), pre-trigger 10 %; start it BEFORE the loop. WHY 1.0 V: while J11 A20 is OFF (every sniff run, and after the speak) the HV 1k feeds the BSS138 and LV1 idles at ~1.7 V (3.3 V - its Vth) -- at 1.5 V that is marginal (spurious edges, a false trigger); at 1.0 V it reads a clean 1, the chip's lows a clean 0): probe 0 -> row 25, probe 1 -> row 32, GND -> row 31.
+  - jumper: row 19 LEFT (Pico pin 18 GND; hole a/b) -> row 33  (Pico GND (pin 18) to the GND node)
+  - jumper: row 2 RIGHT (Pico pin 40 VBUS (USB 5 V); hole i/j) -> row 39  (the Pico's VBUS = USB 5 V for the stick and the shifter's HV (B14's))
+  - 1 kohm: row 42 -> row 39  (the HV pull-up (NOT the shifter's 10k alone: B14's speed check, 66 ns rise))
+- **DSLogic** (threshold 1.5 V; NOT the 1.5 V: THRESHOLD 1.0 V for this sheet (DSView's 1.8 V-logic setting, ~0.9 V, will do), 100 MHz, 10M samples (0.1 s), TRIGGER: probe 1 FALLING edge (the speak program's first LEVEL low after the release), pre-trigger 10 %; start it BEFORE the loop. WHY 1.0 V: while J11 A20 is OFF (every sniff run, and after the speak) the HV 1k feeds the BSS138 and LV1 idles at ~1.7 V (3.3 V - its Vth) -- at 1.5 V that is marginal (spurious edges, a false trigger); at 1.0 V it reads a clean 1, the chip's lows a clean 0): probe 0 -> row 25, probe 1 -> row 36, GND -> row 19 LEFT (Pico pin 18 GND; hole a/b).
 - **Run, in this order**:
   1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`
   2. board ON (HW-SB5 = V21-9), the stick on its leads: dark from power-up (no frame yet)
@@ -1066,17 +1067,17 @@ Part: the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiri
   8. the Pico prints `stall 0` at the end (stall 1: the run does not count)
 - **Capture judge**: step 7 (`loop_ws2812.py capture`: the run's own generated config, both wires; it writes the speak record's capture section and the loop record's verdict)
 
-- **Power**: the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 33; the shifter's LV from J11 3V3 (row 30); ONE ground (row 31). The Pico from USB.
-- **Pull-ups**: the shifter's own 10k on LV1 / HV1, + 1 kohm from HV1 (row 34) to 5 V (row 33: B14's speed fix). With J11 A20 OFF the stick's DIN idles HIGH (~4.2 V: the 1k through the BSS138): harmless -- the speak run's first act is 300 us low (a reset), and after its latch the idle high starts no bit the stick ever finishes, so the colours hold. J11 B20 has none (the Pico drives push-pull).
-- **Before power**: S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 33.
-- **Before power**: the 5 V never reaches a pad: J11 A20 only on row 32 (the LV side), J11 B20 only on row 25.
-- **Before power**: the DSLogic only on rows 25 and 32 (3.3 V lines), never on row 34 (5 V data).
+- **Power**: the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39; the shifter's LV from J11 3V3 (row 30); ONE ground (row 33). The Pico from USB.
+- **Pull-ups**: the shifter's own 10k on LV1 / HV1, + 1 kohm from HV1 (row 42) to 5 V (row 39: B14's speed fix). With J11 A20 OFF the stick's DIN idles HIGH (~4.2 V: the 1k through the BSS138): harmless -- the speak run's first act is 300 us low (a reset), and after its latch the idle high starts no bit the stick ever finishes, so the colours hold. J11 B20 has none (the Pico drives push-pull).
+- **Before power**: S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 39.
+- **Before power**: the 5 V never reaches a pad: J11 A20 only on row 36 (the LV side), J11 B20 only on row 25.
+- **Before power**: the DSLogic only on rows 25 and 36 (3.3 V lines), never on row 42 (5 V data).
 - **Before power**: the 330 ohm in series on GP15.
 - **Before power**: nothing else on J11 B20 / A20.
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). The tables (retimed 12-15, 6990a8e): the Pico sends T0H 333 / T1H 727 / T0L 980 / T1L 587 ns, inside EVERY table loop_ws2812 knows (WS2812B-V5, the older WS2812B, SK6812 -- the stick's family); the program stays inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or order is a FAIL on camera, whatever the record says.
+- **Notes**: needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). The tables (retimed 12-15, 6990a8e): the Pico sends T0H 333 / T1H 727 / T0L 980 / T1L 587 ns, inside EVERY table loop_ws2812 knows (WS2812B-V5, the older WS2812B, SK6812 -- the stick's family); the program stays inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or order is a FAIL on camera, whatever the record says. Nathan is colour blind: agent 2 reads the colours from the footage / a phone photo.
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 

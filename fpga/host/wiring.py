@@ -600,31 +600,36 @@ SHEETS["ina233"] = dict(
 
 SHEETS["ws2812"] = dict(
     test="B14 WS2812B NeoPixel Stick 8 (new)",
-    part="Adafruit NeoPixel Stick 8 (5VDC, GND, DIN leads) + a BSS138-type level shifter (LV, LV1, GND, HV, HV1), "
-         "both OFF the breadboard, M-F jumpers / leads to the rows; 5 V from the Pico's VBUS",
+    part="Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN, 5VDC, GND -- one GND lead "
+         "is enough) + a BSS138-type 4-channel level shifter (top row HV1 HV2 HV GND HV3 HV4, bottom row LV1 LV2 LV "
+         "GND LV3 LV4), both OFF the breadboard, M-F jumpers to the rows; 5 V from the Pico's VBUS. THE B26 LAYOUT "
+         "(re-laid 12-16, rows 3 apart): B14 is B26 without the Pico's wire",
     setups=[dict(
-        rows=[(25, "3V3 node: J11 pin 2 + the shifter's LV"),
-              (26, "GND node: J11 pin 1 + the shifter's GND (both sides if it has two) + the stick's GND + "
+        rows=[(30, "3V3 node: J11 pin 2 + the shifter's LV"),
+              (33, "GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND + "
                    "jumper from Pico GND"),
-              (27, "LV data: J11 A20's jumper + the shifter's LV1"),
-              (28, "5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top"),
-              (29, "HV data: the shifter's HV1 + the stick's DIN + the 1 kohm")],
-        wires=[("J1", 26, "GND node"), ("J2", 25, "shifter LV"), (1, 27, "shifter LV1")],
-        extra=[("jumper", P(40), 28, "the Pico's VBUS = USB 5 V for the stick and the shifter's HV"),
-               ("jumper", P(38), 26, "Pico GND to the GND node"),
-               ("1 kohm", 29, 28, "the HV pull-up (NOT 10k): see the speed check")],
-        probes=[(0, 27), ("GND", 26)],
-        dsview="100 MHz, 1M samples; probe 0 on the LV side (row 27) ONLY",
+              (36, "LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 0"),
+              (39, "5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top"),
+              (42, "HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom")],
+        wires=[("J1", 33, "GND node"), ("J2", 30, "shifter LV"), (1, 36, "shifter LV1")],
+        extra=[("jumper", P(40), 39, "the Pico's VBUS = USB 5 V for the stick and the shifter's HV"),
+               ("jumper", P(18), 33, "Pico GND to the GND node"),
+               ("1 kohm", 42, 39, "the HV pull-up (NOT 10k): see the speed check")],
+        probes=[(0, 36), ("GND", P(18))],
+        dsview="THRESHOLD 1.0 V (the 1.8 V-logic setting), 100 MHz, 1M samples, trigger probe 0 FALLING; probe 0 "
+               "on the LV side (row 36) ONLY. 1.0 V: with J11 A20 OFF (before the run) LV1 idles ~1.7 V through "
+               "the BSS138 -- marginal at 1.5 V",
         steps=["DSView: arm the capture", RUN("ws2812")])],
-    power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 28; the "
-          "shifter's LV from J11 3V3 (row 25); one GND (row 26)",
-    pullups="the shifter's own 10k on LV1 / HV1 + 1 kohm from HV1 (row 29) to 5 V (row 28). SPEED CHECK: with 10k "
+    power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39; the "
+          "shifter's LV from J11 3V3 (row 30); one GND (row 33)",
+    pullups="the shifter's own 10k on LV1 / HV1 + 1 kohm from HV1 (row 42) to 5 V (row 39). SPEED CHECK: with 10k "
             "and ~30 pF the HV rise is 660 ns 10-90 % -- longer than T0H (333 ns); with 1k 66 ns, and the low side "
             "sinks 5 V / 1k = 5 mA into the pad (<= 8 mA)",
-    checks=["the 5 V never reaches a pad: J11 A20 only on row 27 (the LV side)",
-            "the DSLogic only on row 27: its input on the 5 V line (row 29) is UNVERIFIED"],
-    notes="8 pixels, dim distinct colours (part of the judge is your eye: pixel 1 red, 2 green, 3 blue, 4 yellow, "
-          "5 cyan, 6 magenta, 7 white, 8 orange).")
+    checks=["the 5 V never reaches a pad: J11 A20 only on row 36 (the LV side)",
+            "the DSLogic only on row 36: its input on the 5 V line (row 42) is UNVERIFIED",
+            "S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row; VBUS (5 V) only on row 39"],
+    notes="8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, "
+          "8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.")
 
 _ESC_SETUP = dict(
     rows=[(25, "J11 A20's jumper + the 100 ohm's pad-side leg"),
@@ -904,7 +909,7 @@ SHEETS["loop_ws2812"] = dict(
     part="the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiring -- AND, at the same time, the "
          "Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (marked P1426F; its DIN-end header, soldered 12-15: GND, DIN, 5VDC, "
          "GND -- one GND lead is enough) behind a BSS138-type level shifter (LV, LV1, GND, HV, HV1) "
-         "-- B14's, moved down to rows 30-34 -- the stick and the shifter OFF the breadboard on M-F jumpers / leads, "
+         "-- B14's, rows 30-42, 3 apart (re-laid 12-16) -- the stick and the shifter OFF the breadboard on M-F jumpers / leads, "
          "5 V from the Pico's VBUS; plus 1 kohm (B14's HV pull-up). BOTH wires stay in place for the whole run: the "
          "camera never sees a rewire",
     setups=[dict(
@@ -913,19 +918,19 @@ SHEETS["loop_ws2812"] = dict(
         rows=[(25, "the Pico's wire: the 330 ohm's far leg (its other leg in row 21 = Pico GP15) + J11 B20's jumper "
                    "+ DSLogic probe 0"),
               (30, "3V3 node: J11 pin 2 + the shifter's LV"),
-              (31, "GND node: J11 pin 1 + the shifter's GND (both sides if it has two) + the stick's GND + jumper from "
-                   "Pico GND + the DSLogic's GND"),
-              (32, "LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 1"),
-              (33, "5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top"),
-              (34, "HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom")],
-        wires=[("J1", 31, "GND node (the ONE shared ground)"), ("J2", 30, "shifter LV (the BOARD's 3V3)"),
+              (33, "GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND + "
+                   "jumper from Pico GND"),
+              (36, "LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 1"),
+              (39, "5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top"),
+              (42, "HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom")],
+        wires=[("J1", 33, "GND node (the ONE shared ground)"), ("J2", 30, "shifter LV (the BOARD's 3V3)"),
                (0, 25, "330 ohm -> Pico GP15 (the SNIFF runs: the chip listens)"),
-               (1, 32, "shifter LV1 (the SPEAK run: the chip drives)")],
+               (1, 36, "shifter LV1 (the SPEAK run: the chip drives)")],
         extra=[("330 ohm", P(20), 25, "GP15's series resistor (B22's)"),
-               ("jumper", P(18), 31, "Pico GND (pin 18) to the GND node"),
-               ("jumper", P(40), 33, "the Pico's VBUS = USB 5 V for the stick and the shifter's HV (B14's)"),
-               ("1 kohm", 34, 33, "the HV pull-up (NOT the shifter's 10k alone: B14's speed check, 66 ns rise)")],
-        probes=[(0, 25), (1, 32), ("GND", 31)],
+               ("jumper", P(18), 33, "Pico GND (pin 18) to the GND node"),
+               ("jumper", P(40), 39, "the Pico's VBUS = USB 5 V for the stick and the shifter's HV (B14's)"),
+               ("1 kohm", 42, 39, "the HV pull-up (NOT the shifter's 10k alone: B14's speed check, 66 ns rise)")],
+        probes=[(0, 25), (1, 36), ("GND", P(18))],
         dsview="NOT the 1.5 V: THRESHOLD 1.0 V for this sheet (DSView's 1.8 V-logic setting, ~0.9 V, will do), 100 MHz, 10M samples "
                "(0.1 s), TRIGGER: probe 1 FALLING edge (the speak program's first LEVEL low after the release), "
                "pre-trigger 10 %; start it BEFORE the loop. WHY 1.0 V: while J11 A20 is OFF (every sniff run, and "
@@ -947,15 +952,15 @@ SHEETS["loop_ws2812"] = dict(
                "the Pico prints `stall 0` at the end (stall 1: the run does not count)"],
         capture_line="- **Capture judge**: step 7 (`loop_ws2812.py capture`: the run's own generated config, both wires; it "
                      "writes the speak record's capture section and the loop record's verdict)")],
-    power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 33; the shifter's "
-          "LV from J11 3V3 (row 30); ONE ground (row 31). The Pico from USB",
-    pullups="the shifter's own 10k on LV1 / HV1, + 1 kohm from HV1 (row 34) to 5 V (row 33: B14's speed fix). With J11 "
+    power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39; the shifter's "
+          "LV from J11 3V3 (row 30); ONE ground (row 33). The Pico from USB",
+    pullups="the shifter's own 10k on LV1 / HV1, + 1 kohm from HV1 (row 42) to 5 V (row 39: B14's speed fix). With J11 "
             "A20 OFF the stick's DIN idles HIGH (~4.2 V: the 1k through the BSS138): harmless -- the speak run's first "
             "act is 300 us low (a reset), and after its latch the idle high starts no bit the stick ever finishes, so "
             "the colours hold. J11 B20 has none (the Pico drives push-pull)",
-    checks=["S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 33",
-            "the 5 V never reaches a pad: J11 A20 only on row 32 (the LV side), J11 B20 only on row 25",
-            "the DSLogic only on rows 25 and 32 (3.3 V lines), never on row 34 (5 V data)",
+    checks=["S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 39",
+            "the 5 V never reaches a pad: J11 A20 only on row 36 (the LV side), J11 B20 only on row 25",
+            "the DSLogic only on rows 25 and 36 (3.3 V lines), never on row 42 (5 V data)",
             "the 330 ohm in series on GP15", "nothing else on J11 B20 / A20"],
     notes="needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store "
           "holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the "
@@ -969,7 +974,8 @@ SHEETS["loop_ws2812"] = dict(
           "first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage "
           "banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's "
           "pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or "
-          "order is a FAIL on camera, whatever the record says.")
+          "order is a FAIL on camera, whatever the record says. Nathan is colour blind: agent 2 reads the colours from the "
+          "footage / a phone photo.")
 
 
 # ------------------------------------------------------------------------------------------------
