@@ -641,6 +641,14 @@ SHEETS["ws2812_sk"] = dict(
           "4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO "
           "of the lit stick, read by agent 2.")
 
+SHEETS["ws2812_dark"] = dict(
+    SHEETS["ws2812"],
+    test="GO DARK (12-16): the stick's 8 pixels latched OFF (000000), SK6812 timing -- before a stick test; "
+         "B26's stage 0 runs it itself",
+    setups=[dict(SHEETS["ws2812"]["setups"][0], steps=[RUN("ws2812_dark")],
+                 dsview="none needed (the judge is the stick: every LED off)")],
+    notes="NO wiring change from B14 / B26. Every LED goes dark and stays dark until the next frame.")
+
 _ESC_SETUP = dict(
     rows=[(25, "J11 A20's jumper + the 100 ohm's pad-side leg"),
           (28, "the 100 ohm's other leg + the ESC's signal wire"),

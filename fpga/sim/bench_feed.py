@@ -296,6 +296,8 @@ def _programs():
         "ws2812": ws2812_entry(BP.Ws2812),
         # (B14, 12-16) the same frame timed for the SK6812 stick on the bench (bench_progs.Ws2812Sk6812)
         "ws2812_sk": ws2812_entry(BP.Ws2812Sk6812),
+        # (12-16) GO DARK: the same, every pixel 000000 (bench_progs.Ws2812Dark)
+        "ws2812_dark": ws2812_entry(BP.Ws2812Dark),
         # (B26) a program generated at run time (fpga/host/loop_ws2812.py `register`)
         **EXTRA,
         # HW-6 SPI TARGET (bench_progs.SpiTarget): an ANALYTIC schedule (the master paces the pops;

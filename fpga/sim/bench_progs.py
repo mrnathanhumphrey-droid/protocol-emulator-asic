@@ -1225,6 +1225,14 @@ class Ws2812Sk6812(Ws2812):
     WIN = {"T0H": ((150, 450),), "T1H": ((450, 750),), "T0L": ((750, 1050),), "T1L": ((450, 750),)}
 
 
+class Ws2812Dark(Ws2812Sk6812):
+    """(B14 / B26, 12-16, Nathan) GO DARK: the SK6812-timed frame (Ws2812Sk6812's slots) with all 8
+    pixels 000000 -- every LED latches OFF. Run before a stick test (B26's stage 0) so whatever lights
+    afterwards came from that run alone. Judged as Ws2812Sk6812: 192 zero bits in the SK6812 windows."""
+    NAME = "bench_ws2812_dark.hex"
+    COLOURS = [(0, 0, 0)] * 8
+
+
 # ================================================================ SPI target (HW-6)
 class SpiTarget:
     """HW-6 SPI TARGET, the Pico 2 as the master (OD-11), mode 0, 2-byte transactions, MOSI captured
@@ -1511,4 +1519,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

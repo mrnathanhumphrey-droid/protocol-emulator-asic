@@ -345,6 +345,13 @@ def j_ws2812_sk(dump, tmp, cfg):
     return BP.Ws2812Sk6812.judge(dump, bit=1)
 
 
+
+def j_ws2812_dark(dump, tmp, cfg):
+    """(12-16) GO DARK at the stick's DIN: 192 zero bits in the SK6812 windows"""
+    import bench_progs as BP
+    return BP.Ws2812Dark.judge(dump, bit=1)
+
+
 def j_dshot600(dump, tmp, cfg):
     import bench_progs as BP
     return BP.DShot600.judge(dump, bit=1, min_packets=1)        # one packet a burst (1 ms apart)
@@ -362,6 +369,7 @@ def j_window(dump, tmp, cfg):
 SPECS = {
     "ws2812": (1e-3, 120, 600, j_ws2812),
     "ws2812_sk": (1e-3, 120, 600, j_ws2812_sk),
+    "ws2812_dark": (1e-3, 120, 600, j_ws2812_dark),
     "dshot600": (0.5e-3, 120, 120, j_dshot600),
     "10baset": (1e-3, 0, 40, j_10baset),
     "10baset_loop": (1e-3, 0, 40, j_10baset),
@@ -836,7 +844,7 @@ def j_servo(sr, ed, a0, b0, n, cfg):
 def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
     """(B26, 12-15) THE FULL LOOP's speak run: BOTH wires -- J11 B20 (the Pico's frames, board pin 0) and
     J11 A20 (the chip's generated frame, board pin 1) -- by fpga/host/loop_ws2812.speak_judge: the chip's
-    frame == the Pico's, bit for bit; every chip pulse inside the program's WS2812B table(s); its latch;
+    frame == the Pico's, bit for bit; every chip pulse inside the SNIFF's WS2812B table(s) (12-16); its latch;
     the Pico's frame == the spec's bits (the sniff read it right). One burst: the Pico never pauses 2 s."""
     import loop_ws2812 as LW
     return LW.capture_edges_judge(sr, ed, a0, b0, n, cfg)
