@@ -515,7 +515,21 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # premises with the priority satisfiable together (usb_sched_sat)
        "ite_pickOU_le", "cntA_pickOU_le", "noDec_pickOU", "disarmAU", "prio_pickA", "wb_stepAU",
        "pick_boundAU", "closeA_joint_usb", "wb_closeA_D_usb", "head_usb_K6", "hpri_of_prioWin",
-       "usb_sched_sat", "k11_prio_conflict", "k11_prio_unsat")
+       "usb_sched_sat", "k11_prio_conflict", "k11_prio_unsat",
+       # K6Nk.lean (step 2e, 12-15): every K6 theorem that took hK11 (K11 at EVERY cycle, stronger
+       # than the RTL's ArmT.K11At_unless_ending) again with no K11 -- noDec_pickO / pickO /
+       # disarmA replaced by K6Usb's noDec_pickOU / pickOU / disarmAU, every other premise as the
+       # original's (an external disarm count, hD / hDt / hDp, asked of pickOU)
+       "wb_stepA_nk", "wb_closeA_nk", "pick_boundA_nk", "closeA_joint_nk", "wb_closeA_D_nk",
+       "wb_stepAL_nk", "pick_boundAL_nk", "wb_stepAR_nk", "pick_boundAR_nk", "hR_stretchA_D_nk",
+       "closeA_joint_head_nk", "head_at_release_K6_nk", "wb_closeA_D_head_nk",
+       "hR_stretchA_D_head_nk", "closeA_joint_late_nk", "head_late_K6_nk", "wb_closeA_D_late_nk",
+       "closeA_joint_rel_nk", "wb_closeA_D_rel_nk", "head_rel_K6_nk",
+       # CloseBKNk.lean (step 2e): the bridged run's closures with no K11 -- the no-decision count
+       # in a waiting window bounded by the masked picks of other armed lanes (noDec_maskPickS),
+       # a budget S on them (hD) in place of S = 0; 0 under K11 (maskPickS_K11)
+       "cntBK_le_of_imp", "noDec_maskPickS", "maskPickS_K11", "noDec_le_maskPickS",
+       "wb_closeBK_K11_nk", "wb_closeBK_span_K11_nk")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -1061,6 +1075,24 @@ PREMISES.update({
         "shape": ("hI", "hO", "hE"),
     },
 })
+#: step 2e (12-15): the K11-free counterparts (K6Nk / CloseBKNk) of the premise-listed theorems
+#: that took hK11 -> their originals. Each asks its original's premises less hK11 (contract
+#: sched_k11 dropped); the bridged run's also asks hD, the masked-pick budget (applies disarm_s:
+#: branch_budget._disarm_S's FALLTHROUGH disarm stalls), in place of S = 0. The binder walk
+#: (check 6) compares each derived list with the signature, so a premise the copy got wrong is red
+NK_OF = {"wb_closeA_D_nk": "wb_closeA_D", "wb_closeA_D_head_nk": "wb_closeA_D_head",
+         "head_at_release_K6_nk": "head_at_release_K6",
+         "hR_stretchA_D_head_nk": "hR_stretchA_D_head", "wb_closeA_D_late_nk": "wb_closeA_D_late",
+         "head_late_K6_nk": "head_late_K6", "wb_closeA_D_rel_nk": "wb_closeA_D_rel",
+         "head_rel_K6_nk": "head_rel_K6", "wb_closeBK_span_K11_nk": "wb_closeBK_span_K11"}
+#: premises an _nk theorem asks beyond its original's: {theorem: {applies class: binders}}
+NK_EXTRA = {"wb_closeBK_span_K11_nk": {"disarm_s": ("hD",)}}
+for _nk, _orig in NK_OF.items():
+    assert PREMISES[_orig]["contract"].get("sched_k11") == ("hK11",), _orig
+    PREMISES[_nk] = dict(
+        PREMISES[_orig],
+        applies=dict(PREMISES[_orig]["applies"], **NK_EXTRA.get(_nk, {})),
+        contract={c: b for c, b in PREMISES[_orig]["contract"].items() if c != "sched_k11"})
 #: the M_LEAN_EDGE_BUFFERED plant (Wilson 11-22): BufEng's buffered word never loads and the buffer
 #: never clears -- the edge word stays in the buffer. (file, [(text, replacement)])
 EDGEBUF_PLANT = ("BufEng.lean", [

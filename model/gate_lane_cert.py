@@ -112,6 +112,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
            The closure on a USB image (step 2d): K6Usb.wb_closeA_D_usb / head_usb_K6's classes
            equal the two tables above plus USBJ_EVAL, both ways; usb_pick_lag (hKu: the USB
            lane's K u = 4) within _disarm_S's USB window (K u <= 1 + usb_maxRr)
+           The K11-free counterparts (step 2e): K6Nk's wb_closeA_D_rel_nk / head_rel_K6_nk in
+           CLOSE_THMS (same classes, evaluated); the other gate_lean_build.NK_OF theorems ask
+           exactly their original's classes plus NK_NOT_EVAL's (CloseBKNk's masked-pick budget
+           hD, disarm_s), both ways
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1365,7 +1369,9 @@ def check_registry(BB, PC, I, rules=None, run=None):
 #: CLOSE_THMS) evaluated on lane_cert's own numbers. Each evaluated class names what it checks;
 #: CLOSE_NOT_EVAL names where the others are checked, or why not -- together equal to the
 #: theorems' applies, both ways
-CLOSE_THMS = ("wb_closeA_D_rel", "head_rel_K6")
+CLOSE_THMS = ("wb_closeA_D_rel", "head_rel_K6",
+              # step 2e (12-15): the same closure with no K11 (K6Nk) -- the same classes
+              "wb_closeA_D_rel_nk", "head_rel_K6_nk")
 CLOSE_EVAL = {
     "rr_base": "hRr: K + lat <= Rr + 1 at every word (Rr = lat + R + xr, R = K - 1); hRrT: "
                "K + lat <= Rr at each FT ARM's PC+1 (the first writeback after a timeout)",
@@ -1419,6 +1425,15 @@ USBJ_EVAL = {
 #: those Z moved 9 -> 10, lat / Rr / B / the record did not. Kept, empty, both ways: any
 #: shortfall turns check 13r red
 USB_CERT_REL_OPEN = set()
+#: check 13r, step 2e (12-15): the other K11-free counterparts at the Lean gate
+#: (gate_lean_build.NK_OF: K6Nk's wb_closeA_D / head / late closures, CloseBKNk's bridged-run one).
+#: Each asks exactly its original's classes -- placed where the original's are, outside this check
+#: -- plus NK_NOT_EVAL's, both ways (the _rel pair is in CLOSE_THMS above, evaluated)
+NK_NOT_EVAL = {
+    "disarm_s": "NOT evaluated on the bridged run: CloseBKNk's hD, the masked picks of other armed "
+                "lanes in a window where y waits, is branch_budget._disarm_S's FALLTHROUGH disarm "
+                "charge on the superseded engine -- reported, not discharged literally",
+}
 #: must-fire switches for check 13r
 CLOSE_MUT = None
 
@@ -1578,8 +1593,28 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    # step 2e: the K11-free counterparts outside CLOSE_THMS ask their original's classes plus
+    # NK_NOT_EVAL's, both ways; every NK_NOT_EVAL class is asked by one of them
+    nk_extra = set()
+    for thm, orig in sorted(LB.NK_OF.items()):
+        if thm in CLOSE_THMS:
+            continue
+        if thm not in LB.KEY or thm not in LB.PREMISES or orig not in LB.PREMISES:
+            probs.append("%s (or its original %s) not at the Lean gate" % (thm, orig))
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        base = set(LB.PREMISES[orig]["applies"])
+        extra = lean - base
+        nk_extra |= extra
+        probs += ["%s: class %s of its original %s not asked" % (thm, c, orig)
+                  for c in sorted(base - lean)]
+        probs += ["%s: premise class %s neither its original's nor placed" % (thm, c)
+                  for c in sorted(extra - set(NK_NOT_EVAL))]
+    probs += ["NK_NOT_EVAL class %s is asked by no K11-free counterpart" % c
+              for c in sorted(set(NK_NOT_EVAL) - nk_extra)]
     if (set(CLOSE_EVAL) & set(CLOSE_NOT_EVAL) or set(USB_EVAL) & set(USB_NOT_EVAL)
-            or set(USBJ_EVAL) & (set(CLOSE_NOT_EVAL) | set(USB_NOT_EVAL))):
+            or set(USBJ_EVAL) & (set(CLOSE_NOT_EVAL) | set(USB_NOT_EVAL))
+            or set(NK_NOT_EVAL) & (set(CLOSE_EVAL) | set(USB_EVAL) | set(USBJ_EVAL))):
         probs.append("a class both evaluated and not")
     orig_cert, orig_graphs = LC.certificate, BB._graphs
     calls, gref = {}, {}
@@ -1712,11 +1747,14 @@ def check_close_premises(BB, LC, PC, I):
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
                   "discharge them; the planted release gap refused. %s on %d USB lanes (%d FT "
                   "PC+1 words): usb_rr_base, usb_gap, usb_cert_rel discharged (OPEN %d). "
-                  "%s: the classes above, both ways, and usb_pick_lag (K u %d) on %d USB lanes"
+                  "%s: the classes above, both ways, and usb_pick_lag (K u %d) on %d USB lanes. "
+                  "K11-free counterparts: %d with their original's classes (+ %s placed)"
                   % ("/".join(CLOSE_THMS), ", ".join(sorted(CLOSE_EVAL)),
                      ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair,
                      "/".join(USB_THMS), nusb, nc1u, len(USB_CERT_REL_OPEN),
-                     "/".join(USBJ_THMS), USB_PICK_LAG, nlag))
+                     "/".join(USBJ_THMS), USB_PICK_LAG, nlag,
+                     len([t for t in LB.NK_OF if t not in CLOSE_THMS]),
+                     ", ".join(sorted(NK_NOT_EVAL))))
 
 
 def _cond_case(BB, I, k, rule, cond):

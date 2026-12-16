@@ -248,7 +248,8 @@ RTL_CONTRACTS = {
                 "RTL since 9c0df0c. Must-fire (agent 1): a planted dispatcher that can pick a "
                 "lane with an empty head, caught",
         "lean": "BPrime.BPrimeWin; premise hb of CloseBK.noDec_zero_K11 / wb_closeBK_K11 "
-                "(through the mask: SchedK11.winA_bprime)",
+                "(through the mask: SchedK11.winA_bprime); with no K11 (12-15, step 2e), of "
+                "K6Usb.noDec_pickOU (K6Nk's _nk closures) and CloseBKNk.noDec_maskPickS",
         "must_fire": {"status": OWED, "name": None}},
     # Wilson 11-29 (S3 lift, item 3): agent 1's case C reading, as an RTL contract
     "pc1_first": {
@@ -268,7 +269,8 @@ RTL_CONTRACTS = {
                 "SchedSat.global_names_ready_unsat). Must-fire (agent 1): a planted idle cycle "
                 "with a ready, head-valid lane and no decision, caught",
         "lean": "premise hws (NamesReadyValid) of CloseBK.noDec_zero_K11 / wb_closeBK_K11 and "
-                "K6Close.noDec_pickO / wb_closeA",
+                "K6Close.noDec_pickO / wb_closeA; with no K11 (12-15, step 2e), of "
+                "K6Usb.noDec_pickOU (K6Nk's _nk closures) and CloseBKNk.noDec_maskPickS",
         "must_fire": {"status": OWED, "name": None}},
     # 12-15 (agent 1, Lean audit): what the restricted hws leaves to the refill
     "head_at_release": {
@@ -289,7 +291,8 @@ RTL_CONTRACTS = {
                 "Rr = K + 1 + lat). In the certificate's own terms (12-15, step 2c): "
                 "K6Rel.head_rel_K6 / wb_closeA_D_rel -- release + Rr + 2 with lane_cert's Rr, "
                 "the stretch certificate in release terms (head_cert_rel: lane_cert's Rr / Z / "
-                "lat literal), evaluated per image by gate_lane_cert check 13r",
+                "lat literal), evaluated per image by gate_lane_cert check 13r. Each again with "
+                "no K11 (12-15, step 2e): K6Nk's _nk counterparts, CloseBKNk's on runBK",
         "must_fire": {"status": OWED, "name": None}},
     # 12-15 (step 2c task 2): the USB lane's priority, in K6's terms
     "usb_priority_k6": {
@@ -350,7 +353,20 @@ CONTRACT_PREMISES = {
         "why": "hK: K11At at every cycle of the armed run, so winA win armed chooses as win "
                "whenever an unarmed lane is ready (SchedK11.winS_eq_of_K11): the window bound's "
                "no-decision count S has no masked-pick stall (composition L4 hS). Derived: an "
-               "armed lane is unreleased (now <= armE < ts), and win names only released lanes"},
+               "armed lane is unreleased (now <= armE < ts), and win names only released lanes. "
+               "NOT NEEDED by any closure since 12-15 (step 2e): K11 at EVERY cycle is stronger "
+               "than K11At_unless_ending and contradicts usb_priority_k6 (K6Usb.k11_prio_unsat); "
+               "every theorem taking hK11 has a K11-free counterpart -- K6Nk's wb_closeA_nk, "
+               "closeA_joint_nk, wb_closeA_D_nk, hR_stretchA_D_nk, closeA_joint_head_nk, "
+               "head_at_release_K6_nk, wb_closeA_D_head_nk, hR_stretchA_D_head_nk, "
+               "closeA_joint_late_nk, head_late_K6_nk, wb_closeA_D_late_nk, closeA_joint_rel_nk, "
+               "wb_closeA_D_rel_nk, head_rel_K6_nk (and their step lemmas), where an undecided "
+               "cycle while y waits is another armed lane's pick, armed y or not "
+               "(K6Usb.noDec_pickOU), counted by the same disarm count (disarmAU); and "
+               "CloseBKNk's wb_closeBK_K11_nk / wb_closeBK_span_K11_nk on runBK, where S = 0 "
+               "becomes a budget on the masked picks (hD; 0 under K11, maskPickS_K11). Their "
+               "scheduler premises (hwin, hb, hws) are met together by "
+               "SchedSat.sched_contract_sat. The K11 forms stay proved, cited by older records"},
     "sched_bprime": {
         "rtl": ("sched_bprime",),
         "why": "hb: the winner's head is valid (BPrimeWin), so with an unarmed ready lane no idle "
@@ -597,7 +613,11 @@ COMPOSITION = {
              "theorems": ("cntBK_add", "cntBK_reach", "cntBK_decOther_split",
                           "cntBK_decAny_split", "hnf_runBK", "hfree_runBK", "hrelR_bridged",
                           "dec_sepBK", "cntBK_wb_shift", "wb_closeBK_span", "unarmed_in_window",
-                          "noDec_zero_K11", "wb_closeBK_span_K11")},
+                          "noDec_zero_K11", "wb_closeBK_span_K11",
+                          # step 2e (12-15): the same with no K11 -- S = 0 becomes a budget on
+                          # the masked picks of other armed lanes (CloseBKNk)
+                          "cntBK_le_of_imp", "noDec_maskPickS", "maskPickS_K11",
+                          "noDec_le_maskPickS", "wb_closeBK_K11_nk", "wb_closeBK_span_K11_nk")},
             {"step": "bridge: the armed run is a runBK run", "status": "proved",
              "theorems": ("runBA_proj", "flushOk_runBA")},
             {"step": "flush spacing (K8), proof (b)", "status": "proved",
@@ -677,13 +697,15 @@ COMPOSITION = {
             {"step": 'L3 head valid or armed', "status": "proved",
              "theorems": ('head_valid_runBT6',)},
             {"step": 'L4 hR on any stretch (from the run-wide bound)', "status": "proved",
-             "theorems": ('hR_stretchA', 'hR_stretchA_D')},
+             "theorems": ('hR_stretchA', 'hR_stretchA_D', 'hR_stretchA_D_nk')},
             {"step": 'L4 hfree: non-ARM and ARM writebacks', "status": "proved",
              "theorems": ('hfree_runA', 'hrelA_of_gap')},
             {"step": 'L4 hS: the K11 scheduler lemma (engine-level, as is) and the pick of another armed lane', "status": "proved",
-             "theorems": ('winA_eq_of_K11', 'winA_ne_none_of_K11', 'winA_bprime', 'winA_released', 'noDec_pickO')},
+             "theorems": ('winA_eq_of_K11', 'winA_ne_none_of_K11', 'winA_bprime', 'winA_released', 'noDec_pickO',
+                          'noDec_pickOU')},
             {"step": 'L4 hM / hS closure in span form, the disarm count discharged', "status": "proved",
-             "theorems": ('wb_stepA', 'wb_closeA', 'wb_closeA_D')},
+             "theorems": ('wb_stepA', 'wb_closeA', 'wb_closeA_D', 'wb_stepA_nk', 'wb_closeA_nk',
+                          'wb_closeA_D_nk')},
             {"step": 'K6 is the run of record: Wf6, Ord6 and the armed invariant along it (no bridge)', "status": "proved",
              "theorems": ('invA_run', 'inv6_run')},
             {"step": 'flush spacing (K8)', "status": "proved",
@@ -717,26 +739,31 @@ COMPOSITION = {
             {"step": 'PC+2 after an edge flush', "status": "proved",
              "theorems": ('pc2_edge_headT6',)},
             {"step": "the timeout pick's lateness and the disarm count", "status": "proved",
-             "theorems": ('pick_boundA', 'pickZ_spaceA', 'disarmA', 'closeA_joint')},
+             "theorems": ('pick_boundA', 'pickZ_spaceA', 'disarmA', 'closeA_joint', 'pick_boundA_nk',
+                          'disarmAU', 'closeA_joint_nk')},
             # step 2 (12-15, Lean audit): the head at release (hhead, contract head_at_release)
             # proved with the closure in one induction, for a lane with no late word
             {"step": "the head at release (hhead) and the closure without it", "status": "proved",
              "theorems": ('head_armed_wait6', 'head_wait_cert6', 'closeA_joint_head',
-                          'head_at_release_K6', 'wb_closeA_D_head', 'hR_stretchA_D_head')},
+                          'head_at_release_K6', 'wb_closeA_D_head', 'hR_stretchA_D_head',
+                          'closeA_joint_head_nk', 'head_at_release_K6_nk', 'wb_closeA_D_head_nk',
+                          'hR_stretchA_D_head_nk')},
             # step 2b (12-15): the same with late words -- the lateness moves the start of the
             # wait (bound release + lat + K + 2; the head valid once armed or lat past release)
             {"step": "late words: the head after its lateness and the closure with it",
              "status": "proved",
              "theorems": ('wb_bound_relAL', 'wb_bound_tmoAL', 'wb_stepAL', 'pick_boundAL',
                           'head_wait_certL', 'closeA_joint_late', 'head_late_K6',
-                          'wb_closeA_D_late')},
+                          'wb_closeA_D_late', 'wb_stepAL_nk', 'pick_boundAL_nk',
+                          'closeA_joint_late_nk', 'head_late_K6_nk', 'wb_closeA_D_late_nk')},
             # step 2c (12-15): the closure in the certificate's own terms -- release + Rr + 2 with
             # lane_cert's Rr, the release-term certificate, m / G per pair (check 13r)
             {"step": "the closure in the certificate's terms (lane_cert's Rr / Z / lat literal)",
              "status": "proved",
              "theorems": ('dec_spanAR', 'decOther_spanAR', 'wb_stepAR', 'pick_boundAR',
                           'head_wait_certR', 'closeA_joint_rel', 'head_rel_K6',
-                          'wb_closeA_D_rel')},
+                          'wb_closeA_D_rel', 'wb_stepAR_nk', 'pick_boundAR_nk',
+                          'closeA_joint_rel_nk', 'head_rel_K6_nk', 'wb_closeA_D_rel_nk')},
         ]},
     # step 2c task 2 (12-15): the USB lane's certified figure on K6 (the model of record). The
     # lane's own bound and head are proved (prio_resp's counterpart, under usb_priority_k6); the
