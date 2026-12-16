@@ -308,7 +308,10 @@ RTL_CONTRACTS = {
                 "K11 at every cycle contradicts this contract at the USB lane's timeout pick, "
                 "K6Usb.k11_prio_unsat; satisfiable with (b') / names-ready / hwin, "
                 "K6Usb.usb_sched_sat)",
-        "must_fire": {"status": OWED, "name": None}},
+        # 12-15: PRESENT from the TEST side (src/ untouched): test/usbpri_mon.v watches the
+        # engine on every USB bench (test/run_usbpri.py, with its non-vacuity counts) and its
+        # `ifdef` forces `ready` to pass the lane over -- the USBPRI check reports it
+        "must_fire": {"status": PRESENT, "name": "M_USB_PRI_PASSOVER"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL

@@ -129,6 +129,7 @@ ci-only test/run_usbcrc.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_usbbuf.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_usbaddr.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_usbrst.py shard sim2: simulations + kill audit, ~610 s in CI
+ci-only test/run_usbpri.py shard trace: usb_priority_k6's monitor over the USB benches + its must-fire, ~9 min locally
 prepush model/gate_sp2_frontend.py
 prepush model/gate_count_ranges.py
 prepush model/gate_ce5_freeze.py

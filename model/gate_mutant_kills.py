@@ -191,6 +191,10 @@ KILLERS = {
     "M_SLOT_OVER_USB": "test/run_slotbuf.py", "M_SLOT_BELOW_BR1": "test/run_slotbuf.py",
     "M_SLOT_YIELD_UNGATED": "test/run_slotbuf.py", "M_SLOT_BEFORE_PRIME": "test/run_slotbuf.py",
     "M_SLOT_FILE_NONE": "test/run_slotbuf.py",
+    # usb_priority_k6 (12-15, Lean premise hpri): a TEST-SIDE plant -- the `ifdef` is in the
+    # monitor test/usbpri_mon.v, which forces the engine's `ready` from outside (src/ untouched):
+    # the scheduler passes over the released, head-valid USB lane; USBPRI reports it
+    "M_USB_PRI_PASSOVER": "test/run_usbpri.py",
     "M_SLOT_PAST_NPF": "test/run_slotbuf.py", "M_SLOT_NOMASK": "test/run_slotbuf.py",
     "M_SG_NOSPARE": "test/run_symgen.py",        # the spare codes read as HOLD: nrzi, biphase
     "M_SG_LAT_LONG": "test/run_symgen.py",       # lat_* arms, first edge SG + LAT + 3 (RTL-10, timer T9)

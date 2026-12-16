@@ -625,6 +625,10 @@ GATES=(
   # decisions after the packet; then the bus reset, the fence, the notice.
   test/run_usbaddr.py
   test/run_usbrst.py
+  # usb_priority_k6 (12-15, Lean premise hpri): an idle cycle with the USB lane released and
+  # head-valid names it -- a test-side monitor (test/usbpri_mon.v) on every USB bench, with the
+  # non-vacuity counts; must-fire M_USB_PRI_PASSOVER (a scheduler passing the lane over).
+  test/run_usbpri.py
   # ⭐⭐ SP2 -- the pe_asm protocol front-end (model/pe_proto.py): every
   # shipped FRAM program re-expressed as a TRANSACTION (START / rSTART / STOP
   # and CS framing generated from context), byte-identical to the verified
@@ -874,7 +878,7 @@ can_run() {
       { command -v "$VL" >/dev/null 2>&1 || [ -n "${PE_VERILATOR:-}" ] \
         || command -v wsl.exe >/dev/null 2>&1; } \
         || { echo "no verilator and no wsl.exe to reach one"; return 1; } ;;
-    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|model/gate_replay_k6.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py|test/run_jtag.py|test/run_ps2.py|test/run_mdio.py|test/run_spiflash.py|test/run_spimodes.py|test/run_i2cread.py|test/run_irig.py|test/run_dmx.py|test/run_i2s.py|test/run_nec.py|test/run_manch.py|test/run_10baset.py|test/run_smbus.py)
+    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|model/gate_replay_k6.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/run_usbpri.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py|test/run_jtag.py|test/run_ps2.py|test/run_mdio.py|test/run_spiflash.py|test/run_spimodes.py|test/run_i2cread.py|test/run_irig.py|test/run_dmx.py|test/run_i2s.py|test/run_nec.py|test/run_manch.py|test/run_10baset.py|test/run_smbus.py)
       command -v "$IV" >/dev/null 2>&1 || { echo "iverilog not found (PE_IVERILOG unset and not on PATH)"; return 1; } ;;
     model/gate_reset_audit.py|model/gate_share_coupling.py)
       [ -n "${PE_NETLIST_JSON:-}" ] && [ -f "${PE_NETLIST_JSON:-}" ] \

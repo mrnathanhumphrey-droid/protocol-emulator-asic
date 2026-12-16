@@ -227,6 +227,11 @@ RESOURCE_NOT_USED = {
                "benches run on Windows iverilog",
     "test/run_slotbuf.py": "imports gate_corpus_trace only for feed_args(), the host-feed "
                            "plusargs; its benches run on Windows iverilog",
+    # 12-15 (usb_priority_k6): imports read, call sites checked
+    "test/run_usbpri.py": "imports usbdev / run_usbaddr / run_usbrst / run_usbrx / run_slotbuf for "
+                          "their images, scenarios and host scripts only; never calls "
+                          "usbdev.sigrok_usb or run_usbaddr.sigrok_cross -- its benches run on "
+                          "Windows iverilog",
 }
 
 #: what counts as a use, on comment-stripped code: a WSL call or a `wsl` /

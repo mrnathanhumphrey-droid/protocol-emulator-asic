@@ -195,6 +195,19 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:SLOTMASK|SLOTORD):',
         'why': "the refill mask's planted case (piece 2): the round robin refills a lane holding a buffered word, so the word after next overtakes the next",
     },
+    # usb_priority_k6 (12-15, Lean premise hpri): the test-side plant in test/usbpri_mon.v --
+    # the engine's `ready` forced to lose lane 0 at every contested precondition cycle, so the
+    # scheduler passes over the released, head-valid USB lane; the monitor's USBPRI reports it.
+    # One build per bench, each run on that bench's most contested arm (run_usbpri).
+    **{'run_usbpri:usbpri_%s_M_USB_PRI_PASSOVER' % _b: {
+        'runner': 'test/run_usbpri.py',
+        'build': 'usbpri_%s_M_USB_PRI_PASSOVER.vvp' % _b,
+        'define': 'M_USB_PRI_PASSOVER',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine USBPRI:',
+        'why': "usb_priority_k6's planted case on %s (12-15): a scheduler that passes over the released, head-valid USB lane for another ready lane must be reported" % _w,
+    } for _b, _w in (('usbdev', 'the USB device program (tb_usbdev)'),
+                     ('usbrx', "run_usbrx's images (tb_usbrx)"),
+                     ('pair', "run_slotbuf's slotbuf_usb (tb_pair)"))},
     'run_slotbuf:p1_M_SLOT_FILE_NONE:b3b_a_image': {
         'runner': 'test/run_slotbuf.py',
         'build': 'p1_M_SLOT_FILE_NONE.vvp',

@@ -351,6 +351,9 @@ NOT_STUBBABLE = {
     "test/run_slotbuf.py": "verdict made inline in main() from the bench's ASSERT tags and "
                            "clocked_conform's R4b line; priced by its MUTANTS arms and "
                            "M_SLOT_FILE_NONE",
+    "test/run_usbpri.py": "verdict made inline in main() from the monitor's USBPRI lines and "
+                          "summary counts (the USB lane's priority contract); priced by its "
+                          "M_USB_PRI_PASSOVER arms, one per bench, each of which must fire USBPRI",
     # 12-02 (CI push 46855738363): the window-top, V2E2 backstop, clock recovery and CAN gates
     "test/run_window_top.py": "its only check is run_window.judge, imported (this file only picks "
                               "the top-of-range arms) -- the run_window.judge seam prices that "

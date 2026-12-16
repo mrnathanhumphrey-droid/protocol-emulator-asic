@@ -32,6 +32,8 @@ trace test/gate_xsim.py
 trace test/run_spidelay.py
 trace test/run_spim_witness.py
 trace test/run_window_top.py
+# usb_priority_k6 (12-15): ~9 min locally, one simulation at a time (sim2's chunk is full)
+trace test/run_usbpri.py
 
 # sim1 -- 285 + 275 + 258
 sim1 test/run_lockstep.py
