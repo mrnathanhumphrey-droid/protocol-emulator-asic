@@ -190,7 +190,10 @@ RTL_CONTRACTS = {
                 "(EngBA.endsT, no hnD1). The per-arming form of ArmRel.EdgeFirst "
                 "(hut_of_edgeFirst); consistent with the scheduler premises (untimed_unnamed, "
                 "untimed_not_pri)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (agent 1, 12-15): M_NOTMO_WRAP releases an untimed armed lane (a hidden timeout at
+        # 2^15); the engine's K11 assert reports the armed lane chosen (test/monitor_mustfire.py,
+        # killed by test/run_pair.py). The lostcyc measurement (12-15) found no untimed armed lane named
+        "must_fire": {"status": PRESENT, "name": "M_NOTMO_WRAP"}},
     # DRIVE_SAMPLE (Wilson 11-20, option (A); entries added by agent 1 with the RTL, per the
     # ruling -- agent 2's file, theirs to reword)
     "ds_sample_before_drive": {
