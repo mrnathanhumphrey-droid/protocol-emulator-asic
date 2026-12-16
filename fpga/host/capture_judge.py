@@ -894,13 +894,19 @@ def judge_clockout(cap, cfg, pmap, quiet=False):
     w = np.diff(e)
     cut = np.nonzero(w > gap)[0]
     segs = list(zip([0] + (cut + 1).tolist(), cut.tolist() + [len(e) - 1])) if len(e) else []
-    per, hi, lo, nper, span, released = [], [], [], 0, 0, 0
+    per, hi, lo, nper, span, released, starts = [], [], [], 0, 0, 0, []
     for s, t in segs:
         if (e[t + 1] if t + 1 < len(e) else n) - e[t] > gap:
             t -= 1
             released += 1
         if t - s < 2:
             continue
+        # THE START-UP HIGH: a run that starts in the capture (a rise after >= CLOCK_GAP_S of silence)
+        # opens with C.START_HIGH board cycles high, not HALF (the program's start, measured in
+        # simulation): judged against that, then left out of the steady-state periods / highs
+        if d[s] == 1 and e[s] - (e[s - 1] if s else 0) > gap:
+            starts.append(int(e[s + 1] - e[s]))
+            s += 1
         E, D = e[s:t + 1], d[s:t + 1]
         Rr, Ff = E[D == 1], E[D == 0]
         per += [np.diff(Rr), np.diff(Ff)]
@@ -942,6 +948,12 @@ def judge_clockout(cap, cfg, pmap, quiet=False):
         p.append("%d of %d periods beyond the mean +- 1 sample (jitter beyond the quantum): %s"
                  % (int(off.sum()), len(per), sorted(set(per[off].astype(int).tolist()))[:6]))
     hl = 1.0 + CLOCK_ASYM_NS * 1e-9 * sr
+    want0 = C.START_HIGH * sr / CHIP_HZ * (mean / nominal)
+    det.update(start_highs=starts, start_high_want=round(want0, 2))
+    for x in starts:
+        if abs(x - want0) > hl:
+            p.append("start-up high %d samples, want %.2f +- %.2f (bench_progs.ClockOut.START_HIGH = %d cycles)"
+                     % (x, want0, hl, C.START_HIGH))
     for name, x in (("high", hi), ("low", lo)):
         if len(x) and not (missing or extra) and np.abs(x - mean / 2).max() > hl:
             p.append("%s times %s samples, want %.2f +- %.2f" % (name, sorted(set(x.astype(int).tolist()))[:6], mean / 2, hl))
@@ -1287,6 +1299,22 @@ def _selftest_clockout(tmp):
              b["periods"], time.time() - t0, None if m1 is None else round(m1), None if m0 is None else round(m0)))
     if m1 is not None:
         assert m1 < 512, "peak %.0f MB: not bounded" % m1
+    # THE START-UP HIGH (12-15): a run starting after 0.6 s of silence, its first high START_HIGH
+    # cycles -> PASS; the same with the first high HALF (no stretch) or 2 x the stretch -> FAIL by name
+    import bench_progs as BP
+    hs = sr / 1000.0 / 2
+    for name, extra_cyc, ok in (("start-up exact", BP.ClockOut.START_HIGH - BP.ClockOut.HALF, True),
+                                ("start-up none", 0, False),
+                                ("start-up 2x", 2 * (BP.ClockOut.START_HIGH - BP.ClockOut.HALF), False)):
+        t0s = int(0.6 * sr)
+        x0 = extra_cyc * sr / CHIP_HZ
+        es = np.ceil(t0s + np.concatenate([[0.0], x0 + hs * np.arange(1, 400)])).astype(np.int64)
+        p3 = write_dsl(os.path.join(tmp, "clk_st%d.dsl" % extra_cyc), sr, [(es, 0)], int(es[-1]) + 20000)
+        r3 = judge_capture(p3, cfg, quiet=True)
+        pr3 = r3["bursts"][0]["problems"]
+        assert (r3["verdict"] == "PASS") == ok and (ok or any("start-up high" in x for x in pr3)), (name, pr3)
+        print("  clockout %s: %s (start highs %s, want %s)" % (name, r3["verdict"], r3["bursts"][0].get("start_highs"),
+                                                              r3["bursts"][0].get("start_high_want")))
     short = e[:400]
     for name, ee, want in (("missing edge", np.delete(short, [200, 201]), "missing"),
                            ("glitch", np.sort(np.concatenate([short, [short[100] + 50, short[100] + 52]])), "extra")):

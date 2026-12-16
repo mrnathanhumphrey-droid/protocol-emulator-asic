@@ -746,7 +746,9 @@ SHEETS["pitw_lb_bin_s0"] = dict(
     setups=[dict(_NOTHING, steps=["one run per config: pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), "
                                   "pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> NO width record "
                                   "on V21-9: 61 is inside a's band [0.5625 a, 1.6875 a); v2.1 gave BIN), "
-                                  "pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record): " + RUN("<config>")])],
+                                  "pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record), "
+                                  "pitw_lb_bdry_in_s2 (40 / 68 ticks: just past V21-9's 67.5 -> BIN), "
+                                  "pitw_lb_bdry_out_s2 (40 / 67 ticks: just inside -> NO width record): " + RUN("<config>")])],
     power="none",
     pullups="none",
     checks=["AA20 (sniffer CLK) has nothing attached: the glue drives it push-pull while the run is live"],
@@ -769,7 +771,9 @@ SHEETS["pitw_pico_bin_s0"] = dict(
         SECOND + RUN("<config>") + " -- the step's config, within its 20 s; the Pico prints `stall 0` at the end "
         "(stall 1: the run does not count)",
         "steps -> configs: bin_s0 -> pitw_pico_bin_s0; edge_in_s3 -> pitw_pico_edge_in_s3; edge_out_s3 -> "
-        "pitw_pico_edge_out_s3; servo3ms -> pitw_pico_ovf_s0 AND pitw_pico_val_s1; below_s6 -> pitw_pico_below_s6"])],
+        "pitw_pico_edge_out_s3; servo3ms -> pitw_pico_ovf_s0 AND pitw_pico_val_s1; below_s6 -> pitw_pico_below_s6; "
+        "bdry_in_s3 -> pitw_pico_bdry_in_s3 (69 ticks -> BIN); bdry_out_s3 -> pitw_pico_bdry_out_s3 (66 ticks -> "
+        "no width record): V21-9's boundary 67.5 ticks from both sides"])],
     power="the Pico from USB; Pico GND (pin 18, LEFT row 19) <- J11 pin 1",
     pullups="none (the Pico drives the line push-pull; the chip pin is IN)",
     checks=["S1", "the 330 ohm in series on GP15"],

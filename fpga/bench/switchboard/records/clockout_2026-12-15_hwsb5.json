@@ -86,15 +86,18 @@
   "capture": {
     "file": "fpga/bench/switchboard/captures/clockout_2026-12-15_hwsb5.dsl",
     "sha256": "772b0ce67df98e9456079328375b3b120b7fa86245e809e9b01d8d5e8ffe2503",
-    "judged": "2026-12-15T18:07:54",
+    "judged": "2026-12-15T18:41:39",
     "judge": {
       "files": {
-        "fpga/host/capture_judge.py": "c4d5b1f9c5c0abb395678b3f0a62537c2ae44ed3dbc3471fa15ef5bd7ee3e033",
+        "fpga/host/capture_judge.py": "7ef5c96b8cd543ce52464bf89726bc94f072e3804e800a870b809b00f5743ca5",
         "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
-        "fpga/sim/bench_progs.py": "6eb116d93c0195e7baebd646a4c78cbcb89442548fbd7dab3e59c1ee691bc81f"
+        "fpga/sim/bench_progs.py": "a4afde7c20240abd6aa99c888f8e845085c0f178c1ab3d79246d4641a2371b1d"
       },
-      "commit": "9ad90f8",
-      "uncommitted": []
+      "commit": "00d67ec",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/sim/bench_progs.py"
+      ]
     },
     "samplerate_hz": 10000000.0,
     "samples": 100000768,
@@ -104,48 +107,49 @@
     "bursts": [
       {
         "t_ms": 1000.009,
-        "problems": [
-          "1 of 17999 periods beyond the mean +- 1 sample (jitter beyond the quantum): [10020]",
-          "high times [5000, 5001, 5020] samples, want 4999.98 +- 1.20"
-        ],
+        "problems": [],
         "edges": 18001,
         "runs": 1,
         "release_edges_dropped": 0,
         "quantum_ns": 100.0,
         "timebase_caveat": "f_measured is against the DSLogic's OWN timebase: its stated accuracy bounds the ppm (record it beside the result); the Pico's clock_check.py ratio board / Pico is independent of the analyser",
-        "periods": 17999,
-        "span_s": 8.999971,
+        "periods": 17998,
+        "span_s": 8.998969,
         "period_samples": {
-          "mean": 9999.9666,
-          "std": 0.2359,
+          "mean": 9999.9654,
+          "std": 0.1827,
           "min": 9999,
-          "max": 10020,
+          "max": 10000,
           "hist": {
             "10000": 17376,
-            "9999": 622,
-            "10020": 1
+            "9999": 622
           }
         },
         "high_samples": {
-          "mean": 5000.004,
+          "mean": 5000.002,
           "min": 5000,
-          "max": 5020
+          "max": 5001
         },
         "low_samples": {
           "mean": 4999.964,
           "min": 4999,
           "max": 5000
         },
-        "f_measured_hz": 1000.003233344,
-        "ppm_vs_analyser": 3.2333,
+        "f_measured_hz": 1000.003455951,
+        "ppm_vs_analyser": 3.456,
         "ppm_resolution": 0.0111,
-        "f_board_hz": 60000194.001,
+        "f_board_hz": 60000207.357,
         "source_ppm_provisional": 100,
         "missing_edges": 0,
-        "extra_edges": 0
+        "extra_edges": 0,
+        "start_highs": [
+          5020
+        ],
+        "start_high_want": 5020.32
       }
     ],
-    "verdict": "FAIL"
+    "verdict": "PASS",
+    "note": "12-15: start-up high judged against bench_progs.ClockOut.START_HIGH = 30,122 cycles (measured in sim, V21-9 clockout arm); the board's 5,020 samples = 30,120 cycles"
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
@@ -180,7 +184,7 @@
   },
   "part": {},
   "problems": [],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "frames": null,
   "chip_verdict": "PASS",
   "history": [
@@ -191,8 +195,80 @@
       "capture_verdict": null,
       "judge_commit": "bench.py's verdict, before any capture judge",
       "note": "the capture judged: VERDICT_RULE"
+    },
+    {
+      "replaced": "2026-12-15T18:41:39",
+      "verdict": "FAIL",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "9ad90f8",
+      "note": "12-15: start-up high judged against bench_progs.ClockOut.START_HIGH = 30,122 cycles (measured in sim, V21-9 clockout arm); the board's 5,020 samples = 30,120 cycles",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/clockout_2026-12-15_hwsb5.dsl",
+        "sha256": "772b0ce67df98e9456079328375b3b120b7fa86245e809e9b01d8d5e8ffe2503",
+        "judged": "2026-12-15T18:07:54",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "c4d5b1f9c5c0abb395678b3f0a62537c2ae44ed3dbc3471fa15ef5bd7ee3e033",
+            "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+            "fpga/sim/bench_progs.py": "6eb116d93c0195e7baebd646a4c78cbcb89442548fbd7dab3e59c1ee691bc81f"
+          },
+          "commit": "9ad90f8",
+          "uncommitted": []
+        },
+        "samplerate_hz": 10000000.0,
+        "samples": 100000768,
+        "probes": {
+          "0": 1
+        },
+        "bursts": [
+          {
+            "t_ms": 1000.009,
+            "problems": [
+              "1 of 17999 periods beyond the mean +- 1 sample (jitter beyond the quantum): [10020]",
+              "high times [5000, 5001, 5020] samples, want 4999.98 +- 1.20"
+            ],
+            "edges": 18001,
+            "runs": 1,
+            "release_edges_dropped": 0,
+            "quantum_ns": 100.0,
+            "timebase_caveat": "f_measured is against the DSLogic's OWN timebase: its stated accuracy bounds the ppm (record it beside the result); the Pico's clock_check.py ratio board / Pico is independent of the analyser",
+            "periods": 17999,
+            "span_s": 8.999971,
+            "period_samples": {
+              "mean": 9999.9666,
+              "std": 0.2359,
+              "min": 9999,
+              "max": 10020,
+              "hist": {
+                "10000": 17376,
+                "9999": 622,
+                "10020": 1
+              }
+            },
+            "high_samples": {
+              "mean": 5000.004,
+              "min": 5000,
+              "max": 5020
+            },
+            "low_samples": {
+              "mean": 4999.964,
+              "min": 4999,
+              "max": 5000
+            },
+            "f_measured_hz": 1000.003233344,
+            "ppm_vs_analyser": 3.2333,
+            "ppm_resolution": 0.0111,
+            "f_board_hz": 60000194.001,
+            "source_ppm_provisional": 100,
+            "missing_edges": 0,
+            "extra_edges": 0
+          }
+        ],
+        "verdict": "FAIL"
+      }
     }
   ],
-  "capture_verdict": "FAIL",
+  "capture_verdict": "PASS",
   "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
 }

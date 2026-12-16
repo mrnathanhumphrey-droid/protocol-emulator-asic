@@ -737,6 +737,10 @@ def clockout_judge(res, d, dump, tmp):
         p.append("periods %s, want exactly [%d] over >= 4 edges" % (per, BP.ClockOut.PERIOD))
     if hi != [BP.ClockOut.HALF]:
         p.append("highs %s, want exactly [%d]" % (hi, BP.ClockOut.HALF))
+    # the start-up high (dump start -> first fall): pinned, the capture judge checks the board's
+    if not (a and a[0] == 1 and falls and falls[0] == BP.ClockOut.START_HIGH):
+        p.append("start-up high %s, want exactly %d (bench_progs.ClockOut.START_HIGH)"
+                 % (falls[0] if (a and a[0] and falls) else None, BP.ClockOut.START_HIGH))
     return p
 
 

@@ -43,7 +43,10 @@ MUTANTS = [
      ["t1_ws2812_s0", "t1_dshot300_s0", "t1_dshot150_s0", "t1_sent_s0"]),
     ("M_S12_PW_NO_V2", "PW_VAL's V2 (the other level fixed) off", ["t1_sent_s6"]),
     ("M_S12_PW_POOL", "the PW fold takes both levels", ["t1_dshot300_s2"]),
-    ("M_S12_PW_NO_SEP", "BIN's 1.5x separation off", ["t1_ws2812_c3_s0"]),   # VAL, widths 1.38x apart: off, BIN claims it
+    # (12-15) V21-9 removed M_S12_PW_NO_SEP (its 1.5x test is gone; src/project.v has no such define,
+    # so it built the plain RTL and could not go red). Its replacement: the gap tests off -> the PWM
+    # fade's one spread of highs is cut into a false BIN
+    ("M_S12_PW_NO_GAP", "BIN's gap tests off", ["t1_pwmfade_s0"]),
 ]
 CLS_NAME = {0: "NONE", 1: "CLOCK", 2: "MANCHESTER", 3: "NRZ_ASYNC", 4: "NRZI_STUFFED", 5: "LEVEL_CODE",
             6: "UNKNOWN", 7: "ROLE"}

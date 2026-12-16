@@ -151,6 +151,17 @@ def _tests():
     t["pitw_lb_sep_out_s2"] = dict(src="loop", s=2, b=15,
                                    segs=alt_pattern(24, 160, 240, 200, 440, 0x3A),
                                    expect=None)
+    # (12-15) THE V21-9 BOUNDARY, both sides, ONE TICK apart (the loopback is cycle-exact): a = 40 ticks,
+    # a's band [0.5625 a, 1.6875 a) = [22.5, 67.5) ticks. b = 68 ticks (272 cycles): outside the band,
+    # the gap tests hold (b + a = 108 >= 80, 2b = 136 >= 108) -> BIN 40 / 68; b = 67 ticks (268 cycles):
+    # inside the band, one population, lows vary -> NO width record. Golden desk 12-15: 66 / 67 UNKNOWN 2,
+    # 68 / 69 / 70 BIN. Same lows / seed as the sep pair
+    t["pitw_lb_bdry_in_s2"] = dict(src="loop", s=2, b=15,
+                                   segs=alt_pattern(24, 160, 272, 200, 440, 0x3A),
+                                   expect=dict(kind="BIN", L=1, lo=[160], hi=[272]))
+    t["pitw_lb_bdry_out_s2"] = dict(src="loop", s=2, b=15,
+                                    segs=alt_pattern(24, 160, 268, 200, 440, 0x3A),
+                                    expect=None)
     # ---- PICO SWEEP (PIO cycles at 150 MHz; x 0.4 = board cycles) ----
     # s = 0: 10 us / 20 us highs (600 / 1200 board cycles), lows 10..30 us -> BIN
     t["pitw_pico_bin_s0"] = dict(src="pico", s=0, b=16,
@@ -168,6 +179,16 @@ def _tests():
     # one population -> still no width record)
     t["pitw_pico_edge_out_s3"] = dict(src="pico", s=3, b=15,
                                       segs=alt_pattern(32, 800, 1140, 1250, 3750, 0x22),
+                                      expect=None)
+    # (12-15) THE V21-9 BOUNDARY from a REAL SOURCE, +-1.5 ticks (the Pico's phase is free: 1 tick =
+    # 8 cycles at s 3): a = 40 ticks (800 PIO); b = 69 ticks (552 cycles = 1380 PIO) -> BIN; b = 66 ticks
+    # (528 cycles = 1320 PIO) -> NO width record. Golden over 40 random Pico phases (12-15): 69 BIN 40 / 40,
+    # 66 UNKNOWN 2 40 / 40 (65: 29 / 40 UNKNOWN 2, 11 LEVEL_CODE -- both no record; 70 / 71 BIN 40 / 40)
+    t["pitw_pico_bdry_in_s3"] = dict(src="pico", s=3, b=15,
+                                     segs=alt_pattern(32, 800, 1380, 1250, 3750, 0x22),
+                                     expect=dict(kind="BIN", L=1, lo=[320], hi=[552]))
+    t["pitw_pico_bdry_out_s3"] = dict(src="pico", s=3, b=15,
+                                      segs=alt_pattern(32, 800, 1320, 1250, 3750, 0x22),
                                       expect=None)
     # OVERFLOW: servo-shaped, highs 1.1..1.9 ms (66,000..114,000 board cycles), period 3 ms. At s = 0
     # every high is past 0xFFFF cycles -> OVF, dropped -> fewer than 16 pulses: no width record. The
@@ -197,7 +218,8 @@ TESTS = _tests()
 #: steps (pitw_pico_ovf_s0 / _val_s1: 4.2 M-cycle captures) are desk-checked by `main` (the golden on
 #: the nominal pattern) and run on the bench only.
 SIM_ARMS = ["pitw_lb_bin_s0", "pitw_lb_val_s3", "pitw_lb_sep_in_s2", "pitw_lb_sep_out_s2",
-            "pitw_pico_bin_s0", "pitw_pico_edge_in_s3", "pitw_pico_edge_out_s3", "pitw_pico_below_s6"]
+            "pitw_pico_bin_s0", "pitw_pico_edge_in_s3", "pitw_pico_edge_out_s3", "pitw_pico_below_s6",
+            "pitw_lb_bdry_in_s2", "pitw_lb_bdry_out_s2", "pitw_pico_bdry_in_s3", "pitw_pico_bdry_out_s3"]
 #: (V21-9) the tier-1 tests with a simulation arm: every loopback and Pico test, and the real-part
 #: configs' Pico stand-ins where the part's line is the Pico's step (the ESC). The WS2812 DOUT and the
 #: TLE4998S3 are the PARTS' own timing: bench only (their sim stand-ins are pitw_t1_pico_ws2812_s1 /

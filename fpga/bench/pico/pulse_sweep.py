@@ -28,8 +28,11 @@
 #   mpremote connect COM4 exec "import pulse_sweep; pulse_sweep.main('bin_s0', 20)"
 # STEPS (mode -> the configs that use it):
 #   bin_s0       pitw_pico_bin_s0        10 us / 20 us highs, lows 10..30 us        (s = 0: BIN)
-#   edge_in_s3   pitw_pico_edge_in_s3    5.333 / 8.4 us highs = 40 / 63 ticks at s = 3   (BIN)
-#   edge_out_s3  pitw_pico_edge_out_s3   5.333 / 7.6 us highs = 40 / 57 ticks: < 1.5 a   (no claim)
+#   edge_in_s3   pitw_pico_edge_in_s3    5.333 / 8.4 us highs = 40 / 63 ticks at s = 3
+#                                        (no claim on V21-9: 63 < 1.6875 a, one population; BIN on v2.1)
+#   edge_out_s3  pitw_pico_edge_out_s3   5.333 / 7.6 us highs = 40 / 57 ticks           (no claim)
+#   bdry_in_s3   pitw_pico_bdry_in_s3    5.333 / 9.2 us highs = 40 / 69 ticks: V21-9 boundary 67.5 (BIN)
+#   bdry_out_s3  pitw_pico_bdry_out_s3   5.333 / 8.8 us highs = 40 / 66 ticks           (no claim)
 #   servo3ms     pitw_pico_ovf_s0 AND pitw_pico_val_s1: 1.1..1.9 ms highs, 3 ms period
 #                                        (s = 0: every high overflows, no claim; s = 1: VAL)
 #   below_s6     pitw_pico_below_s6      0.5 / 1.0 us highs, under one 64-cycle tick (no claim)
@@ -222,6 +225,8 @@ STEPS = {
     "bin_s0": lambda: alt_pattern(32, 1500, 3000, 1500, 4500, 0x11),
     "edge_in_s3": lambda: alt_pattern(32, 800, 1260, 1250, 3750, 0x22),
     "edge_out_s3": lambda: alt_pattern(32, 800, 1140, 1250, 3750, 0x22),
+    "bdry_in_s3": lambda: alt_pattern(32, 800, 1380, 1250, 3750, 0x22),     # V21-9: 69 ticks -> BIN
+    "bdry_out_s3": lambda: alt_pattern(32, 800, 1320, 1250, 3750, 0x22),    # V21-9: 66 ticks -> no record
     "servo3ms": lambda: val_pattern(20, 165_000, 285_000, 450_000, 0x33),
     "below_s6": lambda: alt_pattern(32, 75, 150, 3000, 6000, 0x44),
     # (V21-9) real protocol frames

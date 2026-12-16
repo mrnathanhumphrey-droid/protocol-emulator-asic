@@ -1043,6 +1043,12 @@ class ClockOut:
     PIN = I.UO1
     HALF = 30000
     PERIOD = 60000
+    # THE START-UP HIGH (12-15): the FIRST high after release is longer than HALF -- the program's
+    # start (the pin is up from the release; the first wait runs after the lane's start-up). Measured
+    # on run_bench_core's clockout arm (V21-9): 30,122 cycles from the dump's start (one cycle after
+    # the release), every later high exactly 30,000. The HW-SB5 capture (12-15) shows the same:
+    # first high 5,020 samples at 10 MHz (= 30,120 +- 6 cycles). Deterministic, so JUDGED (not skipped).
+    START_HIGH = 30122
 
     @classmethod
     def program(cls):

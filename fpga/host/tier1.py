@@ -252,8 +252,8 @@ def traces():
     T["t1_ws2812_c2_s0"] = (ns_int(ws2812_us(0.55, 0.70, 0.65, 0.60)), 0, None,
                             "WS2812B at the corner T0H 0.55 / T1H 0.65 us (1.18x apart: under BIN's 1.5x), s 0")
     T["t1_ws2812_c3_s0"] = (ns_int(ws2812_us(0.45, 0.80, 0.62, 0.63)), 0, "VAL",
-                            "WS2812B-shaped, highs 0.45 / 0.62 us (1.38x: past a's band, short of BIN's 1.5x), "
-                            "s 0: VAL (fixed period) -- M_S12_PW_NO_SEP's target")
+                            "WS2812B-shaped, highs 0.45 / 0.62 us (1.38x: inside V21-9's band [0.5625a, 1.6875a), "
+                            "one population), s 0: VAL (fixed period)")
     T["t1_chipws_s0"] = (chip_ws2812(), 0, "BIN", "the chip's own ws2812 program's output (20/59, 44/35), s 0")
     T["t1_chipws_s2"] = (chip_ws2812(), 2, "BIN", "the chip's own ws2812 program's output, s 2")
     d300 = ns_int(dshot_us(300, frames=4, period_us=125.0))
@@ -273,6 +273,16 @@ def traces():
     T["t1_sent_s6"] = (sent, 6, "VAL", "SENT tick 3 us at s 6: the width class, VAL V2 (the 5-tick low fixed)")
     T["t1_sent24_s6"] = (ns_int(sent_us(2.4, frames=3)), 6, "VAL", "SENT tick 2.4 us (-20 %), s 6")
     T["t1_sent36_s6"] = (ns_int(sent_us(3.6, frames=3)), 6, "VAL", "SENT tick 3.6 us (+20 %), s 6")
+    # (12-15) an LED dimmer fading: 20 kHz PWM (3,000 cycles), duty spread evenly 10..30 % (highs
+    # 300..900 cycles, 3x) -- ONE spread, not two populations: VAL (the fixed period). V21-9's gap
+    # tests (b + a >= 2 Lmax, 2b >= Hmax + Lmax) refuse to cut it into a BIN: M_S12_PW_NO_GAP's target
+    r = random.Random(1215)
+    pwm = []
+    for _k in range(32):
+        h = r.randint(300, 900)
+        pwm += [(1, h), (0, 3000 - h)]
+    T["t1_pwmfade_s0"] = (pwm, 0, "VAL", "LED dimmer fade, 20 kHz PWM, highs spread 300..900 cycles (3x), s 0: "
+                                         "VAL -- M_S12_PW_NO_GAP's target")
     return T
 
 

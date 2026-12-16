@@ -742,7 +742,7 @@ Part: none: the switchboard's own generator (pe_bench_core.v GEN) drives the AA2
 | 2 | sniffer CLK (AA20) | none | NOTHING -- the glue drives AA20 itself (push-pull, table bit 6 GEN): leave it unconnected | uio[3], input |
 
 - **Run, in this order**:
-  1. one run per config: pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> NO width record on V21-9: 61 is inside a's band [0.5625 a, 1.6875 a); v2.1 gave BIN), pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record): `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/<config>/config.json --record fpga/bench/switchboard/records/<config>_<date>.json --prog-log <program log>`
+  1. one run per config: pitw_lb_bin_s0 (s 0: 37 / 75-cycle highs -> BIN), pitw_lb_val_s3 (s 3 -> VAL), pitw_lb_sep_in_s2 (40 / 61 ticks -> NO width record on V21-9: 61 is inside a's band [0.5625 a, 1.6875 a); v2.1 gave BIN), pitw_lb_sep_out_s2 (40 / 60 = 1.5 a -> NO width record), pitw_lb_bdry_in_s2 (40 / 68 ticks: just past V21-9's 67.5 -> BIN), pitw_lb_bdry_out_s2 (40 / 67 ticks: just inside -> NO width record): `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/<config>/config.json --record fpga/bench/switchboard/records/<config>_<date>.json --prog-log <program log>`
 
 - **Power**: none.
 - **Pull-ups**: none.
@@ -850,7 +850,7 @@ Part: the Pico 2 (fpga/bench/pico/pulse_sweep.py: one PIO state machine at 150 M
   1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`
   2. per step, start the Pico FIRST: `mpremote connect COM4 exec "import pulse_sweep; pulse_sweep.main('<step>', 20)"`
   3. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/<config>/config.json --record fpga/bench/switchboard/records/<config>_<date>.json --prog-log <program log>` -- the step's config, within its 20 s; the Pico prints `stall 0` at the end (stall 1: the run does not count)
-  4. steps -> configs: bin_s0 -> pitw_pico_bin_s0; edge_in_s3 -> pitw_pico_edge_in_s3; edge_out_s3 -> pitw_pico_edge_out_s3; servo3ms -> pitw_pico_ovf_s0 AND pitw_pico_val_s1; below_s6 -> pitw_pico_below_s6
+  4. steps -> configs: bin_s0 -> pitw_pico_bin_s0; edge_in_s3 -> pitw_pico_edge_in_s3; edge_out_s3 -> pitw_pico_edge_out_s3; servo3ms -> pitw_pico_ovf_s0 AND pitw_pico_val_s1; below_s6 -> pitw_pico_below_s6; bdry_in_s3 -> pitw_pico_bdry_in_s3 (69 ticks -> BIN); bdry_out_s3 -> pitw_pico_bdry_out_s3 (66 ticks -> no width record): V21-9's boundary 67.5 ticks from both sides
 
 - **Power**: the Pico from USB; Pico GND (pin 18, LEFT row 19) <- J11 pin 1.
 - **Pull-ups**: none (the Pico drives the line push-pull; the chip pin is IN).
