@@ -218,10 +218,22 @@ gives.
 
 > ⛔⛔ **STATUS (Ruling TH1): proof gap identified.** The utilisation argument
 > is insufficient, and the deadline is tied to the wrong release and slot.
-> The **statement** is supported by measurement. A formal proof is in
-> progress (Lean). The proof below is kept as written so the gap can be
-> audited against it. See **Amendment A2** for what is wrong with it, and
-> `docs/PORT_SPEC.md` for the RTL facts a repaired proof has to use.
+> The **statement** is supported by measurement. The proof below is kept as
+> written so the gap can be audited against it. See **Amendment A2** for what
+> is wrong with it, and `docs/PORT_SPEC.md` for the RTL facts a repaired proof
+> has to use.
+>
+> **Lean status (2026-12-15).** Lean does not prove this statement in its
+> spacing form. On the engine's model of record (K6, the RTL's own slot
+> placement) it proves the per-program form: for a program the lane
+> certificate accepts (prefetch slot 2 off), a waiting live lane's head is
+> valid by its release plus the certificate's lateness for that word, and
+> every writeback lands within the certificate's bound
+> (`K6Timed.head_rel_K6_t`, `wb_closeA_D_rel_t`; with the USB lane,
+> `head_usb_K6_t`, `wb_closeA_D_usb_t`). For a word of lateness 0 that is this
+> theorem's conclusion: no refill-queueing wait. `gate_lane_cert` check 13r
+> checks the certificate's numbers against the theorems' premises. What the
+> proofs rest on and what is open: `lean/JLane/README.md`.
 
 **This is now the load-bearing claim.** The published guarantee is
 `d_min ≥ D* = k · L_REFILL = 20  →  J = 1`, and §4–§5 showed what it actually
@@ -488,7 +500,8 @@ amendment does not supply them.
   even though its `R_i ≤ 12` held on every stall-free arm.
 
 **Claim status (README via RD1):** `d_min ≥ D* = 20 → J = 1` is carried as
-**MEASURED**, with "written proof under revision", not as proved.
+**MEASURED**, not as proved. Lean proves the per-program form, not this
+spacing form (2026-12-15; see the Lean status under Theorem 3).
 `gate_j_proof_anchors` keeps premises P1–P10, because they are RTL facts and
 the red-team did not touch them.
 

@@ -388,16 +388,22 @@ that argument is checked rather than trusted: 24 of 31 pin-feasible subsets, 54
 (lane, subset) pairs, 0 disagreements with pyRTA.
 
 **Refill spacing.** `d_min ≥ D* = 20 → J = 1`: a lane whose actions are at least
-20 cycles apart never waits on the shared fetch port. What Lean proves today
-([`docs/J_LANE_PROOF.md`](docs/J_LANE_PROOF.md)): on a model of the engine's
-earlier dispatcher, `dstar` gives D* = 20 *given* the response bound (R ≤ 14)
-as a hypothesis, and `dstar39` needs no outside hypothesis at d ≥ 39. The
-shipped dispatcher only picks a lane whose next word is already fetched, so it
-cannot stall by construction (`stall_free_bprime`). The matching claim for it --
-a waiting lane's next word is fetched by its release -- is proved in Lean for
-every lane with no deliberately late word (`head_at_release_K6`), and with it
-the per-lane response bound (`wb_closeA_D_head`). The late-word case (the USB
-lane has 10) is the next proof. Zero refill stalls measured at d = 20–60 on v1. On v2 the sweep reads
+20 cycles apart never waits on the shared fetch port. This is carried as a
+measured claim, not as a theorem about the shipped engine (the written proof's
+status is in [`docs/J_LANE_PROOF.md`](docs/J_LANE_PROOF.md)). What Lean proves
+([`lean/JLane/README.md`](lean/JLane/README.md)):
+- On a model of the engine's earlier dispatcher, `dstar` gives D* = 20 *given*
+  the response bound (R ≤ 14) as a hypothesis, and `dstar39` needs no outside
+  hypothesis at d ≥ 39.
+- The shipped dispatcher only picks a lane whose next word is already fetched,
+  so it cannot stall by construction (`stall_free_bprime`).
+- On the engine's model of record, per program rather than per spacing: for a
+  program the lane certificate accepts (prefetch slot 2 off), a waiting lane's next word is fetched
+  by its release plus the certificate's lateness for that word, and every
+  writeback lands within the certificate's bound (`head_rel_K6_t`,
+  `wb_closeA_D_rel_t`, and their USB versions).
+
+Zero refill stalls measured at d = 20–60 on v1. On v2 the sweep reads
 zero at every point from d = 20 to 60, but its below-D* control reads zero too,
 so the v2 zeros are not yet counted as a measurement.
 
@@ -461,14 +467,21 @@ no longer exercises the real check is caught.
 TChecker, IMITATOR and sigrok each decide a verdict somewhere; removing each one
 must turn its gate red, so no verdict quietly falls back to our own arithmetic.
 
-**Property proofs, not only equivalence.** The Lean model proves refill-spacing
-and per-lane response bounds (`dstar`, `dstar39`, and the closures on the
-engine's armed run), resting only on Lean's standard axioms, checked in CI on
-every push along with each published theorem's exact list of premises. Every
-scheduler premise is shown satisfiable by a concrete scheduler
-(`SchedSat.sched_contract_sat`). The Lean model is tied to the RTL by a replay
-of RTL traces (LN1, run on request), and the per-cycle Python model it mirrors
-is replayed against the RTL on every push.
+**Property proofs, not only equivalence.** A Lean model of the engine, which
+follows the RTL's own slot placement, proves per-lane response bounds: for a
+program the lane certificate accepts (prefetch slot 2 off), every live lane's writeback lands within
+the certificate's bound, on ordinary and USB programs (`wb_closeA_D_rel_t`,
+`wb_closeA_D_usb_t`). The proofs rest only on Lean's standard axioms, and CI
+checks each published theorem's exact list of premises. Every scheduler
+premise is shown satisfiable by a concrete scheduler
+(`SchedSat.sched_contract_sat`). Every hardware premise is a named RTL contract,
+each with a planted-fault check in simulation or marked owed
+(`model/rtl_contracts.py`), and the certificate's numbers are checked against
+the theorems' numeric premises on all 80 window-certified images in the corpus
+(`gate_lane_cert` check 13r). The per-cycle Python model the Lean step mirrors is replayed against
+the RTL on every push; the Lean replay of RTL traces (LN1) runs on request.
+What is proved, what it rests on and what is open:
+[`lean/JLane/README.md`](lean/JLane/README.md).
 
 **Checks on the netlist that ships.** Some properties only exist after
 synthesis. The tool flow's own synthesis — not a generic one — is run in CI to

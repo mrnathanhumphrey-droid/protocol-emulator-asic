@@ -1,72 +1,163 @@
 # JLane: machine-checked timing proofs for the protocol engine
 
-This Lean 4 project proves timing properties of the chip's protocol engine
-(`src/pe_engine.v`): when each lane's actions can run, how long a lane can be
-kept waiting by the others, and when the shared instruction-fetch port can or
-cannot delay a lane. These bounds are what the assembler's "accepted / refused"
-verdict rests on, so they need to be proved rather than only measured.
+This Lean 4 project models the timing of the chip's protocol engine
+(`src/pe_engine.v`): five lanes sharing one dispatcher and one instruction-fetch
+port, with each lane's head and spare slots, arming, edges and timeouts, placed
+the way the RTL places them. The headline result: for any program the lane
+certificate accepts (with prefetch slot 2 off), every live lane's writeback
+lands within the bound the certificate gives it, and a waiting lane's next word
+is fetched in time, on ordinary programs and on programs with the USB lane.
+The RTL is the specification: the model follows it, every premise the proofs
+take about the hardware is a named RTL contract, listed below with its check
+status, and the certificate tool's own numbers are checked against the
+theorems' numeric premises in CI.
 
-Everything here builds with Lean's standard axioms only (`propext`,
-`Quot.sound`): no `sorry`, no `axiom`, no `native_decide`, no Mathlib.
+Everything builds with Lean's standard axioms only (`propext`, `Quot.sound`):
+no `sorry`, no `axiom`, no `native_decide`, no Mathlib.
 
-## What is modelled
+## Results of record
 
-- **The engine**: five lanes sharing one dispatcher and one fetch port. Each
-  lane holds a head word (its next action) and a spare (a prefetched word).
-  The dispatcher picks, by earliest deadline, a released lane whose head is
-  valid; the fetch port refills heads and spares. The model of record is the
-  K6 step (`K6Spec.stepBT6`; `step_b.step_bpr6` is its Python twin), which
-  follows the RTL's own placement of words in the two slots.
-- **A program**: per lane, whether it is live, its minimum action spacing
-  `dly`, and the extras, retirements, ARM (wait-for-edge) and FALLTHROUGH
-  words the assembler emits.
-- **Out of scope** (listed in `State.lean`'s header): data and addresses (they
-  decide *what* happens, never *when*), header loading, and the USB lane's
-  re-anchor, which has its own model in `UsbLane.lean`.
-
-## What is proved (headline results)
-
-| Result | Where | In plain words |
+| Theorem | What it says | File |
 |---|---|---|
-| `sched_contract_sat`, `global_names_ready_unsat` | `SchedSat.lean` | The scheduler assumptions the bounds use can all hold at once: a concrete scheduler meets them. The tempting stronger assumption, "an idle cycle with any released lane picks a winner", **cannot** hold for a scheduler that only picks lanes with a loaded word. This file proves that, so no theorem can rest on it unnoticed. |
-| `stall_free_bprime` | `BPrime.lean` | The shipped dispatcher never wastes a cycle on a lane whose next word is missing. |
-| `lemmaA_b` | `BPrime.lean` | A lane that waits `t` cycles, ready and with its word loaded, sees at least `(t − 2) / 3` other lanes' actions in that time: the counting step every response bound uses. |
-| `wb_closeA_D_head`, `head_at_release_K6` | `K6HeadClose.lean` | The per-lane response bound on the engine's run (the K6 model of record): every action of a live lane completes within `K + 2` cycles of its release, given the program's spacing conditions, the certificate, and the scheduler contract. `head_at_release_K6` proves, in the same induction, that a waiting live lane's next word has been fetched by its release. It holds for lanes the certificate never makes late (lateness 0). |
-| `wb_closeA_D`, `wb_closeBK_span_K11` | `K6Disarm.lean`, `CloseBKSpan.lean` | The same bound with "the waiting lane's word is fetched" (`hhead`) taken as a premise: the K6 form is what `wb_closeA_D_head` discharges; the second is on the earlier armed-run model. |
-| `ready_pc1_plain_K6` and siblings | `K6Rdy.lean`, `K6TrajW.lean` | Case by case (plain word, word after a branch, ARM word, spare): the lane's next word is loaded by its release, given the fetch port's service conditions. |
-| `dstar`, `dstar39` | `DStar.lean`, `DStar39.lean` | Refill spacing, on the earlier dispatcher model. With actions at least 20 cycles apart and the response bound `R ≤ 14` as a hypothesis, no lane waits on the fetch port (`dstar`). With no outside hypothesis, 39 cycles suffice (`dstar39`). |
+| `wb_closeA_D_rel_t` | Every writeback of a live lane lands by its release + `Rr` + 2, where `Rr` is the certificate's response bound for that word (lateness included). | `K6Timed.lean` |
+| `head_rel_K6_t` | A waiting live lane's next word is in its head once it is armed, or once its release plus the word's certified lateness has passed. | `K6Timed.lean` |
+| `closeA_joint_rel_t` | The two results above (and the bound on every timeout pick) in one induction over time; the others are its projections. | `K6Timed.lean` |
+| `wb_closeA_D_usb_t`, `head_usb_K6_t`, `closeA_joint_usb_t` | The same three on a program with the USB lane, which is priced by its own tighter bound. | `K6Timed.lean` |
+| `sched_contract_sat` | One concrete scheduler meets all the scheduler premises of the closures at once, so they are not vacuous. | `SchedSat.lean` |
+| `usb_sched_sat` | The same, with the USB lane's priority added. | `K6Usb.lean` |
+| `global_names_ready_unsat`, `k11_prio_unsat` | Two premise pairs that cannot hold together, proved so, so no theorem can rest on them unnoticed (see below). | `SchedSat.lean`, `K6Usb.lean` |
+| `stall_free_bprime` | The shipped dispatcher never spends a cycle on a lane whose next word is missing. | `BPrime.lean` |
+| `lemmaA_b` | A lane waiting `t` cycles, ready and with its word loaded, sees at least `(t − 2) / 3` other actions: the counting step behind every response bound. | `BPrime.lean` |
 
-`model/gate_lean_build.py` holds the full published list (about 880 theorems).
-On every CI run it builds the project, prints `#print axioms` for each theorem,
-and checks that each theorem's hypotheses are exactly the ones its premise list
-names.
+The closures of record are built on `K6Nk.lean` (the K11-free closures, suffix
+`_nk`), `K6Usb.lean` (the USB lane), `K6Rel.lean` (the certificate's own
+terms), `K6Prio.lean` (the USB lane's bound), `K6Late.lean` (late words) and
+`K6HeadClose.lean` (the head at release). Earlier versions of each closure
+(`wb_closeA_D`, `wb_closeA_D_head`, `wb_closeA_D_rel`, `wb_closeBK_span_K11`
+and others) stay in the build because published records cite them. They are
+superseded by the `_t` closures.
 
-## Status
+`dstar` and `dstar39` (`DStar.lean`, `DStar39.lean`) are refill-spacing
+results on the earlier dispatcher model: `dstar` gives D* = 20 with the
+response bound `R ≤ 14` taken as a hypothesis, and `dstar39` needs no outside
+hypothesis at a spacing of 39 cycles. Neither is a theorem about the shipped
+dispatcher.
 
-- **Fixed:** ten response-bound theorems took both "pick only a loaded lane"
-  and the unrestricted "always pick someone". Those two cannot both hold, so
-  the ten were vacuous. They now rest on the satisfiable contract
-  (`SchedSat.NamesReadyValid`) plus the explicit premise `hhead`.
-- **Proved:** `hhead` itself, on the K6 model of record
-  (`head_at_release_K6`), so `wb_closeA_D_head` stands without it.
-  - **Two more over-strong premises found and corrected along the way.** The
-    head premise had covered unused lanes, which never refill. The fetch-order
-    premise `hpet` was stated over a wider window than the RTL contract
-    guarantees.
-- **Open:** lanes with deliberately late words. The certificate may release a
-  word before its refill lands; the USB program has 10 such words. The bound
-  without `hhead` is proved for lanes with no late word. The late-word case
-  needs the certificate's lateness carried through the same induction, and
-  that is the next proof.
-- **Open:** the earlier armed-run model's two closures (`CloseBK*`) still take
-  `hhead`. That model is superseded by K6.
-- **Tie to the RTL:**
-  - `Replay.lean` replays RTL traces through the Lean step (CI job LN1, run on
-    request).
-  - The step's Python twin is replayed against the RTL on every push
-    (`model/gate_replay_k6.py`).
-  - `model/gate_lean_anchors.py` checks that every RTL text a proof comment
-    cites still exists in `src/pe_engine.v`.
+**Why there is no K11 premise.** The earlier closures assumed a scheduler rule
+called K11: on every cycle, an armed lane is never chosen while an unarmed lane
+is ready. The RTL promises less. An armed lane is never chosen before its
+deadline (RTL contract `K11`), and at its deadline a timed armed lane competes
+normally: that pick is its timeout. The strong form also contradicts the USB
+lane's priority at the USB lane's own timeout pick (`k11_prio_unsat`). The
+proofs used K11 only to place a waiting lane's undecided cycles inside its own
+armed stretch, and the disarm count already bounds every other lane's picks.
+So the closures of record take the same premises as before, less K11, and are
+strictly stronger.
+
+**What was fixed on the way.** An audit found ten response-bound theorems
+vacuous: they took both "the winner's next word is loaded" and an unrestricted
+"an idle cycle with any released lane names a winner", which cannot both hold
+once a lane is live (`global_names_ready_unsat`). They were rewired to the
+satisfiable form `SchedSat.NamesReadyValid` (ready *and* word loaded → a
+winner). Every result since then is checked the same way: its scheduler
+premises are shown satisfiable together. Two premises were also stated more
+strongly than the RTL promises and were weakened to match: the head premise
+had covered unused lanes, and the fetch-order premise `hpet` covered a wider
+window than RTL contract `pc1_first`.
+
+## What it rests on
+
+**Program conditions** (the certificate's numbers): the lateness `lat`, the
+response bound `Rr`, the chain values `Z`, and the dispatcher budgets `K`, `m`,
+`G` and `S`. These are checked by `gate_lane_cert` check 13r (next section).
+
+**Hardware contracts.** Each premise about the engine maps to a named RTL
+contract in `model/rtl_contracts.py`. A contract's must-fire is *present* when
+a planted fault in simulation is caught by an RTL-side check of that contract.
+It is *owed* when the contract is stated and cited to RTL lines, but no planted
+fault for it exists yet. `gate_lean_anchors` checks that every RTL line a proof
+cites still exists in `src/pe_engine.v`, and `gate_lane_cert` check 21 checks
+the premise-to-contract map and the must-fire statuses.
+
+The closures of record rest on these 16 contracts:
+
+| Contract | What the RTL guarantees | Must-fire |
+|---|---|---|
+| `untimed_unreleased` | An armed lane with no timeout (delay-0 ARM, windowed ARM, park) is never released, so never chosen. | present: `M_NOTMO_WRAP`, caught by the engine's K11 assertion |
+| `usb_priority_k6` (USB closures) | An idle cycle with the USB lane released and its word loaded chooses the USB lane. | present: `M_USB_PRI_PASSOVER`, caught by a test-side monitor |
+| `K6` | A FALLTHROUGH ARM's writeback puts PC+1 in the head and holds the edge word as the spare. | present: `M_FT_TMO_KEEP` |
+| `K1` | At a FALLTHROUGH edge the edge word is kept. | present: `M_FT_DROP_EDGE` |
+| `disp_released_only` | The dispatcher chooses only a live lane whose release has passed. | owed |
+| `sched_bprime` | The chosen lane's next word is always loaded. | owed |
+| `sched_names_ready` | An idle cycle with a ready lane whose word is loaded chooses a lane. | owed |
+| `K11` | An armed lane is never chosen before its deadline. | owed (the engine's K11 simulation assertion watches it) |
+| `K7` | One fetch pointer per lane, shared by slot fetches and refills. | owed |
+| `K9` | The fetch scan never selects a lane whose slots are being flushed. | owed |
+| `pedge` | Every fetch of an edge word is tagged as one. | owed |
+| `pc1_first` | After a FALLTHROUGH ARM's writeback, PC+1 is fetched before the edge word. | owed |
+| `issue_at_capture` | An ARM's slot request is raised in its own fetch's capture cycle. | owed |
+| `slot_fcfs_capture` | The slot serves requesters first come, first served. | owed |
+| `slot_below_usb_rx` | Only USB receive outranks the slot. | owed |
+| `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | owed |
+
+Across all 29 contracts in the file, the last `gate_lane_cert` run reports 12
+must-fires present and 17 owed.
+
+`usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
+bench reads the engine directly, with no change to `src/`. Over 71 runs it saw
+14,378 cycles where the premise applied and 0 violations; its planted fault
+(the engine's ready signal dropped for the USB lane on contested cycles) is
+caught on all three benches.
+
+**Untimed arms.** Taken literally, the earlier closures charged every other
+lane at least one lost decision cycle per waiting window, including lanes that
+never arm and lanes whose ARM has no timeout. An RTL measurement on the clean
+benches settled what the chip does: a waiting lane loses a decision cycle to
+another lane's arming only when that arming is timed. The RTL's release logic
+(`rel_q`) never releases an armed lane with no timeout. `K6Timed.lean` adds
+this as premise `hut` (contract `untimed_unreleased`) and counts timed arming
+ends only.
+
+## How the numbers are checked
+
+`model/lane_cert.py` and `model/branch_budget.py` compute each certified
+program's numbers. `model/gate_lane_cert.py` check 13r evaluates every numeric
+premise class of the closures of record on those numbers. It covers 80
+window-certified images, 398 generic lanes and 1592 lane pairs, plus the USB lane of
+the two USB images. Each class is listed both ways against `gate_lean_build`'s
+premise lists, and must-fires (a short `Z`, a missing timeout cycle, an
+un-rebased gap, `m = 1`, `S` one short, every ARM counted as timed) must each
+turn it red.
+
+The disarm count is evaluated too. On every lane, the certificate's `S` equals
+the Lean count of the other lanes' timed arming ends, with zero slack, as the
+certificate's fixpoint (`K = 3M + S + 3`) implies. Eight pairs carry a timed
+ARM (the USB lane's two FALLTHROUGH ARMs). No certified image has a plain timed
+ARM; one would be counted by Lean and fail this check until the certificate
+charges it.
+
+Building check 13r found a one-cycle optimism in `lane_cert`. After a pin edge,
+a branch or self-timed word kept its full price on its first writeback, where
+the release chain is one cycle shorter. It was fixed in 7f624c1: over the whole
+corpus only three internal chain values on the two USB programs moved, and no
+published number changed.
+
+## What's open
+
+- The earlier closures' disarm count is still literal (every lane charged).
+  They are superseded by the `_t` closures, which are the ones checked.
+- `CloseBKNk`'s disarm budget `hD`, on the earlier bridged-run engine, is
+  placed in check 13r, not evaluated.
+- Programs that use prefetch slot 2 are not covered by this closure: check 13r
+  runs with the slot off.
+- 17 RTL contracts have their must-fire owed (12 of them used by the closures
+  of record, listed above).
+- The LN1 replay of the Lean step against RTL traces is to be re-run on the v2
+  RTL. It runs on request, not on every push. After that, `Spacing.lean` is
+  retired.
+- The step comparisons between the Python model and the Lean step are not yet
+  in a gate. The Python model itself is replayed against the RTL on every push
+  (`model/gate_replay_k6.py`).
 
 ## Build and check
 
@@ -79,17 +170,20 @@ lake build            # the library: every theorem
 lake build replay     # the trace-replay executable
 ```
 
-A full build from scratch takes about 2 minutes on one CPU core and under
+A full build from scratch takes about 2.5 minutes on one CPU core and under
 1 GB of memory.
 
-From the repository root, `python model/gate_lean_build.py` does the full check:
+From the repository root, `python model/gate_lean_build.py` does the full check
+(about 6 minutes on one core):
 - rebuilds the project;
 - checks there is no `sorry` or `axiom`;
-- prints and checks every published theorem's axioms;
+- prints and checks the axioms of all 966 published theorems;
 - checks the proof constants against `model/proof_constants.json`;
-- checks each theorem's premise list;
+- checks each theorem's premise list against its Lean signature;
 - runs its own deliberate breaks (a planted `sorry`, a planted axiom, and
   others), which must each turn it red.
+
+`python model/gate_lane_cert.py` runs check 13r and the contract checks.
 
 To check one theorem's axioms by hand, put `#print axioms JLane.<name>` in a
 file that imports `JLane` and run `lake env lean <file>`.
@@ -110,13 +204,15 @@ The root `JLane.lean` imports everything. The families:
 | Slot buffer | `Slot`, `Buf`, `BufEng`, `ContendB`, `SpareB` | the head/spare buffered engine |
 | Composition | `ComposeB`, `TrajB`, `RestartB`, `SlotReadyB` | joining the buffered engine's pieces |
 | Earlier armed-run model | `SwapRen*`, `RtlRun`, `ArmA`/`ArmP`/`ArmW`…, `CloseBK*` | superseded by the K6 stack; kept because published results and gate checks still name them |
-| K6 stack (model of record) | `K6Spec`, `K6Close`, `K6Disarm`, `K6Rdy`, `K6Ready`, … | the RTL's own slot placement; the bounds that ship |
+| K6 stack (model of record) | `K6Spec`, `K6Close`, `K6Disarm`, `K6Rdy`, `K6HeadClose`, `K6Late`, `K6Rel`, `K6Prio`, `K6Usb`, `K6Nk`, `K6Timed`, … | the RTL's own slot placement; the closures of record |
 
 **Names.** Most file and theorem names are short labels from the design log,
 not descriptions:
 - `K6` is design ruling item 6, the RTL's slot placement.
 - `BK` means the buffered engine.
 - `T` and `6` suffixes mark the model layer.
+- Theorem suffixes: `_rel` in the certificate's release terms, `_nk` without
+  K11, `_usb` with the USB lane, `_t` with untimed arms never chosen.
 - "Brick X" in a module header is the order the pieces were built in.
 
 The module headers and docstrings give the meaning. The comments keep the
@@ -128,8 +224,13 @@ of how these proofs were developed with AI assistance and reviewed.
 - **Lane**: one of five independent protocol threads sharing the engine.
 - **Release**: the cycle a lane's next action may start (`ts ≤ now`).
 - **Head / spare**: the lane's next word and its prefetched successor.
-- **(b′)**: the shipped dispatcher rule: pick only a lane whose head is valid.
+- **(b′)**: the shipped dispatcher rule: choose only a lane whose head is valid.
+- **Certificate**: `model/lane_cert.py`'s per-word numbers for an accepted
+  program: lateness `lat` (how long after its release a word may still be
+  arriving) and response bound `Rr`.
+- **K, m, G, S**: per-lane dispatcher budgets from `model/branch_budget.py`;
+  `S` bounds the decision cycles other lanes' timeouts can take.
+- **Timed / untimed arming**: an ARM with a timeout (a FALLTHROUGH ARM, or a
+  plain ARM with a delay), or without one (delay 0, windowed, park).
 - **D\***: the action spacing above which the fetch port never delays a lane.
-- **K, R**: per-lane response-window and response-bound constants from the
-  certificate (`model/proof_constants.json`).
 - **ARM, FALLTHROUGH**: wait for a pin edge; the timeout path of a timed ARM.
