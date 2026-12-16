@@ -148,3 +148,4 @@ import JLane.K6Rel
 import JLane.K6Prio
 import JLane.K6Usb
 import JLane.K6Nk
+import JLane.CloseBKNk
