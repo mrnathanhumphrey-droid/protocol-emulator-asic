@@ -106,6 +106,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_CLOSE_Z_SHORT    every Z one short: CertCR's Rr <= Z fails (check 13r red)
   M_LC_CLOSE_REBASE_OFF lane_cert.EDGE_REBASE off: the planted lane passes (red)
   M_LC_CLOSE_M_ONE      m(y, z) = 1 for every pair: hG fails (check 13r red)
+  M_LC_CLOSE_S_SHORT    S y one short wherever it is positive: hSD fails on the lanes beside a
+                        timed (FT) ARM (check 13r red)
+  M_LC_CLOSE_UNTIMED_ON every ARM counted as timed and nD >= 1 for every lane (the count before
+                        step 2f): hSD fails (check 13r red)
            The USB lane (task 2): K6Prio.wb_prio_K6 / head_prio_K6's classes on every
            window-certified USB image's (b') certificate: usb_rr_base and usb_gap discharged;
            and usb_cert_rel discharged (USB_CERT_REL_OPEN empty, checked both ways)
@@ -116,6 +120,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
            CLOSE_THMS (same classes, evaluated); the other gate_lean_build.NK_OF theorems ask
            exactly their original's classes plus NK_NOT_EVAL's (CloseBKNk's masked-pick budget
            hD, disarm_s), both ways
+           Untimed arms never picked (step 2f): K6Timed's wb_closeA_D_rel_t / head_rel_K6_t and
+           wb_closeA_D_usb_t / head_usb_K6_t ask the same classes with disarm_s EVALUATED
+           (T_EVAL): per pair nD(y, z) = the timed-arming-end span count (_disarm_t; 0 for a lane
+           with no timed ARM), hGD with GD = K y + K z - 1, hSD against branch_budget's S y
   check 14 the slot under contention (ContendB.slot_wait_fcfs_two, FCFS by capture): another
            lane with an ARM is an older requester, wait contend_per_lane (8) each; a word is
            ready only while its free-port margin covers the wait (PC+1 not at wait 8; PC+2 from
@@ -1385,9 +1393,10 @@ CLOSE_EVAL = {
     "span_fixpoint": "hG: K y + Rr z <= G(y, z) for every word of z; hK: 3 M + S + 3 <= K y",
 }
 CLOSE_NOT_EVAL = {
-    "disarm_s": "NOT evaluated: branch_budget._disarm_S counts FALLTHROUGH disarms (0 for a lane "
-                "with none) where hnD1 / hspanD count every end of z (nD >= 1) -- reported "
-                "(lean_step2c_notes.md), not discharged literally",
+    "disarm_s": "NOT evaluated for these theorems: branch_budget._disarm_S counts FALLTHROUGH "
+                "disarms (0 for a lane with none) where hnD1 / hspanD count every end of z "
+                "(nD >= 1), so literally S falls short; the _t closures (T_EVAL, untimed arms "
+                "never picked) count timed ends only and are evaluated",
     "rr_room": "checked by check 13's ft_timeout_rr rule (branch_budget.RR_ROOM: T >= Rr + 26 + B)",
 }
 #: check 13r, the USB lane (step 2c task 2): K6Prio.wb_prio_K6 / head_prio_K6's applies classes,
@@ -1434,8 +1443,62 @@ NK_NOT_EVAL = {
                 "lanes in a window where y waits, is branch_budget._disarm_S's FALLTHROUGH disarm "
                 "charge on the superseded engine -- reported, not discharged literally",
 }
+#: check 13r, step 2f (12-15): the closures with untimed arms never picked (K6Timed; the RTL's
+#: rel_q excludes l_armed & l_notmo, contract untimed_unreleased). The same classes as CLOSE_THMS
+#: (resp. USBJ_THMS) with disarm_s moved from CLOSE_NOT_EVAL into T_EVAL, evaluated
+T_THMS = ("wb_closeA_D_rel_t", "head_rel_K6_t")
+USBJT_THMS = ("wb_closeA_D_usb_t", "head_usb_K6_t")
+T_EVAL = {
+    "disarm_s": "hspanD over timed arming ends: nD(y, z) = 1 + the most timed ARMs after a timed "
+                "ARM on one path with release distance + ts opening < GD (0 for a lane with no "
+                "timed ARM; timed = FALLTHROUGH, or a plain ARM with a delay, not windowed); hGD: "
+                "K y + K z <= GD + 1 (GD = K y + K z - 1, K u = USB_PICK_LAG); hSD: the sum over "
+                "z != y of nD(y, z) <= branch_budget's S y, with which hK holds",
+}
 #: must-fire switches for check 13r
 CLOSE_MUT = None
+
+
+def _disarm_t(LC, PC, I, g, preds, gaps, GD):
+    """K6Timed's nD(y, z) for lane z's graph and GD = GD(y, z): (nD, #timed ARMs, #plain timed
+    ARMs). hspanD over timed ends (EngBA.endsT): from a timed end p1, the timed end with >= nD
+    timed ends in [p1, p1 + n) has its ts >= z's release at p1 + 1 plus GD. On the graph: from a
+    timed ARM a1 (its end), along every path from a1's successors (release distance d, z's release
+    at p1 + 1 being the successor's), the j-th timed ARM w after a1 has its ts at d + price(w) less
+    the rebase after an ARM; nD = 1 + the largest j with d + that < GD. A lane with no timed ARM
+    has no timed end (the RTL never releases an untimed armed lane: untimed_unreleased): nD = 0.
+    CLOSE_MUT "untimed_on": every ARM timed and nD >= 1 (the count before step 2f)"""
+    allarm = CLOSE_MUT == "untimed_on"
+
+    def timed(x):
+        return x["op"] == I.OP_ARM and (allarm or PC.arm_is_ft(x, I)
+                                        or (x["delay"] != 0 and not LC.arm_win(x, I)))
+    arms = [a for a in g if timed(g[a][0])]
+    nplain = sum(1 for a in arms if not PC.arm_is_ft(g[a][0], I))
+    if not arms:
+        return (1 if allarm else 0), 0, 0
+    cs = {a: LC._price(g[a][0], I) - (1 if any(g[p][0]["op"] == I.OP_ARM for p in preds[a])
+                                       else 0) for a in arms}
+    cmin = min(min(cs.values()), 0)
+    best = 0
+    for a1 in arms:
+        seen, steps = {}, 0
+        stack = [(s, 0, 0) for s in g[a1][1] if s in g]
+        while stack:
+            w, d, j = stack.pop()
+            steps += 1
+            if steps > 2_000_000:
+                raise RuntimeError("_disarm_t: path search did not settle")
+            if d + cmin >= GD or seen.get((w, d), -1) >= j:
+                continue
+            seen[(w, d)] = j
+            if timed(g[w][0]):
+                j += 1
+                if d + cs[w] < GD:
+                    best = max(best, j)
+            dn = d + sum(gaps[w])
+            stack += [(s, dn, j) for s in g[w][1] if s in g]
+    return best + 1, len(arms), nplain
 
 
 def release_gaps(LC, PC, I, g, preds, gaps):
@@ -1593,6 +1656,22 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    # step 2f: the _t closures -- CLOSE's (resp. USBJ's) classes with disarm_s evaluated
+    t_rest = set(CLOSE_EVAL) | set(T_EVAL) | (set(CLOSE_NOT_EVAL) - set(T_EVAL))
+    for thms, mine in ((T_THMS, t_rest),
+                       (USBJT_THMS, t_rest | set(USB_EVAL) | set(USB_NOT_EVAL) | set(USBJ_EVAL))):
+        for thm in thms:
+            if thm not in LB.KEY or thm not in LB.PREMISES:
+                probs.append("%s not at the Lean gate" % thm)
+                continue
+            lean = set(LB.PREMISES[thm]["applies"])
+            probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                      for c in sorted(lean - mine)]
+            probs += ["%s: class %s is no premise class of it" % (thm, c)
+                      for c in sorted(mine - lean)]
+    if not set(T_EVAL) <= set(CLOSE_NOT_EVAL) or set(T_EVAL) & (set(CLOSE_EVAL) | set(USB_EVAL)
+                                                               | set(USBJ_EVAL)):
+        probs.append("T_EVAL is not a class moved out of CLOSE_NOT_EVAL")
     # step 2e: the K11-free counterparts outside CLOSE_THMS ask their original's classes plus
     # NK_NOT_EVAL's, both ways; every NK_NOT_EVAL class is asked by one of them
     nk_extra = set()
@@ -1632,6 +1711,8 @@ def check_close_premises(BB, LC, PC, I):
     saved = BB.SLOT
     nimg = nlane = nc1 = nfix = npair = 0
     nusb = nc1u = nlag = 0
+    ndp = ndpos = ntimed = nplain_t = 0
+    hsd_min = hk_min = None
     usb_short = set()
     LC.certificate, BB._graphs = spy, gspy
     saved_rb = LC.EDGE_REBASE
@@ -1720,6 +1801,32 @@ def check_close_premises(BB, LC, PC, I):
                 if 3 * M + S + 3 > K[y]:
                     probs.append("%s span_fixpoint hK: 3 * %d + %d + 3 > K %d (lane %d)"
                                  % (name, M, S, K[y], y))
+                # step 2f, disarm_s for the _t closures: nD per pair, hGD, hSD against S y
+                St = 0
+                for z in lanes:
+                    if z == y:
+                        continue
+                    gz, pz, gpz = graphs[z]
+                    if pz is None:
+                        pz = {w: [p for p in gz if w in gz[p][1]] for w in gz}
+                    Kz = USB_PICK_LAG if z == usb else K[z]
+                    GD = K[y] + Kz - 1
+                    if K[y] + Kz > GD + 1:
+                        probs.append("%s disarm_s hGD: K %d + K %d > GD %d + 1 (lanes %d, %d)"
+                                     % (name, K[y], Kz, GD, y, z))
+                    nD, nt, npl = _disarm_t(LC, PC, I, gz, pz, gpz, GD)
+                    St += nD
+                    ndp += 1
+                    ndpos += nD > 0
+                    ntimed += nt
+                    nplain_t += npl
+                Sl = max(S - 1, 0) if CLOSE_MUT == "s_short" else S
+                if St > Sl:
+                    probs.append("%s disarm_s hSD: sum nD %d > S %d (lane %d)" % (name, St, Sl, y))
+                if hsd_min is None or Sl - St < hsd_min[0]:
+                    hsd_min = (Sl - St, name, y)
+                if hk_min is None or K[y] - (3 * M + Sl + 3) < hk_min[0]:
+                    hk_min = (K[y] - (3 * M + Sl + 3), name, y)
     finally:
         LC.certificate, BB._graphs = orig_cert, orig_graphs
         BB.SLOT = saved
@@ -1737,6 +1844,8 @@ def check_close_premises(BB, LC, PC, I):
     probs += ["planted FT lane %s: %s" % (c, x) for c, ps in sorted(plF.items()) for x in ps[:2]]
     if not nusb or not nlag:
         probs.append("vacuous: no window-certified USB image (%d, pick lag %d)" % (nusb, nlag))
+    if not ndp or not ndpos:
+        probs.append("vacuous: disarm_s on %d pairs, %d with a timed end" % (ndp, ndpos))
     if not nimg or not nlane or not (nc1 + nF) or not nfix or not npair:
         probs.append("vacuous: %d images, %d lanes, %d + %d planted FT PC+1, %d corrected gaps, "
                      "%d pairs" % (nimg, nlane, nc1, nF, nfix, npair))
@@ -1748,13 +1857,18 @@ def check_close_premises(BB, LC, PC, I):
                   "discharge them; the planted release gap refused. %s on %d USB lanes (%d FT "
                   "PC+1 words): usb_rr_base, usb_gap, usb_cert_rel discharged (OPEN %d). "
                   "%s: the classes above, both ways, and usb_pick_lag (K u %d) on %d USB lanes. "
-                  "K11-free counterparts: %d with their original's classes (+ %s placed)"
+                  "K11-free counterparts: %d with their original's classes (+ %s placed). "
+                  "%s / %s (untimed never picked): disarm_s evaluated on %d pairs (%d with a "
+                  "timed ARM, %d timed ARM words, %d of them plain timed), hSD tightest S - sum "
+                  "nD = %d (%s lane %d), hK tightest K - (3M + S + 3) = %d (%s lane %d)"
                   % ("/".join(CLOSE_THMS), ", ".join(sorted(CLOSE_EVAL)),
                      ", ".join(sorted(CLOSE_NOT_EVAL)), nimg, nlane, nc1, nF, nfix, npair,
                      "/".join(USB_THMS), nusb, nc1u, len(USB_CERT_REL_OPEN),
                      "/".join(USBJ_THMS), USB_PICK_LAG, nlag,
                      len([t for t in LB.NK_OF if t not in CLOSE_THMS]),
-                     ", ".join(sorted(NK_NOT_EVAL))))
+                     ", ".join(sorted(NK_NOT_EVAL)), "/".join(T_THMS), "/".join(USBJT_THMS),
+                     ndp, ndpos, ntimed, nplain_t, hsd_min[0], hsd_min[1], hsd_min[2],
+                     hk_min[0], hk_min[1], hk_min[2]))
 
 
 def _cond_case(BB, I, k, rule, cond):
@@ -2642,7 +2756,10 @@ def main():
     for mut, what in (("xr_off", "Rr without the FT PC+1's xr: hRrT fails (rr_base)"),
                       ("z_short", "every Z one short: the chain's base fails (head_cert_rel)"),
                       ("rebase_off", "the release gaps not rebased: the planted lane passes"),
-                      ("m_one", "m(y, z) = 1 for every pair: hG fails (span_fixpoint)")):
+                      ("m_one", "m(y, z) = 1 for every pair: hG fails (span_fixpoint)"),
+                      ("s_short", "S y one short where positive: hSD fails (disarm_s, _t)"),
+                      ("untimed_on", "every ARM timed, nD >= 1 for every lane: hSD fails "
+                                     "(disarm_s, _t)")):
         globals()["CLOSE_MUT"] = mut
         try:
             kr, _m = check_close_premises(BB, LC, PC, I)

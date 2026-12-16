@@ -529,7 +529,15 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # in a waiting window bounded by the masked picks of other armed lanes (noDec_maskPickS),
        # a budget S on them (hD) in place of S = 0; 0 under K11 (maskPickS_K11)
        "cntBK_le_of_imp", "noDec_maskPickS", "maskPickS_K11", "noDec_le_maskPickS",
-       "wb_closeBK_K11_nk", "wb_closeBK_span_K11_nk")
+       "wb_closeBK_K11_nk", "wb_closeBK_span_K11_nk",
+       # K6Timed.lean (step 2f, 12-15): an untimed armed lane is never picked (the RTL's rel_q
+       # excludes l_armed & l_notmo) -- premise hut (armed untimed -> not released), the disarm
+       # count over TIMED arming ends only (endsT; no hnD1), the K6Nk _rel and K6Usb closures with
+       # it; satisfiability lemmas (endsT_notmo_false, hut_of_edgeFirst, untimed_unnamed,
+       # untimed_not_pri)
+       "endsT_notmo_false", "hut_of_edgeFirst", "untimed_unnamed", "untimed_not_pri",
+       "pickZ_endsT", "pickZ_spaceA_t", "disarmAU_t", "closeA_joint_rel_t", "wb_closeA_D_rel_t",
+       "head_rel_K6_t", "closeA_joint_usb_t", "wb_closeA_D_usb_t", "head_usb_K6_t")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -1093,6 +1101,19 @@ for _nk, _orig in NK_OF.items():
         PREMISES[_orig],
         applies=dict(PREMISES[_orig]["applies"], **NK_EXTRA.get(_nk, {})),
         contract={c: b for c, b in PREMISES[_orig]["contract"].items() if c != "sched_k11"})
+#: step 2f (12-15): the closures with untimed arms never picked (K6Timed) -> the closures they
+#: restate. Each asks its original's premises with disarm_s less hnD1 (hspanD over timed arming
+#: ends; gate_lane_cert check 13r evaluates the class on every window-certified image) and the
+#: contract untimed_unreleased (hut: an armed untimed lane is not released). Check 6's binder
+#: walk compares each derived list with the Lean signature
+T_OF = {"wb_closeA_D_rel_t": "wb_closeA_D_rel_nk", "head_rel_K6_t": "head_rel_K6_nk",
+        "wb_closeA_D_usb_t": "wb_closeA_D_usb", "head_usb_K6_t": "head_usb_K6"}
+for _t, _orig in T_OF.items():
+    assert PREMISES[_orig]["applies"].get("disarm_s") == ("hnD1", "hspanD", "hGD", "hSD"), _orig
+    PREMISES[_t] = dict(
+        PREMISES[_orig],
+        applies=dict(PREMISES[_orig]["applies"], disarm_s=("hspanD", "hGD", "hSD")),
+        contract=dict(PREMISES[_orig]["contract"], untimed_unreleased=("hut",)))
 #: the M_LEAN_EDGE_BUFFERED plant (Wilson 11-22): BufEng's buffered word never loads and the buffer
 #: never clears -- the edge word stays in the buffer. (file, [(text, replacement)])
 EDGEBUF_PLANT = ("BufEng.lean", [

@@ -165,6 +165,32 @@ RTL_CONTRACTS = {
                 "(ts <= now)",
         "lean": "hwin (SlotReadyB.ready_pc2_arm_T, disp_pick_T)",
         "must_fire": {"status": OWED, "name": None}},
+    # step 2f (12-15): the untimed arm. Measurement evidence (lostcyc, 12-15, test side, src/
+    # untouched): over the clean benches a waiting lane lost a decision cycle to another lane's
+    # arming ONLY when that arming was timed (an FT ARM, or a plain ARM with a delay); plain
+    # untimed ARMs and parks never (by construction: never in rel_q). No window-certified image
+    # carries a plain timed ARM (gate_lane_cert check 13r counts them)
+    "untimed_unreleased": {
+        "what": "an armed lane whose arming is untimed (l_notmo: an ARM with delay 0, a windowed "
+                "ARM, a park) is never released, so the scheduler never names it and its arming "
+                "ends only at its edge, with no pick: pe_engine.v's release rel_q excludes "
+                "l_armed & l_notmo (notmo set at the ARM's writeback from a_dly == 0, by a "
+                "windowed ARM and by a park), its edge rebases the stamp. The model's release is "
+                "ts <= now, so it enters as: armed untimed -> now < ts (not Ready). The K11 "
+                "assertion (*** ASSERT pe_engine K11: a decided winner armed and l_notmo, or "
+                "armed before its deadline) checks it from the scheduler's side on every run; "
+                "M_NOTMO_WRAP (an untimed armed lane released once its stale stamp reads as "
+                "future) makes that assertion fire (test/monitor_mustfire.py, killed by "
+                "test/run_pair.py). It already covers this contract; listed owed until it is "
+                "named as this contract's must-fire",
+        "lean": "premise hut of K6Timed.pickZ_spaceA_t / disarmAU_t / closeA_joint_rel_t / "
+                "wb_closeA_D_rel_t / head_rel_K6_t / closeA_joint_usb_t / wb_closeA_D_usb_t / "
+                "head_usb_K6_t, with notmo the RTL's l_notmo (abstract, like isArm): a pick is a "
+                "timed end (pickZ_endsT), so the disarm count counts timed arming ends only "
+                "(EngBA.endsT, no hnD1). The per-arming form of ArmRel.EdgeFirst "
+                "(hut_of_edgeFirst); consistent with the scheduler premises (untimed_unnamed, "
+                "untimed_not_pri)",
+        "must_fire": {"status": OWED, "name": None}},
     # DRIVE_SAMPLE (Wilson 11-20, option (A); entries added by agent 1 with the RTL, per the
     # ruling -- agent 2's file, theirs to reword)
     "ds_sample_before_drive": {
@@ -339,6 +365,13 @@ CONTRACT_PREMISES = {
     "disp_released_only": {
         "rtl": ("disp_released_only",),
         "why": "hwin: win picks only live, released lanes (pc2_arm's PC+1 ARM picked at release)"},
+    "untimed_unreleased": {
+        "rtl": ("untimed_unreleased",),
+        "why": "hut: an armed lane whose arming is untimed (notmo) is not released (now < ts), so "
+               "with hwin it is never named and never picked (K6Timed.pickZ_endsT): the disarm "
+               "count charges timed arming ends only (hspanD over EngBA.endsT, nD z = 0 for a "
+               "lane with no timed ARM) -- branch_budget._disarm_S's FALLTHROUGH-only count, "
+               "which gate_lane_cert check 13r evaluates for the _t closures"},
     # DERIVED (Wilson 11-22, K11's three checks, item 2): K11At follows from the armed run's
     # scope (an armed lane's edge before its deadline, EdgeFirst) and disp_released_only (the
     # scheduler names only released lanes) -- ArmRel.K11At_runBA. No longer an RTL contract of its

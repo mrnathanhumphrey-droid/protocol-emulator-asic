@@ -1089,6 +1089,9 @@ SPEC_SYMBOLS = {
     # step 2d (12-15): the USB lane's pick-lag class text (hKu: 4 <= K u) -- a Lean premise
     # restated, evaluated by check 13r on every run; keys matched both ways with PREMISES
     ("model/gate_lane_cert.py", "USBJ_EVAL"),
+    # step 2f (12-15): disarm_s's class text for the _t closures (K6Timed: hspanD over timed
+    # arming ends, hGD, hSD) -- a Lean premise restated, evaluated by check 13r on every run
+    ("model/gate_lane_cert.py", "T_EVAL"),
     # The K6 replay's edge phases (item 7b, 12-07): cycles after arming at which the bench flips
     # uio[0] -- inputs the gate simulates with, a specification of the run set, not a reading.
     ("model/gate_replay_k6.py", "PHA_RUNS"),
