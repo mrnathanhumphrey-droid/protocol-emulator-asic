@@ -10,6 +10,37 @@ docs/BENCH_SWITCHBOARD.md (the switchboard), docs/FPGA_BRINGUP.md (build records
 fpga/sim/bench_progs.py (the programs adapted to the real parts), test/run_*.py (the Track 0
 programs and their judges), fpga/host/part_judges.py (the real part's pass rules).
 
+## THE ORDER (canon, Nathan 12-16): every part is here except the TLE4998S3 (B25)
+
+One line at a time; each step ends with a report and Nathan's next word. Board runs only on "waiting for trigger".
+Wiring sheets: numbers / labels / rows only, never colours; part first, then from a clear board, then one table per
+signal line; wiring changes between tests as their own table ("NO wiring change" said out loud).
+
+| # | Step | Needs | Wiring | Status |
+|---|---|---|---|---|
+| 1 | Multimeter lesson: sockets (COM, V-ohm; never 10A), the beep, reading a resistor | photo of the meter's dial + sockets | none | NEXT |
+| 2 | Stick header bridge check (GND-GND beep; GND-DIN, DIN-5VDC, 5VDC-GND silent) | meter | none | |
+| 3 | Clear B12's leftovers; keep the 330 ohm LEFT 21 -> row 25 and J11 pin 1 -> RIGHT row 19 | - | teardown table | |
+| 4 | B18 window peer (sim re-passed on V21-9 12-16) | 1 kohm read by the meter | 5 moves | |
+| 5 | Level shifter pin map (LV, LV1, GND, HV, HV1) | photo of one shifter | none | |
+| 6 | Clear the board; build the stick + shifter setup (B26 sheet) | meter checks | one build | |
+| 7 | B14: the chip drives the stick | - | NO change | |
+| 8 | B26 THE FULL LOOP, filmed (tripod) | - | NO change | |
+| 9 | Solder a header on the stick's DOUT end; B24 (LED 1's DOUT back into the chip) | iron, diode | small change | |
+| 10 | Clear; B7b badrepeat fault run (sim re-passed on V21-9 12-16) | TSOP + IR LED + 4.7k | one build | |
+| 11 | B13 INA233EVM (meter vcheck on SCL / SDA first) | INA233EVM | one build | |
+| 12 | B11 RS-485 back to back (meter vcheck on RO first) | 2 RS-485 modules | one build | |
+| 13 | B10 CAN ACK + can_frames (dongle, transceiver, 120 ohm ends) | CAN parts | one build | |
+| 14 | Bench supply safe setup: current limit first, ground-only link to the board | the supply | none | |
+| 15 | B23 ESC (DShot300 / 150, commands 0 + 1 only, no prop) | ESC + motor clamped, the supply | one build | |
+| 16 | B15 / B15b ESC DShot600 + servo PWM | ESC, servo | one build | |
+| 17 | B8 10BASE-T, B17 USB (each needs its own bitstream programmed) | MagJack breakout; USB lead | one build each | |
+| 18 | B25 TLE4998S3 SENT sensor | the sensor (NOT here yet) | one build | waiting on the part |
+| 19 | End, if time: B4 / B5 / B6 reruns | - | - | |
+| - | Queued, Nathan's word only: sniff the roommate's SpeedyBee F405 Mini real DShot (its speed from Betaflight's Motors tab first) | - | - | held |
+| - | New parts with no test row yet (Nathan decides their use): 5x STM32F411, LED stage lights, 3.5 mm - 1/4 in TRS cable | - | - | held |
+| - | Small tooling fixes (no board): capture_judge relative paths; --peer in the UART sheets | - | - | |
+
 ## 0. What "done" means for one bench test
 
 1. **Config**: `fpga/bench/switchboard/progs/<prog>/` (image(s), feed(s), table, part rule), made by
