@@ -752,6 +752,14 @@ def ws2812_judge(res, d, dump, tmp):
     return p
 
 
+def ws2812_sk_judge(res, d, dump, tmp):
+    """(B14, 12-16) bench_progs.Ws2812Sk6812.judge: every pulse in the SK6812 table's window, the 192
+    bits == the GRB feed, the latch low >= 280 us"""
+    p, det = BP.Ws2812Sk6812.judge(remap(dump, os.path.join(tmp, "wsk.bin"), {1: 1}))
+    print("    WS2812 (SK6812 timing): %s" % det)
+    return p
+
+
 def spitgt_judge(res, d, dump, tmp):
     """HW-6: PEER 20 (a mode-0 master at 500 kHz, waiting for READY) read every MISO byte == the
     feed's (A0+k, 50+k) and the PC got every MOSI byte the master sent (30+k, C0+k), N transactions"""
@@ -1000,7 +1008,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
-             "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
+             "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
              **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
              **{n: pitw_mf_judge_for(n) for n in PITW_MF}}
@@ -1016,7 +1024,7 @@ ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
 #: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
 SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
-             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812",
+             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812", "ws2812_sk",
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
              *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",

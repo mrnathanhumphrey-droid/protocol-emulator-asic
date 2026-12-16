@@ -518,6 +518,44 @@ Part: TI INA233EVM OFF the breadboard (its I2C header: SCL, SDA, GND; address ju
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID 5449h; every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED config (as B3).
 
+### B14 NeoPixel Stick 8, SK6812 TIMING (12-16): the same frame, slots [18, 18, 36] = T0H 300 / T1H 600 / T0L 900 / T1L 600 ns, the middle of the SKC6812's own windows -- `ws2812_sk`
+
+Part: Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN, 5VDC, GND -- one GND lead is enough) + a BSS138-type 4-channel level shifter (top row HV1 HV2 HV GND HV3 HV4, bottom row LV1 LV2 LV GND LV3 LV4), both OFF the breadboard, M-F jumpers to the rows; 5 V from the Pico's VBUS. THE B26 LAYOUT (re-laid 12-16, rows 3 apart): B14 is B26 without the Pico's wire.
+
+| Row | What goes in it |
+|---|---|
+| 30 | 3V3 node: J11 pin 2 + the shifter's LV |
+| 33 | GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND + jumper from Pico GND |
+| 36 | LV data: J11 A20's jumper + the shifter's LV1 + DSLogic probe 0 |
+| 39 | 5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC + the 1 kohm's top |
+| 42 | HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 33 | GND node | - |
+| 2 | J11 pin 2 3V3 | row 30 | shifter LV | - |
+| 3 | J11 pin 4 (A20, the inner pin) | row 36 | shifter LV1 | uo_out[1], push-pull out |
+
+- **Plus, on the breadboard**:
+  - jumper: row 2 RIGHT (Pico pin 40 VBUS (USB 5 V); hole i/j) -> row 39  (the Pico's VBUS = USB 5 V for the stick and the shifter's HV)
+  - jumper: row 19 LEFT (Pico pin 18 GND; hole a/b) -> row 33  (Pico GND to the GND node)
+  - 1 kohm: row 42 -> row 39  (the HV pull-up (NOT 10k): see the speed check)
+- **DSLogic** (threshold 1.5 V; THRESHOLD 1.0 V (the 1.8 V-logic setting), 100 MHz, 1M samples, trigger probe 0 FALLING; probe 0 on the LV side (row 36) ONLY. 1.0 V: with J11 A20 OFF (before the run) LV1 idles ~1.7 V through the BSS138 -- marginal at 1.5 V): probe 0 -> row 36, GND -> row 19 LEFT (Pico pin 18 GND; hole a/b).
+- **Run, in this order**:
+  1. DSView: arm the capture
+  2. `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/ws2812_sk/config.json --record fpga/bench/switchboard/records/ws2812_sk_<date>.json --prog-log <program log>`
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/ws2812_sk/config.json --record <that record>`.
+
+- **Power**: the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39; the shifter's LV from J11 3V3 (row 30); one GND (row 33).
+- **Pull-ups**: the shifter's own 10k on LV1 / HV1 + 1 kohm from HV1 (row 42) to 5 V (row 39). SPEED CHECK: with 10k and ~30 pF the HV rise is 660 ns 10-90 % -- longer than T0H (333 ns); with 1k 66 ns, and the low side sinks 5 V / 1k = 5 mA into the pad (<= 8 mA).
+- **Before power**: the 5 V never reaches a pad: J11 A20 only on row 36 (the LV side).
+- **Before power**: the DSLogic only on row 36: its input on the 5 V line (row 42) is UNVERIFIED.
+- **Before power**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row; VBUS (5 V) only on row 39.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: NO wiring change from `ws2812` (B14's first run, FAIL 12-16 on the both-tables rule: T1L 583 ns in a 580-600 ns overlap, measured 560-567). 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.
+
 ### B14 WS2812B NeoPixel Stick 8 (new) -- `ws2812`
 
 Part: Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN, 5VDC, GND -- one GND lead is enough) + a BSS138-type 4-channel level shifter (top row HV1 HV2 HV GND HV3 HV4, bottom row LV1 LV2 LV GND LV3 LV4), both OFF the breadboard, M-F jumpers to the rows; 5 V from the Pico's VBUS. THE B26 LAYOUT (re-laid 12-16, rows 3 apart): B14 is B26 without the Pico's wire.

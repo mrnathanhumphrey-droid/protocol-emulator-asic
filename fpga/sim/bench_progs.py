@@ -1209,6 +1209,22 @@ class Ws2812:
         return p, dict(bits=len(bits), pre_frame_high_ns=pre)
 
 
+class Ws2812Sk6812(Ws2812):
+    """(B14, 12-16, Nathan) THE SAME FRAME, timed for THE STICK ON THE BENCH: Adafruit 1426, SKC6812
+    LEDs (no longer unverified). Ws2812's both-tables timing (T1L 583 ns inside a 580-600 ns overlap)
+    left 3 ns of margin, below what the bench analyser can resolve: HW-SB5 12-16 decoded all 192 bits
+    right but measured T1L 560-567 ns (records/ws2812_2026-12-16_hwsb5.json). Slots [18, 18, 36]:
+    T0H 18 (300 ns), T1H 36 (600), T0L 54 (900), T1L 36 (600), a bit 72 (1,200 ns) -- each in the
+    middle of the SK6812 RGB 5050 datasheet's window (T0H 150-450, T1H 450-750, T0L 750-1050, T1L
+    450-750 ns, RES >= 80 us), +-150 ns of margin. The latch stays 320 us. Judged on ONE table: the
+    SK6812's. Ws2812 itself is unchanged (tier1's chipws replays it cycle for cycle)."""
+    NAME = "bench_ws2812_sk.hex"
+    SLOTS = (18, 18, 36)
+    BIT = sum(SLOTS)                    # 72
+    BYTE = 8 * BIT                      # 576
+    WIN = {"T0H": ((150, 450),), "T1H": ((450, 750),), "T0L": ((750, 1050),), "T1L": ((450, 750),)}
+
+
 # ================================================================ SPI target (HW-6)
 class SpiTarget:
     """HW-6 SPI TARGET, the Pico 2 as the master (OD-11), mode 0, 2-byte transactions, MOSI captured
@@ -1495,4 +1511,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

@@ -338,6 +338,13 @@ def j_ws2812(dump, tmp, cfg):
     return BP.Ws2812.judge(dump, bit=1)
 
 
+
+def j_ws2812_sk(dump, tmp, cfg):
+    """(B14, 12-16) at the stick's DIN (probe 0 -> board pin 1): the SK6812 table's windows, the 192 bits"""
+    import bench_progs as BP
+    return BP.Ws2812Sk6812.judge(dump, bit=1)
+
+
 def j_dshot600(dump, tmp, cfg):
     import bench_progs as BP
     return BP.DShot600.judge(dump, bit=1, min_packets=1)        # one packet a burst (1 ms apart)
@@ -354,6 +361,7 @@ def j_window(dump, tmp, cfg):
 #: program -> (gap_s between bursts, preroll, postroll, judge) -- the DUMP judges
 SPECS = {
     "ws2812": (1e-3, 120, 600, j_ws2812),
+    "ws2812_sk": (1e-3, 120, 600, j_ws2812_sk),
     "dshot600": (0.5e-3, 120, 120, j_dshot600),
     "10baset": (1e-3, 0, 40, j_10baset),
     "10baset_loop": (1e-3, 0, 40, j_10baset),

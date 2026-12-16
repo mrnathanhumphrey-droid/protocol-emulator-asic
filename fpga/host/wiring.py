@@ -631,6 +631,16 @@ SHEETS["ws2812"] = dict(
     notes="8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, "
           "8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.")
 
+SHEETS["ws2812_sk"] = dict(
+    SHEETS["ws2812"],
+    test="B14 NeoPixel Stick 8, SK6812 TIMING (12-16): the same frame, slots [18, 18, 36] = T0H 300 / T1H 600 / "
+         "T0L 900 / T1L 600 ns, the middle of the SKC6812's own windows",
+    setups=[dict(SHEETS["ws2812"]["setups"][0], steps=["DSView: arm the capture", RUN("ws2812_sk")])],
+    notes="NO wiring change from `ws2812` (B14's first run, FAIL 12-16 on the both-tables rule: T1L 583 ns in a "
+          "580-600 ns overlap, measured 560-567). 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, "
+          "4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO "
+          "of the lit stick, read by agent 2.")
+
 _ESC_SETUP = dict(
     rows=[(25, "J11 A20's jumper + the 100 ohm's pad-side leg"),
           (28, "the 100 ohm's other leg + the ESC's signal wire"),
