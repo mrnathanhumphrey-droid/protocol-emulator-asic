@@ -120,6 +120,15 @@ DECLARED = {
                          "the serial link's measured capacity"),
     "test/run_spl_compare.py": ("manual", "model/gate_stored_numbers.py",
                                 "T3, single vs double action buffer"),
+    # THE BENCH SWITCHBOARD (docs/BENCH_SWITCHBOARD.md, merged with the bench code): its
+    # simulation is run by hand before a board session; the switchboard build itself is
+    # gated in CI by test/gate_fpga_synth.py. bench_feed records a program's push
+    # schedule on its Track 0 bench for run_bench_core's 'F' arms.
+    "fpga/sim/run_bench_core.py": ("manual", "test/gate_fpga_synth.py",
+                                   "bench switchboard simulation (BENCH_SWITCHBOARD.md §3), "
+                                   "run before a board session"),
+    "fpga/sim/bench_feed.py": ("helper", "fpga/sim/run_bench_core.py",
+                               "the push schedule for the switchboard's 'F' command"),
 }
 
 #: ⛔⛔ THE RESOURCES EACH RUNNER USES, DECLARED (Wilson 11-14). The inventory's
@@ -188,6 +197,9 @@ RESOURCES = {
     "test/run_nec.py": _W,
     "test/run_manch.py": _W,
     "test/run_10baset.py": _W,
+    # the bench switchboard (12-16): sigrok in WSL off-Linux via t0_common, as its Track 0 runners
+    "fpga/sim/run_bench_core.py": _W,
+    "fpga/sim/bench_feed.py": _W,
     "test/run_smbus.py": _W,
 }
 #: a detected hit that is NOT a use, each with why (measured: the 11-14
