@@ -1,0 +1,2 @@
+SPI-MASTER mode ok: SCK 500000 Hz (SM at 2000000 Hz, 4 cycles a bit)
+SPI-MASTER: READY stayed high (start the Pico before the run)

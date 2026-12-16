@@ -47,6 +47,11 @@ def spi16():
 def main(mode="ok", timeout_s=30):
     sck_hz = 2_000_000 if mode == "fast" else 500_000
     cs = Pin(CS, Pin.OUT, value=1)
+    # RP2350 erratum E9 (12-15, measured on this bench): a GPIO input that was driven high keeps
+    # reading high after the driver lets go (the chip's pads go OFF after a run). Discharge it:
+    # drive GP20 low 1 ms (through the 330 ohm: <= 10 mA even if the chip drove it), then listen
+    Pin(READY, Pin.OUT, value=0)
+    time.sleep_ms(1)
     ready = Pin(READY, Pin.IN)
     # in_base: Pin(MISO, Pin.IN), not Pin(MISO): a bare Pin(id) leaves the pad as it was, and on the
     # RP2350 a pad nobody configured since reset has its input isolated (the PIO would read 0s)
