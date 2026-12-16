@@ -18,10 +18,10 @@ signal line; wiring changes between tests as their own table ("NO wiring change"
 
 | # | Step | Needs | Wiring | Status |
 |---|---|---|---|---|
-| 1 | Multimeter lesson: sockets (COM, V-ohm; never 10A), the beep, reading a resistor | photo of the meter's dial + sockets | none | NEXT |
-| 2 | Stick header bridge check (GND-GND beep; GND-DIN, DIN-5VDC, 5VDC-GND silent) | meter | none | |
-| 3 | Clear B12's leftovers; keep the 330 ohm LEFT 21 -> row 25 and J11 pin 1 -> RIGHT row 19 | - | teardown table | |
-| 4 | B18 window peer (sim re-passed on V21-9 12-16) | 1 kohm read by the meter | 5 moves | |
+| 1 | Multimeter lesson: sockets (COM, V-ohm; never 10A), the beep, reading a resistor | photo of the meter's dial + sockets | none | DONE 12-16 |
+| 2 | Stick header bridge check (GND-GND beep; GND-DIN, DIN-5VDC, 5VDC-GND silent) | meter | none | DONE 12-16, 4/4 |
+| 3 | Clear B12's leftovers; keep the 330 ohm LEFT 21 -> row 25 and J11 pin 1 -> RIGHT row 19 | - | teardown table | DONE 12-16 (board cleared fully) |
+| 4 | B18 window peer (sim re-passed on V21-9 12-16) | 1 kohm read by the meter | 5 moves | **PASS 12-16, chip + capture** (run2: lower edge 116 early / 120 hit, sim 118; upper edge 316-317 both verdicts (the band), 323 late, sim 319-320; run1 kept: window_peer C0 4 -> 11) |
 | 5 | Level shifter pin map (LV, LV1, GND, HV, HV1) | photo of one shifter | none | |
 | 6 | Clear the board; build the stick + shifter setup (B26 sheet) | meter checks | one build | |
 | 7 | B14: the chip drives the stick | - | NO change | |

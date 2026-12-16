@@ -31,7 +31,8 @@ from machine import Pin
 
 A_PIN, B_PIN = 14, 15
 PIO_HZ, CHIP_HZ = 150_000_000, 60_000_000
-C0 = 4
+C0 = 11       # measured on HW-SB5 12-16 (window_2026-12-16_hwsb5): with 4 every offset landed +2..+3 chip
+              # cycles late at the board pins (the 330 / 1k, the pads, the synchronisers): 7 PIO cycles more
 
 
 @rp2.asm_pio(set_init=rp2.PIO.OUT_HIGH)
