@@ -1,0 +1,290 @@
+{
+  "test": "B26 THE FULL LOOP on one wire, WS2812",
+  "program": {
+    "slots": [
+      20,
+      24,
+      35
+    ],
+    "bit_cycles": 79,
+    "latch_cycles": 18058,
+    "colours": [
+      [
+        60,
+        0,
+        0
+      ],
+      [
+        0,
+        60,
+        0
+      ],
+      [
+        0,
+        0,
+        60
+      ]
+    ],
+    "pixels": 3,
+    "widths_cycles": {
+      "T0H": 20,
+      "T1H": 44,
+      "T0L": 59,
+      "T1L": 35
+    },
+    "widths_ns": {
+      "T0H": 333.3,
+      "T1H": 733.3,
+      "T0L": 983.3,
+      "T1L": 583.3
+    },
+    "tables": [
+      "WS2812B-V5",
+      "WS2812B",
+      "SK6812"
+    ],
+    "tables_missed": {},
+    "bits": "000000000011110000000000001111000000000000000000000000000000000000111100",
+    "config": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/loop_ws2812/config.json",
+    "image_sha256": "21a2363132d9df5cb0fa6f6edc24b3e3042f2e399c8492e8f64568bd20c7af29",
+    "feed_sha256": "06e8876764f73597ccb8645fdd639d0ae143ebbc3c083c0f7fa6bec106f96020",
+    "config_sha256": "1c5e4546fd69c9c7aeb4bba3a76493ed825c556a5b2aa679cf33fdb855c99f1c"
+  },
+  "when": "2026-12-16T18:04:08",
+  "port": "COM6",
+  "dry_run": false,
+  "folder": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2",
+  "provenance": {
+    "commit": "cb54953c58329da1eabff2db56044f4f72db2509",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "chain": "0 DARK (ws2812_dark) -> 1 SNIFF (pitw_t1_pico_b26_s1) -> 2 SPEC (the sniff record alone) -> 3 PROGRAM (export) -> 4 SPEAK -> 5 the stick + the capture (both wires)",
+  "sniff": {
+    "config": "fpga/bench/switchboard/progs/pitw_t1_pico_b26_s1/config.json",
+    "config_sha256": "1b3c2c71eb19b5bf9c650ee50da592968521de0c1e6b07eadb893c33406f5c42",
+    "tries": [
+      {
+        "attempt": 1,
+        "record": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/sniff_try1.json",
+        "sha256": "1d0d7464b1aa06e682b440b13b29871b4145c46aebd9de150c7431861c170504",
+        "bench_verdict": "PASS",
+        "claim": "BIN",
+        "verdict": "PASS",
+        "store_sha256": "515c2bd54c46bda98b097cfe5d0d85e4f434f10895b920fc4fa19c54df3eb5d6"
+      }
+    ],
+    "used": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/sniff_try1.json",
+    "used_sha256": "1d0d7464b1aa06e682b440b13b29871b4145c46aebd9de150c7431861c170504"
+  },
+  "verdicts": {
+    "dark": "PASS",
+    "sniff": "PASS",
+    "spec": "PASS",
+    "pico_frame": "PASS",
+    "program": "PASS",
+    "speak_run": "PASS",
+    "image_link": "PASS",
+    "capture": "FAIL"
+  },
+  "dark": {
+    "config": "fpga/bench/switchboard/progs/ws2812_dark/config.json",
+    "config_sha256": "74e5c7ac2acb484a96467d6b76de5df847cd399ae9ca97ce80812a004448a0d2",
+    "record": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/dark.json",
+    "rc": 0
+  },
+  "spec": {
+    "s": 1,
+    "tick_cycles": 2,
+    "record": {
+      "raw": "c280000000a301600000",
+      "mu_lo16": 163,
+      "mu_hi16": 352,
+      "misses": 0,
+      "T0H_ticks": 10.1875,
+      "T1H_ticks": 22.0
+    },
+    "capture": {
+      "records": 203,
+      "decoded": 203,
+      "k": 3,
+      "start_level": 1,
+      "truncated": true,
+      "stop": "full",
+      "first_good": 3,
+      "segments": 200,
+      "pieces": [
+        {
+          "bits": 23,
+          "whole": false,
+          "first_segment": 1
+        },
+        {
+          "bits": 72,
+          "whole": true,
+          "first_segment": 47
+        },
+        {
+          "bits": 5,
+          "whole": false,
+          "first_segment": 191
+        }
+      ],
+      "opening": {
+        "proven": false,
+        "k": 3,
+        "sum_known_3_15": 265,
+        "high_bound_ticks": 24,
+        "interval1_min_ticks": -121,
+        "interval1_min_us": -4.033,
+        "need_us": 2.0,
+        "why": "interval 1 >= -4.03 us only (k = 3): not proven over 2.0 us"
+      },
+      "split_ticks": 16.09375,
+      "reset_min_ticks": 1500.0,
+      "highs0_mean": 10.202,
+      "highs1_mean": 22.0,
+      "n_bits": 100,
+      "lows0_mean": 29.222,
+      "lows1_mean": 17.312,
+      "resets_ticks": [
+        9029,
+        9029
+      ],
+      "whole_frames": 1
+    },
+    "widths_cycles": {
+      "T0H": 20.375,
+      "T1H": 44.0,
+      "T0L": 58.444,
+      "T1L": 34.625
+    },
+    "widths_ns": {
+      "T0H": 339.6,
+      "T1H": 733.3,
+      "T0L": 974.1,
+      "T1L": 577.1
+    },
+    "period_cycles": 78.825,
+    "period_ns": 1313.7,
+    "reset_cycles": 18058,
+    "reset_us": 300.97,
+    "tables": [
+      "WS2812B",
+      "SK6812"
+    ],
+    "tables_missed": {
+      "WS2812B-V5": [
+        "T1L 577 ns outside 580-1000"
+      ]
+    },
+    "bits": "000000000011110000000000001111000000000000000000000000000000000000111100",
+    "n_bits": 72,
+    "pixels": 3,
+    "grb": [
+      "003C00",
+      "3C0000",
+      "00003C"
+    ],
+    "colours": [
+      {
+        "r": 60,
+        "g": 0,
+        "b": 0
+      },
+      {
+        "r": 0,
+        "g": 60,
+        "b": 0
+      },
+      {
+        "r": 0,
+        "g": 0,
+        "b": 60
+      }
+    ]
+  },
+  "pico_frame": {
+    "want": [
+      "003C00",
+      "3C0000",
+      "00003C"
+    ],
+    "got": [
+      "003C00",
+      "3C0000",
+      "00003C"
+    ],
+    "verdict": "PASS"
+  },
+  "speak": {
+    "record": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/speak.json",
+    "sha256": "814034242cdb4df70f87ef4d82fe389c29616ee41eb540b9ba16fb02fffa36cb",
+    "verdict": "PASS",
+    "image_sha256": "21a2363132d9df5cb0fa6f6edc24b3e3042f2e399c8492e8f64568bd20c7af29",
+    "feed_sha256": "06e8876764f73597ccb8645fdd639d0ae143ebbc3c083c0f7fa6bec106f96020",
+    "problems": []
+  },
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/loop_ws2812_2026-12-16_take1.dsl",
+    "sha256": "839abff4c29895f93e19c563e1bdb520ad02c8b8124ad235b96926df2eab6654",
+    "verdict": "FAIL",
+    "bursts": 1,
+    "first_burst": {
+      "t_ms": 0.16,
+      "ms": 99.842,
+      "problems": [
+        "the Pico's frame at 10418.3 us: bit 14: T0L 2 ns outside ['WS2812B', 'SK6812']",
+        "the Pico's frames differ (at 10418.3 us): not one pattern",
+        "the chip's frame at 10322.7 us: bit 10 is 0, the Pico's is 1 (192 bits, the Pico's 72): the chip did NOT speak the bits the Pico sent"
+      ],
+      "tables": [
+        "WS2812B",
+        "SK6812"
+      ],
+      "pico_frames": 254,
+      "pico_whole": 253,
+      "chip_frames": 3,
+      "chip_pre_high_ns": 10000174.0,
+      "pico_bits": 72,
+      "pico_grb": [
+        "003C00",
+        "3C0000",
+        "00003C"
+      ],
+      "spec_grb": [
+        "003C00",
+        "3C0000",
+        "00003C"
+      ],
+      "chip_whole": 1,
+      "chip_grb": [
+        "000000",
+        "000000",
+        "000000",
+        "000000",
+        "000000",
+        "000000",
+        "000000",
+        "000000"
+      ],
+      "chip_latch_us": 370.67,
+      "pico_widths_ns": {
+        "T0H": 337.6,
+        "T1H": 730.2,
+        "T0L": 975.7,
+        "T1L": 583.2
+      },
+      "chip_widths_ns": {
+        "T0H": 304.0,
+        "T1H": null,
+        "T0L": 896.0,
+        "T1L": null
+      }
+    },
+    "speak_record_sha256": "b352dfaf26b64a1dbf20e015a2dcf683abfe5e5f0ccde02b1c053a3c285c5534"
+  },
+  "verdict": "FAIL"
+}
