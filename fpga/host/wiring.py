@@ -703,20 +703,20 @@ SHEETS.update({
 
 SHEETS["window"] = dict(
     test="B18 WINDOW peer: lane-B edges just inside / just outside each bound (HW-7)",
-    part="the Pico 2 (fpga/bench/pico/window_peer.py): A in on GP14, B out on GP15 (LEFT side)",
+    part="the Pico 2 (fpga/bench/pico/window_peer.py): A in on GP14, B out on GP15 (LEFT side); "
+         "one 1 kohm (A) and one 330 ohm (B), each straight from the Pico's row",
     setups=[dict(
-        rows=[(25, "jumper from Pico GP14 + the 1 kohm's Pico-side leg"),
-              (28, "the 1 kohm's other leg + J11 B20's jumper (A at the pad)"),
-              (31, "jumper from Pico GP15 + the 330 ohm's Pico-side leg"),
-              (34, "the 330 ohm's other leg + the sniffer DAT0's jumper (B at the pad)"),
-              (37, "J11 A20's jumper (SCK, the hit marker): DSLogic probe 1 only"),
-              (40, "the sniffer CLK's jumper (MARK, a fired window): DSLogic probe 2 only")],
-        wires=[("J1", P(18), "Pico GND (pin 18)"), (0, 28, "A: 1 kohm -> Pico GP14"),
-               (1, 37, "SCK: nothing but DSLogic probe 1"), (2, 40, "MARK: nothing but DSLogic probe 2"),
-               (4, 34, "B: 330 ohm -> Pico GP15")],
-        extra=[("jumper", P(19), 25, "GP14 = A in"), ("1 kohm", 25, 28, "A's series resistor"),
-               ("jumper", P(20), 31, "GP15 = B out"), ("330 ohm", 31, 34, "B's series resistor")],
-        probes=[(0, 28), (1, 37), (2, 40), (3, 34), ("GND", P(18))],
+        rows=[(23, "the 1 kohm's far leg (its other leg in LEFT row 20 = Pico GP14) + J11 B20's jumper (A)"),
+              (25, "the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + the sniffer DAT0's "
+                   "jumper (B)"),
+              (50, "J11 A20's jumper (SCK, the hit marker): DSLogic probe 1 only"),
+              (53, "the sniffer CLK's jumper (MARK, a fired window): DSLogic probe 2 only")],
+        wires=[("J1", P(23), "Pico GND (pin 23)"), (0, 23, "A: 1 kohm -> Pico GP14"),
+               (1, 50, "SCK: nothing but DSLogic probe 1"), (2, 53, "MARK: nothing but DSLogic probe 2"),
+               (4, 25, "B: 330 ohm -> Pico GP15")],
+        extra=[("1 kohm", P(19), 23, "A's series resistor (GP14)"),
+               ("330 ohm", P(20), 25, "B's series resistor (GP15; B20's link resistor, kept)")],
+        probes=[(0, 23), (1, 50), (2, 53), (3, 25), ("GND", P(23))],
         dsview="250 MHz (the nearest >= 200), all four probes, triggered on probe 0 (A) falling, >= 10 ms "
                "(4M samples = 16 ms): the Pico's 140 passes take ~3 ms",
         steps=[CP("window_peer"),
@@ -725,9 +725,10 @@ SHEETS["window"] = dict(
                "and waits for A (the prompt returns once the chip has taken them)",
                "DSView: arm the triggered capture",
                SECOND + RUN("window")])],
-    power="the Pico from USB; Pico GND (pin 18, LEFT row 19) <- J11 pin 1",
+    power="the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1",
     pullups="none (the Pico drives B push-pull; A is the chip's push-pull output into the Pico)",
-    checks=["S1", "the 330 ohm on B (rows 31-34) and the 1 kohm on A (rows 25-28), not swapped"],
+    checks=["S1", "the 1 kohm on A (LEFT row 20 -> row 23) and the 330 ohm on B (LEFT row 21 -> row 25), "
+                  "not swapped"],
     notes="the judge is the capture (capture_judge `window`): every pass's verdict on the pins, monotone in the "
           "measured A -> B offset up to the 2-cycle band, early / hit / late all seen; the PC stream is empty.")
 

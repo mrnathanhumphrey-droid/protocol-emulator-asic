@@ -691,31 +691,27 @@ Part: a USB breakout cable to the PC (D+ green, D- white, GND black, VBUS red --
 
 ### B18 WINDOW peer: lane-B edges just inside / just outside each bound (HW-7) -- `window`
 
-Part: the Pico 2 (fpga/bench/pico/window_peer.py): A in on GP14, B out on GP15 (LEFT side).
+Part: the Pico 2 (fpga/bench/pico/window_peer.py): A in on GP14, B out on GP15 (LEFT side); one 1 kohm (A) and one 330 ohm (B), each straight from the Pico's row.
 
 | Row | What goes in it |
 |---|---|
-| 25 | jumper from Pico GP14 + the 1 kohm's Pico-side leg |
-| 28 | the 1 kohm's other leg + J11 B20's jumper (A at the pad) |
-| 31 | jumper from Pico GP15 + the 330 ohm's Pico-side leg |
-| 34 | the 330 ohm's other leg + the sniffer DAT0's jumper (B at the pad) |
-| 37 | J11 A20's jumper (SCK, the hit marker): DSLogic probe 1 only |
-| 40 | the sniffer CLK's jumper (MARK, a fired window): DSLogic probe 2 only |
+| 23 | the 1 kohm's far leg (its other leg in LEFT row 20 = Pico GP14) + J11 B20's jumper (A) |
+| 25 | the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + the sniffer DAT0's jumper (B) |
+| 50 | J11 A20's jumper (SCK, the hit marker): DSLogic probe 1 only |
+| 53 | the sniffer CLK's jumper (MARK, a fired window): DSLogic probe 2 only |
 
 | # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
 |---|---|---|---|---|
-| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 LEFT (Pico pin 18 GND; hole a/b) | Pico GND (pin 18) | - |
-| 2 | J11 pin 3 (B20) | row 28 | A: 1 kohm -> Pico GP14 | uo_out[0], push-pull out |
-| 3 | J11 pin 4 (A20, the inner pin) | row 37 | SCK: nothing but DSLogic probe 1 | uo_out[1], push-pull out |
-| 4 | sniffer CLK (AA20) | row 40 | MARK: nothing but DSLogic probe 2 | uo_out[2], push-pull out |
-| 5 | sniffer DAT0 (AB18) | row 34 | B: 330 ohm -> Pico GP15 | uio[3], input |
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 RIGHT (Pico pin 23 GND; hole i/j) | Pico GND (pin 23) | - |
+| 2 | J11 pin 3 (B20) | row 23 | A: 1 kohm -> Pico GP14 | uo_out[0], push-pull out |
+| 3 | J11 pin 4 (A20, the inner pin) | row 50 | SCK: nothing but DSLogic probe 1 | uo_out[1], push-pull out |
+| 4 | sniffer CLK (AA20) | row 53 | MARK: nothing but DSLogic probe 2 | uo_out[2], push-pull out |
+| 5 | sniffer DAT0 (AB18) | row 25 | B: 330 ohm -> Pico GP15 | uio[3], input |
 
 - **Plus, on the breadboard**:
-  - jumper: row 20 LEFT (Pico pin 19 GP14; hole a/b) -> row 25  (GP14 = A in)
-  - 1 kohm: row 25 -> row 28  (A's series resistor)
-  - jumper: row 21 LEFT (Pico pin 20 GP15; hole a/b) -> row 31  (GP15 = B out)
-  - 330 ohm: row 31 -> row 34  (B's series resistor)
-- **DSLogic** (threshold 1.5 V; 250 MHz (the nearest >= 200), all four probes, triggered on probe 0 (A) falling, >= 10 ms (4M samples = 16 ms): the Pico's 140 passes take ~3 ms): probe 0 -> row 28, probe 1 -> row 37, probe 2 -> row 40, probe 3 -> row 34, GND -> row 19 LEFT (Pico pin 18 GND; hole a/b).
+  - 1 kohm: row 20 LEFT (Pico pin 19 GP14; hole a/b) -> row 23  (A's series resistor (GP14))
+  - 330 ohm: row 21 LEFT (Pico pin 20 GP15; hole a/b) -> row 25  (B's series resistor (GP15; B20's link resistor, kept))
+- **DSLogic** (threshold 1.5 V; 250 MHz (the nearest >= 200), all four probes, triggered on probe 0 (A) falling, >= 10 ms (4M samples = 16 ms): the Pico's 140 passes take ~3 ms): probe 0 -> row 23, probe 1 -> row 50, probe 2 -> row 53, probe 3 -> row 25, GND -> row 19 RIGHT (Pico pin 23 GND; hole i/j).
 - **Run, in this order**:
   1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/window_peer.py :window_peer.py`
   2. start the Pico FIRST: `mpremote connect COM4 exec "import window_peer; window_peer.main(118, 320, 3, 20)"` -- LO 118 / HI 320 = the config's window_lo_cycles / window_hi_cycles; it queues 140 passes and waits for A (the prompt returns once the chip has taken them)
@@ -723,10 +719,10 @@ Part: the Pico 2 (fpga/bench/pico/window_peer.py): A in on GP14, B out on GP15 (
   4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/window/config.json --record fpga/bench/switchboard/records/window_<date>.json --prog-log <program log>`
 - **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/window/config.json --record <that record>`.
 
-- **Power**: the Pico from USB; Pico GND (pin 18, LEFT row 19) <- J11 pin 1.
+- **Power**: the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1.
 - **Pull-ups**: none (the Pico drives B push-pull; A is the chip's push-pull output into the Pico).
 - **Before power**: S1.
-- **Before power**: the 330 ohm on B (rows 31-34) and the 1 kohm on A (rows 25-28), not swapped.
+- **Before power**: the 1 kohm on A (LEFT row 20 -> row 23) and the 330 ohm on B (LEFT row 21 -> row 25), not swapped.
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
