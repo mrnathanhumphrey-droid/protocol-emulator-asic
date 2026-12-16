@@ -902,7 +902,8 @@ SHEETS["loop_ws2812"] = dict(
     test="B26 THE FULL LOOP on one wire, WS2812: the Pico sends, the chip sniffs, the host builds, the chip speaks, "
          "the stick shows (filmed)",
     part="the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiring -- AND, at the same time, the "
-         "Adafruit NeoPixel Stick 8 (5VDC, GND, DIN leads) behind a BSS138-type level shifter (LV, LV1, GND, HV, HV1) "
+         "Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (marked P1426F; its DIN-end header, soldered 12-15: GND, DIN, 5VDC, "
+         "GND -- one GND lead is enough) behind a BSS138-type level shifter (LV, LV1, GND, HV, HV1) "
          "-- B14's, moved down to rows 30-34 -- the stick and the shifter OFF the breadboard on M-F jumpers / leads, "
          "5 V from the Pico's VBUS; plus 1 kohm (B14's HV pull-up). BOTH wires stay in place for the whole run: the "
          "camera never sees a rewire",
@@ -932,7 +933,7 @@ SHEETS["loop_ws2812"] = dict(
                "that is marginal (spurious edges, a false trigger); at 1.0 V it reads a clean 1, the chip's lows a "
                "clean 0",
         steps=[CP("pulse_sweep"),
-               "board ON (HW-SB4), the stick on its leads: dark from power-up (no frame yet)",
+               "board ON (HW-SB5 = V21-9), the stick on its leads: dark from power-up (no frame yet)",
                "start the Pico FIRST: " + EXEC("import pulse_sweep; pulse_sweep.main('b26', 600)") +
                " -- 10 minutes of the b26 frame (pixel 1 RED, 2 GREEN, 3 BLUE)",
                "DSView: the settings above, START (it waits for the trigger)",
@@ -956,13 +957,14 @@ SHEETS["loop_ws2812"] = dict(
             "the 5 V never reaches a pad: J11 A20 only on row 32 (the LV side), J11 B20 only on row 25",
             "the DSLogic only on rows 25 and 32 (3.3 V lines), never on row 34 (5 V data)",
             "the 330 ohm in series on GP15", "nothing else on J11 B20 / A20"],
-    notes="needs HW-SB4 ('B'). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store "
+    notes="needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store "
           "holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the "
           "chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); "
           "exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: "
           "records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). "
-          "The tables: the Pico's 0.40 / 0.80 us are the OLDER WS2812B datasheet's (not V5's T0H <= 380 ns): the program "
-          "must stay inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from "
+          "The tables (retimed 12-15, 6990a8e): the Pico sends T0H 333 / T1H 727 / T0L 980 / T1L 587 ns, inside EVERY "
+          "table loop_ws2812 knows (WS2812B-V5, the older WS2812B, SK6812 -- the stick's family); the program stays "
+          "inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from "
           "VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check "
           "first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage "
           "banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's "
