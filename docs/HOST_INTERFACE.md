@@ -182,6 +182,63 @@ and no width record is written, so the chip reads and writes exactly as v2.
 Big-endian within each field. The golden is `model/pit_pw_golden.py`; the
 emitter's reader is `model/pit_emit.py` (`_pw`).
 
+### Choosing the prescale for a time-encoded bus (V21-9)
+
+All times here are at the v2 chip clock, **60 MHz** (one cycle 16.67 ns); a
+tick is 2^s cycles. The width class runs only on a wire that v2's stages 1–2
+leave as LEVEL or UNKNOWN (why 2..4). At a prescale where v2 already gives the
+wire a class (Manchester, asynchronous NRZ), that class is the result and the
+width class is not tried.
+
+**Three limits on s**, computed from the rules (`model/pit_golden.py`,
+`model/pit_pw_golden.py`):
+
+* **Too coarse: the bus is refused.** Stage 0 refuses the whole bus when a
+  wire with no role has a median interval under 8 ticks (`S0_RATE_FLOOR`):
+  every wire reads UNKNOWN, why 6. Keep s ≤ log2(median interval in cycles / 8).
+* **Too fine: the long pulses do not fit.** A stored interval of 65,535 ticks
+  or more is an overflow and breaks the frame; pulse width also needs the
+  long pulse under 25,890 ticks (`BMAX`). Keep the long pulse under 25,890 ×
+  2^s cycles (pulse width), and the pulse and the gap after it each under
+  65,535 × 2^s cycles (pulse value).
+* **Jitter (pulse width).** With short and long nominal widths S and L and
+  peak jitter ±J on both, the gap tests pass while **L − S ≥ 4J** (from
+  b + a ≥ 2·Lmax and 2b ≥ Hmax + Lmax with a = S − J, Lmax = S + J, b = L − J,
+  Hmax = L + J). Past that the wire reads pulse value: the right class, the
+  wrong kind. This is the s = 0 worst case; a coarser tick adds up to one tick
+  of rounding to each interval, and the table below is what was measured.
+
+The capture must also hold at least 16 pulses on the measured level, each
+length at least max(2, c/16) of the c pulses and the two together at least
+7/8 of them. The capture budget is SNIFF image byte 1 = b, 2^b cycles
+(`model/pit_capture_golden.py`, `budget_cycles`).
+
+**Recommended s** (the lowest working value, so the finest reading): WS2812 1,
+DShot600 1, DShot300 2, DShot150 3, NEC IR 2, servo 5. WS2812 has no single s
+for every driver: a jittered stream reads pulse width at s = 0–1, but an exactly
+timed one reads Manchester there (v2's class, kept).
+
+**Bus by bus.** "Desk" is the golden model (stages 0–2 and the width class,
+`model/pit_pw_golden.py`) on synthetic waveforms, 40 random seeds a row, each
+pulse's high jittered uniformly by up to ±J with the bit period held. The RTL
+matches the golden bit for bit on `run_pit_s12`'s 37 cases; the rows marked
+*desk only* have no case there.
+
+| bus (at 60 MHz) | use s | jitter tolerated | finer s | coarser s |
+|---|---|---|---|---|
+| **WS2812**, 800 kHz. Datasheet (WS2812B V6.1, docs/CE5_LOG.md Part D): T0H 220–380 ns, T1H 580–1000 ns, data period ≥ 1.25 µs. Desk waveform: T0H 400 / T1H 800 ns, 1.25 µs bit (`run_pit_s12`'s) | **0–1** with ±100 ns (40 / 40 each); **2** with ±50 ns (40 / 40; 33 / 40 at s = 1) | measured ±100 ns at s = 0–1; computed (800 − 400) / 4 = **100 ns**; ±150 ns reads pulse value at s = 0–2. With T0H 300 / T1H 600 ns (inside the datasheet): 0 and ±50 ns pulse width at s = 0–1 (40 / 40), ±100 ns pulse value; computed 75 ns | an exactly timed 400 / 800 ns stream is **Manchester** to v2 at s = 0–1 (40 / 40) and keeps that class; ±50 ns is still Manchester in 37 / 40 at s = 0 | s = 2: ±100 ns reads pulse value (38 / 40); exactly timed, 30 / 40 pulse width and 10 refused. s ≥ 3: refused (40 / 40) |
+| **DShot600**: bit 1.667 µs, T1H 1.25 µs, T0H 0.625 µs | **0–2** (40 / 40 at ±50 and ±100 ns) | measured ±100 ns; computed (1250 − 625) / 4 = **156 ns**; ±200 ns reads pulse value | — | s = 3: refused (33 / 40 at ±50 ns, 40 / 40 at ±100 ns); s ≥ 4 refused |
+| **DShot300**: bit 3.333 µs, T1H 2.5 µs, T0H 1.25 µs. *Desk only* | **1–3** (40 / 40 at ±50, ±100 and ±200 ns) | measured ±200 ns; computed **312 ns** | s = 0 with ±50 ns: **asynchronous NRZ** to v2 (40 / 40), the width class not tried; with ±100 or ±200 ns, pulse width at s = 0 too | s = 4: refused in 34–39 / 40; s ≥ 5 refused |
+| **DShot150**: bit 6.667 µs, T1H 5 µs, T0H 2.5 µs. *Desk only* | **2–4** (40 / 40 at ±50, ±100 and ±200 ns) | measured ±200 ns; computed **625 ns** | s = 0–1 with ±50 or ±100 ns: **asynchronous NRZ** to v2 (40 / 40); with ±200 ns, pulse width at s = 0–1 too | s = 5: refused in 33–39 / 40 |
+| **NEC IR**, at the receiver output (marks low 562.5 µs; spaces high 562.5 / 1687.5 µs; 9 ms + 4.5 ms leader). The bits are on the spaces, the idle level, which the width class tries second. *Desk only in real time*: `s12_pw_nec` is the same shape scaled to 56 / 169 cycles | **2–12** (±50 µs: 40 / 40; no jitter: 40 / 40 at s = 2–3, 39 / 40 at s = 4–12, one seed clock-shaped and irregular to v2) | measured ±50 µs; computed (1687.5 − 562.5) / 4 = **281 µs** | s = 0: UNKNOWN (the spaces overflow); s = 1: **pulse value**, the wrong kind (the 1687.5 µs space is 50,625 ticks, past 25,890) | s ≥ 13: refused |
+| **RC servo**, 50 Hz, 1.0–2.0 ms high. *Desk only in real time*: `s12_pw_servo` uses a 100 µs period, `s12_pre4_servo` the same × 16 at s = 4. Needs ≥ 16 frames: 320 ms, so budget b ≥ 25 | **5–14** (40 / 40, pulse value); s = 5 gives the finest reading, 0.53 µs a tick | frame-to-frame jitter not measured | s ≤ 4: the ~18 ms low overflows; the wire reads asynchronous NRZ, Manchester, LEVEL or UNKNOWN, never a width record | s = 15: pulse width in 27 / 40 (1–2 ms is 1.8–3.7 ticks), the wrong kind |
+| **SENT**, 3 µs tick. *Desk only*; **not recognised** | none | not measured | s = 0–2: asynchronous NRZ to v2 in 22–35 / 40 | s = 3–5: pulse value in 33–36 / 40, the rest asynchronous NRZ or pulse width |
+
+How the desk numbers were made: each waveform is built in cycles, encoded with
+`pit_capture_golden.encode` at prescale s and the budget the capture needs, and
+classified with `run_pit_s12.expect` (frozen stages 0–2, then
+`pit_pw_golden.pw_class`), the gate's own reference.
+
 ### The v2 final batch's opcodes (11-19, 11-20)
 
 | op | name | fields | |

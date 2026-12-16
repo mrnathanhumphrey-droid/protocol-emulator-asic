@@ -103,21 +103,30 @@ behind the build switch `EN_PITW`. With the switch off, the chip is v2.
 - **The width class.** Some wires look like a constant level, or like
   nothing in particular, to v2's classifier, and are really time-encoded: the
   information is in how long each pulse lasts. v2.1 recognises two kinds:
-  - **pulse width:** two pulse lengths standing for 0 and 1 (DShot, NEC IR).
-    The PIT finds the two lengths, each one's mean, and how many pulses fit
-    neither. WS2812 LED data is not yet recognised: it keeps its v2 class.
+  - **pulse width:** two pulse lengths standing for 0 and 1 (DShot, NEC IR,
+    WS2812 LED data). The PIT finds the two lengths, each one's mean, and how
+    many pulses fit neither. Since V21-9 (after `v2.1-lock`)
+    the two lengths must form two separate groups, the gap between them at
+    least each group's own spread, so WS2812 with up to ±100 ns of jitter
+    reads as pulse width. Exactly timed WS2812 (400 / 800 ns highs) is
+    Manchester to v2's classifier and keeps that class.
   - **pulse value:** one pulse per frame whose length is the value (RC servo,
     PWM). The PIT finds the shortest and longest pulse and the frame period.
+    An even spread of widths stays pulse value: it is one group, not two.
+
+  Each bus needs the right prescale s; the rule, bus by bus, is in
+  [`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md#choosing-the-prescale-for-a-time-encoded-bus-v21-9).
 
   The record is class 6 ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md)),
   and the emitter writes it as `PULSE_WIDTH` or `PULSE_VALUE`.
 - **Evidence.** The capture with prescale, bit for bit against a golden
   encoder (`run_pit_capture`, planted faults including prescales outside
-  0..15); the width class against a golden model (`run_pit_s12`): DShot and
-  NEC must come out as pulse width, servo and a value stream read from its
-  other level must come out as pulse value, a three-length signal and WS2812
-  must stay out, and every v2 case keeps its v2 result except two reviewed
-  ones; 8 planted faults, every one caught; the emitter on prescaled and width
+  0..15); the width class against a golden model (`run_pit_s12`): DShot,
+  NEC and WS2812 with ±100 ns of jitter must come out as pulse width; servo,
+  an even spread of pulse widths and a value stream read from its other
+  level must come out as pulse value; a three-length signal and exactly
+  timed WS2812 must stay out; and every v2 case keeps its v2 result except
+  two reviewed ones; 8 planted faults, every one caught; the emitter on prescaled and width
   records, both directions (`run_pit_emit`). **A formal proof that the chip
   with `EN_PITW=0` is v2:** a chip-wide split equivalence for everything
   outside the width class's stage, and, for that stage, a k-induction proof
