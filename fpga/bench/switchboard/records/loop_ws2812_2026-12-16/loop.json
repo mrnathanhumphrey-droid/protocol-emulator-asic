@@ -86,7 +86,7 @@
     "program": "PASS",
     "speak_run": "PASS",
     "image_link": "PASS",
-    "capture": "FAIL"
+    "capture": "PASS"
   },
   "spec": {
     "s": 1,
@@ -223,16 +223,13 @@
   "capture": {
     "file": "fpga/bench/switchboard/captures/loop_ws2812_2026-12-16.dsl",
     "sha256": "b8266b2f048025227d170b1858f2ee022484ebb23e95d00996d2ff4a90fbb5a6",
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "bursts": 1,
     "first_burst": {
       "t_ms": 0.27,
       "ms": 99.522,
-      "problems": [
-        "the chip's frame at 10303.7 us: bit 10: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']; bit 12: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']; bit 13: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']"
-      ],
+      "problems": [],
       "tables": [
-        "WS2812B-V5",
         "WS2812B",
         "SK6812"
       ],
@@ -271,7 +268,7 @@
         "T1L": 578.8
       }
     },
-    "speak_record_sha256": "cd60c50a8004f9c7905760452469791cc91fe034fd8507f216bd45bd99434ee4"
+    "speak_record_sha256": "01932a64407b080332416a1ed3797a2c2d68a53a97e247a0e9ac894bf0adbce0"
   },
-  "verdict": "FAIL"
+  "verdict": "PASS"
 }

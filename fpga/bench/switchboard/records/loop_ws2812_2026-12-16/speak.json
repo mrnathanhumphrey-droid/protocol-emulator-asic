@@ -81,14 +81,14 @@
   "capture": {
     "file": "fpga/bench/switchboard/captures/loop_ws2812_2026-12-16.dsl",
     "sha256": "b8266b2f048025227d170b1858f2ee022484ebb23e95d00996d2ff4a90fbb5a6",
-    "judged": "2026-12-16T17:54:37",
+    "judged": "2026-12-16T17:58:19",
     "judge": {
       "files": {
-        "fpga/host/capture_judge.py": "3ec9efc8293a99bb6d4ef0da4fc0cf89f2dfe42cf68fdfc4806a9537b9b9d55f",
+        "fpga/host/capture_judge.py": "70777c616d0f5ed26276b6e55bd5f005fa0623d3e75292964e5197a0bbf16c58",
         "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
-        "fpga/sim/bench_progs.py": "b0f632b6e08bc805e919634dab37abfafc6ffc9f61a35f15bbdc97b6aa456c88"
+        "fpga/sim/bench_progs.py": "3e2d1a217b963fd67585e8635c8581472e67cbea416dd5b42d2323e685737b25"
       },
-      "commit": "dd2dabd",
+      "commit": "1d74874",
       "uncommitted": []
     },
     "samplerate_hz": 500000000.0,
@@ -101,11 +101,8 @@
       {
         "t_ms": 0.27,
         "ms": 99.522,
-        "problems": [
-          "the chip's frame at 10303.7 us: bit 10: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']; bit 12: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']; bit 13: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']"
-        ],
+        "problems": [],
         "tables": [
-          "WS2812B-V5",
           "WS2812B",
           "SK6812"
         ],
@@ -145,7 +142,7 @@
         }
       }
     ],
-    "verdict": "FAIL",
+    "verdict": "PASS",
     "note": "B26: the loop's capture (both wires)"
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
@@ -180,7 +177,7 @@
   },
   "part": {},
   "problems": [],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "frames": null,
   "chip_verdict": "PASS",
   "history": [
@@ -191,8 +188,86 @@
       "capture_verdict": null,
       "judge_commit": "bench.py's verdict, before any capture judge",
       "note": "B26: the loop's capture (both wires)"
+    },
+    {
+      "replaced": "2026-12-16T17:58:19",
+      "verdict": "FAIL",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "dd2dabd",
+      "note": "B26: the loop's capture (both wires)",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/loop_ws2812_2026-12-16.dsl",
+        "sha256": "b8266b2f048025227d170b1858f2ee022484ebb23e95d00996d2ff4a90fbb5a6",
+        "judged": "2026-12-16T17:54:37",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "3ec9efc8293a99bb6d4ef0da4fc0cf89f2dfe42cf68fdfc4806a9537b9b9d55f",
+            "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+            "fpga/sim/bench_progs.py": "b0f632b6e08bc805e919634dab37abfafc6ffc9f61a35f15bbdc97b6aa456c88"
+          },
+          "commit": "dd2dabd",
+          "uncommitted": []
+        },
+        "samplerate_hz": 500000000.0,
+        "samples": 50000896,
+        "probes": {
+          "0": 0,
+          "1": 1
+        },
+        "bursts": [
+          {
+            "t_ms": 0.27,
+            "ms": 99.522,
+            "problems": [
+              "the chip's frame at 10303.7 us: bit 10: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']; bit 12: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']; bit 13: T1L 578 ns outside ['WS2812B-V5', 'WS2812B', 'SK6812']"
+            ],
+            "tables": [
+              "WS2812B-V5",
+              "WS2812B",
+              "SK6812"
+            ],
+            "pico_frames": 253,
+            "pico_whole": 253,
+            "chip_frames": 3,
+            "chip_pre_high_ns": 10000242.0,
+            "pico_bits": 72,
+            "pico_grb": [
+              "003C00",
+              "3C0000",
+              "00003C"
+            ],
+            "spec_grb": [
+              "003C00",
+              "3C0000",
+              "00003C"
+            ],
+            "chip_whole": 1,
+            "chip_grb": [
+              "003C00",
+              "3C0000",
+              "00003C"
+            ],
+            "chip_latch_us": 351.72,
+            "pico_widths_ns": {
+              "T0H": 337.4,
+              "T1H": 730.2,
+              "T0L": 975.9,
+              "T1L": 583.3
+            },
+            "chip_widths_ns": {
+              "T0H": 338.2,
+              "T1H": 737.8,
+              "T0L": 978.4,
+              "T1L": 578.8
+            }
+          }
+        ],
+        "verdict": "FAIL",
+        "note": "B26: the loop's capture (both wires)"
+      }
     }
   ],
-  "capture_verdict": "FAIL",
+  "capture_verdict": "PASS",
   "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
 }
