@@ -294,7 +294,7 @@
       ]
     ],
     "gap_cycles": 3000,
-    "gap_ms": 100.0,
+    "gap_ms": 30.0,
     "twins": [
       {
         "gap_cycles": 3000,

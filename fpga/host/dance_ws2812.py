@@ -180,6 +180,15 @@ def cmd_build(a):
     entries, lpt, per = moved[0]
     print("  the twins agree once moved: %d entries, loop point %d, glue period %d cycles (%.1f ms, %d passes)"
           % (len(entries), lpt, per, per / HZ * 1e3, PIXELS))
+    # THE GLUE'S 24-BIT OFFSETS (12-16, the board refused a 100 ms gap: offsets past 2^24 wrapped and
+    # fell out of order): every offset, and the mark (loop point + period), must fit in 24 bits
+    offs = [e[0] for e in entries]
+    top = max(offs + [entries[lpt][0] + per])
+    if top > BF.OFF_MAX or any(x > y for x, y in zip(offs, offs[1:])):
+        print("*** the feed does not fit the glue's 24-bit offsets: top %d > %d cycles (%.1f ms) -- a lap of %d "
+              "steps must fit; shorten --gap-ms" % (top, BF.OFF_MAX, BF.OFF_MAX / HZ * 1e3, PIXELS))
+        return 1
+    print("  24-bit offsets: top %d of %d cycles -- fits" % (top, BF.OFF_MAX))
     # the real image: the twin's words up to the wait are identical (checked), then the real gap's words
     R = dance_class(prog, frames, gap)
     head = R.head()
@@ -318,7 +327,7 @@ def cmd_run(a):
     import bench as B
     dd = a.dance if os.path.isabs(a.dance) else os.path.join(ROOT, a.dance)
     ns = argparse.Namespace(port=a.port, config=os.path.join(dd, "config.json"), loop=True, seconds=a.seconds,
-                            bit=None, record=os.path.join(dd, "dance_run.json"), prog_log=a.prog_log, data=None,
+                            bit=B.DEFAULT_BIT, record=os.path.join(dd, "dance_run.json"), prog_log=a.prog_log, data=None,
                             build_log=a.build_log, fault=None, peer={"step": "b26"}, dry_run=False)
     LW.banner("DANCE  the chip chases the sniffed colours along the stick for %.0f s" % a.seconds)
     return B.cmd_run(ns)
