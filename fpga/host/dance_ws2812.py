@@ -327,7 +327,7 @@ def cmd_run(a):
     import bench as B
     dd = a.dance if os.path.isabs(a.dance) else os.path.join(ROOT, a.dance)
     ns = argparse.Namespace(port=a.port, config=os.path.join(dd, "config.json"), loop=True, seconds=a.seconds,
-                            bit=B.DEFAULT_BIT, record=os.path.join(dd, "dance_run.json"), prog_log=a.prog_log, data=None,
+                            bit=B.DEFAULT_BIT, record=a.record or os.path.join(dd, "dance_run.json"), prog_log=a.prog_log, data=None,
                             build_log=a.build_log, fault=None, peer={"step": "b26"}, dry_run=False)
     LW.banner("DANCE  the chip chases the sniffed colours along the stick for %.0f s" % a.seconds)
     return B.cmd_run(ns)
@@ -440,6 +440,7 @@ def main():
     r.add_argument("--prog-log", required=True)
     r.add_argument("--build-log")
     r.add_argument("--seconds", type=float, default=20.0)
+    r.add_argument("--record", help="the run record (default: <dance>/dance_run.json, the proof record; a demo run names its own)")
     sub.add_parser("selftest")
     c = sub.add_parser("capture")
     c.add_argument("dance")
