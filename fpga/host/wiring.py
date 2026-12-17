@@ -575,28 +575,32 @@ SHEETS["spitgt"] = dict(
 
 SHEETS["ina233"] = dict(
     test="B13 INA233EVM: PMBus with PEC (HW-14)",
-    part="TI INA233EVM OFF the breadboard (its I2C header: SCL, SDA, GND; address jumpers A0 / A1 both to GND = "
-         "40h); M-F jumpers from its header pins to the rows (check the EVM user guide for the header and for an "
-         "on-board controller on the same bus)",
+    part="TI INA233EVM REV B (SBOU299) OFF the breadboard, NO SCB controller on it. Its J3 (2 x 6, right angle): "
+         "columns left to right, label side up = 1 SDA, 2 SCL, 3 ALERT, 4 3V3, 5 GND, 6 5V; the signals are the "
+         "EVEN pins (pin 1 = the square pad at the board edge, that row is NC) -- beep each column to its loop "
+         "(SDA, SCL, VS, GND) before wiring. SW0 / SW1 (the address) both at the GND end = 40h. M-F jumpers from "
+         "J3 to the rows. NO resistors: the EVM's own 1k pull-ups (R5, R6) to its 3V3",
     setups=[dict(
-        rows=[(25, "3V3 node: J11 pin 2 + the two 4.7 kohm tops"), (26, "GND node: J11 pin 1 + the EVM's GND (M-F)"),
-              (27, "SCL node: J11 B20's jumper + the EVM's SCL (M-F)"),
-              (28, "SDA node: J11 A20's jumper + the EVM's SDA (M-F)")],
-        wires=[("J1", 26, "EVM GND"), ("J2", 25, "the pull-ups' 3V3"), (0, 27, "EVM SCL"), (1, 28, "EVM SDA")],
-        extra=[("4.7 kohm", 27, 25, "SCL pull-up -- fitted AFTER the S3 check"),
-               ("4.7 kohm", 28, 25, "SDA pull-up -- fitted AFTER the S3 check")],
+        rows=[(25, "3V3 node: J11 pin 2 + EVM J3 column 4 (3V3: the INA233's VS and the 1k pull-ups)"),
+              (26, "GND node: J11 pin 1 + EVM J3 column 5 (GND)"),
+              (27, "SCL node: J11 B20's jumper + EVM J3 column 2 (SCL)"),
+              (28, "SDA node: J11 A20's jumper + EVM J3 column 1 (SDA)")],
+        wires=[("J1", 26, "EVM GND"), ("J2", 25, "EVM 3V3"), (0, 27, "EVM SCL"), (1, 28, "EVM SDA")],
+        extra=[],
         probes=[(0, 27), (1, 28), ("GND", 26)],
-        dsview="100 MHz, 1M samples (10 ms; the run is 2.4 ms)",
-        steps=["DSView: arm the capture", RUN("ina233")])],
-    power="the EVM's own supply per its user guide; its GND on row 26 (J11 pin 1)",
-    pullups="the EVM's own I2C pull-ups (value and rail UNVERIFIED) + 4.7 kohm from rows 27 / 28 to J11 3V3: "
-            "the 4.7k alone hold 2.24 V against the strongest pad pull-down, whatever the EVM fits",
-    checks=["S3 FIRST, the EVM powered, J11 jumpers OFF, no 4.7k yet: rows 27 and 28 each with " + VC_PULLED
-            + ". About 3.3 V: its pull-ups go to 3.3 V -- fit the 4.7k and go on; about 0 V: no pull-ups on the "
-            "header -- the 4.7k are the only ones, go on; over 3.6 V: STOP (cut its pull-ups to 3.3 V per the "
-            "guide). " + VCHECK],
+        dsview="THRESHOLD 1.5 V, 100 MHz, 1M samples (10 ms; the run is 2.45 ms), probes 0 and 1 only, trigger probe 1 "
+               "(SDA) FALLING (the first START), pre-trigger 10 %; arm it BEFORE the run",
+        steps=["DSView: arm the triggered capture (settings above)", RUN("ina233")])],
+    power="the EVM from J11 pin 2 (3V3, row 25) on its J3 column 4; its GND on row 26 (J11 pin 1). J3 column 6 "
+          "(5V) and column 3 (ALERT): nothing",
+    pullups="the EVM's own 1k (R5 SDA, R6 SCL) to its 3V3 = J11 3V3: no 4.7k (they were for an unknown EVM; "
+            "1k already beats the pads' pull-down)",
+    checks=["S3, the board on, before the run: the EVM's POWER LED (D1) lit; meter rows 27 and 28 to row 26: "
+            "about 3.3 V each -- over 3.6 V: STOP"],
     notes="writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID 5449h; "
-          "every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED config (as B3).")
+          "every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED config (as B3). "
+          "PASSED on HW-SB5 12-17 (run 2, records/ina233_2026-12-17_hwsb5_run2.json; capture: 4 transactions, "
+          "each closed by a STOP). Run 1 PASS too, but its capture had no last STOP (the run's window; fixed 0f410e9).")
 
 SHEETS["ws2812"] = dict(
     test="B14 WS2812B NeoPixel Stick 8 (new)",
@@ -931,7 +935,8 @@ SHEETS["pitw_t1_part_sk6812_dout_s1"] = dict(
         dict(title="SETUP 1, THE STAND-IN (NO wiring change from B26): the Pico plays LED 8's DOUT at SK6812 typical "
                    "timing straight into J11 B20 -- the chip's sniff and the SK6812 judge on a known wire, no stick",
              rows=[(25, "the Pico's wire: the 330 ohm's far leg (its other leg in row 21 = Pico GP15) + J11 B20's jumper "
-                        "+ DSLogic probe 0")],
+                        "+ DSLogic probe 0"),
+                   (33, "GND node: J11 pin 1 + the jumper from Pico GND (pin 18) (the B26 board's)")],
              wires=[("J1", 33, "GND node"), (0, 25, "330 ohm -> Pico GP15")],
              extra=[("330 ohm", P(20), 25, "GP15's series resistor (B22's)"),
                     ("jumper", P(18), 33, "Pico GND (pin 18) to the GND node")],
@@ -955,7 +960,8 @@ SHEETS["pitw_t1_part_sk6812_dout_s1"] = dict(
                    (48, "the first 330 ohm's other leg + the second 330 ohm"),
                    (51, "the divider's middle: the second 330 ohm's other leg + the divider's 1 kohm + J11 B20's jumper "
                         "+ DSLogic probe 1"),
-                   (54, "GND for the divider: the 1 kohm's other leg + the jumper from row 33")],
+                   (54, "GND for the divider: the 1 kohm's other leg + the jumper from Pico GND pin 13 "
+                        "(LEFT row 14; row 33 was full on the bench 12-16)")],
              wires=[("J1", 33, "GND node"), ("J2", 30, "shifter LV (the BOARD's 3V3)"),
                     (0, 51, "the divider's middle: the stick's DOUT at 3.0 V")],
              extra=[("330 ohm", P(20), 25, "GP15's series resistor (in place)"),
@@ -966,8 +972,10 @@ SHEETS["pitw_t1_part_sk6812_dout_s1"] = dict(
                     ("330 ohm", 45, 48, "divider top, first half"),
                     ("330 ohm", 48, 51, "divider top, second half (660 ohm in all)"),
                     ("1 kohm", 51, 54, "divider bottom: 5 V x 1000 / 1660 = 3.0 V"),
-                    ("jumper", 33, 54, "GND to the divider's bottom")],
+                    ("jumper", P(13), 54, "Pico GND (pin 13) to the divider's bottom (as built 12-16)")],
              probes=[(0, 36), (1, 51), ("GND", P(18))],
+             probes_witness="the witness capture is judged by hand, not capture_judge: probe 0 = the Pico's "
+                            "LV wire (row 36), probe 1 = the divider's middle (row 51), as captured 12-16",
              dsview="WITNESS ONLY (no capture judge): THRESHOLD 1.5 V, 100 MHz, 1M samples, trigger probe 1 RISING; "
                     "probe 0 = what the stick is told, probe 1 = what LED 8 sends on",
              steps=[CP("pulse_sweep"),
@@ -976,7 +984,7 @@ SHEETS["pitw_t1_part_sk6812_dout_s1"] = dict(
                     "DSView: the settings above, START",
                     SECOND + RUN("pitw_t1_part_sk6812_dout_s1") + " -- within the 60 s"])],
     power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39 (B26's); the "
-          "shifter's LV from J11 3V3 (row 30); ONE ground (rows 33 + 54). The stick's DOUT-end 5VDC and GND: in no row",
+          "shifter's LV from J11 3V3 (row 30); ONE ground (row 33 + row 54 via Pico GND pin 13). The stick's DOUT-end 5VDC and GND: in no row",
     pullups="the shifter's own 10k + 1 kohm on HV1 (B14's). DOUT is push-pull 0..5 V: ONLY through the divider "
             "(rows 45-48-51-54) to the pad",
     checks=["S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 39",
@@ -1116,7 +1124,8 @@ def check_setup(prog, cfg, s):
         _place_ok(b, rset, probs, "extra %s" % _k)
     for k, x in s.get("probes", []):
         _place_ok(x, rset, probs, "DSLogic probe %s" % k)
-        if isinstance(k, int) and k < len(routed) and place.get(routed[k], "?") != x:
+        if (isinstance(k, int) and k < len(routed) and place.get(routed[k], "?") != x
+                and not s.get("probes_witness")):     # (12-17) a hand-judged witness: its own map
             probs.append("DSLogic probe %d not on board pin %d's row (capture_judge's default map: probe k = "
                          "the k-th routed pin)" % (k, routed[k]))
     return probs

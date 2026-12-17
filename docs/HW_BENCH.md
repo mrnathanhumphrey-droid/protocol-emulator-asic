@@ -485,38 +485,35 @@ Part: the Pico 2 (fpga/bench/pico/spi_master.py), its RIGHT-side pins GP16-GP20;
 
 ### B13 INA233EVM: PMBus with PEC (HW-14) -- `ina233`
 
-Part: TI INA233EVM OFF the breadboard (its I2C header: SCL, SDA, GND; address jumpers A0 / A1 both to GND = 40h); M-F jumpers from its header pins to the rows (check the EVM user guide for the header and for an on-board controller on the same bus).
+Part: TI INA233EVM REV B (SBOU299) OFF the breadboard, NO SCB controller on it. Its J3 (2 x 6, right angle): columns left to right, label side up = 1 SDA, 2 SCL, 3 ALERT, 4 3V3, 5 GND, 6 5V; the signals are the EVEN pins (pin 1 = the square pad at the board edge, that row is NC) -- beep each column to its loop (SDA, SCL, VS, GND) before wiring. SW0 / SW1 (the address) both at the GND end = 40h. M-F jumpers from J3 to the rows. NO resistors: the EVM's own 1k pull-ups (R5, R6) to its 3V3.
 
 | Row | What goes in it |
 |---|---|
-| 25 | 3V3 node: J11 pin 2 + the two 4.7 kohm tops |
-| 26 | GND node: J11 pin 1 + the EVM's GND (M-F) |
-| 27 | SCL node: J11 B20's jumper + the EVM's SCL (M-F) |
-| 28 | SDA node: J11 A20's jumper + the EVM's SDA (M-F) |
+| 25 | 3V3 node: J11 pin 2 + EVM J3 column 4 (3V3: the INA233's VS and the 1k pull-ups) |
+| 26 | GND node: J11 pin 1 + EVM J3 column 5 (GND) |
+| 27 | SCL node: J11 B20's jumper + EVM J3 column 2 (SCL) |
+| 28 | SDA node: J11 A20's jumper + EVM J3 column 1 (SDA) |
 
 | # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
 |---|---|---|---|---|
 | 1 | J11 pin 1 GND (the board EDGE pin) | row 26 | EVM GND | - |
-| 2 | J11 pin 2 3V3 | row 25 | the pull-ups' 3V3 | - |
+| 2 | J11 pin 2 3V3 | row 25 | EVM 3V3 | - |
 | 3 | J11 pin 3 (B20) | row 27 | EVM SCL | uio[1], open drain |
 | 4 | J11 pin 4 (A20, the inner pin) | row 28 | EVM SDA | uio[2], open drain |
 
-- **Plus, on the breadboard**:
-  - 4.7 kohm: row 27 -> row 25  (SCL pull-up -- fitted AFTER the S3 check)
-  - 4.7 kohm: row 28 -> row 25  (SDA pull-up -- fitted AFTER the S3 check)
-- **DSLogic** (threshold 1.5 V; 100 MHz, 1M samples (10 ms; the run is 2.4 ms)): probe 0 -> row 27, probe 1 -> row 28, GND -> row 26.
+- **DSLogic** (threshold 1.5 V; THRESHOLD 1.5 V, 100 MHz, 1M samples (10 ms; the run is 2.45 ms), probes 0 and 1 only, trigger probe 1 (SDA) FALLING (the first START), pre-trigger 10 %; arm it BEFORE the run): probe 0 -> row 27, probe 1 -> row 28, GND -> row 26.
 - **Run, in this order**:
-  1. DSView: arm the capture
+  1. DSView: arm the triggered capture (settings above)
   2. `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/ina233/config.json --record fpga/bench/switchboard/records/ina233_<date>.json --prog-log <program log>`
 - **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/ina233/config.json --record <that record>`.
 
-- **Power**: the EVM's own supply per its user guide; its GND on row 26 (J11 pin 1).
-- **Pull-ups**: the EVM's own I2C pull-ups (value and rail UNVERIFIED) + 4.7 kohm from rows 27 / 28 to J11 3V3: the 4.7k alone hold 2.24 V against the strongest pad pull-down, whatever the EVM fits.
-- **Before power**: S3 FIRST, the EVM powered, J11 jumpers OFF, no 4.7k yet: rows 27 and 28 each with R = 100 kohm (a line with a PULL-UP: a 10k pair loads it with 20 kohm, and a 10k pull-up to 5 V would then read 3.3 V -- the wrong verdict). About 3.3 V: its pull-ups go to 3.3 V -- fit the 4.7k and go on; about 0 V: no pull-ups on the header -- the 4.7k are the only ones, go on; over 3.6 V: STOP (cut its pull-ups to 3.3 V per the guide). the VCHECK block (rows 57-63, nothing else in them): a jumper from the line's row to row 57; R from row 57 to row 60 and an equal R from row 60 to row 63; jumper row 60 -> Pico GP26 (pin 31, RIGHT row 11, hole i/j); jumper row 63 -> Pico GND (pin 38, RIGHT row 4, hole i/j); a jumper from the module's GND row to row 63; then `mpremote connect COM4 run fpga/bench/pico/vcheck.py`; take the block out again before the pad's jumper goes on.
+- **Power**: the EVM from J11 pin 2 (3V3, row 25) on its J3 column 4; its GND on row 26 (J11 pin 1). J3 column 6 (5V) and column 3 (ALERT): nothing.
+- **Pull-ups**: the EVM's own 1k (R5 SDA, R6 SCL) to its 3V3 = J11 3V3: no 4.7k (they were for an unknown EVM; 1k already beats the pads' pull-down).
+- **Before power**: S3, the board on, before the run: the EVM's POWER LED (D1) lit; meter rows 27 and 28 to row 26: about 3.3 V each -- over 3.6 V: STOP.
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID 5449h; every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED config (as B3).
+- **Notes**: writes MFR_CALIBRATION (fresh X, bit 15 = 0), reads it back, restores 0001h, reads TI_MFR_ID 5449h; every write PEC must be ACKed by the device, every read PEC checked on chip. EDGE-PACED config (as B3). PASSED on HW-SB5 12-17 (run 2, records/ina233_2026-12-17_hwsb5_run2.json; capture: 4 transactions, each closed by a STOP). Run 1 PASS too, but its capture had no last STOP (the run's window; fixed 0f410e9).
 
 ### B14 NeoPixel Stick 8, SK6812 TIMING (12-16): the same frame, slots [18, 18, 36] = T0H 300 / T1H 600 / T0L 900 / T1L 600 ns, the middle of the SKC6812's own windows -- `ws2812_sk`
 
@@ -1027,6 +1024,82 @@ Part: a short WS2812B strip (>= 2 LEDs; leads VDD, DIN, GND, and a lead SOLDERED
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: needs HW-SB4 ('B'). The claim is BIN or MANCHESTER: the run records which, and judges the widths against the WS2812B tables (T0H 0.22-0.55, T1H 0.58-1.0 us).
+
+### B24 on the SKC6812 stick (12-16): the chip sniffs the stick's OWN re-timed output -- LED 8's DOUT, out of the stick's DOUT-end header -- `pitw_t1_part_sk6812_dout_s1`
+
+Part: the B26 board as it stands (the Pico on GP15 through 330 ohm, the shifter, the stick on its DIN-end header) + a header soldered on the stick's DOUT end (GND, DOUT, 5VDC, GND: only DOUT is used) + two 330 ohm + one 1 kohm for the divider (5 V x 1000 / 1660 = 3.0 V into the pad). NO diode: the shifter drives DIN at 5 V.
+
+**Setup 1 -- SETUP 1, THE STAND-IN (NO wiring change from B26): the Pico plays LED 8's DOUT at SK6812 typical timing straight into J11 B20 -- the chip's sniff and the SK6812 judge on a known wire, no stick.**
+
+| Row | What goes in it |
+|---|---|
+| 25 | the Pico's wire: the 330 ohm's far leg (its other leg in row 21 = Pico GP15) + J11 B20's jumper + DSLogic probe 0 |
+| 33 | GND node: J11 pin 1 + the jumper from Pico GND (pin 18) (the B26 board's) |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 33 | GND node | - |
+| 2 | J11 pin 3 (B20) | row 25 | 330 ohm -> Pico GP15 | uio[3], input |
+
+- **Plus, on the breadboard**:
+  - 330 ohm: row 21 LEFT (Pico pin 20 GP15; hole a/b) -> row 25  (GP15's series resistor (B22's))
+  - jumper: row 19 LEFT (Pico pin 18 GND; hole a/b) -> row 33  (Pico GND (pin 18) to the GND node)
+- **DSLogic** (threshold 1.5 V; none needed (the judge is the chip's store)): probe 0 -> row 25, GND -> row 19 LEFT (Pico pin 18 GND; hole a/b).
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import pulse_sweep; pulse_sweep.main('sk6812_fwd', 60)"`
+  3. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_pico_sk6812_s1/config.json --record fpga/bench/switchboard/records/pitw_t1_pico_sk6812_s1_<date>.json --prog-log <program log>` -- within the 60 s
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_part_sk6812_dout_s1/config.json --record <that record>`.
+
+**Setup 2 -- SETUP 2, THE STICK: the Pico drives the stick through the shifter; the stick's DOUT comes back through the divider into J11 B20.**
+
+| Row | What goes in it |
+|---|---|
+| 25 | the Pico's wire: the 330 ohm's far leg (row 21 = Pico GP15) + the jumper to row 36 (J11 B20's jumper OUT of this row) |
+| 30 | 3V3 node: J11 pin 2 + the shifter's LV |
+| 33 | GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND (DIN end) + jumper from Pico GND + the jumper to row 54 |
+| 36 | LV data: the jumper from row 25 + the shifter's LV1 + DSLogic probe 0 (J11 A20's jumper OUT of this row and OFF the board) |
+| 39 | 5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC (DIN end) + the 1 kohm's top |
+| 42 | HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom |
+| 45 | the stick's DOUT (DOUT-end header, M-F lead) + the first 330 ohm |
+| 48 | the first 330 ohm's other leg + the second 330 ohm |
+| 51 | the divider's middle: the second 330 ohm's other leg + the divider's 1 kohm + J11 B20's jumper + DSLogic probe 1 |
+| 54 | GND for the divider: the 1 kohm's other leg + the jumper from Pico GND pin 13 (LEFT row 14; row 33 was full on the bench 12-16) |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 33 | GND node | - |
+| 2 | J11 pin 2 3V3 | row 30 | shifter LV (the BOARD's 3V3) | - |
+| 3 | J11 pin 3 (B20) | row 51 | the divider's middle: the stick's DOUT at 3.0 V | uio[3], input |
+
+- **Plus, on the breadboard**:
+  - 330 ohm: row 21 LEFT (Pico pin 20 GP15; hole a/b) -> row 25  (GP15's series resistor (in place))
+  - jumper: row 25 -> row 36  (the Pico's wire to the shifter's LV1)
+  - jumper: row 19 LEFT (Pico pin 18 GND; hole a/b) -> row 33  (Pico GND (pin 18) to the GND node)
+  - jumper: row 2 RIGHT (Pico pin 40 VBUS (USB 5 V); hole i/j) -> row 39  (the Pico's VBUS = USB 5 V (in place))
+  - 1 kohm: row 42 -> row 39  (the HV pull-up (in place, B14's speed fix))
+  - 330 ohm: row 45 -> row 48  (divider top, first half)
+  - 330 ohm: row 48 -> row 51  (divider top, second half (660 ohm in all))
+  - 1 kohm: row 51 -> row 54  (divider bottom: 5 V x 1000 / 1660 = 3.0 V)
+  - jumper: row 14 LEFT (Pico pin 13 GND; hole a/b) -> row 54  (Pico GND (pin 13) to the divider's bottom (as built 12-16))
+- **DSLogic** (threshold 1.5 V; WITNESS ONLY (no capture judge): THRESHOLD 1.5 V, 100 MHz, 1M samples, trigger probe 1 RISING; probe 0 = what the stick is told, probe 1 = what LED 8 sends on): probe 0 -> row 36, probe 1 -> row 51, GND -> row 19 LEFT (Pico pin 18 GND; hole a/b).
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/pulse_sweep.py :pulse_sweep.py`
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import pulse_sweep; pulse_sweep.main('stick_dout', 60)"` -- the stick lights 8 x dim white (0x080808): it took its 192 bits
+  3. DSView: the settings above, START
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/pitw_t1_part_sk6812_dout_s1/config.json --record fpga/bench/switchboard/records/pitw_t1_part_sk6812_dout_s1_<date>.json --prog-log <program log>` -- within the 60 s
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/pitw_t1_part_sk6812_dout_s1/config.json --record <that record>`.
+
+- **Power**: the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39 (B26's); the shifter's LV from J11 3V3 (row 30); ONE ground (row 33 + row 54 via Pico GND pin 13). The stick's DOUT-end 5VDC and GND: in no row.
+- **Pull-ups**: the shifter's own 10k + 1 kohm on HV1 (B14's). DOUT is push-pull 0..5 V: ONLY through the divider (rows 45-48-51-54) to the pad.
+- **Before power**: S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 39.
+- **Before power**: SETUP 2: J11 A20's jumper OFF the board (the chip drives nothing); J11 B20's jumper only on row 51.
+- **Before power**: SETUP 2, BEFORE J11 B20 goes on row 51: the Pico running, row 51 to GND on the meter (knob stop 1, V DC): under 3.3 V average (DOUT idles low: expect well under 1 V); over 3.6 V = STOP.
+- **Before power**: the DSLogic never on rows 39, 42 or 45 (5 V lines).
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: needs HW-SB5 (V21-9). The claim (tier1.py): BIN in the SK6812 tables (T0H 0.15-0.45, T1H 0.45-0.75 us) or the WS2812B's, or MANCHESTER; the run records which. The stand-in (setup 1) is the sim's arm (pitw_t1_pico_sk6812_s1); the stick's own timing is bench only. pitw_t1_part_ws2812_dout_s1 (a WS2812B strip, the pad after LED 1, the diode) is unchanged.
 
 ### B25 V21-9 tier 1 on a REAL SENT sensor: TLE4998S3 (its own SENT output, tick 3 us +- its oscillator) -- `pitw_t1_part_tle4998_s6`
 
