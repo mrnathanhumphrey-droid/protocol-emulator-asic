@@ -333,6 +333,61 @@ def cmd_run(a):
     return B.cmd_run(ns)
 
 
+#: THE CROSSTALK RULE (12-16, Nathan's go): the dance capture's one Pico-frame miss was a single 10 ns
+#: sample inside a low, at the exact sample of an edge on the chip's probe -- the chip's edge coupling
+#: into the neighbouring probe lead. Forgiven ONLY: a pulse exactly ONE sample long, on one probe, whose
+#: start or end lies within ONE sample of an edge on the OTHER probe. A 2-sample pulse, or a 1-sample
+#: pulse with no edge beside it on the other probe, stays in the wire and is judged (must-fires in
+#: `selftest`). Every forgiven sample is listed in the record with its time.
+XTALK_SAMPLES = 1
+
+
+def crosstalk_filter(edges, other):
+    """edges, other: ascending sample indices of two probes -> (edges with the forgiven single-sample
+    pulses removed, [the forgiven pulses' start samples]). Removing a pulse removes its two edges, so
+    the level parity of everything after is unchanged."""
+    import bisect
+    e = [int(x) for x in edges]
+    o = [int(x) for x in other]
+
+    def near(s):
+        k = bisect.bisect_left(o, s - XTALK_SAMPLES)
+        return k < len(o) and o[k] <= s + XTALK_SAMPLES
+
+    out, gone, i = [], [], 0
+    while i < len(e):
+        if i + 1 < len(e) and e[i + 1] - e[i] == XTALK_SAMPLES and (near(e[i]) or near(e[i + 1])):
+            gone.append(e[i])
+            i += 2
+            continue
+        out.append(e[i])
+        i += 1
+    return out, gone
+
+
+def cmd_selftest(a):
+    """the crosstalk rule's must-fires: an aligned 1-sample pulse is forgiven; an unaligned 1-sample
+    pulse and an aligned 2-sample pulse are NOT"""
+    bad = []
+    wire = [100, 200, 300, 400]                       # a clean wire: two pulses
+    f, g = crosstalk_filter(wire[:2] + [250, 251] + wire[2:], [250])
+    if f != wire or g != [250]:
+        bad.append("aligned 1-sample pulse not forgiven: %s %s" % (f, g))
+    f, g = crosstalk_filter(wire[:2] + [250, 251] + wire[2:], [240, 260])
+    if g:
+        bad.append("MUST-FIRE: a 1-sample pulse with no edge beside it on the other probe was forgiven")
+    f, g = crosstalk_filter(wire[:2] + [250, 252] + wire[2:], [250])
+    if g:
+        bad.append("MUST-FIRE: a 2-sample (20 ns) pulse on an edge was forgiven")
+    f, g = crosstalk_filter(wire[:2] + [250, 251] + wire[2:], [252])
+    if g != [250]:
+        bad.append("1-sample pulse ending one sample before the other probe's edge not forgiven")
+    for x in bad:
+        print("  *** " + x)
+    print("DANCE SELFTEST: %s (4 cases: 1 forgive, 2 must-fires, 1 boundary)" % ("OK" if not bad else "FAILED"))
+    return 0 if not bad else 1
+
+
 def cmd_capture(a):
     import capture_judge as CJ
     dd = a.dance if os.path.isabs(a.dance) else os.path.join(ROOT, a.dance)
@@ -340,13 +395,24 @@ def cmd_capture(a):
     dn = cfg["dance"]
     cap = os.path.abspath(a.capture)
     sr, ed, n = CJ.read_dsl(cap, [0, 1])
+    e0, x0 = crosstalk_filter(ed[0][0], ed[1][0])
+    e1, x1 = crosstalk_filter(ed[1][0], ed[0][0])
+    xtalk = dict(rule="a pulse of exactly %d sample(s) on one probe within %d sample(s) of an edge on the other "
+                      "probe is crosstalk, removed before judging" % (XTALK_SAMPLES, XTALK_SAMPLES),
+                 probe0_pico=[dict(sample=s, t_s=round(s / sr, 9)) for s in x0],
+                 probe1_chip=[dict(sample=s, t_s=round(s / sr, 9)) for s in x1])
+    print("  crosstalk forgiven: probe 0 (Pico) %d, probe 1 (chip) %d" % (len(x0), len(x1)))
+    ed = {0: (e0, ed[0][1]), 1: (e1, ed[1][1])}
     runs = {pin: LW.runs_of(ed[pr][0], ed[pr][1], 0, n) for pr, pin in ((0, LW.PICO_BOARD_PIN), (1, LW.SPEAK_BOARD_PIN))}
     frames = [[[int(w[2:4], 16), int(w[0:2], 16), int(w[4:6], 16)] for w in f] for f in dn["frames"]]
     p, det = dance_judge(runs[LW.PICO_BOARD_PIN], runs[LW.SPEAK_BOARD_PIN], sr, dn["tables"], frames,
                          dn["spec"]["bits"])
     rp = os.path.join(dd, "dance_run.json")
     rec = json.load(open(rp, encoding="utf-8")) if os.path.exists(rp) else {}
+    if "capture" in rec:                              # earlier verdicts stay in the record's history
+        rec.setdefault("capture_history", []).append(rec["capture"])
     rec["capture"] = dict(file=LW.rel(cap), sha256=LW.file_sha(cap), samplerate_hz=sr, problems=p, **det,
+                          crosstalk=xtalk,
                           verdict="PASS" if not p else "FAIL", judge=CJ.judge_identity(
                               CJ.JUDGE_FILES + ("fpga/host/dance_ws2812.py", "fpga/host/loop_ws2812.py")))
     rec["dance_verdict"] = "PASS" if (not p and rec.get("verdict") == "PASS") else "FAIL"
@@ -374,11 +440,13 @@ def main():
     r.add_argument("--prog-log", required=True)
     r.add_argument("--build-log")
     r.add_argument("--seconds", type=float, default=20.0)
+    sub.add_parser("selftest")
     c = sub.add_parser("capture")
     c.add_argument("dance")
     c.add_argument("capture")
     a = ap.parse_args()
-    return {"build": cmd_build, "sim": cmd_sim, "run": cmd_run, "capture": cmd_capture}[a.cmd](a)
+    return {"build": cmd_build, "sim": cmd_sim, "run": cmd_run, "capture": cmd_capture,
+            "selftest": cmd_selftest}[a.cmd](a)
 
 
 if __name__ == "__main__":
