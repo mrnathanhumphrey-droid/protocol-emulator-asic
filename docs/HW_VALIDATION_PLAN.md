@@ -39,7 +39,7 @@ signal line; wiring changes between tests as their own table ("NO wiring change"
 | 19 | End, if time: B4 / B5 / B6 reruns | - | - | |
 | - | Queued, Nathan's word only: sniff the roommate's SpeedyBee F405 Mini real DShot (its speed from Betaflight's Motors tab first) | - | - | held |
 | - | New parts with no test row yet (Nathan decides their use): 5x STM32F411, LED stage lights, 3.5 mm - 1/4 in TRS cable | - | - | held |
-| - | Small tooling fixes (no board): capture_judge relative paths; --peer in the UART sheets | - | - | **DONE 12-17**: judge_capture makes the capture path absolute before its chdir (relative paths judged run 5 PASS; selftest ok); the UART sheets' run + fault lines pass --peer err_pct / mode / gap (the capture judge reads them from the record); dry-run parses |
+| - | Small tooling fixes (no board): capture_judge relative paths; --peer in the UART sheets | - | - | **DONE 12-17**: judge_capture makes the capture path absolute before its chdir (relative paths judged run 5 PASS; selftest ok); the UART sheets' run + fault lines pass --peer err_pct / mode / gap (the capture judge reads them from the record); dry-run parses. **AUDIT 12-17 (the INA233 lesson): the other `end_rx` programs close inside their window** -- spifram: CS rises 30 cycles after the last SCK edge, 270 before the mark (the chip is the SPI master: board timing = sim); lan8720 (MDIO): all 8 transactions at the PHY model, MDIO released high for the last 1,007 cycles (MDIO has no STOP). No change |
 
 ## 0. What "done" means for one bench test
 
