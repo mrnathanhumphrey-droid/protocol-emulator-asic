@@ -393,14 +393,16 @@ def _uart(prog, offsets, gap):
     s["steps"] = [CP("uart_sender"),
                   "start the Pico FIRST: " + EXEC("import uart_sender; uart_sender.main(err_pct=0, seconds=30%s)" % g)
                   + " -- sends for 30 s",
-                  SECOND + RUN(prog, "_0pct") + " -- within the 30 s",
-                  "steps 2-3 again for each other offset, one record each: "
-                  + "; ".join("err_pct=%d -> record tag _%s%d" % (o, "p" if o > 0 else "m", abs(o))
-                              for o in offsets if o)]
-    s["faults"] = [dict(name="badstop", tag="_badstop",
+                  SECOND + RUN(prog, "_0pct", " --peer err_pct=0,mode=ok,gap=%d" % gap) + " -- within the 30 s "
+                  "(--peer: the Pico's asked settings, recorded for the capture judge)",
+                  "steps 2-3 again for each other offset, one record each, the Pico's err_pct AND the run's "
+                  "--peer err_pct the same: "
+                  + "; ".join("err_pct=%d -> record tag _%s%d, --peer err_pct=%d,mode=ok,gap=%d"
+                              % (o, "p" if o > 0 else "m", abs(o), o, gap) for o in offsets if o)]
+    s["faults"] = [dict(name="badstop", tag="_badstop", peer="err_pct=0,mode=badstop,gap=%d" % gap,
                         pico="import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='badstop'%s)" % g,
                         expect="every 50th frame has stop = 0: framing errors the judge must count"),
-                   dict(name="break", tag="_break",
+                   dict(name="break", tag="_break", peer="err_pct=0,mode=break,gap=%d" % gap,
                         pico="import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='break'%s)" % g,
                         expect="a BREAK inserted before every 50th frame (that frame still follows)")]
     return [s]
@@ -1188,6 +1190,7 @@ def sheet(prog):
         out += ["  %d. %s" % (i + 1, t) for i, t in enumerate(steps)]
         for f in s.get("faults", []):
             opts = (" --fault %s" % f["name"]) if f["name"] else ""
+            opts += (" --peer %s" % f["peer"]) if f.get("peer") else ""     # (12-17) the Pico's asked settings
             out.append("- **Fault run `%s`**: the Pico: %s; then %s%s. Expect: %s."
                        % (f["name"] or f["tag"].lstrip("_"), EXEC(f["pico"]), SECOND, RUN(sprog, f["tag"], opts),
                           f["expect"]))

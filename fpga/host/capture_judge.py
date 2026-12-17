@@ -1017,6 +1017,7 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
         return dict(samplerate_hz=h["sr"], samples=h["total"], probes={str(k): v for k, v in pmap.items()},
                     bursts=[], verdict=NO_JUDGE, note=NO_JUDGE_NOTE % prog)
     cwd = os.getcwd()
+    cap = os.path.abspath(cap)      # (12-17) before the chdir: a cwd-relative capture path broke here
     os.chdir(os.path.join(ROOT, "test"))            # the runners' imports are test/-relative
     try:
         if prog == "clockout":
