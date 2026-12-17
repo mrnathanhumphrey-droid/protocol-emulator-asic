@@ -921,6 +921,75 @@ SHEETS["pitw_t1_part_tle4998_s6"] = dict(
     notes="needs HW-SB4 ('B'). Judged: VAL V2 with Wmin / Wmax / Tmin inside the SENT ranges for a 3 us +- 20 % tick.")
 
 
+SHEETS["pitw_t1_part_sk6812_dout_s1"] = dict(
+    test="B24 on the SKC6812 stick (12-16): the chip sniffs the stick's OWN re-timed output -- LED 8's DOUT, out of "
+         "the stick's DOUT-end header",
+    part="the B26 board as it stands (the Pico on GP15 through 330 ohm, the shifter, the stick on its DIN-end header) "
+         "+ a header soldered on the stick's DOUT end (GND, DOUT, 5VDC, GND: only DOUT is used) + two 330 ohm + one "
+         "1 kohm for the divider (5 V x 1000 / 1660 = 3.0 V into the pad). NO diode: the shifter drives DIN at 5 V",
+    setups=[
+        dict(title="SETUP 1, THE STAND-IN (NO wiring change from B26): the Pico plays LED 8's DOUT at SK6812 typical "
+                   "timing straight into J11 B20 -- the chip's sniff and the SK6812 judge on a known wire, no stick",
+             rows=[(25, "the Pico's wire: the 330 ohm's far leg (its other leg in row 21 = Pico GP15) + J11 B20's jumper "
+                        "+ DSLogic probe 0")],
+             wires=[("J1", 33, "GND node"), (0, 25, "330 ohm -> Pico GP15")],
+             extra=[("330 ohm", P(20), 25, "GP15's series resistor (B22's)"),
+                    ("jumper", P(18), 33, "Pico GND (pin 18) to the GND node")],
+             probes=[(0, 25), ("GND", P(18))],
+             dsview="none needed (the judge is the chip's store)",
+             steps=[CP("pulse_sweep"),
+                    "start the Pico FIRST: " + EXEC("import pulse_sweep; pulse_sweep.main('sk6812_fwd', 60)"),
+                    SECOND + RUN("pitw_t1_pico_sk6812_s1") + " -- within the 60 s"]),
+        dict(title="SETUP 2, THE STICK: the Pico drives the stick through the shifter; the stick's DOUT comes back "
+                   "through the divider into J11 B20",
+             rows=[(25, "the Pico's wire: the 330 ohm's far leg (row 21 = Pico GP15) + the jumper to row 36 (J11 B20's "
+                        "jumper OUT of this row)"),
+                   (30, "3V3 node: J11 pin 2 + the shifter's LV"),
+                   (33, "GND node: J11 pin 1 + the shifter's GND (top) + the shifter's GND (bottom) + the stick's GND "
+                        "(DIN end) + jumper from Pico GND + the jumper to row 54"),
+                   (36, "LV data: the jumper from row 25 + the shifter's LV1 + DSLogic probe 0 (J11 A20's jumper OUT "
+                        "of this row and OFF the board)"),
+                   (39, "5 V node: jumper from Pico VBUS + the shifter's HV + the stick's 5VDC (DIN end) + the 1 kohm's top"),
+                   (42, "HV data: the shifter's HV1 + the stick's DIN + the 1 kohm's bottom"),
+                   (45, "the stick's DOUT (DOUT-end header, M-F lead) + the first 330 ohm"),
+                   (48, "the first 330 ohm's other leg + the second 330 ohm"),
+                   (51, "the divider's middle: the second 330 ohm's other leg + the divider's 1 kohm + J11 B20's jumper "
+                        "+ DSLogic probe 1"),
+                   (54, "GND for the divider: the 1 kohm's other leg + the jumper from row 33")],
+             wires=[("J1", 33, "GND node"), ("J2", 30, "shifter LV (the BOARD's 3V3)"),
+                    (0, 51, "the divider's middle: the stick's DOUT at 3.0 V")],
+             extra=[("330 ohm", P(20), 25, "GP15's series resistor (in place)"),
+                    ("jumper", 25, 36, "the Pico's wire to the shifter's LV1"),
+                    ("jumper", P(18), 33, "Pico GND (pin 18) to the GND node"),
+                    ("jumper", P(40), 39, "the Pico's VBUS = USB 5 V (in place)"),
+                    ("1 kohm", 42, 39, "the HV pull-up (in place, B14's speed fix)"),
+                    ("330 ohm", 45, 48, "divider top, first half"),
+                    ("330 ohm", 48, 51, "divider top, second half (660 ohm in all)"),
+                    ("1 kohm", 51, 54, "divider bottom: 5 V x 1000 / 1660 = 3.0 V"),
+                    ("jumper", 33, 54, "GND to the divider's bottom")],
+             probes=[(0, 36), (1, 51), ("GND", P(18))],
+             dsview="WITNESS ONLY (no capture judge): THRESHOLD 1.5 V, 100 MHz, 1M samples, trigger probe 1 RISING; "
+                    "probe 0 = what the stick is told, probe 1 = what LED 8 sends on",
+             steps=[CP("pulse_sweep"),
+                    "start the Pico FIRST: " + EXEC("import pulse_sweep; pulse_sweep.main('stick_dout', 60)")
+                    + " -- the stick lights 8 x dim white (0x080808): it took its 192 bits",
+                    "DSView: the settings above, START",
+                    SECOND + RUN("pitw_t1_part_sk6812_dout_s1") + " -- within the 60 s"])],
+    power="the stick and the shifter's HV from the Pico's VBUS (pin 40, RIGHT row 2: USB 5 V) on row 39 (B26's); the "
+          "shifter's LV from J11 3V3 (row 30); ONE ground (rows 33 + 54). The stick's DOUT-end 5VDC and GND: in no row",
+    pullups="the shifter's own 10k + 1 kohm on HV1 (B14's). DOUT is push-pull 0..5 V: ONLY through the divider "
+            "(rows 45-48-51-54) to the pad",
+    checks=["S1: the Pico's 3V3 (pin 36) in no row; VBUS (5 V) only on row 39",
+            "SETUP 2: J11 A20's jumper OFF the board (the chip drives nothing); J11 B20's jumper only on row 51",
+            "SETUP 2, BEFORE J11 B20 goes on row 51: the Pico running, row 51 to GND on the meter (knob stop 1, V DC): "
+            "under 3.3 V average (DOUT idles low: expect well under 1 V); over 3.6 V = STOP",
+            "the DSLogic never on rows 39, 42 or 45 (5 V lines)"],
+    notes="needs HW-SB5 (V21-9). The claim (tier1.py): BIN in the SK6812 tables (T0H 0.15-0.45, T1H 0.45-0.75 us) or "
+          "the WS2812B's, or MANCHESTER; the run records which. The stand-in (setup 1) is the sim's arm "
+          "(pitw_t1_pico_sk6812_s1); the stick's own timing is bench only. pitw_t1_part_ws2812_dout_s1 (a WS2812B "
+          "strip, the pad after LED 1, the diode) is unchanged.")
+
+
 SHEETS["loop_ws2812"] = dict(
     test="B26 THE FULL LOOP on one wire, WS2812: the Pico sends, the chip sniffs, the host builds, the chip speaks, "
          "the stick shows (filmed)",

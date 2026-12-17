@@ -390,6 +390,21 @@ def bench_tests():
          dict(kind="ONEOF", of=[dict(kind="BIN", L=1, lo=ws_lo, hi=ws_hi), dict(kind="CLS", cls="MANCHESTER")]),
          "LED 1's DOUT (the WS2812's own re-timed output, its oscillator's tolerance), s 1: BIN or MANCHESTER, "
          "recorded which", part="ws2812")
+    # (B24 on the SKC6812 stick, 12-16): the stick's DOUT is LED 8's (pulse_sweep stick_dout: 11 LEDs' worth,
+    # 3 forwarded), and an SK6812 re-times a 1 to ~0.6 us -- 20 ns inside the WS2812B T1H window's floor.
+    # So the claim is BIN inside ONE table, the SK6812's (T0H 0.15-0.45, T1H 0.45-0.75 us) or the
+    # WS2812B's, or MANCHESTER; the run records which. Budget 2^16 (1.09 ms > one 0.65 ms pass, as B26).
+    # pitw_t1_part_ws2812_dout_s1 (a real WS2812B strip, the pad after LED 1) is unchanged.
+    sk_lo, sk_hi = [cyc(0.15), cyc(0.45)], [cyc(0.45), cyc(0.75)]
+    dout_either = dict(kind="ONEOF", of=[dict(kind="BIN", L=1, lo=sk_lo, hi=sk_hi),
+                                         dict(kind="BIN", L=1, lo=ws_lo, hi=ws_hi),
+                                         dict(kind="CLS", cls="MANCHESTER")])
+    pico("pitw_t1_part_sk6812_dout_s1", "stick_dout", 1, 16, dout_either,
+         "B24 on the SKC6812 stick: LED 8's DOUT (the stick's DOUT pad; its own oscillator), s 1: BIN in the "
+         "SK6812 or the WS2812B tables, or MANCHESTER, recorded which", part="ws2812")
+    pico("pitw_t1_pico_sk6812_s1", "sk6812_fwd", 1, 16, dout_either,
+         "B24's stand-in: the Pico plays LED 8's DOUT at SK6812 typical timing (0.3 / 0.6 us) into J11 B20, "
+         "s 1: the same expectation as the stick's run")
     return t
 
 

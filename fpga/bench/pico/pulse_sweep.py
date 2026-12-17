@@ -48,6 +48,11 @@
 #                timing inside BOTH WS2812B tables (12-15; STEP_B26) and 300 us reset, DMA-fed. 3 pixels = what the chip's store holds
 #                WHOLE (~100 bits a capture; loop_ws2812's docstring). Run it LONG (the loop's sniff tries,
 #                the speak and the capture): main('b26', 600).
+# (B24 on the SKC6812 stick, 12-16):
+#   stick_dout   pitw_t1_part_sk6812_dout_s1  11 LEDs: 8 x 0x080808 for the stick, then the B26 pixels,
+#                which LED 8 forwards out of the stick's DOUT. B26 timing, DMA-fed. main('stick_dout', 60)
+#   sk6812_fwd   pitw_t1_pico_sk6812_s1       the stand-in: those 3 pixels at SK6812 typical re-timing
+#   Both add NO PIO code and NO pin handling: the ws2812 step's DMA path with other words (as b26).
 #   DESK-CHECKED 12-15 (the bug class that hung two scripts this week): b26 adds NO PIO code and NO pin
 #   handling -- it is the ws2812 step's DMA path with other words. The program `pulses` has 9
 #   instructions; its jumps go to "lo" and "cnt", both inside it; wrap() is the last instruction. The
@@ -226,6 +231,18 @@ B26_LEDS = [0x003C00, 0x3C0000, 0x00003C]
 #: The chip's sniff -> spec -> program then rounds to its own Ws2812 slots [20, 24, 35] (333 / 733 /
 #: 983 / 583 ns): every width the chip speaks is inside both tables, whatever die the stick has
 STEP_B26 = lambda: ws2812_frame(B26_LEDS, 50, 147, 109, 88, 45_000)
+#: (B24 on the stick, 12-16) THE STICK's DOUT: the Adafruit 1426 stick's DOUT pad is after LED 8, and every
+#: LED keeps its first 24 bits and forwards the rest. So the Pico sends 11 LEDs' worth: 8 for the stick
+#: (dim white 0x080808: the witness that the stick took its bits) + the B26 pixels, which LED 8 forwards
+#: out of DOUT re-timed by ITS OWN oscillator -- what the chip sniffs. The B26 timing (inside both
+#: WS2812B tables and SK6812's). Through the shifter (LV1 -> HV1 -> DIN at 5 V).
+STICK_LEDS = [0x080808] * 8
+STEP_STICK_DOUT = lambda: ws2812_frame(STICK_LEDS + B26_LEDS, 50, 147, 109, 88, 45_000)
+#: (B24's SIM STAND-IN) what LED 8's DOUT should look like: the 3 forwarded pixels at the SK6812
+#: datasheet's typical re-timing (T0H 0.3 / T0L 0.9, T1H 0.6 / T1L 0.6 us: 45 / 135 / 90 / 90 PIO), the
+#: wire held low while the stick takes its 192 bits (192 x 197 PIO) plus the 300 us reset. Into J11 B20
+#: directly, no stick: the chip's sniff and the judge's SK6812 windows on a known waveform.
+STEP_SK6812_FWD = lambda: ws2812_frame(B26_LEDS, 45, 135, 90, 90, 45_000 + 192 * 197)
 
 
 # PIO cycles at 150 MHz; the same arguments as fpga/host/pitw.py's tests
@@ -245,6 +262,8 @@ STEPS = {
     "esc_safe300": STEP_ESC_SAFE300,
     "esc_safe150": STEP_ESC_SAFE150,
     "b26": STEP_B26,                    # (B26) the full loop's sender
+    "stick_dout": STEP_STICK_DOUT,      # (B24 on the stick) 8 LEDs for the stick + 3 out of DOUT
+    "sk6812_fwd": STEP_SK6812_FWD,      # (B24's stand-in) LED 8's DOUT at SK6812 typical timing
 }
 
 
@@ -280,7 +299,8 @@ if rp2 is not None:
 #: words in 1.25 us): fed by DMA from the array, paced by the PIO's TX DREQ. Each pass ends on a long
 #: low (the WS2812 reset, a DShot frame gap) or a SENT pulse (>= 5 ticks low + 7 high = 36 us); the
 #: FIFO's last 8 words cover the DMA re-arm between passes. TXSTALL still judges it.
-DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150", "b26")
+DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150", "b26",
+             "stick_dout", "sk6812_fwd")
 TXF0 = 0x010                            # PIO0 SM0's TX FIFO
 DREQ_PIO0_TX0 = 0
 DMA_BASE = 0x50000000                   # RP2350 DMA; channel n's registers at + 0x40 n

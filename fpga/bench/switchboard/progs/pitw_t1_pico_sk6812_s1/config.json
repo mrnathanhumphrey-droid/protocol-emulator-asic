@@ -1,0 +1,93 @@
+{
+  "program": "pitw_t1_pico_sk6812_s1",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 13329632,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_t1_pico_sk6812_s1",
+    "src": "pico",
+    "s": 1,
+    "budget_b": 16,
+    "wire": 3,
+    "expect": {
+      "kind": "ONEOF",
+      "of": [
+        {
+          "kind": "BIN",
+          "L": 1,
+          "lo": [
+            9.0,
+            27.0
+          ],
+          "hi": [
+            27.0,
+            45.0
+          ]
+        },
+        {
+          "kind": "BIN",
+          "L": 1,
+          "lo": [
+            13.2,
+            33.00000000000001
+          ],
+          "hi": [
+            34.8,
+            60.0
+          ]
+        },
+        {
+          "kind": "CLS",
+          "cls": "MANCHESTER"
+        }
+      ]
+    },
+    "pico_step": "sk6812_fwd",
+    "mark_cycles": 13329632,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
+    "what": "B24's stand-in: the Pico plays LED 8's DOUT at SK6812 typical timing (0.3 / 0.6 us) into J11 B20, s 1: the same expectation as the stick's run"
+  }
+}
