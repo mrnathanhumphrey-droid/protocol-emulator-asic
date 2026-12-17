@@ -391,41 +391,37 @@ Part: SN65HVD230 module(s) (3.3 V: VCC, GND, D = TXD, R = RXD, CANH, CANL; maybe
 
 ### B11 RS-485: TX with DE, back through a second transceiver (HW-11) -- `rs485`
 
-Part: two MAX3485-type modules (DI, DE, /RE, RO, VCC, GND, A, B) OFF the breadboard, M-F jumpers from their pins to the rows -- check each chip's marking first: a MAX485 is a 5 V part (STOP: rule S3).
+Part: two MAX3485 boards marked 'RS485 V2.05' (MusRock 5-pack; chip MAX3485 ESA = 3.3 V), OFF the breadboard. 5-pin header EN, VCC, RXD, TXD, GND (RXD = the MIDDLE pin); 3-pin header GND, A, B. THE LABELS ARE FROM THE CONTROLLER'S SIDE: RXD = data INTO the board (the MAX3485's DI), TXD = data OUT (its RO); EN = DE and /RE together (high = talk). Each board carries its own 120 ohm and bias: no resistors. Tape on module 1 (the sender). F-F + M-M pairs from the module pins to the rows; A to A and B to B module to module (F-F).
 
 | Row | What goes in it |
 |---|---|
-| 25 | 3V3 node: J11 pin 2; module A VCC; module B VCC |
-| 26 | GND node: J11 pin 1; module A GND; module B GND; module B DE; module B /RE |
-| 27 | module A DI + J11 B20's jumper |
-| 28 | module B RO + J11 A20's jumper |
-| 29 | module A DE AND module A /RE (two M-F jumpers) + the sniffer CLK's jumper |
-| 30 | bus A: module A's A; module B's A |
-| 31 | bus B: module A's B; module B's B |
+| 25 | 3V3 node: J11 pin 2; module 1 VCC; module 2 VCC |
+| 27 | GND node: J11 pin 1; module 1 GND; module 2 GND; module 2 EN (module 2 only ever listens) |
+| 29 | the chip's data: J11 B20's jumper + module 1 RXD (its input) |
+| 31 | the data back: module 2 TXD (its output) + J11 A20's jumper |
+| 33 | the chip's on/off: the sniffer CLK's jumper + module 1 EN |
 
 | # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
 |---|---|---|---|---|
-| 1 | J11 pin 1 GND (the board EDGE pin) | row 26 | GND node | - |
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 27 | GND node | - |
 | 2 | J11 pin 2 3V3 | row 25 | 3V3 node | - |
-| 3 | J11 pin 3 (B20) | row 27 | A: DI | uo_out[0], push-pull out |
-| 4 | J11 pin 4 (A20, the inner pin) | row 28 | B: RO | uio[3], input |
-| 5 | sniffer CLK (AA20) | row 29 | A: DE and A: /RE (tied) | uo_out[1], push-pull out |
+| 3 | J11 pin 3 (B20) | row 29 | module 1 RXD (DI) | uo_out[0], push-pull out |
+| 4 | J11 pin 4 (A20, the inner pin) | row 31 | module 2 TXD (RO) | uio[3], input |
+| 5 | sniffer CLK (AA20) | row 33 | module 1 EN (DE + /RE) | uo_out[1], push-pull out |
 
-- **Plus, on the breadboard**:
-  - 120 ohm: row 30 -> row 31  (ONLY if the modules carry no 120 ohm of their own (two terminators in all))
-- **DSLogic** (threshold 1.5 V; 100 MHz, 1M samples (10 ms; the run is 2.3 ms): DI, RO and DE -- the DE lead / lag are read off it): probe 0 -> row 27, probe 1 -> row 28, probe 2 -> row 29, GND -> row 26.
+- **DSLogic** (threshold 1.5 V; THRESHOLD 1.5 V, 100 MHz, 1M samples (10 ms; the run is 2.3 ms), probes 0, 1, 2 only, trigger probe 2 (EN) RISING, pre-trigger 10 %): probe 0 -> row 29, probe 1 -> row 31, probe 2 -> row 33, GND -> row 27.
 - **Run, in this order**:
-  1. DSView: arm the capture
+  1. DSView: arm the triggered capture (settings above)
   2. `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/rs485/config.json --record fpga/bench/switchboard/records/rs485_<date>.json --prog-log <program log>`
 - **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/rs485/config.json --record <that record>`.
 
-- **Power**: both VCC (row 25) <- J11 pin 2 (3V3); both GND (row 26) <- J11 pin 1.
-- **Pull-ups**: none to add: B's RO (row 28) is a push-pull output. Module A's RO and module B's DI stay unconnected. While the chip is held its pads' pull-downs hold A's DE low: A does not drive the bus. The modules' bias resistors keep an idle bus at 1 (without bias, B's RO is undefined while A is off).
-- **Before power**: S3 on B's RO (row 28) with R = 10 kohm (a driven line), both modules powered from J11, J11 A20's jumper OFF: <= 3.6 V. the VCHECK block (rows 57-63, nothing else in them): a jumper from the line's row to row 57; R from row 57 to row 60 and an equal R from row 60 to row 63; jumper row 60 -> Pico GP26 (pin 31, RIGHT row 11, hole i/j); jumper row 63 -> Pico GND (pin 38, RIGHT row 4, hole i/j); a jumper from the module's GND row to row 63; then `mpremote connect COM4 run fpga/bench/pico/vcheck.py`; take the block out again before the pad's jumper goes on.
+- **Power**: both VCC (row 25) <- J11 pin 2 (3V3); both GND (row 27) <- J11 pin 1; both LEDs on.
+- **Pull-ups**: none to add: module 2's TXD (RO) is push-pull; the boards' own 120 ohm + bias resistors. Module 1 TXD, module 2 RXD and both 3-pin GND pins: nothing. Rows 26, 28, 30, 32 empty (room to work).
+- **Before power**: both module LEDs on; module 2 EN on GND (row 27), NEVER on row 33: on 33 both boards talk at once and module 2 stops listening (12-17 runs 3-4: the data back high between messages, low during them).
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: message 52 53 34 38 every 100 bits; DE leads the start bit by one bit and falls at the last stop bit's end.
+- **Notes**: message 52 53 34 38, 3 times; DE leads the start bit by one bit (the FIRST message by 668 cycles: the locked RTL's, sim and board agree) and falls at the last stop bit's end. PASSED on HW-SB5 12-17 (run 5): 12 / 12 frames. Runs 1-2: the labels read backwards; runs 3-4: module 2 EN on the on/off row.
 
 ### B12 SPI target, the Pico as master, mode 0 at 500 kHz (HW-6) -- `spitgt`
 
