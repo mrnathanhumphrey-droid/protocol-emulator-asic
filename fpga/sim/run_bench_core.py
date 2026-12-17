@@ -685,7 +685,13 @@ def ina233_judge(res, d, dump, tmp):
     p, det = PJ.judge("ina233", bytes(res["pcrx"]), dict(data_written=bytes(d["run_data"])))
     print("    part judge: %s" % det)
     ev = re.findall(r"^INAEV \d+ (.+)$", res["out"], re.M)
-    print("    INA233 saw: %s" % " | ".join(ev[:12]))
+    print("    INA233 saw: %s" % " | ".join(ev))
+    # (12-17) THE CLOSE: every transaction ends in a STOP, the last event included -- the board
+    # run of 12-17 ended inside the last read's NACK clock (no STOP on the wire: the once-run's
+    # mark came 300 cycles after the last receive; bench_feed's end_tail fixed it)
+    n_s, n_p = sum(e == "S" for e in ev), sum(e == "P" for e in ev)
+    if not ev or ev[-1] != "P" or n_s != n_p:
+        p.append("the bus is not closed: %d START, %d STOP, last event %r" % (n_s, n_p, ev[-1] if ev else None))
     if any("PECBAD" in e for e in ev):
         p.append("the INA233 model refused a PEC: %s" % [e for e in ev if "PECBAD" in e])
     if "VERDICT-LOW" in res["out"]:

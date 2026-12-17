@@ -275,7 +275,9 @@ def _programs():
                        bench_plus=["+PEER=19", "+PULLUP=03", "+I2CA=40"], lag=LAG_I2C,
                        pace=dict(board_pin=0, chip_pin=1),     # EDGE-PACED on SCL, as i2cfram
                        data_mask=[0xFF, 0x7F],
-                       pattern=BP.Ina233.feed(), data_pos=BP.Ina233.data_positions(), end_rx=22),
+                       pattern=BP.Ina233.feed(), data_pos=BP.Ina233.data_positions(), end_rx=22,
+                       # the close after the PEC read: NACK clock + STOP = 4 x d (302) + margin (12-17)
+                       end_tail=4 * 302 + 2 * END_RX_MARGIN),
         # ESC: DShot600 LOOPED (bench_progs.DShot600): uo_out[1] (9) -> J11 A20 (1), PP; a packet
         # (2 bytes, value 0) every 60,000 cycles; recorded over 5 packets, the loop point found
         "dshot600": dict(gen=BP.DShot600.GEN, name=BP.DShot600.NAME, image=BP.DShot600.image,
@@ -675,14 +677,19 @@ def overfill(entries, n=4):
 END_RX_MARGIN = 300
 
 
-def end_at_rx(out, pushes, rx, n):
+def end_at_rx(out, pushes, rx, n, tail=None):
     """-> (ncyc, pushes, rx) cut at the n-th lane-0 RX's cycle + END_RX_MARGIN (tb_t0's
-    `RX <cyc> <data> <lane>`; its cycle origin is the PROG fall, as pushlog_mon's k)"""
+    `RX <cyc> <data> <lane>`; its cycle origin is the PROG fall, as pushlog_mon's k).
+    `tail` (12-17): the RUN ends that many cycles after the receive instead (a program whose
+    close -- the NACK clock + STOP of an SMBus read -- comes after its last receive: the INA233
+    run on the board 12-17 ended inside the NACK, no STOP on the wire); the PUSHES are still cut
+    at END_RX_MARGIN, so a longer tail never lets the next pass's prefetch in."""
     cyc = [int(c) for c, _d, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M) if ln == "0"]
     if len(cyc) < n:
         raise RuntimeError("the recording received %d lane-0 bytes, end_rx wants %d" % (len(cyc), n))
-    end = cyc[n - 1] + END_RX_MARGIN
-    return end, [x for x in pushes if x[0] + PUSH_CYC <= end], rx[:n]
+    cut = cyc[n - 1] + END_RX_MARGIN
+    end = cyc[n - 1] + max(END_RX_MARGIN, tail or 0)
+    return end, [x for x in pushes if x[0] + PUSH_CYC <= cut], rx[:n]
 
 
 def extend(pushes, X):
@@ -823,7 +830,7 @@ def derive(prog, tmp, vvp=None):
             # END THE RUN right after the program's last wanted receive (+ END_RX_MARGIN): the
             # recording ran longer, and the pushes past that point (the next pass's prefetch)
             # are dropped, so the bench run does not start another pass's frames
-            ncyc, pushes, rx = end_at_rx(out, pushes, rx, P["end_rx"])
+            ncyc, pushes, rx = end_at_rx(out, pushes, rx, P["end_rx"], P.get("end_tail"))
     loop_point = None
     if P.get("extend"):
         pushes, ep = extend(pushes, P["extend"])
