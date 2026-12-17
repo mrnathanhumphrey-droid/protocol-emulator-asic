@@ -664,6 +664,13 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     return p, det
 
 
+#: (12-17) the locked RTL's DE lead on a run's FIRST message: 668 cycles, not one bit (521) -- the first
+#: byte reaches the lane after DE is up (start-up); every later message: one bit. Source: the bench sim
+#: on the locked src (run_bench_core --arm rs485: 668 / 521 / 521), matched on HW-SB5 12-17 run 5
+#: (668.4 / 520.8 / 521.4). The capture must hold the run's start (triggered on the first DE rise).
+RS485_FIRST_LEAD_CYC = 668
+
+
 def j_rs485(sr, ed, a0, b0, n, cfg):
     """HW-11 (B11) RS-485: per message, DE (board 2) and the chip's TX (DI, board 0): the DE lead =
     its rise to the first start bit's fall, the DE lag = its fall minus the last frame's stop end
@@ -715,9 +722,11 @@ def j_rs485(sr, ed, a0, b0, n, cfg):
             continue
         if m["lead"] < lead_min:
             p.append("message %d: DE lead %s ns < %d ns" % (i, _ns(m["lead"], sr), R.DE_LEAD_MIN_NS))
-        if abs(m["lead"] - T) > tol:
-            p.append("message %d: DE lead %.1f cycles, the RTL's is one bit (%d) +- %.1f"
-                     % (i, m["lead"] / cyc, tc, tol / cyc))
+        want, why = ((RS485_FIRST_LEAD_CYC * cyc, "the run's first message, start-up") if i == 0
+                     else (T, "one bit"))
+        if abs(m["lead"] - want) > tol:
+            p.append("message %d: DE lead %.1f cycles, the RTL's is %d (%s) +- %.1f"
+                     % (i, m["lead"] / cyc, round(want / cyc), why, tol / cyc))
         if not -tol <= m["lag"] <= T + tol:
             p.append("message %d: DE released %.1f cycles from the stop end, want 0..%d" % (i, m["lag"] / cyc, tc))
         if m["data"] != msg or not all(m["stops"]):
@@ -1387,14 +1396,17 @@ def _selftest_edges(tmp):
         assert (r["verdict"] == "PASS") == ok, (hz, b["problems"])
         print("  spitgt SCK %.0f kHz: %s, PICO_SPI_SCK %s%s" % (hz / 1e3, r["verdict"], b.get("PICO_SPI_SCK"),
                                                              "" if ok else " -- " + b["problems"][0]))
-    # ---- RS-485: DE one bit ahead, released at the stop end; then DE late (lead 1/4 bit) and TX moving with DE low
-    for case in ("rtl", "late", "txmoves"):
+    # ---- RS-485: DE ahead (the first message by RS485_FIRST_LEAD_CYC, then one bit), released at the stop end;
+    # then DE late (lead 1/4 bit), TX moving with DE low, and (12-17) the first message at one bit / at 700 cycles
+    for case in ("rtl", "late", "txmoves", "first521", "first700"):
         sr = 10e6
         T = 521 * sr / CHIP_HZ
         di, de, ro = [200], [], []
         t = 1000.0
         for _m in range(3):
             lead = T if case != "late" else T / 4
+            if _m == 0 and case not in ("late", "first521"):
+                lead = (700 if case == "first700" else RS485_FIRST_LEAD_CYC) * sr / CHIP_HZ
             de.append(int(np.ceil(t)))
             segs, cur = [], 1
             ts = t + lead

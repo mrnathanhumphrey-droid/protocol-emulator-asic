@@ -81,15 +81,17 @@
   "capture": {
     "file": "fpga/bench/switchboard/captures/rs485_2026-12-17_hwsb5_run5.dsl",
     "sha256": "aa8e766a966baa2b46bb5abc02db1e793e016596c27d319a29812ef5fcc88a6b",
-    "judged": "2026-12-17T16:02:10",
+    "judged": "2026-12-17T16:06:57",
     "judge": {
       "files": {
-        "fpga/host/capture_judge.py": "70777c616d0f5ed26276b6e55bd5f005fa0623d3e75292964e5197a0bbf16c58",
+        "fpga/host/capture_judge.py": "3a5ce4ec1cee9d43bb07f3e4ab63b073b1d977d97409a4dbd0e03586f34af2b0",
         "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
         "fpga/sim/bench_progs.py": "3e2d1a217b963fd67585e8635c8581472e67cbea416dd5b42d2323e685737b25"
       },
-      "commit": "9e59854",
-      "uncommitted": []
+      "commit": "278eeec",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
     },
     "samplerate_hz": 100000000.0,
     "samples": 1000448,
@@ -102,9 +104,7 @@
       {
         "t_ms": 1.0,
         "ms": 2.289,
-        "problems": [
-          "message 0: DE lead 668.4 cycles, the RTL's is one bit (521) +- 3.2"
-        ],
+        "problems": [],
         "messages": 3,
         "partial": [],
         "T_cycles": 521,
@@ -125,7 +125,8 @@
         "chip_frames": 12
       }
     ],
-    "verdict": "FAIL"
+    "verdict": "PASS",
+    "note": "capture FAIL on message 0's DE lead (668.4 cycles vs one bit): the judge's rule was wrong -- the locked RTL's first-message lead is 668 cycles (bench sim on the locked src: 668 / 521 / 521; board 668.4 / 520.8 / 521.4). Judge taught RS485_FIRST_LEAD_CYC with must-fires (first message at 521 / 700 -> FAIL); re-judged."
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
@@ -169,7 +170,7 @@
     }
   },
   "problems": [],
-  "verdict": "FAIL",
+  "verdict": "PASS",
   "frames": null,
   "chip_verdict": "PASS",
   "history": [
@@ -180,8 +181,65 @@
       "capture_verdict": null,
       "judge_commit": "bench.py's verdict, before any capture judge",
       "note": "the capture judged: VERDICT_RULE"
+    },
+    {
+      "replaced": "2026-12-17T16:06:57",
+      "verdict": "FAIL",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "9e59854",
+      "note": "capture FAIL on message 0's DE lead (668.4 cycles vs one bit): the judge's rule was wrong -- the locked RTL's first-message lead is 668 cycles (bench sim on the locked src: 668 / 521 / 521; board 668.4 / 520.8 / 521.4). Judge taught RS485_FIRST_LEAD_CYC with must-fires (first message at 521 / 700 -> FAIL); re-judged.",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/rs485_2026-12-17_hwsb5_run5.dsl",
+        "sha256": "aa8e766a966baa2b46bb5abc02db1e793e016596c27d319a29812ef5fcc88a6b",
+        "judged": "2026-12-17T16:02:10",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "70777c616d0f5ed26276b6e55bd5f005fa0623d3e75292964e5197a0bbf16c58",
+            "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+            "fpga/sim/bench_progs.py": "3e2d1a217b963fd67585e8635c8581472e67cbea416dd5b42d2323e685737b25"
+          },
+          "commit": "9e59854",
+          "uncommitted": []
+        },
+        "samplerate_hz": 100000000.0,
+        "samples": 1000448,
+        "probes": {
+          "0": 0,
+          "1": 1,
+          "2": 2
+        },
+        "bursts": [
+          {
+            "t_ms": 1.0,
+            "ms": 2.289,
+            "problems": [
+              "message 0: DE lead 668.4 cycles, the RTL's is one bit (521) +- 3.2"
+            ],
+            "messages": 3,
+            "partial": [],
+            "T_cycles": 521,
+            "quantum_ns": 10.0,
+            "tol_samples": 5.33,
+            "lead_cycles": [
+              668.4,
+              520.8,
+              521.4
+            ],
+            "lag_cycles": [
+              -0.2,
+              0.4,
+              -0.2
+            ],
+            "ro_delay_ns_median": 135.0,
+            "ro_delay_ns_max": 160.0,
+            "chip_frames": 12
+          }
+        ],
+        "verdict": "FAIL"
+      }
     }
   ],
-  "capture_verdict": "FAIL",
+  "capture_verdict": "PASS",
   "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
 }
