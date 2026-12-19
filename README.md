@@ -43,9 +43,16 @@ record; `v2-lock.1` (a62a22c) is the same design on the competition's current
 toolchain, and its harden passed too. **v2.1 is locked as well:** the tag
 `v2.1-lock` (2a1e61a, 2026-12-13) adds one feature behind a switch, with its
 harden of record passed and a complete GitHub run of the suite green on the
-tagged commit ([below](#v21--the-reach)). The v2 RTL has run against real parts
-on the FPGA prototype ([below](#v2-on-the-bench-switchboard)). Nothing has been
-taped out.
+tagged commit ([below](#v21--the-reach)). **v2.2 is the latest lock:** the tag
+`v2.2-lock` (3206826, 2026-12-16) is v2.1 plus V21-9, the width class's band
+without its tolerance term and with two gap tests. It hardened clean on the
+competition's toolchain (run 49537013293 on 63004a9: precheck and gate-level test
+pass, 0 timing violations; nothing under `src/`, `info.yaml` or the harden
+workflow changed after it) and the full suite is green on the tagged commit (run
+49933070951, 12 / 12 jobs). **The locked v2.2 chip has run against real parts on
+the FPGA prototype** ([below](#the-locked-v22-chip-on-the-bench)): CAN with ACK,
+RS-485, PMBus, IR, WS2812 both ways, UART, SPI and more. Nothing has been taped
+out.
 
 | | v1 — tagged `v1-lock` | v2 — tagged `v2-lock` |
 |---|---|---|
@@ -72,8 +79,9 @@ taped out.
    60 MHz, through its harden of record.
 2. **Built and simulated, hardware pending:** USB low-speed device reflexes,
    never yet run against a real host; clock recovery on lanes 1–4, bit-exact
-   in simulation at ±5 % clock offset; CAN-compatible receive with ACK on one
-   lane, never yet run on a real bus; the fourteen Track 0 protocols.
+   in simulation at ±5 % clock offset; the Track 0 protocols not yet on the
+   bench. CAN-compatible receive with ACK and RS-485 have now run on real buses
+   with the locked chip ([below](#the-locked-v22-chip-on-the-bench)).
 3. **Locked, with work still owed:** the RTL is locked at `v2-lock`. Done
    locally on the CRC RTL: the coverage re-sweep, a formal proof that the chip
    is unchanged with the CRC unit switched off, and the six CI-only simulation
@@ -576,10 +584,38 @@ explain why are kept next to them. The test plan and its status table are in
 [`docs/HW_VALIDATION_PLAN.md`](docs/HW_VALIDATION_PLAN.md); the wiring for each
 test is in [`docs/HW_BENCH.md`](docs/HW_BENCH.md).
 
-These are **pre-lock runs on the v2 RTL**. After the RTL is locked, every test is
-run again on a bitstream built from the locked tree, and each gets a CI witness
-gate like the v1 I²C and 1-Wire ones. CAN with ACK, RS-485, UART clock recovery,
-SPI target, PMBus, WS2812, DShot / servo, IR, USB and 10BASE-T into a PC are next.
+The table above is **pre-lock runs on the v2 RTL**. The locked chip's own runs follow.
+
+### The locked v2.2 chip on the bench
+
+The same switchboard, rebuilt from the **locked `v2.2-lock` source** (bitstream
+HW-SB5: nothing under `src/` differs from the tag). Every run below is the locked
+chip against a real part, judged twice: by the chip's own record over the UART,
+and by a logic-analyser capture of the wire checked by an independent judge
+(`fpga/host/capture_judge.py`). Where a judge rule was found wrong, it was fixed
+with tests that must fail, and the old verdict stays in the record's history.
+
+| test | real part | result on the locked chip |
+|---|---|---|
+| **The full loop on one wire** (WS2812) | Pico 2 as the source, an 8-LED SK6812 stick | the chip **sniffs** the LED wire, the host derives the protocol's timing from the chip's bytes alone, builds a program, and the chip **speaks** it: its frame equals the source's bit for bit on the analyser; a 20 s light show, 313 / 313 steps in order |
+| WS2812 drive | SK6812 stick | 8 pixels lit in order; highs 316–318 / 616 ns on the analyser |
+| WS2812 sniff of a real LED's own output | the stick's DOUT, re-timed by the LED | classified as pulse width: 262.5 / 700 ns, 0 misses |
+| Pulse-width inference (the v2.1 / V21-9 class) | loopback and Pico frames: WS2812, DShot150 / 300 / 600, SENT | 4 / 4, 8 / 8, 11 / 11 and 6 / 6 configurations pass; each loopback record byte-equal to the simulation's, the Pico runs inside their timing tolerance |
+| CAN receive with ACK, 500 kbit/s | 2 × SN65HVD230, a CANable 2.0, a Pico 2 as a second node | the ACK in the ACK slot (2.0 µs, on the wire); frames with a bad CRC or a stuff error **refused** (0 ACKs); ±1.5 % bit rate still received and ACKed |
+| RS-485 with driver enable | 2 × MAX3485 | 12 / 12 frames back through the second transceiver; the enable leads the start bit and is released at the stop bit's end, matching the RTL to the cycle |
+| PMBus with PEC | TI INA233EVM | calibration written and read back, TI_MFR_ID 5449h; every PEC checked on chip; every transaction closed by a STOP |
+| NEC IR receive, fault run | TSOP38238 + a Pico 2 as the remote | malformed repeat codes flagged by the chip |
+| UART receive, two modes | Pico 2 | every frame at 0 / ±3 % baud (±5 % with clock recovery), 0 errors; injected bad stop bits and BREAKs flagged |
+| SPI target | Pico 2 as master, 500 kHz | bytes right both ways; over-speed and a chip-select glitch fail as designed |
+| Event window | Pico 2 as peer | edges just inside / outside each bound judged early / hit / late, within 3 cycles of the simulation's edges |
+| Board clock | Pico 2 + logic analyser | the 60 MHz clock within a few ppm |
+
+Every run's record and capture is in `fpga/bench/switchboard/records/` and
+`fpga/bench/switchboard/captures/`, failures included; the status of each test is
+in [`docs/HW_VALIDATION_PLAN.md`](docs/HW_VALIDATION_PLAN.md) and its wiring in
+[`docs/HW_BENCH.md`](docs/HW_BENCH.md). **Next on the bench:** DShot into a real
+ESC (sniffed and driven), servo PWM, a DMX512 stage light, USB, 10BASE-T into a PC,
+a SENT sensor, and the pre-lock tests above repeated on the lock.
 
 ---
 

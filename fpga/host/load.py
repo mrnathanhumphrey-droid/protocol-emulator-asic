@@ -26,14 +26,20 @@ BREAK_S = 0.05            # > the glue's 20 ms threshold; the UART test's
                           # framing breaks are 2 ms, so they never enter it
 
 
-def read_image(path):
+#: (12-14) the SNIFF magic 'S' 'N' (src/project.v SNIFF_HI / SNIFF_LO): a PIT image, accepted only
+#: where the caller asks for it (bench.py's PIT width configs)
+SNIFF_MAGIC = b"SN"
+
+
+def read_image(path, sniff_ok=False):
     with open(path, encoding="ascii") as fh:
         toks = [t for t in fh.read().split() if not t.startswith("//")]
     img = bytes(int(t, 16) for t in toks)
     if len(img) != pe_isa.STORE_BYTES:
         raise SystemExit("image %s is %d bytes, expected the full %d-byte "
                          "store" % (path, len(img), pe_isa.STORE_BYTES))
-    if img[pe_isa.HDR_REGION:pe_isa.ACT_BASE] != pe_isa.MAGIC:
+    if img[pe_isa.HDR_REGION:pe_isa.ACT_BASE] != pe_isa.MAGIC and not (
+            sniff_ok and img[pe_isa.HDR_REGION:pe_isa.ACT_BASE] == SNIFF_MAGIC):
         raise SystemExit("image %s has %s at bytes %d-%d, not the v2 MAGIC %s: "
                          "the chip would refuse it (CONFIG_ERR)" % (
                              path, img[pe_isa.HDR_REGION:pe_isa.ACT_BASE].hex(),

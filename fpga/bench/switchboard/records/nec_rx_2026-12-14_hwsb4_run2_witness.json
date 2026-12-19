@@ -1,0 +1,150 @@
+{
+  "program": "nec_rx",
+  "config": "fpga/bench/switchboard/progs/nec_rx/config.json",
+  "config_sha256": "71be60dff01c89b6993f9c6c45d60287bb54b808ba1f772172d70b44ea28592c",
+  "when": "2026-12-14T22:22:09",
+  "port": "COM6",
+  "provenance": {
+    "commit": "ab36531b5c3e6ca24f1ad87cfa42fa0346a48106",
+    "branch": "a2/bench",
+    "src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "22e70831249e6ef64c219476e43a091f579324a2b1536c96b6f76027e8b14f17",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-14_hwsb4_reload3.out",
+    "sha256": "62ff72117d8ce9738daff068414f0fd432974f9b8b152bdfb0028415d698066c",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "1e574a9e1c4d2ae5feba124a5e9be5b4ce39affd8e954e370e7d088fd43ceaf0",
+  "feed_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "feed_template_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "data_written": null,
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/nec_rx_2026-12-14_hwsb4_run2_witness.dsl",
+    "sha256": "0a98e5d4caf461ec192264a46dc180b99481d37d02f7a7b332dc88a234be269b",
+    "judged": "2026-12-15T11:13:37",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c3cb0f53982b004eb37892248eb2ae03125c936e2d84a3fb71788d10077ade88",
+        "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+        "fpga/sim/bench_progs.py": "d0d798e8cabb6964f555b59b5b55a141bd2bde834f0891e65250fdb7ff7e3999"
+      },
+      "commit": "c308710",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/host/part_judges.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 10000000.0,
+    "samples": 5000192,
+    "probes": {
+      "0": 0
+    },
+    "bursts": [
+      {
+        "t_ms": 50.001,
+        "ms": 449.514,
+        "problems": [],
+        "frames": 5,
+        "good": 4,
+        "repeats": 0,
+        "samples": 3208,
+        "step_samples": 1406.333,
+        "cut_at_end": true,
+        "decoded": [
+          "00/FF/45/BA",
+          "00/FF/45/BA",
+          "00/FF/45/BA",
+          "00/FF/45/BA"
+        ],
+        "leader_mark_us": [
+          9042.0,
+          9015.3,
+          9015.8,
+          9016.1,
+          9015.4
+        ],
+        "leader_space_us": [
+          4494.5,
+          4494.5,
+          4494.0,
+          4494.0,
+          4494.8
+        ],
+        "bit_mark_us_median": 564.6,
+        "space0_us_median": 549.6,
+        "space1_us_median": 1681.5,
+        "chip_good_frames": 2
+      }
+    ],
+    "verdict": "PASS",
+    "note": "B7b witnessed run. The record linked no capture while captures/nec_rx_2026-12-14_hwsb4_run2_witness.dsl (sha256 0a98e5d4..., DSLogic trigger 2026-12-14 22:21:55, 14 s before this run's record time 22:22:09; c308710 calls it this run's witness) existed and there was no nec_rx capture judge: linked and judged by the new one (j_nec_rx: the TSOP line at the chip's 140.6 us step, part_judges.nec_decode).; the config changed since the run (sha256 71be60df... -> e8723909...); the record's table is used"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "7ff87f78f87f787878f87f7878f87f78f87ff87ff87f78f87ff8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000fffffffff0f0f0f0f0f0f0f0f0fff0fff0fff0fff07ff07ff87ff87ff87f78f87f787878f87f7878f87f78f87ff87ff87f78f87ff8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000fffffffff0f0f0f0f0f0f0f0f0fff0fff07ff07ff87ff87ff87ff87ff87f78f87f787878f87f7878f87f78f87ff87ff87f78f83ff8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 100,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "nec_rx": {
+      "frames": 2,
+      "repeats": 0,
+      "good": 2,
+      "samples": 1984
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
+}

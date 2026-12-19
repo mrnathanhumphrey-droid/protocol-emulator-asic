@@ -27,6 +27,10 @@ SUBCOMMANDS
                                 src tree the bitstream was built from) go into the record; the src
                                 tree is checked against this worktree's HEAD:src.
         [--loop --seconds S]    loop the schedule for S seconds, then BREAK (stops the chip).
+        [--fault NAME]          (12-15) a FAULT run: NAME one of the config's "faults" (`FAULTS`:
+                                the peer's own mode name -- uartrx / uartrec badstop | break,
+                                nec_rx badrepeat, can_frames badcrc | stuff | fast | slow); sets
+                                the part judge's flags, and the record keeps `fault` + the flags.
         [--bit FILE]            the bitstream on the board, for its sha256 in the record
                                 (default fpga/build/pa100t_bench/pa100t_bench.bit).
         (a DSLogic capture is NOT hashed here: DSView saves it after the run. It is hashed and
@@ -36,16 +40,29 @@ SUBCOMMANDS
                                 board pin 3 (AB21), an IN on chip pin 9, two board pins into one
                                 chip input, a bad 'F' checksum, 'G' with no table; then the good
                                 load + table + feed must still answer 'K' and read back as sent.
-  readback <port>               '?' and its decode.
-  --dry-run (any of run / refusals): print every frame that would be sent, open no port.
+  readback <port>               BREAK (the parser's resync, as `run`; holds the chip, never starts a
+                                run), then '?' and its decode.
+  --dry-run (any of run / refusals / readback): print every frame that would be sent, open no port.
 
 THE WIRE (fpga/rtl/pe_bench_core.v header; every checksum: payload bytes + ck == 0 mod 256):
   BREAK, A5 5A, image, ck   'K' = image kept, table cleared, chip held.   (fpga/host/load.py's frame)
-  'R' t0..t7 ck             t_i = {00, mode[1:0], chip_pin[3:0]} for board pin i
+  'R' t0..t7 ck             t_i = {pace, 0, mode[1:0], chip_pin[3:0]} for board pin i
   'F' nH nL entries ck      n 5-byte entries: off[23:16] off[15:8] off[7:0] {mark,00000,tag} byte
+  THE FEED'S PACING (12-13): a config with `pace` (board_pin, edge "fall") sets that pin's table
+  bit 7: the glue then reads every offset as {N[23:12], d[11:0]} = d cycles after the pin's N-th
+  fall since the release (an EDGE-PACED feed: I2C, whose clock the bus's pull-ups stretch). No
+  `pace` = time-paced, as every config before. The readback's table shows the bit; the record
+  names the mode (`feed_mode`). An edge-paced config cannot loop.
   'G' flags                 bit 0 = loop
   '?'                       'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck
+  'B'                       (12-14) 'K', the chip's 512 store bytes, ck (a SNIFF run's results image)
   once-run end              'S' STATUS after the lane-0 RX bytes
+THE PIT WIDTH TESTS (12-14, fpga/host/pitw.py; configs pitw_*): a SNIFF image; a config with `gen`
+(board_pin) sets that pin's table bit 6 -- the glue's pulse generator drives the pad from the feed's
+LEVEL entries (flag bit 5) and the pad is the routed chip input (the loopback, nothing wired). After
+the once-run, `run` sends 'B', judges the results image with pitw.judge (the tolerance from s, the
+60 MHz clock and, for the Pico's steps, its ppm budget) and, for the loopback, compares the width
+record byte for byte with the config's `sim_record` (the simulation's).
 
 BOARD PINS (index 0..7): J11 B20, J11 A20, AA20 (SD CLK), AB21 (SD CMD, 4.7k pull-up), AB18 (DAT0),
 AA18 (DAT1), AB22 (DAT2), AA21 (DAT3).  CHIP PINS: uio[0..7] = 0..7, uo_out[0..3] = 8..11.
@@ -66,7 +83,7 @@ capture afterwards (fpga/host/capture_judge.py).
 
 THE RECORD (docs/HW_VALIDATION_PLAN.md §0 step 5): repo-relative paths only; the worktree's commit,
 branch and `HEAD:src` / `HEAD:fpga/rtl` trees and any uncommitted change under src/, fpga/rtl/,
-fpga/bench/switchboard/ or fpga/host/; the bitstream's sha256 and size; the programming log's
+fpga/bench/switchboard/, fpga/host/ or fpga/bench/pico/; the bitstream's sha256 and size; the programming log's
 lines; the build log's lines (when given); the image / feed / table hashes; every byte the PC got;
 the readback; the part judge's details; the verdict.
 
@@ -114,10 +131,30 @@ def tbyte(mode, pin):
     return ((mode & 3) << 4) | (pin & 0xF)
 
 
+#: the table byte's PACING bit (12-13, the edge-paced feed): the glue counts this board pin's falls
+PACE_BIT = 0x80
+#: the table byte's GEN bit (12-14): the glue's pulse generator drives this (IN) board pin's pad
+GEN_BIT = 0x40
+
+
 def table_str(t):
-    return ", ".join("%s=%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
-                                  "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF))
+    return ", ".join("%s=%s%s%s%s" % (BOARD_PINS[i], MODE_NAMES[(b >> 4) & 3],
+                                      "" if (b >> 4) & 3 == 0 else ":%d" % (b & 0xF),
+                                      " +PACE" if b & PACE_BIT else "", " +GEN" if b & GEN_BIT else "")
                      for i, b in enumerate(t))
+
+
+def pace_of(table):
+    """the pacing board pin of a table (bit 7), or None: None = a TIME-PACED feed"""
+    p = [i for i, b in enumerate(table) if b & PACE_BIT]
+    return p[0] if p else None
+
+
+def feed_mode(table):
+    """the record's name for how the feed is paced"""
+    p = pace_of(table)
+    return "time-paced" if p is None else \
+        "edge-paced: falls of board pin %d (%s), offsets {N[23:12], d[11:0]}" % (p, BOARD_PINS[p])
 
 
 def frame_load(img, bad=False):
@@ -139,6 +176,16 @@ def frame_f(wire_entries, bad=False):
 
 def frame_g(loop=False):
     return b"G" + bytes([1 if loop else 0])
+
+
+def parse_store(got):
+    """the 'B' answer ('K' + 512 bytes + ck) -> the 512 store bytes, or raise ValueError"""
+    from pe_isa import STORE_BYTES                 # the store size from the one encoder
+    if len(got) != STORE_BYTES + 2 or got[0:1] != b"K":
+        raise ValueError("'B' answered %d bytes (%r...): want 'K' + %d + ck" % (len(got), got[:4], STORE_BYTES))
+    if sum(got[1:]) & 0xFF:
+        raise ValueError("'B': the store bytes + ck do not sum to 0")
+    return bytes(got[1:1 + STORE_BYTES])
 
 
 def parse_readback(rb):
@@ -187,9 +234,22 @@ def load_config(path):
         cfg = json.load(fh)
     base = os.path.dirname(os.path.abspath(path))
     import load as L                                   # fpga/host/load.py: size + MAGIC checks
-    img = L.read_image(os.path.join(base, cfg["image"]))
+    img = L.read_image(os.path.join(base, cfg["image"]), sniff_ok=bool(cfg.get("pitw")))
     feed = read_hex_bytes(os.path.join(base, cfg["feed"])) if cfg.get("feed") else b""
     table = [tbyte(MODES[m], p) for m, p in cfg["table"]]
+    if cfg.get("pace"):
+        # EDGE-PACED (12-13): the feed's offsets are {edge N, delay d} on this board pin's falls
+        if cfg["pace"].get("edge", "fall") != "fall" or not 0 <= cfg["pace"]["board_pin"] < 8:
+            raise ValueError("%s: pace %r: a board pin 0..7 and edge 'fall' only" % (path, cfg["pace"]))
+        if cfg.get("loop"):
+            raise ValueError("%s: an edge-paced feed cannot loop (the glue refuses 'G' loop)" % path)
+        table[cfg["pace"]["board_pin"]] |= PACE_BIT
+    if cfg.get("gen"):
+        # THE GLUE'S PULSE GENERATOR (12-14): an IN pin whose pad the glue drives from LEVEL entries
+        gp = cfg["gen"]["board_pin"]
+        if not 0 <= gp < 8 or gp == 3 or (table[gp] >> 4) & 3 != MODES["IN"] or table[gp] & 0x8:
+            raise ValueError("%s: gen %r: an IN entry on a uio pin, not board pin 3" % (path, cfg["gen"]))
+        table[gp] |= GEN_BIT
     if cfg.get("phases"):
         # a phased config: phases[0]'s feed IS cfg["feed"] (the refusal test and readbacks use it)
         # A phase may carry its own `image` (a reload: BREAK, load, 'R' again) and its own
@@ -234,7 +294,8 @@ def rel(path):
 #: the paths whose uncommitted changes would make the record's trees a lie about what ran
 DIRTY_PATHS = ("src", "fpga/rtl", "fpga/bench/switchboard/pa100t_bench_top.v",
                "fpga/bench/switchboard/pa100t_bench.xdc", "fpga/bench/switchboard/build.tcl",
-               "fpga/bench/switchboard/progs", "fpga/host")
+               "fpga/bench/switchboard/progs", "fpga/host",
+               "fpga/bench/pico")             # the Pico peers' scripts: the far side of a run
 
 
 def git(*args):
@@ -337,7 +398,68 @@ PART = {
     "rs485": dict(part_judge="rs485"),
     "ina233": dict(part_judge="ina233"),
     "spitgt": dict(part_judge="spi_target"),
+    "can_frames": dict(part_judge="can_rx"),
 }
+
+#: (12-15) THE FAULT RUNS: per program, the `run --fault NAME` names and the cfg flags each sets
+#: for the part judge (fpga/host/part_judges.py reads them). The names are the PEER's own mode
+#: names (fpga/bench/pico/: uart_sender.py mode=, ir_remote.py, can_frames.py), so the sheet's
+#: Pico command and the bench command say the same word. `export` writes the program's entry into
+#: config.json as "faults"; `run --fault` is validated against the CONFIG's "faults" (the config,
+#: hashed into the record, is the rule) and records the name and the flags.
+#:   uartrx / uartrec  badstop  every 50th frame's stop = 0      -> part_judges._uart_judge's lattice
+#:                     break    a BREAK before every 50th frame  -> (one record, the frame after it)
+#:   nec_rx            badrepeat repeat codes with a 3.4 ms space -> nec_rx: broken repeats only
+#:   can_frames        badcrc / stuff (every frame corrupted, the chip must not ACK: the Pico's
+#:                     report) and fast / slow (+-1.5 % bit rate, every frame good and ACKed)
+FAULTS = {
+    "uartrx": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
+    "uartrec": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
+    "nec_rx": {"badrepeat": {"nec_badrepeat": True}},
+    "can_frames": {m: {"can_fault": m} for m in ("badcrc", "stuff", "fast", "slow")},
+}
+#: every flag a fault sets: it may come ONLY from --fault, never sit in a config itself
+FAULT_FLAGS = sorted({k for f in FAULTS.values() for fl in f.values() for k in fl})
+
+#: (12-15) the bench setup a config needs beyond its wiring sheet, written into config.json
+SETUP = {
+    "can_ack": "THE ACK RUN: the USB-CAN dongle in NORMAL mode sends the bench frame (ID 123h, DLC 2, "
+               "A5 5A, 500 kbit/s); the chip's ACK is the dongle's TX-OK / no ACK-error report. "
+               "No --fault (the dongle sends good frames only).",
+    "can_frames": "THE PICO'S FRAMES (fpga/bench/pico/can_frames.py): the dongle in LISTEN-ONLY (or "
+                  "off the bus), the Pico's GP2 -> transceiver 2 D, its R -> GP3, both transceivers "
+                  "on one bus. The same chip program and table as can_ack. Start "
+                  "can_frames.main(mode, n) with n large enough to outlast the 279.6 ms window, then "
+                  "run; no --fault for mode 'ok', else --fault <mode>. The ACKs are the Pico's report "
+                  "(CAN-FRAMES ... n/n ACKed: all for ok / fast / slow, none for badcrc / stuff).",
+    "usb": "LOOPED (12-15): HI (chip pin 12, the 1.5k soft-attach pull-up on AB18) is up for the whole "
+           "--seconds (default %d s), past a host's >= 100 ms attach debounce. The device program "
+           "(test/usbdev.py) answers IN with NAK until the host feed loads its buffer (READY), and "
+           "the glue takes no feed during a live run, so a host sees the attach, resets the bus and "
+           "sends SETUP GET_DESCRIPTOR, which the program receives and ACKs; the IN data stage gets "
+           "NAK and the host reports a descriptor-request failure. Attach + SETUP is what this run "
+           "can show, not a full enumeration (that needs a feed during the run: a glue change)."
+           % int(LOOP_DEFAULT_S),
+}
+
+
+def apply_fault(cfg, name):
+    """`run --fault NAME` -> the cfg flags it sets (cfg updated), or ValueError. NAME must be one
+    of the config's own "faults"; a fault flag already in the config is refused (it would make
+    every run of that config a fault run)."""
+    stray = [k for k in FAULT_FLAGS if k in cfg]
+    if stray:
+        raise ValueError("%s: fault flag(s) %s in the config itself -- faults come from --fault only"
+                         % (cfg.get("program"), stray))
+    if name is None:
+        return None
+    allowed = cfg.get("faults") or {}
+    if name not in allowed:
+        raise ValueError("--fault %r: %s allows %s" % (name, cfg.get("program"),
+                                                       sorted(allowed) or "no fault"))
+    flags = dict(allowed[name])
+    cfg.update(flags)
+    return flags
 
 
 # ------------------------------------------------------------------ export (the one sim)
@@ -361,7 +483,7 @@ def cmd_export(a):
         BF.write_hex(os.path.join(out, "feed.hex"), d["entries"])
     part = PART.get(a.prog, {})
     cfg = dict(program=a.prog, image="image.hex", feed="feed.hex",
-               table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]],
+               table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]],   # (PACE / GEN: their keys)
                run_cycles=d["ncyc"], pushes=len(d["entries"]) - 1,
                expect_pc=part.get("expect_pc"), part_judge=part.get("part_judge"),
                data_slots=d.get("data_slots") or None,
@@ -371,6 +493,11 @@ def cmd_export(a):
                     "(fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the "
                     "SIMULATED peer's, information only. expect_pc (the real part's known answer) "
                     "and part_judge (fpga/host/part_judges.py) are the bench's pass rules.")
+    if d.get("pace"):
+        # EDGE-PACED (12-13): the glue paces the feed on this board pin's falls (table bit 7)
+        cfg["pace"] = dict(board_pin=d["pace"]["board_pin"], chip_pin=d["pace"]["chip_pin"],
+                           edge="fall", offsets="N[23:12] = the glue's fall count, d[11:0] = cycles "
+                                                "after it (N = 0: the release)")
     if d.get("loop_point") is not None or d.get("loop_mark_only"):
         # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
         cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
@@ -381,6 +508,28 @@ def cmd_export(a):
         # window_peer.main(window_lo_cycles, window_hi_cycles, margin > window_band, ...)
         cfg.update(window_lo_cycles=W.SIM_LO, window_hi_cycles=W.SIM_HI, window_band=W.BAND,
                    window_derived=[W.GAP + W.LO, W.GAP + W.HI])
+    if d.get("pitw"):
+        # THE PIT WIDTH TESTS (12-14): the test's expectation and, for the loopback, the record the
+        # simulation predicts (run_bench_core checks the chip's equals it, bit for bit)
+        import pitw as PW
+        t = PW.TESTS[d["pitw"]]
+        if t["src"] == "loop":
+            cfg["gen"] = dict(board_pin=PW.BOARD_PIN_LB, note="the glue's pulse generator drives this pad "
+                              "(table bit 6); nothing may be wired to it")
+        rec, _res = PW.predict(t)
+        cfg["pitw"] = dict(test=d["pitw"], src=t["src"], s=t["s"], budget_b=t["b"], wire=PW.WIRE,
+                           expect=t["expect"], pico_step=t["step"] if t["src"] == "pico" else None,
+                           mark_cycles=PW.mark_cycles(t),
+                           sim_record=(rec[PW.REC_AT - 40 + 10 * PW.WIRE:][:10].hex()
+                                       if (rec is not None and t["src"] == "loop") else None),
+                           tolerance="loop: 1 tick; pico: 1 + (%d + W x %d ppm) / 2^s ticks; a BIN mean "
+                                     "+ 1/16" % (PW.EDGE_CYC, PW.PPM))
+        if t.get("note"):                # (V21-9) what the test shows, and the real part on the line
+            cfg["pitw"]["what"] = t["note"]
+        if t.get("part"):
+            cfg["pitw"]["part"] = t["part"]
+        cfg["note"] = ("a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store "
+                       "('B') and judges the width record of uio[%d]" % PW.WIRE)
     if a.prog == "lan8720":
         import bench_progs as BP
         cfg["mdio_plan"] = BP.MdioLAN8720.plan()       # the part judge's per-address read plan
@@ -410,12 +559,18 @@ def cmd_export(a):
                 pc["data_slots"] = ph["data_slots"]
                 cfg["data_len"] = len(ph.get("data_pos") or []) or cfg.get("data_len")
             cfg["phases"].append(pc)
+    if a.prog in FAULTS:                               # (12-15) the `run --fault` names
+        cfg["faults"] = FAULTS[a.prog]
+    if a.prog in SETUP:
+        cfg["setup"] = SETUP[a.prog]
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2)
         fh.write("\n")
-    print("%s -> %s: %d pushes + mark at %d, table [%s], expect_pc %s"
-          % (a.prog, out, cfg["pushes"], d["entries"][-1][0],
-             table_str(d["table"]), cfg["expect_pc"]))
+    mk = d["entries"][-1][0]
+    print("%s -> %s: %d pushes + mark at %s, table [%s], %s, expect_pc %s"
+          % (a.prog, out, cfg["pushes"],
+             "fall %d + %d" % (mk >> 12, mk & 0xFFF) if d.get("pace") else mk,
+             table_str(d["table"]), feed_mode(d["table"]), cfg["expect_pc"]))
     return 0
 
 
@@ -547,11 +702,30 @@ def part_verdict(cfg, pc, loop):
     return p, det
 
 
+def _peer_kv(text):
+    """--peer k=v,k=v -> dict; numbers become float (12-15: the Pico's asked settings in the record)"""
+    out = {}
+    for part in text.split(","):
+        k, _, v = part.partition("=")
+        if not k.strip() or not _:
+            raise argparse.ArgumentTypeError("--peer wants k=v[,k=v]: %r" % part)
+        try:
+            out[k.strip()] = float(v)
+        except ValueError:
+            out[k.strip()] = v.strip()
+    return out
+
+
 def cmd_run(a):
     if not a.dry_run and not (a.record and a.prog_log):
         print("*** run: --record and --prog-log are required (only --dry-run runs without them)")
         return 2
     cfg, img, feed, table = load_config(a.config)
+    try:
+        fault_flags = apply_fault(cfg, a.fault)          # (12-15) --fault NAME: the config's own names
+    except ValueError as e:
+        print("*** run: %s" % e)
+        return 2
     feed_template = feed
     phases = cfg.get("_phase_feeds") or [dict(feed=feed, wait=0.0, img=img,
                                              slots=cfg.get("data_slots") or [])]
@@ -570,8 +744,10 @@ def cmd_run(a):
         print("  data written this run: %s (feed slots %s)"
               % (cfg["data_written"], [ph["slots"] for ph in phases]))
     print("RUN %s on %s%s" % (cfg.get("program", a.config), a.port, " (dry run)" if a.dry_run else ""))
+    if a.fault:
+        print("  FAULT %s: the part judge's flags %s" % (a.fault, fault_flags))
     print("  table: %s" % table_str(table))
-    print("  feed: %d entries, image ck %02X" % (len(feed) // 5, ck(img)))
+    print("  feed: %d entries, %s, image ck %02X" % (len(feed) // 5, feed_mode(table), ck(img)))
     prov = provenance()
     probs = []
     plog, pp = (None, []) if a.dry_run else prog_log_check(a.prog_log, a.bit)
@@ -588,7 +764,10 @@ def cmd_run(a):
                feed_sha256=hashlib.sha256(feed).hexdigest(),
                feed_template_sha256=hashlib.sha256(feed_template).hexdigest(),
                data_written=cfg.get("data_written"),
-               table=[b for b in table], table_str=table_str(table), loop=a.loop,
+               fault=a.fault, fault_flags=fault_flags,
+               peer=a.peer,
+               table=[b for b in table], table_str=table_str(table),
+               feed_mode=feed_mode(table), pace=cfg.get("pace"), loop=a.loop,
                seconds=a.seconds if a.loop else None,
                capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
                                           "(DSView saves the .dsl after the run)")
@@ -603,6 +782,9 @@ def cmd_run(a):
     rec.update(loop=a.loop, seconds=a.seconds if a.loop else None)
     if a.loop and len(phases) > 1:
         print("*** run: --loop with a phased config")
+        return 2
+    if a.loop and pace_of(table) is not None:
+        print("*** run: --loop with an edge-paced feed (the glue refuses 'G' loop with a pacing pin)")
         return 2
     rec["phases"] = [dict(feed_sha256=hashlib.sha256(ph["feed"]).hexdigest(),
                           image_sha256=hashlib.sha256(ph["img"]).hexdigest(), wait_after_s=ph["wait"])
@@ -651,6 +833,10 @@ def cmd_run(a):
                 probs += [tag + x for x in check_readback(rb, pimg, table, pfeed, True)]
                 if st is not None and rb["status"] != st:
                     probs.append(tag + "readback status %02X != trailer %02X" % (rb["status"], st))
+            if cfg.get("pitw") and not a.dry_run:
+                probs += [tag + x for x in pitw_verdict(L, cfg, rec)]
+            elif cfg.get("pitw"):
+                L.send("B", b"B")
             pcs.append(pc)
             if rec["phases"]:
                 rec["phases"][n].update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
@@ -687,6 +873,31 @@ def cmd_run(a):
     return 0 if rec["verdict"] in ("PASS", "DRY-RUN") else 1
 
 
+def pitw_verdict(L, cfg, rec):
+    """(12-14) the PIT width tests: 'B' -> the store -> pitw.judge (+ the loopback's sim_record)"""
+    import pitw as PW
+    L.send("B", b"B")
+    got = L.read(PW.STORE_BYTES + 2, timeout=REPLY_S)
+    try:
+        store = parse_store(got)
+    except ValueError as e:
+        rec["pitw"] = dict(error=str(e))
+        return [str(e)]
+    t = PW.TESTS[cfg["pitw"]["test"]]
+    p, det = PW.judge(store, t)
+    # (V21-9) information only: the golden on the capture as read back (partial: pitw.S3_HEAD)
+    sp, sd = PW.selfcheck(store)
+    p += sp
+    det.update(sd)
+    want = cfg["pitw"].get("sim_record")
+    got_rec = store[PW.REC_AT + PW.REC_BYTES * PW.WIRE:][:PW.REC_BYTES].hex()
+    if want and got_rec != want:
+        p.append("width record %s != the simulation's %s (the loopback is cycle-exact)" % (got_rec, want))
+    rec["pitw"] = dict(store=store.hex(), results=PW.parse(store), judge=det, sim_record=want)
+    print("  PIT width (%s): %s" % (cfg["pitw"]["test"], {k: v for k, v in det.items() if k != "record"}))
+    return p
+
+
 def write_record(path, rec):
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
@@ -706,6 +917,8 @@ def cmd_refusals(a):
     in9[4] = tbyte(MODES["IN"], 9)                    # IN on uo_out[1]: an output-only chip pin
     dup = [0] * 8
     dup[4], dup[5] = tbyte(MODES["IN"], 0), tbyte(MODES["IN"], 0)   # two board pins into uio[0]
+    pace2 = [0] * 8
+    pace2[4], pace2[5] = PACE_BIT, PACE_BIT                         # two pacing pins (12-13)
     try:
         L.brk()
         r, ok = L.cmd("LOAD", frame_load(img))
@@ -715,7 +928,8 @@ def cmd_refusals(a):
                  ("R bad ck", frame_r(table, bad=True)),
                  ("R PP@AB21", frame_r(pp_cmd)),
                  ("R IN@9", frame_r(in9)),
-                 ("R dup in", frame_r(dup))]
+                 ("R dup in", frame_r(dup)),
+                 ("R 2 pace", frame_r(pace2))]
         for what, data in cases:
             r, ok = L.cmd(what, data, want=b"E")
             if not ok:
@@ -748,12 +962,28 @@ def cmd_refusals(a):
 
 
 def cmd_readback(a):
-    L = Link(a.port)
+    """BREAK, then '?'. The BREAK is `run`'s own resync (load_route_feed): it returns the glue's
+    command parser to idle wherever an earlier, interrupted frame left it (mid-'R', mid-'F', mid-load:
+    a bare '?' would be eaten as that frame's data). It never starts a run -- it HOLDS the chip (a
+    live run stops, pads OFF) -- and keeps everything '?' reports but `live` (pe_bench_core.v: a
+    BREAK sets cs idle / hold / brk_armed and clears live + the 'B' readback; the table, feed
+    length, image checksum, status, late and ended are untouched)."""
+    L = Link(a.port, a.dry_run)
     try:
-        rb = L.readback()
+        print("  BREAK first (resyncs the glue's parser; holds the chip -- a live run stops, pads OFF)")
+        L.brk()
+        try:
+            rb = L.readback()
+        except ValueError as e:
+            print("*** readback: %s" % e)
+            return 1
     finally:
         L.close()
+    if rb is None:                                  # --dry-run
+        print("BENCH-READBACK: DRY-RUN")
+        return 0
     print("  table: %s" % table_str(rb["table"]))
+    print("  feed: %s" % feed_mode(rb["table"]))
     print("  feed length %d, image ck %02X, status %02X %s, runst %02X %s"
           % (rb["feed_len"], rb["img_ck"], rb["status"], status_problems(rb["status"]) or "",
              rb["runst"], [k for k, v in rb["flags"].items() if v]))
@@ -783,6 +1013,37 @@ def selftest():
     except ValueError:
         pass
     assert status_problems(0x12) == ["status bit 1: UNDERRUN", "status bit 4: TX-FULL"]
+    # ---- the edge-paced feed (12-13): the pacing bit rides the table, is read back, is named ----
+    tp = [0x31 | PACE_BIT, 0x32, 0, 0, 0, 0, 0, 0]
+    assert pace_of(tp) == 0 and pace_of(t) is None
+    assert feed_mode(t) == "time-paced" and feed_mode(tp).startswith("edge-paced: falls of board pin 0")
+    assert table_str(tp).startswith("J11 B20=OD:1 +PACE, J11 A20=OD:2,"), table_str(tp)
+    bodyp = bytes(tp) + bytes([0, 18, 0xDD, 0x00, 0x9A])
+    assert parse_readback(b"K" + bodyp + bytes([ck(bodyp)]))["table"] == tp
+    assert sum(frame_r(tp)[1:]) & 0xFF == 0
+    import tempfile as _tf
+    with _tf.TemporaryDirectory() as td:
+        with open(os.path.join(td, "image.hex"), "w") as fh:
+            fh.write("")
+        cfgp = dict(program="x", image="image.hex", feed=None, table=[["OD", 1], ["OD", 2]] + [["OFF", 0]] * 6,
+                    pace=dict(board_pin=0, chip_pin=1, edge="fall"))
+        import load as Lmod
+        real_read = Lmod.read_image
+        Lmod.read_image = lambda _p, sniff_ok=False: bytes(512)    # load_config passes sniff_ok=
+        try:
+            for extra, ok in ((dict(), True), (dict(loop=True), False),
+                              (dict(pace=dict(board_pin=0, edge="rise")), False)):
+                c = dict(cfgp, **extra)
+                pth = os.path.join(td, "config.json")
+                with open(pth, "w") as fh:
+                    json.dump(c, fh)
+                try:
+                    _c, _i, _f, tb = load_config(pth)
+                    assert ok and tb[0] == 0x31 | PACE_BIT and tb[1] == 0x32, (extra, tb)
+                except ValueError:
+                    assert not ok, extra
+        finally:
+            Lmod.read_image = real_read
     # ---- the record's rules (audit #6) ----
     import tempfile
     assert rel(os.path.join(ROOT, "fpga", "host", "bench.py")) == "fpga/host/bench.py"
@@ -833,6 +1094,47 @@ def selftest():
         raise AssertionError("a data slot on the mark entry was accepted")
     except ValueError:
         pass
+    # ---- (12-14) the GEN bit and the 'B' answer ----
+    tg = [0, 0, 0x13 | GEN_BIT, 0, 0, 0, 0, 0]
+    assert table_str(tg).split(", ")[2] == "AA20 SD-CLK=IN:3 +GEN", table_str(tg)
+    st = bytes(i & 0xFF for i in range(STORE_BYTES))
+    assert parse_store(b"K" + st + bytes([ck(st)])) == st
+    for badb in (b"E", b"K" + st + bytes([(ck(st) + 1) & 0xFF]), b"K" + st):
+        try:
+            parse_store(badb)
+            raise AssertionError("a bad 'B' answer was accepted")
+        except ValueError:
+            pass
+    # ---- (12-15) --fault: the config's own names only; the flags reach the part judge ----
+    import part_judges as PJ
+    c = dict(program="uartrx", faults=FAULTS["uartrx"])
+    assert apply_fault(c, "badstop") == {"uart_badstop": True} and c["uart_badstop"] is True
+    assert apply_fault(dict(program="x"), None) is None          # a clean run: no flag set
+    for bad_cfg, name in ((dict(program="uartrx", faults=FAULTS["uartrx"]), "badrepeat"),
+                          (dict(program="spiflash"), "badstop"),
+                          (dict(program="uartrx", faults=FAULTS["uartrx"], uart_break=True), None)):
+        try:
+            apply_fault(bad_cfg, name)
+            raise AssertionError("--fault %r on %s accepted" % (name, bad_cfg))
+        except ValueError:
+            pass
+    for prog, fs in FAULTS.items():
+        # the committed config carries exactly this table (export writes it; run reads the config's)
+        with open(os.path.join(PROGS_DIR, prog, "config.json"), encoding="utf-8") as fh:
+            pc = json.load(fh)
+        assert pc.get("faults") == fs, (prog, "the config's faults are not bench.FAULTS'", pc.get("faults"))
+        assert pc.get("part_judge") == PART[prog]["part_judge"], prog
+        for name, flags in fs.items():                 # each fault's flags: a rule of the judge
+            jp, _jd = PJ.judge(pc["part_judge"], b"", dict(pc, **flags))
+            assert jp and not any("unknown" in x for x in jp), (prog, name, jp)
+    # B10's two setups share one program: can_frames' image / feed / table are can_ack's
+    for fn in ("image.hex", "feed.hex"):
+        with open(os.path.join(PROGS_DIR, "can_ack", fn), "rb") as f1, \
+                open(os.path.join(PROGS_DIR, "can_frames", fn), "rb") as f2:
+            assert f1.read() == f2.read(), ("can_frames' %s is not can_ack's" % fn)
+    with open(os.path.join(PROGS_DIR, "usb", "config.json"), encoding="utf-8") as fh:
+        uc = json.load(fh)
+    assert uc.get("loop") is True and uc.get("loop_period_cycles"), "B17 usb is not a LOOP config"
     print("BENCH-HOST selftest: ok")
     return 0
 
@@ -853,6 +1155,11 @@ def main():
     r.add_argument("--prog-log")
     r.add_argument("--data", help="hex bytes for the config's data slots (default: fresh random)")
     r.add_argument("--build-log")
+    r.add_argument("--fault", default=None,
+                   help="a fault run: one of the config's \"faults\" (the peer's mode name, e.g. "
+                        "badstop / break / badrepeat / badcrc); sets its part-judge flags")
+    r.add_argument("--peer", default=None, type=_peer_kv,
+                   help="the peer's asked settings, recorded in the run record for the capture judge, e.g. err_pct=3,mode=ok,gap=20 (uart_sender.main's arguments)")
     r.add_argument("--dry-run", action="store_true")
     f = sub.add_parser("refusals")
     f.add_argument("port")
@@ -860,6 +1167,7 @@ def main():
     f.add_argument("--dry-run", action="store_true")
     q = sub.add_parser("readback")
     q.add_argument("port")
+    q.add_argument("--dry-run", action="store_true")
     sub.add_parser("selftest")
     a = ap.parse_args()
     return {"export": cmd_export, "run": cmd_run, "refusals": cmd_refusals,

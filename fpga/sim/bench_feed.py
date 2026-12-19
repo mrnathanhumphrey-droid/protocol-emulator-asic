@@ -15,6 +15,8 @@ THE ENTRIES (the 'F' wire format, 5 bytes each, fpga/rtl/pe_bench_core.v):
     off[23:16] off[15:8] off[7:0] {mark, 00000, tag[1:0]} byte
 plus one MARK entry last: its offset ends a once-run (the glue holds the chip ST_SETTLE cycles
 later) or is a loop's period. Here it is max(NCYC, last push + 14): the recording's own length.
+EDGE-PACED programs (12-13, a `pace` key: i2cfram, ina233): the offset is {N[23:12], d[11:0]} --
+d cycles after the pacing pin's N-th fall -- see `edge_paced` and pe_bench_core.v PACE.
 
 ⚠ UNVERIFIED (nothing here has been run; written 12-09):
   * that the chip's pops come at the same cycles after the PROG fall under the switchboard's load
@@ -47,6 +49,9 @@ from toolchain import tool               # noqa: E402
 
 #: the glue's push and its checks (fpga/rtl/pe_bench_core.v: PUSH_CYC, FIRST_OFF, FEED_N)
 PUSH_CYC, FIRST_OFF, FEED_N = 14, 3, 1024
+#: (12-14) a LEVEL entry: the tag value that stands for flag bit 5 (`wire` ORs it into the flags
+#: byte), and the cycles it occupies in the schedule (pe_bench_core.v LVL_CYC)
+LVL, LVL_CYC = 0x20, 4
 OFF_MAX = (1 << 24) - 1
 ENTRY_BYTES = 5
 LOGGER = "fpga/sim/pushlog_mon.v"
@@ -237,6 +242,14 @@ def _programs():
                         rx_only=BP.CanAck.WINDOW,
                         table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
                         bench_plus=["+PEER=17", "+PULLUP=01"]),
+        # (12-15) THE SAME PROGRAM, PINS AND WINDOW, the second bench SETUP (B10): the Pico's
+        # can_frames.py through a second SN65HVD230 sends the frames (good, or its faults: a bad CRC,
+        # a stuff error, +-1.5 % bit rate) with the dongle in LISTEN-ONLY; can_ack is the dongle in
+        # NORMAL mode. Its own config so the record names the setup and its --fault names
+        "can_frames": dict(gen=BP.CanAck.GEN, name="can_ack_bench.hex", image=BP.CanAck.image,
+                           rx_only=BP.CanAck.WINDOW,
+                           table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
+                           bench_plus=["+PEER=17", "+PULLUP=01"]),
         "can_ack_sim": dict(gen=BP.CanAck.GEN, name="can_ack_bench.hex", image=BP.CanAck.image,
                             rx_only=5000 + 4 * 90 * 125,
                             table=[tbyte(PP, BP.CanAck.TX), tbyte(IN, BP.CanAck.RX), 0, 0, 0, 0, 0, 0],
@@ -260,8 +273,11 @@ def _programs():
                                             "+FEEDHEX=%s" % _hexfeed(tmp, "ina233_feed.hex", BP.Ina233.feed())],
                        table=[tbyte(OD, 1), tbyte(OD, 2), 0, 0, 0, 0, 0, 0],
                        bench_plus=["+PEER=19", "+PULLUP=03", "+I2CA=40"], lag=LAG_I2C,
+                       pace=dict(board_pin=0, chip_pin=1),     # EDGE-PACED on SCL, as i2cfram
                        data_mask=[0xFF, 0x7F],
-                       pattern=BP.Ina233.feed(), data_pos=BP.Ina233.data_positions(), end_rx=22),
+                       pattern=BP.Ina233.feed(), data_pos=BP.Ina233.data_positions(), end_rx=22,
+                       # the close after the PEC read: NACK clock + STOP = 4 x d (302) + margin (12-17)
+                       end_tail=4 * 302 + 2 * END_RX_MARGIN),
         # ESC: DShot600 LOOPED (bench_progs.DShot600): uo_out[1] (9) -> J11 A20 (1), PP; a packet
         # (2 bytes, value 0) every 60,000 cycles; recorded over 5 packets, the loop point found
         "dshot600": dict(gen=BP.DShot600.GEN, name=BP.DShot600.NAME, image=BP.DShot600.image,
@@ -279,11 +295,13 @@ def _programs():
                          table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
         # WS2812B NeoPixel Stick 8 (bench_progs.Ws2812: the T1L fix): uo_out[1] (9) -> J11 A20 (1)
         # PP, through the level shifter to the stick's DIN. One frame + the latch low, once.
-        "ws2812": dict(gen=BP.Ws2812.GEN, name=BP.Ws2812.NAME, image=BP.Ws2812.image,
-                       ncyc=24 * BP.Ws2812.BYTE + 2 * BP.Ws2812.LATCH_US * 60 + 3000,   # pre-low + frame + latch
-                       t0_plus=lambda tmp: ["+PEER=8", "+FN=24",
-                                            "+FEEDHEX=%s" % _hexfeed(tmp, "ws_feed.hex", BP.Ws2812.feed())],
-                       table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[]),
+        "ws2812": ws2812_entry(BP.Ws2812),
+        # (B14, 12-16) the same frame timed for the SK6812 stick on the bench (bench_progs.Ws2812Sk6812)
+        "ws2812_sk": ws2812_entry(BP.Ws2812Sk6812),
+        # (12-16) GO DARK: the same, every pixel 000000 (bench_progs.Ws2812Dark)
+        "ws2812_dark": ws2812_entry(BP.Ws2812Dark),
+        # (B26) a program generated at run time (fpga/host/loop_ws2812.py `register`)
+        **EXTRA,
         # HW-6 SPI TARGET (bench_progs.SpiTarget): an ANALYTIC schedule (the master paces the pops;
         # the master runs on READY's clock): SCK uio[4] <- AA20 (2), MOSI uio[5] <- AB21 (3), CS
         # uio[6] <- AB18 (4), all IN; MISO uio[7] -> AA18 (5), READY uo_out[1] -> AB22 (6), PP.
@@ -293,9 +311,17 @@ def _programs():
                        bench_plus=["+PEER=20"]),
         # HW-3 USB device pins (bench_progs.UsbPins): D+ uio[3] PP <-> J11 B20 (0), D- uio[2] PP <->
         # J11 A20 (1), the attach pull-up HI (chip pin 12) PP -> AB18 (4). No feed: a window.
+        # (12-15) the BENCH's "usb" is LOOPED (the mark alone, as clockout / servo): HI is up only
+        # while the run is live, and a host's attach debounce alone is >= 100 ms -- the once-run's
+        # 200,000 cycles (3.3 ms) could never be seen. `bench.py run` loops it for --seconds. The
+        # switchboard arm's once-run window is "usb_sim" (run_bench_core ARM_PROG "usb": "usb_sim").
         "usb": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
+                    loop_mark_only=True,
                     table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
                     bench_plus=["+PEER=21"]),
+        "usb_sim": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
+                        table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
+                        bench_plus=["+PEER=21"]),
         # UART RECEIVE, RECOVERED (bench_progs.UartRec): RX = uio[3] <- J11 B20 (0), IN; lane 1.
         # The bench's "uartrec" (279 ms) and the arms' "uartrec_sim" (24 frames of PEER 16, gap 30)
         "uartrec": dict(gen=BP.UartRec.GEN, name=BP.UartRec.NAME, image=BP.UartRec.image,
@@ -324,6 +350,9 @@ def _programs():
         # slots are all ACKs there too, so the schedule is the MB85RC256V's. The switchboard arm
         # runs PEER 11 (the MB85RC256V model). data: the pattern positions of D0..D3, which
         # bench.py fills with fresh random bytes per run. Lagged as i2cread (same d, same pads).
+        # EDGE-PACED (12-13, `pace`): the bench's plain-10k bus stretched every SCL bit ~37 cycles
+        # past the recording and the time-paced feed went TX-full at its 7th push; the feed is
+        # now keyed to SCL's falls (board pin 0 = the chip's uio[1]), see `edge_paced`.
         "i2cfram": dict(gen=BP.I2CFram.GEN, name="i2cread_fram_bench.hex", image=BP.I2CFram.image,
                         ncyc=BP.I2CFram.NCYC,
                         t0_plus=lambda tmp: ["+PEER=6", "+FN=%d" % len(BP.I2CFram.feed()),
@@ -331,6 +360,7 @@ def _programs():
                                                                       BP.I2CFram.feed())],
                         table=[tbyte(OD, BP.I2CFram.SCL), tbyte(OD, BP.I2CFram.SDA), 0, 0, 0, 0, 0, 0],
                         bench_plus=["+PEER=11", "+PULLUP=03"], lag=LAG_I2C,
+                        pace=dict(board_pin=0, chip_pin=BP.I2CFram.SCL),
                         pattern=BP.I2CFram.feed(), data_pos=BP.I2CFram.data_positions()),
         # 1-Wire DS18B20, READ ROM (run_onewire's `fpga` arm: the PA100T image, 2 us init, 13 us
         # sample, ROM_TXN): DQ = uio[2] (Q) <-> AB21 (3), OD -- AB21's 4.7k is the DS18B20's
@@ -348,7 +378,37 @@ def _programs():
         "onewire": dict(gen="run_onewire", name="ow_bench.hex", record=_ow_record,
                         table=[0, 0, 0, tbyte(OD, 2), tbyte(IN, 3), 0, 0, 0],
                         bench_plus=["+PEER=10"]),
+        # THE v2.1 PIT WIDTH TESTS (12-14, fpga/host/pitw.py): a SNIFF image (wire uio[3], budget
+        # 2^b, prescale s) and a schedule computed, not recorded: the loopback's LEVEL entries (the
+        # glue's GEN pin, board pin 0 -> uio[3], nothing wired) or the Pico's mark alone (its pulses
+        # on board pin 0 -> uio[3]; PEER 23 in the simulation). After the run, 'B' reads the store.
+        **{n: dict(pitw=n) for n in _pitw().TESTS},
     }
+
+
+def ws2812_entry(W):
+    """a WS2812 program's entry (bench_progs.Ws2812 or a variant of it): one frame + the latch low,
+    once; recorded on tb_t0 with its GRB feed (PEER 8: no peer, the pops are its own clock's).
+    uo_out[1] (9) -> J11 A20 (board pin 1), PP."""
+    return dict(gen=W.GEN, name=W.NAME, image=W.image,
+                ncyc=W.ncyc(),                                   # pre-low + frame + latch
+                t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(W.feed()),
+                                     "+FEEDHEX=%s" % _hexfeed(tmp, "ws_%s_feed.hex" % W.NAME.split(".")[0],
+                                                              W.feed())],
+                table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[])
+
+
+#: (B26, 12-15) programs REGISTERED AT RUN TIME: name -> entry. fpga/host/loop_ws2812.py registers the
+#: WS2812 program it builds from a sniff, then exports it through `fpga/host/bench.py export`'s own
+#: code (derive -> record on tb_t0), the path every bench program takes.
+EXTRA = {}
+
+
+def register(name, entry):
+    """add (or replace) a run-time program; refused if it would shadow a fixed one"""
+    if name in _programs() and name not in EXTRA:
+        raise ValueError("%s is a fixed program of bench_feed" % name)
+    EXTRA[name] = entry
 
 
 #: tb_onewire's tail after the feed is consumed (its `repeat (6400) @(negedge clk)`)
@@ -413,6 +473,83 @@ def lagged(pushes, lag):
     return list(pushes[:2]) + [(k + lag, t, b) for k, t, b in pushes[2:]]
 
 
+#: THE EDGE-PACED FEED (12-13; fpga/rtl/pe_bench_core.v PACE, docs/BENCH_SWITCHBOARD.md §2c).
+#: The glue counts the pacing pin's falls; it sees a fall PACE_L cycles after the chip's flop
+#: changed the pin (the registered pad, 2 synchroniser flops, the count) -- pushlog_mon's EDGE j
+#: is the chip's change, so the glue's edge time is j + PACE_L. An entry's offset is {N, d}:
+#: N in bits 23:12, d in bits 11:0.
+PACE_L, PACE_DW = 4, 12
+PACE_NMAX, PACE_DMAX = (1 << (24 - PACE_DW)) - 2, (1 << PACE_DW) - 1
+#: a push whose target is less than this before the next fall is moved onto that fall (N + 1,
+#: d = 0): the glue keeps only the LATEST edge's time, so an entry must never come up after the
+#: edge past its own (that is `late`); a board whose bit is a cycle or two shorter than the
+#: recording's still has PACE_GUARD - 14 cycles of room
+PACE_GUARD = 32
+#: the least d after a fall (N >= 1): the glue counts the fall at the edge it stamps e_t, and the
+#: feeder sees the new count one cycle later (rt = e_t + 1), so d = 0 would always be `late`
+#: (12-13: ina233's moved-onto-a-fall entries were, measured); 2 leaves a cycle to spare
+PACE_DMIN = 2
+#: the bench table's pacing bit (the glue's 'R' byte bit 7)
+PACE_BIT = 0x80
+
+
+def pace_table(table, pace):
+    """the routing table with the pacing pin's bit 7 set"""
+    t = list(table)
+    t[pace["board_pin"]] |= PACE_BIT
+    return t
+
+
+def edge_paced(pushes, falls, lag, ncyc, extra=0):
+    """THE EDGE-PACED SCHEDULE (12-13). The recorded pushes (k = cycles after the release) and the
+    pacing pin's falls on the same recording (pushlog_mon EDGE j ... 0) -> (entries, problems).
+    The prefill (pushes 0 .. LOOP_POINT-1, made before the program's first pop) keeps its
+    recorded cycle: N = 0, d = k (the time-paced entry, bit for bit). Every later push is LAGGED
+    as `lagged` (target k + lag + extra) and keyed to the LAST fall the glue has seen by then: N =
+    that fall's number (1-based), d = target - its glue time. On the board the push then follows
+    the fall it was recorded after, however late that fall comes: the drift does not accumulate.
+    The mark (end = the recording's end, as with_mark) is keyed the same way, d capped at
+    PACE_DMAX (the run ends <= 4095 cycles after the last fall it waits for). `extra` (a
+    must-fire): every push after the prefill that much later (< 0: earlier, kept >= 14 apart)."""
+    import bisect
+    seen = [j + PACE_L for j in falls]
+    p = []
+
+    def key(t, cap=False):
+        n = bisect.bisect_right(seen, t)
+        if n < len(seen) and seen[n] - t < PACE_GUARD:
+            t, n = seen[n], n + 1
+        if n and t - seen[n - 1] < PACE_DMIN:
+            t = seen[n - 1] + PACE_DMIN
+        d = t - (seen[n - 1] if n else 0)
+        if cap:
+            d = min(d, PACE_DMAX)
+        if n > PACE_NMAX or not 0 <= d <= PACE_DMAX:
+            p.append("target %d: edge %d, delay %d outside {%d bits, %d bits}"
+                     % (t, n, d, 24 - PACE_DW, PACE_DW))
+        return (n << PACE_DW) | (d & PACE_DMAX), t
+
+    ents, last = [], 0
+    for i, (k, tg, b) in enumerate(pushes):
+        tgt = k if i < LOOP_POINT else max(k + lag + extra, last + PUSH_CYC)   # extra < 0: kept in order
+        off, last = key(tgt)
+        ents.append((off, tg, b, 0))
+    end = max([ncyc, last + PUSH_CYC])
+    off, _t = key(end, cap=True)
+    ents.append((off, 0, 0, 1))
+    return ents, p
+
+
+def pace_split(off):
+    """an edge-paced offset -> (N, d)"""
+    return off >> PACE_DW, off & PACE_DMAX
+
+
+def edges_of(out, level=0):
+    """pushlog_mon's EDGE lines -> the cycles j of the changes to `level` (0: the falls)"""
+    return [int(j) for j, v in re.findall(r"^EDGE (\d+) (\d)$", out, re.M) if int(v) == level]
+
+
 def _hexfeed(tmp, name, f):
     p = os.path.join(tmp, name)
     with open(p, "w", encoding="ascii", newline="\n") as fh:
@@ -452,6 +589,7 @@ def problems(entries):
         p.append("%d entries > the buffer's %d" % (len(entries), FEED_N))
     prev_end = FIRST_OFF
     for i, (off, tag, byte, mark) in enumerate(entries):
+        lvl = tag == LVL                 # a LEVEL entry (the glue's GEN, 12-14): byte = the level
         if not 0 <= off <= OFF_MAX:
             p.append("entry %d: offset %d outside 24 bits" % (i, off))
         if off < prev_end:
@@ -459,9 +597,9 @@ def problems(entries):
                      % (i, off, prev_end))
         if mark and i != len(entries) - 1:
             p.append("entry %d: a mark that is not the last entry" % i)
-        if not (0 <= tag <= 3 and 0 <= byte <= 255):
+        if not ((0 <= tag <= 3 and 0 <= byte <= 255) or (lvl and byte in (0, 1) and not mark)):
             p.append("entry %d: tag %r / byte %r out of range" % (i, tag, byte))
-        prev_end = off + PUSH_CYC
+        prev_end = off + (LVL_CYC if lvl else PUSH_CYC)
     return p
 
 
@@ -539,14 +677,19 @@ def overfill(entries, n=4):
 END_RX_MARGIN = 300
 
 
-def end_at_rx(out, pushes, rx, n):
+def end_at_rx(out, pushes, rx, n, tail=None):
     """-> (ncyc, pushes, rx) cut at the n-th lane-0 RX's cycle + END_RX_MARGIN (tb_t0's
-    `RX <cyc> <data> <lane>`; its cycle origin is the PROG fall, as pushlog_mon's k)"""
+    `RX <cyc> <data> <lane>`; its cycle origin is the PROG fall, as pushlog_mon's k).
+    `tail` (12-17): the RUN ends that many cycles after the receive instead (a program whose
+    close -- the NACK clock + STOP of an SMBus read -- comes after its last receive: the INA233
+    run on the board 12-17 ended inside the NACK, no STOP on the wire); the PUSHES are still cut
+    at END_RX_MARGIN, so a longer tail never lets the next pass's prefetch in."""
     cyc = [int(c) for c, _d, ln in re.findall(r"^RX (\d+) (\d+) (\d+)$", out, re.M) if ln == "0"]
     if len(cyc) < n:
         raise RuntimeError("the recording received %d lane-0 bytes, end_rx wants %d" % (len(cyc), n))
-    end = cyc[n - 1] + END_RX_MARGIN
-    return end, [x for x in pushes if x[0] + PUSH_CYC <= end], rx[:n]
+    cut = cyc[n - 1] + END_RX_MARGIN
+    end = cyc[n - 1] + max(END_RX_MARGIN, tail or 0)
+    return end, [x for x in pushes if x[0] + PUSH_CYC <= cut], rx[:n]
 
 
 def extend(pushes, X):
@@ -592,11 +735,42 @@ def fill_data(entries, slots, data):
     return out
 
 
+def _pitw():
+    sys.path.insert(0, os.path.join(ROOT, "fpga", "host"))
+    import pitw                          # noqa: E402
+    return pitw
+
+
+def pitw_segfile(tmp, test):
+    """PEER 23's segments: "<level> <picoseconds>" per line (the Pico's PIO counts at 150 MHz)"""
+    W = _pitw()
+    path = os.path.join(tmp, "pwseg_%s.txt" % test["step"])
+    with open(path, "w", encoding="ascii", newline="\n") as fh:
+        fh.write("".join("%d %.3f\n" % (l, n * 1e12 / W.PIO_HZ) for l, n in test["segs"]))
+    return path
+
+
+def _derive_pitw(name, tmp, vvp):
+    W = _pitw()
+    t = W.TESTS[name]
+    img = T.write("run_bench_core", tmp, "bench_%s.hex" % name, W.image(t))
+    entries = W.feed_entries(t)
+    plus = ["+RBK=1"]
+    if t["src"] == "pico":
+        plus += ["+PEER=23", "+PWPIN=%d" % W.BOARD_PIN_PICO, "+PWSEG=%s" % pitw_segfile(tmp, t)]
+    return dict(img=img, entries=entries, problems=problems(entries), ncyc=entries[-1][0],
+                table=W.table(t), bench_plus=plus, direct_rx=[], direct_out="", vvp=vvp, lag=0,
+                raw_pushes=[], data_slots=[], data_pos=None, loop_point=None,
+                rx_only=t["src"] == "pico", pitw=name)
+
+
 def derive(prog, tmp, vvp=None):
     """Write the program's image (under its own runner's scratch-generator id), record its push
     schedule on tb_t0, and return what the switchboard run needs."""
     P = _programs()[prog]
     extra = {}
+    if "pitw" in P:                      # a PIT width test (fpga/host/pitw.py): computed, no recording
+        return _derive_pitw(P["pitw"], tmp, vvp)
     if "phases_of" in P:                 # phases that are whole programs of their own (own image)
         phs = []
         for sub, wait in P["phases_of"]:
@@ -648,12 +822,15 @@ def derive(prog, tmp, vvp=None):
             vvp = os.path.join(tmp, "t0_pushlog.vvp")
             build_logger(vvp)
         ncyc = P["ncyc"]
-        pushes, out, rx = record(vvp, img, ncyc, P["t0_plus"](tmp))
+        plus = P["t0_plus"](tmp)
+        if P.get("pace"):
+            plus = plus + ["+EDGEPIN=%d" % P["pace"]["chip_pin"]]   # the pacing pin's changes
+        pushes, out, rx = record(vvp, img, ncyc, plus)
         if P.get("end_rx"):
             # END THE RUN right after the program's last wanted receive (+ END_RX_MARGIN): the
             # recording ran longer, and the pushes past that point (the next pass's prefetch)
             # are dropped, so the bench run does not start another pass's frames
-            ncyc, pushes, rx = end_at_rx(out, pushes, rx, P["end_rx"])
+            ncyc, pushes, rx = end_at_rx(out, pushes, rx, P["end_rx"], P.get("end_tail"))
     loop_point = None
     if P.get("extend"):
         pushes, ep = extend(pushes, P["extend"])
@@ -667,8 +844,19 @@ def derive(prog, tmp, vvp=None):
         entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
     slots, sp = data_slots(pushes, P)
     sp += extra.get("loop_problems", []) + extra.get("extend_problems", [])
+    table = P["table"]
+    if P.get("pace"):
+        # EDGE-PACED: the time-paced schedule is kept (`entries_time`, the must-fire's old feed)
+        falls = edges_of(out, 0)
+        if not falls:
+            sp.append("pace: the recording shows no fall of chip pin %d" % P["pace"]["chip_pin"])
+        ep, epp = edge_paced(pushes, falls, P.get("lag", 0), ncyc)
+        sp += ["pace: " + x for x in epp]
+        extra.update(entries_time=entries, table_time=list(table), pace=dict(P["pace"]),
+                     pace_falls=falls)
+        entries, table = ep, pace_table(table, P["pace"])
     d = dict(img=img, entries=entries, problems=problems(entries) + sp, ncyc=ncyc,
-             table=P["table"], bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
+             table=table, bench_plus=P["bench_plus"], direct_rx=rx, direct_out=out,
              vvp=vvp, lag=P.get("lag", 0), raw_pushes=pushes, data_slots=slots,
              data_pos=P.get("data_pos"), loop_point=loop_point, data_mask=P.get("data_mask"))
     d.update(extra)
@@ -684,8 +872,11 @@ def main():
     d = derive(a.program, tmp)
     path = write_hex(os.path.join(a.out or tmp, "%s_feed.hex" % a.program), d["entries"])
     n = len(d["entries"])
-    print("%s: %d pushes + 1 mark at %d; first offsets %s; feed %s"
-          % (a.program, n - 1, d["entries"][-1][0], [e[0] for e in d["entries"][:4]], path))
+    sh = (lambda o: "%d+%d" % pace_split(o)) if d.get("pace") else (lambda o: "%d" % o)
+    print("%s: %d pushes + 1 mark at %s; first offsets %s; %s; feed %s"
+          % (a.program, n - 1, sh(d["entries"][-1][0]), [sh(e[0]) for e in d["entries"][:4]],
+             "EDGE-PACED {fall N + d} on board pin %d" % d["pace"]["board_pin"] if d.get("pace")
+             else "time-paced", path))
     for x in d["problems"]:
         print("  *** " + x)
     return 1 if d["problems"] or n < 2 else 0

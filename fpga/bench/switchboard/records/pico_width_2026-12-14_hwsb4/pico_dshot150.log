@@ -1,0 +1,2 @@
+PULSE-SWEEP step dshot150: 192 segments, pattern 6000.0 us, 30 s, DMA-fed
+PULSE-SWEEP done: 5000 patterns, stall 1  *** the FIFO ran dry: a segment was stretched -- this run does not count

@@ -1,0 +1,71 @@
+{
+  "program": "pitw_t1_part_esc300_s2",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 4566240,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_t1_part_esc300_s2",
+    "src": "pico",
+    "s": 2,
+    "budget_b": 18,
+    "wire": 3,
+    "expect": {
+      "kind": "BIN",
+      "L": 1,
+      "lo": [
+        75.2
+      ],
+      "hi": [
+        150.0
+      ]
+    },
+    "pico_step": "esc_safe300",
+    "mark_cycles": 4566240,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
+    "what": "a real ESC's signal line, DShot300 stop + beacon frames (no throttle), s 2: BIN (40 / 40)",
+    "part": "esc"
+  }
+}

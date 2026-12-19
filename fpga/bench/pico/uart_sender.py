@@ -1,5 +1,6 @@
 # uart_sender.py -- the Pico 2 as the UART SENDER for HW-15 (UART receive at 0 / +-3 / +-5 % baud)
-# and its faults (a bad stop bit, a break). MicroPython 1.29, RP2350. Desk-written 12-11, NOT RUN.
+# and its faults (a bad stop bit, a break). MicroPython 1.29, RP2350. Desk-written 12-11;
+# DRY-RUN-VERIFIED on the Pico 12-15 (no bench run yet).
 #
 # A PIO state machine sends 8N1 LSB first at 115200 x (1 + err): the SM runs at 8 x the bit rate
 # (each bit = 8 SM cycles), so the bit time is set by the SM's fractional clock divider: at a
@@ -10,9 +11,10 @@
 # by GAP_BITS idle bits: the chip pushes two bytes a frame to the PC at 115200, so the line must
 # be at most half busy (10 + 20 bits = 1/3).
 #
-# WIRING (sheet `uartrx`): GP0 (Pico pin 1, breadboard row 2) -> 1 kohm -> J11 B20 (board pin 0);
-# Pico GND (pin 3, row 4... use pin 38, right row 4) -> J11 pin 1. The 1 k limits the current if
-# the pin were ever driven by the board (it is IN in the table). NO 3V3 connection (rule S1).
+# WIRING (sheets B9 `uartrx` / B9b `uartrec`): GP0 (Pico pin 1, left row 2) -> jumper -> row 25
+# -> 1 kohm -> row 28 <- J11 B20 (board pin 0); Pico GND (pin 3, left row 4) <- J11 pin 1. The 1 k
+# limits the current if the pin were ever driven by the board (it is IN in the table). NO 3V3
+# connection (rule S1).
 #
 # RUN:  mpremote connect COM4 cp fpga/bench/pico/uart_sender.py :uart_sender.py
 #       mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=3, seconds=20)"
@@ -20,7 +22,8 @@
 # MODES: main(err_pct=0|3|-3|5|-5, seconds, mode='ok'|'badstop'|'break', gap=20|30)
 #   +-5 % is the RECOVERED receive's (config `uartrec`, gap=30); `uartrx` (plain 8N1) is +-3 %.
 #   'badstop'  every 50th frame has stop = 0 (a framing error the chip's stop byte must show)
-#   'break'    every 50th frame is replaced by a BREAK: the line low for 2 frame times
+#   'break'    a BREAK (the line low for 2 frame times) is INSERTED before every 50th frame; that
+#              frame is still sent after it, so the byte sequence is not interrupted
 import rp2
 import time
 from machine import Pin, freq

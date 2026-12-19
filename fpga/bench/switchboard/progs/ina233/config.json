@@ -36,7 +36,7 @@
       0
     ]
   ],
-  "run_cycles": 145504,
+  "run_cycles": 147012,
   "pushes": 21,
   "expect_pc": null,
   "part_judge": "ina233",
@@ -50,5 +50,11 @@
     127
   ],
   "sim_pc": "00 00 00 00 00 00 00 00 CC 0C 57 AE 5C B8 70 E0 C0 80 00 CC 0C A6",
-  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules."
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "pace": {
+    "board_pin": 0,
+    "chip_pin": 1,
+    "edge": "fall",
+    "offsets": "N[23:12] = the glue's fall count, d[11:0] = cycles after it (N = 0: the release)"
+  }
 }

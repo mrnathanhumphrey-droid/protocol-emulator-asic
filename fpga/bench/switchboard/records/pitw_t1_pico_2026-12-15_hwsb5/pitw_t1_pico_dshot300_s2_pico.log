@@ -1,0 +1,2 @@
+PULSE-SWEEP step dshot300: 192 segments, pattern 3000.0 us, 20 s, DMA-fed
+PULSE-SWEEP done: 6666 patterns, stall 0

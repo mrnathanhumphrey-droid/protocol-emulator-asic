@@ -1,0 +1,86 @@
+{
+  "program": "nec_rx",
+  "config": "fpga/bench/switchboard/progs/nec_rx/config.json",
+  "config_sha256": "71be60dff01c89b6993f9c6c45d60287bb54b808ba1f772172d70b44ea28592c",
+  "when": "2026-12-14T22:21:27",
+  "port": "COM6",
+  "provenance": {
+    "commit": "ab36531b5c3e6ca24f1ad87cfa42fa0346a48106",
+    "branch": "a2/bench",
+    "src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "22e70831249e6ef64c219476e43a091f579324a2b1536c96b6f76027e8b14f17",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-14_hwsb4_reload3.out",
+    "sha256": "62ff72117d8ce9738daff068414f0fd432974f9b8b152bdfb0028415d698066c",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "1e574a9e1c4d2ae5feba124a5e9be5b4ce39affd8e954e370e7d088fd43ceaf0",
+  "feed_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "feed_template_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "data_written": null,
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "f0fff0fff0fff0fff0fff0fff0fff0f0fff0f0f0f0fff0f0f0fff0f07ff07ff87f78f87ff8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0100000000000000feffffffe1e1e1e1e1e1f0f0f0fff0fff0fff0fff0fff0fff0fff0fff0fff0f0fff0f0f0f0fff0f0f0ff70f87ff87ff87f78f87ff8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0100000000000000feffffffe1e1e1e1e1f0f0f0f0fff0fff0fff0fff0fff0fff0fff0fff0fff0f0fff0f0f0f0fff070f87f78f87ff87ff87f78f87ff8ffffffffffffffffffffffffffffffffffffff",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 100,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "nec_rx": {
+      "frames": 2,
+      "repeats": 0,
+      "good": 2,
+      "samples": 1984
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null
+}

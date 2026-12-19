@@ -13,12 +13,16 @@
 # into its RX FIFO (an `in_` from the RXD pin), so the script gets the whole frame as the bus
 # saw it, and the ACK slot's sample is one of them.
 #
-# WIRING (sheet `can_ack`, plus the second transceiver): Pico GP2 -> transceiver 2 D (TXD);
-# transceiver 2 R (RXD) -> Pico GP3; transceiver 2 VCC <- J11 3V3 (NOT the Pico's 3V3: rule S1 --
-# or, if powered from the Pico, then NOT from J11: one source per module); GND common; its CANH /
-# CANL onto the same bus as the chip's transceiver.
-# RUN:  mpremote connect COM4 cp fpga/bench/pico/can_frames.py :can_frames.py
-#       mpremote connect COM4 exec "import can_frames; can_frames.main('ok', 10)"
+# WIRING (sheet B10 `can_ack`, setup 2; config `can_frames`): Pico GP2 (pin 4, LEFT row 5) -> row 31
+# = transceiver 2 D (TXD), 4.7k from row 31 to J11 3V3; transceiver 2 R (RXD) -> row 32 -> Pico GP3
+# (pin 5, LEFT row 6); transceiver 2 VCC <- J11 3V3 (NEVER the Pico's 3V3: rule S1); Pico GND (pin 3,
+# LEFT row 4) to the GND row; its CANH / CANL onto the same bus rows as the chip's transceiver.
+# RUN (the Pico FIRST, with n large enough to outlast the chip's 279.6 ms window):
+#       mpremote connect COM4 cp fpga/bench/pico/can_frames.py :can_frames.py
+#       mpremote connect COM4 exec "import can_frames; can_frames.main('ok', 1000)"
+#   (a frame every ~10 ms for ~10 s), then `bench.py run` the can_frames config within those ~10 s
+#   (--fault <mode> for every mode but 'ok'). Only the ~25 frames inside the run can be ACKed: the
+#   rest print `ACK no ... *** UNEXPECTED` (nothing else ACKs with the dongle in LISTEN-ONLY).
 # MODES: 'ok' | 'badcrc' (a data bit flipped after the CRC was computed) | 'stuff' (6 equal bits)
 #        | 'fast' (+1.5 % bit rate) | 'slow' (-1.5 %)
 import rp2

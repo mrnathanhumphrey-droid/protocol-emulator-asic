@@ -1,11 +1,13 @@
 # vcheck.py -- THE BENCH VOLTMETER (no multimeter on the bench): the Pico 2's ADC0 (GP26, pin 31,
 # breadboard row 11, right side) through a 2:1 divider reads a line up to ~6.6 V.
 #
-# WIRING (HW_BENCH safety rule S3; the module powered, NOTHING of it connected to an FPGA pad):
-#   the line under test -- 10k -- row X -- 10k -- Pico GND (pin 38, row 4)
-#   row X -- GP26 (pin 31, row 11)
-#   the module's GND -- Pico GND (pin 38, row 4)
-# Two EQUAL resistors (10k + 10k; any equal pair 4.7k..100k): V_line = 2 x V_adc.
+# WIRING (HW_BENCH safety rule S3, the VCHECK block of §9; the module powered, NOTHING of it
+# connected to an FPGA pad):
+#   the line under test -- jumper -- row 57 -- R -- row 60 -- R -- row 63
+#   row 60 -- jumper -- GP26 (pin 31, RIGHT row 11)
+#   row 63 -- jumper -- Pico GND (pin 38, RIGHT row 4); the module's GND row -- jumper -- row 63
+# Two EQUAL resistors: V_line = 2 x V_adc. 10k + 10k on a DRIVEN line; 100k + 100k on a line with a
+# PULL-UP (the 10k pair loads it with 20k: a 10k pull-up to 5 V would read 3.3 V, "OK" -- wrong).
 # ⛔ The Pico's 3V3 (pin 36, row 6) is never wired to the module or the board.
 #
 # Run: mpremote connect COM4 run fpga/bench/pico/vcheck.py

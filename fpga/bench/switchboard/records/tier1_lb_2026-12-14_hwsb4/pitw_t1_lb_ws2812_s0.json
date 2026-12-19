@@ -1,0 +1,183 @@
+{
+  "program": "pitw_t1_lb_ws2812_s0",
+  "config": "fpga/bench/switchboard/progs/pitw_t1_lb_ws2812_s0/config.json",
+  "config_sha256": "75c71531107ae3b8ff9cc94477c45618b039ed5b3be4c2f3e061ddedea1189dd",
+  "when": "2026-12-14T13:49:32",
+  "port": "COM6",
+  "provenance": {
+    "commit": "e4e853ce69fda2201d687977808759e27799a742",
+    "branch": "HEAD",
+    "src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "pa100t_bench.bit",
+  "bitstream_sha256": "22e70831249e6ef64c219476e43a091f579324a2b1536c96b6f76027e8b14f17",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-14_hwsb4.log",
+    "sha256": "651579ae369dfe25f3c0bf377611d6d405d9e430b640f9780627f10722f77e16",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": {
+    "file": "vivado_hwsb4.log",
+    "sha256": "95db1c473c2c46dc8a46555af8d39d55a3e05db709b12859f6564b556450c80c",
+    "lines": [
+      "PE_BENCH: src tree d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 54659d202e2607f3607bc9b06445594da473cb8c",
+      "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+      "PE_BENCH: setup WNS = 1.659 ns, hold WHS = 0.063 ns",
+      "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+      "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+      "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+      "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+      "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+      "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+      "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+      "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+      "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+      "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+      "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+      "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+      "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+      "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+      "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+      "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-14 10:05:04)"
+    ],
+    "build_src_tree": "d6b4fcc7e34c67873c99b5ec9ca4c5179ab09bde"
+  },
+  "image_sha256": "2cf55209f7386c6db170f74eba2eb377daffda11178272e98caf930714e1c0cc",
+  "feed_sha256": "2e8d9429af46ebda98c720eb65f0a852ab66f29bf529cabe3f4bdb073bc093c9",
+  "feed_template_sha256": "2e8d9429af46ebda98c720eb65f0a852ab66f29bf529cabe3f4bdb073bc093c9",
+  "data_written": null,
+  "table": [
+    0,
+    0,
+    83,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=IN:3 +GEN, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pitw": {
+    "store": "080f00000000000000000000000000000000000000000000000000004090534e00000000000000080000000000000000000000000000000000000000000000000000000000004200019000168f8f0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000060000000000000008003308001808003308001808003308003008001b0800180800330800180800330800180800330863010cc218041b0860106c218041b083010cc20c0433083010cc20c0433083010cc20c04330860106c20c0433083010cc20c0433083010cc20c0433083010cc218041b083010cc20c0433083010cc20c0433083010cc20c0433083010cc20c0433083010cc218041b083010cc20c0433083010cc20c0433083010cc218041b0860106c218041b0860106c20c0433083010cc20c0433083010cc20c0433083010cc218041b0860106c20c0433083010cc218041b0860106c218041b0860106c20c0433083010cc218041b0860106c20c0433083010cc20c0433083010cc20c0433083010cc218041b0860106c218041b0860100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "results": {
+      "s": 0,
+      "truncated": false,
+      "b2_mid": 0,
+      "records": 16528,
+      "wires": {
+        "0": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "1": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "2": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "3": {
+          "cls": 2,
+          "why": 0,
+          "cond": 1,
+          "raw": "4200019000168f8f0000"
+        },
+        "4": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "5": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "6": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        },
+        "7": {
+          "cls": 0,
+          "why": 0,
+          "cond": 0,
+          "raw": "00000000000000000000"
+        }
+      }
+    },
+    "judge": {
+      "s": 0,
+      "truncated": false,
+      "wire": 3,
+      "record": "4200019000168f8f0000",
+      "width": null,
+      "claim": "MANCHESTER",
+      "verdict": "v2's MANCHESTER claims the wire",
+      "selfcheck": "n/a: wire(s) [3] hold a v2 data class; stage 3's second capture re-used the capture area"
+    },
+    "sim_record": "4200019000168f8f0000"
+  },
+  "pc_bytes": "",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      0,
+      0,
+      83,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 145,
+    "img_ck": 72,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null
+}

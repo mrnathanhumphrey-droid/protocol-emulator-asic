@@ -1,0 +1,78 @@
+{
+  "program": "pitw_t1_part_tle4998_s6",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 3841240,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_t1_part_tle4998_s6",
+    "src": "pico",
+    "s": 6,
+    "budget_b": 18,
+    "wire": 3,
+    "expect": {
+      "kind": "VAL",
+      "L": 1,
+      "V2": 1,
+      "wmin": [
+        864.0000000000002,
+        4967.999999999999
+      ],
+      "wmax": [
+        7344.000000000002,
+        165887.99999999997
+      ],
+      "tmin": [
+        1728.0000000000005,
+        5831.999999999999
+      ]
+    },
+    "pico_step": "sent3us",
+    "mark_cycles": 3841240,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
+    "what": "a TLE4998S3's own SENT output (its tick within +-20 % of 3 us; a pause pulse allowed), s 6: VAL V2 (66 / 66 map points, low 4 or 5 ticks)",
+    "part": "tle4998"
+  }
+}

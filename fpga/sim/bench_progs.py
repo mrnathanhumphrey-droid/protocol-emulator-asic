@@ -13,6 +13,7 @@ test/t0_common, model/pe_proto) so every structural refusal of the ISA applies.
 PROGRAMS
   i2cfram   MB85RC256V (Adafruit #1895, 7-bit address 0x50, a TWO-byte memory address):
             T1  write       S A0 a 00 a 10 a D0 a D1 a D2 a D3 a P
+                (12-13: then one more d of bus-free time: t_BUF ~10 us, margin for a 10k pull-up's rise)
             T2  random read S A0 a 00 a 10 a Sr A1 a [D0] A [D1] A [D2] A [D3] N P
             then the lane PARKS (one pass; no repeat, no idle bytes). The four data bytes are
             the feed's DATA SLOTS: `bench.py run` writes fresh random bytes into them for every
@@ -58,6 +59,12 @@ class I2CFram:
     def actions(cls):
         m = P.I2C(cls.SDA, cls.SCL, cls.D, nc_count=0)
         a = m.transaction([("write", 3 + cls.NDATA)], loop=False)
+        # T_BUF MARGIN (12-13): one more d of bus-free time between T1's STOP and T2's START (a
+        # no-op LEVEL on no pin, sr_guard's idiom). The chip times t_BUF from its OWN release of
+        # SDA; on the bus it is measured from SDA's rise through the threshold, which a 10k pull-up
+        # delays ~37 cycles (617 ns): 5033 - 617 = 4417 ns < UM10204's 4700 (measured on the
+        # switchboard arm i2cfram_r10k). With 2 d it is ~10 us, ~8.2 us at three times that rise.
+        a += [(P.OP_LEVEL, P.PIN_NONE, 0, cls.D, 0, 0)]
         a += m.transaction([("write", 3), ("read", cls.NDATA)], loop=False)
         return a
 
@@ -544,9 +551,20 @@ class NecCarrierFull:
         want = NEC.frame_units()
         got, per = cls.envelope_units(dump, len(want))
         p = []
-        halves = [x for x in (per or []) if x < 2 * NEC.HALF]
-        if not halves or any(abs(x - NEC.HALF) > 2 for x in halves):
-            p.append("carrier half-periods %s, want 790 +- 2" % sorted(set(halves))[:6])
+        # THE CARRIER: full periods (rise to rise) 2 x 790 +- 6 cycles, run_nec.carrier_judge's
+        # rule (A8). On the bench the pad is OFF (pulled low by the LED) until 'G' and the chip's
+        # pin idles HIGH, so the first rise is the pad turning on, not the carrier: rises before
+        # the stream's first fall are not periods (the sim's pin already idles high: none there).
+        # Half-periods are not judged one by one: at 100 MHz the analyser's edge on the LED's
+        # load moves +-40 ns (2.4 cycles) in short/long pairs whose sum stays 1580 (12-14 bench).
+        with open(dump, "rb") as fh:
+            v = [(b >> 1) & 1 for b in fh.read()]
+        falls = [i for i in range(1, len(v)) if v[i - 1] and not v[i]]
+        rises = [i for i in range(1, len(v)) if v[i] and not v[i - 1] and falls and i > falls[0]]
+        fper = [y - x for x, y in zip(rises, rises[1:]) if y - x < 4 * NEC.HALF]
+        if not fper or any(abs(x - 2 * NEC.HALF) > 6 for x in fper):
+            p.append("carrier periods %s, want %d +- 6"
+                     % (sorted(set(fper))[:6], 2 * NEC.HALF))
         if got != want:
             k = next((i for i, (x, y) in enumerate(zip(got, want)) if x != y), len(got))
             p.append("envelope unit %d is %s, want %s (%d units decoded)"
@@ -564,7 +582,19 @@ class NecCarrierFull:
         with open(ep, "wb") as fh:
             fh.write(bytes(env))
         sp, txt = NEC.nec_judge(ep)
-        return p + sp, dict(units=len(got), sigrok=txt[:6])
+        det = dict(units=len(got), sigrok=txt[:6], carrier_periods=len(fper),
+                   carrier_mean=round(sum(fper) / len(fper), 3) if fper else None)
+        # THE RECEIVER (validation): a TSOP's OUT on dump bit 0 (capture_judge maps it there when
+        # the capture has a second probe), active LOW -> sigrok ir_nec: leader, 00 / 45
+        rx = [b & 1 for b in raw]
+        if any(x != rx[0] for x in rx):
+            rp = os.path.join(tmp, "nec_rx_env.bin")
+            with open(rp, "wb") as fh:
+                fh.write(bytes(0 if x else 2 for x in rx))
+            rq, rtxt = NEC.nec_judge(rp)
+            p += ["receiver: " + x for x in rq]
+            det["receiver_sigrok"] = [t for t in rtxt if "ddress" in t or "ommand" in t][:4]
+        return p + sp, det
 
 
 class NecReceive:
@@ -613,9 +643,11 @@ class UartRx:
     ..., 8N1, each frame followed by GAP_BITS idle bits -- the chip pushes TWO bytes a frame
     (the data, then {stop, d7..d1}), so the PC link at 115200 needs the line at most 1/2 busy:
     10 + 20 idle bits a frame = 1/3, the glue's FIFO never fills.
-    Judge (part_judges.uart_rx): the pairs; every stop bit 1 (a framing error is reported, and in
-    the badstop fault exactly ONE is wanted); the data bytes = the pattern, consecutive (k + 1
-    each), the first pair skipped if the window opened mid-frame."""
+    Judge (part_judges.uart_rx): the pairs; every stop bit 1 (a framing error is reported); the data
+    bytes = the pattern, consecutive (k + 1 each), the first pair skipped if the window opened
+    mid-frame. The faults (`bench.py run --fault badstop | break`, 12-15): every framing error / BREAK
+    record (00 00: the edge ARM fires once in the 60-bit low) on the Pico's 50-frame lattice, about
+    frames / 50 of them, the pattern unbroken across them (part_judges._uart_judge)."""
     GEN = "run_uartrx"
     NAME = "uart_bench_rx.hex"
     GAP_BITS = 20
@@ -1011,6 +1043,12 @@ class ClockOut:
     PIN = I.UO1
     HALF = 30000
     PERIOD = 60000
+    # THE START-UP HIGH (12-15): the FIRST high after release is longer than HALF -- the program's
+    # start (the pin is up from the release; the first wait runs after the lane's start-up). Measured
+    # on run_bench_core's clockout arm (V21-9): 30,122 cycles from the dump's start (one cycle after
+    # the release), every later high exactly 30,000. The HW-SB5 capture (12-15) shows the same:
+    # first high 5,020 samples at 10 MHz (= 30,120 +- 6 cycles). Deterministic, so JUDGED (not skipped).
+    START_HIGH = 30122
 
     @classmethod
     def program(cls):
@@ -1058,9 +1096,32 @@ class Ws2812:
     WIN = {"T0H": ((220, 380), (250, 550)), "T1H": ((580, 1000), (650, 950)),
            "T0L": ((580, 1000), (700, 1000)), "T1L": ((580, 1000), (300, 600))}
 
+    #: the latch (and the pre-frame low) in cycles; None = LATCH_US x 60 (the B14 program's 19,200)
+    LATCH_CYC = None
+
+    @classmethod
+    def latch_cycles(cls):
+        return cls.LATCH_CYC if cls.LATCH_CYC is not None else cls.LATCH_US * 60
+
+    @classmethod
+    def ncyc(cls):
+        """the recording's / the bench run's length: the pre-frame low, the frame, the latch, 3,000"""
+        return 3 * len(cls.COLOURS) * cls.BYTE + 2 * cls.latch_cycles() + 3000
+
+    @classmethod
+    def variant(cls, name, slots, colours, latch_cycles, hexname):
+        """(B26, 12-15) THE SAME PROGRAM with other numbers: the symbol generator's slots [a, d, c]
+        (A = [HIGH, D, LOW]: T0H a, T1H a + d, the bit a + d + c; each 1..63, SYMDEF's own check),
+        the pixels' (r, g, b), the latch in cycles. fpga/host/loop_ws2812.py builds one from a sniff.
+        The class's both-tables `judge` is B14's rule; a variant is judged by loop_ws2812 per table."""
+        slots = tuple(int(x) for x in slots)
+        return type(name, (cls,), dict(NAME=hexname, SLOTS=slots, BIT=sum(slots), BYTE=8 * sum(slots),
+                                       COLOURS=[tuple(int(v) for v in c) for c in colours],
+                                       LATCH_CYC=int(latch_cycles)))
+
     @classmethod
     def feed(cls):
-        """GRB per pixel (the WS2812's order), 24 bytes"""
+        """GRB per pixel (the WS2812's order), 3 bytes a pixel (B14: 24 bytes)"""
         out = []
         for r, g, b in cls.COLOURS:
             out += [g, r, b]
@@ -1072,13 +1133,15 @@ class Ws2812:
         # uo_out idles HIGH after the load (12-11 sim: a 4 us high before bit 0): drive DIN LOW and
         # hold it LATCH_US first -- a clean reset before the frame
         p = [I.act(I.OP_LEVEL, cls.PIN, 0, 20)]
-        p += E.wait_words(cls.LATCH_US * 60, len(p))
+        p += E.wait_words(cls.latch_cycles(), len(p))
         p += I.act_symdef(list(cls.SLOTS), [I.SG_HIGH, I.SG_D, I.SG_LOW], [I.SG_LOW] * 3, 0, 0, cls.LAT)
         ser = lambda d: I.act_ser(cls.PIN, I.UO2, 8, d)
-        p += [ser(cls.BYTE)] * 24
-        latch = cls.LATCH_US * 60
+        p += [ser(cls.BYTE)] * (3 * len(cls.COLOURS))
+        latch = cls.latch_cycles()
         while latch > 0:
             x = min(latch, 1000)
+            if 0 < latch - x < 20:              # no LEVEL shorter than 20 cycles (as DShot600's rest)
+                x = latch - 20
             p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
             latch -= x
         return p
@@ -1144,6 +1207,30 @@ class Ws2812:
                      % (k, bits[k] if k < len(bits) else None, want[k] if k < len(want) else None,
                         len(bits), len(want)))
         return p, dict(bits=len(bits), pre_frame_high_ns=pre)
+
+
+class Ws2812Sk6812(Ws2812):
+    """(B14, 12-16, Nathan) THE SAME FRAME, timed for THE STICK ON THE BENCH: Adafruit 1426, SKC6812
+    LEDs (no longer unverified). Ws2812's both-tables timing (T1L 583 ns inside a 580-600 ns overlap)
+    left 3 ns of margin, below what the bench analyser can resolve: HW-SB5 12-16 decoded all 192 bits
+    right but measured T1L 560-567 ns (records/ws2812_2026-12-16_hwsb5.json). Slots [18, 18, 36]:
+    T0H 18 (300 ns), T1H 36 (600), T0L 54 (900), T1L 36 (600), a bit 72 (1,200 ns) -- each in the
+    middle of the SK6812 RGB 5050 datasheet's window (T0H 150-450, T1H 450-750, T0L 750-1050, T1L
+    450-750 ns, RES >= 80 us), +-150 ns of margin. The latch stays 320 us. Judged on ONE table: the
+    SK6812's. Ws2812 itself is unchanged (tier1's chipws replays it cycle for cycle)."""
+    NAME = "bench_ws2812_sk.hex"
+    SLOTS = (18, 18, 36)
+    BIT = sum(SLOTS)                    # 72
+    BYTE = 8 * BIT                      # 576
+    WIN = {"T0H": ((150, 450),), "T1H": ((450, 750),), "T0L": ((750, 1050),), "T1L": ((450, 750),)}
+
+
+class Ws2812Dark(Ws2812Sk6812):
+    """(B14 / B26, 12-16, Nathan) GO DARK: the SK6812-timed frame (Ws2812Sk6812's slots) with all 8
+    pixels 000000 -- every LED latches OFF. Run before a stick test (B26's stage 0) so whatever lights
+    afterwards came from that run alone. Judged as Ws2812Sk6812: 192 zero bits in the SK6812 windows."""
+    NAME = "bench_ws2812_dark.hex"
+    COLOURS = [(0, 0, 0)] * 8
 
 
 # ================================================================ SPI target (HW-6)
@@ -1233,7 +1320,8 @@ class UartRec:
     5 %). RX = uio[3] <- J11 B20 (board 0, IN). No feed: a window. The PC link: 3 bytes a frame at
     115200 -> the sender leaves >= 30 bit times a frame (GAP_BITS 30: uart_sender.py gap=30).
     Judge (part_judges.uart_rec): start sample 0, stop sample 1 (a framing error is reported: the
-    badstop / break faults want them), the data the sender's pattern, consecutive."""
+    badstop / break faults want them, on the Pico's 50-frame lattice: part_judges._uart_judge), the
+    data the sender's pattern, consecutive."""
     GEN = "run_bench_core"
     NAME = "bench_uart_rec.hex"
     RX, LANE = 3, 1
@@ -1431,4 +1519,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

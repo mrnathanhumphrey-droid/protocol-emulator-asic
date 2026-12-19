@@ -1,0 +1,60 @@
+{
+  "program": "pitw_pico_edge_in_s3",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 1486864,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_pico_edge_in_s3",
+    "src": "pico",
+    "s": 3,
+    "budget_b": 15,
+    "wire": 3,
+    "expect": null,
+    "pico_step": "edge_in_s3",
+    "mark_cycles": 1486864,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16"
+  }
+}

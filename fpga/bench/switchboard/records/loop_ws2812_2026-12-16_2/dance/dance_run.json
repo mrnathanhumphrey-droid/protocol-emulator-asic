@@ -1,0 +1,258 @@
+{
+  "program": "loop_ws2812_dance",
+  "config": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/dance/config.json",
+  "config_sha256": "a61761099fb1509eaf61a19b27a630a960370908e70e90905022855191d35caa",
+  "when": "2026-12-16T22:46:21",
+  "port": "COM6",
+  "provenance": {
+    "commit": "d96025a06b7a2bc34ece46ae495c25f9ca2ed8cf",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-15_hwsb5.out",
+    "sha256": "55433603aed5d0bef212c053a94d8743aac29383bb2cad0afd5bead36e37e12a",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": {
+    "file": "fpga/build/pa100t_bench/vivado_hwsb5.log",
+    "sha256": "2b23306acb656ff419a2dc4cbc5a07c7200c00e209143cbf2848e736edfd1326",
+    "lines": [
+      "PE_BENCH: src tree 1bc3a29bb527d930431cd4936b1e86eb9d5a1c99 glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 9ad90f8ece2638d688568af67232361eec3ee1d9",
+      "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+      "PE_BENCH: setup WNS = 2.643 ns, hold WHS = 0.053 ns",
+      "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+      "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+      "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+      "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+      "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+      "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+      "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+      "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+      "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+      "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+      "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+      "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+      "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+      "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+      "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+      "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+    ],
+    "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
+  },
+  "image_sha256": "647b953f618d29f9c9a5d4de1fb860a9e05b0f91da09d6769108a474bbec819d",
+  "feed_sha256": "f4a4a54dafbb9eb0e53731c8d0b0b9b7dd0b0a7adf1fa59d378c41e8fa8d03be",
+  "feed_template_sha256": "f4a4a54dafbb9eb0e53731c8d0b0b9b7dd0b0a7adf1fa59d378c41e8fa8d03be",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": {
+    "step": "b26"
+  },
+  "table": [
+    0,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 20.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/loop_ws2812_2026-12-16_dance.dsl",
+    "sha256": "46ed29d997aac4841fd4f56676260d7e964ab074ed3f1e320d74b1fc1d8638f1",
+    "samplerate_hz": 100000000.0,
+    "problems": [],
+    "tables": [
+      "WS2812B",
+      "SK6812"
+    ],
+    "chip_frames": 314,
+    "frame_order": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "steps_in_order": 313,
+    "chip_widths_ns": {
+      "T0H": 338.2,
+      "T1H": 737.5
+    },
+    "chip_frame_period_ms": 30.86,
+    "pico_whole": 27213,
+    "pico_grb": [
+      "003C00",
+      "3C0000",
+      "00003C"
+    ],
+    "crosstalk": {
+      "rule": "a pulse of exactly 1 sample(s) on one probe within 1 sample(s) of an edge on the other probe is crosstalk, removed before judging",
+      "probe0_pico": [
+        {
+          "sample": 746153777,
+          "t_s": 7.46153777
+        }
+      ],
+      "probe1_chip": []
+    },
+    "verdict": "PASS",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "70777c616d0f5ed26276b6e55bd5f005fa0623d3e75292964e5197a0bbf16c58",
+        "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+        "fpga/sim/bench_progs.py": "3e2d1a217b963fd67585e8635c8581472e67cbea416dd5b42d2323e685737b25",
+        "fpga/host/dance_ws2812.py": "67d852f4253eeb7cd61274cff61c9e1f61ca7c3e322ae8b2afb553d3740a4bc7",
+        "fpga/host/loop_ws2812.py": "acda7c19b02b693e1c4d4a9aa7a35f9af224de0868488de08b5db36194d1b756"
+      },
+      "commit": "d96025a",
+      "uncommitted": [
+        "fpga/host/dance_ws2812.py"
+      ]
+    }
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 20.05,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      0,
+      41,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 195,
+    "img_ck": 192,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "dance_verdict": "PASS",
+  "capture_history": [
+    {
+      "file": "fpga/bench/switchboard/captures/loop_ws2812_2026-12-16_dance.dsl",
+      "sha256": "46ed29d997aac4841fd4f56676260d7e964ab074ed3f1e320d74b1fc1d8638f1",
+      "samplerate_hz": 100000000.0,
+      "problems": [
+        "1 of the Pico's 27213 frames != the spec's bits (what the chip sniffed)"
+      ],
+      "tables": [
+        "WS2812B",
+        "SK6812"
+      ],
+      "chip_frames": 314,
+      "frame_order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ],
+      "steps_in_order": 313,
+      "chip_widths_ns": {
+        "T0H": 338.2,
+        "T1H": 737.5
+      },
+      "chip_frame_period_ms": 30.86,
+      "pico_whole": 27213,
+      "pico_grb": [
+        "003C00",
+        "3C0000",
+        "00003C"
+      ],
+      "verdict": "FAIL",
+      "judge": {
+        "files": {
+          "fpga/host/capture_judge.py": "70777c616d0f5ed26276b6e55bd5f005fa0623d3e75292964e5197a0bbf16c58",
+          "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+          "fpga/sim/bench_progs.py": "3e2d1a217b963fd67585e8635c8581472e67cbea416dd5b42d2323e685737b25",
+          "fpga/host/dance_ws2812.py": "3f33864db73770e0b70f1234aef5abb5ea12f38bbad270a086eeb6229e171496",
+          "fpga/host/loop_ws2812.py": "acda7c19b02b693e1c4d4a9aa7a35f9af224de0868488de08b5db36194d1b756"
+        },
+        "commit": "d96025a",
+        "uncommitted": []
+      },
+      "note": "12-16 FAIL kept as judged. The one Pico frame (18910 of 27213) that missed holds a single 10 ns sample (746153777-746153778, t=7.461538 s) high inside a low; probe 1 (chip) has an edge at the same sample (offset 0). Read as the chip's edge coupling into the Pico probe lead, not a Pico bit. Every other Pico frame matched the sniffed bits; the chip side passed (314 frames, 313/313 steps in order). Re-judged under the crosstalk rule (Nathan's go) -- see capture."
+    }
+  ]
+}

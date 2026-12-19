@@ -31,7 +31,8 @@ from machine import Pin
 
 A_PIN, B_PIN = 14, 15
 PIO_HZ, CHIP_HZ = 150_000_000, 60_000_000
-C0 = 4
+C0 = 11       # measured on HW-SB5 12-16 (window_2026-12-16_hwsb5): with 4 every offset landed +2..+3 chip
+              # cycles late at the board pins (the 330 / 1k, the pads, the synchronisers): 7 PIO cycles more
 
 
 @rp2.asm_pio(set_init=rp2.PIO.OUT_HIGH)
@@ -63,12 +64,14 @@ def main(lo, hi, margin=3, repeats=20):
     offs = plan(lo, hi, margin)
     sm = rp2.StateMachine(0, wpeer, freq=PIO_HZ, set_base=Pin(B_PIN), in_base=Pin(A_PIN, Pin.IN, Pin.PULL_DOWN))
     # A is pulled down: until 'G' the chip's pads are OFF, and a floating A must not start a pass
-    # (the SM waits for A HIGH first: the chip's outputs idle high after the load)
-    Pin(B_PIN, Pin.OUT, value=1)
+    # (the SM waits for A HIGH first: the chip's outputs idle high after the load).
+    # B: the StateMachine gives GP15 to the PIO and set_init=OUT_HIGH drives it high from here on.
+    # NO Pin(B_PIN, ...) after this line: a Pin() re-init hands the pad back to the CPU (SIO), and
+    # the PIO's set(pins, 0) would never reach it (every pass LATE) -- the 12-15 desk-check bug.
     sm.active(1)
     print("WINDOW-PEER bounds lo %d hi %d chip cycles; offsets %s, %d rounds" % (lo, hi, offs, repeats))
     for r in range(repeats):
         for n in offs:
             sm.put(pio_delay(n))
-    print("WINDOW-PEER queued %d passes (the SM takes one per A fall; the FIFO holds 8: it blocks "
-          "until the chip runs)" % (repeats * len(offs)))
+    print("WINDOW-PEER queued %d passes (the SM takes one per A fall; the TX FIFO holds 4 (not "
+          "joined): the queueing blocks until the chip runs)" % (repeats * len(offs)))

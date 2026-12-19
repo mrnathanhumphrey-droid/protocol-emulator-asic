@@ -1,0 +1,185 @@
+{
+  "program": "uartrx",
+  "config": "fpga/bench/switchboard/progs/uartrx/config.json",
+  "config_sha256": "55831ee3eff63583ee93257c6647416783e609136f1278ad6a5c526895c12405",
+  "when": "2026-12-15T14:41:39",
+  "port": "COM6",
+  "provenance": {
+    "commit": "9ad90f8ece2638d688568af67232361eec3ee1d9",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/bench/switchboard/progs/pitw_lb_sep_in_s2/config.json",
+      " M fpga/bench/switchboard/progs/pitw_pico_edge_in_s3/config.json",
+      " M fpga/host/pitw.py",
+      " M fpga/host/wiring.py"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-15_hwsb5.out",
+    "sha256": "55433603aed5d0bef212c053a94d8743aac29383bb2cad0afd5bead36e37e12a",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": {
+    "file": "fpga/build/pa100t_bench/vivado_hwsb5.log",
+    "sha256": "2b23306acb656ff419a2dc4cbc5a07c7200c00e209143cbf2848e736edfd1326",
+    "lines": [
+      "PE_BENCH: src tree 1bc3a29bb527d930431cd4936b1e86eb9d5a1c99 glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 9ad90f8ece2638d688568af67232361eec3ee1d9",
+      "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+      "PE_BENCH: setup WNS = 2.643 ns, hold WHS = 0.053 ns",
+      "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+      "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+      "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+      "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+      "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+      "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+      "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+      "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+      "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+      "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+      "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+      "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+      "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+      "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+      "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+      "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+    ],
+    "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
+  },
+  "image_sha256": "156e6c5ae35c8d41ce7683cdd6a5d3acc637a2259cc5d9866e369fe5bd98fe2b",
+  "feed_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "feed_template_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": {
+    "err_pct": -3.0,
+    "mode": "ok",
+    "gap": 20.0
+  },
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/uartrx_2026-12-15_hwsb5_m3.dsl",
+    "sha256": "00fc11578333cc890274344ecccbd46cdf6f8eee72fbbe94a90366ae0a2892ee",
+    "judged": "2026-12-15T14:41:58",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c4d5b1f9c5c0abb395678b3f0a62537c2ae44ed3dbc3471fa15ef5bd7ee3e033",
+        "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+        "fpga/sim/bench_progs.py": "6eb116d93c0195e7baebd646a4c78cbcb89442548fbd7dab3e59c1ee691bc81f"
+      },
+      "commit": "9ad90f8",
+      "uncommitted": []
+    },
+    "samplerate_hz": 10000000.0,
+    "samples": 5000192,
+    "probes": {
+      "0": 0
+    },
+    "bursts": [
+      {
+        "t_ms": 49.999,
+        "ms": 449.902,
+        "problems": [],
+        "asked": {
+          "err_pct": -3.0,
+          "baud": 111744.0,
+          "mode": "ok",
+          "gap_bits": 20
+        },
+        "frames": 1642,
+        "breaks": 0,
+        "glitches": 0,
+        "dropped_first": false,
+        "baud_measured": 111746.0,
+        "vs_115200_pct": -2.998,
+        "vs_asked_pct": 0.002,
+        "bit_us": 8.9489,
+        "edge_dev_max_ns": 102.3,
+        "quantum_ns": 100.0,
+        "idle_bits_min": 20.37,
+        "framing_errors": 0,
+        "first": "05",
+        "chip_frames": 1015,
+        "chip_bytes_on_the_wire": true
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 121,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "uart_rx": {
+      "records": 1015,
+      "skipped_first": false,
+      "frames": 1015,
+      "framing_errors": 0,
+      "first": "F7",
+      "span": 1015,
+      "window_capacity_frames": 1073
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
+}

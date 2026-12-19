@@ -1,0 +1,8 @@
+SPI-MASTER mode ok: SCK 500000 Hz (SM at 2000000 Hz, 4 cycles a bit)
+SPI-MASTER k 0: MOSI 30c0 MISO ffff  *** want a050
+SPI-MASTER k 1: MOSI 31c1 MISO ffff  *** want a151
+SPI-MASTER k 2: MOSI 32c2 MISO ffff  *** want a252
+SPI-MASTER k 3: MOSI 33c3 MISO ffff  *** want a353
+SPI-MASTER k 4: MOSI 34c4 MISO ffff  *** want a454
+SPI-MASTER k 5: MOSI 35c5 MISO ffff  *** want a555
+SPI-MASTER ok: 0/6 transactions read the chip's feed

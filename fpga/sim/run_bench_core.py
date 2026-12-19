@@ -31,6 +31,19 @@ ARMS
                uio[3] <- AB18 (IN), AB18 JUMPERED to AB21 on the bench; test/ds18b20_model.v on that
                net (PEER 10). Recorded on tb_onewire (bench_feed._ow_record). run_onewire.judge,
                every check, on the bench's output + the PC's bytes; PC == tb_onewire's OW-RX.
+  PACE (12-13, the EDGE-PACED feed: pe_bench_core.v PACE, bench_feed.edge_paced): i2cfram and
+  ina233 run edge-paced on SCL's falls (board pin 0, table bit 7). tb_bench_core's +RISECYC models
+  the pull-up's rise (see RISE_10K for the derivation). Arms (PACE_ARMS):
+  i2cfram_r10k / i2cfram_r30k / ina233_r10k   the edge-paced feed under the plain-10k / 30k rise:
+               each program's own judge, unchanged.
+  MUST-FIRES (red for their own reason = the arm passes):
+  i2cfram_time_r10k / ina233_time_r10k   the OLD time-paced (lagged) feed at the 10k rise -> TXFULL.
+  i2cfram_time_fail3   the OLD feed at the rise of the bench's 12-13 fail capture (fail3.dsl: a
+               635-cycle SCL bit) -> TXFULL, and the PC's bytes == that failed run's record
+               (capture3.json: 01 FF FF FF FF): the simulation reproduces the bench failure.
+  i2cfram_early the edge-paced feed with every push after the prefill PACE_EARLY cycles earlier
+               (before the pop that makes room) -> TXFULL. (A push late past the byte window is
+               not a fault on an I2C master: measured, see PACE_EARLY.)
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -86,6 +99,7 @@ import run_onewire as RO                 # noqa: E402
 import bench_progs as BP                 # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "fpga", "host"))
 import part_judges as PJ                 # noqa: E402
+import pitw as PW                        # noqa: E402  (12-14) the v2.1 PIT width tests
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -535,7 +549,7 @@ UART_ARMS = {"uartrx_0": (0, [], {}), "uartrx_p3": (30, [], {}), "uartrx_m3": (-
 UREC_ARMS = {"uartrec_0": (0, [], {}), "uartrec_p3": (30, [], {}), "uartrec_m3": (-30, [], {}),
              "uartrec_p5": (50, [], {}), "uartrec_m5": (-50, [], {}),
              "uartrec_badstop": (0, ["+UARTBADSTOP=5"], dict(uart_badstop=True)),
-             "uartrec_break": (0, ["+UARTBREAK=6"], dict(uart_break=True)),
+             "uartrec_break": (0, ["+UARTBREAK=6"], dict(uart_break=True, uart_break_lost=2)),   # PEER 16's break REPLACES 2 frames (the Pico inserts one)
              "uartrec_p7": (70, [], {}), "uartrec_m7": (-70, [], {})}
 
 
@@ -671,7 +685,13 @@ def ina233_judge(res, d, dump, tmp):
     p, det = PJ.judge("ina233", bytes(res["pcrx"]), dict(data_written=bytes(d["run_data"])))
     print("    part judge: %s" % det)
     ev = re.findall(r"^INAEV \d+ (.+)$", res["out"], re.M)
-    print("    INA233 saw: %s" % " | ".join(ev[:12]))
+    print("    INA233 saw: %s" % " | ".join(ev))
+    # (12-17) THE CLOSE: every transaction ends in a STOP, the last event included -- the board
+    # run of 12-17 ended inside the last read's NACK clock (no STOP on the wire: the once-run's
+    # mark came 300 cycles after the last receive; bench_feed's end_tail fixed it)
+    n_s, n_p = sum(e == "S" for e in ev), sum(e == "P" for e in ev)
+    if not ev or ev[-1] != "P" or n_s != n_p:
+        p.append("the bus is not closed: %d START, %d STOP, last event %r" % (n_s, n_p, ev[-1] if ev else None))
     if any("PECBAD" in e for e in ev):
         p.append("the INA233 model refused a PEC: %s" % [e for e in ev if "PECBAD" in e])
     if "VERDICT-LOW" in res["out"]:
@@ -723,6 +743,10 @@ def clockout_judge(res, d, dump, tmp):
         p.append("periods %s, want exactly [%d] over >= 4 edges" % (per, BP.ClockOut.PERIOD))
     if hi != [BP.ClockOut.HALF]:
         p.append("highs %s, want exactly [%d]" % (hi, BP.ClockOut.HALF))
+    # the start-up high (dump start -> first fall): pinned, the capture judge checks the board's
+    if not (a and a[0] == 1 and falls and falls[0] == BP.ClockOut.START_HIGH):
+        p.append("start-up high %s, want exactly %d (bench_progs.ClockOut.START_HIGH)"
+                 % (falls[0] if (a and a[0] and falls) else None, BP.ClockOut.START_HIGH))
     return p
 
 
@@ -731,6 +755,21 @@ def ws2812_judge(res, d, dump, tmp):
     datasheet tables' windows, the 192 bits == the GRB feed, the latch low >= 280 us"""
     p, det = BP.Ws2812.judge(remap(dump, os.path.join(tmp, "ws.bin"), {1: 1}))
     print("    WS2812: %s" % det)
+    return p
+
+
+def ws2812_sk_judge(res, d, dump, tmp):
+    """(B14, 12-16) bench_progs.Ws2812Sk6812.judge: every pulse in the SK6812 table's window, the 192
+    bits == the GRB feed, the latch low >= 280 us"""
+    p, det = BP.Ws2812Sk6812.judge(remap(dump, os.path.join(tmp, "wsk.bin"), {1: 1}))
+    print("    WS2812 (SK6812 timing): %s" % det)
+    return p
+
+
+def ws2812_dark_judge(res, d, dump, tmp):
+    """(12-16) bench_progs.Ws2812Dark.judge: 192 zero bits in the SK6812 windows, the latch"""
+    p, det = BP.Ws2812Dark.judge(remap(dump, os.path.join(tmp, "wsd.bin"), {1: 1}))
+    print("    WS2812 DARK: %s" % det)
     return p
 
 
@@ -799,6 +838,176 @@ def window_judge(res, d, dump, tmp):
 WIN_BOUNDS = {}
 
 
+#: THE PULL-UP RISE (12-13, the EDGE-PACED feed). tb_bench_core's +RISECYC delays a released
+#: +PULLUP line's rise (inertial) to the inputs' threshold; the chip parks each clocked I2C shift
+#: on the observed SCL rise, so the simulated in-byte SCL bit is 609 + RISECYC cycles (measured on
+#: the i2cfram arm's dump, `scl_period`: 609 / 641 / 713 at RISECYC 0 / 32 / 104, and 622 ... 657
+#: over 13 ... 48 in the 12-13 scan -- slope 1.00 once the rise is rounded UP to whole ns).
+#: THE BENCH (DSLogic, 100 MS/s, 12-13 captures, the same measure): 617 cycles with 10k || 4.7k
+#: (captures/i2cfram_4k7), 635 with 10k || 47k (captures/i2cfram_fail3); against tb_t0's own 604
+#: that is +13 / +31, the fit +1.3 + 3.6 / kOhm (an RC rise to the threshold: 60 ns / kOhm, C ~ 100
+#: pF at a mid-rail threshold). Plain 10k: 604 + 37.3 = 641.3 cycles -> RISECYC = 641.3 - 609 =
+#: 32 (the switchboard's registered pad + synchroniser already add 5 at rise 0, so it is NOT 37).
+#: 30k (three times the resistor): 604 + 1.3 + 108 - 609 = 104. The fail3 capture itself: 26.
+RISE_10K = 32
+RISE_30K = 104
+RISE_FAIL3 = 635 - 609
+#: the EDGE-PACED arms: name -> (program, rise cycles, feed: "edge" | "time" (the OLD time-paced
+#: lagged feed and table) | "early" (the edge-paced feed with every push after the prefill
+#: PACE_EARLY cycles earlier: before the pop that makes room), must-fire tag (None = a pass arm),
+#: the PC bytes the must-fire must reproduce (hex) or None).
+#: ⚠ MEASURED 12-13: a push LATE by more than the byte window (+6,000 cycles, arm `i2cfram_late`,
+#: since removed) is NOT a fault on an I2C master: the run passed clean (no underrun, the data
+#: right) -- the chip's clocked SHIFT waits for its byte (SCL held low) instead of underrunning. So
+#: the edge-paced feed's must-fire is the EARLY side, the one the bench hit (TX-full).
+PACE_EARLY = 2500
+#: records/i2cfram_2026-12-13_capture3.json's pc_bytes: the bench's fail at 10k || 47k (fail3's
+#: 635-cycle bit): T2's address-read ACK slot NACK (01), the four reads FF -- what the OLD feed's
+#: TX-full produces in simulation around that bit (12-13 scan: push 9 dropped at RISECYC 24 / 26,
+#: push 8 at 28 -- both in T2's address phase, the same PC bytes; push 11-13 at 13-20 give
+#: D0 D1 D2 FF, the other failed runs' bytes; push 6-7 at 37-48)
+PC_FAIL3 = "0000000000000000000001ffffffff"
+PACE_ARMS = {
+    "i2cfram_r10k": ("i2cfram", RISE_10K, "edge", None, None),
+    "i2cfram_r30k": ("i2cfram", RISE_30K, "edge", None, None),
+    "i2cfram_time_r10k": ("i2cfram", RISE_10K, "time", "TXFULL", None),
+    "i2cfram_time_fail3": ("i2cfram", RISE_FAIL3, "time", "TXFULL", PC_FAIL3),
+    "i2cfram_early": ("i2cfram", 0, "early", "TXFULL", None),
+    "ina233_r10k": ("ina233", RISE_10K, "edge", None, None),
+    "ina233_time_r10k": ("ina233", RISE_10K, "time", "TXFULL", None),
+}
+
+
+def scl_period(dump, pin=0):
+    """the median SCL fall-to-fall gap (cycles) on board pin `pin` of the bench's dump, over the
+    gaps inside a byte (< 1.5 x the shortest): the bit period the rise stretches"""
+    with open(dump, "rb") as fh:
+        a = [(x >> pin) & 1 for x in fh.read()]
+    falls = [i for i in range(1, len(a)) if a[i - 1] and not a[i]]
+    gaps = sorted(y - x for x, y in zip(falls, falls[1:]))
+    if not gaps:
+        return None
+    gaps = [g for g in gaps if g < 1.5 * gaps[0]]
+    return gaps[len(gaps) // 2]
+
+
+#: the rise-0 bit period of each paced program, measured by its rise-0 arm in this run
+SCL_BASE = {}
+
+
+def pace_judge_for(name):
+    prog, rise, feed, tag, at = PACE_ARMS[name]
+    base = {"i2cfram": i2cfram_judge, "ina233": ina233_judge}[prog]
+
+    def j(res, d, dump, tmp):
+        """EDGE-PACED feed under a pull-up RISE (+RISECYC): the program's own judge, unchanged"""
+        per = scl_period(dump)
+        b = SCL_BASE.get(prog)
+        print("    SCL bit %s cycles (rise %d; rise 0: %s -> +%s a bit)"
+              % (per, rise, b, None if per is None or b is None else per - b))
+        return base(res, d, dump, tmp)
+    return j
+
+
+def pace_mustfire(name, res):
+    """a PACE must-fire is red for ITS reason: the bench's tag (TXFULL / UNDERRUN); where the arm
+    reproduces a bench failure, the PC's bytes == that run's record, byte for byte"""
+    prog, rise, feed, tag, pc_want = PACE_ARMS[name]
+    m = re.search(r"^TXFULL-AT push (\d+)", res["out"], re.M)
+    u = re.search(r"^UNDERRUN-AT push (\d+)", res["out"], re.M)
+    pc = bytes(res["pcrx"]).hex()
+    print("    must-fire %s (%s feed, rise %d): tags %s; TX-full at push %s, underrun at push %s; PC %s"
+          % (name, feed, rise, sorted(set(res["fails"])), m and m.group(1), u and u.group(1), pc))
+    p = []
+    if tag not in res["fails"]:
+        p.append("must-fire %s survived (tags %s, want %s)" % (name, sorted(set(res["fails"])), tag))
+    if pc_want is not None and pc != pc_want:
+        p.append("must-fire %s: PC %s, the bench's failed run recorded %s" % (name, pc, pc_want))
+    return p
+
+
+# ---- (12-14) THE v2.1 PIT WIDTH TESTS (fpga/host/pitw.py): a SNIFF run, then 'B' (the store) ----
+#: the arm's results, for the must-fire arms that re-judge them (no second simulation)
+PITW_RES = {}
+#: must-fire arm -> the pass arm whose result it re-judges against a WRONG expected width
+PITW_MF = {"pitw_lb_mf": "pitw_lb_bin_s0", "pitw_pico_mf": "pitw_pico_bin_s0",
+           # (V21-9) a v2-class result against the width claim tier 1 would make (and another class),
+           # and a VAL result against shifted values: both must be red
+           "pitw_t1_lb_mf": "pitw_t1_lb_ws2812_s0", "pitw_t1_pico_mf": "pitw_t1_pico_sent_s6"}
+
+
+def pitw_parse(out):
+    """tb_bench_core's RBK / PITL / PITE / PITDONE / PITHELD lines -> dict"""
+    mem = {int(a): int(v, 16) for a, v in re.findall(r"^RBK (\d+) ([0-9a-f]{2})$", out, re.M)}
+    lv = re.search(r"^PITL ([0-9a-f]{2})$", out, re.M)
+    done = re.search(r"^PITDONE (\d+)$", out, re.M)
+    held = re.search(r"^PITHELD (\d+)$", out, re.M)
+    return dict(store=bytes(mem.get(i, 0) for i in range(PW.STORE_BYTES)) if len(mem) == PW.STORE_BYTES
+                else None,
+                lv0=int(lv.group(1), 16) if lv else None,
+                log=[(int(c), int(m, 16)) for c, m in re.findall(r"^PITE (\d+) ([0-9a-f]{2})$", out, re.M)],
+                done=int(done.group(1)) if done else None, held=int(held.group(1)) if held else None)
+
+
+def pitw_judge_for(name):
+    def judge(res, d, dump, tmp):
+        t = PW.TESTS[name]
+        r = pitw_parse(res["out"])
+        p = []
+        if r["store"] is None:
+            return ["no store readback ('B': an RBK line per store byte)"]
+        if r["held"] is not None or r["done"] is None:
+            p.append("the glue held the chip at PIT cycle %s before stages 1-3 finished (the mark "
+                     "is too early)" % r["held"])
+        else:
+            ana = r["done"] - PW.budget_cycles(t)
+            print("    PIT: start levels %s, first edges %s" % (r["lv0"], r["log"][:3]))
+            print("    PIT: %d edges seen while it ran, stages 1-3 done at PIT cycle %d (%d after the budget 2^%d;"
+                  " the mark allows %d)" % (len(r["log"]), r["done"], ana, t["b"], PW.analysis_cycles(t)))
+        # 1. bit for bit against the golden of the capture the chip SAW
+        want, gres = PW.golden_records(r["log"], r["lv0"] or 0, t, PW.budget_cycles(t) + 10)
+        got = r["store"][PW.REC_AT:PW.REC_AT + 80]
+        if want is None:
+            print("    golden: %s" % gres.get("error"))
+        elif got != want:
+            p.append("records 40..119: chip %s != golden %s" % (got.hex(), want.hex()))
+        else:
+            print("    golden: records 40..119 bit-exact (wire %d %s)" % (PW.WIRE, got[30:40].hex()))
+        # 2. the loopback's export expectation (the desk prediction the bench compares against)
+        if t["src"] == "loop":
+            pr, _r = PW.predict(t)
+            if pr != got:
+                p.append("the export's predicted record %s != the chip's %s" % (pr and pr.hex(), got.hex()))
+        # 3. (V21-9) INFORMATION ONLY: the golden on the capture as read back by 'B' (partial: stage 3
+        # owns store 128..135, pitw.S3_HEAD)
+        sp, sd = PW.selfcheck(r["store"])
+        print("    self-check (golden on the stored capture): %s" % (sd.get("selfcheck") or sp))
+        p += sp
+        # 4. the host judge (the bench's: tolerance from s, the clock and, for the Pico, its ppm)
+        jp, det = PW.judge(r["store"], t)
+        print("    host judge: %s" % ({k: v for k, v in det.items() if k != "record"}))
+        p += jp
+        PITW_RES[name] = r
+        return p
+    return judge
+
+
+def pitw_mf_judge_for(name):
+    def judge(res, d, dump, tmp):
+        src = PITW_MF[name]
+        r = PITW_RES.get(src) or pitw_parse(res["out"])
+        if r["store"] is None:
+            return ["must-fire %s: no store to re-judge" % name]
+        t = PW.TESTS[src]
+        good, _d = PW.judge(r["store"], t)
+        mf = PW.mustfire(r["store"], t)
+        print("    must-fire (%s's result against a wrong expectation: %s): %s"
+              % (src, "a width record / another class" if t["expect"]["kind"] == "CLS"
+                 else "every expected width + tol + 1 tick", "RED (good)" if not mf else "*** " + mf[0]))
+        return (["must-fire %s: its base result is not green: %s" % (name, good)] if good else []) + mf
+    return judge
+
+
 #: the pass arms added 12-10 (the first two, spiflash and 10baset, stay written out in main):
 #: name -> the judge (res, derived, dump, tmp) -> [problem], run on the bench's dump
 DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judge,
@@ -812,12 +1021,15 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "servo": servo_judge,
-             "ws2812": ws2812_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
-             "usb": usb_judge}
+             "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
+             "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
+             **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
+             **{n: pitw_mf_judge_for(n) for n in PITW_MF}}
 #: an arm that runs another arm's program (a must-fire on the same recording)
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
-            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim"}
+            **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
+            **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)
 #: + the arms that run in about a minute or two each; SLOW = the long ones (the NEC frames, 1-Wire,
@@ -825,7 +1037,11 @@ ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
 #: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
 SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
-             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812"]
+             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
+             # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
+             # must-fire (the glue's GEN + 'B' proof); the rest run here
+             *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",
+             "pitw_t1_lb_mf", "pitw_t1_pico_mf"]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 
@@ -834,6 +1050,12 @@ def dump_arm(name, d, vvp0, tmp):
           % (name, " ".join("%02x" % b for b in d["table"]),
              ", lag %d" % d["lag"] if d.get("lag") else ""))
     dump = os.path.join(tmp, "%s_bench.bin" % name)
+    if name in PITW_MF and PITW_MF[name] in PITW_RES:
+        # a PIT width must-fire on a result already simulated in this run: re-judged, not re-run
+        pr = DUMP_ARMS[name]({"out": ""}, d, dump, tmp)
+        for x in pr:
+            print("    *** " + x)
+        return ["%s: %s" % (name, x) for x in pr]
     runc = d["ncyc"] + sum(ph["ncyc"] + 100000 for ph in d.get("phases", [])[1:]) \
         + sum(PHASE_WAITS.get(name, [0]))
     res = sim(vvp0, d["img"], run_args(d, d["feed"], len(d["entries"]), ["+DUMP=%s" % dump]),
@@ -841,6 +1063,15 @@ def dump_arm(name, d, vvp0, tmp):
     print("    %s" % (res["status"] or "no STATUS line"))
     if res["pcrx"]:
         print("    PC bytes: %s" % " ".join("%02X" % x for x in res["pcrx"][:12]))
+    if name in ("i2cfram", "ina233") and os.path.isfile(dump):
+        SCL_BASE[name] = scl_period(dump)
+    if name in PACE_ARMS and PACE_ARMS[name][3]:
+        # a PACE must-fire: red for its own reason is the pass (its judge is not run: the run
+        # is red by design)
+        pr = pace_mustfire(name, res) if res["end"] else ["the bench did not finish"]
+        for x in pr:
+            print("    *** " + x)
+        return ["%s: %s" % (name, x) for x in pr]
     pr = bench_problems(res)
     pr += DUMP_ARMS[name](res, d, dump, tmp) if os.path.isfile(dump) else ["no dump written"]
     for x in pr:
@@ -877,9 +1108,26 @@ def main():
     print("\n  push schedules (tb_t0 + pushlog_mon)")
     feeds = {}
     vlog = None
+    derived = {}
+    import copy
     for prog in (only or ALL_ARMS):
-        d = BF.derive(ARM_PROG.get(prog, prog), tmp, vlog)
+        src = ARM_PROG.get(prog, prog)
+        if src in derived and src in ("i2cfram", "ina233"):
+            d = copy.deepcopy(derived[src])         # the PACE arms share their program's recording
+        else:
+            d = BF.derive(src, tmp, vlog)
+            derived[src] = copy.deepcopy(d)
         vlog = d.get("vvp") or vlog     # the compiled tb_t0 (a dict key, not a run)
+        if prog in PACE_ARMS:
+            _p, rise, feed, _tag, _at = PACE_ARMS[prog]
+            if feed == "time":                      # the OLD time-paced (lagged) feed and table
+                d["entries"], d["table"] = d["entries_time"], d["table_time"]
+            elif feed == "early":
+                d["entries"], lp = BF.edge_paced(d["raw_pushes"], d["pace_falls"], d["lag"], d["ncyc"],
+                                                 extra=-PACE_EARLY)
+                d["problems"] = BF.problems(d["entries"]) + lp
+            d["bench_plus"] = list(d["bench_plus"]) + (["+RISECYC=%d" % rise] if rise else [])
+            print("    %-11s %s feed, rise %d cycles" % (prog, feed, rise))
         n = len(d["entries"])
         print("    %-11s %d pushes + mark at %d; first offsets %s; direct lane-0 RX %d bytes"
               % (prog, n - 1, d["entries"][-1][0] if d["entries"] else -1,

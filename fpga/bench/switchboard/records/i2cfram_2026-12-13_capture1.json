@@ -73,7 +73,69 @@
   "table_str": "J11 B20=OD:1, J11 A20=OD:2, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
   "loop": false,
   "seconds": null,
-  "capture": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/i2cfram_fail_2026-12-13.dsl",
+    "sha256": "7daf4db30d71139af74de1280957c278e6661ba2c0233de6814840fd043c2699",
+    "judged": "2026-12-15T11:11:41",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "f58238776c76300922dacba49971e2cdf86ba1bb1008886b733b16902ccddc33",
+        "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+        "fpga/sim/bench_progs.py": "d0d798e8cabb6964f555b59b5b55a141bd2bde834f0891e65250fdb7ff7e3999"
+      },
+      "commit": "c308710",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/host/part_judges.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 1000448,
+    "probes": {
+      "0": 0,
+      "1": 1
+    },
+    "bursts": [
+      {
+        "t_ms": 1.001,
+        "cycles": 93625,
+        "problems": [
+          "sigrok i2c: event 0 is None, want 'Start' (decoded 0 events, want 35)",
+          "t_HD;STA never measured",
+          "t_SU;STA never measured",
+          "t_SU;STO never measured",
+          "t_BUF never measured",
+          "t_SU;DAT never measured"
+        ],
+        "events": 0,
+        "f_scl_khz": 96.3,
+        "um10204_ns": {
+          "t_LOW": 5550,
+          "t_HIGH": 4383,
+          "t_HD;STA": 0,
+          "t_SU;STA": 0,
+          "t_SU;STO": 0,
+          "t_BUF": 0,
+          "t_SU;DAT": 0
+        },
+        "widths_ns_pin0": {
+          "4710": 5,
+          "9990": 7,
+          "10000": 5,
+          "10010": 3,
+          "10800": 5,
+          "10810": 8,
+          "10820": 3,
+          "20400": 4,
+          "21120": 3
+        },
+        "widths_ns_pin1": {}
+      }
+    ],
+    "verdict": "FAIL",
+    "note": "B3 12-13 failed run (the breakout's 10k + a 47k by mistake, HW-SB2's time-paced feed). The record linked no capture while captures/i2cfram_fail_2026-12-13.dsl (DSLogic trigger 2026-12-13 18:17:24, 10-12 s before this run's record time 18:17:36; no record pointed to it) is this run's: linked and judged by the current judge at the record's own table and data. The .dsl's probe 1 is flat (0 edges) and probe 0's edges follow SDA's pattern (cf. probe 1 of i2cfram_4k7_2026-12-13.dsl): SCL was not captured, so the I2C capture judge cannot decode this capture -- its FAIL says nothing about the chip; the run's FAIL is the chip's (TX-full, a dropped push).; the config changed since the run (sha256 c298d5fa... -> a03859cd...); the record's table is used"
+  },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
   "pc_bytes": "000000000000000000000015696dff",
@@ -116,5 +178,8 @@
     "read back 15 69 6D FF, wrote 15 69 6D 12"
   ],
   "verdict": "FAIL",
-  "frames": null
+  "frames": null,
+  "chip_verdict": "FAIL",
+  "capture_verdict": "FAIL",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
 }
