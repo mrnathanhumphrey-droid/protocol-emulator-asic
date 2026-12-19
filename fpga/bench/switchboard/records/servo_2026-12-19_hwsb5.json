@@ -1,0 +1,202 @@
+{
+  "program": "servo",
+  "config": "fpga/bench/switchboard/progs/servo/config.json",
+  "config_sha256": "d555c3fbe68205ef364abb76e7029e211a78d0f6a59404704beb07f778bfb2e0",
+  "when": "2026-12-19T17:31:25",
+  "port": "COM6",
+  "provenance": {
+    "commit": "3e6a26023ab95c7544202d305063d8191f52dd0c",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-19_hwsb5.out",
+    "sha256": "2442a6fac75b01c6c37054cf3e093c63aab8cf1fc6583f6f43956a75fe89ba16",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": {
+    "file": "fpga/build/pa100t_bench/vivado_hwsb5.log",
+    "sha256": "2b23306acb656ff419a2dc4cbc5a07c7200c00e209143cbf2848e736edfd1326",
+    "lines": [
+      "PE_BENCH: src tree 1bc3a29bb527d930431cd4936b1e86eb9d5a1c99 glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 9ad90f8ece2638d688568af67232361eec3ee1d9",
+      "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+      "PE_BENCH: setup WNS = 2.643 ns, hold WHS = 0.053 ns",
+      "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+      "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+      "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+      "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+      "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+      "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+      "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+      "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+      "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+      "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+      "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+      "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+      "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+      "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+      "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+      "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+    ],
+    "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
+  },
+  "image_sha256": "5bbf08b0e42785f500c189dcbdbfad0af22bc248ba908656d5392d1ce2db8d0f",
+  "feed_sha256": "a6e6c3d7f053525b7c4f34e6031c54e7efbb6b632c2501586f7922c699fcbf02",
+  "feed_template_sha256": "a6e6c3d7f053525b7c4f34e6031c54e7efbb6b632c2501586f7922c699fcbf02",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    0,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 30.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/servo_2026-12-19_hwsb5.dsl",
+    "sha256": "3a99562e848c3ec5efc71405fd2f79571f9240de900314618bf5814e4a32a1aa",
+    "judged": "2026-12-19T17:47:50",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "ea07b9c776bc7eddc76ed94cb32aa7e010742384813e4c3d90b6d15c04bbc0db",
+        "fpga/host/part_judges.py": "2ed41dbd97d561ef8186d716c5033c2b913a6c12e093f3cc1ad90833a0c0f13a",
+        "fpga/sim/bench_progs.py": "beb027a3717e5762aa81c06fa42f60d52c3d409e7d3d880985b62d27f9315591"
+      },
+      "commit": "8629227",
+      "uncommitted": []
+    },
+    "samplerate_hz": 10000000.0,
+    "samples": 1000448,
+    "probes": {
+      "0": 1
+    },
+    "bursts": [
+      {
+        "t_ms": 10.004,
+        "ms": 81.002,
+        "problems": [],
+        "pulses": 5,
+        "width_us_mean": 1000.42,
+        "period_us_mean": 20000.42,
+        "quantum_ns": 100.0
+      }
+    ],
+    "verdict": "PASS",
+    "note": "capture FAIL on the FIRST pulse (1002.1 us vs 1000 +- 0.23): the judge's rule was wrong -- the locked RTL's first pulse after release is START_EXTRA = 122 cycles longer (bench sim on the locked src: pin high at cycle 0, first fall at 60,122, the rest 60,000; the same 122 as ClockOut.START_HIGH). Judge taught START_EXTRA with must-fires (nostart / longstart FAIL); re-judged."
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 30.01,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      0,
+      41,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 148,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-19T17:32:35",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    },
+    {
+      "replaced": "2026-12-19T17:47:50",
+      "verdict": "FAIL",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "3e6a260",
+      "note": "capture FAIL on the FIRST pulse (1002.1 us vs 1000 +- 0.23): the judge's rule was wrong -- the locked RTL's first pulse after release is START_EXTRA = 122 cycles longer (bench sim on the locked src: pin high at cycle 0, first fall at 60,122, the rest 60,000; the same 122 as ClockOut.START_HIGH). Judge taught START_EXTRA with must-fires (nostart / longstart FAIL); re-judged.",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/servo_2026-12-19_hwsb5.dsl",
+        "sha256": "3a99562e848c3ec5efc71405fd2f79571f9240de900314618bf5814e4a32a1aa",
+        "judged": "2026-12-19T17:32:35",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "6ca82de05fcce1d79c025144a704a30c8b00a8ae7db5c7b9e9a9e8f1aa7ca3b5",
+            "fpga/host/part_judges.py": "009c2094b0a8af1e47b65550d9773c76e3305c39e1b503007148753ce06d690b",
+            "fpga/sim/bench_progs.py": "3e2d1a217b963fd67585e8635c8581472e67cbea416dd5b42d2323e685737b25"
+          },
+          "commit": "3e6a260",
+          "uncommitted": []
+        },
+        "samplerate_hz": 10000000.0,
+        "samples": 1000448,
+        "probes": {
+          "0": 1
+        },
+        "bursts": [
+          {
+            "t_ms": 10.004,
+            "ms": 81.002,
+            "problems": [
+              "pulse widths [np.float64(1000.0), np.float64(1002.1)] us, want 1000 +- 0.23"
+            ],
+            "pulses": 5,
+            "width_us_mean": 1000.42,
+            "period_us_mean": 20000.42,
+            "quantum_ns": 100.0
+          }
+        ],
+        "verdict": "FAIL"
+      }
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
+}
