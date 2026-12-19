@@ -1011,6 +1011,13 @@ class ServoPwm:
     PIN = I.UO1
     PULSE_US = 1000
     PERIOD = 1_200_000                   # 20 ms
+    # THE START-UP PULSE (12-19): the FIRST high after release is 122 cycles longer -- the pin is up
+    # from the release and the first wait runs after the lane's start-up, the same 122 cycles as
+    # ClockOut.START_HIGH (30,122 vs 30,000). Measured on run_bench_core's servo arm (V21-9): the pin
+    # high at the dump's cycle 0, first fall at 60,122, then every high 60,000 and every period
+    # 1,200,000 (the first rise-to-rise 1,200,122). HW-SB5 12-19: first pulse 1,002.1 us, the rest
+    # 1,000.0 us. Deterministic, so JUDGED.
+    START_EXTRA = 122
 
     @classmethod
     def program(cls):

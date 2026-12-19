@@ -818,7 +818,10 @@ def j_nec_rx(sr, ed, a0, b0, n, cfg):
 def j_servo(sr, ed, a0, b0, n, cfg):
     """B15b servo PWM (J11 A20): every whole high PULSE_US (1000 us) and every rise-to-rise period 20 ms,
     each within 1 sample + 2 cycles + clock.SOURCE_PPM (the board's provisional accuracy); >= 2
-    pulses; a burst's last edge followed by silence (the run's release) is not a pulse's end."""
+    pulses; a burst's last edge followed by silence (the run's release) is not a pulse's end.
+    (12-19) THE RUN'S FIRST PULSE is ServoPwm.START_EXTRA (122) cycles longer, and so the first
+    period (the locked RTL's start-up, as ClockOut.START_HIGH): the capture must hold the run's
+    start (triggered on the first rise)."""
     import bench_progs as BP
     import clock
     S = BP.ServoPwm
@@ -837,14 +840,19 @@ def j_servo(sr, ed, a0, b0, n, cfg):
     per = np.diff(R).astype(float)
     ppm = clock.SOURCE_PPM["fpga"] * 1e-6
     ww, wp = S.PULSE_US * 1e-6 * sr, S.PERIOD / CHIP_HZ * sr
+    xs = S.START_EXTRA / CHIP_HZ * sr                    # the start-up's extra, in samples
     tol = lambda x: 1 + 2 * sr / CHIP_HZ + ppm * x
+    want_w = np.full(len(hi), ww); want_w[:1] += xs      # the run's first pulse
+    want_p = np.full(len(per), wp); want_p[:1] += xs     # and its first period
     p = []
     if len(hi) < 2:
         p.append("%d whole pulses, want >= 2" % len(hi))
-    if len(hi) and np.abs(hi - ww).max() > tol(ww):
-        p.append("pulse widths %s us, want %g +- %.2f" % (sorted(set(np.round(hi / sr * 1e6, 2)))[:4], S.PULSE_US, tol(ww) / sr * 1e6))
-    if len(per) and np.abs(per - wp).max() > tol(wp):
-        p.append("periods %s us, want %g +- %.2f" % (sorted(set(np.round(per / sr * 1e6, 1)))[:4], wp / sr * 1e6, tol(wp) / sr * 1e6))
+    if len(hi) and np.abs(hi - want_w).max() > tol(ww):
+        p.append("pulse widths %s us, want the first %.2f and the rest %g, +- %.2f"
+                 % ([round(float(x) / sr * 1e6, 2) for x in hi[:4]], (ww + xs) / sr * 1e6, S.PULSE_US, tol(ww) / sr * 1e6))
+    if len(per) and np.abs(per - want_p).max() > tol(wp):
+        p.append("periods %s us, want the first %.2f and the rest %g, +- %.2f"
+                 % ([round(float(x) / sr * 1e6, 1) for x in per[:4]], (wp + xs) / sr * 1e6, wp / sr * 1e6, tol(wp) / sr * 1e6))
     return p, dict(pulses=len(hi), width_us_mean=round(float(hi.mean()) / sr * 1e6, 3) if len(hi) else None,
                    period_us_mean=round(float(per.mean()) / sr * 1e6, 2) if len(per) else None, quantum_ns=_ns(1, sr))
 
@@ -1445,15 +1453,21 @@ def _selftest_edges(tmp):
         b = r["bursts"][0]
         assert (r["verdict"] == "PASS") == ok, b["problems"]
         print("  nec_rx line ncmd %02X: %s, decoded %s%s" % (ncmd, r["verdict"], b["decoded"], "" if ok else " -- " + b["problems"][0]))
-    # ---- servo PWM
+    # ---- servo PWM: the RTL's start (the first pulse 122 cycles long), then must-fires: a first
+    # pulse at the plain 1000 us, and one 60 us too long (12-19)
+    import bench_progs as BP
     sr = 10e6
-    e = []
-    for k in range(6):
-        e += [int(1000 + k * 0.02 * sr), int(1000 + k * 0.02 * sr + 1e-3 * sr)]
-    path = write_dsl(os.path.join(tmp, "servo.dsl"), sr, [(e, 0)], int(1000 + 6 * 0.02 * sr))
-    r = judge_capture(path, _cfg("servo"), quiet=True)
-    assert r["verdict"] == "PASS", r["bursts"][0]["problems"]
-    print("  servo 1000 us / 20 ms: PASS (%d pulses)" % r["bursts"][0]["pulses"])
+    x = BP.ServoPwm.START_EXTRA / CHIP_HZ * sr
+    for case, first, ok in (("rtl", x, True), ("nostart", 0, False), ("longstart", 600, False)):
+        e = [int(round(1000 - first)), int(1000 + 1e-3 * sr)]
+        for k in range(1, 6):
+            e += [int(1000 + k * 0.02 * sr), int(1000 + k * 0.02 * sr + 1e-3 * sr)]
+        path = write_dsl(os.path.join(tmp, "servo.dsl"), sr, [(e, 0)], int(1000 + 6 * 0.02 * sr))
+        r = judge_capture(path, _cfg("servo"), quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok, (case, b["problems"])
+        print("  servo 1000 us / 20 ms, %s: %s (%d pulses)%s" % (case, r["verdict"], b["pulses"],
+                                                               "" if ok else " -- " + b["problems"][0]))
     # ---- a program without a capture judge: NO-JUDGE, cleanly
     for prog in ("can_ack", "ina233", "usb", "w25q", "pitw_lb_bin_s0"):
         r = judge_capture(path, _cfg(prog), quiet=True)

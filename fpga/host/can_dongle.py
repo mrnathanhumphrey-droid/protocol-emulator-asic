@@ -22,6 +22,7 @@ import time
 import serial
 
 ID, DATA = 0x123, bytes([0xA5, 0x5A])
+READ_CHUNK = 1024                      # serial read size (bytes): the adapter's text replies
 
 
 def _open(port):
@@ -33,7 +34,7 @@ def _open(port):
 def _cmd(s, c):
     s.write(c + b"\r")
     time.sleep(0.05)
-    return s.read(256)
+    return s.read(READ_CHUNK)
 
 
 def _frames(buf):
@@ -71,7 +72,7 @@ def _run(a, mode):
                 s.write(frame + b"\r")
                 sent += 1
                 nxt += a.period_ms / 1000.0
-            buf += s.read(512)
+            buf += s.read(READ_CHUNK)
             if b"\r" in buf:
                 done, buf = buf.rsplit(b"\r", 1)
                 fr, rest = _frames(done + b"\r")

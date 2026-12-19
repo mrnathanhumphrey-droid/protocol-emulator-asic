@@ -63,6 +63,14 @@ BENCH_WHY = ("a bench switchboard program, written by `fpga/host/bench.py export
              "image_sha256 / feed_sha256 it ran")
 
 
+#: (12-19) a board run's record keeps the program it ran (records/<run>/.../image.hex, feed.hex):
+#: exempt, as the exports are -- the run record beside it pins its image_sha256 / feed_sha256
+BENCH_RECORDS = "fpga/bench/switchboard/records/"
+BENCH_RECORD_WHY = ("a copy of the program a board run used, kept with its run record under "
+                    "fpga/bench/switchboard/records/; that record pins the image_sha256 / "
+                    "feed_sha256 it ran, and it is never regenerated")
+
+
 def bench_exempt(files):
     """the exempt map for the bench programs among `files` (a red if none matches)"""
     out = {}
@@ -70,6 +78,8 @@ def bench_exempt(files):
         if (f.startswith(BENCH_PROGS) and f.count("/") == BENCH_PROGS.count("/") + 1
                 and BENCH_NAME.fullmatch(posixpath.basename(f))):
             out[f] = BENCH_WHY
+        elif f.startswith(BENCH_RECORDS) and BENCH_NAME.fullmatch(posixpath.basename(f)):
+            out[f] = BENCH_RECORD_WHY
     return out
 
 

@@ -42,7 +42,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-sys.path[:0] = [HERE, os.path.join(ROOT, "fpga", "sim"), os.path.join(ROOT, "test")]
+sys.path[:0] = [HERE, os.path.join(ROOT, "fpga", "sim"), os.path.join(ROOT, "test"), os.path.join(ROOT, "model")]
 
 import loop_ws2812 as LW                      # noqa: E402  spec / program / tables / the wire judge
 import bench_progs as BP                      # noqa: E402
@@ -51,7 +51,8 @@ PROG = "loop_ws2812_dance"
 PIXELS = 8
 DANCE_GAP_MS = 100.0
 DANCE_SIM_GAPS = (3000, 7000)                 # cycles: the two short-gap twins
-HZ = 60_000_000
+import clock                                  # noqa: E402
+HZ = clock.target_hz("fpga")                  # the board clock, from model/clock.py (60 MHz)
 SIM_PERIODS = 2                               # glue periods the switchboard check runs past the first
 
 

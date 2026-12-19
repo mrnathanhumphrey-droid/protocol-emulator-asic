@@ -75,12 +75,12 @@ ALLOWED = {
     ("fpga/bench/pico/uart_sender.py", "div_q = round(div * 256) / 256"):
         "the Pico PIO clock divider's 8-bit fraction (16.8 fixed point), not the store",
     ("fpga/host/bench.py", "b = self.s.read(256)"): _SER,
+    ("fpga/host/capture_judge.py", "assert m1 < 512, \"peak %.0f MB: not bounded\" % m1"):
+        "the selftest's process-memory bound in MB (the clockout 120M-sample judge must stay under 512 MB), not the store",
     ("fpga/host/capture_judge.py", "for x in range(256))"):
         "a lookup table over every byte value (bit remap of a capture), not the store",
     ("fpga/sim/run_bench_core.py", "for x in range(256))"):
         "a lookup table over every byte value (bit remap of a capture), not the store",
-    ("fpga/host/part_judges.py", "for k in range(256)}"):
-        "the inverse of a UART pattern over every byte value, not the store",
     ("fpga/sim/bench_feed.py", ".feed()[:256]"):
         "the NEC carrier feed cut to the testbench's +FN=256 feed entries, not the store",
     ("fpga/sim/bench_feed.py", "0 <= byte <= 255"): _BYTE.replace("the encoder's field checks", "a feed entry's check"),

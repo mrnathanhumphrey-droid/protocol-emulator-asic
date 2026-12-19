@@ -1064,7 +1064,7 @@ def selftest():
             st = pcb(rs)
             p, d = judge(st, flag)
             assert not p and d["faults"] == len(lat) and d["frames"] == n, (nm, mode, p, d)
-            assert abs(d["faults"] - n / 50.0) <= 1 and 15 <= d["faults"] <= 22, (nm, mode, d)
+            assert abs(d["faults"] - n / 50.0) <= 1 and 15 <= d["faults"] <= 22, (nm, mode, d)  # clock-ok: n / 50 = one fault every 50th frame (uart_sender), a frame count, not a clock
             p, d = judge(garbage + st + part, flag)
             assert not p and d["skipped_first"], (nm, mode, "mid-frame start / end", p, d)
             assert judge(st, {})[0], (nm, mode, "the fault's stream passed as clean")

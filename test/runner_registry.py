@@ -49,6 +49,12 @@ DECLARED = {
     "model/stale_records.py": ("helper", "model/gate_phase_coverage.py",
                                "the STALE / DEBT declarations: it NAMES benches "
                                "(a record's moved inputs) and invokes none"),
+    # (12-19, agent 2) the bench switchboard's own simulations, run by hand before a board run;
+    # their verdicts are recorded in the run records and docs/HW_VALIDATION_PLAN.md
+    "fpga/sim/run_loop_ws2812.py": ("manual", "fpga/host/loop_ws2812.py",
+                                    "the B26 loop's switchboard simulation (sniff -> spec -> program -> speak), run by loop_ws2812.py before the board; its result is in the loop record"),
+    "fpga/sim/run_pit_tier1.py": ("manual", "fpga/host/tier1.py",
+                                  "the V21-9 tier-1 measurement (real-frame traces through the locked PIT, RTL vs golden); its numbers are in docs/HW_VALIDATION_PLAN.md (B21 / B22)"),
     "test/sweep_i2c_delay.py": ("manual", "model/gate_phase_coverage.py",
                                 "the I2C peer-delay sweep (sigrok, local): its "
                                 "record model/phase_sweep_i2c.json is held "
@@ -145,6 +151,7 @@ DECLARED = {
 _W = frozenset({"wsl"})
 RESOURCES = {
     "ci/ln1_replay.py": _W,
+    "fpga/sim/run_pit_tier1.py": _W,     # via run_pit_capture.build: WSL when PE_SIM=verilator (12-19)
     "fpga/sim/run_fpga_i2c.py": _W,
     "fpga/sim/run_fpga_loader.py": _W,
     "fpga/sim/run_fpga_onewire.py": _W,
@@ -205,6 +212,8 @@ RESOURCES = {
 #: a detected hit that is NOT a use, each with why (measured: the 11-14
 #: inventory ledger shows every one of these runs on the Windows side)
 RESOURCE_NOT_USED = {
+    "fpga/sim/run_loop_ws2812.py": "imports t0_common only for write() (writes an image file); "
+                                   "its bench builds and runs on Windows iverilog (12-19)",
     "test/gate_batch_equiv.py": "imports gate_corpus_trace only for feed_args(), "
                                 "each image's host-feed plusargs; both builds run "
                                 "on Windows iverilog",
