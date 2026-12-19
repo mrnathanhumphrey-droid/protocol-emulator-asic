@@ -36,9 +36,10 @@ signal line; wiring changes between tests as their own table ("NO wiring change"
 | 16 | B15 / B15b ESC DShot600 + servo PWM | ESC, servo | one build | |
 | 17 | B8 10BASE-T, B17 USB (each needs its own bitstream programmed) | MagJack breakout; USB lead | one build each | |
 | 18 | B25 TLE4998S3 SENT sensor | the sensor (NOT here yet) | one build | waiting on the part |
+| 18b | **B27 DMX512 stage light (added 12-19, Nathan):** the chip drives a real 36-LED PAR light (3-pin XLR DMX IN: pin 1 GND, 2 Data-, 3 Data+) through a MAX3485 module (V2.05: RXD = DI, EN high = talk), setting its colour. Chip program = test/run_dmx.py (Track 0 tier 3: sim-passed, wire reader + sigrok dmx512 + E1.11 timing). TO DO: (1) a female XLR (screw-terminal adapter, or a cut XLR cable) -- Nathan; (2) the light's channel map (manual / menu, e.g. 7CH) -- Nathan; (3) bench config + sheet + bench sim, looped frames -- agent 2, desk | female XLR, the light, 1 RS-485 module | one build | |
 | 19 | End, if time: B4 / B5 / B6 reruns | - | - | |
 | - | Queued, Nathan's word only: sniff the roommate's SpeedyBee F405 Mini real DShot (its speed from Betaflight's Motors tab first) | - | - | held |
-| - | New parts with no test row yet (Nathan decides their use): 5x STM32F411, LED stage lights, 3.5 mm - 1/4 in TRS cable | - | - | held |
+| - | New parts with no test row yet (Nathan decides their use): 5x STM32F411, 3.5 mm - 1/4 in TRS cable (LED stage lights -> B27, 12-19) | - | - | held |
 | - | Small tooling fixes (no board): capture_judge relative paths; --peer in the UART sheets | - | - | **DONE 12-17**: judge_capture makes the capture path absolute before its chdir (relative paths judged run 5 PASS; selftest ok); the UART sheets' run + fault lines pass --peer err_pct / mode / gap (the capture judge reads them from the record); dry-run parses. **AUDIT 12-17 (the INA233 lesson): the other `end_rx` programs close inside their window** -- spifram: CS rises 30 cycles after the last SCK edge, 270 before the mark (the chip is the SPI master: board timing = sim); lan8720 (MDIO): all 8 transactions at the PHY model, MDIO released high for the last 1,007 cycles (MDIO has no STOP). No change |
 
 ## 0. What "done" means for one bench test
