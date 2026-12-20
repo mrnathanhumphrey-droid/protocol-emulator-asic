@@ -954,7 +954,9 @@ def check_tmo_reset(BB, LC, I, chain_mut=False):
 #: ⛔ OWED, NOT AN EXEMPTION (check 22e, rtl_contracts.COMPOSITION edf_hfree): EDF writebacks
 #: short of gap >= Rr + 2 and not covered by the grid route (check 22g), (image, lane base word,
 #: word). Exact both ways. Empty since 11-23: uart_tx_busy lane 0 moved to GRID_ROUTE.
-EDF_HFREE_OWED = set()
+#: Nate 12-20: owed for now, window route holds on every word; revisit. (uart_tx_real lane 4,
+#: the UART-rx: its two ARM-successor words, EDF gap 20 short of Rr + 2.)
+EDF_HFREE_OWED = {("uart_tx_real_image.hex", 36, 46), ("uart_tx_real_image.hex", 36, 47)}
 
 #: the grid route (check 22g, MixedClose.wb_close_mixed): image -> the lane y0 bounded by the
 #: window argument with hM from the other lanes' release grid

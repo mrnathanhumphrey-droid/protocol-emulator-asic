@@ -339,6 +339,12 @@ SITES = [
          "dispatch_delay, 11-22). Exact both ways -- an unlisted disagreement is red, and "
          "an entry no longer seen is red (must-fire M_LC_PRICE_DEBT_STALE), so the table "
          "empties in the commit that fixes lanes_of"),
+    Site("model/gate_lane_cert.py", "EDF_HFREE_OWED", LIVE,
+         "check 22e's owed set: EDF writebacks short of gap >= Rr + 2, (image, lane base word, word)",
+         "model/gate_lane_cert.py", "n/a -- check 22e recomputes every EDF writeback gap every run",
+         "⛔ OWED, NOT AN EXEMPTION (Nate 12-20, ruling 2a): uart_tx_real's UART-rx lane, its two "
+         "ARM-successor words; the window route holds on every word; revisit. Exact both ways -- "
+         "an unlisted short is red, and an owed word no longer short is red"),
     Site("model/gate_lane_cert.py", "RESTART_EXEMPT", LIVE,
          "check 20's declared route (b) exemption: (image, word) -> (owner, ruling, clears by)",
          "model/gate_lane_cert.py", "n/a -- check 20 recomputes the restart margins and "

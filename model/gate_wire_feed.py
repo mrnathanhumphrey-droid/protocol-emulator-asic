@@ -158,6 +158,13 @@ REGISTRY = {
     "uart_tx_busy_image.hex": (WITNESS_SIM, {
         "runner": "test/run_uarttx.py",
         "how": "the same, beside four push-pull lanes at d = D*"}),
+    # 12-20 (Nate): UART-tx beside four lanes doing REAL protocol work
+    "uart_tx_real_image.hex": (WITNESS_SIM, {
+        "runner": "test/run_uarttx.py",
+        "how": "the same peer and checks, beside SPI master 1 MHz, I2C Fm "
+               "FRAM write, a second UART-tx (uio[4]) and UART-rx, queues "
+               "1-3 fed (+FEED=1); V1/V2 on the clocked lanes, V3 exact and "
+               "V3-T in bound on lanes 0 and 3"}),
     "ws2812_sub3_rearm21.hex": (WITNESS_SIM, {
         "runner": "test/run_wirefeed_mf.py",
         "how": "the WS2812 3-sub-bit control (REARM d = 21) beside four "

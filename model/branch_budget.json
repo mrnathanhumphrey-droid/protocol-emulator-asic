@@ -5172,6 +5172,46 @@
         }
       }
     },
+    "uart_tx_real_image.hex": {
+      "sha": "152c8825c3b67f0acffa9a348962f71b1207d75de5aa9a12a17bfa0d65c7d797",
+      "branch_lanes": [],
+      "B": 8,
+      "reason": "certified",
+      "cert": {
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
+        "d_min": 20,
+        "J": 1
+      },
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 26
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 26
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 26
+        },
+        "4": {
+          "max_late": 19,
+          "max_late_pin": 0,
+          "R": 17,
+          "arm_margin": 64
+        }
+      }
+    },
     "usbbuf_queue.hex": {
       "sha": "8a503e193ee717268b8e680a4d3e7e5488df92dc31becd87a51ee30e022f6206",
       "branch_lanes": [],

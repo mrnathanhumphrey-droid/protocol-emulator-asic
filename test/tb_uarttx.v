@@ -18,6 +18,7 @@
  * count exact, and its scheduler conformance against the published bound.
  *
  * Plusargs: IMG NBYTES NCYC (required)  BITP(115200 baud in bench cycles: 521 at 60 MHz)  ERR(0, per mille)
+ *           FEED(0; 1 = also feed TX queues 1-3, for uart_tx_real_image's neighbours)
  * Verdict: `UART-TX: ok -- ...` or `*** FAIL uart_tx: ...`.
  */
 `default_nettype none
@@ -37,7 +38,7 @@ module tb_uarttx;
   localparam integer TX_BIT = 0;              // uo_out[0], P_TX_UO
 
   reg  [7:0] img [0:IMG_MAX-1];
-  integer    img_bytes, i, ncyc, bitp, err;
+  integer    img_bytes, i, ncyc, bitp, err, feed;
   reg [8*256-1:0] imgfile;
 
   `include "test/pe_clock.vh"
@@ -122,8 +123,18 @@ module tb_uarttx;
     // different byte
     hf_init;
     hf_set(0, 8'h5B, 8'hC4, 8'h1E, 8'hA7);    // rev DA 23 78 E5
-    $display("# uarttx img=%0s ncyc=%0d bitp=%0d err=%0d", imgfile, ncyc,
-             bitp, err);
+    // +FEED=1 (uart_tx_real_image, 12-20): the neighbours SHIFT from queues
+    // 1-3 (SPI master, I2C FRAM write, the second UART-tx), so they are fed
+    // too -- real protocol work, never the starved regime. Disjoint bytes per
+    // queue (a byte on the wrong lane is identifiable); V1/V2/V3 judge them.
+    if (!$value$plusargs("FEED=%d", feed)) feed = 0;
+    if (feed) begin
+      hf_set(1, 8'h03, 8'h01, 8'h23, 8'h9C);
+      hf_set(2, 8'hA0, 8'h01, 8'h23, 8'h5B);
+      hf_set(3, 8'h48, 8'h69, 8'h21, 8'h0A);
+    end
+    $display("# uarttx img=%0s ncyc=%0d bitp=%0d err=%0d feed=%0d", imgfile,
+             ncyc, bitp, err, feed);
 
     repeat (4) @(negedge clk);
     rst_n = 1;

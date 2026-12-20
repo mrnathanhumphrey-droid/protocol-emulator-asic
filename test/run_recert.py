@@ -110,6 +110,12 @@ NOT_CERTIFIABLE = {
                        "deadline; each lane's wire checked by run_spitgt",
     "b3b_bnoi2c_image.hex": "contention subject (B3b), b3b_b without I2C; "
                             "each lane's wire checked by run_spitgt",
+    # UART-tx under real contention (12-20, test/uart_tx_real.py): five
+    # protocols on one image, and this runner reads ONE protocol per image
+    "uart_tx_real_image.hex": "contention subject (UART-tx real): five lanes on "
+                              "one image; the published UART-tx lane decoded by "
+                              "run_uarttx's peer, the clocked SPI and I2C lanes' "
+                              "bits by the bus layers in the same run",
     # the slot-buffer coverage sweep (Wilson 11-24): run_ftflush's parkpp
     "ftf_parkpp.hex": "mechanism subject: PARKARM's must-fire stage (a push-pull clocked "
                       "write then a plain ARM), no START/STOP framing; judged by "

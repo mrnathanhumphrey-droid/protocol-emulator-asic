@@ -698,7 +698,9 @@ CONFIG = {
     "tb_uarttx": {
         "srcs": [],
         "arms": [("busy", ["+IMG=test/uart_tx_busy_image.hex",
-                           "+NCYC=60000", "+BITP=%d" % _uart_t(), "+ERR=0"])],
+                           "+NCYC=60000", "+BITP=%d" % _uart_t(), "+ERR=0",
+                           # FEED=1 only for uart_tx_real_image (run_uarttx)
+                           "+FEED=0"])],
     },
     # Wilson's UART ruling: the first program receiving a real UART stream,
     # against a baud-errored peer (2 % slow), bytes vs what the peer sent.

@@ -464,5 +464,28 @@
   "w1_pyrta": {
    "3": 0
   }
+ },
+ "uart_tx_real_image.hex": {
+  "J": 1,
+  "U": 0.3782,
+  "d_min": 20,
+  "k": 5,
+  "lanes": {
+   "2": {
+    "T": 87,
+    "budget": "pyRTA",
+    "r_floor": 10,
+    "r_ours": 10,
+    "r_pyrta": 10,
+    "slack": 11,
+    "why": null
+   }
+  },
+  "w1": {
+   "2": 0
+  },
+  "w1_pyrta": {
+   "2": 0
+  }
  }
 }
