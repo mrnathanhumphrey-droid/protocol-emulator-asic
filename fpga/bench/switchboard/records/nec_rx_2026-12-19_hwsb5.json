@@ -1,0 +1,181 @@
+{
+  "program": "nec_rx",
+  "config": "fpga/bench/switchboard/progs/nec_rx/config.json",
+  "config_sha256": "e872390906dabc34a2dc33f464ef5827794938051adda6c73f95a4960e9c45d2",
+  "when": "2026-12-19T23:02:50",
+  "port": "COM6",
+  "provenance": {
+    "commit": "4e89576713af7ceb1a13f51944fb946b5cd9bb42",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/wiring.py"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-19b_hwsb5.out",
+    "sha256": "43bf64d0714a40dbbf235686eb3af6fb584d41b82b3eef530eee1c49d7ff129f",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": {
+    "file": "fpga/build/pa100t_bench/vivado_hwsb5.log",
+    "sha256": "2b23306acb656ff419a2dc4cbc5a07c7200c00e209143cbf2848e736edfd1326",
+    "lines": [
+      "PE_BENCH: src tree 1bc3a29bb527d930431cd4936b1e86eb9d5a1c99 glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 9ad90f8ece2638d688568af67232361eec3ee1d9",
+      "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+      "PE_BENCH: setup WNS = 2.643 ns, hold WHS = 0.053 ns",
+      "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+      "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+      "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+      "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+      "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+      "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+      "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+      "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+      "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+      "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+      "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+      "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+      "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+      "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+      "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+      "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+      "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+    ],
+    "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
+  },
+  "image_sha256": "1e574a9e1c4d2ae5feba124a5e9be5b4ce39affd8e954e370e7d088fd43ceaf0",
+  "feed_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "feed_template_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/nec_rx_2026-12-19_hwsb5.dsl",
+    "sha256": "9849c22a26e47c7fa2e8d3b8c2a22cd7718f5f0399e7d94d9b5ccff887071f26",
+    "judged": "2026-12-19T23:03:16",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "ea07b9c776bc7eddc76ed94cb32aa7e010742384813e4c3d90b6d15c04bbc0db",
+        "fpga/host/part_judges.py": "2ed41dbd97d561ef8186d716c5033c2b913a6c12e093f3cc1ad90833a0c0f13a",
+        "fpga/sim/bench_progs.py": "bf4ed66537675c9ced0a9f9cc4af97f6ded9e2d131f0ef2089b8673ff097f544"
+      },
+      "commit": "4e89576",
+      "uncommitted": [
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 20000768,
+    "probes": {
+      "0": 0
+    },
+    "bursts": [
+      {
+        "t_ms": 20.001,
+        "ms": 174.719,
+        "problems": [],
+        "frames": 2,
+        "good": 2,
+        "repeats": 0,
+        "samples": 1259,
+        "step_samples": 14063.333,
+        "cut_at_end": false,
+        "decoded": [
+          "00/FF/45/BA",
+          "00/FF/45/BA"
+        ],
+        "leader_mark_us": [
+          9007.7,
+          9006.8
+        ],
+        "leader_space_us": [
+          4504.1,
+          4503.6
+        ],
+        "bit_mark_us_median": 554.6,
+        "space0_us_median": 559.4,
+        "space1_us_median": 1713.9,
+        "chip_good_frames": 2
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "fffffffff0f0f0f0f0f07878f87ff87ff87ff87ff87ff87ff87ff87ff87f78f87f787878f87f7878f87f78fc3ffc3ffc3f3cfc3ffcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000fffffffff0f0f0f0f0f0f0f8f8fff8fff8fff87ff87ff87ff87ff87ff87f78f87f787878f87f7878f87f78fc7ffc3ffc7f7cfc7ffcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0000000000000000fffffffff0f0f0f0f0f07878f87ff87ff87ff87ff87ff87ff87ff87ff87f78f87f787878f87f7878f87f3cfc7ffc7ffc3f3cfc3ffcffffff",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 100,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "nec_rx": {
+      "frames": 2,
+      "repeats": 0,
+      "broken_repeats": 0,
+      "good": 2,
+      "samples": 1984,
+      "broken_repeat_space": null,
+      "fault": null
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
+}
