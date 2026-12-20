@@ -379,6 +379,16 @@ def bench_tests():
          part="esc")
     pico("pitw_t1_part_esc150_s3", "esc_safe150", 3, 18, dict(kind="BIN", L=1, lo=[P(375)], hi=[P(750)]),
          "a real ESC's signal line, DShot150 stop + beacon frames, s 3: BIN (40 / 40)", part="esc")
+    # (12-20) THE ROOMMATE's FLIGHT CONTROLLER's motor wire (SpeedyBee F405 Mini, Betaflight 4.4.2, DShot300,
+    # on USB only, no ESC, motor test value 1100 over MSP): Betaflight's T0H 35 % / T1H 70 % of the bit,
+    # measured 1.17 / 2.33 us (pulse_sweep STEP_FC300, the Pico's stand-in, plays exactly that)
+    # The golden over 62 sampling phases: s 0..2 v2's MANCHESTER claims it first (Betaflight's 35 / 70 %
+    # widths, 60 / 70 / 130 / 140 cycles, sit on a 1 : 2 grid, unlike the Pico's 37.5 / 75 %); s 3 BIN 62 / 62
+    # (8.5-9.0 / 17.5 ticks); s 4 BIN 62 / 62; s 5 UNKNOWN. So s 3
+    pico("pitw_t1_part_fc300_s3", "fc300", 3, 18, dict(kind="BIN", L=1, lo=[P(175)], hi=[P(350)]),
+         "a real flight controller's motor wire (Betaflight DShot300, throttle 246 frames), s 3: BIN "
+         "(at s 0..2 v2's MANCHESTER claims it first: the golden, 62 / 62 phases each)",
+         part="fc")
     tk = (cyc(3.0 * 0.8), cyc(3.0 * 1.2))         # the sensor's tick, +-20 %
     pico("pitw_t1_part_tle4998_s6", "sent3us", 6, 18,
          dict(kind="VAL", L=1, V2=1, wmin=[6 * tk[0], 23 * tk[1]], wmax=[51 * tk[0], 768 * tk[1]],

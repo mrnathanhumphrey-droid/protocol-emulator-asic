@@ -1,0 +1,8639 @@
+{
+ "program": "dshot600",
+ "config": "fpga/bench/switchboard/progs/dshot600/config.json",
+ "config_sha256": "36ba9290454da35feb08613ed3bdfabd6c2979669e9e5397d15a04666dc6b7a4",
+ "when": "2026-12-20T11:52:01",
+ "port": "COM6",
+ "provenance": {
+  "commit": "9e2f495450b1c9fec97cc511dc696902f3299fc8",
+  "branch": "a2/bench",
+  "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+  "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+  "uncommitted": [
+   "M fpga/bench/pico/pulse_sweep.py",
+   " M fpga/host/tier1.py",
+   " M fpga/host/wiring.py",
+   "?? fpga/bench/switchboard/progs/pitw_t1_part_fc300_s3/"
+  ]
+ },
+ "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+ "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+ "bitstream_bytes": 3825996,
+ "program_log": {
+  "file": "fpga/bench/switchboard/records/prog_bench_2026-12-20_hwsb5.out",
+  "sha256": "cb6069ec959b60f2afc86db4f546ddd1aaf00e3790fadae045d6e7efe57c2398",
+  "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+  "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+  "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+ },
+ "build_log": {
+  "file": "fpga/build/pa100t_bench/vivado_hwsb5.log",
+  "sha256": "2b23306acb656ff419a2dc4cbc5a07c7200c00e209143cbf2848e736edfd1326",
+  "lines": [
+   "PE_BENCH: src tree 1bc3a29bb527d930431cd4936b1e86eb9d5a1c99 glue tree acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5 commit 9ad90f8ece2638d688568af67232361eec3ee1d9",
+   "PE_BENCH: board clock 60000000 Hz (fpga/board.yaml)",
+   "PE_BENCH: setup WNS = 2.643 ns, hold WHS = 0.053 ns",
+   "PE_BENCH: sw_pad[0] -> B20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[0] IOBUF g_pad[0].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[0]_inv",
+   "PE_BENCH: sw_pad[0] ok: IOBUF, T only from pad_oe_q[0]",
+   "PE_BENCH: sw_pad[1] -> A20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[1] IOBUF g_pad[1].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[1]_inv",
+   "PE_BENCH: sw_pad[1] ok: IOBUF, T only from pad_oe_q[1]",
+   "PE_BENCH: sw_pad[2] -> AA20 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[2] IOBUF g_pad[2].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[2]_inv",
+   "PE_BENCH: sw_pad[2] ok: IOBUF, T only from pad_oe_q[2]",
+   "PE_BENCH: sw_pad[3] -> AB21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[3] IOBUF g_pad[3].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[3]_inv",
+   "PE_BENCH: sw_pad[3] ok: IOBUF, T only from pad_oe_q[3]",
+   "PE_BENCH: sw_pad[4] -> AB18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[4] IOBUF g_pad[4].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[4]_inv",
+   "PE_BENCH: sw_pad[4] ok: IOBUF, T only from pad_oe_q[4]",
+   "PE_BENCH: sw_pad[5] -> AA18 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[5] IOBUF g_pad[5].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[5]_inv",
+   "PE_BENCH: sw_pad[5] ok: IOBUF, T only from pad_oe_q[5]",
+   "PE_BENCH: sw_pad[6] -> AB22 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[6] IOBUF g_pad[6].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[6]_inv",
+   "PE_BENCH: sw_pad[6] ok: IOBUF, T only from pad_oe_q[6]",
+   "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
+   "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
+   "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
+   "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+  ],
+  "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
+ },
+ "image_sha256": "380744b99cfa4058ddd01e4fdc84b8007d11eca9228f03cfe8e6895b9df7e1d0",
+ "feed_sha256": "33c2d34ac47ccf44212e4d05450fa9bd8f7142441b660045a511fee4af580308",
+ "feed_template_sha256": "33c2d34ac47ccf44212e4d05450fa9bd8f7142441b660045a511fee4af580308",
+ "data_written": null,
+ "fault": null,
+ "fault_flags": null,
+ "peer": null,
+ "table": [
+  0,
+  41,
+  0,
+  0,
+  0,
+  0,
+  0,
+  0
+ ],
+ "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+ "feed_mode": "time-paced",
+ "pace": null,
+ "loop": true,
+ "seconds": 30.0,
+ "capture": {
+  "file": "fpga/bench/switchboard/captures/dshot600_2026-12-20_hwsb5.dsl",
+  "sha256": "8d340f3baca3ad563a4e18198dfd0469c6eefc6cb98d583ccbf3a65e4969b4c6",
+  "judged": "2026-12-20T12:06:47",
+  "judge": {
+   "files": {
+    "fpga/host/capture_judge.py": "ef8f139d1102b1e950ff4bd3768a439dba954e46ba05ea0a73ad2c8ad9103304",
+    "fpga/host/part_judges.py": "2ed41dbd97d561ef8186d716c5033c2b913a6c12e093f3cc1ad90833a0c0f13a",
+    "fpga/sim/bench_progs.py": "770593b718e9663787e236da41002d11de240d6091a548641a61e63b36dde665"
+   },
+   "commit": "9e2f495",
+   "uncommitted": [
+    "fpga/host/capture_judge.py",
+    "fpga/sim/bench_progs.py"
+   ]
+  },
+  "samplerate_hz": 100000000.0,
+  "samples": 20000768,
+  "probes": {
+   "0": 1
+  },
+  "bursts": [
+   {
+    "t_ms": 20.001,
+    "cycles": 3031,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "startup": {
+     "high": 122,
+     "to_packet": 1252
+    },
+    "widths_ns_pin1": {
+     "640": 9,
+     "650": 7,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 21.022,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 22.022,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 23.022,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 24.022,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 25.022,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 26.022,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 27.022,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 28.022,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 29.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 30.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 31.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 32.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 33.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 34.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 35.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 36.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 37.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 38.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 12,
+     "650": 4,
+     "1020": 9,
+     "1030": 6
+    }
+   },
+   {
+    "t_ms": 39.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 40.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 41.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 42.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 43.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 44.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 45.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 46.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 47.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 48.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 49.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 50.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 51.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 52.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 53.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 54.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 55.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 56.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 57.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 58.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 9,
+     "1030": 6
+    }
+   },
+   {
+    "t_ms": 59.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 60.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 61.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 62.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 63.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 64.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 65.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 66.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 67.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 68.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 69.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 70.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 71.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 9,
+     "650": 7,
+     "1020": 12,
+     "1030": 3
+    }
+   },
+   {
+    "t_ms": 72.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 73.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 74.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 75.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 76.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 77.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 78.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 79.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 80.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 81.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 82.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 83.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 84.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 85.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 86.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 87.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 88.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 89.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 90.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 91.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 92.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 93.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 94.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 95.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 96.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 97.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 98.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 99.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 100.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 101.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 102.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 103.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 104.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 105.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 106.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 107.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 108.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 109.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 110.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 111.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 112.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 113.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 114.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 115.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 116.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 117.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 118.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 119.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 120.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 121.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 122.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 123.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 124.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 125.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 126.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 127.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 128.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 129.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 130.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 131.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 132.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 133.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 134.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 135.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 136.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 137.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 138.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 139.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 140.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 9,
+     "650": 7,
+     "1020": 12,
+     "1030": 3
+    }
+   },
+   {
+    "t_ms": 141.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 142.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 143.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 144.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 145.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 146.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 147.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 148.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 149.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 12,
+     "650": 4,
+     "1020": 9,
+     "1030": 6
+    }
+   },
+   {
+    "t_ms": 150.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 151.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 152.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 153.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 154.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 155.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 156.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 9,
+     "650": 7,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 157.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 158.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 9,
+     "650": 7,
+     "1020": 12,
+     "1030": 3
+    }
+   },
+   {
+    "t_ms": 159.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 160.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 161.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 162.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 163.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 164.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 165.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 166.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 167.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 168.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 169.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 170.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 171.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 172.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 173.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 174.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 10,
+     "650": 6,
+     "1020": 11,
+     "1030": 4
+    }
+   },
+   {
+    "t_ms": 175.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 176.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 177.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 178.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 179.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 180.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 181.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 182.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 183.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 12,
+     "1030": 3
+    }
+   },
+   {
+    "t_ms": 184.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 185.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 9,
+     "650": 7,
+     "1020": 12,
+     "1030": 3
+    }
+   },
+   {
+    "t_ms": 186.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 187.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 188.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 189.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 10,
+     "1030": 5
+    }
+   },
+   {
+    "t_ms": 190.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 191.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 7,
+     "650": 9,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 192.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 193.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 194.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 11,
+     "650": 5,
+     "1020": 9,
+     "1030": 6
+    }
+   },
+   {
+    "t_ms": 195.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 15
+    }
+   },
+   {
+    "t_ms": 196.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 8,
+     "650": 8,
+     "1020": 13
+    }
+   },
+   {
+    "t_ms": 197.021,
+    "cycles": 1779,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 6,
+     "650": 10,
+     "1020": 14
+    }
+   },
+   {
+    "t_ms": 198.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 12,
+     "650": 4,
+     "1020": 9,
+     "1030": 6
+    }
+   },
+   {
+    "t_ms": 199.021,
+    "cycles": 1778,
+    "problems": [],
+    "packets": 1,
+    "good": 1,
+    "period": [],
+    "widths_ns_pin1": {
+     "640": 5,
+     "650": 10,
+     "1020": 14
+    }
+   }
+  ],
+  "verdict": "PASS",
+  "glitch_filter_ns": 50,
+  "glitches_dropped": {
+   "0": 2709
+  },
+  "glitch_ruling": "Nathan 12-20: pulses under 50 ns ignored (setup ringing, not the chip's frames)",
+  "note": "re-judged 12-20: the first burst's 122-cycle high is the chip's start-up (bench_progs DShot600.START_HIGH, = the sim's: first fall 122, first packet 1,253), checked not skipped; pulses under 50 ns ignored (Nathan's ruling)"
+ },
+ "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+ "phases": null,
+ "loop_ran_s": 30.03,
+ "pc_bytes": "",
+ "trailer_status": null,
+ "readback": {
+  "table": [
+   0,
+   41,
+   0,
+   0,
+   0,
+   0,
+   0,
+   0
+  ],
+  "feed_len": 5,
+  "img_ck": 184,
+  "status": 1,
+  "runst": 156,
+  "flags": {
+   "live": false,
+   "ended": false,
+   "loop": true,
+   "table_ok": true,
+   "img_ok": true,
+   "late": false,
+   "fifo_ovf": false,
+   "feed_mark": true
+  }
+ },
+ "part": {},
+ "problems": [],
+ "verdict": "PASS",
+ "frames": null,
+ "chip_verdict": "PASS",
+ "history": [
+  {
+   "replaced": "2026-12-20T11:52:58",
+   "verdict": "PASS",
+   "chip_verdict": "PASS",
+   "capture_verdict": null,
+   "judge_commit": "bench.py's verdict, before any capture judge",
+   "note": "the capture judged: VERDICT_RULE"
+  },
+  {
+   "replaced": "2026-12-20T12:03:36",
+   "verdict": "FAIL",
+   "chip_verdict": "PASS",
+   "capture_verdict": "FAIL",
+   "judge_commit": "9e2f495",
+   "note": "Nathan's ruling 12-20: pulses under 50 ns ignored (capture_judge GLITCH_NS); the ~20 ns spike after every fall is the setup's ringing (seen with the ESC disconnected, run4_noesc)",
+   "capture_section": {
+    "file": "fpga/bench/switchboard/captures/dshot600_2026-12-20_hwsb5.dsl",
+    "sha256": "8d340f3baca3ad563a4e18198dfd0469c6eefc6cb98d583ccbf3a65e4969b4c6",
+    "judged": "2026-12-20T11:52:58",
+    "judge": {
+     "files": {
+      "fpga/host/capture_judge.py": "ea07b9c776bc7eddc76ed94cb32aa7e010742384813e4c3d90b6d15c04bbc0db",
+      "fpga/host/part_judges.py": "2ed41dbd97d561ef8186d716c5033c2b913a6c12e093f3cc1ad90833a0c0f13a",
+      "fpga/sim/bench_progs.py": "bf4ed66537675c9ced0a9f9cc4af97f6ded9e2d131f0ef2089b8673ff097f544"
+     },
+     "commit": "9e2f495",
+     "uncommitted": [
+      "fpga/sim/bench_progs.py"
+     ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 20000768,
+    "probes": {
+     "0": 1
+    },
+    "bursts": [
+     {
+      "t_ms": 20.001,
+      "cycles": 3036,
+      "problems": [
+       "packet 0: 1 bits, widths [122]",
+       "packet 1: 31 bits, widths [1, 2, 38, 39, 40]",
+       "packet period [1252] cycles, want 60000 +- 40",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 2,
+      "good": 0,
+      "period": [
+       1252
+      ],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 6,
+       "60": 9,
+       "640": 9,
+       "650": 7,
+       "940": 7,
+       "950": 7
+      }
+     },
+     {
+      "t_ms": 21.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 22.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 11,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 23.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 24.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 25.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 26.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 27.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 28.022,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 9,
+       "50": 10,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 29.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 11,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 30.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 31.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 6,
+       "60": 9,
+       "640": 7,
+       "650": 9,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 32.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 33.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 34.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 35.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 36.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 37.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 38.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 12,
+       "650": 4,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 39.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 40.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "50": 4,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 41.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 42.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 13,
+       "640": 11,
+       "650": 5,
+       "940": 10,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 43.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 44.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 45.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 46.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 47.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 6,
+       "60": 9,
+       "640": 10,
+       "650": 6,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 48.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 49.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 4,
+       "60": 11,
+       "640": 7,
+       "650": 9,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 50.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 51.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "50": 3,
+       "60": 12,
+       "640": 10,
+       "650": 6,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 52.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 53.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 54.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 55.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 56.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 9,
+       "30": 6,
+       "50": 10,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 10,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 57.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 58.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 59.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 60.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 6,
+       "60": 9,
+       "640": 6,
+       "650": 10,
+       "940": 8,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 61.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 62.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 10,
+       "650": 6,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 63.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 64.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 65.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 66.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 67.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 68.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 69.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 70.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 71.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 4,
+       "60": 11,
+       "640": 9,
+       "650": 7,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 72.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 73.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 74.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 75.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 76.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 8,
+       "60": 7,
+       "640": 8,
+       "650": 8,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 77.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 78.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 8,
+       "650": 8,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 79.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 80.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 4,
+       "60": 11,
+       "640": 10,
+       "650": 6,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 81.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 82.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 8,
+       "650": 8,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 83.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 84.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 85.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 9,
+       "30": 6,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 86.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 87.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 88.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 89.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "50": 5,
+       "60": 10,
+       "640": 8,
+       "650": 8,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 90.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 91.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 11,
+       "650": 5,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 92.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 93.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 94.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 95.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 96.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 6,
+       "60": 9,
+       "640": 10,
+       "650": 6,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 97.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 98.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 4,
+       "60": 11,
+       "640": 7,
+       "650": 9,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 99.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 100.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 3,
+       "60": 12,
+       "640": 10,
+       "650": 6,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 101.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 102.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 103.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 104.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 105.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 11,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 11
+      }
+     },
+     {
+      "t_ms": 106.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 107.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 5,
+       "60": 10,
+       "640": 10,
+       "650": 6,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 108.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 109.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 4,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 110.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 111.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 8,
+       "650": 8,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 112.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 113.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 114.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 9,
+       "30": 6,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 115.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 116.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 117.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 118.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 119.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 120.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "60": 13,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 121.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 122.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 123.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 124.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 9,
+       "30": 6,
+       "50": 6,
+       "60": 9,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 125.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 126.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 127.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 8,
+       "650": 8,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 128.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 129.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 11,
+       "650": 5,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 130.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 131.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 132.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 133.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 134.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 135.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 136.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 137.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 138.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "50": 4,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 139.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 140.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 9,
+       "650": 7,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 141.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 142.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 9,
+       "30": 6,
+       "50": 6,
+       "60": 9,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 143.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 144.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 145.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 6,
+       "60": 9,
+       "640": 10,
+       "650": 6,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 146.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 147.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 4,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 148.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 149.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 12,
+       "650": 4,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 150.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 151.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 152.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 153.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 154.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 6,
+       "60": 9,
+       "640": 10,
+       "650": 6,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 155.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 156.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 5,
+       "60": 10,
+       "640": 9,
+       "650": 7,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 157.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 158.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 15,
+       "60": 13,
+       "640": 9,
+       "650": 7,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 159.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 160.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 8,
+       "650": 8,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 161.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 5,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 162.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 9,
+       "30": 6,
+       "50": 6,
+       "60": 9,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 163.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 8,
+       "60": 7,
+       "640": 7,
+       "650": 9,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 164.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 165.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 166.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 167.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 7,
+       "60": 8,
+       "640": 7,
+       "650": 9,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 168.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 169.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "60": 13,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 170.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 171.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 172.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 9,
+       "60": 6,
+       "640": 7,
+       "650": 9,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 173.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 7,
+       "650": 9,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 174.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 6,
+       "60": 9,
+       "640": 10,
+       "650": 6,
+       "940": 8,
+       "950": 6
+      }
+     },
+     {
+      "t_ms": 175.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 176.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 5,
+       "60": 10,
+       "640": 7,
+       "650": 9,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 177.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 178.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "60": 14,
+       "640": 11,
+       "650": 5,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 179.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 180.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 3,
+       "60": 12,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 181.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 182.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 183.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 8,
+       "60": 7,
+       "640": 8,
+       "650": 8,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 184.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 185.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 9,
+       "650": 7,
+       "940": 11,
+       "950": 3
+      }
+     },
+     {
+      "t_ms": 186.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 8,
+       "60": 7,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 187.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 12,
+       "30": 3,
+       "50": 5,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 11
+      }
+     },
+     {
+      "t_ms": 188.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 30 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 5,
+       "650": 10,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 189.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 14,
+       "60": 14,
+       "640": 11,
+       "650": 5,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 190.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 32 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 10,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 191.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 11,
+       "30": 4,
+       "50": 4,
+       "60": 11,
+       "640": 7,
+       "650": 9,
+       "940": 13
+      }
+     },
+     {
+      "t_ms": 192.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 7,
+       "30": 8,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 12
+      }
+     },
+     {
+      "t_ms": 193.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 8,
+       "30": 7,
+       "50": 7,
+       "60": 8,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 194.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 10,
+       "30": 5,
+       "50": 5,
+       "60": 10,
+       "640": 11,
+       "650": 5,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 195.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 6,
+       "30": 9,
+       "50": 9,
+       "60": 6,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 196.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 13,
+       "50": 4,
+       "60": 11,
+       "640": 8,
+       "650": 8,
+       "940": 10,
+       "950": 4
+      }
+     },
+     {
+      "t_ms": 197.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 6,
+       "650": 10,
+       "940": 14
+      }
+     },
+     {
+      "t_ms": 198.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 15,
+       "60": 15,
+       "640": 12,
+       "650": 4,
+       "940": 9,
+       "950": 5
+      }
+     },
+     {
+      "t_ms": 199.021,
+      "cycles": 1783,
+      "problems": [
+       "packet 0: 31 bits, widths [1, 2, 38, 39]",
+       "0 good packets, want >= 1"
+      ],
+      "packets": 1,
+      "good": 0,
+      "period": [],
+      "widths_ns_pin1": {
+       "20": 5,
+       "30": 10,
+       "50": 10,
+       "60": 5,
+       "640": 5,
+       "650": 10,
+       "940": 14
+      }
+     }
+    ],
+    "verdict": "FAIL"
+   }
+  },
+  {
+   "replaced": "2026-12-20T12:06:47",
+   "verdict": "FAIL",
+   "chip_verdict": "PASS",
+   "capture_verdict": "FAIL",
+   "judge_commit": "9e2f495",
+   "note": "re-judged 12-20: the first burst's 122-cycle high is the chip's start-up (bench_progs DShot600.START_HIGH, = the sim's: first fall 122, first packet 1,253), checked not skipped; pulses under 50 ns ignored (Nathan's ruling)",
+   "capture_section": {
+    "file": "fpga/bench/switchboard/captures/dshot600_2026-12-20_hwsb5.dsl",
+    "sha256": "8d340f3baca3ad563a4e18198dfd0469c6eefc6cb98d583ccbf3a65e4969b4c6",
+    "judged": "2026-12-20T12:03:36",
+    "judge": {
+     "files": {
+      "fpga/host/capture_judge.py": "508462b9e41049ba720c283e8079ff71c73677f4dd24ca5f9780e1324c441be7",
+      "fpga/host/part_judges.py": "2ed41dbd97d561ef8186d716c5033c2b913a6c12e093f3cc1ad90833a0c0f13a",
+      "fpga/sim/bench_progs.py": "bf4ed66537675c9ced0a9f9cc4af97f6ded9e2d131f0ef2089b8673ff097f544"
+     },
+     "commit": "9e2f495",
+     "uncommitted": [
+      "fpga/host/capture_judge.py",
+      "fpga/sim/bench_progs.py"
+     ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 20000768,
+    "probes": {
+     "0": 1
+    },
+    "bursts": [
+     {
+      "t_ms": 20.001,
+      "cycles": 3031,
+      "problems": [
+       "packet 0: 1 bits, widths [122]",
+       "packet period [1252] cycles, want 60000 +- 40"
+      ],
+      "packets": 2,
+      "good": 1,
+      "period": [
+       1252
+      ],
+      "widths_ns_pin1": {
+       "640": 9,
+       "650": 7,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 21.022,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 22.022,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 23.022,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 24.022,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 25.022,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 26.022,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 27.022,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 28.022,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 29.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 30.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 31.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 32.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 33.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 34.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 35.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 36.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 37.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 38.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 12,
+       "650": 4,
+       "1020": 9,
+       "1030": 6
+      }
+     },
+     {
+      "t_ms": 39.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 40.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 41.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 42.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 43.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 44.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 45.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 46.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 47.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 48.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 49.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 50.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 51.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 52.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 53.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 54.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 55.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 56.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 57.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 58.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 9,
+       "1030": 6
+      }
+     },
+     {
+      "t_ms": 59.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 60.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 61.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 62.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 63.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 64.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 65.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 66.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 67.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 68.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 69.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 70.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 71.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 9,
+       "650": 7,
+       "1020": 12,
+       "1030": 3
+      }
+     },
+     {
+      "t_ms": 72.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 73.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 74.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 75.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 76.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 77.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 78.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 79.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 80.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 81.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 82.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 83.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 84.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 85.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 86.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 87.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 88.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 89.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 90.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 91.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 92.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 93.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 94.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 95.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 96.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 97.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 98.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 99.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 100.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 101.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 102.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 103.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 104.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 105.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 106.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 107.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 108.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 109.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 110.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 111.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 112.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 113.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 114.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 115.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 116.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 117.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 118.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 119.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 120.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 121.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 122.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 123.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 124.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 125.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 126.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 127.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 128.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 129.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 130.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 131.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 132.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 133.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 134.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 135.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 136.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 137.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 138.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 139.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 140.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 9,
+       "650": 7,
+       "1020": 12,
+       "1030": 3
+      }
+     },
+     {
+      "t_ms": 141.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 142.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 143.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 144.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 145.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 146.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 147.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 148.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 149.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 12,
+       "650": 4,
+       "1020": 9,
+       "1030": 6
+      }
+     },
+     {
+      "t_ms": 150.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 151.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 152.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 153.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 154.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 155.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 156.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 9,
+       "650": 7,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 157.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 158.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 9,
+       "650": 7,
+       "1020": 12,
+       "1030": 3
+      }
+     },
+     {
+      "t_ms": 159.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 160.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 161.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 162.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 163.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 164.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 165.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 166.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 167.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 168.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 169.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 170.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 171.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 172.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 173.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 174.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 10,
+       "650": 6,
+       "1020": 11,
+       "1030": 4
+      }
+     },
+     {
+      "t_ms": 175.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 176.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 177.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 178.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 179.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 180.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 181.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 182.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 183.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 12,
+       "1030": 3
+      }
+     },
+     {
+      "t_ms": 184.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 185.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 9,
+       "650": 7,
+       "1020": 12,
+       "1030": 3
+      }
+     },
+     {
+      "t_ms": 186.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 187.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 188.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 189.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 10,
+       "1030": 5
+      }
+     },
+     {
+      "t_ms": 190.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 191.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 7,
+       "650": 9,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 192.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 193.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 194.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 11,
+       "650": 5,
+       "1020": 9,
+       "1030": 6
+      }
+     },
+     {
+      "t_ms": 195.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 15
+      }
+     },
+     {
+      "t_ms": 196.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 8,
+       "650": 8,
+       "1020": 13
+      }
+     },
+     {
+      "t_ms": 197.021,
+      "cycles": 1779,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 6,
+       "650": 10,
+       "1020": 14
+      }
+     },
+     {
+      "t_ms": 198.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 12,
+       "650": 4,
+       "1020": 9,
+       "1030": 6
+      }
+     },
+     {
+      "t_ms": 199.021,
+      "cycles": 1778,
+      "problems": [],
+      "packets": 1,
+      "good": 1,
+      "period": [],
+      "widths_ns_pin1": {
+       "640": 5,
+       "650": 10,
+       "1020": 14
+      }
+     }
+    ],
+    "verdict": "FAIL",
+    "glitch_filter_ns": 50,
+    "glitches_dropped": {
+     "0": 2709
+    },
+    "glitch_ruling": "Nathan 12-20: pulses under 50 ns ignored (setup ringing, not the chip's frames)",
+    "note": "Nathan's ruling 12-20: pulses under 50 ns ignored (capture_judge GLITCH_NS); the ~20 ns spike after every fall is the setup's ringing (seen with the ESC disconnected, run4_noesc)"
+   }
+  }
+ ],
+ "capture_verdict": "PASS",
+ "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py",
+ "bench_note": "Nathan 12-20: the ESC (SpeedyBee F405 Mini stack's 4-in-1, motor 1 input, plug slot 3) on the Wanptek 11.1 V / 1.0 A through a ViFly ShortSaver played its ARMING TONE on the chip's frames; the motor did not turn; props off. Before the chip was connected: ESC powered, its signal 0 V (meter). 100 ohm series (matched against a known 100)"
+}

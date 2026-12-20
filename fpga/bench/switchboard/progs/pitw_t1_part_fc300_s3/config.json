@@ -1,0 +1,71 @@
+{
+  "program": "pitw_t1_part_fc300_s3",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 8566240,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "a SNIFF run (fpga/host/pitw.py): after the once-run `run` reads the chip's store ('B') and judges the width record of uio[3]",
+  "pitw": {
+    "test": "pitw_t1_part_fc300_s3",
+    "src": "pico",
+    "s": 3,
+    "budget_b": 18,
+    "wire": 3,
+    "expect": {
+      "kind": "BIN",
+      "L": 1,
+      "lo": [
+        70.0
+      ],
+      "hi": [
+        140.0
+      ]
+    },
+    "pico_step": "fc300",
+    "mark_cycles": 8566240,
+    "sim_record": null,
+    "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
+    "what": "a real flight controller's motor wire (Betaflight DShot300, throttle 246 frames), s 3: BIN (at s 0..2 v2's MANCHESTER claims it first: the golden, 62 / 62 phases each)",
+    "part": "fc"
+  }
+}

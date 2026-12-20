@@ -168,6 +168,28 @@ def read_dsl(path, probes, max_edges=None):
     return h["sr"], out, total
 
 
+#: (12-20, NATHAN's RULING) pulses shorter than this are dropped before a program's judge sees the
+#: capture. B15 dshot600 on the real ESC (records dshot600_2026-12-20_hwsb5*): a ~20 ns high spike
+#: ~60 ns after EVERY falling edge, on both sides of the 100 ohm and with the ESC disconnected (run4_noesc)
+#: -- the setup's ringing / the probes, not the chip's frames (each bit 0.63-0.66 us, 16 a frame, every
+#: 1 ms) and not the ESC, which armed on the frames. 50 ns is 1/12 of DShot600's shortest real pulse
+#: (625 ns). The count dropped goes into the record (glitches_dropped)
+GLITCH_NS = {"dshot600": 50}
+
+
+def deglitch(e, min_samples):
+    """drop every pulse (high or low) shorter than min_samples: an edge closer than that to the last
+    kept edge cancels it (both go). -> (edges, number of pulses dropped)"""
+    keep, dropped = [], 0
+    for x in e.tolist():
+        if keep and x - keep[-1] < min_samples:
+            keep.pop()
+            dropped += 1
+        else:
+            keep.append(x)
+    return np.array(keep, np.int64), dropped
+
+
 def level(e, l0, idx):
     return (l0 + np.searchsorted(e, idx, side="right")) & 1
 
@@ -354,7 +376,7 @@ def j_ws2812_dark(dump, tmp, cfg):
 
 def j_dshot600(dump, tmp, cfg):
     import bench_progs as BP
-    return BP.DShot600.judge(dump, bit=1, min_packets=1)        # one packet a burst (1 ms apart)
+    return BP.DShot600.judge(dump, bit=1, min_packets=1, start=True)   # one packet a burst; the start-up checked
 
 
 def j_window(dump, tmp, cfg):
@@ -1031,6 +1053,13 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
         if prog == "clockout":
             return judge_clockout(cap, cfg, pmap, quiet)
         sr, ed, n = read_dsl(cap, list(pmap))
+        glitch = {}
+        if prog in GLITCH_NS:
+            ms = int(round(GLITCH_NS[prog] * 1e-9 * sr))
+            for pr in list(ed):
+                e2, d = deglitch(ed[pr][0], ms)
+                ed[pr] = (e2, ed[pr][1])
+                glitch[str(pr)] = d
         out = []
         if prog in EDGE_SPECS:
             gap_s, fn = EDGE_SPECS[prog]
@@ -1068,8 +1097,13 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
     finally:
         os.chdir(cwd)
     ok = bool(out) and all(not b["problems"] for b in out)
-    return dict(samplerate_hz=sr, samples=int(n), probes={str(k): v for k, v in pmap.items()},
-                bursts=out, verdict="PASS" if ok else "FAIL")
+    r = dict(samplerate_hz=sr, samples=int(n), probes={str(k): v for k, v in pmap.items()},
+             bursts=out, verdict="PASS" if ok else "FAIL")
+    if prog in GLITCH_NS:
+        r.update(glitch_filter_ns=GLITCH_NS[prog], glitches_dropped=glitch,
+                 glitch_ruling="Nathan 12-20: pulses under %d ns ignored (setup ringing, not the chip's frames)"
+                               % GLITCH_NS[prog])
+    return r
 
 
 def parse_probes(s):

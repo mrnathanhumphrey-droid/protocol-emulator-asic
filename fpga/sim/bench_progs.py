@@ -925,6 +925,14 @@ class DShot600:
     PERIOD = 60000
     VALUE = 0
     LAT = 8
+    # THE START-UP HIGH (12-20): the pin is up from the release until the program's first LEVEL low,
+    # the same 122 cycles as ServoPwm.START_EXTRA / ClockOut. Measured on run_bench_core's dshot600 arm
+    # (V21-9): high at the dump's cycle 0, first fall at 122, first packet rise at 1,253. HW-SB5 12-20
+    # (records dshot600_2026-12-20_hwsb5*, 3 runs): a 122-cycle high, the first packet 1,252-1,253 after
+    # its rise. The sim's dump starts high (no rise: its judge never sees it); a capture sees the rise.
+    # Deterministic, so JUDGED by the capture judge (start=True), not skipped
+    START_HIGH = 122
+    START_TO_PACKET = 1253
 
     @classmethod
     def feed(cls):
@@ -961,7 +969,9 @@ class DShot600:
         return I.join_image(hdrs, prog)
 
     @classmethod
-    def judge(cls, dump, bit=1, min_packets=3):
+    def judge(cls, dump, bit=1, min_packets=3, start=False):
+        """start=True (a capture's burst): the chip's start-up high (START_HIGH, then the first
+        packet START_TO_PACKET after its rise) is CHECKED and taken out if it leads the burst"""
         with open(dump, "rb") as fh:
             a = [(x >> bit) & 1 for x in fh.read()]
         rises = [i for i in range(1, len(a)) if a[i] and not a[i - 1]]
@@ -979,6 +989,15 @@ class DShot600:
             cur.append((r, w))
         if cur:
             packets.append(cur)
+        startup = None
+        if start and len(packets) > 1 and len(packets[0]) == 1 and abs(packets[0][0][1] - cls.START_HIGH) <= 3:
+            r0 = packets[0][0][0]
+            gap = packets[1][0][0] - r0
+            startup = dict(high=packets[0][0][1], to_packet=gap)
+            if abs(gap - cls.START_TO_PACKET) > 3:
+                p.append("start-up high %d cycles, first packet %d after it, want %d +- 3"
+                         % (packets[0][0][1], gap, cls.START_TO_PACKET))
+            packets = packets[1:]
         want = dshot_packet(cls.VALUE)
         good = 0
         for n, pk in enumerate(packets):
@@ -1000,7 +1019,10 @@ class DShot600:
             p.append("packet period %s cycles, want %d +- 40" % (per, cls.PERIOD))
         if good < min_packets:
             p.append("%d good packets, want >= %d" % (good, min_packets))
-        return p, dict(packets=len(packets), good=good, period=per[:3])
+        det = dict(packets=len(packets), good=good, period=per[:3])
+        if startup:
+            det["startup"] = startup
+        return p, det
 
 
 class ServoPwm:

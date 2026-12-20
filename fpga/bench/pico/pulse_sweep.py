@@ -221,6 +221,13 @@ STEP_SENT3US = lambda: sent_frames(tle4998_frames(4), 450)
 ESC_SAFE_WORDS = [dshot_word(0, 1), dshot_word(1, 1)] * 3
 STEP_ESC_SAFE300 = lambda: dshot_frames(ESC_SAFE_WORDS, 500, 188, 375, 150_000)
 STEP_ESC_SAFE150 = lambda: dshot_frames(ESC_SAFE_WORDS, 1000, 375, 750, 150_000)
+#: (12-20) THE ROOMMATE's FLIGHT CONTROLLER (SpeedyBee F405 Mini, Betaflight 4.4.2, DShot300), measured on
+#: its motor wire (captures/fc_all4_1100_2026-12-20.dsl, motor test value 1100 over MSP, no ESC): frame
+#: 0x1EC3 = throttle 246, telemetry 0, CRC 3, 401 / 401; bit 3.330 us, T0H 1.17 us (Betaflight's 35 %),
+#: T1H 2.33-2.34 us (70 %), frames 248.2 us apart (start to start). In PIO cycles: bit 500, T0H 175,
+#: T1H 350, period 37_230 (pitw_t1_part_fc300_s3). The Pico plays it as the sim / bench stand-in; the run itself sniffs the FC
+FC300_WORDS = [dshot_word(246)] * 6
+STEP_FC300 = lambda: dshot_frames(FC300_WORDS, 500, 175, 350, 37_230)
 #: (B26) THE LOOP's frame: pixel 1 RED, 2 GREEN, 3 BLUE, each one channel at 0x3C (60 / 255: bright on
 #: camera, ~5 mA a LED; four 1 bits a channel, so the width class sees both populations), GRB words.
 #: The B26 judge NEVER reads this list as an input: loop_ws2812 builds the chip's program from the
@@ -261,6 +268,7 @@ STEPS = {
     "sent3us": STEP_SENT3US,
     "esc_safe300": STEP_ESC_SAFE300,
     "esc_safe150": STEP_ESC_SAFE150,
+    "fc300": STEP_FC300,                # (12-20) the roommate's FC, as measured
     "b26": STEP_B26,                    # (B26) the full loop's sender
     "stick_dout": STEP_STICK_DOUT,      # (B24 on the stick) 8 LEDs for the stick + 3 out of DOUT
     "sk6812_fwd": STEP_SK6812_FWD,      # (B24's stand-in) LED 8's DOUT at SK6812 typical timing
@@ -299,7 +307,7 @@ if rp2 is not None:
 #: words in 1.25 us): fed by DMA from the array, paced by the PIO's TX DREQ. Each pass ends on a long
 #: low (the WS2812 reset, a DShot frame gap) or a SENT pulse (>= 5 ticks low + 7 high = 36 us); the
 #: FIFO's last 8 words cover the DMA re-arm between passes. TXSTALL still judges it.
-DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150", "b26",
+DMA_STEPS = ("ws2812", "dshot300", "dshot150", "sent3us", "esc_safe300", "esc_safe150", "fc300", "b26",
              "stick_dout", "sk6812_fwd")
 TXF0 = 0x010                            # PIO0 SM0's TX FIFO
 DREQ_PIO0_TX0 = 0
