@@ -347,19 +347,21 @@ SHEETS.update({
     "10baset_loop": dict(
         test="B8 10BASE-T into a PC, LOOPED (HW-8)",
         part="SparkFun 13021 MagJack breakout (RJ45 + magnetics) OFF the breadboard on the desk; M-F jumpers "
-             "from rows 29 / 35 to its TD+ / TD- pins (find them on its silkscreen FIRST)",
+             "from rows 29 / 35 to its header pins P2 (TD+) / P1 (TD-) -- the header is silkscreened SH G- G+ Y- Y+ "
+             "P8..P1, no TD labels; P n = jack pin n; P2 = TD+ / P1 = TD- found on the bench 12-20 (the "
+             "reverse gave link but 0 frames)",
         setups=[dict(
             rows=[(26, "J11 A20's jumper + 220 ohm (TD+ leg, pad side)"),
-                  (29, "220 ohm (TD+ leg) + M-F jumper to the breakout's TD+"),
+                  (29, "220 ohm (TD+ leg) + M-F jumper to the breakout's P2 (TD+)"),
                   (32, "sniffer CLK's jumper + 220 ohm (TD- leg, pad side)"),
-                  (35, "220 ohm (TD- leg) + M-F jumper to the breakout's TD-"),
+                  (35, "220 ohm (TD- leg) + M-F jumper to the breakout's P1 (TD-)"),
                   (38, "GND for the DSLogic only")],
             wires=[("J1", 38, "the DSLogic's GND only (the breakout's GND is NOT wired: the transformer "
                               "isolates)"),
                    (1, 26, "220 ohm -> TD+"), (2, 32, "220 ohm -> TD-")],
             extra=[("220 ohm", 26, 29, "TD+ series resistor"), ("220 ohm", 32, 35, "TD- series resistor"),
-                   ("M-F jumper", 29, "the breakout's TD+ pin", ""),
-                   ("M-F jumper", 35, "the breakout's TD- pin", "")],
+                   ("M-F jumper", 29, "the breakout's P2 (TD+)", ""),
+                   ("M-F jumper", 35, "the breakout's P1 (TD-)", "")],
             probes=[(0, 26), (1, 32), ("GND", 38)],
             dsview="250 MHz, >= 40 ms (two 16 ms loop periods)",
             steps=["the RJ45 to the PC's port (10 Mb/s half duplex if it lets you); Wireshark on that "

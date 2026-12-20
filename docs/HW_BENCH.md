@@ -1426,14 +1426,14 @@ Part: TSOP38238 receiver: facing its dome with the legs down, the pins are 1 OUT
 
 ### B8 10BASE-T into a PC, LOOPED (HW-8) -- `10baset_loop`
 
-Part: SparkFun 13021 MagJack breakout (RJ45 + magnetics) OFF the breadboard on the desk; M-F jumpers from rows 29 / 35 to its TD+ / TD- pins (find them on its silkscreen FIRST).
+Part: SparkFun 13021 MagJack breakout (RJ45 + magnetics) OFF the breadboard on the desk; M-F jumpers from rows 29 / 35 to its header pins P2 (TD+) / P1 (TD-) -- the header is silkscreened SH G- G+ Y- Y+ P8..P1, no TD labels; P n = jack pin n; P2 = TD+ / P1 = TD- found on the bench 12-20 (the reverse gave link but 0 frames).
 
 | Row | What goes in it |
 |---|---|
 | 26 | J11 A20's jumper + 220 ohm (TD+ leg, pad side) |
-| 29 | 220 ohm (TD+ leg) + M-F jumper to the breakout's TD+ |
+| 29 | 220 ohm (TD+ leg) + M-F jumper to the breakout's P2 (TD+) |
 | 32 | sniffer CLK's jumper + 220 ohm (TD- leg, pad side) |
-| 35 | 220 ohm (TD- leg) + M-F jumper to the breakout's TD- |
+| 35 | 220 ohm (TD- leg) + M-F jumper to the breakout's P1 (TD-) |
 | 38 | GND for the DSLogic only |
 
 | # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
@@ -1445,8 +1445,8 @@ Part: SparkFun 13021 MagJack breakout (RJ45 + magnetics) OFF the breadboard on t
 - **Plus, on the breadboard**:
   - 220 ohm: row 26 -> row 29  (TD+ series resistor)
   - 220 ohm: row 32 -> row 35  (TD- series resistor)
-  - M-F jumper: row 29 -> the breakout's TD+ pin
-  - M-F jumper: row 35 -> the breakout's TD- pin
+  - M-F jumper: row 29 -> the breakout's P2 (TD+)
+  - M-F jumper: row 35 -> the breakout's P1 (TD-)
 - **DSLogic** (threshold 1.5 V; 250 MHz, >= 40 ms (two 16 ms loop periods)): probe 0 -> row 26, probe 1 -> row 32, GND -> row 38.
 - **Run, in this order**:
   1. the RJ45 to the PC's port (10 Mb/s half duplex if it lets you); Wireshark on that interface, capture filter `ether proto 0x88b5`
