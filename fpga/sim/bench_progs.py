@@ -1082,6 +1082,24 @@ class DmxLight:
                        channels=got[1:1 + len(cls.CHANNELS)], worst_cycles=worst)
 
 
+#: (12-20, Nathan) THE DMX COLOUR SET for the video: the light's 7CH map (Czgor A84-236 manual, pasted
+#: 12-20): 1 dimmer, 2 R, 3 G, 4 B, 5 strobe (0-7 none, 8-255 faster), 6 mode (0-10 manual = channels 1-5;
+#: 211-255 audio), 7 the mode's speed. The chip image is DmxLight's UNCHANGED; only the frame's bytes
+#: differ, so each is the same program with other CHANNELS. B27 (red) passed on HW-SB5 12-20 (run 2).
+DMX_COLOURS = {
+    "green":  (255, 0, 255, 0, 0, 0, 0),
+    "blue":   (255, 0, 0, 255, 0, 0, 0),
+    "white":  (255, 255, 255, 255, 0, 0, 0),
+    "purple": (255, 255, 0, 255, 0, 0, 0),
+    "amber":  (255, 255, 100, 0, 0, 0, 0),
+    "strobe": (255, 255, 255, 255, 128, 0, 0),     # white, strobe at mid speed
+    "audio":  (255, 0, 0, 0, 0, 230, 0),           # mode 211-255: the light's own sound-active show
+}
+DMX_SET = {"dmx_" + c: type("Dmx_" + c, (DmxLight,), dict(
+    CHANNELS=ch, __doc__="DmxLight with CHANNELS %s (%s): the same image, the frame's bytes alone differ" % (ch, c)))
+    for c, ch in DMX_COLOURS.items()}
+
+
 class ServoPwm:
     """HW (new) ESC / servo, standard PWM: a HIGH pulse of PULSE_US every 20 ms (50 Hz), LEVEL-driven,
     no host data (the feed is the mark alone; LOOP). 1000 us = the ESC's zero throttle (arming)."""

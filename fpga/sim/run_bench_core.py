@@ -699,12 +699,17 @@ def ina233_judge(res, d, dump, tmp):
     return p
 
 
-def dmx_judge(res, d, dump, tmp):
-    """B27 DMX512 looped, on the routed pin (J11 A20 = bit 1): bench_progs.DmxLight.judge -- the
-    BREAK / MAB / 513 slots on E1.11's grid, the slots == the light's frame"""
-    p, det = BP.DmxLight.judge(remap(dump, os.path.join(tmp, "dmx.bin"), {1: 1}))
-    print("    DMX512: %s" % det)
-    return p
+def dmx_judge_for(L, tag):
+    """B27 DMX512 looped, on the routed pin (J11 A20 = bit 1): L.judge (bench_progs.DmxLight or a
+    DMX_SET colour) -- the BREAK / MAB / 513 slots on E1.11's grid, the slots == that light frame"""
+    def judge(res, d, dump, tmp):
+        p, det = L.judge(remap(dump, os.path.join(tmp, "%s.bin" % tag), {1: 1}))
+        print("    DMX512 (%s): %s" % (tag, det))
+        return p
+    return judge
+
+
+dmx_judge = dmx_judge_for(BP.DmxLight, "dmx")
 
 
 def dshot_judge(res, d, dump, tmp):
@@ -1028,7 +1033,8 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
-             "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge, "servo": servo_judge,
+             "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
+             **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()}, "servo": servo_judge,
              "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
              **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
@@ -1045,7 +1051,7 @@ ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
 #: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
 SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
-             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "dmx", "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
+             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "dmx", *BP.DMX_SET, "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
              *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",

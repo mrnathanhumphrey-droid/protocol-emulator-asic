@@ -568,7 +568,24 @@ SHEETS["dmx"] = dict(
             "XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it)"],
     notes="channels from address 1 = bench_progs.DmxLight.CHANNELS (default 255 255 0 0 0 0 0: dimmer full, red "
           "full, on a 7-channel PAR), set from the light's channel map before the run; frame = a 171-byte "
-          "pattern x 3 (start code 00 first). Built 12-19, simulation pending.")
+          "pattern x 3 (start code 00 first). Built 12-19; sim passed 12-20 (worst error 2 cycles); PASSED on HW-SB5 "
+          "12-20 (run 2: solid red at address d001; run 1 flashed, the light not in DMX mode).")
+
+SHEETS["dmx_green"] = dict(
+    SHEETS["dmx"],
+    test="B27 THE COLOUR SET (12-20): the same DMX program, one run per colour, for the video -- the chip sets "
+         "every channel of the light's 7CH map",
+    setups=[dict(SHEETS["dmx"]["setups"][0],
+                 steps=["the light ON, its menu at d001 (as B27 run 2)"]
+                 + ["run %d, %s: %s" % (k + 1, n[4:], RUN(n, opts=" --seconds 30"))
+                    for k, n in enumerate(("dmx_green", "dmx_blue", "dmx_white", "dmx_purple", "dmx_amber",
+                                           "dmx_strobe", "dmx_audio"))],
+                 dsview="none needed (B27 passed on the capture; the judge here is the light)")],
+    notes="NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): "
+          "green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, "
+          "amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 "
+          "230 0 (mode 211-255: the light's sound-active show). Nathan is colour blind: the eye check is a PHONE "
+          "PHOTO per run, read by agent 2.")
 
 SHEETS["spitgt"] = dict(
     test="B12 SPI target, the Pico as master, mode 0 at 500 kHz (HW-6)",

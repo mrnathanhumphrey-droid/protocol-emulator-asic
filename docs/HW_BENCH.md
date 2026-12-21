@@ -1219,7 +1219,47 @@ Part: ONE MAX3485 board 'RS485 V2.05' (5-pin header EN, VCC, RXD, TXD, GND -- la
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: channels from address 1 = bench_progs.DmxLight.CHANNELS (default 255 255 0 0 0 0 0: dimmer full, red full, on a 7-channel PAR), set from the light's channel map before the run; frame = a 171-byte pattern x 3 (start code 00 first). Built 12-19, simulation pending.
+- **Notes**: channels from address 1 = bench_progs.DmxLight.CHANNELS (default 255 255 0 0 0 0 0: dimmer full, red full, on a 7-channel PAR), set from the light's channel map before the run; frame = a 171-byte pattern x 3 (start code 00 first). Built 12-19; sim passed 12-20 (worst error 2 cycles); PASSED on HW-SB5 12-20 (run 2: solid red at address d001; run 1 flashed, the light not in DMX mode).
+
+### B27 THE COLOUR SET (12-20): the same DMX program, one run per colour, for the video -- the chip sets every channel of the light's 7CH map -- `dmx_green`
+
+Part: ONE MAX3485 board 'RS485 V2.05' (5-pin header EN, VCC, RXD, TXD, GND -- labels from the CONTROLLER's side: RXD = data IN; 3-pin header GND, A, B), OFF the breadboard; a FEMALE 3-pin XLR (a screw-terminal adapter, or a cut XLR cable) into the light's DMX IN. DMX pins: 1 = GND, 2 = Data- (to the module's B), 3 = Data+ (to the module's A). The light on its own wall power, its DMX address 001.
+
+| Row | What goes in it |
+|---|---|
+| 25 | 3V3 node: J11 pin 2 + module VCC + module EN (EN high = always talk) |
+| 28 | GND node: J11 pin 1 + module GND (5-pin side) + the XLR's pin 1 wire + DSLogic GND |
+| 31 | the chip's DMX data: J11 A20's jumper + module RXD (its DI) + DSLogic probe 0 |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 28 | GND node | - |
+| 2 | J11 pin 2 3V3 | row 25 | 3V3 node: module VCC + EN | - |
+| 3 | J11 pin 4 (A20, the inner pin) | row 31 | module RXD (DI) | uo_out[1], push-pull out |
+
+- **Plus, on the breadboard**:
+  - wire: module A -> XLR pin 3  (Data+ (not on the breadboard))
+  - wire: module B -> XLR pin 2  (Data- (not on the breadboard))
+- **DSLogic** (threshold 1.5 V; none needed (B27 passed on the capture; the judge here is the light)): probe 0 -> row 31, GND -> row 28.
+- **Run, in this order**:
+  1. the light ON, its menu at d001 (as B27 run 2)
+  2. run 1, green: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_green/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_green_<date>.json --prog-log <program log>`
+  3. run 2, blue: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_blue/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_blue_<date>.json --prog-log <program log>`
+  4. run 3, white: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_white/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_white_<date>.json --prog-log <program log>`
+  5. run 4, purple: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_purple/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_purple_<date>.json --prog-log <program log>`
+  6. run 5, amber: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_amber/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_amber_<date>.json --prog-log <program log>`
+  7. run 6, strobe: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_strobe/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_strobe_<date>.json --prog-log <program log>`
+  8. run 7, audio: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx_audio/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_audio_<date>.json --prog-log <program log>`
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/dmx_green/config.json --record <that record>`.
+
+- **Power**: the module from J11 3V3 (row 25); the light from the wall, its DMX ground only shared (XLR pin 1).
+- **Pull-ups**: none: the module drives the line; its own 120 ohm and bias resistors. Module TXD and its 3-pin GND: nothing. Rows 26-27, 29-30 empty.
+- **Before power**: the module's EN on row 25 (3V3): EN low would make it listen, and nothing reaches the light.
+- **Before power**: XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it).
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 230 0 (mode 211-255: the light's sound-active show). Nathan is colour blind: the eye check is a PHONE PHOTO per run, read by agent 2.
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 
