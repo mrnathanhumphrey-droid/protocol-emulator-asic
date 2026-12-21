@@ -461,6 +461,114 @@ Part: two MAX3485 boards marked 'RS485 V2.05' (MusRock 5-pack; chip MAX3485 ESA 
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: message 52 53 34 38, 3 times; DE leads the start bit by one bit (the FIRST message by 668 cycles: the locked RTL's, sim and board agree) and falls at the last stop bit's end. PASSED on HW-SB5 12-17 (run 5): 12 / 12 frames. Runs 1-2: the labels read backwards; runs 3-4: module 2 EN on the on/off row.
 
+### B12 SPI target, the PICO_SPI_SCK / _TCSS WITNESS at 1 MHz, mode 0, MISO only (12-20) -- `spitgt_1m`
+
+Part: the Pico 2 (fpga/bench/pico/spi_master.py), its RIGHT-side pins GP16-GP20; one 330 ohm in each of the five lines.
+
+| Row | What goes in it |
+|---|---|
+| 24 | jumper from Pico GP18 (SCK) + 330 ohm |
+| 27 | 330 ohm + the sniffer CLK's jumper (SCK) |
+| 29 | jumper from Pico GP19 (MOSI) + 330 ohm |
+| 32 | 330 ohm + the sniffer CMD's jumper (MOSI) |
+| 34 | jumper from Pico GP17 (CS) + 330 ohm |
+| 37 | 330 ohm + the sniffer DAT0's jumper (CS) |
+| 39 | jumper from Pico GP16 (MISO) + 330 ohm |
+| 42 | 330 ohm + the sniffer DAT1's jumper (MISO) |
+| 44 | jumper from Pico GP20 (READY) + 330 ohm |
+| 47 | 330 ohm + the sniffer DAT2's jumper (READY) |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 RIGHT (Pico pin 23 GND; hole i/j) | Pico GND (pin 23) | - |
+| 2 | sniffer CLK (AA20) | row 27 | SCK <- 330 <- Pico GP18 | uio[4], input |
+| 3 | sniffer CMD (AB21, board 4.7k pull-up) | row 32 | MOSI <- 330 <- Pico GP19 | uio[5], input |
+| 4 | sniffer DAT0 (AB18) | row 37 | CS <- 330 <- Pico GP17 | uio[6], input |
+| 5 | sniffer DAT1 (AA18) | row 42 | MISO -> 330 -> Pico GP16 | uio[7], push-pull out |
+| 6 | sniffer DAT2 (AB22) | row 47 | READY -> 330 -> Pico GP20 | uo_out[1], push-pull out |
+
+- **Plus, on the breadboard**:
+  - jumper: row 18 RIGHT (Pico pin 24 GP18; hole i/j) -> row 24  (GP18 SCK)
+  - 330 ohm: row 24 -> row 27
+  - jumper: row 17 RIGHT (Pico pin 25 GP19; hole i/j) -> row 29  (GP19 MOSI)
+  - 330 ohm: row 29 -> row 32
+  - jumper: row 20 RIGHT (Pico pin 22 GP17; hole i/j) -> row 34  (GP17 CS)
+  - 330 ohm: row 34 -> row 37
+  - jumper: row 21 RIGHT (Pico pin 21 GP16; hole i/j) -> row 39  (GP16 MISO)
+  - 330 ohm: row 39 -> row 42
+  - jumper: row 16 RIGHT (Pico pin 26 GP20; hole i/j) -> row 44  (GP20 READY)
+  - 330 ohm: row 44 -> row 47
+- **DSLogic** (threshold 1.5 V; 100 MHz, 2M samples (20 ms >= the 13 ms run); probe 0 measures PICO_SPI_SCK): probe 0 -> row 27, probe 1 -> row 32, probe 2 -> row 37, probe 3 -> row 42, probe 4 -> row 47, GND -> row 19 RIGHT (Pico pin 23 GND; hole i/j).
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/spi_master.py :spi_master.py` -- the 12-20 copy (sck_hz / spi_mode)
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import spi_master; spi_master.main('ok', sck_hz=1_000_000)"` -- it prints `SCK 1000000 Hz`; it waits up to 30 s for READY
+  3. DSView: arm the capture (100 MHz, 2M samples)
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/spitgt_1m/config.json --record fpga/bench/switchboard/records/spitgt_1m_<date>_ok.json --prog-log <program log>` -- within the 30 s; the Pico prints 6 lines and `6/6 transactions read the chip's feed`; save the Pico's output beside the record as <record>_pico.log
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/spitgt_1m/config.json --record <that record>`.
+
+- **Power**: the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1.
+- **Pull-ups**: none to add: the Pico drives SCK / MOSI / CS push-pull, the chip drives MISO / READY (AB21's on-board 4.7k sits on MOSI: harmless).
+- **Before power**: S1.
+- **Before power**: every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: NO wiring change from `spitgt` (same five lines, 330 ohm each, same probes 0-4). The chip does not capture MOSI at 1 MHz (certified to 500 kHz): the PC stream is empty; MOSI is judged off the wire.
+
+### B12 SPI target, the PICO_SPI_SCK / _TCSS WITNESS in mode 1 at 500 kHz (12-20) -- `spitgt_m1`
+
+Part: the Pico 2 (fpga/bench/pico/spi_master.py), its RIGHT-side pins GP16-GP20; one 330 ohm in each of the five lines.
+
+| Row | What goes in it |
+|---|---|
+| 24 | jumper from Pico GP18 (SCK) + 330 ohm |
+| 27 | 330 ohm + the sniffer CLK's jumper (SCK) |
+| 29 | jumper from Pico GP19 (MOSI) + 330 ohm |
+| 32 | 330 ohm + the sniffer CMD's jumper (MOSI) |
+| 34 | jumper from Pico GP17 (CS) + 330 ohm |
+| 37 | 330 ohm + the sniffer DAT0's jumper (CS) |
+| 39 | jumper from Pico GP16 (MISO) + 330 ohm |
+| 42 | 330 ohm + the sniffer DAT1's jumper (MISO) |
+| 44 | jumper from Pico GP20 (READY) + 330 ohm |
+| 47 | 330 ohm + the sniffer DAT2's jumper (READY) |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 RIGHT (Pico pin 23 GND; hole i/j) | Pico GND (pin 23) | - |
+| 2 | sniffer CLK (AA20) | row 27 | SCK <- 330 <- Pico GP18 | uio[4], input |
+| 3 | sniffer CMD (AB21, board 4.7k pull-up) | row 32 | MOSI <- 330 <- Pico GP19 | uio[5], input |
+| 4 | sniffer DAT0 (AB18) | row 37 | CS <- 330 <- Pico GP17 | uio[6], input |
+| 5 | sniffer DAT1 (AA18) | row 42 | MISO -> 330 -> Pico GP16 | uio[7], push-pull out |
+| 6 | sniffer DAT2 (AB22) | row 47 | READY -> 330 -> Pico GP20 | uo_out[1], push-pull out |
+
+- **Plus, on the breadboard**:
+  - jumper: row 18 RIGHT (Pico pin 24 GP18; hole i/j) -> row 24  (GP18 SCK)
+  - 330 ohm: row 24 -> row 27
+  - jumper: row 17 RIGHT (Pico pin 25 GP19; hole i/j) -> row 29  (GP19 MOSI)
+  - 330 ohm: row 29 -> row 32
+  - jumper: row 20 RIGHT (Pico pin 22 GP17; hole i/j) -> row 34  (GP17 CS)
+  - 330 ohm: row 34 -> row 37
+  - jumper: row 21 RIGHT (Pico pin 21 GP16; hole i/j) -> row 39  (GP16 MISO)
+  - 330 ohm: row 39 -> row 42
+  - jumper: row 16 RIGHT (Pico pin 26 GP20; hole i/j) -> row 44  (GP20 READY)
+  - 330 ohm: row 44 -> row 47
+- **DSLogic** (threshold 1.5 V; 100 MHz, 2M samples (20 ms >= the 13 ms run); probe 0 measures PICO_SPI_SCK): probe 0 -> row 27, probe 1 -> row 32, probe 2 -> row 37, probe 3 -> row 42, probe 4 -> row 47, GND -> row 19 RIGHT (Pico pin 23 GND; hole i/j).
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/spi_master.py :spi_master.py` -- the 12-20 copy (sck_hz / spi_mode)
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import spi_master; spi_master.main('ok', spi_mode=1)"` -- it prints `SCK 500000 Hz ..., SPI mode 1`; it waits up to 30 s for READY
+  3. DSView: arm the capture (100 MHz, 2M samples)
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/spitgt_m1/config.json --record fpga/bench/switchboard/records/spitgt_m1_<date>_ok.json --prog-log <program log>` -- within the 30 s; 6/6 as spitgt; save the Pico's output beside the record as <record>_pico.log
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/spitgt_m1/config.json --record <that record>`.
+
+- **Power**: the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1.
+- **Pull-ups**: none to add: the Pico drives SCK / MOSI / CS push-pull, the chip drives MISO / READY (AB21's on-board 4.7k sits on MOSI: harmless).
+- **Before power**: S1.
+- **Before power**: every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: NO wiring change from `spitgt`.
+
 ### B12 SPI target, the Pico as master, mode 0 at 500 kHz (HW-6) -- `spitgt`
 
 Part: the Pico 2 (fpga/bench/pico/spi_master.py), its RIGHT-side pins GP16-GP20; one 330 ohm in each of the five lines.

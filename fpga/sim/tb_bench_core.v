@@ -52,7 +52,7 @@
  *                         RSDE / RSERR lines.
  *   +PEER=19              the TI INA233 (PMBus with PEC; MFR_CALIBRATION D4h R/W, TI_MFR_ID E0h) on
  *                         SCL board 0 / SDA board 1, address +I2CA (set 40). INAEV / VERDICT-LOW lines.
- *   +PEER=20              an SPI master (mode 0, +SPIHALF cycles a half-period) that waits for READY
+ *   +PEER=20              an SPI master (mode 0 | +SPIMODE=1, +SPIHALF cycles a half-period) that waits for READY
  *                         (board 6) then runs +SPIN transactions +SPIPER apart from +SPID0: SCK 2, MOSI
  *                         3, CS 4, MISO 5. SPIM lines.
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
@@ -833,7 +833,7 @@ module tb_bench_core;
   // k x +SPIPER cycles (defaults 60000 / 120000), +SPIN transactions (6): SCK board 2, MOSI board
   // 3, CS board 4 (driven here), MISO board 5 (read at each SCK rise). MOSI k = 30+k, C0+k.
   // Prints SPIM <k> <miso0> <miso1> <mosi0> <mosi1>.
-  integer    sm_t0, sm_k, sm_n, sm_d0, sm_per, sm_half, sm_ph, sm_b;
+  integer    sm_t0, sm_k, sm_n, sm_d0, sm_per, sm_half, sm_ph, sm_b, sm_mode;
   reg        sm_ready_p, sm_go;
   reg [15:0] sm_out, sm_in;
   task spim_step;
@@ -853,12 +853,15 @@ module tb_bench_core;
           // bit 15 on MOSI AT the CS fall: the target samples its first MOSI bit d after CS falls
           // (pe_proto.SPITarget, CPHA 0), so a master presents it before CS falls (12-11 sim)
           if (t == 0) begin sm_out = {8'h30 + sm_k[7:0], 8'hC0 + sm_k[7:0]}; sm_in = 16'h0;
-                            peer_v[3] = sm_out[15]; end
+                            if (sm_mode == 0) peer_v[3] = sm_out[15]; end   // mode 1: bit 15 at the first rise
           peer_v[4] = (sm_ph >= 4 + 32 + 2);
           sm_b = (sm_ph - 4) / 2;
           if (sm_ph >= 4 && sm_ph < 4 + 32) begin
             peer_v[3] = sm_out[15 - sm_b];
-            peer_v[2] = ((sm_ph - 4) % 2 == 1);                       // low then high: mode 0
+            // mode 0: low then high (MOSI set at the fall / CS, sampled at the rise); mode 1 (12-20): high
+            // then low (MOSI set at the rise, sampled at the fall). Both: the master samples MISO at the
+            // START of the bit's second half (mode 0 the rise, mode 1 the fall) -- the line below.
+            peer_v[2] = ((sm_ph - 4) % 2 == (sm_mode == 1 ? 0 : 1));
             if ((sm_ph - 4) % 2 == 1 && t % sm_half == 0) sm_in[15 - sm_b] = line[5];
           end else peer_v[2] = 1'b0;
           if (sm_ph == 4 + 32 + 4 && t % sm_half == 0) begin
@@ -1285,6 +1288,7 @@ module tb_bench_core;
     if (!$value$plusargs("SPID0=%d", sm_d0)) sm_d0 = 60000;
     if (!$value$plusargs("SPIPER=%d", sm_per)) sm_per = 120000;
     if (!$value$plusargs("SPIHALF=%d", sm_half)) sm_half = 60;       // 500 kHz at 60 MHz
+    if (!$value$plusargs("SPIMODE=%d", sm_mode)) sm_mode = 0;        // 0 | 1 (12-20, SpiTargetM1)
     sm_go = 1'b0; sm_ready_p = 1'b0;
     if (!$value$plusargs("RSD=%d", rs_d)) rs_d = 6;
     rs_n = 0; rs_rise = 0; rs_lead = -1; rs_last_start = 0; rs_de_p = 1'b0; rs_di_p = 1'b1;

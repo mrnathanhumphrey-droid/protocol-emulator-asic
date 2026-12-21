@@ -398,6 +398,7 @@ PART = {
     "rs485": dict(part_judge="rs485"),
     "ina233": dict(part_judge="ina233"),
     "spitgt": dict(part_judge="spi_target"),
+    "spitgt_1m": dict(part_judge="spi_target_miso"), "spitgt_m1": dict(part_judge="spi_target"),
     "can_frames": dict(part_judge="can_rx"),
 }
 

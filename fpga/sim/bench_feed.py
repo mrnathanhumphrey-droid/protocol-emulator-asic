@@ -332,6 +332,16 @@ def _programs():
                        analytic=BP.SpiTarget.schedule,
                        table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
                        bench_plus=["+PEER=20"]),
+        # (12-20) the PICO_SPI_SCK / _TCSS witnesses (bench_progs.SpiTarget1M / SpiTargetM1): spitgt's
+        # pins, table and schedule; PEER 20 at 1 MHz (+SPIHALF=30) / in mode 1 (+SPIMODE=1)
+        "spitgt_1m": dict(gen=BP.SpiTarget1M.GEN, name=BP.SpiTarget1M.NAME, image=BP.SpiTarget1M.image,
+                          analytic=BP.SpiTarget1M.schedule,
+                          table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
+                          bench_plus=["+PEER=20", "+SPIHALF=30"]),
+        "spitgt_m1": dict(gen=BP.SpiTargetM1.GEN, name=BP.SpiTargetM1.NAME, image=BP.SpiTargetM1.image,
+                          analytic=BP.SpiTargetM1.schedule,
+                          table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
+                          bench_plus=["+PEER=20", "+SPIMODE=1"]),
         # HW-3 USB device pins (bench_progs.UsbPins): D+ uio[3] PP <-> J11 B20 (0), D- uio[2] PP <->
         # J11 A20 (1), the attach pull-up HI (chip pin 12) PP -> AB18 (4). No feed: a window.
         # (12-15) the BENCH's "usb" is LOOPED (the mark alone, as clockout / servo): HI is up only

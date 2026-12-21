@@ -21,6 +21,20 @@
 # MODES: 'ok' (500 kHz) | 'fast' (2 MHz: above the 500 kHz MOSI-capture limit -- expected WRONG
 #        bytes, the fault row) | 'glitch' (transaction 3: CS pulses high 2 us between its two bytes:
 #        the target has no CS abort -- expected desync from there; a reload recovers)
+# ⭐ 12-20 (Nate's go: the 1 MHz mode-0 and 500 kHz mode-1 witnesses for PICO_SPI_SCK / _TCSS):
+#   sck_hz=   overrides the mode's rate (None = as before: 'fast' 2 MHz, else 500 kHz -- the
+#             'ok' / 'fast' / 'glitch' runs are unchanged). The SM runs at 4 x sck_hz; on the
+#             RP2350's 150 MHz clock 500 kHz is divider 75, 1 MHz 37.5 (fractional: SM cycles
+#             alternate 37 / 38 clocks, but every 2-cycle SCK phase is exactly 75 clocks = 500 ns).
+#   spi_mode= 0 (spi16, as before) | 1 (spi16_m1: CPOL 0, CPHA 1 -- MOSI changes on SCK's RISE, both
+#             sides sample on the FALL; the target drives MISO at the rise).
+#   e.g. main('ok', sck_hz=1_000_000) (the 1 MHz mode-0 witness), main('ok', spi_mode=1) (500 kHz
+#   mode 1). The print keeps `SCK <n> Hz` (spi_premise.witness() reads the rate from this log).
+# t_CSS (CS fall -> the first SCK edge, a RISE in both modes; premises.PICO_SPI_TCSS): the CPU drops
+#   CS; the SM's `wait` passes on its next tick (0-1 SM cycle + the 2-clock input synchroniser),
+#   `nop [7]` takes 8 more, the bit loop's first word raises SCK on the 9th: t_CSS = 9-10 SM cycles
+#   = 2.25-2.5 x the SCK period. 500 kHz: 4.5-5.0 us (measured 4.6 us min, B12 run 5); 1 MHz:
+#   2.25-2.5 us; 2 MHz: 1.125-1.25 us; mode 1 has the same preamble: 4.5-5.0 us at 500 kHz.
 import rp2
 import time
 from machine import Pin
@@ -44,8 +58,28 @@ def spi16():
     push(block)            .side(0)
 
 
-def main(mode="ok", timeout_s=30):
-    sck_hz = 2_000_000 if mode == "fast" else 500_000
+@rp2.asm_pio(out_init=rp2.PIO.OUT_LOW, sideset_init=rp2.PIO.OUT_LOW,
+             out_shiftdir=rp2.PIO.SHIFT_LEFT, in_shiftdir=rp2.PIO.SHIFT_LEFT)
+def spi16_m1():
+    # MODE 1 (CPOL 0, CPHA 1): no bit before CS -- bit 15 goes out on the FIRST rise. The preamble
+    # is spi16's less its early `out`, so t_CSS is the same 9-10 SM cycles.
+    pull(block)            .side(0)
+    set(x, 15)             .side(0)
+    wait(0, gpio, 17)      .side(0)        # CS = GP17
+    nop()                  .side(0)[7]     # tCSS margin (as spi16)
+    label("bit")
+    out(pins, 1)           .side(1)[1]     # SCK rises: the next MOSI bit (mode 1: change on the rise)
+    in_(pins, 1)           .side(0)        # SCK falls: sample MISO (the target drove it at the rise)
+    jmp(x_dec, "bit")      .side(0)
+    push(block)            .side(0)
+
+
+def main(mode="ok", timeout_s=30, sck_hz=None, spi_mode=0):
+    if sck_hz is None:
+        sck_hz = 2_000_000 if mode == "fast" else 500_000
+    if spi_mode not in (0, 1):
+        print("SPI-MASTER: spi_mode %r (0 or 1)" % (spi_mode,))
+        return
     cs = Pin(CS, Pin.OUT, value=1)
     # RP2350 erratum E9 (12-15, measured on this bench): a GPIO input that was driven high keeps
     # reading high after the driver lets go (the chip's pads go OFF after a run). Discharge it:
@@ -55,10 +89,11 @@ def main(mode="ok", timeout_s=30):
     ready = Pin(READY, Pin.IN)
     # in_base: Pin(MISO, Pin.IN), not Pin(MISO): a bare Pin(id) leaves the pad as it was, and on the
     # RP2350 a pad nobody configured since reset has its input isolated (the PIO would read 0s)
-    sm = rp2.StateMachine(0, spi16, freq=4 * sck_hz, out_base=Pin(MOSI), sideset_base=Pin(SCK),
-                          in_base=Pin(MISO, Pin.IN))
+    sm = rp2.StateMachine(0, spi16_m1 if spi_mode else spi16, freq=4 * sck_hz, out_base=Pin(MOSI),
+                          sideset_base=Pin(SCK), in_base=Pin(MISO, Pin.IN))
     sm.active(1)
-    print("SPI-MASTER mode %s: SCK %d Hz (SM at %d Hz, 4 cycles a bit)" % (mode, sck_hz, 4 * sck_hz))
+    print("SPI-MASTER mode %s: SCK %d Hz (SM at %d Hz, 4 cycles a bit)%s"
+          % (mode, sck_hz, 4 * sck_hz, ", SPI mode 1" if spi_mode else ""))
     t_end = time.ticks_add(time.ticks_ms(), timeout_s * 1000)
     while ready.value():                     # a LOW first: a fresh run's READY rise
         if time.ticks_diff(t_end, time.ticks_ms()) < 0:
@@ -75,10 +110,10 @@ def main(mode="ok", timeout_s=30):
             pass
         tx = ((0x30 + k) << 8) | (0xC0 + k)
         sm.put(tx << 16)
-        time.sleep_us(2)                     # the SM has set bit 15 on MOSI
+        time.sleep_us(2)                     # the SM has set bit 15 on MOSI (mode 0)
         cs.value(0)
         if mode == "glitch" and k == 3:
-            time.sleep_us(20)                # inside the first byte (16 us at 500 kHz) ...
+            time.sleep_us(10_000_000 // sck_hz)   # 10 SCK periods: inside the first byte (20 us at 500 kHz) ...
             cs.value(1)
             time.sleep_us(2)
             cs.value(0)

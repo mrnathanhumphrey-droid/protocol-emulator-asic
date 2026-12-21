@@ -1453,11 +1453,13 @@ class SpiTarget:
     SCK, MOSI, CS, MISO, READY = 4, 5, 6, 7, 9
     D0, PERIOD, N = 60000, 120000, 6           # 1 ms, 2 ms, 6 transactions
     SCK_HZ = 500_000
+    MODE = 0                                    # SPI mode (pe_proto.SPITarget mode)
+    MOSI_CAP = True                             # MOSI captured to the PC (certified to 500 kHz only)
 
     @classmethod
     def lanes_headers(cls):
         from make_smoke_image import OP_LEVEL, OP_REARM
-        tg = P.SPITarget(mode=0, sck=cls.SCK, mosi_pin=cls.MOSI, mosi=True)
+        tg = P.SPITarget(mode=cls.MODE, sck=cls.SCK, mosi_pin=cls.MOSI, mosi=cls.MOSI_CAP)
         lanes = {0: tg.program(), 1: [(OP_LEVEL, cls.READY, 1, 40, 0), (OP_REARM, 0, 0, 500, 0)]}
         hdrs = {0: tg.header(), 1: (cls.READY, I.PIN_NONE, 1, 40, 20, 30)}
         return lanes, hdrs, tg
@@ -1485,6 +1487,25 @@ class SpiTarget:
             t = cls.D0 + k * cls.PERIOD - cls.PERIOD // 2
             out += [(t, 0, b[2 * k]), (t + 14, 0, b[2 * k + 1])]
         return out, cls.D0 + cls.N * cls.PERIOD
+
+
+class SpiTarget1M(SpiTarget):
+    """(12-20, Nathan's go) THE 1 MHz MODE-0 WITNESS for premises.PICO_SPI_SCK / PICO_SPI_TCSS: SpiTarget
+    with the Pico at SCK 1 MHz (spi_master.main('ok', sck_hz=1_000_000)), MISO ONLY: MOSI capture is
+    certified to 500 kHz (Wilson 10-18; the 12-20 probe: with MOSI the lane has no certificate at
+    T_ext 60 -- 1.6a r 67 > T 60 -- and arming margin -28; MISO-only: B 12, margin 32, first-SCK 118).
+    The Pico still sends 30+k, C0+k (the capture judge reads them off the wire); the PC gets nothing."""
+    NAME = "bench_spitgt_1m.hex"
+    SCK_HZ = 1_000_000
+    MOSI_CAP = False
+
+
+class SpiTargetM1(SpiTarget):
+    """(12-20, Nathan's go) THE 500 kHz MODE-1 WITNESS: SpiTarget in mode 1 (CPOL 0, CPHA 1: the chip
+    drives MISO at each SCK rise, no bit at the CS fall; MOSI sampled after the fall), MOSI captured;
+    the Pico: spi_master.main('ok', spi_mode=1) (its spi16_m1). Same bytes, schedule, pins."""
+    NAME = "bench_spitgt_m1.hex"
+    MODE = 1
 
 
 # ================================================================ USB device pins (HW-3)
@@ -1719,4 +1740,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

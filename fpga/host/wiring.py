@@ -658,6 +658,32 @@ SHEETS["spitgt"] = dict(
     notes="Pico pins: GP16 = pin 21 (row 21), GP17 = 22 (row 20), GND = 23 (row 19), GP18 = 24 (row 18), "
           "GP19 = 25 (row 17), GP20 = 26 (row 16), all RIGHT side. CHECK each against the Pico's silkscreen.")
 
+SHEETS["spitgt_1m"] = dict(
+    SHEETS["spitgt"],
+    test="B12 SPI target, the PICO_SPI_SCK / _TCSS WITNESS at 1 MHz, mode 0, MISO only (12-20)",
+    setups=[dict(SHEETS["spitgt"]["setups"][0], faults=[],
+                 steps=[CP("spi_master") + " -- the 12-20 copy (sck_hz / spi_mode)",
+                        "start the Pico FIRST: " + EXEC("import spi_master; spi_master.main('ok', sck_hz=1_000_000)")
+                        + " -- it prints `SCK 1000000 Hz`; it waits up to 30 s for READY",
+                        "DSView: arm the capture (100 MHz, 2M samples)",
+                        SECOND + RUN("spitgt_1m", "_ok") + " -- within the 30 s; the Pico prints 6 lines and "
+                        "`6/6 transactions read the chip's feed`; save the Pico's output beside the record as "
+                        "<record>_pico.log"])],
+    notes="NO wiring change from `spitgt` (same five lines, 330 ohm each, same probes 0-4). The chip does not "
+          "capture MOSI at 1 MHz (certified to 500 kHz): the PC stream is empty; MOSI is judged off the wire.")
+
+SHEETS["spitgt_m1"] = dict(
+    SHEETS["spitgt"],
+    test="B12 SPI target, the PICO_SPI_SCK / _TCSS WITNESS in mode 1 at 500 kHz (12-20)",
+    setups=[dict(SHEETS["spitgt"]["setups"][0], faults=[],
+                 steps=[CP("spi_master") + " -- the 12-20 copy (sck_hz / spi_mode)",
+                        "start the Pico FIRST: " + EXEC("import spi_master; spi_master.main('ok', spi_mode=1)")
+                        + " -- it prints `SCK 500000 Hz ..., SPI mode 1`; it waits up to 30 s for READY",
+                        "DSView: arm the capture (100 MHz, 2M samples)",
+                        SECOND + RUN("spitgt_m1", "_ok") + " -- within the 30 s; 6/6 as spitgt; save the Pico's "
+                        "output beside the record as <record>_pico.log"])],
+    notes="NO wiring change from `spitgt`.")
+
 SHEETS["ina233"] = dict(
     test="B13 INA233EVM: PMBus with PEC (HW-14)",
     part="TI INA233EVM REV B (SBOU299) OFF the breadboard, NO SCB controller on it. Its J3 (2 x 6, right angle): "

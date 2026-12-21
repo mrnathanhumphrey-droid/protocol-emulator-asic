@@ -7,7 +7,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt, rs485, nec_rx, servo): straight from the raw
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1), rs485, nec_rx, servo): straight from the raw
       edge times at the analyser's own rate -- no re-sampling, so a long window costs nothing.
   clockout (B16): the .dsl's blocks streamed one at a time, only the clock pin's edges kept
       (bounded: at most CLOCK_EDGE_CAP_X x the edges a 1 kHz clock makes): every whole period's
@@ -608,9 +608,14 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     (30+k, C0+k) / (A0+k, 50+k), N frames of 16 bits, no SCK edge outside CS-low, READY up before the
     first CS fall. PICO_SPI_SCK (model/premises.py: "two SCK edges of one polarity at least one
     period apart"): every same-polarity SCK edge pair >= 1 / SCK_HZ (2 us), every high and low >=
-    half of it, each within one sample (the analyser's quantum: sample at 100 MHz for 0.5 %)."""
+    half of it, each within one sample (the analyser's quantum: sample at 100 MHz for 0.5 %).
+    (12-20) THE CLASS FROM THE CONFIG: bench_progs.PROGRAMS[cfg program] -- SpiTarget1M (1 MHz, MISO
+    only: the chip captures no MOSI, so chip_mosi_equal_wire is not reported) or SpiTargetM1 (mode 1:
+    the master changes MOSI at the rise and both sides sample at the FALL). The limit is the class's
+    SCK_HZ; the Pico sends 30+k, C0+k in every mode, read off the wire here."""
     import bench_progs as BP
-    S = BP.SpiTarget
+    S = BP.PROGRAMS.get(cfg.get("program"), BP.SpiTarget)
+    mode, mosi_cap = getattr(S, "MODE", 0), getattr(S, "MOSI_CAP", True)
     pins = dict(SCK=_pin(cfg, S.SCK, ("IN",)), MOSI=_pin(cfg, S.MOSI, ("IN",)), CS=_pin(cfg, S.CS, ("IN",)),
                 MISO=_pin(cfg, S.MISO, ("PP",)), READY=_pin(cfg, S.READY, ("PP",)))
     miss = _need(ed, pins)
@@ -631,9 +636,10 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     for f, r in frames:
         R = rises[(rises > f) & (rises < r)]
         Fl = falls[(falls > f) & (falls < r)]
-        nbits.append(len(R))
-        bm = level(*ed[pins["MOSI"]], R)
-        bi = level(*ed[pins["MISO"]], R)
+        Smp = R if mode in (0, 3) else Fl          # CPHA 0 (CPOL 0): the rise; mode 1: the fall
+        nbits.append(len(Smp))
+        bm = level(*ed[pins["MOSI"]], Smp)
+        bi = level(*ed[pins["MISO"]], Smp)
         for out, bits in ((mosi, bm), (miso, bi)):
             out += [int(sum(int(b) << (7 - j) for j, b in enumerate(bits[8 * i:8 * i + 8])))
                     for i in range(len(bits) // 8)]
@@ -665,7 +671,7 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     if len(frames) != S.N:
         p.append("%d CS frames, want %d" % (len(frames), S.N))
     if any(x != 16 for x in nbits):
-        p.append("SCK rises per frame %s, want 16" % nbits)
+        p.append("SCK sample edges per frame %s, want 16" % nbits)
     if mosi != S.mosi():
         p.append("MOSI %s, want %s" % (det["mosi"], " ".join("%02X" % b for b in S.mosi())))
     if miso != S.miso():
@@ -681,7 +687,7 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     elif frames:
         det["ready_to_first_cs_us"] = round((frames[0][0] - rr[0]) / sr * 1e6, 2)
     rec = cfg.get("_record") or {}
-    if rec.get("pc_bytes") is not None and rec.get("pc_bytes") != "":
+    if mosi_cap and rec.get("pc_bytes") is not None and rec.get("pc_bytes") != "":
         det["chip_mosi_equal_wire"] = bytes.fromhex(rec["pc_bytes"]) == bytes(mosi)   # information
     return p, det
 
@@ -892,7 +898,7 @@ def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
-    "spitgt": (0.05, j_spitgt),
+    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt),
     "rs485": (0.05, j_rs485),
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
@@ -1408,9 +1414,13 @@ def _selftest_edges(tmp):
         print("  %s line %+d %% gap %d %s (asked %s): %s, %s baud, %d frames%s"
               % (prog, err, gap, mode, ask, r["verdict"], b.get("baud_measured"), b["frames"],
                  "" if ok else " -- " + b["problems"][0]))
-    # ---- SPI target: the Pico at 500 kHz (100 MHz capture), then 'fast' (2 MHz)
-    from bench_progs import SpiTarget as S
-    for hz, ok in ((500e3, True), (2e6, False)):
+    # ---- SPI target: the Pico at 500 kHz (100 MHz capture), then 'fast' (2 MHz); (12-20) the 1 MHz
+    # MISO-only witness and mode 1 (the last case: a mode-0 waveform judged as mode 1 must go RED)
+    import bench_progs as BP
+    for prog, hz, mode, ok in (("spitgt", 500e3, 0, True), ("spitgt", 2e6, 0, False),
+                               ("spitgt_1m", 1e6, 0, True), ("spitgt_1m", 2e6, 0, False),
+                               ("spitgt_m1", 500e3, 1, True), ("spitgt_m1", 500e3, 0, False)):
+        S = BP.PROGRAMS[prog]
         sr = 100e6
         h = sr / hz / 2
         sck, mosi, cs, miso, rdy = [], [], [], [], [500]
@@ -1422,11 +1432,14 @@ def _selftest_edges(tmp):
             lvm, lvi = 0, 0
             for j in range(16):
                 bm, bi = (mo >> (15 - j)) & 1, (mi >> (15 - j)) & 1
-                tch = f - 200 if j == 0 else f + 500 + (2 * j - 1) * h
+                if mode == 0:       # MOSI set at the previous fall (bit 15 before CS), sampled at the rise
+                    tch = f - 200 if j == 0 else f + 500 + (2 * j - 1) * h
+                else:               # mode 1: set at the bit's rise, sampled at its fall
+                    tch = f + 500 + 2 * j * h
                 if bm != lvm:
                     mosi.append(int(tch)); lvm = bm
                 if bi != lvi:
-                    miso.append(int(f + 30 if j == 0 else tch + 20)); lvi = bi
+                    miso.append(int(f + 30 if (j == 0 and mode == 0) else tch + 20)); lvi = bi
                 sck += [int(f + 500 + 2 * j * h), int(f + 500 + (2 * j + 1) * h)]
             if lvm:
                 mosi.append(int(f + 500 + 32 * h)); lvm = 0
@@ -1434,10 +1447,10 @@ def _selftest_edges(tmp):
                 miso.append(int(f + 500 + 32 * h + 20)); lvi = 0
         n = t0 + 100000 + S.N * 200000 + 5000
         path = write_dsl(os.path.join(tmp, "spi.dsl"), sr, [(sck, 0), (mosi, 0), (cs, 1), (miso, 0), (rdy, 0)], n)
-        r = judge_capture(path, _cfg("spitgt"), quiet=True)
+        r = judge_capture(path, _cfg(prog), quiet=True)
         b = r["bursts"][0]
-        assert (r["verdict"] == "PASS") == ok, (hz, b["problems"])
-        print("  spitgt SCK %.0f kHz: %s, PICO_SPI_SCK %s%s" % (hz / 1e3, r["verdict"], b.get("PICO_SPI_SCK"),
+        assert (r["verdict"] == "PASS") == ok, (prog, hz, mode, b["problems"])
+        print("  %s mode-%d wave SCK %.0f kHz: %s, PICO_SPI_SCK %s%s" % (prog, mode, hz / 1e3, r["verdict"], b.get("PICO_SPI_SCK"),
                                                              "" if ok else " -- " + b["problems"][0]))
     # ---- RS-485: DE ahead (the first message by RS485_FIRST_LEAD_CYC, then one bit), released at the stop end;
     # then DE late (lead 1/4 bit), TX moving with DE low, and (12-17) the first message at one bit / at 700 cycles

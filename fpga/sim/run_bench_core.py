@@ -814,18 +814,24 @@ def ws2812_dark_judge(res, d, dump, tmp):
     return p
 
 
-def spitgt_judge(res, d, dump, tmp):
-    """HW-6: PEER 20 (a mode-0 master at 500 kHz, waiting for READY) read every MISO byte == the
-    feed's (A0+k, 50+k) and the PC got every MOSI byte the master sent (30+k, C0+k), N transactions"""
-    got = re.findall(r"^SPIM (\d+) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})$", res["out"], re.M)
-    p = []
-    miso = [int(x, 16) for g in got for x in g[1:3]]
-    print("    master: %d transactions, MISO %s" % (len(got), " ".join("%02X" % b for b in miso[:8])))
-    if miso != BP.SpiTarget.miso():
-        p.append("MISO %s != the feed %s" % (miso, BP.SpiTarget.miso()))
-    pp, det = PJ.judge("spi_target", bytes(res["pcrx"]), {})
-    print("    part judge: %s" % det)
-    return p + pp
+def spitgt_judge_for(S):
+    def judge(res, d, dump, tmp):
+        """HW-6: PEER 20 (the class's mode at its SCK_HZ, waiting for READY) read every MISO byte ==
+        the feed's (A0+k, 50+k); MOSI-capturing: the PC got every MOSI byte the master sent (30+k,
+        C0+k), N transactions; MISO-only (SpiTarget1M, 12-20): the PC got nothing"""
+        got = re.findall(r"^SPIM (\d+) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})$", res["out"], re.M)
+        p = []
+        miso = [int(x, 16) for g in got for x in g[1:3]]
+        print("    master: %d transactions, MISO %s" % (len(got), " ".join("%02X" % b for b in miso[:8])))
+        if miso != S.miso():
+            p.append("MISO %s != the feed %s" % (miso, S.miso()))
+        pp, det = PJ.judge("spi_target" if S.MOSI_CAP else "spi_target_miso", bytes(res["pcrx"]), {})
+        print("    part judge: %s" % det)
+        return p + pp
+    return judge
+
+
+spitgt_judge = spitgt_judge_for(BP.SpiTarget)
 
 
 def usb_judge(res, d, dump, tmp):
@@ -1064,6 +1070,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
              **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()}, "servo": servo_judge,
              "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
+             "spitgt_1m": spitgt_judge_for(BP.SpiTarget1M), "spitgt_m1": spitgt_judge_for(BP.SpiTargetM1),
              "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
              **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
              **{n: pitw_mf_judge_for(n) for n in PITW_MF}}

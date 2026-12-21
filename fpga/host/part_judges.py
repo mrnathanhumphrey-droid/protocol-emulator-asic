@@ -859,9 +859,16 @@ def spi_target(pc, cfg):
     return p, dict(mosi=pc[:len(want)].hex(" ").upper())
 
 
+def spi_target_miso(pc, cfg):
+    """(12-20) fpga/sim/bench_progs.SpiTarget1M (MISO only, 1 MHz): the chip captures nothing -- the PC
+    gets no bytes. The MISO side is the master's report and the capture's (capture_judge.j_spitgt)."""
+    return ([] if not pc else ["%d PC bytes from a MISO-only target" % len(pc)]), dict(pc_bytes=len(pc))
+
+
 JUDGES = {
     "uart_rec": uart_rec,
     "spi_target": spi_target,
+    "spi_target_miso": spi_target_miso,
     "ina233": ina233,
     "rs485": rs485,
     "can_rx": can_rx,
@@ -1114,6 +1121,8 @@ def selftest():
         assert can_rx(gf * 3, dict(can_fault=m))[0] == [], m
         assert can_rx(gf + bc + gf, dict(can_fault=m))[0], (m, "a bad frame passed")
     assert can_rx(gf, dict(can_fault="nope"))[0], "an unknown CAN fault passed"
+    assert spi_target_miso(b"", {})[0] == [], "a silent MISO-only target failed"
+    assert spi_target_miso(b"\x30", {})[0], "PC bytes from a MISO-only target passed"
     print("PART-JUDGES selftest: ok")
     return 0
 
