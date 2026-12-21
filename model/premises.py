@@ -12,8 +12,11 @@ Two kinds of source:
             usable only when the file is on disk AND its SHA-256 matches the pin.
   repo      a symbol in a repo file; the citation carries the file's SHA-256 computed when
             cited (the file is under git, so the citation names the exact text read).
-STAMP-USABLE: label "read", the source present, a document's pin matching. An "assumed"
-premise is reported in the counterfactual table (model/drain_table.py) and never stamped.
+STAMP-USABLE: label "read" or "measured", the source present, a document's pin matching. A
+"measured" premise is a recorded hardware witness (Wilson 11-15): its document is the pinned
+capture and its numbers are in SPI_WITNESSES, re-derived from the capture by a gate. An
+"assumed" premise is reported in the counterfactual table (host/poset/drain_table.py) and never
+stamped.
 
 DATASHEETS maps a part name, as a spec writes it (`source datasheet "<part>"`), to the
 premise ID of that part's datasheet. EMPTY TODAY: no peer datasheet is on disk, so a
@@ -44,20 +47,71 @@ REGISTRY = {
         "label": "read (the band) + assumed (8N1 framing)",
     },
     # Wilson 11-15 (call 4): the bench SPI master is the Pico. The RP2040 / RP2350 datasheet
-    # bounds its SPI clock only from ABOVE (clk_peri / 2); the 1 MHz (MISO) / 500 kHz (MOSI) the
-    # SPI-target arming check needs is what OUR FIRMWARE programs -- a firmware premise. It stays
-    # `assumed` (out of every certificate) until a hardware witness -- a logic-analyser capture
-    # of CS and SCK on the bench -- makes it `measured`. Which part (Pico = RP2040, or Pico 2 =
-    # RP2350: docs/HOST_FIRMWARE.md and fpga/host/load.py disagree) is Nathan's to confirm.
+    # bounds its SPI clock only from ABOVE (clk_peri / 2); the SCK the SPI-target arming check
+    # needs is what OUR FIRMWARE programs -- a firmware premise. It was `assumed` (out of every
+    # certificate) until a hardware witness made it `measured`.
+    # ⭐ 12-20 (Nate's go, "build the real things"): MEASURED, AT THE WITNESSED SETTING ONLY. The
+    # witness is the B12 bench run on HW-SB5 (2026-12-15, run 5: chip PASS + capture PASS), the
+    # Pico 2 (RP2350; fpga/bench/pico/spi_master.py main('ok'): PIO at 4 x 500 kHz, MODE 0) --
+    # its DSLogic capture pinned by SHA-256 below, the numbers in `SPI_WITNESSES` re-derived from
+    # the capture by spi_premise.witness() in gate_spi_premise (LIVE). The bound a certificate
+    # uses is ONE-SAMPLE-SAFE: the smallest measured interval less one analyser quantum (the
+    # true interval of an N-sample span exceeds (N - 1) quanta). ⛔ NOTHING ABOVE 500 kHz AND NO
+    # MODE BUT 0 IS MEASURED: the declared 1 MHz of sptgt_m0 / m1 (program_a2.T_EXT_HZ) is
+    # pending its own bench witness, and a mode-1 / 2 / 3 lane gets no premise
+    # (spi_premise.premise_gaps names it).
     "PICO_SPI_SCK": {
-        "kind": "repo",
-        "what": "the bench SPI master (the Pico) drives SCK no faster than its firmware's setting "
-                "(the declared T_EXT_HZ), so two SCK edges of one polarity are at least one period "
-                "apart",
-        "source": "model/a2/program_a2.py", "symbol": "T_EXT_HZ",
-        "label": "assumed (firmware-set; no Pico SPI firmware in the repo yet)",
-        "owed": "hw: a logic-analyser capture of CS and SCK on the Pico bench (then `measured`)",
-        "part": "RP2040 or RP2350 -- to confirm",
+        "kind": "document",
+        "what": "the bench SPI master (the Pico 2, spi_master.py main('ok'), mode 0) drives SCK at "
+                "its 500 kHz setting: two SCK edges of one polarity at least the witnessed period "
+                "apart, and every SCK high / low phase at least the witnessed half-period, each "
+                "less one analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_2026-12-15_hwsb5_ok_run5.dsl",
+        "sha256": "098ae723aabeb941421eda364866d8a3e6cff4833faeb8c382eab1d29351c440",
+        "record": "fpga/bench/switchboard/records/spitgt_2026-12-15_hwsb5_ok_run5.json",
+        "witness": "B12_HWSB5_RUN5",
+        "label": "measured (HW-SB5 B12 run 5, 2026-12-15: 500 kHz, mode 0 only)",
+        "owed": "hw: the 1 MHz mode-0 and 500 kHz mode-1 witnesses (a 100 MHz capture each) -- "
+                "until then only 500 kHz mode 0 is measured",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
+    # ⭐ 12-20: t_CSS, CS fall -> the FIRST SCK edge (a rise in mode 0). The SPI-target lane's
+    # first SCK ARM is released after the CS ARM's edge; without this premise its release gap
+    # was the ARM floor and the arming check had no bound for it (the scope's exp4: margin -2).
+    # The PIO's `wait(0, gpio, 17)` + `nop [7]` sets it in SM cycles, so it SCALES WITH THE
+    # SETTING: measured at 500 kHz only.
+    "PICO_SPI_TCSS": {
+        "kind": "document",
+        "what": "the bench SPI master (as PICO_SPI_SCK) puts its first SCK edge -- a rise, mode "
+                "0 -- at least the witnessed t_CSS after the CS fall, less one analyser quantum "
+                "(one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_2026-12-15_hwsb5_ok_run5.dsl",
+        "sha256": "098ae723aabeb941421eda364866d8a3e6cff4833faeb8c382eab1d29351c440",
+        "record": "fpga/bench/switchboard/records/spitgt_2026-12-15_hwsb5_ok_run5.json",
+        "witness": "B12_HWSB5_RUN5",
+        "label": "measured (HW-SB5 B12 run 5, 2026-12-15: 500 kHz, mode 0 only)",
+        "owed": "hw: as PICO_SPI_SCK (t_CSS is set in PIO cycles: it scales with the SCK setting)",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
+}
+
+#: ⭐ THE HARDWARE WITNESSES a `measured` premise rests on (12-20). Numbers read off the pinned
+#: capture (the source above), in ns at the capture's own quantum; spi_premise.witness() re-derives
+#: every one from the capture and gate_spi_premise compares (LIVE: a drift goes red). `probes`:
+#: the analyser probe of each signal (the record's capture.probes -> board pin -> chip pin, via
+#: the record's routing table). `mode` / `sck_hz` are the setting the Pico ran (its log).
+SPI_WITNESSES = {
+    "B12_HWSB5_RUN5": {
+        "probes": {"SCK": 0, "MOSI": 1, "CS": 2, "MISO": 3, "READY": 4},
+        "mode": 0,
+        "sck_hz": 500_000,
+        "first_edge": "rise",
+        "frames": 6,
+        "quantum_ns": 100,
+        "sck_period_min_ns": 2000,
+        "sck_high_min_ns": 1000,
+        "sck_low_min_ns": 1000,
+        "tcss_min_ns": 4600,
     },
 }
 
@@ -66,7 +120,20 @@ REGISTRY = {
 DATASHEETS = {}
 
 
+_SHA_CACHE = {}
+
+
 def _sha(path):
+    """SHA-256 of `path`, cached by (path, size, mtime): the certificate cites a premise on every
+    image_budget of an SPI-target image, and the capture is 1.2 MB"""
+    st = os.stat(path)
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns)
+    if key not in _SHA_CACHE:
+        _SHA_CACHE[key] = _sha_read(path)
+    return _SHA_CACHE[key]
+
+
+def _sha_read(path):
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for blk in iter(lambda: fh.read(1 << 20), b""):
@@ -110,6 +177,8 @@ def problems():
             out.append("%s: a document premise needs a SHA-256 pin" % pid)
         if e.get("kind") == "repo" and not e.get("symbol"):
             out.append("%s: a repo premise names its symbol" % pid)
+        if e.get("label", "").startswith("measured") and e.get("witness") not in SPI_WITNESSES:
+            out.append("%s: a measured premise names its witness (SPI_WITNESSES)" % pid)
     for part, pid in DATASHEETS.items():
         if pid not in REGISTRY:
             out.append("datasheet %r -> %s: not registered" % (part, pid))

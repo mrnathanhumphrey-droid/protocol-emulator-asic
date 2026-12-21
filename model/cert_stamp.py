@@ -146,7 +146,8 @@ def budget_entry(img):
 
 
 def stamp(img, budget=None, win_decl=None):
-    """THE FIELD: {'status': 'certified' | 'uncertified', 'reason', 'd_min', 'J'}.
+    """THE FIELD: {'status': 'certified' | 'uncertified', 'reason', 'd_min', 'J'} (+ 'premises':
+    the premise IDs a certified stamp rests on, when any -- with_premises).
     Certified needs BOTH:
       * pe_asm.compute_j accepts the image's lanes (the J floor);
       * A2's certificate exists (a finite B; Wilson 11-15: the stamp and A2 read ONE verdict) --
@@ -206,7 +207,7 @@ def stamp(img, budget=None, win_decl=None):
                     "lane %s r %s > T %s" % (ln, v["r"], v["T"]) for ln, v in bad)))
     sl = unclocked_shift_lanes(img)
     if not sl:
-        return st
+        return with_premises(st, e)
     lanes = (e or {}).get("lanes") or {}
     miss = [ln for ln in sl
             if (lanes.get(str(ln)) or lanes.get(ln) or {}).get("R") is None]
@@ -215,14 +216,30 @@ def stamp(img, budget=None, win_decl=None):
         return dict(st, status="uncertified",
                     reason="unclocked SHIFT lane(s) %s: no certified response bound R -- %s"
                     % (",".join(map(str, miss)), why))
-    return st
+    return with_premises(st, e)
+
+
+def with_premises(st, e):
+    """a certified stamp that rests on NAMED premises says which (Wilson 11-15: "the stamp
+    records the premise IDs"; 12-20: the measured SPI master premises, branch_budget.image_budget
+    / the record's `premises`), and at what rate when the image declares a faster one. An image
+    using none keeps the field it had (no key)."""
+    pm = (e or {}).get("premises")
+    if st["status"] != "certified" or not pm or not pm.get("ids"):
+        return st
+    out = dict(st, premises=list(pm["ids"]))
+    notes = ["lane %s: %s" % (ln, v["rate_note"]) for ln, v in sorted((pm.get("lanes") or {}).items())
+             if v.get("rate_note")]
+    if notes:
+        out["premise_note"] = "; ".join(notes)
+    return out
 
 
 def line(st):
     """the field as one line (the compiler's cert J_floor, pe_asm's report)"""
     if st["status"] == "certified":
-        return "certified: J %d at d_min %d (pe_asm.compute_j; R certified where owed)" % (
-            st["J"], st["d_min"])
+        return "certified: J %d at d_min %d (pe_asm.compute_j; R certified where owed)%s" % (
+            st["J"], st["d_min"], "; premises %s" % ", ".join(st["premises"]) if st.get("premises") else "")
     return "UNCERTIFIED: %s" % st["reason"]
 
 

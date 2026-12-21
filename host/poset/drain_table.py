@@ -176,31 +176,13 @@ def shape_premise(img, lane, I, g, gaps):
             edge_min = math.floor((len(data) + 2) * bit * (1 - err)) - (LC.SYNC_MAX - LC.SYNC_MIN)
             out[a] = edge_min + 1 - hi
         return out, "UART_PEER_BAND", PM.REGISTRY["UART_PEER_BAND"]["label"]
-    t_ext = P.T_EXT.get(P.image_sha(I.full_store(bytes(img))), {}).get(lane)
-    if t_ext:
-        # SPI target: consecutive same-polarity SCK edges >= one period apart; an ARM's
-        # previous ARM on the chain saw E_prev, this ARM is released <= E_prev + 1 + ups
-        out = {}
-        arms = [w for w in g if g[w][0]["op"] == I.OP_ARM]
-        for a in arms:
-            for p0 in arms:
-                path, w, ok = [], g[p0][1][0] if len(g[p0][1]) == 1 else None, True
-                while w is not None and w != a and len(path) <= len(g):
-                    if g[w][0]["op"] == I.OP_ARM:
-                        ok = False
-                        break
-                    path.append(w)
-                    w = g[w][1][0] if len(g[w][1]) == 1 else None
-                ups = [LC.upper_gaps(g[q][0], I) for q in path]
-                if not ok or w != a or any(u is None for u in ups):
-                    continue
-                same = (g[p0][0]["pin"], g[p0][0]["level"]) == (g[a][0]["pin"], g[a][0]["level"])
-                if g[p0][0]["pin"] != g[a][0]["pin"]:
-                    continue
-                spacing = t_ext if same else t_ext // 2
-                out[a] = min(out.get(a, 10 ** 9),
-                             spacing - (LC.SYNC_MAX - LC.SYNC_MIN) + 1 - (1 + sum(ups)))
-        return out, "PICO_SPI_SCK", PM.REGISTRY["PICO_SPI_SCK"]["label"]
+    # SPI target (12-20: MOVED INTO model/ -- spi_premise.premise_gaps, the record's own): the
+    # measured master premises (SCK period / half, t_CSS; a witnessed mode only)
+    import spi_premise as SP
+    sp = SP.premise_gaps(img)
+    if lane in sp["gaps"]:
+        return (sp["gaps"][lane], "+".join(sp["ids"]),
+                "; ".join(PM.REGISTRY[pid]["label"] for pid in sp["ids"]))
     return {}, None, "no premise registered for this shape"
 
 
@@ -248,7 +230,8 @@ def universe_rows():
                     if im is None:
                         res.append((d, (None, None)))
                         continue
-                    bb = BB.image_budget(im, premise_gaps={lane: pg} if use_p else None,
+                    # {} = image-only: image_budget's default applies the measured premises
+                    bb = BB.image_budget(im, premise_gaps={lane: pg} if use_p else {},
                                          ready={lane: succ} if ready else None)
                     res.append((d, _j(bb, lane)))
                 cells.append(_cell(res))

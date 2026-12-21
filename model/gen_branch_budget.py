@@ -47,6 +47,10 @@ def current():
                      # the image's certification stamp (Wilson 11-15): the field A2 reads
                      "cert": CS.stamp(img, budget=r),
                      "lanes": BB.record_lanes(r["lanes"])}
+        if r.get("premises"):
+            # 12-20: the NAMED premises the certificate rests on (the measured SPI master's:
+            # spi_premise via image_budget) -- IDs, per-lane figures and arming margins
+            out[name]["premises"] = r["premises"]
         if "queue_lanes" in r:
             # Wilson 11-21: refused by 1.6a with the lateness in J -- the B and lanes that
             # refusal read, so the admissibility gate judges at the same J
@@ -68,9 +72,9 @@ def stale(rec, cur):
         if r is None:
             out.append("%s: no record" % name)
         elif (r.get("sha"), r.get("B"), r.get("reason"), r.get("lanes"), r.get("cert"),
-              r.get("queue_B"), r.get("queue_lanes")) != (
+              r.get("queue_B"), r.get("queue_lanes"), r.get("premises")) != (
                 v["sha"], v["B"], v["reason"], v["lanes"], v["cert"],
-                v.get("queue_B"), v.get("queue_lanes")):
+                v.get("queue_B"), v.get("queue_lanes"), v.get("premises")):
             out.append("%s: recorded B %s (%s) stamp %s, certificate now B %s (%s) stamp %s"
                        % (name, r.get("B"), r.get("reason"), (r.get("cert") or {}).get("status"),
                           v["B"], v["reason"], v["cert"]["status"]))
@@ -91,7 +95,9 @@ def main():
                    "written by model/gen_branch_budget.py from model/branch_budget.py; "
                    "gate_lane_cert checks it is current. B null = no finite B: A2-UNCERTIFIED "
                    "with the reason, not refused. `cert` = the image's certification stamp "
-                   "(model/cert_stamp, Wilson 11-15: certified, or uncertified + reason).",
+                   "(model/cert_stamp, Wilson 11-15: certified, or uncertified + reason). "
+                   "`premises` = the named premises the certificate rests on (12-20: the "
+                   "measured SPI master's, model/spi_premise).",
            "images": cur}
     with open(RECORD, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(rec, fh, indent=2, ensure_ascii=False)

@@ -375,13 +375,15 @@ class SPITarget:
         acts.append((OP_REARM, 0, 1, self.d, 0))
         return acts
 
-    def t_ext(self, sck_hz=1_000_000, f_clk=None):
-        """{lane 0: T_ext}: the master's claimed maximum SCK period, in cycles
+    def t_ext(self, sck_hz=1_000_000, f_clk=None, lane=0):
+        """{lane: T_ext}: the master's claimed maximum SCK period, in cycles
         -- the period of this edge-paced lane (program_a2.T_EXT), at the
         target's clock (50 at 1 MHz on 50 MHz). The MOSI variant is
-        witnessed at <= 500 kHz."""
+        witnessed at <= 500 kHz. `lane`: the lane the target is PLACED on
+        (12-20: it was keyed {0: ...} whatever the lane, so a target on lane 3
+        had to re-key it by hand -- test/uart_tx_real.py)."""
         f_clk = clock.hz() if f_clk is None else f_clk
-        return {0: f_clk // sck_hz}
+        return {lane: f_clk // sck_hz}
 
     def header(self, dsched=17, dtol=17, flags=0):
         """MISO, no clock pin, push-pull, the bit order STATED. dtol 17 is the

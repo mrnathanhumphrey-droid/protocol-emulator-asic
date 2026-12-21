@@ -852,6 +852,9 @@ def _disarm_S(y, lanes, graphs, rmax, K):
 
 #: must-fire switch (gate_lane_cert M_LC_EDF_OFF): the EDF response scheme never tried
 EDF_MUT = False
+#: must-fire switch (gate_spi_premise M_SP_PREMISE_OFF): the measured SPI master premises not
+#: applied by default -- the SPI-target images lose their certificates (the record goes stale)
+SPI_PREMISE_MUT = False
 
 
 def _edf_R(y, lanes, graphs, rmax, lmax, ds, mmax=40):
@@ -980,7 +983,21 @@ def image_budget(img, iters=80, premise_gaps=None, ready=None, win_decl=None):
     """The certificate with the window response bound (RespWinN.wb_bound_win_n), and, when that
     finds none, with the EDF response bounds (RespEdfClose.wb_close_edf, Wilson 11-15): one
     scheme per image, so each certificate rests on one closure theorem. The record's images
-    certified by the window scheme keep their numbers."""
+    certified by the window scheme keep their numbers.
+    ⭐ 12-20 THE NAMED MASTER PREMISES, BY DEFAULT (Nate's go; Wilson 11-15 call 1): with
+    `premise_gaps` None, an image that DECLARES its Pico SPI master (program_a2.T_EXT_HZ) takes
+    the measured master premises' gaps on its SPI-target lanes (spi_premise.premise_gaps: SCK
+    period / half, t_CSS -- in a witnessed mode only), the SCK arming check is applied to the
+    certificate (spi_premise.refusal: a negative margin leaves no B), and the result names the
+    premises (`premises`: the IDs + per-lane figures, which the record and the stamp keep). So
+    the record, the stamp and every live re-derivation read ONE certificate. An explicit
+    `premise_gaps` ({} = image-only) is used as given, with no arming check (drain_table's
+    counterfactual columns, the compiler's own spec premises)."""
+    sp = None
+    if premise_gaps is None and not SPI_PREMISE_MUT:
+        import spi_premise as SP
+        sp = SP.premise_gaps(img)
+        premise_gaps = sp["gaps"]
     r = _image_budget(img, iters, premise_gaps, ready, "window")
     if r["B"] is None and not EDF_MUT:
         r2 = _image_budget(img, iters, premise_gaps, ready, "edf")
@@ -994,6 +1011,15 @@ def image_budget(img, iters=80, premise_gaps=None, ready=None, win_decl=None):
     v2 = LC.v2_problems(bytes(img), win_decl)
     if v2 and r["B"] is not None:
         r = dict(r, B=None, reason="lane_cert v2: %s" % "; ".join(v2[:2]))
+    if sp is not None and sp["ids"] and r["B"] is not None:
+        import spi_premise as SP
+        why = SP.refusal(sp, r)
+        if why:
+            r = {"B": None, "reason": why, "lanes": {}}
+        else:
+            r = dict(r, premises=SP.summary(sp, r))
+    if sp is not None and sp["notes"] and r["B"] is None:
+        r = dict(r, reason="%s [%s]" % (r["reason"], "; ".join(sp["notes"])))
     return r
 
 
@@ -1003,7 +1029,8 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
     Wilson 11-15 call 1) -- the earliest the ARM's edge can come after its release, so its
     successor's release gap is at least that (ArmSplit.arm_release_bus: released at E + 1).
     `ready` {lane: {word}}: the prefetch counterfactual (lane_cert.certificate). Both default
-    to none: the record (gen_branch_budget) never passes them."""
+    to none HERE; image_budget (the record's entry point) fills `premise_gaps` with the measured
+    master premises when the image declares one (12-20) and never passes `ready`."""
     premise_gaps = premise_gaps or {}
     ready = ready or {}
     I = LC._isa()

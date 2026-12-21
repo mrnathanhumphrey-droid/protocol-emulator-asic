@@ -290,9 +290,16 @@ EDGE_PACED_MIN_ARMS = 2
 #: variant. ⭐ IN Hz, NOT CYCLES (Wilson 11-03): `t_ext_cycles` converts at the
 #: target's clock (50 / 100 cycles at 50 MHz, 60 / 120 at 60); they were
 #: typed 50 / 100. Each sha is the image's own.
+#: ⭐ 12-20 (Nate's go): these are the master's CLAIMED rates -- the period 1.6a and D_tol
+#: judge the lane at. The certificate's master PREMISES are separate and MEASURED
+#: (premises.PICO_SPI_SCK / PICO_SPI_TCSS, spi_premise): 500 kHz, mode 0 only (HW-SB5 B12
+#: run 5). So sptgt_m0 (mode 0, declared 1 MHz) is certified AT THE WITNESSED 500 kHz and its
+#: 1 MHz stays declared PENDING THE 1 MHz BENCH WITNESS (the stamp says so); sptgt_m1 / m2 /
+#: m3 (modes 1 / 2 / 3) take no premise until a witness covers their mode. The bench image
+#: (fpga/bench/switchboard/progs/spitgt/image.hex) is declared at the rate it was witnessed.
 T_EXT_HZ = {
-    "802711cf77da7a48a3790327732d0531720ad0e2b2dd9061fa9cf59ef0c5c050": {0: 1_000_000},   # sptgt_m0
-    "0e5d330bc4e1f97c6bdee31a76d9b09eb8a4c3749d134bc1651e11535c5a2a7c": {0: 1_000_000},   # sptgt_m1
+    "802711cf77da7a48a3790327732d0531720ad0e2b2dd9061fa9cf59ef0c5c050": {0: 1_000_000},   # sptgt_m0 (1 MHz: pending the 1 MHz bench witness)
+    "0e5d330bc4e1f97c6bdee31a76d9b09eb8a4c3749d134bc1651e11535c5a2a7c": {0: 1_000_000},   # sptgt_m1 (1 MHz; mode 1: pending the mode-1 witness)
     "0cb283c1cf4d562d8521f7ca166dd4134eddeca4d98d59b184028ff7ca29a629": {0: 1_000_000},   # sptgt_m2
     "c1e41e8bec9162558dfd28d2ec7a4a9039dd4abe5537f0aed8844483477e8cf9": {0: 1_000_000},   # sptgt_m3
     "c3a50d028537f8a3ca78c4be10b1235aef205bf2509d92eef7426b20f9389d8b": {0: 500_000},  # sptgt_mosi
@@ -302,6 +309,10 @@ T_EXT_HZ = {
     "80da023512c78c18d51e9e2248ec6f9b6464494bcdf1e3e7760ad040937665df": {0: 1_000_000},   # b3b_a3
     "60df2086bdcac9cee7be6b2bbbe995a8841b257441498694cc0a48cea0a65971": {0: 1_000_000},   # b3b_b
     "738df4dc5d0a7be590400e42d475dee5a98e72bd6c6727d8bc80dfecdf2da8eb": {0: 1_000_000},   # b3b_bnoi2c
+    # 12-20: the B12 bench image (fpga/bench/switchboard/progs/spitgt/image.hex, bench_progs.
+    # SpiTarget: mode 0, MOSI captured) at the rate it RAN and was witnessed: the Pico's
+    # spi_master.main('ok'), 500 kHz (records/spitgt_2026-12-15_hwsb5_ok_run5.json, PASS)
+    "ccbae618035ec250bb92a0645c5aebda2fd8dbb55f34cc5e4af29a9c6350c9a6": {0: 500_000},     # bench spitgt
 }
 
 

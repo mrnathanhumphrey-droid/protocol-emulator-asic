@@ -1,5 +1,5 @@
 {
-  "_doc": "CERTIFIED branch-1 budget B per branch image (Wilson 11-14, option 1): written by model/gen_branch_budget.py from model/branch_budget.py; gate_lane_cert checks it is current. B null = no finite B: A2-UNCERTIFIED with the reason, not refused. `cert` = the image's certification stamp (model/cert_stamp, Wilson 11-15: certified, or uncertified + reason).",
+  "_doc": "CERTIFIED branch-1 budget B per branch image (Wilson 11-14, option 1): written by model/gen_branch_budget.py from model/branch_budget.py; gate_lane_cert checks it is current. B null = no finite B: A2-UNCERTIFIED with the reason, not refused. `cert` = the image's certification stamp (model/cert_stamp, Wilson 11-15: certified, or uncertified + reason). `premises` = the named premises the certificate rests on (12-20: the measured SPI master's, model/spi_premise).",
   "images": {
     "L0_edge.hex": {
       "sha": "8fba4cc846da7471dc79b26be128c57220ad13e8479322d0f820a5b9432c6fc4",
@@ -473,10 +473,10 @@
       "sha": "80da023512c78c18d51e9e2248ec6f9b6464494bcdf1e3e7760ad040937665df",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
@@ -486,10 +486,10 @@
       "sha": "6594891e083cfe06a888022c08ce5cc8cd54228400ebcae5652d9416b135980a",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
         "d_min": 20,
         "J": 1
       },
@@ -499,10 +499,10 @@
       "sha": "60df2086bdcac9cee7be6b2bbbe995a8841b257441498694cc0a48cea0a65971",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
         "d_min": 20,
         "J": 1
       },
@@ -512,10 +512,10 @@
       "sha": "738df4dc5d0a7be590400e42d475dee5a98e72bd6c6727d8bc80dfecdf2da8eb",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
         "d_min": 20,
         "J": 1
       },
@@ -4457,24 +4457,74 @@
     "sptgt_m0_image.hex": {
       "sha": "802711cf77da7a48a3790327732d0531720ad0e2b2dd9061fa9cf59ef0c5c050",
       "branch_lanes": [],
-      "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "B": 12,
+      "reason": "certified",
       "cert": {
-        "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
         "d_min": 20,
-        "J": 1
+        "J": 1,
+        "premises": [
+          "PICO_SPI_SCK",
+          "PICO_SPI_TCSS"
+        ],
+        "premise_note": "lane 0: certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
       },
-      "lanes": {}
+      "lanes": {
+        "0": {
+          "max_late": 18,
+          "max_late_pin": 18,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        }
+      },
+      "premises": {
+        "ids": [
+          "PICO_SPI_SCK",
+          "PICO_SPI_TCSS"
+        ],
+        "lanes": {
+          "0": {
+            "mode": 0,
+            "sck_period": 114,
+            "sck_half": 54,
+            "tcss": 270,
+            "rate_hz": 500000,
+            "declared_hz": 1000000,
+            "min_arm_margin": 87,
+            "first_sck_margin": 279,
+            "rate_note": "certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
+          }
+        }
+      }
     },
     "sptgt_m1_image.hex": {
       "sha": "0e5d330bc4e1f97c6bdee31a76d9b09eb8a4c3749d134bc1651e11535c5a2a7c",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 1: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 1: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
@@ -4484,10 +4534,10 @@
       "sha": "0cb283c1cf4d562d8521f7ca166dd4134eddeca4d98d59b184028ff7ca29a629",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 2: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 2: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
@@ -4497,10 +4547,10 @@
       "sha": "c1e41e8bec9162558dfd28d2ec7a4a9039dd4abe5537f0aed8844483477e8cf9",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
@@ -4509,15 +4559,63 @@
     "sptgt_mosi_image.hex": {
       "sha": "c3a50d028537f8a3ca78c4be10b1235aef205bf2509d92eef7426b20f9389d8b",
       "branch_lanes": [],
-      "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "B": 12,
+      "reason": "certified",
       "cert": {
-        "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
         "d_min": 20,
-        "J": 1
+        "J": 1,
+        "premises": [
+          "PICO_SPI_SCK",
+          "PICO_SPI_TCSS"
+        ]
       },
-      "lanes": {}
+      "lanes": {
+        "0": {
+          "max_late": 18,
+          "max_late_pin": 18,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        }
+      },
+      "premises": {
+        "ids": [
+          "PICO_SPI_SCK",
+          "PICO_SPI_TCSS"
+        ],
+        "lanes": {
+          "0": {
+            "mode": 0,
+            "sck_period": 114,
+            "sck_half": 54,
+            "tcss": 270,
+            "rate_hz": 500000,
+            "declared_hz": 500000,
+            "min_arm_margin": 66,
+            "first_sck_margin": 259
+          }
+        }
+      }
     },
     "stress_image.hex": {
       "sha": "b4046168061fc1cbb00ab260b13cb5465c43d9df369e280c41f89abcede7a316",
