@@ -542,6 +542,34 @@ SHEETS["rs485"] = dict(
           "locked RTL's, sim and board agree) and falls at the last stop bit's end. PASSED on HW-SB5 12-17 (run 5): "
           "12 / 12 frames. Runs 1-2: the labels read backwards; runs 3-4: module 2 EN on the on/off row.")
 
+SHEETS["dmx"] = dict(
+    test="B27 DMX512 to a real stage light (12-19): the chip sends DMX frames (~44 a second) through a MAX3485 "
+         "into a 36-LED PAR light's DMX IN and sets its colour",
+    part="ONE MAX3485 board 'RS485 V2.05' (5-pin header EN, VCC, RXD, TXD, GND -- labels from the CONTROLLER's "
+         "side: RXD = data IN; 3-pin header GND, A, B), OFF the breadboard; a FEMALE 3-pin XLR (a screw-terminal "
+         "adapter, or a cut XLR cable) into the light's DMX IN. DMX pins: 1 = GND, 2 = Data- (to the module's B), "
+         "3 = Data+ (to the module's A). The light on its own wall power, its DMX address 001",
+    setups=[dict(
+        rows=[(25, "3V3 node: J11 pin 2 + module VCC + module EN (EN high = always talk)"),
+              (28, "GND node: J11 pin 1 + module GND (5-pin side) + the XLR's pin 1 wire + DSLogic GND"),
+              (31, "the chip's DMX data: J11 A20's jumper + module RXD (its DI) + DSLogic probe 0")],
+        wires=[("J1", 28, "GND node"), ("J2", 25, "3V3 node: module VCC + EN"), (1, 31, "module RXD (DI)")],
+        extra=[("wire", "module A", "XLR pin 3", "Data+ (not on the breadboard)"),
+               ("wire", "module B", "XLR pin 2", "Data- (not on the breadboard)")],
+        probes=[(0, 31), ("GND", 28)],
+        dsview="THRESHOLD 1.5 V, 10 MHz, 5M samples (0.5 s: about 20 frames), probe 0 only, trigger probe 0 "
+               "FALLING, pre-trigger 10 %",
+        steps=["the light ON (wall power), its menu at DMX address 001 (A001)",
+               "DSView: arm the triggered capture", RUN("dmx", opts=" --seconds 30")])],
+    power="the module from J11 3V3 (row 25); the light from the wall, its DMX ground only shared (XLR pin 1)",
+    pullups="none: the module drives the line; its own 120 ohm and bias resistors. Module TXD and its 3-pin GND: "
+            "nothing. Rows 26-27, 29-30 empty",
+    checks=["the module's EN on row 25 (3V3): EN low would make it listen, and nothing reaches the light",
+            "XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it)"],
+    notes="channels from address 1 = bench_progs.DmxLight.CHANNELS (default 255 255 0 0 0 0 0: dimmer full, red "
+          "full, on a 7-channel PAR), set from the light's channel map before the run; frame = a 171-byte "
+          "pattern x 3 (start code 00 first). Built 12-19, simulation pending.")
+
 SHEETS["spitgt"] = dict(
     test="B12 SPI target, the Pico as master, mode 0 at 500 kHz (HW-6)",
     part="the Pico 2 (fpga/bench/pico/spi_master.py), its RIGHT-side pins GP16-GP20; one 330 ohm in each of "

@@ -285,6 +285,15 @@ def _programs():
                          t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.DShot600.feed()),
                          table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
                          loop=dict(n=2, period=BP.DShot600.PERIOD, lag=0)),
+        # (12-19) B27 DMX512 to a real PAR light, LOOPED (bench_progs.DmxLight): run_dmx's image,
+        # uo_out[1] (9) -> J11 A20 (1) PP into the MAX3485's DI; one 513-slot frame (a 171-byte
+        # pattern x 3) recorded over 3 frames, the loop point and the period MEASURED (period None)
+        "dmx": dict(gen=BP.DmxLight.GEN, name=BP.DmxLight.NAME, image=BP.DmxLight.image,
+                    ncyc=3 * (6000 + 720 + 513 * 2664) + 60000,
+                    t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % BP.DmxLight.NPAT,
+                                         "+FEEDHEX=%s" % _hexfeed(tmp, "dmx_feed.hex", BP.DmxLight.pattern())],
+                    table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
+                    loop=dict(n=513, period=None, lag=0)),
         # ESC / servo PWM LOOPED (bench_progs.ServoPwm): no host data; the feed is the mark (20 ms)
         "servo": dict(gen=BP.ServoPwm.GEN, name=BP.ServoPwm.NAME, image=BP.ServoPwm.image,
                       rx_only=BP.ServoPwm.PERIOD, loop_mark_only=True,

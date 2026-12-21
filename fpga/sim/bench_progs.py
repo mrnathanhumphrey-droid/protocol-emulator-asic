@@ -1025,6 +1025,63 @@ class DShot600:
         return p, det
 
 
+class DmxLight:
+    """B27 (12-19, Nathan): DMX512 to a REAL 36-LED PAR light (3-pin XLR DMX IN: 1 GND, 2 Data-,
+    3 Data+) through a MAX3485 board (V2.05: RXD = DI, EN tied high = always talk). The chip
+    program is test/run_dmx.py's image UNCHANGED (Track 0 tier 3: BREAK 100 us, MAB 12 us, 513
+    slots at 250 kbaud 8N2, LSB first, TX = uo_out[1] -> J11 A20, PP; sim-passed there by its own
+    wire reader + sigrok dmx512 + the E1.11 timing). The host feeds ONE frame, LOOPED by the glue
+    (~44 frames a second, as a console sends). tb_t0's host pattern holds 256 bytes, so the frame
+    is a 171-byte PATTERN three times (as run_dmx): start code 00, the light's channels, zeros;
+    slots 171 / 342 repeat it -- the light reads only its first channels (its DMX address 1)."""
+    GEN = "run_dmx"
+    NAME = "dmx_bench.hex"
+    PIN = I.UO1
+    NPAT = 171
+    # the light's channels from address 1 (12-19 DEFAULT until its channel map is read: a 7-channel
+    # PAR is usually dimmer, R, G, B, strobe, mode, speed -> full red, no strobe, manual mode)
+    CHANNELS = (255, 255, 0, 0, 0, 0, 0)
+
+    @classmethod
+    def image(cls):
+        import run_dmx as D
+        return D.image()
+
+    @classmethod
+    def pattern(cls):
+        return [0x00] + list(cls.CHANNELS) + [0] * (cls.NPAT - 1 - len(cls.CHANNELS))
+
+    @classmethod
+    def frame(cls):
+        return [cls.pattern()[k % cls.NPAT] for k in range(513)]
+
+    @classmethod
+    def judge(cls, dump):
+        """the dump's bit 1 = the TX (J11 A20): run_dmx's wire reader -- a BREAK >= 92 us, a MAB >=
+        12 us, 513 slots each 8N2 on the 240-cycle grid within E1.11's 4.8 cycles -- and the slots ==
+        this frame (start code 00, CHANNELS)"""
+        import run_dmx as D
+        brk, mab, slots, p = D.read_wire(dump)
+        if not brk:
+            return p or ["no BREAK on the wire"], {}
+        ns = 1e9 / 60e6
+        if brk[0][1] * ns < D.E111_NS["break"]:
+            p.append("BREAK %.0f ns < %d ns" % (brk[0][1] * ns, D.E111_NS["break"]))
+        if mab * ns < D.E111_NS["mab"]:
+            p.append("MAB %.0f ns < %d ns" % (mab * ns, D.E111_NS["mab"]))
+        got, want = [b for _t, b, _w in slots], cls.frame()
+        if len(got) != 513:
+            p.append("%d slots read, want 513" % len(got))
+        elif got != want:
+            k = next(i for i in range(513) if got[i] != want[i])
+            p.append("slot %d is %02X, the frame has %02X" % (k, got[k], want[k]))
+        worst = max((w for _t, _b, w in slots), default=None)
+        if worst is None or worst > D.TOL:
+            p.append("worst edge %s cycles off the 240-cycle grid > %.1f (E1.11)" % (worst, D.TOL))
+        return p, dict(break_us=round(brk[0][1] / 60, 1), mab_us=round(mab / 60, 1), slots=len(got),
+                       channels=got[1:1 + len(cls.CHANNELS)], worst_cycles=worst)
+
+
 class ServoPwm:
     """HW (new) ESC / servo, standard PWM: a HIGH pulse of PULSE_US every 20 ms (50 Hz), LEVEL-driven,
     no host data (the feed is the mark alone; LOOP). 1000 us = the ESC's zero throttle (arming)."""

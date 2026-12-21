@@ -1,0 +1,51 @@
+{
+  "program": "dmx",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 4180056,
+  "pushes": 515,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "loop": true,
+  "loop_point": 2,
+  "loop_period_cycles": 1373385
+}

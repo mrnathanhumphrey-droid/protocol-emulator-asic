@@ -1186,6 +1186,41 @@ Part: the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiri
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). The tables (retimed 12-15, 6990a8e): the Pico sends T0H 333 / T1H 727 / T0L 980 / T1L 587 ns, inside EVERY table loop_ws2812 knows (WS2812B-V5, the older WS2812B, SK6812 -- the stick's family); the program stays inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or order is a FAIL on camera, whatever the record says. Nathan is colour blind: agent 2 reads the colours from the footage / a phone photo.
 
+### B27 DMX512 to a real stage light (12-19): the chip sends DMX frames (~44 a second) through a MAX3485 into a 36-LED PAR light's DMX IN and sets its colour -- `dmx`
+
+Part: ONE MAX3485 board 'RS485 V2.05' (5-pin header EN, VCC, RXD, TXD, GND -- labels from the CONTROLLER's side: RXD = data IN; 3-pin header GND, A, B), OFF the breadboard; a FEMALE 3-pin XLR (a screw-terminal adapter, or a cut XLR cable) into the light's DMX IN. DMX pins: 1 = GND, 2 = Data- (to the module's B), 3 = Data+ (to the module's A). The light on its own wall power, its DMX address 001.
+
+| Row | What goes in it |
+|---|---|
+| 25 | 3V3 node: J11 pin 2 + module VCC + module EN (EN high = always talk) |
+| 28 | GND node: J11 pin 1 + module GND (5-pin side) + the XLR's pin 1 wire + DSLogic GND |
+| 31 | the chip's DMX data: J11 A20's jumper + module RXD (its DI) + DSLogic probe 0 |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 28 | GND node | - |
+| 2 | J11 pin 2 3V3 | row 25 | 3V3 node: module VCC + EN | - |
+| 3 | J11 pin 4 (A20, the inner pin) | row 31 | module RXD (DI) | uo_out[1], push-pull out |
+
+- **Plus, on the breadboard**:
+  - wire: module A -> XLR pin 3  (Data+ (not on the breadboard))
+  - wire: module B -> XLR pin 2  (Data- (not on the breadboard))
+- **DSLogic** (threshold 1.5 V; THRESHOLD 1.5 V, 10 MHz, 5M samples (0.5 s: about 20 frames), probe 0 only, trigger probe 0 FALLING, pre-trigger 10 %): probe 0 -> row 31, GND -> row 28.
+- **Run, in this order**:
+  1. the light ON (wall power), its menu at DMX address 001 (A001)
+  2. DSView: arm the triggered capture
+  3. `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/dmx/config.json --seconds 30 --record fpga/bench/switchboard/records/dmx_<date>.json --prog-log <program log>`
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/dmx/config.json --record <that record>`.
+
+- **Power**: the module from J11 3V3 (row 25); the light from the wall, its DMX ground only shared (XLR pin 1).
+- **Pull-ups**: none: the module drives the line; its own 120 ohm and bias resistors. Module TXD and its 3-pin GND: nothing. Rows 26-27, 29-30 empty.
+- **Before power**: the module's EN on row 25 (3V3): EN low would make it listen, and nothing reaches the light.
+- **Before power**: XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it).
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: channels from address 1 = bench_progs.DmxLight.CHANNELS (default 255 255 0 0 0 0 0: dimmer full, red full, on a 7-channel PAR), set from the light's channel map before the run; frame = a 171-byte pattern x 3 (start code 00 first). Built 12-19, simulation pending.
+
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 
 Part: Adafruit #1895 MB85RC256V breakout (0x50), header VCC, GND, WP, SCL, SDA, A2, A1, A0 in rows 25-32 (its silkscreen order).
