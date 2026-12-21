@@ -503,6 +503,34 @@ def eth_loop_judge(res, d, dump, tmp):
     return p + np_
 
 
+def eth_hello_judge(res, d, dump, tmp):
+    """(12-20) 10BASE-T HELLO LOOPED: as eth_loop_judge, the frames == bench_progs.EthHello's 60
+    bytes (the message), each FCS good (computed on chip), one per pass, the NLPs 8..24 ms apart"""
+    frs, bad_pair, err = E.frames(dump)
+    if err:
+        return [err]
+    want = BP.EthHello.frame()
+    good = [f for f in frs if len(f) == 64 and f[:60] == want]
+    bad = [f for f in good if not E.fcs_ok(f)]
+    print("    frames: %d decoded, %d with the hello, %d with a bad FCS; payload %r"
+          % (len(frs), len(good), len(bad), good[0][14:60] if good else None))
+    p = ["TD- is not TD+'s complement on %d cycles" % bad_pair] if bad_pair else []
+    if len(good) < LOOP_PASSES + 1:
+        p.append("%d hello frames, want %d (one per pass)" % (len(good), LOOP_PASSES + 1))
+    if bad:
+        p.append("%d frames with a bad FCS" % len(bad))
+    np_, _pulses = E.nlp_judge(dump)
+    return p + np_
+
+
+def uart_hello_judge(res, d, dump, tmp):
+    """(12-20) UART HELLO LOOPED, on the routed pin (J11 A20 = bit 1): bench_progs.UartHello.judge --
+    every 8N1 frame's stop bit, the text == the message repeated from the first byte"""
+    p, det = BP.UartHello.judge(remap(dump, os.path.join(tmp, "uart_hello.bin"), {1: 1}))
+    print("    UART HELLO: %s" % det)
+    return p
+
+
 def i2s_tone_judge(res, d, dump, tmp):
     """the 48 kHz TONE LOOPED: run_i2s's receiver on the routed pins (SD, BCLK, WS) -- every
     word the tone's, cyclically, over the whole run (three periods: across two wraps), every
@@ -1028,7 +1056,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "i2cfram": i2cfram_judge, "ds18b20": ds18b20_judge,
              "ds18b20_nowait": ds18b20_nowait_judge, "lan8720": lan8720_judge,
              "spifram": spifram_judge, "w25q": w25q_judge, "w25q_nowait": w25q_nowait_judge,
-             "10baset_loop": eth_loop_judge, "i2s_tone": i2s_tone_judge,
+             "10baset_loop": eth_loop_judge, "eth_hello": eth_hello_judge, "uart_hello": uart_hello_judge, "i2s_tone": i2s_tone_judge,
              "nec_carrier_full": nec_full_judge, "nec_rx": nec_rx_judge,
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
@@ -1051,7 +1079,7 @@ ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
 #: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
 SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
-             "10baset_loop", "i2s_tone", "servo", "clockout", "dshot600", "dmx", *BP.DMX_SET, "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
+             "10baset_loop", "eth_hello", "uart_hello", "i2s_tone", "servo", "clockout", "dshot600", "dmx", *BP.DMX_SET, "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
              *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",

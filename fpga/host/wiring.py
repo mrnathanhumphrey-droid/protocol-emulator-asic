@@ -571,6 +571,39 @@ SHEETS["dmx"] = dict(
           "pattern x 3 (start code 00 first). Built 12-19; sim passed 12-20 (worst error 2 cycles); PASSED on HW-SB5 "
           "12-20 (run 2: solid red at address d001; run 1 flashed, the light not in DMX mode).")
 
+SHEETS["eth_hello"] = dict(
+    SHEETS["10baset_loop"],
+    test="10BASE-T HELLO (12-20, the video): the chip sends a readable message in every frame to the PC's NIC; "
+         "Wireshark shows it",
+    setups=[dict(SHEETS["10baset_loop"]["setups"][0],
+                 steps=["the RJ45 to the PC's port (as B8 run 3); Wireshark on that interface, display filter "
+                        "`eth.type == 0x88b5`; the screen recorder on", RUN("eth_hello", opts=" --seconds 60")],
+                 dsview="none needed (B8 passed on the capture; the judge here is Wireshark)")],
+    notes="NO wiring change from `10baset_loop` (B8, PASSED HW-SB5 12-20 run 3). The payload = "
+          "bench_progs.EthHello.MESSAGE, space-padded to 46 bytes; the FCS computed on chip.")
+
+SHEETS["uart_hello"] = dict(
+    test="UART HELLO (12-20, the video): the chip sends a message line at 115200, looped; the Pico listens on "
+         "one pin and prints the line count, the exact count and the text",
+    part="the Pico 2 (fpga/bench/pico/uart_listen.py: a PIO receiver on GP1, it drives nothing); one 330 ohm",
+    setups=[dict(
+        rows=[(25, "J11 A20's jumper + the 330 ohm's chip-side leg + DSLogic probe 0"),
+              (28, "the 330 ohm's other leg + a jumper to Pico GP1 (pin 2)")],
+        wires=[("J1", P(3), "Pico GND (pin 3)"), (1, 25, "the chip's TX")],
+        extra=[("330 ohm", 25, 28, "series, chip TX -> Pico GP1"),
+               ("jumper", 28, P(2), "row 28 to Pico GP1 (pin 2), the Pico's receive pin")],
+        probes=[(0, 25), ("GND", P(3))],
+        dsview="optional: 10 MHz, 1M samples, probe 0 (the sim judge has the chip's side)",
+        steps=[CP("uart_listen"),
+               "start the Pico FIRST: " + EXEC("import uart_listen; uart_listen.main(seconds=90)")
+               + " -- it prints `listening on GP1`; the screen recorder on that window",
+               SECOND + RUN("uart_hello", opts=" --seconds 60")])],
+    power="the Pico from USB",
+    pullups="none (the chip drives the line push-pull; the Pico pin is an input with its weak pull-up)",
+    checks=["nothing else on Pico GP1"],
+    notes="the message = bench_progs.UartHello.MESSAGE + CR LF; ~230 lines a second, so the Pico prints a "
+          "status line every 0.5 s. A non-exact line = a framing error, a Pico-side drop or a wrong chip byte.")
+
 SHEETS["dmx_green"] = dict(
     SHEETS["dmx"],
     test="B27 THE COLOUR SET (12-20): the same DMX program, one run per colour, for the video -- the chip sets "

@@ -1100,6 +1100,102 @@ DMX_SET = {"dmx_" + c: type("Dmx_" + c, (DmxLight,), dict(
     for c, ch in DMX_COLOURS.items()}
 
 
+class EthHello:
+    """(12-20, Nathan: the video) 10BASE-T HELLO: run_10baset's image UNCHANGED (B8 passed on HW-SB5
+    12-20: 7,388 frames into a stock PC NIC, 0 errors), the 46-byte payload = a readable MESSAGE
+    instead of 20h..4Dh. The chip computes the FCS itself (CRC unit, CRC-32), so a new message needs
+    no new image: the host feeds preamble, SFD, the 60 frame bytes, the NLP's 01. On the PC: Wireshark,
+    filter `eth.type == 0x88b5`, the message in the bytes pane, one frame per 16 ms."""
+    GEN = "run_10baset"
+    NAME = "eth_hello_bench.hex"
+    MESSAGE = b"Hello, world! from a Tiny Tapeout chip (PE)"
+
+    @classmethod
+    def payload(cls):
+        assert len(cls.MESSAGE) <= 46, len(cls.MESSAGE)
+        return cls.MESSAGE.ljust(46, b" ")
+
+    @classmethod
+    def frame(cls):
+        import run_10baset as E
+        return E.DEST + E.SRC + E.ETYPE + cls.payload()
+
+    @classmethod
+    def feed(cls):
+        return bytes([0x55] * 7 + [0xD5]) + cls.frame() + bytes([0x01])
+
+    @classmethod
+    def image(cls):
+        import run_10baset as E
+        return E.image()
+
+
+class UartHello:
+    """(12-20, Nathan: the video) UART HELLO: test/uart_tx.py's published UART-tx lane UNCHANGED at its
+    rated 115200 (T = clock.per_rate = 521 at 60 MHz; window-certified, run_uarttx), TX = uo_out[0] (8)
+    -> J11 A20 (board 1), PP. The host feeds ONE message line, LOOPED by the glue (the lane sends
+    back to back: ~230 lines a second). The Pico (fpga/bench/pico/uart_listen.py, a PIO receiver on
+    GP1) counts the lines and the exact ones. Judge: every frame on the wire (stop bit 1) and the
+    text == the message repeated, FROM THE FIRST BYTE (silicon fix #8: no leading 00)."""
+    GEN = "run_bench_core"
+    NAME = "bench_uart_hello.hex"
+    # 50 bytes (the text space-padded to 48 + CR LF): the recording's host top-ups carry an 11-cycle
+    # step twice every 50 pushes (12-20, measured: indices 20/39 mod 50); a 45-byte loop never
+    # recurs within LOOP_TOL, a 50-byte one does (loop point 2, period 260,500 = 50 x 10 x 521)
+    MESSAGE = b"Hello, world! from a Tiny Tapeout chip (PE)".ljust(48) + b"\r\n"
+    PIN = 8
+    #: the plain UART-tx lane's certified response bound (window certificate, Rr 14 cycles)
+    RR = 14
+
+    @classmethod
+    def T(cls):
+        import uart_tx
+        return uart_tx.T_NOMINAL
+
+    @classmethod
+    def image(cls):
+        import uart_tx
+        assert uart_tx.T_NOMINAL == 521, uart_tx.T_NOMINAL
+        return uart_tx.build()
+
+    @classmethod
+    def decode(cls, dump):
+        """the 8N1 frames on the dump's bit 1 at T cycles a bit: [(start cycle, byte, stop ok)]"""
+        T = cls.T()
+        with open(dump, "rb") as fh:
+            a = [(x >> 1) & 1 for x in fh.read()]
+        out, i = [], 1
+        while i + 10 * T < len(a):
+            if a[i] == 0 and a[i - 1] == 1:
+                bits = [a[i + T // 2 + T * (k + 1)] for k in range(8)]
+                out.append((i, sum(b << k for k, b in enumerate(bits)), a[i + T // 2 + 9 * T] == 1))
+                i += 9 * T + T // 2
+            else:
+                i += 1
+        return out
+
+    @classmethod
+    def judge(cls, dump):
+        fr = cls.decode(dump)
+        got = bytes(b for _t, b, _s in fr)
+        p = []
+        bad = sum(1 for _t, _b, s in fr if not s)
+        if bad:
+            p.append("%d frames with a stop bit 0" % bad)
+        want = (cls.MESSAGE * (len(got) // len(cls.MESSAGE) + 1))[:len(got)]
+        if got != want:
+            k = next((i for i in range(len(got)) if got[i] != want[i]), len(got))
+            p.append("byte %d is %r, the message has %r" % (k, got[k:k + 1], want[k:k + 1]))
+        T = cls.T()
+        dev = [abs((b[0] - a[0]) - 10 * T) for a, b in zip(fr, fr[1:])]
+        if dev and max(dev) > cls.RR:
+            p.append("a frame start %d cycles off the 10-bit grid > Rr %d" % (max(dev), cls.RR))
+        if len(got) < 2 * len(cls.MESSAGE):
+            p.append("%d bytes, want >= 2 whole messages (%d)" % (len(got), 2 * len(cls.MESSAGE)))
+        return p, dict(bytes=len(got), lines=got.count(b"\n"), framing_errors=bad, first=got[:len(cls.MESSAGE)],
+                       worst_start_dev_cycles=max(dev) if dev else None)
+
+
 class ServoPwm:
     """HW (new) ESC / servo, standard PWM: a HIGH pulse of PULSE_US every 20 ms (50 Hz), LEVEL-driven,
     no host data (the feed is the mark alone; LOOP). 1000 us = the ESC's zero throttle (arming)."""

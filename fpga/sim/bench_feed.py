@@ -100,6 +100,23 @@ def _programs():
                                                   "+FEEDHEX=%s" % _hexfeed(tmp, "eth_feed.hex", E.feed())],
                              table=[0, tbyte(PP, 9), tbyte(PP, 10), 0, 0, 0, 0, 0],
                              bench_plus=[], loop=dict(n=len(E.feed()), period=E.PERIOD)),
+        # (12-20, the video) 10BASE-T HELLO LOOPED (bench_progs.EthHello): 10baset_loop's image, pins
+        # and loop; the payload a readable message
+        "eth_hello": dict(gen=BP.EthHello.GEN, name=BP.EthHello.NAME, image=BP.EthHello.image,
+                          ncyc=2 * E.PERIOD + 2000,
+                          t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(BP.EthHello.feed()),
+                                               "+FEEDHEX=%s" % _hexfeed(tmp, "eth_hello_feed.hex", BP.EthHello.feed())],
+                          table=[0, tbyte(PP, 9), tbyte(PP, 10), 0, 0, 0, 0, 0],
+                          bench_plus=[], loop=dict(n=len(BP.EthHello.feed()), period=E.PERIOD)),
+        # (12-20, the video) UART HELLO LOOPED (bench_progs.UartHello): uart_tx's lane at 115200,
+        # uo_out[0] (8) -> J11 A20 (1) PP; the message recorded over 3 lines, the loop MEASURED
+        "uart_hello": dict(gen=BP.UartHello.GEN, name=BP.UartHello.NAME, image=BP.UartHello.image,
+                           ncyc=3 * len(BP.UartHello.MESSAGE) * 10 * 521 + 20000,
+                           t0_plus=lambda tmp: ["+PEER=8", "+FN=%d" % len(BP.UartHello.MESSAGE),
+                                                "+FEEDHEX=%s" % _hexfeed(tmp, "uart_hello_feed.hex",
+                                                                         BP.UartHello.MESSAGE)],
+                           table=[0, tbyte(PP, 8), 0, 0, 0, 0, 0, 0], bench_plus=[],
+                           loop=dict(n=len(BP.UartHello.MESSAGE), period=None, lag=0)),
         # I2S TONE LOOPED for the PCM5102A (bench_progs.I2STone: 48.08 kHz, a 1 kHz square wave):
         # the i2s config's pins; recorded over three tone periods, the period measured and checked
         "i2s_tone": dict(gen=I2S.GEN, name=BP.I2STone.NAME, image=BP.I2STone.image,
