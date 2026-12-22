@@ -221,7 +221,7 @@ STEP_SENT3US = lambda: sent_frames(tle4998_frames(4), 450)
 ESC_SAFE_WORDS = [dshot_word(0, 1), dshot_word(1, 1)] * 3
 STEP_ESC_SAFE300 = lambda: dshot_frames(ESC_SAFE_WORDS, 500, 188, 375, 150_000)
 STEP_ESC_SAFE150 = lambda: dshot_frames(ESC_SAFE_WORDS, 1000, 375, 750, 150_000)
-#: (12-20) THE ROOMMATE's FLIGHT CONTROLLER (SpeedyBee F405 Mini, Betaflight 4.4.2, DShot300), measured on
+#: (12-20) A BORROWED FLIGHT CONTROLLER (SpeedyBee F405 Mini, Betaflight 4.4.2, DShot300), measured on
 #: its motor wire (captures/fc_all4_1100_2026-12-20.dsl, motor test value 1100 over MSP, no ESC): frame
 #: 0x1EC3 = throttle 246, telemetry 0, CRC 3, 401 / 401; bit 3.330 us, T0H 1.17 us (Betaflight's 35 %),
 #: T1H 2.33-2.34 us (70 %), frames 248.2 us apart (start to start). In PIO cycles: bit 500, T0H 175,
@@ -268,7 +268,7 @@ STEPS = {
     "sent3us": STEP_SENT3US,
     "esc_safe300": STEP_ESC_SAFE300,
     "esc_safe150": STEP_ESC_SAFE150,
-    "fc300": STEP_FC300,                # (12-20) the roommate's FC, as measured
+    "fc300": STEP_FC300,                # (12-20) the borrowed FC, as measured
     "b26": STEP_B26,                    # (B26) the full loop's sender
     "stick_dout": STEP_STICK_DOUT,      # (B24 on the stick) 8 LEDs for the stick + 3 out of DOUT
     "sk6812_fwd": STEP_SK6812_FWD,      # (B24's stand-in) LED 8's DOUT at SK6812 typical timing

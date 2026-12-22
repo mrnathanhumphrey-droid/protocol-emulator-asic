@@ -1,6 +1,6 @@
 # Scope of v1 — what this chip claims, and what it does not
 
-v1 is the design as tagged `sub-v1`: IHP `sg13cmos5l`, 6×4 tiles, 50 MHz, for
+v1 is the design as tagged `v1-lock`: IHP `sg13cmos5l`, 6×4 tiles, 50 MHz, for
 the Tiny Tapeout shuttle. Every claim below points at the evidence that
 carries it; anything not listed here is not claimed.
 

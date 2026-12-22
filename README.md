@@ -2,26 +2,49 @@
 
 # Protocol Emulator
 
-**One programmable engine that speaks UART, SPI, I²C, 1-Wire and USB low-speed,
-and is programmed for JTAG, SWD, MDIO, SMBus, IRIG-B, DMX512, 10BASE-T and more —
-with its worst-case timing analysed, not asserted.**
+**A chip whose protocol is a program.** One scheduled engine drives and samples
+pins with cycle-level timing. The program loaded over the host pins decides what
+the silicon speaks: UART, SPI, I²C, 1-Wire, CAN with ACK, DMX512, I²S, 10BASE-T
+and more, including protocols nobody wrote down at tape-out, as long as they fit
+the instruction set and its timing envelope. It can also listen to an unknown
+wire, work out its timing, and speak it back.
 
-An entry to the Jane Street ASIC competition, for the Tiny Tapeout `sg13cmos5l`
-shuttle (IHP 130 nm). A program loaded over the host pins decides which protocol
-the silicon speaks, so it can speak one nobody had written down at tape-out, as
-long as it fits the instruction set and the timing envelope.
+An entry to the Jane Street ASIC competition, built for Tiny Tapeout's
+`sg13cmos5l` process (IHP 130 nm): 8×4 tiles, 60 MHz. The design of record is
+the tag **`v2.2-lock`**. Nothing has been taped out.
 
-Fourteen protocols, most of them ones the chip was not designed around, are
-written as programs for the v2 chip and checked in simulation, each by a decoder
-or peer that is not part of the chip's own toolchain: JTAG, SWD, PS/2, MDIO, SPI NOR flash, SPI in all four
-modes, I²C at 100 kHz with a read, SMBus / PMBus with PEC, IRIG-B with 1PPS,
-DMX512, I²S, NEC IR, Manchester and 10BASE-T transmit
-([the table](#fourteen-protocols-as-programs-track-0), with each one's limit).
+**What is proven.** Five protocol lanes share one engine under non-preemptive
+EDF, and each lane's response time is bounded: the published bound comes from an
+independent real-time-analysis library (pyRTA), and our own analysis is a
+cross-check that is only allowed to be more pessimistic. A Lean model of the
+engine, built on the RTL's own slot layout, proves per-lane bounds for every
+program the lane certificate accepts, using only Lean's standard axioms. Formal
+equivalence proofs show that with the CRC unit switched off the chip is the
+pre-CRC RTL, and with the pulse-width class switched off it is v2. Every check
+in the test suite has been shown to fail on a deliberately broken design. The formal
+timing analysis is certified at 50 MHz; its re-certification at the 60 MHz chip
+clock is an open item ([Timing](#timing)).
 
-Five protocol lanes share one engine under non-preemptive EDF. Their response
-times are bounded, the bound is cross-checked against an independent
-real-time-analysis library, and the RTL is held to it by a test suite in which
-every check has been shown to fail on a deliberately broken design.
+**What has run on real parts.** The locked `v2.2` RTL, built unchanged into an
+FPGA prototype (Artix-7, one bitstream for every test), has driven or listened to
+real parts on the bench. Each run is judged by the chip's own record and, for
+most, by a logic-analyser capture checked with an independent judge:
+
+- CAN receive with the ACK in the ACK slot (bad-CRC and stuffing-error frames refused), RS-485, PMBus with PEC
+- SPI flash and FRAM, I²C FRAM, a DS18B20 temperature probe over 1-Wire
+- UART receive at ±3 % baud (±5 % with clock recovery); an SPI target driven by a Pico 2 as master
+- WS2812 LEDs, DShot600 into a real drone ESC (which armed), servo PWM, NEC IR send and receive
+- the full loop on one wire: the chip **sniffs** a WS2812 stream, the host derives
+  the protocol from the chip's bytes alone, and the chip **speaks** it back, bit for bit
+- 10BASE-T frames received by a stock PC network card (7,388 frames, 0 receive errors);
+  DMX512 setting a real stage light's colour; USB low-speed attach to a Windows host,
+  the host's SETUP ACKed within 3.6 bit times (enumeration is not done)
+- audio and lights from one chip at once: I²S to a DAC and DMX512 to the light, a
+  10-program A-minor sequence, each step its own short program; every note within
+  0.006 cents of its design pitch on the capture
+
+Results, wiring and every record (failures kept):
+[On real hardware](#on-real-hardware).
 
 ## Contents
 
@@ -30,127 +53,26 @@ every check has been shown to fail on a deliberately broken design.
 - [What v2 adds](#what-v2-adds)
 - [Timing](#timing)
 - [How it is verified](#how-it-is-verified)
-- [On real hardware](#on-real-hardware)
+- [On real hardware](#on-real-hardware) · [Lock history](#lock-history)
 - [Reproduce it](#reproduce-it)
 - [Repository map](#repository-map)
 - [Open items](#open-items)
 
 ## Status
 
-Pre-submission, for the March 2027 `sg13cmos5l` shuttle. v2 is locked: the
-tag `v2-lock` (ff9fb2f) is the design of record and has passed its harden of
-record; `v2-lock.1` (a62a22c) is the same design on the competition's current
-toolchain, and its harden passed too. **v2.1 is locked as well:** the tag
-`v2.1-lock` (2a1e61a, 2026-12-13) adds one feature behind a switch, with its
-harden of record passed and a complete GitHub run of the suite green on the
-tagged commit ([below](#v21--the-reach)). **v2.2 is the latest lock:** the tag
-`v2.2-lock` (3206826, 2026-12-16) is v2.1 plus V21-9, the width class's band
-without its tolerance term and with two gap tests. It hardened clean on the
-competition's toolchain (run 49537013293 on 63004a9: precheck and gate-level test
-pass, 0 timing violations; nothing under `src/`, `info.yaml` or the harden
-workflow changed after it) and the full suite is green on the tagged commit (run
-49933070951, 12 / 12 jobs). **The locked v2.2 chip has run against real parts on
-the FPGA prototype** ([below](#the-locked-v22-chip-on-the-bench)): CAN with ACK,
-RS-485, PMBus, IR, WS2812 both ways, UART, SPI and more. Nothing has been taped
-out.
+| | |
+|---|---|
+| Competition | Jane Street ASIC competition; submission 2027-01-18 |
+| Design of record | `v2.2-lock` (3206826, 2026-12-16): v2, plus the pulse-width class for the protocol inference tile behind a build switch |
+| Harden | passed on the competition's toolchain: precheck and gate-level test pass, 0 timing violations at 60 MHz ([lock history](#lock-history)) |
+| Test suite | a complete GitHub run of the suite is green on the tagged commit (12 / 12 jobs) |
+| Hardware | the locked RTL on the FPGA prototype against real parts ([On real hardware](#on-real-hardware)) |
+| Silicon | none. If the entry is accepted, the tape-out target is Tiny Tapeout's March 2027 `sg13cmos5l` shuttle |
+| Earlier locks | `v2.1-lock`, `v2-lock` / `v2-lock.1`, `v1-lock`, all kept. A tag is never moved; a fix gets a new tag |
+| Not done | timing re-certification at 60 MHz; USB enumeration end to end; a SENT sensor on the bench (waiting on the part); [Open items](#open-items) |
 
-| | v1 — tagged `v1-lock` | v2 — tagged `v2-lock` |
-|---|---|---|
-| **Die** | 6×4 tiles, 50 MHz | 8×4 tiles, 60 MHz |
-| **Program store** | flops | IHP SRAM macro (256 × 32) |
-| **Instruction set** | 8 opcodes | 20 opcodes, 32-bit action word |
-| **Protocols** | UART, SPI master + target, I²C, 1-Wire | + USB low-speed device reflexes, + CAN-compatible receive with ACK, + clock-recovered NRZ receive, + protocol inference (PIT), + a programmable CRC unit; + 14 protocols as programs, simulated (Track 0) |
-| **Timing** | **closed**: harden of record, slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | **closed at 60 MHz**: harden of record on the locked RTL (GitHub `harden.yml` run 48554562883, ff9fb2f, Tiny Tapeout's ttihp27a tooling): 57.97 % utilisation, global-route usage 56.57 %, detailed route 36,807 → 0 violations, antenna 0, worst setup +3.54 ns, worst hold +0.066 ns; precheck and gate-level test pass. Two flow settings were changed to get there, neither touching the design: the post-route hold report can no longer stop its step, and the IR-drop report is off, because this tooling's power analysis rejects stripes that cross the SRAM macro's obstruction band. The GDS was checked: there is no metal in that band and no short |
-| **Verification** | every gate green at the tag | the same suite, grown to 162 gates, every pre-push gate green at the tag; the coverage re-sweep, the `EN_CRC=0` equivalence proof and the six CI-only gates run locally on the CRC RTL. A complete GitHub run of the whole suite has since passed on `v2.1-lock`, which is v2 plus one switch-guarded feature (run 49116217810, 12 of 12 jobs); on the `v2-lock` commit itself it was never completed (two were cancelled, and later runs dispatched only the parts that changed) |
-
-**v2, by how far each piece is verified.** The evidence behind every line is in
-[`docs/V2_STATUS.md`](docs/V2_STATUS.md).
-
-1. **Built and verified:** the Protocol Inference Tile, from capture through
-   CRC recovery, the clocked-bus path included; the two-chip round trip, 16 / 16;
-   the spec emitter; the SRAM program store; clock-domain crossing, proved; the
-   Lean scheduler proofs, now including the buffered fetch engine and the
-   FALLTHROUGH path on the RTL's own placement (K6, with each `ARM`'s latches); the v2
-   instruction set; the per-lane slot buffer and the FALLTHROUGH `ARM`, with
-   the scheduler contracts checked on every simulation; inter-lane event
-   flags; the symbol generator; `DRIVE_SAMPLE`; the window counter, with
-   its EARLY / LATE notice to the host; the programmable CRC unit; the audit
-   of every timer on the chip, each driven past its bound; the full chip at
-   60 MHz, through its harden of record.
-2. **Built and simulated, hardware pending:** USB low-speed device reflexes,
-   never yet run against a real host; clock recovery on lanes 1–4, bit-exact
-   in simulation at ±5 % clock offset; the Track 0 protocols not yet on the
-   bench. CAN-compatible receive with ACK and RS-485 have now run on real buses
-   with the locked chip ([below](#the-locked-v22-chip-on-the-bench)).
-3. **Locked, with work still owed:** the RTL is locked at `v2-lock`. Done
-   locally on the CRC RTL: the coverage re-sweep, a formal proof that the chip
-   is unchanged with the CRC unit switched off, and the six CI-only simulation
-   gates. A complete GitHub run of the suite has passed on `v2.1-lock` (v2
-   plus one switch-guarded feature); on the `v2-lock` commit itself it is still
-   owed.
-   In progress: the cycle-by-cycle replay of the RTL against the Lean engine
-   model (36 of 36 RTL traces match on every field); the poset language beyond
-   `within` / `else`; the host-side validator; the USB keyboard demo. What is
-   left, with owners and state, is in the project's plan and to-do list,
-   [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
-
-v1 stays locked as the fallback for v1, and v2 stays locked as the fallback
-for v2.1. A fix to a locked version gets a new tag (`v2-lock.1`); a tag is never
-moved.
-
-### v2.1 — the reach
-
-v2.1 is v2 plus a **pulse-width class** for the Protocol Inference Tile,
-behind the build switch `EN_PITW`. With the switch off, the chip is v2.
-**Locked 2026-12-13: tag `v2.1-lock` on 2a1e61a.**
-
-- **The prescaler.** The PIT's capture can now count in ticks of 2^s cycles,
-  where s is 0 to 15 and is set by the host in byte 2 of the SNIFF image, so slow buses
-  (servo frames, IR remotes) fit in its counters. The tick is written into the
-  results, and the spec emitter writes times in cycles (`tick N cycles;`).
-- **The width class.** Some wires look like a constant level, or like
-  nothing in particular, to v2's classifier, and are really time-encoded: the
-  information is in how long each pulse lasts. v2.1 recognises two kinds:
-  - **pulse width:** two pulse lengths standing for 0 and 1 (DShot, NEC IR,
-    WS2812 LED data). The PIT finds the two lengths, each one's mean, and how
-    many pulses fit neither. Since V21-9 (after `v2.1-lock`)
-    the two lengths must form two separate groups, the gap between them at
-    least each group's own spread, so WS2812 with up to ±100 ns of jitter
-    reads as pulse width. Exactly timed WS2812 (400 / 800 ns highs) is
-    Manchester to v2's classifier and keeps that class.
-  - **pulse value:** one pulse per frame whose length is the value (RC servo,
-    PWM). The PIT finds the shortest and longest pulse and the frame period.
-    An even spread of widths stays pulse value: it is one group, not two.
-
-  Each bus needs the right prescale s; the rule, bus by bus, is in
-  [`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md#choosing-the-prescale-for-a-time-encoded-bus-v21-9).
-
-  The record is class 6 ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md)),
-  and the emitter writes it as `PULSE_WIDTH` or `PULSE_VALUE`.
-- **Evidence.** The capture with prescale, bit for bit against a golden
-  encoder (`run_pit_capture`, planted faults including prescales outside
-  0..15); the width class against a golden model (`run_pit_s12`): DShot,
-  NEC and WS2812 with ±100 ns of jitter must come out as pulse width; servo,
-  an even spread of pulse widths and a value stream read from its other
-  level must come out as pulse value; a three-length signal and exactly
-  timed WS2812 must stay out; and every v2 case keeps its v2 result except
-  two reviewed ones; 8 planted faults, every one caught; the emitter on prescaled and width
-  records, both directions (`run_pit_emit`). **A formal proof that the chip
-  with `EN_PITW=0` is v2:** a chip-wide split equivalence for everything
-  outside the width class's stage, and, for that stage, a k-induction proof
-  that every register it shares with v2 is equal every cycle and the width
-  class stays at 0 (two planted faults, each caught). The coverage sweep
-  covers or classifies every new point. **All of it is green in a complete
-  GitHub run of the suite on the tagged commit** (run 49116217810, 12 of 12
-  jobs).
-- **Harden of record: passed.** GitHub run 49030728435 (85d7738, the tagged
-  design): utilisation 59.73 / 60.88 / 60.89 % at the three placement gates
-  (limit 61 %; v2 is 57.97 %), global-route usage 62.65 % (limit 67 %),
-  detailed route 44,071 → 0 violations, worst setup +2.93 ns and worst hold
-  +0.062 ns over the three corners at 60 MHz; precheck and gate-level test
-  pass. It is built on the competition's current toolchain with one synthesis
-  setting changed to step around a toolchain bug, reported upstream with a
-  reproduction ([`docs/V2_STATUS.md`](docs/V2_STATUS.md), section 4).
+The evidence behind each feature, sorted by how far it is verified (simulation,
+formal proof, real parts), is in [`docs/V2_STATUS.md`](docs/V2_STATUS.md).
 
 ---
 
@@ -262,15 +184,18 @@ own edge) between them, so the window covers the whole interval. Gate:
 **Clock recovery.** On lanes 1–4 a self-timed `SHIFTIN` can be a recovered
 receive: NRZ, re-anchored at every edge of its pin to the edge plus half a bit
 — the USB lane's mechanism, generalised. In simulation it is bit-exact at 0,
-±3 % and ±5 % clock offset (`test/run_recv.py`).
+±3 % and ±5 % clock offset (`test/run_recv.py`). On the bench, the locked chip
+received every UART frame at ±5 % with clock recovery on, 0 errors.
 
 **CAN-compatible receive with ACK** on one lane: destuffing after five equal
 bits, a stuff error on a sixth, CRC15, restart on SOF, and resynchronisation
 on recessive-to-dominant edges only, limited by a jump width. The CRC and
 stuff verdicts are readable as virtual pins, and the program drives the ACK
 slot. It does not send error frames and keeps no error-confinement counters.
-In simulation, 8 / 8 bytes at 0 and ±1.5 % clock offset (`test/run_can.py`);
-not yet run on a real bus.
+In simulation, 8 / 8 bytes at 0 and ±1.5 % clock offset (`test/run_can.py`).
+On a real 500 kbit/s bus (a CANable 2.0 and a Pico 2 as a second node), the
+locked chip ACKed good frames in the ACK slot, refused frames with a bad CRC or
+a stuff error, and still received at ±1.5 % bit rate.
 
 **Lanes that coordinate.** Eight counted event flags: `POST` adds one, `WAIT`
 holds a lane until a count is available and takes it, `OBSERVE` reads the count
@@ -310,8 +235,11 @@ check. The host microcontroller builds the packets; the chip meets the
 turnaround. After the device sends DATA, its wait for the host's handshake is
 windowed: if no handshake comes, the wait times out back to the token wait, so
 the host's next token is answered rather than swallowed (`test/run_usbaddr.py`,
-19 scenarios including a missing and a late ACK). Enumerating as a keyboard on a laptop is the goal and is not yet
-done.
+19 scenarios including a missing and a late ACK). On the bench the locked chip
+attached to a Windows host as a low-speed device and ACKed the host's SETUP 3.6
+bit times after its end of packet (the limit is 7.5); enumeration needs a host
+feed during the run and is not done. Enumerating as a keyboard on a laptop is
+the goal.
 
 **PIT — the Protocol Inference Tile.** Point it at an unknown bus and it records
 the edges, classifies each wire (clock, synchronous data, framing, I²C bus,
@@ -319,7 +247,56 @@ ambiguous), measures period and phase, decodes asynchronous frames and recovers
 the CRC polynomial with its init and xorout — on chip, written to the store.
 The CRC solver is checked bit for bit against a frozen golden model on 3,696
 sets. A round trip — sniff, emit a spec, assemble, emulate, sniff again — runs
-in simulation.
+in simulation. On the bench it ran on one real wire: WS2812 sniffed, a program
+derived from the chip's bytes alone, and the chip's frame equal to the source's
+bit for bit ([On real hardware](#on-real-hardware)).
+
+**The pulse-width class (v2.1, refined in v2.2).** v2.1 is v2 plus a pulse-width
+class for the Protocol Inference Tile, behind the build switch `EN_PITW`; with
+the switch off, the chip is v2.
+
+- **The prescaler.** The PIT's capture can now count in ticks of 2^s cycles,
+  where s is 0 to 15 and is set by the host in byte 2 of the SNIFF image, so slow buses
+  (servo frames, IR remotes) fit in its counters. The tick is written into the
+  results, and the spec emitter writes times in cycles (`tick N cycles;`).
+- **The width class.** Some wires look like a constant level, or like
+  nothing in particular, to v2's classifier, and are really time-encoded: the
+  information is in how long each pulse lasts. v2.1 recognises two kinds:
+  - **pulse width:** two pulse lengths standing for 0 and 1 (DShot, NEC IR,
+    WS2812 LED data). The PIT finds the two lengths, each one's mean, and how
+    many pulses fit neither. In v2.2 (V21-9) the two lengths must
+    form two separate groups, the gap between them at
+    least each group's own spread, so WS2812 with up to ±100 ns of jitter
+    reads as pulse width. Exactly timed WS2812 (400 / 800 ns highs) is
+    Manchester to v2's classifier and keeps that class.
+  - **pulse value:** one pulse per frame whose length is the value (RC servo,
+    PWM). The PIT finds the shortest and longest pulse and the frame period.
+    An even spread of widths stays pulse value: it is one group, not two.
+
+  Each bus needs the right prescale s; the rule, bus by bus, is in
+  [`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md#choosing-the-prescale-for-a-time-encoded-bus-v21-9).
+
+  The record is class 6 ([`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md)),
+  and the emitter writes it as `PULSE_WIDTH` or `PULSE_VALUE`.
+- **Evidence.** The capture with prescale, bit for bit against a golden
+  encoder (`run_pit_capture`, planted faults including prescales outside
+  0..15); the width class against a golden model (`run_pit_s12`): DShot,
+  NEC and WS2812 with ±100 ns of jitter must come out as pulse width; servo,
+  an even spread of pulse widths and a value stream read from its other
+  level must come out as pulse value; a three-length signal and exactly
+  timed WS2812 must stay out; and every v2 case keeps its v2 result except
+  two reviewed ones; 8 planted faults, every one caught; the emitter on prescaled and width
+  records, both directions (`run_pit_emit`). **A formal proof that the chip
+  with `EN_PITW=0` is v2:** a chip-wide split equivalence for everything
+  outside the width class's stage (run on v2.1's RTL; v2.2 changes nothing
+  outside that stage), and, for that stage, a k-induction proof that every
+  register it shares with v2 is equal every cycle and the width class stays
+  at 0 (two planted faults, each caught). The stage proof is regenerated from
+  the RTL and re-run on every push (`model/gate_formal_miters.py`), so it
+  covers v2.2's version of the stage. The coverage sweep
+  covers or classifies every new point. All of it is green in the complete
+  GitHub runs of the suite on `v2.1-lock` and `v2.2-lock`
+  ([lock history](#lock-history)).
 
 **The SRAM store.** The program lives in the IHP `RM_IHPSG13_1P_256x32` macro,
 powered the way Tiny Tapeout's SRAM example does it. No raw input pin reaches
@@ -341,8 +318,14 @@ decoder from outside the toolchain — sigrok where it has one. Each gate
 (`test/run_<name>.py`) contains a case that proves its judge is looking (a bad
 parity, a corrupted CRC, an address nobody answers) and planted faults that
 must turn it red. Twelve run on the RTL with nothing added for them; 10BASE-T
-and SMBus use the CRC unit. None has run on hardware yet. Gates, judges and
-measurements in detail: [`docs/TRACK0_PLAN.md`](docs/TRACK0_PLAN.md).
+and SMBus use the CRC unit. Since the lock, several have run on real parts
+through the FPGA prototype, as bench adaptations of these programs
+(`fpga/sim/bench_progs.py`): SPI NOR flash, I²C with a read (on an I²C FRAM),
+SMBus / PMBus with PEC (the `run_smbus` image unchanged, on a TI INA233), NEC IR,
+DMX512, 10BASE-T transmit into a PC, and I²S in the audio-and-lights run
+; MDIO and I²S also ran before
+the lock ([On real hardware](#on-real-hardware)). The rest are simulated only.
+Gates, judges and measurements in detail: [`docs/TRACK0_PLAN.md`](docs/TRACK0_PLAN.md).
 
 | protocol | how it is built | outside judge | limit |
 |---|---|---|---|
@@ -435,8 +418,8 @@ away.
 Programs are written in real time — a rate, or a minimum in nanoseconds — and
 the toolchain converts them to cycles for each target, with a 5% guard band on
 every minimum. The clock is written once per target: `info.yaml` (the chip,
-60 MHz) and `fpga/board.yaml` (the FPGA board, 50 MHz), and a gate holds every
-other copy to those two.
+60 MHz) and `fpga/board.yaml` (the FPGA board, 60 MHz, the chip's own clock),
+and a gate holds every other copy to those two.
 
 - **The formal analysis holds at 50 MHz**, the clock it was derived at. Its
   re-certification at 60 MHz, including USB's data-dependent receive length, is
@@ -453,7 +436,8 @@ depends on the bus by design.
 **UART receive.** `pe_asm` certifies the UART-rx program down to 232
 cycles per bit, which is up to about 258.6 kbaud at the 60 MHz design clock.
 The simulation bench verifies it at that limit across a ±3% baud-error sweep,
-and the FPGA prototype received every byte at ±2.5%. The timing analysis admits
+and the locked chip on the FPGA prototype received every frame at 0 and ±3 %
+(±5 % with clock recovery), 0 errors. The timing analysis admits
 peers only inside that verified ±3%. At 115,200 baud: 521 cycles per
 bit, with a 0.032% rate error. 230,400 baud would need 260 cycles per bit,
 which is inside the certified range at 60 MHz (at 50 MHz it needed 217,
@@ -507,11 +491,11 @@ the duplication removed as the must-fire.
 
 | | |
 |---|---|
-| `ci/run_gates.sh` — CI on the integration branches, 11 parallel shards | **162 gates** |
-| `.githooks/pre-push` — before anything leaves the machine | **75** of them, locally; a red gate refuses the push |
-| `model/gate_mutant_kills.py` — injected defects | **226** planted; **220** with a named killer; **6** declared survivors, each with the reason no check should see it |
+| `ci/run_gates.sh` — CI on the integration branches, 11 parallel shards | **164 gates** |
+| `.githooks/pre-push` — before anything leaves the machine | **77** of them, locally; a red gate refuses the push |
+| `model/gate_mutant_kills.py` — injected defects | **240** planted; **233** with a named killer; **7** declared survivors, each with the reason no check should see it |
 | `model/gate_meta.py` — every check stubbed to pass | the gate must still go red |
-| `model/gate_formal_miters.py` — SymbiYosys | **2** equivalence proofs; **4** mutants refuted |
+| `model/gate_formal_miters.py` — SymbiYosys, every push | **3** equivalence proofs (the two dispatch selects, the width-class stage at `EN_PITW=0`); **6** mutants refuted |
 | `model/gate_cdc_qual.py` — yosys induction | no flop changes on a raw pin outside its strobe |
 | `test/run_pit_gcd.py` — PIT CRC solver vs golden | 3,696 sets bit-exact (nightly); a fixed 214-set subset every push |
 
@@ -539,59 +523,31 @@ the duplication removed as the must-fire.
 
 ## On real hardware
 
-The v1 RTL runs on an Artix-7 FPGA prototype (Puzhi PA100T-EDU), talking to real
-parts on a breadboard:
-
-| protocol | part | what was shown |
-|---|---|---|
-| UART-rx 115,200 baud | USB-UART adapter | every byte received at nominal and ±2.5% baud |
-| I²C Fast-mode | MB85RC256V FRAM | write, read back, data kept across a power-off; 370.4 kHz measured |
-| 1-Wire | DS18B20 temperature probe | ROM, Convert T and scratchpad read; CRCs valid; every slot inside the datasheet windows |
-
-The I²C and 1-Wire runs are **recorded bench witnesses**: a logic analyser
-captured the wire, the decode and timings live in `fpga/witness/`, and CI
-re-checks that record on every push — bytes against the program, the part's
-answers, the timing windows, and the SHA-256 of the program that ran. The UART
-run (2026-10-12) was measured but its raw output was not kept, so it is a dated
-account rather than evidence CI can re-check.
-
-### v2 on the bench switchboard
-
-The v2 RTL runs on the same board through a **switchboard**: one bitstream holds
-the chip and a small glue design (`fpga/rtl/pe_bench_core.v`) that routes any of
-the chip's pins to any of eight board pins, as input, push-pull or open drain,
-and replays a recorded host schedule into the chip. Changing protocol means
-loading a new routing table and schedule over the UART, not rebuilding the FPGA.
-Every program runs first in simulation through the same glue
-(`fpga/sim/run_bench_core.py`), then on the board against the real part.
-
-| test | part | result on the board |
-|---|---|---|
-| SPI flash: JEDEC ID | Winbond W25Q128JV | EF 40 18, 21/21 runs |
-| SPI flash: erase, program, SFDP, read back | Winbond W25Q128JV | 4 fresh random bytes read back exactly, 21/21 |
-| SPI FRAM: RDID, write, read back | Fujitsu MB85RS64V | ID 04 7F 03 02, fresh bytes read back, 21/21 |
-| I²C FRAM: write, read back | Fujitsu MB85RC256V | 21/21 with 4.7 kΩ pull-ups; 97.4 kHz, every I²C timing in spec on the logic analyser |
-| 1-Wire temperature | Maxim DS18B20 | ROM and scratchpad CRCs valid, 21/21; a warm-up / cool-down series (24.6 → 33.9 °C in a palm, 31.9 → 23.4 °C released, 190/190 runs) |
-| MDIO (Ethernet PHY management) | Microchip LAN8720A | PHY ID 0007 / C0F1, register write and read back, 21/21 |
-| I²S audio | TI PCM5102A | 864 samples judged on the logic analyser at 48 kHz; the 1 kHz tone heard on a headset for a 30 s loop |
-| 10BASE-T Ethernet: frame on the pins | (logic analyser) | frame decoded, FCS good, link-test pulses |
+The chip runs on an Artix-7 FPGA prototype (Puzhi PA100T-EDU) through a
+**switchboard**: one bitstream holds the chip and a small glue design
+(`fpga/rtl/pe_bench_core.v`) that routes any of the chip's pins to any of eight
+board pins, as input, push-pull or open drain, and replays a recorded host
+schedule into the chip. Changing protocol means loading a new routing table and
+schedule over the UART, not rebuilding the FPGA. Every program runs first in
+simulation through the same glue (`fpga/sim/run_bench_core.py`), then on the
+board against the real part.
 
 Every run writes a record (`fpga/bench/switchboard/records/`) that names the
 commit, the RTL tree, the bitstream's SHA-256 and its programming log, and keeps
 the failures too. For example, the I²C FRAM failed three times on the breakout's
-own 10 kΩ pull-ups before the 4.7 kΩ runs, and the logic-analyser captures that
-explain why are kept next to them. The test plan and its status table are in
+own 10 kΩ pull-ups with an older host feed before the runs that passed, and the
+logic-analyser captures that explain why are kept next to them
+(`fpga/bench/switchboard/captures/`). The test plan and its status table are in
 [`docs/HW_VALIDATION_PLAN.md`](docs/HW_VALIDATION_PLAN.md); the wiring for each
 test is in [`docs/HW_BENCH.md`](docs/HW_BENCH.md).
 
-The table above is **pre-lock runs on the v2 RTL**. The locked chip's own runs follow.
-
 ### The locked v2.2 chip on the bench
 
-The same switchboard, rebuilt from the **locked `v2.2-lock` source** (bitstream
-HW-SB5: nothing under `src/` differs from the tag). Every run below is the locked
-chip against a real part, judged twice: by the chip's own record over the UART,
-and by a logic-analyser capture of the wire checked by an independent judge
+The switchboard rebuilt from the **locked `v2.2-lock` source** (bitstream
+HW-SB5, sha256 `3ad4e4df…88befb8`: nothing under `src/` differs from the tag).
+Every run below is the locked chip against a real part. Each is judged by the
+chip's own record over the UART and, where a capture was taken, by a
+logic-analyser capture of the wire checked by an independent judge
 (`fpga/host/capture_judge.py`). Where a judge rule was found wrong, it was fixed
 with tests that must fail, and the old verdict stays in the record's history.
 
@@ -600,22 +556,70 @@ with tests that must fail, and the old verdict stays in the record's history.
 | **The full loop on one wire** (WS2812) | Pico 2 as the source, an 8-LED SK6812 stick | the chip **sniffs** the LED wire, the host derives the protocol's timing from the chip's bytes alone, builds a program, and the chip **speaks** it: its frame equals the source's bit for bit on the analyser; a 20 s light show, 313 / 313 steps in order |
 | WS2812 drive | SK6812 stick | 8 pixels lit in order; highs 316–318 / 616 ns on the analyser |
 | WS2812 sniff of a real LED's own output | the stick's DOUT, re-timed by the LED | classified as pulse width: 262.5 / 700 ns, 0 misses |
-| Pulse-width inference (the v2.1 / V21-9 class) | loopback and Pico frames: WS2812, DShot150 / 300 / 600, SENT | 4 / 4, 8 / 8, 11 / 11 and 6 / 6 configurations pass; each loopback record byte-equal to the simulation's, the Pico runs inside their timing tolerance |
+| Pulse-width inference (the v2.1 / v2.2 class) | loopback and Pico frames: WS2812, DShot150 / 300 / 600, SENT | 4 / 4, 8 / 8, 11 / 11 and 6 / 6 configurations pass; each loopback record byte-equal to the simulation's, the Pico runs inside their timing tolerance |
+| DShot sniff from real flight hardware | a Betaflight flight controller's motor wire (DShot300); a Pico 2 as the controller into a real ESC (DShot300 / 150) | classified as pulse width by the chip, each record PASS |
+| DShot600 drive | a real 4-in-1 drone ESC | the ESC **armed** on the chip's frames (motor still, no prop); 180 / 180 bursts on the analyser |
+| Servo PWM | SG90 servo | the servo swung and held; pulses 1,000 µs, period 20,000 µs on the analyser |
 | CAN receive with ACK, 500 kbit/s | 2 × SN65HVD230, a CANable 2.0, a Pico 2 as a second node | the ACK in the ACK slot (2.0 µs, on the wire); frames with a bad CRC or a stuff error **refused** (0 ACKs); ±1.5 % bit rate still received and ACKed |
 | RS-485 with driver enable | 2 × MAX3485 | 12 / 12 frames back through the second transceiver; the enable leads the start bit and is released at the stop bit's end, matching the RTL to the cycle |
 | PMBus with PEC | TI INA233EVM | calibration written and read back, TI_MFR_ID 5449h; every PEC checked on chip; every transaction closed by a STOP |
-| NEC IR receive, fault run | TSOP38238 + a Pico 2 as the remote | malformed repeat codes flagged by the chip |
+| SPI flash: JEDEC ID; erase, program, SFDP, read back | Winbond W25Q128JV | EF 40 18; SFDP signature read; fresh random bytes read back exactly |
+| SPI FRAM: RDID, write, read back | Fujitsu MB85RS64V | ID 04 7F 03 02, fresh bytes read back (run 2; run 1's FAIL kept) |
+| I²C FRAM: write, read back | Fujitsu MB85RC256V | fresh bytes read back, every byte ACKed |
+| 1-Wire temperature | Maxim DS18B20 | ROM and scratchpad CRCs valid; a warm-up / cool-down series in a palm, HOLD 40 / 40 runs (28.9 → 34.6 °C) and RELEASE 150 / 150 (33.5 → 24.4 °C) |
+| NEC IR transmit | TSOP38238 receiver | the whole frame on the 38 kHz carrier decoded by the receiver: address 00 / FF, command 45 / BA |
+| NEC IR receive, and a fault run | TSOP38238 + a Pico 2 as the remote | whole frames decoded (00 / 45); malformed repeat codes flagged by the chip |
 | UART receive, two modes | Pico 2 | every frame at 0 / ±3 % baud (±5 % with clock recovery), 0 errors; injected bad stop bits and BREAKs flagged |
 | SPI target | Pico 2 as master, 500 kHz | bytes right both ways; over-speed and a chip-select glitch fail as designed |
+| SPI target, more modes | Pico 2 as master | mode 0 at 1 MHz, chip to master (MISO only: capture of MOSI is certified to 500 kHz); mode 1 at 500 kHz, both directions; each judged from its capture (mode 1's first run RED on a loose CS contact, kept; the rerun PASS) |
 | Event window | Pico 2 as peer | edges just inside / outside each bound judged early / hit / late, within 3 cycles of the simulation's edges |
 | Board clock | Pico 2 + logic analyser | the 60 MHz clock within a few ppm |
+| 10BASE-T transmit | SparkFun MagJack breakout + a stock PC network card | 7,388 frames received, 0 receive errors, link up the whole 2-minute loop; the frame check sequence computed on chip |
+| 10BASE-T, a hello-world payload | the same PC network card | frames carrying a text payload, FCS computed on chip; the frames shown in Wireshark (a 20 MHz capture cannot resolve 10BASE-T, so the PC is the witness) |
+| USB low speed | a Windows host | reset, kept as a low-speed device, the host's SETUP ACKed 3.6 bit times after its end of packet (limit 7.5), INs NAKed; enumeration not done (Windows reports code 43, this build's expected end) |
+| DMX512 | MAX3485 + a 36-LED stage light | the light set to solid red from the chip's frames |
+| DMX512, a colour set | the same light | seven colour / mode programs on the same image, only the frame bytes differ; 11 captured runs judged PASS, every colour's bytes exact, BREAK 100 µs |
+| UART transmit | Pico 2 listener + logic analyser | a looped text line at 115,200 baud; 7,696 / 7,696 lines exact, 0 framing errors, from the capture |
+| Audio and lights at once | TI PCM5102A DAC + the DMX light | one image, I²S on lane 0 and DMX512 on lane 1; a 10-program A-minor sequence, each step its own short program; 10 / 10 chip PASS; from the capture every note within 0.006 cents of design and every light's bytes exact, 9 / 10 steps judged PASS, step 1 RED on one bounced DMX edge (148.5 ns vs a 130 ns bound, recorded) |
 
-Every run's record and capture is in `fpga/bench/switchboard/records/` and
-`fpga/bench/switchboard/captures/`, failures included; the status of each test is
-in [`docs/HW_VALIDATION_PLAN.md`](docs/HW_VALIDATION_PLAN.md) and its wiring in
-[`docs/HW_BENCH.md`](docs/HW_BENCH.md). **Next on the bench:** DShot into a real
-ESC (sniffed and driven), servo PWM, a DMX512 stage light, USB, 10BASE-T into a PC,
-a SENT sensor, and the pre-lock tests above repeated on the lock.
+**Not yet on hardware:** a SENT sensor (TLE4998S3, waiting on the part); USB
+enumeration end to end; MDIO on the lock; the 30-second melody-and-lights program
+(HW-SB6: a change to the bench glue only, not the chip; simulated, not yet run on
+the board).
+
+### Before the lock, and v1
+
+Two tests ran only on the v2 RTL before the lock: MDIO to a Microchip LAN8720A
+(PHY ID 0007 / C0F1, register write and read back, 21 / 21 runs) and the I²S tone
+on its own (a TI PCM5102A, 864 samples judged at 48 kHz, the tone heard over a
+30 s loop); I²S has since run on the lock in the audio-and-lights run
+.
+
+The v1 RTL ran on the same board earlier: UART receive at nominal and ±2.5 %
+baud, an MB85RC256V I²C FRAM at 370.4 kHz, and a DS18B20 over 1-Wire. The I²C and
+1-Wire runs are **recorded bench witnesses**: the decode and timings live in
+`fpga/witness/`, and CI re-checks that record on every push — bytes against the
+program, the part's answers, the timing windows, and the SHA-256 of the program
+that ran. The v1 UART run (2026-10-12) was measured but its raw output was not
+kept, so it is a dated account rather than evidence CI can re-check.
+
+### Lock history
+
+| tag | commit | what | harden of record | full suite on GitHub |
+|---|---|---|---|---|
+| `v1-lock` | b019e28 (2026-10-25) | 6×4 tiles, 50 MHz, flop program store, 8 opcodes | passed: slow-corner setup +2.676 ns, hold +0.105 ns, 0 violations at every corner; precheck and gate-level cocotb green | every gate green at the tag |
+| `v2-lock` | ff9fb2f (2026-12-10) | 8×4 tiles, 60 MHz, SRAM program store, 20 opcodes, CRC unit, PIT | `harden.yml` run 48554562883: 57.97 % utilisation, detailed route 36,807 → 0 violations, antenna 0, worst setup +3.54 ns, worst hold +0.066 ns; precheck and gate-level test pass | never completed on this commit (two runs cancelled; later runs dispatched only the parts that changed) |
+| `v2-lock.1` | a62a22c (2026-12-12) | `v2-lock` on the re-cut ttihp27a toolchain, no RTL or synthesis change | run 48942379828: 57.72 %, worst setup +3.86 ns, worst hold +0.061 ns; precheck and gate-level test pass | — |
+| `v2.1-lock` | 2a1e61a (2026-12-13) | + the pulse-width class (`EN_PITW`) | run 49030728435 (85d7738, the tagged design): 59.73 / 60.88 / 60.89 % at the three placement gates, detailed route 44,071 → 0 violations, worst setup +2.93 ns, worst hold +0.062 ns; precheck and gate-level test pass | run 49116217810, 12 / 12 jobs |
+| `v2.2-lock` | 3206826 (2026-12-16) | + V21-9: the width class's band without its tolerance term, and two gap tests | run 49537013293 (63004a9): 61.36 % at sign-off, detailed route 49,895 → 0 violations, worst setup +3.85 ns, worst hold +0.072 ns, 0 violations; precheck and gate-level test pass; nothing under `src/`, `info.yaml` or the harden workflow changed after it | run 49933070951, 12 / 12 jobs |
+
+Two flow settings were changed for the v2 harden, neither touching the design:
+the post-route hold report can no longer stop its step, and the IR-drop report is
+off, because this tooling's power analysis rejects stripes that cross the SRAM
+macro's obstruction band; the GDS was checked, and there is no metal in that band
+and no short. v2.1 and v2.2 need one synthesis workaround on this toolchain
+([Reproduce it](#reproduce-it)). Every number per corner is in
+[`docs/V2_STATUS.md`](docs/V2_STATUS.md).
 
 ---
 
@@ -639,8 +643,8 @@ PYRTA_SRC=/path/to/pyrta/src python model/a2/run_a2.py      # the timing analysi
 Tools: Icarus Verilog, Verilator 5.053 (pinned), Yosys, SymbiYosys, Python 3.11;
 CI pins the OSS CAD Suite by date. The harden uses Tiny Tapeout's flow at
 LibreLane 3.1.0rc1 (release ttihp27a as re-cut 12-08, action commit 715292c)
-and runs only at deliberate checkpoints. On that release v2.1's synthesis needs
-one workaround, a yosys 0.71 ABC abort mapped around with `SYNTH_ABC_NEW` and an
+and runs only at deliberate checkpoints. On that release the synthesis of v2.1
+and v2.2 needs one workaround, a yosys 0.71 ABC abort mapped around with `SYNTH_ABC_NEW` and an
 area-oriented ABC script (reasons in `src/config.json`; reported upstream as
 TinyTapeout/tt-gds-action#54 and librelane/librelane#1099). v2 needs none.
 
@@ -655,7 +659,9 @@ model/      the timing model, the CI gates, the protocol front-end and assembler
 model/a2/   the EDF analysis, jitter, and the pyRTA cross-check
 formal/     SymbiYosys equivalence proofs
 lean/       the Lean model of the engine and its proofs
-fpga/       the Artix-7 prototype: board top, host scripts, recorded witnesses
+fpga/       the Artix-7 prototype: board top, host scripts, recorded witnesses,
+            the bench switchboard with its programs, records and logic-analyser
+            captures (fpga/bench/switchboard/)
 ci/         the gate runner, its shard map and pass-token table
 docs/       specifications, proofs and the decision record
 ```
@@ -664,21 +670,26 @@ The documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## Open items
 
-- **One complete GitHub run of the suite on the locked v2 RTL.** Every gate
-  is green locally at the tag; the last two complete runs on GitHub were
-  cancelled. The full list, with owners and state, is the project's plan and
-  to-do list, [`docs/V2_PLAN.md`](docs/V2_PLAN.md).
-- **v2.1:** its complete GitHub suite (running; the harden passed), and
-  the `EN_PITW=0` equivalence proof repeated with the width class added.
 - **Re-certify the timing analysis at 60 MHz**, including USB's data-dependent
-  receive length.
-- **USB enumeration end to end** — as a keyboard, on a laptop.
-- **Bench runs of the v2 RTL** on the FPGA prototype; hardware runs of the SPI
-  target (simulation-witnessed in all four modes today) and of the Track 0
-  protocols (simulated only today).
+  receive length. The formal analysis holds at 50 MHz, the clock it was derived at.
+- **USB enumeration end to end** — as a keyboard, on a laptop. Attach and the
+  SETUP ACK are done on the bench.
+- **The rest of the bench:** the SPI target in modes 2 and 3; a SENT sensor; MDIO
+  on the lock; the Track 0 programs not yet run on a part (JTAG, SWD, PS/2,
+  IRIG-B, SPI master modes 1–3, Manchester on its own).
 - **The trace corpus at gate level.** The cocotb suite runs on the hardened
   netlist; the corpus bench is ports-only and can, but has not yet.
 
+The working plan and decision log, with owners and state, is
+[`docs/V2_PLAN.md`](docs/V2_PLAN.md); it is an internal working document, kept as
+written.
+
 ---
+
+**How it was made.** Designed by Nathan Humphrey, working solo with Claude
+(Anthropic's AI) as the design partner, nicknamed "Wilson" after the volleyball
+in *Cast Away*, which is why the name runs through the docs. Nathan made the
+design decisions, the bench wiring and the filming; Claude wrote and checked most
+of the RTL, proofs, tests and bench tooling.
 
 Nathan Humphrey · Apache-2.0

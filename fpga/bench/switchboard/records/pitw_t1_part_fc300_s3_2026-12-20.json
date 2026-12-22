@@ -211,5 +211,5 @@
  "problems": [],
  "verdict": "PASS",
  "frames": null,
- "bench_note": "Nathan 12-20: the roommate's SpeedyBee F405 Mini (Betaflight 4.4.2, DShot300) on USB only, no ESC; its ESC connector through our 8-pin JST-SH pigtail (slots 1 GND, 3-6 motors); motor test values 1100 set over MSP (MSP_SET_MOTOR, not saved), back to 1000 after. Plug slot 3 = the wire judged. Witness capture captures/pitw_t1_part_fc300_s3_2026-12-20.dsl (402 frames 0x1EC3 = throttle 246)"
+ "bench_note": "Nathan 12-20: a borrowed SpeedyBee F405 Mini (Betaflight 4.4.2, DShot300) on USB only, no ESC; its ESC connector through our 8-pin JST-SH pigtail (slots 1 GND, 3-6 motors); motor test values 1100 set over MSP (MSP_SET_MOTOR, not saved), back to 1000 after. Plug slot 3 = the wire judged. Witness capture captures/pitw_t1_part_fc300_s3_2026-12-20.dsl (402 frames 0x1EC3 = throttle 246)"
 }
