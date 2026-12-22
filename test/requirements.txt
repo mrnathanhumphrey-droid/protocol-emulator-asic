@@ -3,3 +3,4 @@ cocotb==2.0.1
 pyslang==12.0.0
 PyYAML==6.0.3
 psutil==7.2.2
+numpy==2.3.5
