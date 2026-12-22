@@ -1,0 +1,198 @@
+{
+  "sequence": "A natural minor, 10 steps (bench_progs.AM_SEQ)",
+  "seconds_per_step": 3,
+  "dmx_address": 1,
+  "dmx_map": "dimmer, R, G, B, strobe, mode, speed",
+  "steps": [
+    {
+      "step": 1,
+      "prog": "am01_a3_red",
+      "note": "A3",
+      "freq_hz": 220.536,
+      "true_hz": 220.0,
+      "frames_per_period": 218,
+      "light": "red",
+      "dmx_bytes": [
+        255,
+        255,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "config": "am01_a3_red/config.json"
+    },
+    {
+      "step": 2,
+      "prog": "am02_c4_amber",
+      "note": "C4",
+      "freq_hz": 261.288,
+      "true_hz": 261.626,
+      "frames_per_period": 184,
+      "light": "amber",
+      "dmx_bytes": [
+        255,
+        255,
+        100,
+        0,
+        0,
+        0,
+        0
+      ],
+      "config": "am02_c4_amber/config.json"
+    },
+    {
+      "step": 3,
+      "prog": "am03_e4_purple",
+      "note": "E4",
+      "freq_hz": 329.294,
+      "true_hz": 329.628,
+      "frames_per_period": 146,
+      "light": "purple",
+      "dmx_bytes": [
+        255,
+        255,
+        0,
+        255,
+        0,
+        0,
+        0
+      ],
+      "config": "am03_e4_purple/config.json"
+    },
+    {
+      "step": 4,
+      "prog": "am04_a4_jump",
+      "note": "A4",
+      "freq_hz": 441.073,
+      "true_hz": 440.0,
+      "frames_per_period": 109,
+      "light": "jump",
+      "dmx_bytes": [
+        255,
+        0,
+        0,
+        0,
+        0,
+        185,
+        128
+      ],
+      "config": "am04_a4_jump/config.json"
+    },
+    {
+      "step": 5,
+      "prog": "am05_g4_white",
+      "note": "G4",
+      "freq_hz": 394.073,
+      "true_hz": 391.995,
+      "frames_per_period": 122,
+      "light": "white",
+      "dmx_bytes": [
+        255,
+        255,
+        255,
+        255,
+        0,
+        0,
+        0
+      ],
+      "config": "am05_g4_white/config.json"
+    },
+    {
+      "step": 6,
+      "prog": "am06_e4_purple",
+      "note": "E4",
+      "freq_hz": 329.294,
+      "true_hz": 329.628,
+      "frames_per_period": 146,
+      "light": "purple",
+      "dmx_bytes": [
+        255,
+        255,
+        0,
+        255,
+        0,
+        0,
+        0
+      ],
+      "config": "am06_e4_purple/config.json"
+    },
+    {
+      "step": 7,
+      "prog": "am07_d4_green",
+      "note": "D4",
+      "freq_hz": 293.152,
+      "true_hz": 293.665,
+      "frames_per_period": 164,
+      "light": "green",
+      "dmx_bytes": [
+        255,
+        0,
+        255,
+        0,
+        0,
+        0,
+        0
+      ],
+      "config": "am07_d4_green/config.json"
+    },
+    {
+      "step": 8,
+      "prog": "am08_c4_amber",
+      "note": "C4",
+      "freq_hz": 261.288,
+      "true_hz": 261.626,
+      "frames_per_period": 184,
+      "light": "amber",
+      "dmx_bytes": [
+        255,
+        255,
+        100,
+        0,
+        0,
+        0,
+        0
+      ],
+      "config": "am08_c4_amber/config.json"
+    },
+    {
+      "step": 9,
+      "prog": "am09_b3_blue",
+      "note": "B3",
+      "freq_hz": 247.819,
+      "true_hz": 246.942,
+      "frames_per_period": 194,
+      "light": "blue",
+      "dmx_bytes": [
+        255,
+        0,
+        0,
+        255,
+        0,
+        0,
+        0
+      ],
+      "config": "am09_b3_blue/config.json"
+    },
+    {
+      "step": 10,
+      "prog": "am10_a3_strobe",
+      "note": "A3",
+      "freq_hz": 220.536,
+      "true_hz": 220.0,
+      "frames_per_period": 218,
+      "light": "strobe",
+      "dmx_bytes": [
+        255,
+        255,
+        255,
+        255,
+        128,
+        0,
+        0
+      ],
+      "config": "am10_a3_strobe/config.json"
+    }
+  ]
+}

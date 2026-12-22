@@ -617,8 +617,55 @@ SHEETS["dmx_green"] = dict(
     notes="NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): "
           "green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, "
           "amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 "
-          "230 0 (mode 211-255: the light's sound-active show). Nathan is colour blind: the eye check is a PHONE "
+          "230 0 (mode 211-255: the light's sound-active show). The colour check is a PHONE "
           "PHOTO per run, read by agent 2.")
+
+SHEETS["av_jump"] = dict(
+    test="AV DEMO (12-21, the video): the chip plays a 500 Hz tone through the PCM5102A AND drives the DMX "
+         "light, at the same time, one looped run",
+    part="TWO PARTS. (1) the PCM5102A module exactly as `i2s_tone` (B6): its 6-pin header VIN GND LCK DIN BCK SCK "
+         "in rows 40-45 (the 9 side holes need no pins: H1L-H4L set FLT / DEMP / XSMT / FMT). (2) ONE MAX3485 "
+         "board 'RS485 V2.05' as `dmx` (B27) (5-pin header EN, VCC, RXD, TXD, GND -- labels from the CONTROLLER's "
+         "side: RXD = data IN; 3-pin header GND, A, B), OFF the breadboard, its RXD (DI) now from AB18 (the "
+         "sniffer DAT0), not J11 A20; a FEMALE 3-pin XLR into the light's DMX IN: 1 = GND, 2 = Data- (module B), "
+         "3 = Data+ (module A). The light on its own wall power, DMX address 001",
+    setups=[dict(
+        rows=[(25, "3V3 node: the jumper from row 40 + module VCC + module EN (EN high = always talk)"),
+              (28, "GND node: the jumper from row 41 + module GND (5-pin side) + the XLR's pin 1 wire"),
+              (31, "the chip's DMX data: AB18's jumper (sniffer DAT0) + module RXD (its DI) + DSLogic probe 3"),
+              (40, "VIN"), (41, "GND"), (42, "LCK (= WS)"), (43, "DIN"), (44, "BCK"), (45, "SCK")],
+        wires=[("J1", 41, "GND"), ("J2", 40, "VIN"), (0, 44, "BCK"), (1, 43, "DIN"), (2, 42, "LCK"),
+               (4, 31, "module RXD (DI)")],
+        extra=[("jumper", 45, 41, "SCK to GND: the DAC's 3-wire PLL mode"),
+               ("jumper", 40, 25, "3V3 to the MAX3485 node (module VCC + EN)"),
+               ("jumper", 41, 28, "GND to the MAX3485 node (module GND + XLR pin 1)"),
+               ("wire", "module A", "XLR pin 3", "Data+ (not on the breadboard)"),
+               ("wire", "module B", "XLR pin 2", "Data- (not on the breadboard)")],
+        probes=[(0, 44), (1, 43), (2, 42), (3, 31), ("GND", 41)],
+        dsview="optional (both halves sim-passed in one run): THRESHOLD 1.5 V, 100 MHz, 1M samples, probes 0-3",
+        steps=["the light ON (wall power), its menu at DMX address 001 (A001); earbuds / the amplifier on the "
+               "3.5 mm jack, LOW volume first",
+               "run 1, jump (the base): " + RUN("av_jump", opts=" --seconds 120"),
+               "run 2, gradient: " + RUN("av_gradient", opts=" --seconds 120"),
+               "run 3, red: " + RUN("av_red", opts=" --seconds 120"),
+               "run 4, blue: " + RUN("av_blue", opts=" --seconds 120"),
+               "run 5, white: " + RUN("av_white", opts=" --seconds 120")])],
+    power="VIN (row 40) <- J11 pin 2 (3V3); GND (row 41) <- J11 pin 1 (as `i2s_tone`); the MAX3485 from rows 40 / "
+          "41 by two jumpers (rows 25 / 28); the light from the wall, its DMX ground only shared (XLR pin 1)",
+    pullups="none: every chip pin push-pull; the MAX3485 has its own 120 ohm and bias resistors. Module TXD and "
+            "its 3-pin GND: nothing. Rows 26-27, 29-30, 32-39 empty",
+    checks=["first power-up: both modules on J11 3V3, nothing else connected: the board's 3V3 must stay up (its "
+            "power LED) -- no hidden short",
+            "PCM5102A jumpers: FMT (H4L) = L (I2S), XSMT (H3L) = H (unmuted), FLT (H1L) = L, DEMP (H2L) = L",
+            "the MAX3485's EN on row 25 (3V3): EN low would make it listen, and nothing reaches the light",
+            "XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it)"],
+    notes="ONE image (bench_progs.AvDemo): lane 0 = I2STone's I2S lane (48.08 kHz, BCK 1.538 MHz), the tone 500.8 Hz "
+          "square at -24.1 dBFS (96 frames a period); lane 1 = DMX on uio[5] -> AB18: BREAK 100 us, MAB 12 us, the "
+          "start code + 40 channels, one frame a loop (break-to-break 1.997 ms, ~500 frames a second). The loop = "
+          "119,808 cycles, 384 I2S + 41 DMX feed entries. Channels from address 1 (dimmer, R, G, B, strobe, mode, "
+          "speed): jump 255 0 0 0 0 185 128 (mode 161-210, the light's own colour jumps), gradient 255 0 0 0 0 85 "
+          "128, red 255 255 0 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0. The same image for all "
+          "five; only the DMX bytes differ. The colour check is a PHONE PHOTO per run.")
 
 SHEETS["spitgt"] = dict(
     test="B12 SPI target, the Pico as master, mode 0 at 500 kHz (HW-6)",
@@ -744,7 +791,7 @@ SHEETS["ws2812"] = dict(
             "the DSLogic only on row 36: its input on the 5 V line (row 42) is UNVERIFIED",
             "S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row; VBUS (5 V) only on row 39"],
     notes="8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, "
-          "8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.")
+          "8 orange. The colour check is a PHONE PHOTO of the lit stick, read by agent 2.")
 
 SHEETS["ws2812_sk"] = dict(
     SHEETS["ws2812"],
@@ -753,7 +800,7 @@ SHEETS["ws2812_sk"] = dict(
     setups=[dict(SHEETS["ws2812"]["setups"][0], steps=["DSView: arm the capture", RUN("ws2812_sk")])],
     notes="NO wiring change from `ws2812` (B14's first run, FAIL 12-16 on the both-tables rule: T1L 583 ns in a "
           "580-600 ns overlap, measured 560-567). 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, "
-          "4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO "
+          "4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. The colour check is a PHONE PHOTO "
           "of the lit stick, read by agent 2.")
 
 SHEETS["ws2812_dark"] = dict(
@@ -1180,7 +1227,7 @@ SHEETS["loop_ws2812"] = dict(
           "first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage "
           "banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's "
           "pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or "
-          "order is a FAIL on camera, whatever the record says. Nathan is colour blind: agent 2 reads the colours from the "
+          "order is a FAIL on camera, whatever the record says. Agent 2 reads the colours from the "
           "footage / a phone photo.")
 
 

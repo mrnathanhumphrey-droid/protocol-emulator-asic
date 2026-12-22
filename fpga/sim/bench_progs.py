@@ -1100,6 +1100,299 @@ DMX_SET = {"dmx_" + c: type("Dmx_" + c, (DmxLight,), dict(
     for c, ch in DMX_COLOURS.items()}
 
 
+# ================================================================ the video: TONE + LIGHT at once
+class AvTone(I2STone):
+    """(12-21, the video) the tone that sits BEHIND A VOICE: I2STone's program unchanged (one stereo
+    frame looped by its BRANCH_BIT; the tone is in the feed), 96 frames a period = a 500.8 Hz square
+    wave at TONE_A 0x0800 = -24.1 dBFS (I2STone: 48 frames, 1.0016 kHz, -18.1 dBFS). fS stays
+    48.08 kHz (the PCM5102A's 3-wire PLL mode needs fS >= 32 kHz). 384 feed bytes a period."""
+    TONE_A, TONE_FRAMES = 0x0800, 96
+
+
+class AvDemo:
+    """(12-21, Nathan's video) THE TONE AND THE LIGHT AT ONCE, ONE IMAGE, ONE LOOP.
+
+    lane 0  I2S to the PCM5102A: I2STone's lane exactly (SYMGEN, SER from queue 0, BCLK uo_out[1]
+            -> J11 B20, SD uo_out[2] -> J11 A20, WS uo_out[3] -> AA20, BRANCH_BIT on uo_out[0]),
+            the AvTone feed: 500.8 Hz, -24.1 dBFS. Period 96 x 1248 = 119,808 cycles.
+    lane 1  DMX512 to the PAR light through ONE MAX3485 (DI <- AB18): TX = uio[5] PP, SHIFT from
+            queue 1, LSB first, run_dmx's slot (start 240, 8 data at 240, 2 stop + MTBS 24 =
+            2,664 cycles) and BREAK 6,000 (100 us) / MAB 720 (12 us), but a SHORT frame: the start
+            code + 40 channels = 41 slots (E1.11 allows fewer than 512), then an idle mark of
+            3,831 cycles and a BRANCH_BIT (W 33) back to the BREAK -- not run_dmx's REARM -- so the
+            lane's period is a sum of delays: EXACTLY 119,808 cycles = the tone's. One frame per
+            loop: break-to-break 1.997 ms (E1.11 >= 1.204 ms), ~500 frames a second.
+            D_sched / D_tol 20 / 30 (run_dmx's TIGHT pair).
+    lanes 2-4 parked (I2STone's parking, pins uio 2-4: hence uio[5] for the TX).
+    THE FEED: 384 I2S bytes on queue 0 + 41 DMX bytes on queue 1 a loop (+ the prefill + the mark):
+    ~430 of the glue's 1,024 entries. tb_t0 feeds queue 0 only, so the schedule is two recordings
+    (bench_feed.av_record): the I2S lane alone (AvTone's image) and the DMX lane alone (`twin`: the
+    same DMX words on lane 0 / queue 0 / uo_out[1]), the DMX pushes retagged to queue 1, lagged, and
+    each placed mid-way between two I2S pushes.
+    THE LIGHT'S COLOURS (the Czgor 7CH map, DMX_COLOURS' note): CHANNELS (dimmer, R, G, B, strobe,
+    mode, speed); the variants differ in the frame's bytes alone (one image)."""
+    GEN = "run_bench_core"
+    NAME = "bench_avdemo.hex"
+    TONE = AvTone
+    TX, JUMP, Q = 5, I.UO0, 1                  # uio[5]; the branch reads uo_out[0] (never driven)
+    TWIN_TX = I.UO1
+    BIT, MTBS = 240, 24
+    SLOT = 11 * BIT + MTBS                     # 2664
+    BREAK, MAB = 6000, 720
+    NSLOT = 41                                 # start code + 40 channels
+    PERIOD = AvTone.TONE_FRAMES * AvTone.FRAME  # 119,808
+    DS, DT = 20, 30
+    T_HDR = 240
+    CHANNELS = (255, 0, 0, 0, 0, 185, 128)     # JUMP mode (161-210), mid speed
+    E111_BTB_NS = 1204000                      # E1.11 break-to-break minimum
+
+    @classmethod
+    def idle(cls):
+        return cls.PERIOD - cls.BREAK - cls.MAB - cls.NSLOT * cls.SLOT - I.BR_W_MIN
+
+    @classmethod
+    def dmx_program(cls, w0, tx, q):
+        """the DMX lane's words, its first word at absolute word w0 (LOOP / BRANCH targets are
+        absolute word indices)"""
+        p = [I.act(I.OP_LEVEL, tx, 0, 1000)]
+        rest = cls.BREAK - 1000
+        while rest > 0:
+            x = min(rest, 1000)
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            rest -= x
+        p.append(I.act(I.OP_LEVEL, tx, 1, cls.MAB))
+        head = w0 + len(p)
+        p += [I.act(I.OP_LEVEL, tx, 0, cls.BIT), I.act_shift_timed(tx, cls.BIT, 8, q=q),
+              I.act(I.OP_LEVEL, tx, 1, 2 * cls.BIT + cls.MTBS - I.BR_W_MIN),
+              I.act_loop(cls.NSLOT, head, I.BR_W_MIN)]
+        rest = cls.idle()
+        if rest < 20:
+            raise ValueError("the DMX frame does not fit the period (idle %d)" % rest)
+        while rest > 0:
+            x = min(rest, 1023)
+            if 0 < rest - x < 20:
+                x = rest - 20
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            rest -= x
+        p.append(I.act_branch_bit(cls.JUMP, 0, w0, I.BR_W_MIN))
+        return p
+
+    @classmethod
+    def image(cls, ds=None, dt=None):
+        """lane 0 I2STone's, lane 1 the DMX, lanes 2-4 parked"""
+        ds = cls.DS if ds is None else ds
+        dt = cls.DT if dt is None else dt
+        l0 = I.ACT_BASE
+        prog = cls.TONE.program()
+        w1 = len(prog)
+        prog += cls.dmx_program(w1, cls.TX, cls.Q)
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        T_I = 40                                                     # I2STone's header
+        hdrs = [I.hdr(cls.TONE.SD, I.PIN_NONE, 1, T_I, I.FLAG_SYMGEN, 2 * T_I, 3 * T_I, l0,
+                      order=I.ORDER_MSB),
+                I.hdr(cls.TX, I.PIN_NONE, 1, cls.T_HDR, 0, ds, dt, l0 + w1 * I.ACT_BYTES,
+                      order=I.ORDER_LSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def twin(cls):
+        """the RECORDING twin: the same DMX words on lane 0 / queue 0 / uo_out[1] (tb_t0 feeds
+        queue 0 only), lanes 1-4 parked as I2STone's"""
+        l0 = I.ACT_BASE
+        prog = cls.dmx_program(0, cls.TWIN_TX, 0)
+        park = l0 + len(prog) * I.ACT_BYTES
+        prog.append(I.act(I.OP_REARM, 0, 0, 500))
+        hdrs = [I.hdr(cls.TWIN_TX, I.PIN_NONE, 1, cls.T_HDR, 0, cls.DS, cls.DT, l0,
+                      order=I.ORDER_LSB)]
+        hdrs += [I.hdr(q, q, 0, 500, 0, 200, 240, park) for q in (1, 2, 3, 4)]
+        return I.join_image(hdrs, prog)
+
+    @classmethod
+    def frame(cls):
+        return [0x00] + list(cls.CHANNELS) + [0] * (cls.NSLOT - 1 - len(cls.CHANNELS))
+
+    @classmethod
+    def dmx_judge(cls, dump, min_frames=2):
+        """the dump's bit 1 = the DMX TX: EVERY whole frame in it read by run_dmx's wire reader --
+        a BREAK >= 92 us, a MAB >= 12 us, 41 slots 8N2 on the 240-cycle grid within E1.11's 4.8
+        cycles, the slots == this frame, then idle mark up to the next BREAK (no 42nd slot);
+        break-to-break == the period and >= 1.204 ms; at least `min_frames` whole frames"""
+        import run_dmx as D
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        v = [(x >> 1) & 1 for x in raw]
+        e = [i for i in range(1, len(v)) if v[i] != v[i - 1]]
+        lows = [(a, b - a) for a, b in zip(e, e[1:]) if v[a] == 0]
+        brks = [(a, n) for a, n in lows if n > 2 * cls.SLOT]
+        p, frames, worst, mabs = [], 0, 0.0, []
+        ns = 1e9 / 60e6
+        want = cls.frame()
+        tmpd = os.path.dirname(dump)
+        for k, (b0, bl) in enumerate(brks):
+            end = brks[k + 1][0] if k + 1 < len(brks) else len(raw)
+            if end - b0 < bl + cls.MAB + cls.NSLOT * cls.SLOT:
+                continue                                  # cut by the dump's end
+            sl = os.path.join(tmpd, "_avdmx_frame%d.bin" % k)
+            with open(sl, "wb") as fh:
+                fh.write(bytes([2]) * 4 + raw[max(0, b0 - 1):end])   # a mark before the BREAK
+            brk, mab, slots, pp = D.read_wire(sl, nslots=cls.NSLOT)
+            os.remove(sl)
+            frames += 1
+            p += ["frame %d: %s" % (k, x) for x in pp]
+            if not brk or brk[0][1] * ns < D.E111_NS["break"]:
+                p.append("frame %d: BREAK %s < 92 us" % (k, brk[0][1] if brk else None))
+            if mab * ns < D.E111_NS["mab"]:
+                p.append("frame %d: MAB %.0f ns < 12 us" % (k, mab * ns))
+            mabs.append(mab)
+            got = [b for _t, b, _w in slots]
+            if got != want:
+                i = next((i for i in range(min(len(got), len(want))) if got[i] != want[i]), None)
+                p.append("frame %d: %d slots read (want %d)%s" % (
+                    k, len(got), cls.NSLOT,
+                    "" if i is None else "; slot %d is %02X, the frame has %02X" % (i, got[i], want[i])))
+            w = max((x for _t, _b, x in slots), default=None)
+            if w is None or w > D.TOL:
+                p.append("frame %d: worst edge %s cycles off the grid > %.1f (E1.11)" % (k, w, D.TOL))
+            worst = max(worst, w or 0)
+            if slots:
+                last = slots[-1][0] - 4 + max(0, b0 - 1)          # the slice's index -> the dump's
+                extra = [x for x in e if last + 10 * cls.BIT + cls.BIT // 2 < x < end and v[x] == 0
+                         and not (x == e[-1] and v[-1] == 0)]   # not a BREAK cut by the dump's end
+                if extra:
+                    p.append("frame %d: a fall at %d after the last slot, before the next BREAK"
+                             % (k, extra[0]))
+        btb = [brks[k + 1][0] - brks[k][0] for k in range(len(brks) - 1)]
+        if any(x != cls.PERIOD for x in btb):
+            p.append("break-to-break %s cycles, want %d" % (sorted(set(btb)), cls.PERIOD))
+        if btb and min(btb) * ns < cls.E111_BTB_NS:
+            p.append("break-to-break %.0f us < 1204 us" % (min(btb) / 60))
+        if frames < min_frames:
+            p.append("%d whole DMX frames in the dump, want >= %d" % (frames, min_frames))
+        return p, dict(frames=frames, breaks=len(brks),
+                       break_us=round(brks[0][1] / 60, 1) if brks else None,
+                       mab_us=round(min(mabs) / 60, 1) if mabs else None,
+                       break_to_break=sorted(set(btb)), slots=cls.NSLOT,
+                       channels=want[1:1 + len(cls.CHANNELS)], worst_cycles=worst)
+
+
+#: (12-21) the video's variants: the same image, the DMX frame's bytes alone differ (CHANNELS =
+#: dimmer, R, G, B, strobe, mode, speed). av_jump = AvDemo (the base: the light's own jump mode).
+AV_VARIANTS = {
+    "gradient": (255, 0, 0, 0, 0, 85, 128),        # mode 61-110: the light's gradient, mid speed
+    "red":      (255, 255, 0, 0, 0, 0, 0),         # manual
+    "blue":     (255, 0, 0, 255, 0, 0, 0),
+    "white":    (255, 255, 255, 255, 0, 0, 0),
+}
+AV_SET = {"av_jump": AvDemo, **{"av_" + c: type("AvDemo_" + c, (AvDemo,), dict(
+    CHANNELS=ch, __doc__="AvDemo with CHANNELS %s (%s): the same image, the DMX bytes alone differ" % (ch, c)))
+    for c, ch in AV_VARIANTS.items()}}
+
+
+# ================================================================ the video: the A-minor sequence
+class AmStep(AvDemo):
+    """(12-21, the video) ONE STEP OF THE A-MINOR SEQUENCE: AvDemo's image and pins EXACTLY (lane 0
+    I2STone's I2S lane, lane 1 the DMX on uio[5] -> AB18, BREAK 100 us, MAB 12 us, start code + 40
+    channels, -24.1 dBFS), only the TONE's period differs: N frames a period (an integer, fS = 48.08
+    kHz), ONE period a loop = one DMX frame. A low note's period is longer than AvDemo's 119,808, so
+    the DMX lane's idle mark (PERIOD - BREAK - MAB - 41 slots - the closing BRANCH_BIT) is far
+    longer than a chain of 1,023-cycle no-ops fits in the store: it is a LOOP of IDLE_ITER-cycle
+    passes ([no-op IDLE_ITER - W, LOOP W]) then ONE no-op of the remainder (20 .. 1,019 cycles), the
+    lane's second LOOP after the slot LOOP -- sequential, not nested (pe_isa.act_loop: the counter
+    is 0 again at the exit); the remainder sits between the LOOP and the closing BRANCH_BIT (a
+    LOOP's not-taken successor may not be a branch: pe_isa's branch->branch refusal). The lane's period is still a sum of delays, EXACTLY the tone's.
+    NOTE / MIDI / N_EXPECT: the step's note, its MIDI number (A4 = 69, equal temperament), the
+    frames a period the step claims -- the pitch judge (run_bench_core.am_judge_for) measures the
+    tone's period from the sim's I2S words and checks it against N_EXPECT and the true pitch."""
+    NOTE, MIDI, N_EXPECT = "A4", 69, 109
+    IDLE_ITER = 1000
+    CENTS_MAX = 10.0
+
+    @classmethod
+    def true_hz(cls):
+        return 440.0 * 2 ** ((cls.MIDI - 69) / 12.0)
+
+    @classmethod
+    def idle_split(cls):
+        """-> (remainder no-op cycles, LOOP passes) of the idle mark"""
+        idle = cls.idle()
+        n = (idle - 20) // cls.IDLE_ITER
+        if n < 1:                       # (a count above the LOOP's field: pe_isa.act_loop refuses it)
+            raise ValueError("idle %d: %d LOOP passes" % (idle, n))
+        r = idle - n * cls.IDLE_ITER
+        if not 20 <= r <= 1023:
+            raise ValueError("idle %d: remainder %d outside 20..1023" % (idle, r))
+        return r, n
+
+    @classmethod
+    def dmx_program(cls, w0, tx, q):
+        """AvDemo.dmx_program's BREAK / MAB / slot LOOP word for word; the idle mark = a LOOP of
+        IDLE_ITER-cycle passes + a remainder no-op; the closing BRANCH_BIT back to the BREAK"""
+        p = [I.act(I.OP_LEVEL, tx, 0, 1000)]
+        rest = cls.BREAK - 1000
+        while rest > 0:
+            x = min(rest, 1000)
+            p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, x))
+            rest -= x
+        p.append(I.act(I.OP_LEVEL, tx, 1, cls.MAB))
+        head = w0 + len(p)
+        p += [I.act(I.OP_LEVEL, tx, 0, cls.BIT), I.act_shift_timed(tx, cls.BIT, 8, q=q),
+              I.act(I.OP_LEVEL, tx, 1, 2 * cls.BIT + cls.MTBS - I.BR_W_MIN),
+              I.act_loop(cls.NSLOT, head, I.BR_W_MIN)]
+        r, n = cls.idle_split()
+        ihead = w0 + len(p)
+        p += [I.act(I.OP_LEVEL, I.PIN_NONE, 0, cls.IDLE_ITER - I.BR_W_MIN),
+              I.act_loop(n, ihead, I.BR_W_MIN)]
+        # the remainder AFTER the idle LOOP: a LOOP's not-taken successor may not be a branch
+        p.append(I.act(I.OP_LEVEL, I.PIN_NONE, 0, r))
+        p.append(I.act_branch_bit(cls.JUMP, 0, w0, I.BR_W_MIN))
+        return p
+
+
+#: (12-21) the proven light settings (Czgor 7CH from address 1: dimmer, R, G, B, strobe, mode,
+#: speed); gradient (mode 85) and the sound-active mode are NOT proven on the light: not used
+AM_LIGHTS = {
+    "red":    (255, 255, 0, 0, 0, 0, 0),
+    "green":  (255, 0, 255, 0, 0, 0, 0),
+    "blue":   (255, 0, 0, 255, 0, 0, 0),
+    "white":  (255, 255, 255, 255, 0, 0, 0),
+    "purple": (255, 255, 0, 255, 0, 0, 0),
+    "amber":  (255, 255, 100, 0, 0, 0, 0),
+    "strobe": (255, 255, 255, 255, 128, 0, 0),
+    "jump":   (255, 0, 0, 0, 0, 185, 128),
+}
+#: (12-21) the notes: MIDI number and frames a period N (fS = 60 MHz / 1248 = 48,076.9 Hz). N = the
+#: EVEN neighbour of fS / f where its detune is within 10 cents (a clean square, equal halves),
+#: else the nearer one: A4's even neighbour 110 is -11.6 cents, so A4 = 109 (54 / 55 halves);
+#: A3 = 218 = 2 x 109 (the A3-A4 octave exact)
+AM_NOTES = {"A3": (57, 218), "B3": (59, 194), "C4": (60, 184), "D4": (62, 164), "E4": (64, 146),
+            "G4": (67, 122), "A4": (69, 109)}
+#: (12-21) THE SEQUENCE: A natural minor, A3 C4 E4 A4 G4 E4 D4 C4 B3 A3; one light a note (A red,
+#: C amber, E purple, G white, D green, B blue), the jump show on the top note A4, the strobe on
+#: the last A3; no two neighbours share a light
+AM_SEQ = [("A3", "red"), ("C4", "amber"), ("E4", "purple"), ("A4", "jump"), ("G4", "white"),
+          ("E4", "purple"), ("D4", "green"), ("C4", "amber"), ("B3", "blue"), ("A3", "strobe")]
+
+
+def _am_step(note, light, n=None):
+    midi, n0 = AM_NOTES[note]
+    n = n0 if n is None else n
+    tone = type("AmTone_%d" % n, (AvTone,), dict(
+        TONE_FRAMES=n, __doc__="AvTone at %d frames a period" % n))
+    return type("AmStep_%s_%s" % (note, light), (AmStep,), dict(
+        TONE=tone, PERIOD=n * AvTone.FRAME, CHANNELS=AM_LIGHTS[light], NOTE=note, MIDI=midi,
+        NAME="bench_am_%s_%s_%d.hex" % (note.lower(), light, n),
+        N_EXPECT=n0, __doc__="AmStep: %s (N %d), light %s %s" % (note, n, light, AM_LIGHTS[light])))
+
+
+AM_SET = {"am%02d_%s_%s" % (k + 1, nt.lower(), lt): _am_step(nt, lt) for k, (nt, lt) in enumerate(AM_SEQ)}
+#: (12-21) THE MUST-FIRE: step 4's note and light CLAIMED (A4, N_EXPECT 109) but the tone fed at
+#: N = 110 (437.06 Hz, -11.6 cents) -- the pitch judge must go red -- and the image at DS / DT
+#: 255 / 255 (av_loose's) -- the DMX judge must go red. The arm passes only if BOTH fire.
+AmLoose = _am_step("A4", "jump", n=110)
+
+
 class EthHello:
     """(12-20, Nathan: the video) 10BASE-T HELLO: run_10baset's image UNCHANGED (B8 passed on HW-SB5
     12-20: 7,388 frames into a stock PC NIC, 0 errors), the 46-byte payload = a readable MESSAGE
