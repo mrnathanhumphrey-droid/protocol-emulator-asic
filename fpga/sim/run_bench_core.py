@@ -740,6 +740,139 @@ def dmx_judge_for(L, tag):
 dmx_judge = dmx_judge_for(BP.DmxLight, "dmx")
 
 
+#: (12-21) the AV demo's measured numbers, per arm (printed; the must-fire reads its own)
+AV_RES = {}
+
+
+def av_judge_for(L, tag, must_fire=False):
+    """(12-21, the video) THE TONE AND THE LIGHT IN ONE RUN (bench_progs.AvDemo), both halves on the
+    same dump: the I2S half by I2STone's receiver judge on the routed pins (BCLK board 0, SD 1, WS 2:
+    every word the 500 Hz tone's cyclically over the whole run, every WS change inside the 20-cycle
+    low phase); the DMX half by AvDemo.dmx_judge on AB18 (board 4): every whole frame's BREAK / MAB /
+    41 slots on E1.11's grid, == the frame, break-to-break == the loop period. `must_fire`: the
+    arm passes only if the DMX half is RED (the judge can fail)"""
+    import run_i2s as R
+
+    def judge(res, d, dump, tmp):
+        j = remap(dump, os.path.join(tmp, "%s_i2s.bin" % tag), {1: 0, 2: 1, 3: 2})
+        nwords = 2 * L.TONE.TONE_FRAMES * (LOOP_PASSES + 1) - 4
+        ip, got = L.TONE.receiver_judge(j, nwords)
+        offs = R.ws_offsets(j)
+        dp, det = L.dmx_judge(remap(dump, os.path.join(tmp, "%s_dmx.bin" % tag), {1: 4}))
+        AV_RES[tag] = dict(words=len(got), ws=(min(offs), max(offs)) if offs else None, dmx=det,
+                           i2s_problems=ip, dmx_problems=dp)
+        print("    I2S: %d words (want >= %d), first %s; WS offsets %s..%s cycles after the LSB's "
+              "BCLK fall (window 1..%d)" % (len(got), nwords, ["%d:%04X" % x for x in got[:4]],
+                                            min(offs) if offs else None, max(offs) if offs else None,
+                                            L.TONE.SLOTS[0] + L.TONE.SLOTS[1] - 1))
+        print("    DMX512 (%s): %s" % (tag, det))
+        if must_fire:
+            for x in ip + dp:
+                print("    (must-fire) %s" % x)
+            return [] if dp else ["MUST-FIRE SURVIVED: the DMX half passed at %s" % det]
+        return ip + dp
+    return judge
+
+
+#: (12-21) the A-minor steps' measured numbers, per arm (printed as one AMRES json line each)
+AM_RES = {}
+
+
+def tone_pitch(dump, frame_cyc):
+    """THE TONE'S PITCH MEASURED FROM THE SIM'S WIRE (the I2S dump remapped: BCLK bit 1, SD bit 2,
+    WS bit 3): every whole LEFT word read as an I2S receiver reads it (SD at each BCLK rise, one-bit-
+    delayed WS framing), with the cycle its WS change starts it; the sign changes of the left
+    samples -> the high / low run lengths (frames) and the rising-to-rising periods (cycles).
+    -> dict(frame_cyc = the measured WS-rise spacing set, frame_mean = their mean, periods = the rising-to-rising cycle set,
+    highs / lows = the run-length sets, hz = 60 MHz / the mean period, n_rises)"""
+    with open(dump, "rb") as fh:
+        raw = fh.read()
+    words, cur, ws_prev, ws_cur, t_cur, started = [], [], None, None, None, False
+    ws_rise = []
+    for i in range(1, len(raw)):
+        if (raw[i] >> 3) & 1 and not (raw[i - 1] >> 3) & 1:
+            ws_rise.append(i)
+        if (raw[i] >> 1) & 1 and not (raw[i - 1] >> 1) & 1:        # BCLK rising
+            sd, ws = (raw[i] >> 2) & 1, (raw[i] >> 3) & 1
+            if started:
+                cur.append(sd)
+            if ws_prev is not None and ws != ws_prev:
+                if started and len(cur) == 16:
+                    words.append((ws_cur, t_cur, int("".join(map(str, cur)), 2)))
+                cur, ws_cur, t_cur, started = [], ws, i, True
+            ws_prev = ws
+    left = [(t, v) for w, t, v in words if w == 0]
+    pos = [v < 0x8000 for _t, v in left]
+    flips = [k for k in range(1, len(pos)) if pos[k] != pos[k - 1]]
+    rises = [left[k][0] for k in flips if pos[k]]
+    runs = [(pos[a], b - a) for a, b in zip(flips, flips[1:])]
+    per = [b - a for a, b in zip(rises, rises[1:])]
+    fsp = sorted(set(b - a for a, b in zip(ws_rise, ws_rise[1:])))
+    fmean = (ws_rise[-1] - ws_rise[0]) / (len(ws_rise) - 1) if len(ws_rise) > 1 else None
+    return dict(frame_cyc=fsp, frame_mean=fmean, periods=sorted(set(per)), n_rises=len(rises),
+                highs=sorted(set(n for h, n in runs if h)), lows=sorted(set(n for h, n in runs if not h)),
+                hz=round(60e6 / (sum(per) / len(per)), 3) if per else None)
+
+
+def am_judge_for(L, tag, must_fire=False):
+    """(12-21, the video) ONE A-MINOR STEP (bench_progs.AmStep): av_judge_for's two halves (the I2S
+    words == the tone's cyclically, WS inside the low phase; the DMX frames on E1.11's grid, == the
+    frame, break-to-break == the loop period) PLUS THE PITCH from the sim's own I2S wire
+    (tone_pitch): every WS-rise spacing 1,248 +- 2 cycles and their mean 1,248, >= 2 rising sign changes,
+    every rising-to-rising period == N_EXPECT frames exactly, the high / low runs N_EXPECT // 2 and
+    N_EXPECT - N_EXPECT // 2, and the measured Hz within CENTS_MAX of the note's true pitch.
+    `must_fire`: the arm passes only if BOTH the pitch and the DMX half are RED"""
+    import json
+    import math
+    base = av_judge_for(L, tag)
+
+    def judge(res, d, dump, tmp):
+        p = base(res, d, dump, tmp)
+        j = os.path.join(tmp, "%s_i2s.bin" % tag)              # av_judge_for's remapped I2S dump
+        m = tone_pitch(j, L.TONE.FRAME)
+        n = L.N_EXPECT
+        want = n * L.TONE.FRAME
+        pp = []
+        # WS lands 10 or 11 cycles after its BCLK fall (the 39-cycle bit's 10 / 10 / 10 / 9 slots), so
+        # one spacing may be +-1; the MEAN over the run must be the frame exactly
+        if (not m["frame_cyc"] or min(m["frame_cyc"]) < L.TONE.FRAME - 2 or max(m["frame_cyc"]) > L.TONE.FRAME + 2
+                or abs(m["frame_mean"] - L.TONE.FRAME) > 0.01):
+            pp.append("WS rises %s cycles apart (mean %s), want %d +- 2, mean %d"
+                      % (m["frame_cyc"], m["frame_mean"], L.TONE.FRAME, L.TONE.FRAME))
+        if m["n_rises"] < 2:
+            pp.append("%d rising sign changes in the left samples, want >= 2" % m["n_rises"])
+        if m["periods"] != [want]:
+            pp.append("tone period %s cycles, want %d (N %d x %d)" % (m["periods"], want, n, L.TONE.FRAME))
+        if m["highs"] and m["highs"] != [n // 2] or m["lows"] and m["lows"] != [n - n // 2]:
+            pp.append("square halves high %s / low %s frames, want %d / %d"
+                      % (m["highs"], m["lows"], n // 2, n - n // 2))
+        f0 = L.true_hz()
+        cents = 1200 * math.log2(m["hz"] / f0) if m["hz"] else None
+        if cents is None or abs(cents) > L.CENTS_MAX:
+            pp.append("measured %s Hz = %s cents from %s (%.3f Hz), want within %.0f"
+                      % (m["hz"], None if cents is None else round(cents, 2), L.NOTE, f0, L.CENTS_MAX))
+        av = AV_RES.get(tag, {})
+        AM_RES[tag] = dict(note=L.NOTE, target_hz=round(f0, 3), hz=m["hz"],
+                           cents=None if cents is None else round(cents, 2), n=n,
+                           frames_measured=(m["periods"][0] // L.TONE.FRAME if len(m["periods"]) == 1 else None),
+                           frame_cyc=m["frame_cyc"], frame_mean=m["frame_mean"], periods=m["periods"], highs=m["highs"], lows=m["lows"],
+                           words=av.get("words"), ws=av.get("ws"), dmx=av.get("dmx"),
+                           i2s_problems=av.get("i2s_problems"), dmx_problems=av.get("dmx_problems"),
+                           pitch_problems=pp)
+        print("    PITCH (%s): %s" % (tag, {k: AM_RES[tag][k] for k in ("note", "target_hz", "hz", "cents", "frames_measured",
+                                                                       "frame_cyc", "frame_mean", "highs", "lows")}))
+        print("    AMRES " + json.dumps({tag: AM_RES[tag]}, default=str))
+        if must_fire:
+            dp = av.get("dmx_problems") or []
+            for x in pp:
+                print("    (must-fire) %s" % x)
+            if dp and pp:
+                return []
+            return ["MUST-FIRE SURVIVED: %s" % ("the pitch passed" if not pp else "the DMX half passed")]
+        return p + pp
+    return judge
+
+
 def dshot_judge(res, d, dump, tmp):
     """ESC: DShot600 looped, on the routed pin (J11 A20 = bit 1): every packet's 16 bits by its
     high widths, the CRC, value 0, the packet period 60,000 +- 40 cycles, >= 3 packets (two wraps)"""
@@ -1068,7 +1201,11 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
-             **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()}, "servo": servo_judge,
+             **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()},
+             **{n: av_judge_for(L, n) for n, L in BP.AV_SET.items()},
+             "av_loose": av_judge_for(BP.AvDemo, "av_loose", must_fire=True), "servo": servo_judge,
+             **{n: am_judge_for(L, n) for n, L in BP.AM_SET.items()},
+             "am_loose": am_judge_for(BP.AmLoose, "am_loose", must_fire=True),
              "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "spitgt_1m": spitgt_judge_for(BP.SpiTarget1M), "spitgt_m1": spitgt_judge_for(BP.SpiTargetM1),
              "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
@@ -1086,7 +1223,7 @@ ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
 #: slow` `GATE bench-core-slow: PASSED`; no --set and no --arm = every arm + the must-fires:
 #: `GATE bench-core: PASSED`. Every arm is in exactly one set (checked at start).
 SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds18b20", "ds18b20_nowait",
-             "10baset_loop", "eth_hello", "uart_hello", "i2s_tone", "servo", "clockout", "dshot600", "dmx", *BP.DMX_SET, "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
+             "10baset_loop", "eth_hello", "uart_hello", "i2s_tone", "servo", "clockout", "dshot600", "dmx", *BP.DMX_SET, *BP.AV_SET, "av_loose", *BP.AM_SET, "am_loose", "w25q_nowait", "ws2812", "ws2812_sk", "ws2812_dark",
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
              *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",

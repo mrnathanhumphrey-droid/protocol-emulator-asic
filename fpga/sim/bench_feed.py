@@ -308,6 +308,15 @@ def _programs():
         "dmx": dmx_entry(BP.DmxLight, "dmx"),
         # (12-20) the colour set: the same program, other CHANNELS (bench_progs.DMX_SET)
         **{n: dmx_entry(L, n) for n, L in BP.DMX_SET.items()},
+        # (12-21, the video) THE TONE AND THE LIGHT AT ONCE (bench_progs.AvDemo): one image, I2S on lane 0 /
+        # queue 0 (i2s_tone's pins), DMX on lane 1 / queue 1 (uio[5] -> AB18), one 119,808-cycle loop;
+        # the variants differ in the DMX frame's bytes alone. av_loose: the must-fire (DMX at 255 / 255)
+        **{n: av_entry(L, n) for n, L in BP.AV_SET.items()},
+        "av_loose": av_entry(BP.AvDemo, "av_loose", image=lambda: BP.AvDemo.image(255, 255)),
+        # (12-21, the video) THE A-MINOR SEQUENCE (bench_progs.AmStep / AM_SET): AvDemo's image and pins,
+        # one note's period a loop = one DMX frame; am_loose: the must-fire (the pitch wrong, DMX 255 / 255)
+        **{n: av_entry(L, n) for n, L in BP.AM_SET.items()},
+        "am_loose": av_entry(BP.AmLoose, "am_loose", image=lambda: BP.AmLoose.image(255, 255)),
         # ESC / servo PWM LOOPED (bench_progs.ServoPwm): no host data; the feed is the mark (20 ms)
         "servo": dict(gen=BP.ServoPwm.GEN, name=BP.ServoPwm.NAME, image=BP.ServoPwm.image,
                       rx_only=BP.ServoPwm.PERIOD, loop_mark_only=True,
@@ -441,6 +450,85 @@ def dmx_entry(L, name):
                                      "+FEEDHEX=%s" % _hexfeed(tmp, "%s_feed.hex" % name, L.pattern())],
                 table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
                 loop=dict(n=513, period=None, lag=0))
+
+
+#: (12-21) AV demo: where a DMX push sits after the I2S push before it (I2S pushes are 312 cycles
+#: apart, a push takes PUSH_CYC = 14: mid-way leaves ~140 cycles either side), and how much later
+#: than the twin's own top-up it is first placed (the slot is 2,664 cycles; the queue is 2 deep)
+AV_DMX_SNAP, AV_DMX_LAG = 156, 600
+#: the I2S pushes' lag (i2s_tone's 100: host_feed.vh's top-up follows each pop by a cycle or two of
+#: synchroniser jitter; the glue's replay is exact, so it lands after the pop)
+AV_I2S_LAG = 100
+
+
+def av_record(L, tmp, image=None, name=None):
+    """(12-21) THE AV DEMO'S TWO-QUEUE SCHEDULE (bench_progs.AvDemo). tb_t0 feeds queue 0 only, so
+    each lane is recorded ALONE on tb_t0 + pushlog_mon, the same words as in the combined image:
+      I2S  AvTone's image (I2STone's, lanes 1-4 parked). tb_t0's pattern holds 256 bytes and the
+           500 Hz tone is 384, so it is recorded with the 192-byte half-size pattern (48 frames at
+           the same level: SER's pops do not depend on the bytes) and the bytes are then RELABELLED
+           with the 384-byte feed, push i <- feed[i % 384] -- checked: the recorded bytes are the
+           192-byte pattern cyclically, in order.
+      DMX  AvDemo.twin (the same DMX words on lane 0 / queue 0 / uo_out[1]), the 41-byte frame;
+           checked cyclic; RETAGGED to queue 1, moved AV_DMX_LAG later, then SNAPPED to
+           AV_DMX_SNAP cycles after the I2S push before it (so no two pushes collide, the same way
+           every period).
+    -> derive's record tuple: (combined image path, merged pushes, output, [], ncyc, extra)"""
+    import bench_progs as BP
+    A = L
+    vvp = os.path.join(tmp, "t0_pushlog_av.vvp")
+    if not os.path.isfile(vvp):
+        build_logger(vvp)
+    ncyc = 3 * A.PERIOD + 6000
+    # --- I2S alone
+    half = []
+    for f in range(BP.I2STone.TONE_FRAMES):
+        v = A.TONE.TONE_A if f < BP.I2STone.TONE_FRAMES // 2 else (-A.TONE.TONE_A) & 0xFFFF
+        half += [v >> 8, v & 0xFF, v >> 8, v & 0xFF]
+    full = A.TONE.feed()
+    ti = T.write(A.GEN, tmp, "bench_avtone_rec.hex", A.TONE.image())
+    tp, tout, _rx = record(vvp, ti, ncyc, ["+PEER=8", "+FN=%d" % len(half),
+                                           "+FEEDHEX=%s" % _hexfeed(tmp, "avtone_half.hex", half)])
+    p = []
+    if [b for _k, _t, b in tp] != [half[i % len(half)] for i in range(len(tp))] or any(t for _k, t, _b in tp):
+        p.append("the I2S recording's bytes are not the 192-byte pattern cyclically on queue 0")
+    # relabelled, and LAGGED here (pushes 2.. moved AV_I2S_LAG later, `lagged`'s rule) rather than by
+    # loop_schedule's body-only lag, so the DMX pushes are placed among the I2S pushes' FINAL offsets
+    tp = [(k + (AV_I2S_LAG if i >= 2 else 0), 0, full[i % len(full)]) for i, (k, _t, _b) in enumerate(tp)]
+    # --- DMX alone (the twin)
+    fr = A.frame()
+    di = T.write(A.GEN, tmp, "bench_avdmx_rec.hex", A.twin())
+    dp, dout, _rx = record(vvp, di, ncyc, ["+PEER=8", "+FN=%d" % len(fr),
+                                           "+FEEDHEX=%s" % _hexfeed(tmp, "avdmx_frame.hex", fr)])
+    if [b for _k, _t, b in dp] != [fr[i % len(fr)] for i in range(len(dp))] or any(t for _k, t, _b in dp):
+        p.append("the DMX recording's bytes are not the frame cyclically on queue 0")
+    tk = [k for k, _t, _b in tp]
+    moved = []
+    for k, _t, b in dp:
+        t = k + AV_DMX_LAG
+        prev = [x for x in tk if x <= t]
+        t = (prev[-1] if prev else tk[0]) + AV_DMX_SNAP
+        # (the prologue's pushes are not 312 apart) clear of every push already placed, both sides
+        while any(abs(t - x) < PUSH_CYC + 2 for x in tk + [m for m, _q, _b in moved]):
+            t += PUSH_CYC
+        moved.append((t, A.Q, b))
+    if p:
+        raise RuntimeError("av_record: " + "; ".join(p))
+    pushes = sorted(tp + moved)
+    img = T.write(A.GEN, tmp, name or A.NAME, (image or A.image)())
+    extra = dict(av_i2s_pushes=len(tp), av_dmx_pushes=len(moved))
+    return img, pushes, tout + dout, [], ncyc, extra
+
+
+def av_entry(L, name, image=None):
+    """(12-21) the AV demo's entry: I2S BCLK uo_out[1] (9) -> J11 B20 (0), SD uo_out[2] (10) -> J11
+    A20 (1), WS uo_out[3] (11) -> AA20 (2) (the i2s_tone config's pins), DMX TX uio[5] -> AB18 (4),
+    all PP. LOOPED: one tone period = one DMX frame = 119,808 cycles; per loop 384 I2S + 41 DMX
+    pushes (the lags are av_record's: loop_schedule's lag 0)"""
+    return dict(gen=L.GEN, name=L.NAME,
+                record=lambda tmp: av_record(L, tmp, image, None if image is None else "bench_%s.hex" % name),
+                table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(PP, L.TX), 0, 0, 0],
+                bench_plus=[], loop=dict(n=len(L.TONE.feed()) + L.NSLOT, period=L.PERIOD, lag=0))
 
 
 #: (B26, 12-15) programs REGISTERED AT RUN TIME: name -> entry. fpga/host/loop_ws2812.py registers the

@@ -1,0 +1,290 @@
+{
+  "program": "am10_a3_strobe",
+  "config": "fpga/bench/switchboard/progs/am10_a3_strobe/config.json",
+  "config_sha256": "32551f1396aecc005b858afc5dc5f814a7518c88173808e8ee7ef38e15249edc",
+  "when": "2026-12-22T00:44:48",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/av-demo",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/wiring.py",
+      "?? fpga/bench/switchboard/progs/am01_a3_red/",
+      "?? fpga/bench/switchboard/progs/am02_c4_amber/",
+      "?? fpga/bench/switchboard/progs/am03_e4_purple/",
+      "?? fpga/bench/switchboard/progs/am04_a4_jump/",
+      "?? fpga/bench/switchboard/progs/am05_g4_white/",
+      "?? fpga/bench/switchboard/progs/am06_e4_purple/",
+      "?? fpga/bench/switchboard/progs/am07_d4_green/",
+      "?? fpga/bench/switchboard/progs/am08_c4_amber/",
+      "?? fpga/bench/switchboard/progs/am09_b3_blue/",
+      "?? fpga/bench/switchboard/progs/am10_a3_strobe/",
+      "?? fpga/bench/switchboard/progs/aminor_sequence.json",
+      "?? fpga/bench/switchboard/progs/av_blue/",
+      "?? fpga/bench/switchboard/progs/av_gradient/",
+      "?? fpga/bench/switchboard/progs/av_jump/",
+      "?? fpga/bench/switchboard/progs/av_red/",
+      "?? fpga/bench/switchboard/progs/av_white/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-22_hwsb5_av_take1.out",
+    "sha256": "7108822f5348a26780b1e252a00663c34b40c39e6f2ca643172ac1ef5060de18",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "8bfb61098f6a28cf483a97840fa459df5ffcb664f9cc4aa790e41f1de96b5172",
+  "feed_sha256": "840e17e9a0f3b62796f269345e93ee95b7159f1eeb6bfd0f5af642620b7f8af1",
+  "feed_template_sha256": "840e17e9a0f3b62796f269345e93ee95b7159f1eeb6bfd0f5af642620b7f8af1",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    37,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=PP:5, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 3.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/am01_a3_red_2026-12-22_hwsb5_take1_stream.dsl",
+    "sha256": "c396727876fdce9e107485c92c063e6ffbca2f748a60604fbe4118d9b076820a",
+    "judged": "2026-12-22T11:33:43",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "f8b409eb371f24750db5ade0d6b77db348aa549c8d1e97d19328cf8c3982ce29",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+      },
+      "commit": "ba13e3b",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
+    },
+    "samplerate_hz": 20000000.0,
+    "samples": 814364672,
+    "probes": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 4
+    },
+    "bursts": [
+      {
+        "t_ms": 33532.686,
+        "ms": 3031.177,
+        "problems": [],
+        "claim": {
+          "manifest": "fpga/bench/switchboard/progs/aminor_sequence.json",
+          "manifest_sha256": "000897884468a8912eb19ef6b2d518b1ffce11506059aad4452f6148afd55dfd",
+          "note": "A3",
+          "light": "strobe",
+          "frames_per_period": 218,
+          "freq_hz": 220.536,
+          "dmx_bytes": [
+            255,
+            255,
+            255,
+            255,
+            128,
+            0,
+            0
+          ],
+          "f_design_hz": 220.5363,
+          "f_note_hz": 220.0,
+          "design_vs_note_cents": 4.215,
+          "light_cross_checked": "bench_progs.DMX_COLOURS / DmxLight"
+        },
+        "words": 291462,
+        "ws_short_pulses_whole_stream": 450,
+        "glitch_filter_samples": 2,
+        "glitch_note": "pulses <= 2 samples dropped: Nathan's ruling 2026-12-22 (AV_GLITCH_SAMPLES: \"ya ignore the blips. in this case we solely care about the output.\")",
+        "frames": 145730,
+        "frames_startup": 109,
+        "frames_after_last_flip": 106,
+        "startup_values": [
+          "0800",
+          "FFFF"
+        ],
+        "bad_frames": 0,
+        "half_periods": 1335,
+        "half_plus_frames": [
+          109
+        ],
+        "half_minus_frames": [
+          109
+        ],
+        "half_want": [
+          109,
+          109
+        ],
+        "periods_frames": [
+          218
+        ],
+        "fs_measured_hz": 48077.101,
+        "fs_design_hz": 48076.923,
+        "fs_ppm": 3.7,
+        "frames_per_period_measured": 218.0,
+        "periods": 667,
+        "f_measured_hz": 220.5372,
+        "cents_vs_design": 0.0064,
+        "cents_vs_note": 4.222,
+        "cents_bounds": {
+          "design": 0.5,
+          "note": 10.0
+        },
+        "timebase_caveat": "f_measured is against the DSLogic's OWN timebase: its stated accuracy bounds the ppm (record it beside the result); the Pico's clock_check.py ratio board / Pico is independent of the analyser",
+        "dmx_glitches_dropped": 31,
+        "dmx": {
+          "frames_whole": 667,
+          "frames_cut": 1,
+          "lead_slots_before_first_break": 41,
+          "release_low_at_s": 36.563885,
+          "glitches": 0,
+          "quantum_ns": 50.0,
+          "quantisation": "BREAK / MAB minima less one sample (the analyser's quantum); edges within 1 sample + E1.11's 80 ns",
+          "break_us": [
+            99.95,
+            100.0
+          ],
+          "mab_us": [
+            11.95,
+            12.05
+          ],
+          "slots_per_frame": [
+            41
+          ],
+          "channels": [
+            255,
+            255,
+            255,
+            255,
+            128,
+            0,
+            0
+          ],
+          "break_to_break_us": [
+            4534.35,
+            4534.383,
+            4534.4
+          ],
+          "break_to_break_want_us": 4534.4,
+          "break_to_break_tol_samples": 11.07,
+          "bit_us_measured": 3.99982,
+          "edge_dev_max_ns": 51.6
+        },
+        "lock": {
+          "breaks": 667,
+          "offset_us": 4531.85,
+          "spread_samples": 2,
+          "limit_samples": 4
+        }
+      }
+    ],
+    "verdict": "PASS",
+    "take": {
+      "method": "one stream, many runs: the program's activity split at 0.2 s of silence; each segment placed on the PC clock by the .dsl's trigger time and matched to the record whose [when, next when) holds its start (start <= when + 2.5 s; duration within loop_ran_s + 0.25 s) -- capture_judge.cmd_take",
+      "index": 9,
+      "of": 10,
+      "records": [
+        "am01_a3_red",
+        "am02_c4_amber",
+        "am03_e4_purple",
+        "am04_a4_jump",
+        "am05_g4_white",
+        "am06_e4_purple",
+        "am07_d4_green",
+        "am08_c4_amber",
+        "am09_b3_blue",
+        "am10_a3_strobe"
+      ],
+      "segment_s": [
+        33.5327,
+        36.5639
+      ],
+      "duration_s": 3.0312,
+      "loop_ran_s": 3.01,
+      "start_after_when_s": 1.195,
+      "capture_start": "2026-12-22T00:44:15.662",
+      "cut_by_capture_start": false,
+      "cut_by_capture_end": false
+    },
+    "judged_from": "this record's worktree is wt_avdemo; the judge ran from wt_bench (its commit: judge.commit)",
+    "note": "12-22: the A-minor take (D:/PE_video/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 10 of 10)"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 3.01,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      37,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 920,
+    "img_ck": 59,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "history": [
+    {
+      "replaced": "2026-12-22T11:18:27",
+      "fields": {
+        "bitstream_sha256": null,
+        "bitstream_bytes": null
+      },
+      "note": "backfilled by capture_judge.py backfill-bitstream: the run's --bit was the relative fpga/build/pa100t_bench/pa100t_bench.bit, absent from its worktree, so bench.py stored nulls; its load log names the file the board was configured with",
+      "evidence": {
+        "load_log": "fpga/bench/switchboard/records/prog_bench_2026-12-22_hwsb5_av_take1.out",
+        "load_log_worktree": "wt_bench",
+        "load_log_sha256_lf": "7108822f5348a26780b1e252a00663c34b40c39e6f2ca643172ac1ef5060de18",
+        "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+        "bitstream_file": "D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit",
+        "bytes": 3825996,
+        "built": "2026-12-15 14:22:26",
+        "sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+        "device_and_done_high": true
+      }
+    }
+  ],
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
+}

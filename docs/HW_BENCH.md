@@ -305,6 +305,58 @@ Part: SparkFun 13021 MagJack breakout (RJ45 + magnetics) OFF the breadboard on t
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: NO wiring change from `10baset_loop` (B8, PASSED HW-SB5 12-20 run 3). The payload = bench_progs.EthHello.MESSAGE, space-padded to 46 bytes; the FCS computed on chip.
 
+### AV DEMO (12-21, the video): the chip plays a 500 Hz tone through the PCM5102A AND drives the DMX light, at the same time, one looped run -- `av_jump`
+
+Part: TWO PARTS. (1) the PCM5102A module exactly as `i2s_tone` (B6): its 6-pin header VIN GND LCK DIN BCK SCK in rows 40-45 (the 9 side holes need no pins: H1L-H4L set FLT / DEMP / XSMT / FMT). (2) ONE MAX3485 board 'RS485 V2.05' as `dmx` (B27) (5-pin header EN, VCC, RXD, TXD, GND -- labels from the CONTROLLER's side: RXD = data IN; 3-pin header GND, A, B), OFF the breadboard, its RXD (DI) now from AB18 (the sniffer DAT0), not J11 A20; a FEMALE 3-pin XLR into the light's DMX IN: 1 = GND, 2 = Data- (module B), 3 = Data+ (module A). The light on its own wall power, DMX address 001.
+
+| Row | What goes in it |
+|---|---|
+| 25 | 3V3 node: the jumper from row 40 + module VCC + module EN (EN high = always talk) |
+| 28 | GND node: the jumper from row 41 + module GND (5-pin side) + the XLR's pin 1 wire |
+| 31 | the chip's DMX data: AB18's jumper (sniffer DAT0) + module RXD (its DI) + DSLogic probe 3 |
+| 40 | VIN |
+| 41 | GND |
+| 42 | LCK (= WS) |
+| 43 | DIN |
+| 44 | BCK |
+| 45 | SCK |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 41 | GND | - |
+| 2 | J11 pin 2 3V3 | row 40 | VIN | - |
+| 3 | J11 pin 3 (B20) | row 44 | BCK | uo_out[1], push-pull out |
+| 4 | J11 pin 4 (A20, the inner pin) | row 43 | DIN | uo_out[2], push-pull out |
+| 5 | sniffer CLK (AA20) | row 42 | LCK | uo_out[3], push-pull out |
+| 6 | sniffer DAT0 (AB18) | row 31 | module RXD (DI) | uio[5], push-pull out |
+
+- **Plus, on the breadboard**:
+  - jumper: row 45 -> row 41  (SCK to GND: the DAC's 3-wire PLL mode)
+  - jumper: row 40 -> row 25  (3V3 to the MAX3485 node (module VCC + EN))
+  - jumper: row 41 -> row 28  (GND to the MAX3485 node (module GND + XLR pin 1))
+  - wire: module A -> XLR pin 3  (Data+ (not on the breadboard))
+  - wire: module B -> XLR pin 2  (Data- (not on the breadboard))
+- **DSLogic** (threshold 1.5 V; optional (both halves sim-passed in one run): THRESHOLD 1.5 V, 100 MHz, 1M samples, probes 0-3): probe 0 -> row 44, probe 1 -> row 43, probe 2 -> row 42, probe 3 -> row 31, GND -> row 41.
+- **Run, in this order**:
+  1. the light ON (wall power), its menu at DMX address 001 (A001); earbuds / the amplifier on the 3.5 mm jack, LOW volume first
+  2. run 1, jump (the base): `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/av_jump/config.json --seconds 120 --record fpga/bench/switchboard/records/av_jump_<date>.json --prog-log <program log>`
+  3. run 2, gradient: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/av_gradient/config.json --seconds 120 --record fpga/bench/switchboard/records/av_gradient_<date>.json --prog-log <program log>`
+  4. run 3, red: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/av_red/config.json --seconds 120 --record fpga/bench/switchboard/records/av_red_<date>.json --prog-log <program log>`
+  5. run 4, blue: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/av_blue/config.json --seconds 120 --record fpga/bench/switchboard/records/av_blue_<date>.json --prog-log <program log>`
+  6. run 5, white: `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/av_white/config.json --seconds 120 --record fpga/bench/switchboard/records/av_white_<date>.json --prog-log <program log>`
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/av_jump/config.json --record <that record>`.
+
+- **Power**: VIN (row 40) <- J11 pin 2 (3V3); GND (row 41) <- J11 pin 1 (as `i2s_tone`); the MAX3485 from rows 40 / 41 by two jumpers (rows 25 / 28); the light from the wall, its DMX ground only shared (XLR pin 1).
+- **Pull-ups**: none: every chip pin push-pull; the MAX3485 has its own 120 ohm and bias resistors. Module TXD and its 3-pin GND: nothing. Rows 26-27, 29-30, 32-39 empty.
+- **Before power**: first power-up: both modules on J11 3V3, nothing else connected: the board's 3V3 must stay up (its power LED) -- no hidden short.
+- **Before power**: PCM5102A jumpers: FMT (H4L) = L (I2S), XSMT (H3L) = H (unmuted), FLT (H1L) = L, DEMP (H2L) = L.
+- **Before power**: the MAX3485's EN on row 25 (3V3): EN low would make it listen, and nothing reaches the light.
+- **Before power**: XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it).
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: ONE image (bench_progs.AvDemo): lane 0 = I2STone's I2S lane (48.08 kHz, BCK 1.538 MHz), the tone 500.8 Hz square at -24.1 dBFS (96 frames a period); lane 1 = DMX on uio[5] -> AB18: BREAK 100 us, MAB 12 us, the start code + 40 channels, one frame a loop (break-to-break 1.997 ms, ~500 frames a second). The loop = 119,808 cycles, 384 I2S + 41 DMX feed entries. Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): jump 255 0 0 0 0 185 128 (mode 161-210, the light's own colour jumps), gradient 255 0 0 0 0 85 128, red 255 255 0 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0. The same image for all five; only the DMX bytes differ. The colour check is a PHONE PHOTO per run.
+
 ### B1 SPI flash JEDEC ID (HW-10) -- `spiflash`
 
 Part: Winbond W25Q128JV on the bench's 6-pin breakout: silkscreen VCC, CS, D0, GND, SLK, D1 (D0 = DO, D1 = DI); /WP and /HOLD tied on the breakout. Its six pins in rows 25-30 in that order -- check the order against the silkscreen before plugging it in.

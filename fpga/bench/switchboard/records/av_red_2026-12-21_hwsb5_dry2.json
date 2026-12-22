@@ -1,0 +1,111 @@
+{
+  "program": "av_red",
+  "config": "fpga/bench/switchboard/progs/av_red/config.json",
+  "config_sha256": "e3f064d8a59ce5314b6b6ddc72a5a443d73e075171dda9d0bfc31c3349305a2f",
+  "when": "2026-12-21T22:21:47",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/av-demo",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/wiring.py",
+      "?? fpga/bench/switchboard/progs/av_blue/",
+      "?? fpga/bench/switchboard/progs/av_gradient/",
+      "?? fpga/bench/switchboard/progs/av_jump/",
+      "?? fpga/bench/switchboard/progs/av_red/",
+      "?? fpga/bench/switchboard/progs/av_white/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "prog_bench_2026-12-21_hwsb5_reload_av.out",
+    "sha256": "6fa35d4bfd61e7dd150a4f078d9b3004292056964192985d6c2c43bedeb30d1b",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "3291010a75531aa0c85fac7966a2de7c859aa10ce6307194cae7a0c99cf55212",
+  "feed_sha256": "281d0b537cf83872fad0fd56f7fdb7b0e58a2adade939c26b8ee1ec454802f77",
+  "feed_template_sha256": "281d0b537cf83872fad0fd56f7fdb7b0e58a2adade939c26b8ee1ec454802f77",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    37,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=PP:5, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 30.0,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 30.01,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      37,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 432,
+    "img_ck": 85,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "history": [
+    {
+      "replaced": "2026-12-22T11:18:27",
+      "fields": {
+        "bitstream_sha256": null,
+        "bitstream_bytes": null
+      },
+      "note": "backfilled by capture_judge.py backfill-bitstream: the run's --bit was the relative fpga/build/pa100t_bench/pa100t_bench.bit, absent from its worktree, so bench.py stored nulls; its load log names the file the board was configured with",
+      "evidence": {
+        "load_log": "fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_reload_av.out",
+        "load_log_worktree": "wt_bench",
+        "load_log_sha256_lf": "6fa35d4bfd61e7dd150a4f078d9b3004292056964192985d6c2c43bedeb30d1b",
+        "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+        "bitstream_file": "D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit",
+        "bytes": 3825996,
+        "built": "2026-12-15 14:22:26",
+        "sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+        "device_and_done_high": true
+      }
+    }
+  ]
+}
