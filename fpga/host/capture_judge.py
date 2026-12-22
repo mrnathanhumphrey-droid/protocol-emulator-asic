@@ -7,8 +7,11 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1), rs485, nec_rx, servo): straight from the raw
-      edge times at the analyser's own rate -- no re-sampling, so a long window costs nothing.
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1), rs485, nec_rx, servo; (12-22) uart_hello,
+      dmx + B27's colour set): straight from the raw edge times at the analyser's own rate -- no
+      re-sampling, so a long window costs nothing.
+  AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
+      (read_dsl_i2s) and the DMX light, against the step's row of the sequence manifest (judge_av).
   clockout (B16): the .dsl's blocks streamed one at a time, only the clock pin's edges kept
       (bounded: at most CLOCK_EDGE_CAP_X x the edges a 1 kHz clock makes): every whole period's
       statistics, the mean frequency and its ppm against the ANALYSER'S OWN timebase.
@@ -44,6 +47,12 @@ Usage:
         re-judge a record's capture with this judge (its config at the record's own table)
   python fpga/host/capture_judge.py rejudge-pitw <record.json> [--note TEXT] [--old-judge-commit TEXT]
         a PIT-width record's stored chip store re-judged by bench.pitw_verdict's current steps
+  python fpga/host/capture_judge.py take <capture.dsl> <record.json> [<record.json> ...] [--note TEXT] [--dry]
+        (12-22) ONE STREAM, MANY RUNS (a filmed take): the stream segmented and each segment matched to
+        its record by time (TAKE_METHOD), each judged by its record's program and attached
+  python fpga/host/capture_judge.py backfill-bitstream <record.json> ... --bit <file.bit> --expect-sha256 <sha>
+        [--log-dir DIR] [--dry]   (12-22) a record's null bitstream_sha256 / _bytes from its own load log
+        (backfill_bitstream: every check, the evidence into history)
   python fpga/host/capture_judge.py selftest
 PASS (one capture): at least one burst, and every burst passes the program's judge.
 """
@@ -88,19 +97,34 @@ def sha256(path):
     return h.hexdigest()
 
 
-def rel(path):
+def rel(path, root=None):
+    """the path relative to `root` (default: this judge's worktree), '/'-separated"""
     try:
-        r = os.path.relpath(os.path.abspath(path), ROOT)
+        r = os.path.relpath(os.path.abspath(path), root or ROOT)
     except ValueError:
         return os.path.basename(path)
     return os.path.basename(path) if r.startswith("..") else r.replace(os.sep, "/")
 
 
-def in_repo(path):
+def in_repo(path, root=None):
     try:
-        return not os.path.relpath(os.path.abspath(path), ROOT).startswith("..")
+        return not os.path.relpath(os.path.abspath(path), root or ROOT).startswith("..")
     except ValueError:
         return False
+
+
+def repo_root(path):
+    """(12-22) the git worktree that holds `path` (its nearest ancestor with a .git entry), else ROOT.
+    A record of ANOTHER worktree (e.g. a2/av-demo's) links its capture and config relative to ITS
+    worktree, judged by this file (its judge identity says which code judged)"""
+    d = os.path.dirname(os.path.abspath(path))
+    while True:
+        if os.path.exists(os.path.join(d, ".git")):
+            return d
+        nd = os.path.dirname(d)
+        if nd == d:
+            return ROOT
+        d = nd
 
 
 def git(*args):
@@ -127,9 +151,11 @@ def dsl_header(z):
     hdr = z.read("header").decode()
     m = re.search(r"samplerate = ([\d.]+) (k|M|G)?Hz", hdr)
     sr = float(m.group(1)) * {"k": 1e3, "M": 1e6, "G": 1e9, None: 1}[m.group(2)]
+    tt = re.search(r"trigger time = (\d+)", hdr)
     return dict(sr=sr, nblk=int(re.search(r"total blocks = (\d+)", hdr).group(1)),
                 nprobe=int(re.search(r"total probes = (\d+)", hdr).group(1)),
-                total=int(re.search(r"total samples = (\d+)", hdr).group(1)))
+                total=int(re.search(r"total samples = (\d+)", hdr).group(1)),
+                trigger_ms=int(tt.group(1)) if tt else None)
 
 
 class EdgeLimit(Exception):
@@ -454,7 +480,9 @@ def uart_frames(e, l0, lo, hi, T, n):
     while i < len(F):
         f = int(F[i])
         if f < t_ok:
-            i = int(np.searchsorted(F, t_ok, side="left"))
+            # (12-22) INTEGER keys: a float key makes numpy cast the whole int64 array per call (a 2 M
+            # edge capture went quadratic); F >= t_ok == F >= ceil(t_ok), e > x == e > floor(x)
+            i = int(np.searchsorted(F, int(np.ceil(t_ok)), side="left"))
             continue
         k = int(np.searchsorted(e, f, side="right"))          # e[k - 1] == f
         nxt = int(e[k]) if k < len(e) else n
@@ -471,7 +499,7 @@ def uart_frames(e, l0, lo, hi, T, n):
             break
         lv = level(e, l0, np.floor(f + offs).astype(np.int64))
         frames.append((f, int(sum(int(lv[j]) << j for j in range(8))), int(lv[8])))
-        k1 = int(np.searchsorted(e, f + 9.75 * T, side="right"))
+        k1 = int(np.searchsorted(e, int(np.floor(f + 9.75 * T)), side="right"))
         off = (e[k:k1] - f).astype(np.float64)
         ms.append(np.round(off / T))
         offl.append(off)
@@ -679,13 +707,24 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     if stray:
         p.append("%d SCK edge(s) while CS is high" % stray)
     rr = inb(er[dr == 1])
-    if frames and not len(rr) and int(level(er, lr, frames[0][0] - 1)) == 1 and a0 == int(min(
-            x[0] for x in (es, ec, er) if len(x))):
+    # (12-22) THE RULE IS "READY up before the first CS fall": only READY's edges BEFORE that fall decide.
+    # Edges after the last frame (a run's release: 10-190 ns pulses on 12-21's captures, 2 ms after the
+    # sixth frame) are counted, not judged -- they had defeated the already-high case below
+    if frames:
+        late = inb(er)[inb(er) > frames[-1][1]]
+        if len(late):
+            det["ready_edges_after_last_frame"] = int(len(late))
+        rr_pre = rr[rr < frames[0][0]]
+        fall_pre = inb(er[dr == 0])
+        fall_pre = fall_pre[fall_pre < frames[0][0]]
+    # no READY edge before the first CS fall and high there == high since the capture opened (MISO moving
+    # at the capture's first samples had defeated the old "first edge of the burst" test)
+    if frames and not len(rr_pre) and not len(fall_pre) and int(level(er, lr, frames[0][0] - 1)) == 1:
         det["ready"] = "already high when the capture opened (its rise not captured)"
-    elif not len(rr) or (frames and rr[0] > frames[0][0]):
+    elif not len(rr) or (frames and (not len(rr_pre) or int(level(er, lr, frames[0][0] - 1)) != 1)):
         p.append("READY did not rise before the first CS fall")
     elif frames:
-        det["ready_to_first_cs_us"] = round((frames[0][0] - rr[0]) / sr * 1e6, 2)
+        det["ready_to_first_cs_us"] = round((frames[0][0] - rr_pre[-1]) / sr * 1e6, 2)
     rec = cfg.get("_record") or {}
     if mosi_cap and rec.get("pc_bytes") is not None and rec.get("pc_bytes") != "":
         det["chip_mosi_equal_wire"] = bytes.fromhex(rec["pc_bytes"]) == bytes(mosi)   # information
@@ -885,6 +924,229 @@ def j_servo(sr, ed, a0, b0, n, cfg):
                    period_us_mean=round(float(per.mean()) / sr * 1e6, 2) if len(per) else None, quantum_ns=_ns(1, sr))
 
 
+# ------------------------------------------------------------------ (12-22) the video programs
+# uart_hello, dmx / dmx_<colour> (B27's colour set) and the A-minor AV steps (am01..am10, a2/av-demo):
+# each judged off the wire against the program's OWN design (bench_progs' class, or for the AV steps
+# the sequence manifest beside their configs -- see judge_av)
+
+def j_uart_hello(sr, ed, a0, b0, n, cfg):
+    """(12-22) THE VIDEO'S UART HELLO (bench_progs.UartHello): the lane's TX (chip pin 8 -> J11 A20)
+    decoded off the wire at the chip's bit time T = 521 cycles (60 MHz / 521 = 115,163 baud):
+    every frame's stop bit 1 (framing errors 0); the text == UartHello.MESSAGE repeated (every whole
+    line exact); frames back to back on the 10-bit grid within the lane's certified Rr (14 cycles)
+    + the analyser's quantum; the measured bit time within UART_RATE_TOL of 521 cycles; no glitch;
+    >= 2 whole messages. THE CAPTURE'S OPENING: a capture opened mid-stream (its first edge within
+    one frame of sample 0) may start on a data bit's fall -- 8N1 back to back re-frames itself
+    within a few frames: every frame up to the first message boundary after the last framing error
+    in the first two messages is DROPPED, counted (dropped_lead_frames), never judged. A run whose
+    start is in the capture must open on the message's first byte (silicon fix #8: no leading 00)."""
+    import bench_progs as BP
+    U = BP.UartHello
+    pin = _pin(cfg, U.PIN, ("PP",))
+    if pin not in ed:
+        return ["the UART TX (board pin %s) has no probe in the map" % pin], {}
+    e, l0 = ed[pin]
+    Tc = 521                                         # UartHello.T(): uart_tx.T_NOMINAL (asserted == 521)
+    T = Tc * sr / CHIP_HZ
+    dec = uart_frames(e, l0, a0, b0, T, n)
+    fr = dec["frames"]
+    M = U.MESSAGE
+    p = []
+    opened_mid = a0 < 11 * T
+    drop = 0
+    if opened_mid and fr:
+        bad = [i for i, (_f, _d, s) in enumerate(fr[:2 * len(M)]) if not s]
+        k = (bad[-1] + 1) if bad else 0
+        got = bytes(d for _f, d, _s in fr)
+        # the first message boundary at or after k: the byte after a LF that is followed by M's head
+        j = got.find(b"\n" + M[:8], max(0, k - 1))
+        drop = (j + 1) if j >= 0 else len(fr)
+        fr = fr[drop:]
+    got = bytes(d for _f, d, _s in fr)
+    ferr = [i for i, (_f, _d, s) in enumerate(fr) if not s]
+    det = dict(bytes=len(got), dropped_lead_frames=drop, capture_opened_mid_stream=opened_mid,
+               framing_errors=len(ferr), glitches=len(dec["glitches"]), breaks=len(dec["breaks"]),
+               quantum_ns=_ns(1, sr))
+    if ferr:
+        p.append("%d framing error(s) (stop bit 0) at frames %s" % (len(ferr), ferr[:4]))
+    if dec["glitches"]:
+        p.append("%d glitch(es) at %s ms" % (len(dec["glitches"]), [round(g / sr * 1e3, 3) for g in dec["glitches"][:4]]))
+    if dec["breaks"]:
+        p.append("%d BREAK(s) on the line" % len(dec["breaks"]))
+    if dec["T_fit"]:
+        det.update(bit_cycles_measured=round(dec["T_fit"] / sr * CHIP_HZ, 4), baud_measured=round(sr / dec["T_fit"], 1),
+                   vs_design_ppm=round((dec["T_fit"] / T - 1) * 1e6, 1), edge_dev_max_ns=_ns(dec["dev_max"], sr))
+        if abs(dec["T_fit"] / T - 1) > UART_RATE_TOL:
+            p.append("bit time %.2f cycles, the lane's is %d: beyond %g %%" % (dec["T_fit"] / sr * CHIP_HZ, Tc, UART_RATE_TOL * 100))
+        lim = max(1.5, 0.05 * dec["T_fit"])
+        if dec["dev_max"] > lim:
+            p.append("an edge %s ns off its bit boundary, want <= %s ns" % (_ns(dec["dev_max"], sr), _ns(lim, sr)))
+    # the text: from the message's first byte (a mid-stream opening was cut back to a message boundary)
+    if not fr:
+        p.append("no frame on the line")
+        return p, det
+    want = (M * (len(got) // len(M) + 1))[:len(got)]
+    if got != want:
+        k = next(i for i in range(len(got)) if got[i] != want[i])
+        p.append("byte %d is %r, the message has %r (%d bytes differ)"
+                 % (k, got[k:k + 1], want[k:k + 1], sum(1 for a, b in zip(got, want) if a != b)))
+    lines = got.split(b"\n")
+    whole = lines[:-1]
+    exact = sum(1 for ln in whole if ln + b"\n" == M)
+    det.update(lines_whole=len(whole), lines_exact=exact, first=got[:len(M)].decode("latin-1"))
+    if len(whole) < 2:
+        p.append("%d whole lines, want >= 2" % len(whole))
+    # back to back on the 10-bit grid: the lane's Rr + both starts' quantum
+    st = np.array([f for f, _d, _s in fr], np.float64)
+    if len(st) > 1:
+        dev = np.abs(np.diff(st) - 10 * T)
+        lim = U.RR * sr / CHIP_HZ + 2             # + 2 samples: both starts quantise
+        det.update(start_dev_max_cycles=round(float(dev.max()) / sr * CHIP_HZ, 2),
+                   start_dev_limit_cycles=round(lim / sr * CHIP_HZ, 2))
+        if dev.max() > lim:
+            i = int(np.argmax(dev))
+            p.append("frame %d starts %.1f cycles off the 10-bit grid > Rr %d + the quantum"
+                     % (i + 1, float(dev[i]) / sr * CHIP_HZ, U.RR))
+    return p, det
+
+
+DMX_BAUD = 250000
+#: E1.11's BREAK / MAB minima (test/run_dmx.E111_NS: 92 us / 12 us) less ONE SAMPLE: the chip's MAB is
+#: 720 cycles = 12.000 us exactly, and an edge pair quantises by up to a sample (20 MHz: 50 ns)
+DMX_QUANT_NOTE = "BREAK / MAB minima less one sample (the analyser's quantum); edges within 1 sample + E1.11's 80 ns"
+
+
+def dmx_frames(e, l0, a0, b0, n, sr):
+    """the DMX512 frames on an idle-high line between samples a0..b0: uart_frames at 4 us a bit (8N2:
+    the 2nd stop at 10.5 T read here), grouped by BREAK (a low >= BREAK_BITS bits). -> dict(frames
+    [dict(brk_s, break_us, mab_us, slots [bytes], stop2_bad, cut)], lead (slots before the first
+    BREAK), glitches, T_fit, dev_max)"""
+    T = sr / DMX_BAUD
+    # THE RUN'S RELEASE: the window's last edge a fall with no rise after it by b0 (the chip stopped,
+    # the pin left low) is no BREAK. The slot it interrupts is the stop's casualty: decoding ends one
+    # slot (11 bits) before it; the frame it ends is cut (judged as far as it got); its time reported
+    e = np.asarray(e, np.int64)
+    i0, i1 = int(np.searchsorted(e, a0, side="left")), int(np.searchsorted(e, b0, side="right"))
+    release = None
+    if i1 > i0 and ((l0 + i1) & 1) == 0 and (i1 >= len(e) or e[i1] > b0):
+        release = int(e[i1 - 1])
+    hi = b0 if release is None else int(release - 11 * T)
+    dec = uart_frames(e, l0, a0, hi, T, n)
+    fr, brk = dec["frames"], dec["breaks"]
+    bt = [int(t) for t, _l in brk]
+    out, lead = [], []
+    j = 0
+    for k, b in enumerate(bt):
+        kk = int(np.searchsorted(e, b, side="right"))
+        bend = int(e[kk]) if kk < len(e) else n
+        nxt = bt[k + 1] if k + 1 < len(bt) else None
+        while j < len(fr) and fr[j][0] < b:
+            lead.append(fr[j])
+            j += 1
+        mine = []
+        while j < len(fr) and (nxt is None or fr[j][0] < nxt):
+            mine.append(fr[j])
+            j += 1
+        s2 = [i for i, (f, _d, _s) in enumerate(mine) if int(level(e, l0, np.array([int(f + 10.5 * T)]))[0]) != 1]
+        out.append(dict(brk=b, break_us=round((bend - b) / sr * 1e6, 3),
+                        mab_us=round((mine[0][0] - bend) / sr * 1e6, 3) if mine else None,
+                        slots=bytes(d for _f, d, _s in mine), stop_bad=[i for i, (_f, _d, s) in enumerate(mine) if not s],
+                        stop2_bad=s2, cut=nxt is None))
+    if not bt:
+        lead = list(fr)
+    return dict(frames=out, lead=len(lead), glitches=dec["glitches"], T_fit=dec["T_fit"], dev_max=dec["dev_max"],
+                release=release)
+
+
+def dmx_check(sr, dec, want, period_cyc=None, min_frames=2, last_whole_ok=True):
+    """the frames dmx_frames read against the design: every WHOLE frame (BREAK to the next BREAK)
+    == `want` (start code + slots), stop bits 1 and 1, BREAK >= 92 us and MAB >= 12 us (less a
+    sample), break-to-break == period_cyc (+- 2 samples + clock.SOURCE_PPM) if given, else >= E1.11's
+    1.204 ms; bit time within UART_RATE_TOL of 4 us; every edge within 1 sample + 80 ns of its grid;
+    no glitch; >= min_frames whole frames. The frame after the LAST BREAK (the run stopped in it) is
+    judged only as far as it got: its slots a prefix of `want`. -> (problems, details)"""
+    import clock
+    import run_dmx as D
+    p = []
+    fr = dec["frames"]
+    whole = [f for f in fr if not f["cut"]]
+    q_us = 1e6 / sr
+    for i, f in enumerate(fr):
+        tag = "frame %d (%.3f s)" % (i, f["brk"] / sr)
+        if f["break_us"] * 1e3 < D.E111_NS["break"] - 1e9 / sr:
+            p.append("%s: BREAK %.2f us < 92 us" % (tag, f["break_us"]))
+        if f["mab_us"] is not None and f["mab_us"] * 1e3 < D.E111_NS["mab"] - 1e9 / sr:
+            p.append("%s: MAB %.3f us < 12 us (less a sample)" % (tag, f["mab_us"]))
+        if f["stop_bad"] or f["stop2_bad"]:
+            p.append("%s: stop bit 0 at slots %s / 2nd stop at %s" % (tag, f["stop_bad"][:4], f["stop2_bad"][:4]))
+        got = f["slots"]
+        if not f["cut"]:
+            if got != want:
+                k = next((j for j in range(min(len(got), len(want))) if got[j] != want[j]), min(len(got), len(want)))
+                p.append("%s: %d slots read (want %d)%s" % (tag, len(got), len(want), "" if k >= min(len(got), len(want))
+                         else "; slot %d is %02X, the frame has %02X" % (k, got[k], want[k])))
+        elif got != want[:len(got)] or len(got) > len(want):
+            p.append("%s (cut by the run's end): its %d slots are not the frame's head" % (tag, len(got)))
+        if len(p) > 12:
+            p.append("... (more)")
+            break
+    btb = np.diff([f["brk"] for f in fr]).astype(np.float64) if len(fr) > 1 else np.zeros(0)
+    det = dict(frames_whole=len(whole), frames_cut=len(fr) - len(whole), lead_slots_before_first_break=dec["lead"],
+               release_low_at_s=None if dec.get("release") is None else round(dec["release"] / sr, 6),
+               glitches=len(dec["glitches"]), quantum_ns=_ns(1, sr), quantisation=DMX_QUANT_NOTE)
+    if fr:
+        det.update(break_us=[min(f["break_us"] for f in fr), max(f["break_us"] for f in fr)],
+                   mab_us=[min(f["mab_us"] for f in fr if f["mab_us"] is not None),
+                           max(f["mab_us"] for f in fr if f["mab_us"] is not None)] if any(f["mab_us"] for f in fr) else None,
+                   slots_per_frame=sorted(set(len(f["slots"]) for f in whole)),
+                   channels=list(whole[0]["slots"][1:8]) if whole else None)
+    if len(btb):
+        det["break_to_break_us"] = [round(float(btb.min()) / sr * 1e6, 3), round(float(btb.mean()) / sr * 1e6, 3),
+                                    round(float(btb.max()) / sr * 1e6, 3)]
+        if period_cyc is not None:
+            want_s = period_cyc / CHIP_HZ * sr
+            tol = 2 + clock.SOURCE_PPM["fpga"] * 1e-6 * want_s
+            det.update(break_to_break_want_us=round(period_cyc / CHIP_HZ * 1e6, 3), break_to_break_tol_samples=round(tol, 2))
+            if np.abs(btb - want_s).max() > tol:
+                p.append("break-to-break %s us, the program's period is %.3f us (+- %.2f samples)"
+                         % (det["break_to_break_us"], period_cyc / CHIP_HZ * 1e6, tol))
+        elif btb.min() / sr * 1e9 < 1204000:
+            p.append("break-to-break %.1f us < E1.11's 1204 us" % (btb.min() / sr * 1e6))
+    if dec["T_fit"]:
+        det.update(bit_us_measured=round(dec["T_fit"] / sr * 1e6, 5), edge_dev_max_ns=_ns(dec["dev_max"], sr))
+        if abs(dec["T_fit"] / (sr / DMX_BAUD) - 1) > UART_RATE_TOL:
+            p.append("bit time %.4f us, want 4 us within %g %%" % (dec["T_fit"] / sr * 1e6, UART_RATE_TOL * 100))
+        lim = 1 + D.TOL / CHIP_HZ * sr
+        if dec["dev_max"] > lim:
+            p.append("an edge %s ns off its bit grid > %s ns (1 sample + E1.11's 80 ns)" % (_ns(dec["dev_max"], sr), _ns(lim, sr)))
+    if dec["glitches"]:
+        p.append("%d glitch(es) at %s s" % (len(dec["glitches"]), [round(g / sr, 4) for g in dec["glitches"][:4]]))
+    if len(whole) < min_frames:
+        p.append("%d whole DMX frames, want >= %d" % (len(whole), min_frames))
+    return p, det
+
+
+def dmx_class(prog):
+    """bench_progs' class of a B27 colour program: dmx = DmxLight (red), dmx_<c> = DMX_SET's"""
+    import bench_progs as BP
+    return BP.DmxLight if prog == "dmx" else BP.DMX_SET.get(prog)
+
+
+def j_dmx(sr, ed, a0, b0, n, cfg):
+    """(12-22) B27's DMX COLOUR SET (dmx = red, dmx_green .. dmx_audio): the TX (chip pin 9 -> J11 A20)
+    decoded off the wire (dmx_frames) and judged by dmx_check against the program's own frame
+    (bench_progs.DmxLight / DMX_SET[prog].frame(): 513 slots, start code 00, the colour's CHANNELS)"""
+    C = dmx_class(cfg["program"])
+    pin = _pin(cfg, C.PIN, ("PP",))
+    if pin not in ed:
+        return ["the DMX TX (board pin %s) has no probe in the map" % pin], {}
+    e, l0 = ed[pin]
+    dec = dmx_frames(e, l0, a0, b0, n, sr)
+    p, det = dmx_check(sr, dec, bytes(C.frame()))
+    det["want_channels"] = list(C.CHANNELS)
+    return p, det
+
+
 #: program -> (gap_s between bursts, judge) -- the EDGE judges
 def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
     """(B26, 12-15) THE FULL LOOP's speak run: BOTH wires -- J11 B20 (the Pico's frames, board pin 0) and
@@ -903,6 +1165,10 @@ EDGE_SPECS = {
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
     "loop_ws2812": (2.0, j_loop_ws2812),
+    "uart_hello": (0.2, j_uart_hello),
+    # (12-22) B27's colour set: bench_progs.DmxLight + DMX_SET (the selftest holds the names to DMX_SET's keys)
+    **{k: (0.2, j_dmx) for k in ("dmx", "dmx_green", "dmx_blue", "dmx_white", "dmx_purple", "dmx_amber",
+                                 "dmx_strobe", "dmx_audio")},
 }
 
 
@@ -1030,6 +1296,450 @@ def judge_clockout(cap, cfg, pmap, quiet=False):
                 verdict="PASS" if not p else "FAIL")
 
 
+# ------------------------------------------------------------------ (12-22) the A-minor AV steps, streamed
+#: THE AV PROGRAMS' DESIGN (a2/av-demo's fpga/sim/bench_progs.AvDemo / AvTone / AmStep, 12-21; not on
+#: this branch yet): lane 0 = I2STone's I2S lane UNCHANGED (BCLK chip 9 -> J11 B20, SD chip 10 -> J11
+#: A20, WS chip 11 -> AA20; 16-bit words MSB first, WS one bit before the MSB, left = WS low; a frame
+#: = I2STone.FRAME = 1248 cycles), the tone a square wave of N frames a period (the first N // 2 frames
+#: +TONE_A, the rest -TONE_A, both channels); lane 1 = DMX512 on chip uio[5] (5) -> AB18, a SHORT
+#: frame (start code + 40 channels = 41 slots) once per tone period: break-to-break == N x 1248.
+AV_TONE_A = 0x0800
+AV_NSLOT = 41
+AV_PINS = dict(BCK=9, SD=10, WS=11, DMX=5)
+#: the per-step claim: the sequence manifest the configs were exported with (progs/aminor_sequence.json,
+#: one row per program: note, freq_hz, frames_per_period, light, dmx_bytes) -- the same file
+#: D:\PE_video\take_av.ps1 read to label each step on screen; its sha256 goes into the record
+AV_MANIFEST = "aminor_sequence.json"
+#: the measured pitch against the design's (fS / N): the board oscillator (clock.SOURCE_PPM 100 ppm =
+#: 0.17 cents) and the analyser's timebase (DSLogic, same order) bound it; 0.5 cents is that with margin
+AV_CENTS_DESIGN = 0.5
+#: the design's pitch against equal temperament (A4 = 440 Hz): AmStep.CENTS_MAX
+AV_CENTS_TRUE = 10.0
+#: a tone-period start to the DMX BREAK that follows it: one program, one loop -> a CONSTANT offset;
+#: its spread within this many samples (edge quantum + WS-rise granularity)
+AV_LOCK_SAMPLES = 4
+_NOTE_SEMI = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
+
+
+def note_hz(note):
+    """equal temperament from the NAME alone (A4 = 440): 'A3' -> 220.0, 'C4' -> 261.626"""
+    m = re.match(r"^([A-G])(#?)(-?\d)$", note)
+    semi = _NOTE_SEMI[m.group(1)] + (1 if m.group(2) else 0) + 12 * (int(m.group(3)) - 4)
+    return 440.0 * 2 ** (semi / 12.0)
+
+
+def is_av(cfg):
+    return bool(re.match(r"^am\d\d_", cfg.get("program") or ""))
+
+
+def av_step(cfg):
+    """the program's row of the sequence manifest beside its config -> (row, manifest path, sha256)"""
+    cp = cfg.get("_config_path")
+    if not cp:
+        return None, None, None
+    mp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(cp))), AV_MANIFEST)
+    if not os.path.exists(mp):
+        return None, mp, None
+    rows = [r for r in json.load(open(mp, encoding="utf-8"))["steps"] if r.get("prog") == cfg["program"]]
+    with open(mp, "rb") as fh:
+        h = hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+    return (rows[0] if len(rows) == 1 else None), mp, h
+
+
+_I2S_CACHE = {}
+#: (2026-12-22, NATHAN'S RULING: "ya ignore the blips. in this case we solely care about the output.") pulses
+#: of <= 2 SAMPLES (50 / 100 ns at 20 MHz) on the AV probes (BCK / SD / WS via the streamed WS fill; DMX via
+#: deglitch) are dropped before the AV judge sees them. THE EVIDENCE (the A-minor take, 12-22 00:44,
+#: stream_capture_004415): 450 one-sample highs on WS (AA20), 444 of them within 2 samples of a DMX (AB18)
+#: edge -- probe / breadboard coupling from the DMX line, not the chip: the chip's WS is a LEVEL op and
+#: cannot make a 50 ns pulse; and 31 one-sample pulses on DMX itself. APPLIES TO the 20 MHz AV stream
+#: captures ONLY (the rule's `sr`): any other sample rate is judged unfiltered. A pulse of 3 samples or more
+#: is NOT dropped (the selftest's must-fire: a 3-sample WS glitch on a BCK rise goes RED). The counts go
+#: into the record (ws_short_pulses_whole_stream, dmx_glitches_dropped).
+AV_GLITCH_SAMPLES = {"am": dict(samples=2, sr=20e6)}
+
+
+def read_dsl_i2s(path, pbck, psd, pws, ws_glitch=0):
+    """STREAMED I2S: per .dsl block, BCK's rises -> SD and WS sampled there; words assembled across
+    blocks: a word starts at the rise where WS changes, its 16 bits are the 16 rises after it (MSB
+    first, I2S: WS one bit before the MSB). -> (sr, n, dict(t = the WS-change rise's sample, ch = WS
+    (0 left), nb = rises to the next WS change, val = the 16-bit word, -1 if nb != 16)). Only the
+    words are kept (~10 bytes each): a 40 s stream at 20 MHz is ~4 M words, never the 120 M BCK edges"""
+    st = os.stat(path)
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns, pbck, psd, pws, ws_glitch)
+    if key in _I2S_CACHE:
+        return _I2S_CACHE[key]
+    z = zipfile.ZipFile(path)
+    h = dsl_header(z)
+    for pr in (pbck, psd, pws):
+        if pr >= h["nprobe"]:
+            raise ValueError("probe %d not in the capture (%d probes)" % (pr, h["nprobe"]))
+    W = 1 << np.arange(15, -1, -1)
+    ct, cs, cw = np.zeros(0, np.int64), np.zeros(0, np.uint8), np.zeros(0, np.uint8)
+    out_t, out_ch, out_nb, out_v = [], [], [], []
+    base, prev, nglitch = 0, None, 0
+    for b in range(h["nblk"]):
+        rd = lambda pr: np.unpackbits(np.frombuffer(z.read("L-%d/%d" % (pr, b)), np.uint8), bitorder="little")
+        k = rd(pbck)
+        r = np.nonzero((k[1:] == 1) & (k[:-1] == 0))[0] + 1
+        if prev == 0 and k[0] == 1:
+            r = np.concatenate(([0], r))
+        prev = int(k[-1])
+        nb_ = len(k)
+        del k
+        s = rd(psd)[r]
+        wf = rd(pws)
+        # WS's short highs / lows counted (and, only under a ruling, filled): runs of <= ws_glitch_n samples
+        dw = np.nonzero(np.diff(wf))[0]
+        if len(dw) > 1:
+            short = np.nonzero(np.diff(dw) <= max(1, ws_glitch))[0]
+            nglitch += len(short)
+            if ws_glitch:
+                for i in short:
+                    wf[dw[i] + 1:dw[i + 1] + 1] = wf[dw[i]]
+        w = wf[r]
+        del wf
+        ct = np.concatenate((ct, r.astype(np.int64) + base))
+        cs = np.concatenate((cs, s))
+        cw = np.concatenate((cw, w))
+        base += nb_
+        c = np.nonzero(cw[1:] != cw[:-1])[0] + 1          # the first rise at the new WS
+        if len(c) < 2:
+            continue
+        st, en = c[:-1], c[1:]
+        nbits = en - st
+        ok = nbits == 16
+        v = np.full(len(st), -1, np.int64)
+        if ok.any():
+            idx = st[ok][:, None] + 1 + np.arange(16)[None, :]
+            v[ok] = (cs[idx].astype(np.int64) * W).sum(axis=1)
+        out_t.append(ct[st])
+        out_ch.append(cw[st].astype(np.int8))
+        out_nb.append(nbits.astype(np.int32))
+        out_v.append(v.astype(np.int32))
+        keep = c[-1] - 1             # ONE rise before the last change: the next pass must SEE that change
+        ct, cs, cw = ct[keep:], cs[keep:], cw[keep:]
+    cat = lambda xs, dt: np.concatenate(xs) if xs else np.zeros(0, dt)
+    res = (h["sr"], base, dict(t=cat(out_t, np.int64), ch=cat(out_ch, np.int8), nb=cat(out_nb, np.int32),
+                                val=cat(out_v, np.int32), ws_glitches=nglitch, ws_glitch_filled=ws_glitch))
+    _I2S_CACHE[key] = res
+    return res
+
+
+def av_activity(cap, cfg, pmap):
+    """the sample spans where the AV step's WS words run (a take's segmentation): the words' times,
+    split where none comes for TAKE_GAP_S"""
+    pins = {k: _pin(cfg, v, ("PP",)) for k, v in AV_PINS.items()}
+    prb = {pin: pr for pr, pin in pmap.items()}
+    sr, n, wd = read_dsl_i2s(cap, prb[pins["BCK"]], prb[pins["SD"]], prb[pins["WS"]])
+    t = wd["t"]
+    if not len(t):
+        return sr, n, []
+    g = np.nonzero(np.diff(t) > TAKE_GAP_S * sr)[0]
+    return sr, n, [(int(t[a]), int(t[b])) for a, b in zip([0] + (g + 1).tolist(), g.tolist() + [len(t) - 1])]
+
+
+def judge_av(cap, cfg, pmap, quiet=False, window=None):
+    """(12-22) ONE A-MINOR STEP (am01..am10, a2/av-demo): THE TONE (I2S, streamed: read_dsl_i2s) and THE
+    LIGHT (DMX on AB18) of one run, against the step's row of the sequence manifest (AV_MANIFEST):
+      the claim itself: freq_hz == fS / frames_per_period (fS = 60 MHz / 1248) and within AV_CENTS_TRUE
+      of the note NAME's equal-temperament pitch (note_hz, computed here, not read); a light the B27
+      colour set also has (bench_progs.DMX_COLOURS / DmxLight) carries the same bytes;
+      every word 16 bits, every frame L == R == +-TONE_A; every whole half-period N // 2 frames at +A
+      and N - N // 2 at -A, so every whole period exactly N frames; fS within clock.SOURCE_PPM of the
+      design (against the analyser's timebase); the pitch fS_measured / N within AV_CENTS_DESIGN of the
+      design's and AV_CENTS_TRUE of the note's;
+      the DMX: dmx_check (41 slots == start code + the light's bytes + zeros, break-to-break == N x
+      1248 cycles); THE LOCK: every BREAK at the same offset (within AV_LOCK_SAMPLES) after a tone
+      period's start -- the note and the light are one loop.
+    `window` (a0, b0): the run's span in the stream (a take: cmd_take). The words before the first
+    whole half-period and after the last are the run's start-up / stop: counted and reported, the
+    start-up's values listed, not judged."""
+    import bench_progs as BP
+    import clock
+    import run_dmx as D
+    I2 = BP.I2STone
+    fs_d = CHIP_HZ / I2.FRAME
+    pins = {k: _pin(cfg, v, ("PP",)) for k, v in AV_PINS.items()}
+    prb = {pin: pr for pr, pin in pmap.items()}
+    h = dsl_header(zipfile.ZipFile(cap))
+    base = dict(samplerate_hz=h["sr"], samples=h["total"], probes={str(k): v for k, v in pmap.items()})
+    miss = ["%s (chip %d, board pin %s) has no probe" % (k, AV_PINS[k], b) for k, b in pins.items() if b not in prb]
+    row, mp, msha = av_step(cfg)
+    if row is None:
+        miss.append("no row for %s in the sequence manifest %s" % (cfg["program"], mp))
+    if miss:
+        return dict(base, bursts=[dict(problems=miss)], verdict="FAIL")
+    p = []
+    N = int(row["frames_per_period"])
+    claim = dict(manifest=rel(mp, repo_root(mp)), manifest_sha256=msha, note=row["note"], light=row["light"],
+                 frames_per_period=N, freq_hz=row["freq_hz"], dmx_bytes=row["dmx_bytes"])
+    f_design = fs_d / N
+    f_true = note_hz(row["note"])
+    c_design_true = 1200 * np.log2(f_design / f_true)
+    claim.update(f_design_hz=round(f_design, 4), f_note_hz=round(f_true, 3), design_vs_note_cents=round(float(c_design_true), 3))
+    if abs(row["freq_hz"] - f_design) > 0.0006:
+        p.append("the manifest's freq_hz %s is not fS / N = %.4f" % (row["freq_hz"], f_design))
+    if abs(c_design_true) > AV_CENTS_TRUE:
+        p.append("the design's pitch %.3f Hz is %+.2f cents from %s (%.3f Hz), want within %g"
+                 % (f_design, c_design_true, row["note"], f_true, AV_CENTS_TRUE))
+    known = dict(BP.DMX_COLOURS, red=tuple(BP.DmxLight.CHANNELS))
+    if row["light"] in known:
+        claim["light_cross_checked"] = "bench_progs.DMX_COLOURS / DmxLight"
+        if tuple(row["dmx_bytes"]) != tuple(known[row["light"]]):
+            p.append("the manifest's %s bytes %s are not the B27 colour set's %s" % (row["light"], row["dmx_bytes"], known[row["light"]]))
+    else:
+        claim["light_cross_checked"] = "none: %r is not in the B27 colour set (a2/av-demo's AM_LIGHTS only)" % row["light"]
+    # ---- THE TONE
+    rule = next((v for k, v in AV_GLITCH_SAMPLES.items() if cfg["program"].startswith(k)), None)
+    gl = rule["samples"] if rule and dsl_header(zipfile.ZipFile(cap))["sr"] == rule["sr"] else 0
+    sr, n, wd = read_dsl_i2s(cap, prb[pins["BCK"]], prb[pins["SD"]], prb[pins["WS"]], ws_glitch=gl)
+    a0, b0 = window if window else (0, n)
+    sel = (wd["t"] >= a0) & (wd["t"] <= b0)
+    t, ch, nb, val = wd["t"][sel], wd["ch"][sel], wd["nb"][sel], wd["val"][sel]
+    det = dict(claim=claim, words=int(len(t)), ws_short_pulses_whole_stream=int(wd["ws_glitches"]),
+               glitch_filter_samples=gl or None,
+               glitch_note=("NOT RULED: no filter; WS / DMX pulses of 1 sample are judged as the wire shows" if not gl
+                            else "pulses <= %d samples dropped: Nathan's ruling 2026-12-22 (AV_GLITCH_SAMPLES: "
+                                 "\"ya ignore the blips. in this case we solely care about the output.\")" % gl))
+    if len(t) < 4 * N:
+        p.append("%d I2S words in the run, want >= %d (two periods)" % (len(t), 4 * N))
+        return dict(base, bursts=[dict(t_ms=round(a0 / sr * 1e3, 3), problems=p, **det)], verdict="FAIL")
+    # frames: a left word (WS low) and the right word after it
+    li = np.nonzero(ch[:-1] == 0)[0]
+    li = li[ch[li + 1] == 1]
+    L, R, tf = val[li], val[li + 1], t[li]
+    A, mA = AV_TONE_A, (-AV_TONE_A) & 0xFFFF
+    sign = np.where(L == A, 1, np.where(L == mA, -1, 0))
+    good = (sign != 0) & (L == R) & (nb[li] == 16) & (nb[li + 1] == 16)
+    # the steady state: from the first sign change to the last (whole half-periods between them)
+    flips = np.nonzero(np.diff(sign) != 0)[0] + 1
+    flips = flips[(sign[flips] != 0) & (sign[flips - 1] != 0)]
+    if len(flips) < 4:
+        p.append("%d tone half-period boundaries, want >= 4" % len(flips))
+        return dict(base, bursts=[dict(t_ms=round(a0 / sr * 1e3, 3), problems=p, **det)], verdict="FAIL")
+    s0, s1 = int(flips[0]), int(flips[-1])
+    bad = np.nonzero(~good[s0:s1])[0]
+    startup = L[:s0]
+    det.update(frames=int(len(L)), frames_startup=int(s0), frames_after_last_flip=int(len(L) - s1),
+               startup_values=sorted(set("%04X" % (int(x) & 0xFFFF) for x in startup.tolist()))[:6],
+               bad_frames=int(len(bad)))
+    if len(bad):
+        k = s0 + int(bad[0])
+        p.append("%d frame(s) in the steady state not L == R == +-%04X (16-bit): the first at %.4f s L %s R %s"
+                 % (len(bad), A, tf[k] / sr, "%04X" % (L[k] & 0xFFFF) if L[k] >= 0 else L[k], "%04X" % (R[k] & 0xFFFF) if R[k] >= 0 else R[k]))
+    runs = np.diff(flips)                               # whole half-periods, frames
+    rs = sign[flips[:-1]]
+    hp, hm = N // 2, N - N // 2
+    want = np.where(rs > 0, hp, hm)
+    offh = np.nonzero(runs != want)[0]
+    per = runs[:-1] + runs[1:]
+    det.update(half_periods=int(len(runs)), half_plus_frames=sorted(set(runs[rs > 0].tolist())),
+               half_minus_frames=sorted(set(runs[rs < 0].tolist())), half_want=[hp, hm],
+               periods_frames=sorted(set(per[::2].tolist())) if len(per) else [])
+    if len(offh):
+        vals, cnt = np.unique(runs[offh], return_counts=True)
+        p.append("%d of %d half-periods not %d (+A) / %d (-A) frames: %s"
+                 % (len(offh), len(runs), hp, hm, {int(v): int(c) for v, c in zip(vals, cnt)}))
+    span = float(tf[s1] - tf[s0])
+    fs_m = (s1 - s0) / span * sr
+    N_m = float(runs.sum()) * 2 / len(runs) if len(runs) else float("nan")
+    # the pitch from whole periods only: frames per period counted, timed by the analyser
+    npd = len(runs) // 2
+    f_m = npd / (float(tf[flips[2 * npd]] - tf[flips[0]]) / sr) if npd else float("nan")
+    c_d = 1200 * np.log2(f_m / f_design)
+    c_t = 1200 * np.log2(f_m / f_true)
+    det.update(fs_measured_hz=round(fs_m, 3), fs_design_hz=round(fs_d, 3), fs_ppm=round((fs_m / fs_d - 1) * 1e6, 1),
+               frames_per_period_measured=round(N_m, 4), periods=npd, f_measured_hz=round(f_m, 4),
+               cents_vs_design=round(float(c_d), 4), cents_vs_note=round(float(c_t), 3),
+               cents_bounds=dict(design=AV_CENTS_DESIGN, note=AV_CENTS_TRUE), timebase_caveat=CLOCK_TIMEBASE)
+    if abs(fs_m / fs_d - 1) * 1e6 > clock.SOURCE_PPM["fpga"]:
+        p.append("fS %.3f Hz is %+.1f ppm from the design's %.3f (> %d ppm)" % (fs_m, (fs_m / fs_d - 1) * 1e6, fs_d, clock.SOURCE_PPM["fpga"]))
+    if not abs(c_d) <= AV_CENTS_DESIGN:
+        p.append("pitch %.4f Hz is %+.3f cents from the design's %.4f, want within %g" % (f_m, c_d, f_design, AV_CENTS_DESIGN))
+    if not abs(c_t) <= AV_CENTS_TRUE:
+        p.append("pitch %.4f Hz is %+.2f cents from %s, want within %g" % (f_m, c_t, row["note"], AV_CENTS_TRUE))
+    # ---- THE LIGHT
+    sr2, ed, n2 = read_dsl_cached(cap, [prb[pins["DMX"]]])
+    e, l0 = ed[prb[pins["DMX"]]]
+    if gl:
+        e, ndg = deglitch(e, gl + 1)
+        det["dmx_glitches_dropped"] = ndg
+    da, db = int(tf[0]) - int(0.002 * sr), int(tf[-1]) + int(0.004 * sr)
+    dec = dmx_frames(e, l0, max(a0, da), min(b0 + int(0.004 * sr), db), n2, sr)
+    want_dmx = bytes([0] + list(row["dmx_bytes"]) + [0] * (AV_NSLOT - 1 - len(row["dmx_bytes"])))
+    pd, dd = dmx_check(sr, dec, want_dmx, period_cyc=N * I2.FRAME)
+    p += ["DMX: " + x for x in pd]
+    det["dmx"] = dd
+    # ---- THE LOCK: each BREAK's offset after the latest + half-period start
+    starts = tf[flips[sign[flips] > 0]].astype(np.int64)
+    brk = np.array([f["brk"] for f in dec["frames"]], np.int64)
+    brk = brk[(brk > starts[0]) & (brk < starts[-1])] if len(starts) else brk[:0]
+    if len(brk):
+        k = np.searchsorted(starts, brk, side="right") - 1
+        off = (brk - starts[k]).astype(np.float64)
+        det["lock"] = dict(breaks=int(len(off)), offset_us=round(float(np.median(off)) / sr * 1e6, 3),
+                           spread_samples=int(off.max() - off.min()), limit_samples=AV_LOCK_SAMPLES)
+        if off.max() - off.min() > AV_LOCK_SAMPLES:
+            p.append("the BREAK's offset after a tone period's start moves %d samples (> %d): note and light not one loop"
+                     % (int(off.max() - off.min()), AV_LOCK_SAMPLES))
+    else:
+        p.append("no DMX BREAK between two tone periods: the lock cannot be measured")
+    out = dict(t_ms=round(a0 / sr * 1e3, 3), ms=round((b0 - a0) / sr * 1e3, 3), problems=p, **det)
+    if not quiet:
+        print("  %s: %s %d frames, N %s (want %d), fS %.3f Hz (%+.1f ppm), f %.4f Hz (%+.3f c vs design, %+.2f c vs %s); "
+              "DMX %d whole frames ch %s; lock %s; problems %s"
+              % (cfg["program"], row["note"], len(L), det["periods_frames"], N, fs_m, det["fs_ppm"], f_m, c_d, c_t, row["note"],
+                 dd.get("frames_whole", 0), dd.get("channels"), det.get("lock"), p or "none"))
+    return dict(base, bursts=[out], verdict="PASS" if not p else "FAIL")
+
+
+# ------------------------------------------------------------------ (12-22) ONE STREAM, MANY RUNS (a take)
+#: a take (D:\PE_video\take_*.ps1): ONE DSView stream over several `bench.py run`s, one record each.
+#: THE SEGMENTATION: the program's activity (its edge judge's pins, or an AV step's I2S words) split
+#: where nothing moves for TAKE_GAP_S (between two runs the host reloads the chip: ~0.7 s of silence);
+#: each segment placed on the PC clock by the .dsl's `trigger time` (DSView's capture start, epoch ms,
+#: the same PC clock as a record's `when`) and given to the record whose window [when_k, when_k+1)
+#: holds its start. Each record must get exactly one segment and each segment one record; a segment
+#: must start within TAKE_START_MAX_S after its record's `when` (bench.py stamps `when` before the
+#: image upload) unless the capture opened inside it, and last no longer than the record's
+#: loop_ran_s + TAKE_DUR_TOL_S (and, unless cut by the capture's start or end, no shorter than
+#: loop_ran_s - TAKE_DUR_TOL_S). Anything else: refused, nothing written.
+TAKE_GAP_S = 0.2
+TAKE_START_MAX_S = 2.5
+TAKE_DUR_TOL_S = 0.25
+#: DSView's trigger time and bench.py's `when` are the same PC clock; this much skew is allowed
+TAKE_SKEW_S = 0.25
+TAKE_METHOD = ("one stream, many runs: the program's activity split at %g s of silence; each segment placed on "
+               "the PC clock by the .dsl's trigger time and matched to the record whose [when, next when) holds "
+               "its start (start <= when + %g s; duration within loop_ran_s + %g s) -- capture_judge.cmd_take"
+               % (TAKE_GAP_S, TAKE_START_MAX_S, TAKE_DUR_TOL_S))
+
+_DSL_CACHE = {}
+
+
+def read_dsl_cached(path, probes):
+    st = os.stat(path)
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns, tuple(sorted(probes)))   # a rewritten file is a new key
+    if key not in _DSL_CACHE:
+        _DSL_CACHE[key] = read_dsl(path, sorted(probes))
+    return _DSL_CACHE[key]
+
+
+def window_edges(ed, a0, b0):
+    """the edges in [a0, b0] with each probe's level at sample 0 re-based (level(): l0 + edges <= idx)"""
+    out = {}
+    for pr, (e, l0) in ed.items():
+        i, j = int(np.searchsorted(e, a0, side="left")), int(np.searchsorted(e, b0, side="right"))
+        out[pr] = (e[i:j], (l0 + i) & 1)
+    return out
+
+
+def _when_epoch(when):
+    return time.mktime(time.strptime(when, "%Y-%m-%dT%H:%M:%S"))
+
+
+def take_segments(cap, cfg, pmap):
+    """the program's activity spans in the stream: [(a0, b0)] samples"""
+    if is_av(cfg):
+        sr, n, segs = av_activity(cap, cfg, pmap)
+        return sr, n, segs
+    gap_s, _fn = EDGE_SPECS[cfg["program"]]
+    sr, ed, n = read_dsl_cached(cap, list(pmap))
+    return sr, n, bursts(sr, ed, max(gap_s, TAKE_GAP_S))
+
+
+def match_take(cap, recs, segs, sr, n):
+    """segments -> records (TAKE_METHOD). -> ([(record index, (a0, b0), take dict)], problems)"""
+    h = dsl_header(zipfile.ZipFile(cap))
+    if h.get("trigger_ms") is None:
+        return [], ["the capture has no trigger time: a take cannot be placed on the PC clock"]
+    t0 = h["trigger_ms"] / 1e3
+    whens = [_when_epoch(r["when"]) for r in recs]
+    if whens != sorted(whens):
+        return [], ["the records are not in time order: %s" % [r["when"] for r in recs]]
+    p, out, used = [], [], {}
+    for a0, b0 in segs:
+        ts, te = t0 + a0 / sr, t0 + b0 / sr
+        cands = [i for i, w in enumerate(whens) if w <= ts + TAKE_SKEW_S]   # `when` is floored to the second
+        k = cands[-1] if cands else None
+        if k is None:
+            p.append("activity at %.3f-%.3f s of the stream (%s) precedes every record" % (a0 / sr, b0 / sr, time.strftime("%H:%M:%S", time.localtime(ts))))
+            continue
+        if k in used:
+            p.append("two activity segments for %s (%.3f s and %.3f s)" % (recs[k]["program"], used[k][0] / sr, a0 / sr))
+            continue
+        cut0, cut1 = a0 < 0.01 * sr, n - b0 < 0.01 * sr
+        dur, lr = (b0 - a0) / sr, float(recs[k].get("loop_ran_s") or recs[k].get("seconds") or 0)
+        after = ts - whens[k]
+        if not cut0 and not -TAKE_SKEW_S <= after <= TAKE_START_MAX_S:
+            p.append("%s: its segment starts %.2f s after its `when`, want 0..%g" % (recs[k]["program"], after, TAKE_START_MAX_S))
+        if dur > lr + TAKE_DUR_TOL_S or (not (cut0 or cut1) and dur < lr - TAKE_DUR_TOL_S):
+            p.append("%s: its segment lasts %.3f s, the run's loop_ran_s %.2f (+- %g)" % (recs[k]["program"], dur, lr, TAKE_DUR_TOL_S))
+        used[k] = (a0, b0)
+        out.append((k, (a0, b0), dict(method=TAKE_METHOD, index=k, of=len(recs), records=[r["program"] for r in recs],
+                                      segment_s=[round(a0 / sr, 4), round(b0 / sr, 4)], duration_s=round(dur, 4),
+                                      loop_ran_s=lr, start_after_when_s=round(after, 3),
+                                      capture_start=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t0)) + ".%03d" % (h["trigger_ms"] % 1000),
+                                      cut_by_capture_start=cut0, cut_by_capture_end=cut1)))
+    for k, r in enumerate(recs):
+        if k not in used:
+            p.append("%s (when %s): no activity segment in the stream" % (r["program"], r["when"]))
+    return sorted(out), p
+
+
+def cmd_take(a):
+    """a take: ONE stream, MANY records (TAKE_METHOD). Every record's own config (at the record's
+    table), its segment judged, the result attached by `attach` with the take's placement"""
+    cap = os.path.abspath(a.capture)
+    recs = [json.load(open(f, encoding="utf-8")) for f in a.records]
+    roots = {repo_root(f) for f in a.records}
+    if len(roots) != 1:
+        raise SystemExit("the take's records sit in more than one worktree: %s" % sorted(roots))
+    root = roots.pop()
+    if not in_repo(cap, root):
+        raise SystemExit("the capture must sit in the records' worktree (%s): copy it to fpga/bench/switchboard/captures/" % root)
+    cfgs = []
+    for f, rec in zip(a.records, recs):
+        cfg, cnote = record_cfg(rec, root=root)
+        if cnote:
+            raise SystemExit("%s: %s" % (f, cnote))
+        cfgs.append(cfg)
+    pmaps = [parse_probes(a.probes) or default_probes(c) for c in cfgs]
+    if any(pm != pmaps[0] for pm in pmaps):
+        raise SystemExit("the records route different pins (probe maps %s): not one take" % pmaps)
+    sr, n, segs = take_segments(cap, cfgs[0], pmaps[0])
+    match, p = match_take(cap, recs, segs, sr, n)
+    print("take %s: %d records, %d activity segments" % (rel(cap, root), len(recs), len(segs)))
+    for k, (a0, b0), tk in match:
+        print("  %-16s segment %.3f-%.3f s (%.3f s; loop_ran_s %.2f), %.2f s after `when`"
+              % (recs[k]["program"], a0 / sr, b0 / sr, tk["duration_s"], tk["loop_ran_s"], tk["start_after_when_s"]))
+    if p:
+        for x in p:
+            print("  *** " + x)
+        raise SystemExit("the take does not match its records: nothing written")
+    rc = 0
+    for k, (a0, b0), tk in match:
+        r = judge_capture(cap, cfgs[k], pmaps[k], window=(a0, b0))
+        r["take"] = tk
+        print(summary(r, cfgs[k]["program"]))
+        for bb in r["bursts"]:
+            for x in bb["problems"][:3]:
+                print("    problem: " + x)
+        if a.dry:
+            continue
+        note = (a.note or "judged as one run of a take") + " (segment %d of %d)" % (k + 1, len(recs))
+        extra = [t.split("=", 1)[1] for t in (a.note_for or []) if t.split("=", 1)[0] == recs[k]["program"]]
+        if extra:
+            note += ". " + " ".join(extra)
+        attach(recs[k], cap, r, note=note, replace=a.replace_capture, root=root)
+        write_json(a.records[k], recs[k])
+        print("  record %s: verdict %s (chip %s + capture %s)" % (rel(a.records[k], root), recs[k]["verdict"],
+                                                                 recs[k]["chip_verdict"], recs[k]["capture_verdict"]))
+        rc |= r["verdict"] != "PASS"
+    return rc
+
+
 # ------------------------------------------------------------------ one capture
 def default_probes(cfg):
     """probe k = the k-th routed (non-OFF) board pin, in board-pin order (PROBE_MAPS: a program's own)"""
@@ -1039,7 +1749,8 @@ def default_probes(cfg):
     return {k: pin for k, pin in enumerate(pins)}
 
 
-def judge_capture(cap, cfg, probes=None, quiet=False):
+def judge_capture(cap, cfg, probes=None, quiet=False, window=None):
+    """`window` (a0, b0) samples: judge only that span (one run of a take: cmd_take)"""
     prog = cfg["program"]
     pmap = probes or default_probes(cfg)
     if not probes and prog in RX_PROBES:
@@ -1048,7 +1759,7 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
             pmap = dict(pmap)
             pmap[rpr] = rslot
             cfg = dict(cfg, _rx_probe=rpr)
-    if prog not in SPECS and prog not in EDGE_SPECS and prog != "clockout":
+    if prog not in SPECS and prog not in EDGE_SPECS and prog != "clockout" and not is_av(cfg):
         h = dsl_header(zipfile.ZipFile(cap))
         return dict(samplerate_hz=h["sr"], samples=h["total"], probes={str(k): v for k, v in pmap.items()},
                     bursts=[], verdict=NO_JUDGE, note=NO_JUDGE_NOTE % prog)
@@ -1058,7 +1769,13 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
     try:
         if prog == "clockout":
             return judge_clockout(cap, cfg, pmap, quiet)
-        sr, ed, n = read_dsl(cap, list(pmap))
+        if is_av(cfg):
+            return judge_av(cap, cfg, pmap, quiet, window)
+        if window is not None:
+            sr, ed, n = read_dsl_cached(cap, list(pmap))
+            ed = window_edges(ed, *window)
+        else:
+            sr, ed, n = read_dsl(cap, list(pmap))
         glitch = {}
         if prog in GLITCH_NS:
             ms = int(round(GLITCH_NS[prog] * 1e-9 * sr))
@@ -1105,6 +1822,8 @@ def judge_capture(cap, cfg, probes=None, quiet=False):
     ok = bool(out) and all(not b["problems"] for b in out)
     r = dict(samplerate_hz=sr, samples=int(n), probes={str(k): v for k, v in pmap.items()},
              bursts=out, verdict="PASS" if ok else "FAIL")
+    if window is not None:
+        r["window_samples"] = [int(window[0]), int(window[1])]
     if prog in GLITCH_NS:
         r.update(glitch_filter_ns=GLITCH_NS[prog], glitches_dropped=glitch,
                  glitch_ruling="Nathan 12-20: pulses under %d ns ignored (setup ringing, not the chip's frames)"
@@ -1129,12 +1848,17 @@ def top_verdict(rec):
     return "PASS" if chip == "PASS" and all(v == "PASS" for v in votes) else "FAIL"
 
 
-def attach(rec, cap, r, note=None, replace=False, old_judge_commit=None, dsview_file=None):
+def attach(rec, cap, r, note=None, replace=False, old_judge_commit=None, dsview_file=None, root=None):
     """the capture's result into the run record: `capture`, `chip_verdict`, `capture_verdict`, the
     top `verdict` by VERDICT_RULE; whatever it replaces (an earlier capture section, a verdict that
-    changes) goes to `history` first. -> the record (changed in place)"""
+    changes) goes to `history` first. `root`: the record's worktree (repo_root; default this one) --
+    the capture's path is relative to it. -> the record (changed in place)"""
+    root = root or ROOT
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
-    sec = dict(file=rel(cap), sha256=sha256(cap), judged=now, judge=judge_identity(), **r)
+    sec = dict(file=rel(cap, root), sha256=sha256(cap), judged=now, judge=judge_identity(), **r)
+    if root != ROOT:
+        sec["judged_from"] = "this record's worktree is %s; the judge ran from %s (its commit: judge.commit)" % (
+            os.path.basename(root), os.path.basename(ROOT))
     if note:
         sec["note"] = note
     old = rec.get("capture") if isinstance(rec.get("capture"), dict) else None
@@ -1142,7 +1866,7 @@ def attach(rec, cap, r, note=None, replace=False, old_judge_commit=None, dsview_
         raise SystemExit("the record already holds capture %s (sha256 %s...); this is %s (%s...): a run "
                          "has ONE capture -- pass --replace-capture to replace the link (it goes to history)"
                          % (old.get("file"), old.get("sha256", "")[:8], sec["file"], sec["sha256"][:8]))
-    if dsview_file or (old and old.get("file") and not os.path.exists(os.path.join(ROOT, old["file"]))
+    if dsview_file or (old and old.get("file") and not os.path.exists(os.path.join(root, old["file"]))
                        and old.get("sha256") == sec["sha256"]):
         sec["dsview_file"] = dsview_file or old["file"]
     elif old and old.get("dsview_file") and old.get("sha256") == sec["sha256"]:
@@ -1185,9 +1909,10 @@ def write_json(path, obj):
         fh.write("\n")
 
 
-def record_cfg(rec, cfg_path=None):
-    """the program's config, at THE RECORD'S table (what was routed when it ran) and data"""
-    path = cfg_path or os.path.join(ROOT, rec["config"])
+def record_cfg(rec, cfg_path=None, root=None):
+    """the program's config, at THE RECORD'S table (what was routed when it ran) and data. `root`: the
+    record's worktree (its `config` is relative to it)"""
+    path = cfg_path or os.path.join(root or ROOT, rec["config"])
     cfg = json.load(open(path, encoding="utf-8"))
     note = None
     if rec.get("config_sha256") and sha256(path) != rec["config_sha256"]:
@@ -1198,6 +1923,7 @@ def record_cfg(rec, cfg_path=None):
     if rec.get("data_written"):
         cfg["data_written"] = rec["data_written"]
     cfg["_record"] = rec
+    cfg["_config_path"] = path
     return cfg, note
 
 
@@ -1213,12 +1939,13 @@ def cmd_rejudge(a):
     rec = json.load(open(a.record, encoding="utf-8"))
     old = rec.get("capture") if isinstance(rec.get("capture"), dict) else None
     cap = a.capture or (old or {}).get("file")
-    if not cap or not os.path.exists(os.path.join(ROOT, cap) if not os.path.isabs(cap) else cap):
+    if not cap or not os.path.exists(os.path.join(repo_root(a.record), cap) if not os.path.isabs(cap) else cap):
         raise SystemExit("no capture: the record links %r (a DSView name?) -- give --capture <repo .dsl>" % cap)
-    cap = cap if os.path.isabs(cap) else os.path.join(ROOT, cap)
-    if not in_repo(cap):
-        raise SystemExit("the capture must sit in the repo (fpga/bench/switchboard/captures/)")
-    cfg, cnote = record_cfg(rec)
+    root = repo_root(a.record)
+    cap = cap if os.path.isabs(cap) else os.path.join(root, cap)
+    if not in_repo(cap, root):
+        raise SystemExit("the capture must sit in the record's worktree (fpga/bench/switchboard/captures/)")
+    cfg, cnote = record_cfg(rec, root=root)
     _uart_args(a, cfg)
     print("re-judge %s: capture %s, program %s%s" % (rel(a.record), rel(cap), cfg["program"],
                                                      "" if not cnote else " (%s)" % cnote))
@@ -1228,10 +1955,10 @@ def cmd_rejudge(a):
     note = a.note or "re-judged by capture_judge.py rejudge"
     if cnote:
         note += "; " + cnote
-    attach(rec, cap, r, note=note, replace=a.replace_capture, old_judge_commit=a.old_judge_commit)
+    attach(rec, cap, r, note=note, replace=a.replace_capture, old_judge_commit=a.old_judge_commit, root=root)
     write_json(a.record, rec)
     print("  record %s: verdict %s -> %s, capture_verdict %s -> %s (chip %s)"
-          % (rel(a.record), before[0], rec["verdict"], before[1], rec["capture_verdict"], rec["chip_verdict"]))
+          % (rel(a.record, root), before[0], rec["verdict"], before[1], rec["capture_verdict"], rec["chip_verdict"]))
     return 0
 
 
@@ -1282,17 +2009,138 @@ def _uart_args(a, cfg):
         cfg["_uart"] = dict(err_pct=a.uart_err_pct, mode=a.uart_mode, gap=a.uart_gap)
 
 
+# ------------------------------------------------------------------ (12-22) a record's missing bitstream hash
+STARTUP_HIGH = "End of startup status: HIGH"          # bench.STARTUP_HIGH (Vivado's DONE-high line)
+
+
+def _sha256_lf(path):
+    """bench.sha256_text: a text file's sha256 over LF line ends"""
+    with open(path, "rb") as fh:
+        return hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def backfill_bitstream(rec, rec_path, bit, expect_sha, log_dirs=()):
+    """(12-22) a run whose --bit was a path that did not exist in ITS worktree (a2/av-demo's runs named
+    fpga/build/... relative; the bitstream lives in a2/bench's) has bitstream_sha256 / _bytes null, but
+    its program_log names the file the board WAS configured with. Filled only if ALL hold: the load log
+    is found and its sha256 (LF, bench.sha256_text) is the record's program_log.sha256; its LAST
+    'PE_PROGRAM: bitstream' line names `bit` (same absolute file), at `bit`'s size, built at `bit`'s
+    mtime; it shows an xc7a100t and Vivado's DONE-high; sha256(bit) == expect_sha. The old values and
+    the evidence go to `history`. -> (record, problems); nothing changes on a problem"""
+    p = []
+    if rec.get("bitstream_sha256") is not None or rec.get("bitstream_bytes") is not None:
+        return rec, ["bitstream_sha256 / _bytes already set (%s / %s): nothing to backfill"
+                     % (rec.get("bitstream_sha256"), rec.get("bitstream_bytes"))]
+    pl = rec.get("program_log") or {}
+    if not pl.get("file") or not pl.get("sha256"):
+        return rec, ["the record has no program_log file / sha256"]
+    root = repo_root(rec_path)
+    cands = [os.path.join(root, pl["file"]), os.path.join(os.path.dirname(os.path.abspath(rec_path)), os.path.basename(pl["file"]))]
+    cands += [os.path.join(d, os.path.basename(pl["file"])) for d in log_dirs]
+    hit = [c for c in cands if os.path.isfile(c) and _sha256_lf(c) == pl["sha256"]]
+    if not hit:
+        return rec, ["no load log %s with sha256 %s... among %s" % (pl["file"], pl["sha256"][:12], cands)]
+    log = hit[0]
+    lines = open(log, encoding="utf-8", errors="replace").read().splitlines()
+    bl = [l.strip() for l in lines if l.startswith("PE_PROGRAM: bitstream")]
+    m = re.match(r"PE_PROGRAM: bitstream (.+?) \((\d+) bytes, built ([\d-]+ [\d:]+)\)", bl[-1]) if bl else None
+    if not m:
+        return rec, ["the load log has no parsable 'PE_PROGRAM: bitstream' line"]
+    if bl[-1] != pl.get("bitstream_line"):
+        p.append("the log's bitstream line is not the record's program_log.bitstream_line")
+    named = os.path.normcase(os.path.normpath(m.group(1)))
+    if named != os.path.normcase(os.path.normpath(os.path.abspath(bit))):
+        p.append("the log names %s, not %s" % (m.group(1), bit))
+    if not os.path.isfile(bit):
+        return rec, p + ["%s not found" % bit]
+    size = os.path.getsize(bit)
+    built = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(bit)))
+    if int(m.group(2)) != size:
+        p.append("the log's %s bytes != the file's %d" % (m.group(2), size))
+    if m.group(3) != built:
+        p.append("the log's build time %s != the file's mtime %s (a rebuilt file?)" % (m.group(3), built))
+    if not any("PE_PROGRAM: device" in l and "xc7a100t" in l for l in lines):
+        p.append("the log shows no xc7a100t device line")
+    if not any(STARTUP_HIGH in l for l in lines):
+        p.append("the log has no '%s' line" % STARTUP_HIGH)
+    got = sha256(bit)
+    if got != expect_sha:
+        p.append("sha256(%s) = %s, expected %s" % (bit, got, expect_sha))
+    if p:
+        return rec, p
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    rec.setdefault("history", []).append(dict(
+        replaced=now, fields=dict(bitstream_sha256=None, bitstream_bytes=None),
+        note="backfilled by capture_judge.py backfill-bitstream: the run's --bit was the relative %s, absent from its "
+             "worktree, so bench.py stored nulls; its load log names the file the board was configured with"
+             % rec.get("bitstream"),
+        evidence=dict(load_log=rel(log, repo_root(log)), load_log_worktree=os.path.basename(repo_root(log)),
+                      load_log_sha256_lf=pl["sha256"], bitstream_line=bl[-1], bitstream_file=m.group(1),
+                      bytes=size, built=built, sha256=got, device_and_done_high=True)))
+    rec["bitstream_sha256"], rec["bitstream_bytes"] = got, size
+    return rec, []
+
+
+def cmd_backfill_bitstream(a):
+    rc = 0
+    for f in a.records:
+        rec = json.load(open(f, encoding="utf-8"))
+        rec, p = backfill_bitstream(rec, f, a.bit, a.expect_sha256, a.log_dir or ())
+        if p:
+            rc = 1
+            print("BACKFILL %s: REFUSED -- %s" % (f, "; ".join(p)))
+            continue
+        if not a.dry:
+            write_json(f, rec)
+        print("BACKFILL %s: bitstream_sha256 %s..., %d bytes%s" % (f, rec["bitstream_sha256"][:12], rec["bitstream_bytes"],
+                                                                 " (dry: not written)" if a.dry else ""))
+    return rc
+
+
+def _selftest_backfill(tmp):
+    """the backfill: a record with null bitstream fields + its load log -> filled, history kept; refused:
+    a wrong expected sha, a log naming another size, a log whose sha is not the record's, a 2nd fill"""
+    bit = os.path.join(tmp, "pa100t_bench.bit")
+    with open(bit, "wb") as fh:
+        fh.write(b"\x00\x09bitstream" * 100)
+    built = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(os.path.getmtime(bit)))
+
+    def mk(size, tag):
+        log = os.path.join(tmp, "prog_%s.out" % tag)
+        line = "PE_PROGRAM: bitstream %s (%d bytes, built %s)" % (os.path.abspath(bit).replace(os.sep, "/"), size, built)
+        with open(log, "w", newline="\r\n") as fh:
+            fh.write("x\n%s\nPE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093\nINFO: [Labtools 27-3164] %s\n"
+                     % (line, STARTUP_HIGH))
+        rec = dict(program="x", bitstream="fpga/build/pa100t_bench/pa100t_bench.bit", bitstream_sha256=None, bitstream_bytes=None,
+                   program_log=dict(file=os.path.basename(log), sha256=_sha256_lf(log), bitstream_line=line))
+        return rec
+    good = sha256(bit)
+    rp = os.path.join(tmp, "rec.json")
+    rec, p = backfill_bitstream(mk(os.path.getsize(bit), "ok"), rp, bit, good, (tmp,))
+    assert not p and rec["bitstream_sha256"] == good and rec["history"][-1]["fields"]["bitstream_sha256"] is None, p
+    again, p2 = backfill_bitstream(rec, rp, bit, good, (tmp,))
+    assert p2 and "already set" in p2[0], p2
+    for case, r0, sha in (("wrong expected sha", mk(os.path.getsize(bit), "a"), "0" * 64),
+                          ("log names another size", mk(os.path.getsize(bit) + 1, "b"), good),
+                          ("log sha not the record's", dict(mk(os.path.getsize(bit), "c"),
+                                                            program_log=dict(file="prog_c.out", sha256="f" * 64)), good)):
+        r1, p3 = backfill_bitstream(r0, rp, bit, sha, (tmp,))
+        assert p3 and r1["bitstream_sha256"] is None, (case, p3)
+        print("  backfill must-fire %s: REFUSED (%s)" % (case, p3[0][:70]))
+    print("  backfill: filled from the load log (history kept), a 2nd fill refused: ok")
+
+
 # ------------------------------------------------------------------ selftest
-def write_dsl(path, sr, chans, total):
+def write_dsl(path, sr, chans, total, trigger_ms=0, blk=1 << 24):
     """a DSView-shaped .dsl from edge lists: chans = [(edges (sample of the first new level), level
     at sample 0)]; blocks of 2^24 samples (total rounded up to whole bytes), LSB first"""
     total = (total + 7) // 8 * 8
-    blk = 1 << 24
+    blk = (int(blk) + 7) // 8 * 8                # (12-22) a test may cut small blocks: every boundary exercised
     nblk = (total + blk - 1) // blk
     rate = "%g MHz" % (sr / 1e6) if sr >= 1e6 else "%g kHz" % (sr / 1e3)
     hdr = ("[version]\nversion = 3\n[header]\ndriver = DSLogic\ndevice mode = 0\ncapturefile = data\n"
-           "total samples = %d\ntotal probes = %d\ntotal blocks = %d\nsamplerate = %s\ntrigger time = 0\n"
-           "trigger pos = 0\n" % (total, len(chans), nblk, rate) + "".join("probe%d = %d\n" % (k, k) for k in range(len(chans))))
+           "total samples = %d\ntotal probes = %d\ntotal blocks = %d\nsamplerate = %s\ntrigger time = %d\n"
+           "trigger pos = 0\n" % (total, len(chans), nblk, rate, trigger_ms) + "".join("probe%d = %d\n" % (k, k) for k in range(len(chans))))
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("header", hdr)
         for ch, (e, l0) in enumerate(chans):
@@ -1417,13 +2265,18 @@ def _selftest_edges(tmp):
     # ---- SPI target: the Pico at 500 kHz (100 MHz capture), then 'fast' (2 MHz); (12-20) the 1 MHz
     # MISO-only witness and mode 1 (the last case: a mode-0 waveform judged as mode 1 must go RED)
     import bench_progs as BP
-    for prog, hz, mode, ok in (("spitgt", 500e3, 0, True), ("spitgt", 2e6, 0, False),
-                               ("spitgt_1m", 1e6, 0, True), ("spitgt_1m", 2e6, 0, False),
-                               ("spitgt_m1", 500e3, 1, True), ("spitgt_m1", 500e3, 0, False)):
+    # (12-22) READY: "high at the capture's opening + the run's release pulses after the last frame" passes
+    # (12-21's captures); READY LOW at the first CS fall must go RED
+    for prog, hz, mode, ok, rmode in (("spitgt", 500e3, 0, True, "rise"), ("spitgt", 2e6, 0, False, "rise"),
+                                      ("spitgt_1m", 1e6, 0, True, "rise"), ("spitgt_1m", 2e6, 0, False, "rise"),
+                                      ("spitgt_m1", 500e3, 1, True, "rise"), ("spitgt_m1", 500e3, 0, False, "rise"),
+                                      ("spitgt", 500e3, 0, True, "open_high_release"), ("spitgt", 500e3, 0, False, "low")):
         S = BP.PROGRAMS[prog]
         sr = 100e6
         h = sr / hz / 2
-        sck, mosi, cs, miso, rdy = [], [], [], [], [500]
+        sck, mosi, cs, miso = [], [], [], []
+        rdy, rl0 = {"rise": ([500], 0), "low": ([], 0),
+                    "open_high_release": ([1000 + 100000 + S.N * 200000 + 2000 + d for d in (0, 3, 50, 52)], 1)}[rmode]
         t0 = 1000
         for k in range(S.N):
             f = t0 + 100000 + k * 200000
@@ -1446,11 +2299,15 @@ def _selftest_edges(tmp):
             if lvi:
                 miso.append(int(f + 500 + 32 * h + 20)); lvi = 0
         n = t0 + 100000 + S.N * 200000 + 5000
-        path = write_dsl(os.path.join(tmp, "spi.dsl"), sr, [(sck, 0), (mosi, 0), (cs, 1), (miso, 0), (rdy, 0)], n)
+        if rmode == "open_high_release":          # the capture opens on the first CS fall (as 12-21's)
+            sck, mosi, cs, miso = ([x - 1000 - 100000 + 10 for x in v] for v in (sck, mosi, cs, miso))
+            rdy = [x - 1000 - 100000 + 10 for x in rdy]
+            n -= 1000 + 100000 - 10
+        path = write_dsl(os.path.join(tmp, "spi.dsl"), sr, [(sck, 0), (mosi, 0), (cs, 1), (miso, 0), (rdy, rl0)], n)
         r = judge_capture(path, _cfg(prog), quiet=True)
         b = r["bursts"][0]
-        assert (r["verdict"] == "PASS") == ok, (prog, hz, mode, b["problems"])
-        print("  %s mode-%d wave SCK %.0f kHz: %s, PICO_SPI_SCK %s%s" % (prog, mode, hz / 1e3, r["verdict"], b.get("PICO_SPI_SCK"),
+        assert (r["verdict"] == "PASS") == ok, (prog, hz, mode, rmode, b["problems"])
+        print("  %s mode-%d wave SCK %.0f kHz, READY %s: %s, PICO_SPI_SCK %s%s" % (prog, mode, hz / 1e3, rmode, r["verdict"], b.get("PICO_SPI_SCK"),
                                                              "" if ok else " -- " + b["problems"][0]))
     # ---- RS-485: DE ahead (the first message by RS485_FIRST_LEAD_CYC, then one bit), released at the stop end;
     # then DE late (lead 1/4 bit), TX moving with DE low, and (12-17) the first message at one bit / at 700 cycles
@@ -1587,6 +2444,161 @@ def _selftest_record(tmp):
           "refused, NO-JUDGE does not vote: ok")
 
 
+def _serial(sr, T, data, stops=1, lead=0.0, flip_stop=None, gap_bits=0):
+    """[(level, samples)] of 8N<stops> frames LSB first at T samples a bit, back to back + gap_bits"""
+    segs = [(1, lead)] if lead else []
+    for k, b in enumerate(data):
+        st = 0 if k == flip_stop else 1
+        segs += [(0, T)] + [((b >> j) & 1, T) for j in range(8)] + [(st, T)] + [(1, T)] * (stops - 1)
+        if gap_bits:
+            segs.append((1, gap_bits * T))
+    return segs
+
+
+def _dmx_segs(sr, frame, period_samples=None, nframes=3, flip=None):
+    """DMX512 frames (BREAK 100 us, MAB 12 us, 8N2 + 24-cycle MTBS at 4 us a bit), break-to-break =
+    period_samples if given (else 1 ms of idle after the last slot)"""
+    T = sr / DMX_BAUD
+    segs = [(1, 0.001 * sr)]
+    for f in range(nframes):
+        body = [(0, 100e-6 * sr), (1, 12e-6 * sr)]
+        data = list(frame)
+        if flip is not None and f == 1:
+            data[flip[0]] = flip[1]
+        for b in data:
+            body += [(0, T)] + [((b >> j) & 1, T) for j in range(8)] + [(1, 2 * T + 24 / CHIP_HZ * sr)]
+        used = sum(d for _l, d in body)
+        body.append((1, (period_samples - used) if period_samples else 0.001 * sr))
+        segs += body
+    return segs
+
+
+def _selftest_video(tmp):
+    """(12-22) THE VIDEO JUDGES, each with its must-fire: uart_hello (the message x3 at the lane's 521
+    cycles: PASS; one byte changed / one stop bit 0: FAIL); dmx (B27's 513-slot frame: PASS; judged as
+    dmx_green / one slot flipped: FAIL); an A-minor AV step (a synthetic 20 MHz I2S + DMX stream and a
+    manifest: PASS; the manifest's N claimed 109 with the tone at 110 (AmLoose's shape), a wrong light,
+    the DMX off the tone's period: FAIL); and a take (two runs in one stream matched by time; a
+    record whose `when` holds no segment: refused)"""
+    import bench_progs as BP
+    assert set(k for k, v in EDGE_SPECS.items() if v[1] is j_dmx) == {"dmx", *BP.DMX_SET}, "the dmx names drift from DMX_SET"
+    sr = 20e6
+    # ---- uart_hello
+    U = BP.UartHello
+    T = 521 * sr / CHIP_HZ
+    for case, ok in (("exact", True), ("byte", False), ("stop", False)):
+        data = bytearray(U.MESSAGE * 3)
+        if case == "byte":
+            data[70] ^= 0x04
+        segs = _serial(sr, T, bytes(data), lead=0.002 * sr, flip_stop=(80 if case == "stop" else None)) + [(1, 0.002 * sr)]
+        e, l0, n = _levels_to_edges(segs)
+        path = write_dsl(os.path.join(tmp, "uh.dsl"), sr, [(e, l0)], int(n))
+        r = judge_capture(path, _cfg("uart_hello"), quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok, (case, b["problems"])
+        print("  uart_hello %s: %s, %d bytes, %d/%d lines exact%s" % (case, r["verdict"], b["bytes"], b["lines_exact"],
+                                                                    b["lines_whole"], "" if ok else " -- " + b["problems"][0]))
+    # ---- dmx (B27 red) and its must-fires
+    fr = bytes(BP.DmxLight.frame())
+    for case, prog, flip, ok in (("red", "dmx", None, True), ("as green", "dmx_green", None, False),
+                                 ("slot 3 flipped", "dmx", (3, 0x10), False)):
+        e, l0, n = _levels_to_edges(_dmx_segs(sr, fr, flip=flip))
+        path = write_dsl(os.path.join(tmp, "dmx.dsl"), sr, [(e, l0)], int(n))
+        r = judge_capture(path, _cfg(prog), quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok, (case, b["problems"])
+        print("  %s frame %s: %s, %d whole frames, ch %s%s" % (prog, case, r["verdict"], b["frames_whole"], b.get("channels"),
+                                                              "" if ok else " -- " + b["problems"][0][:70]))
+    # ---- an AV step: progs/<prog>/config.json + progs/aminor_sequence.json in a temp tree
+    fsd = CHIP_HZ / BP.I2STone.FRAME
+    pdir = os.path.join(tmp, "progs")
+    os.makedirs(os.path.join(pdir, "am04_a4_jump"), exist_ok=True)
+    cfgp = os.path.join(pdir, "am04_a4_jump", "config.json")
+    write_json(cfgp, dict(program="am04_a4_jump", table=[["PP", 9], ["PP", 10], ["PP", 11], ["OFF", 0], ["PP", 5]] + [["OFF", 0]] * 3))
+    jump = [255, 0, 0, 0, 0, 185, 128]
+
+    def manifest(n, light="jump", by=jump):
+        write_json(os.path.join(pdir, AV_MANIFEST), dict(steps=[dict(step=4, prog="am04_a4_jump", note="A4", light=light,
+                                                                     freq_hz=round(fsd / n, 3), frames_per_period=n, dmx_bytes=by)]))
+
+    def av_stream(n_tone, dmx_period_frames=None, nper=6, glitch=0):
+        F, BITC = 416, 13                      # a frame / a bit at 20 MHz (1248 / 39 cycles: exact)
+        lead = 5000
+        bck, sd, ws = [], [], []
+        words = []
+        for f in range(nper * n_tone + 2):
+            v = AV_TONE_A if (f % n_tone) < n_tone // 2 else (-AV_TONE_A) & 0xFFFF
+            words += [(0, v), (1, v)]
+        sdl, wsl = 0, 0
+        for wi, (c, v) in enumerate(words):
+            t0 = lead + wi * 16 * BITC
+            if c != wsl:                       # WS one bit before the MSB: changes at the previous bit's fall
+                ws.append(t0 - BITC)
+                wsl = c
+            for j in range(16):
+                tb = t0 + j * BITC
+                bck += [tb + 7, tb + 13]       # low 7 samples (SD changes at the fall), high 6
+                bit = (v >> (15 - j)) & 1
+                if bit != sdl:
+                    sd.append(tb)
+                    sdl = bit
+        if glitch:                             # a WS pulse inside word 301 (a right word), over its 6th bit's rise
+            tb = lead + 301 * 16 * BITC + 5 * BITC
+            g0 = tb + 7 - (glitch // 2)
+            ws = sorted(ws + [g0, g0 + glitch])
+        nend = lead + len(words) * 16 * BITC + 2000
+        per = (dmx_period_frames or n_tone) * F
+        dsegs = [(1, lead + 3 * F)]
+        want = bytes([0] + jump + [0] * (AV_NSLOT - 8))
+        Td = 80
+        nf = (nend - lead - 4 * F) // per
+        for _f in range(int(nf)):
+            body = [(0, 2000), (1, 240)]
+            for b in want:
+                body += [(0, Td)] + [((b >> j) & 1, Td) for j in range(8)] + [(1, 2 * Td + 8)]
+            body.append((1, per - sum(d for _l, d in body)))
+            dsegs += body
+        de, dl0, _t = _levels_to_edges(dsegs)
+        # small blocks (40,000 samples): the streamed reader crosses ~7 block boundaries (12-22: it dropped a
+        # word at each one until fixed -- the take's stream showed it every 2^24 samples)
+        return write_dsl(os.path.join(tmp, "av.dsl"), sr, [(bck, 0), (sd, 0), (ws, 0), (de, dl0)], nend, blk=40000)
+
+    for case, n_claim, n_tone, dper, light, by, ok in (
+            ("A4 exact", 109, 109, None, "jump", jump, True),
+            ("A4, a 1-sample WS blip on a BCK rise (the ruling drops it)", 109, 109, None, "jump", jump, True),
+            ("A4, a 3-sample WS glitch on a BCK rise (MUST stay RED)", 109, 109, None, "jump", jump, False),
+            ("N claimed 109, tone at 110", 109, 110, 110, "jump", jump, False),
+            ("light claimed red", 109, 109, None, "red", [255, 255, 0, 0, 0, 0, 0], False),
+            ("DMX off the tone's period", 109, 109, 108, "jump", jump, False)):
+        manifest(n_claim, light, by)
+        path = av_stream(n_tone, dper, glitch=1 if "1-sample" in case else 3 if "3-sample" in case else 0)
+        cfg = dict(json.load(open(cfgp, encoding="utf-8")), _config_path=cfgp)
+        r = judge_capture(path, cfg, quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok, (case, b["problems"])
+        print("  AV step %s: %s, f %s Hz (%s c vs design), N %s, DMX ch %s%s" % (
+            case, r["verdict"], b.get("f_measured_hz"), b.get("cents_vs_design"), b.get("periods_frames"),
+            (b.get("dmx") or {}).get("channels"), "" if ok else " -- " + b["problems"][0][:80]))
+    # ---- a take: two uart_hello runs 3 s apart in one stream (at 2 MHz), placed by the trigger time: each
+    # starts ~0.65 s after its record's `when`; then the 2nd record's `when` 3 s late: refused
+    srt = 2e6
+    Tt = 521 * srt / CHIP_HZ
+    segs = []
+    for k in range(2):
+        segs += [(1, 0.05 * srt)] + _serial(srt, Tt, U.MESSAGE * 3) + [(1, 3.0 * srt)]
+    e, l0, n = _levels_to_edges(segs)
+    t0 = time.mktime(time.strptime("2026-12-22T10:00:00", "%Y-%m-%dT%H:%M:%S"))
+    path = write_dsl(os.path.join(tmp, "take.dsl"), srt, [(e, l0)], int(n), trigger_ms=int(t0 * 1000) + 600)
+    seg = bursts(srt, {0: (np.array(e, np.int64), l0)}, TAKE_GAP_S)
+    dur = round((seg[0][1] - seg[0][0]) / srt, 3)
+    for case, whens, ok in (("matched", ["2026-12-22T10:00:00", "2026-12-22T10:00:03"], True),
+                            ("2nd when 3 s late", ["2026-12-22T10:00:00", "2026-12-22T10:00:06"], False)):
+        recs = [dict(program="uart_hello", when=w, loop_ran_s=dur) for w in whens]
+        m, p = match_take(path, recs, seg, srt, int(n))
+        assert (not p and len(m) == 2) == ok, (case, p)
+        print("  take %s: %s%s" % (case, "matched 2/2" if ok else "REFUSED", "" if ok else " -- " + p[0]))
+
+
 def selftest():
     """the stored 10BASE-T capture (12-10), judged identically to eth_capture_judge's record; then
     synthetic captures for every edge judge, the streamed clockout (12 s), the record rule"""
@@ -1616,6 +2628,8 @@ def selftest():
         _selftest_loop(tmp)
         _selftest_witness()
         _selftest_record(tmp)
+        _selftest_video(tmp)
+        _selftest_backfill(tmp)
     finally:
         os.chdir(cwd)
         shutil.rmtree(tmp, ignore_errors=True)
@@ -1626,6 +2640,26 @@ def selftest():
 def main():
     if sys.argv[1:2] == ["selftest"]:
         return selftest()
+    if sys.argv[1:2] == ["backfill-bitstream"]:
+        ap = argparse.ArgumentParser(description=backfill_bitstream.__doc__.split("\n")[0])
+        ap.add_argument("cmd")
+        ap.add_argument("records", nargs="+")
+        ap.add_argument("--bit", required=True, help="the bitstream file the load log must name")
+        ap.add_argument("--expect-sha256", required=True)
+        ap.add_argument("--log-dir", action="append", help="where else the load log may sit (another worktree's records)")
+        ap.add_argument("--dry", action="store_true")
+        return cmd_backfill_bitstream(ap.parse_args())
+    if sys.argv[1:2] == ["take"]:
+        ap = argparse.ArgumentParser(description="a take: one stream, many records (TAKE_METHOD)")
+        ap.add_argument("cmd")
+        ap.add_argument("capture")
+        ap.add_argument("records", nargs="+", help="the take's records, in run order")
+        ap.add_argument("--probes")
+        ap.add_argument("--note")
+        ap.add_argument("--replace-capture", action="store_true")
+        ap.add_argument("--dry", action="store_true", help="judge and print, write nothing")
+        ap.add_argument("--note-for", action="append", help="PROGRAM=TEXT: a note for that record alone")
+        return cmd_take(ap.parse_args())
     if sys.argv[1:2] in (["rejudge"], ["rejudge-pitw"]):
         ap = argparse.ArgumentParser(description="re-judge a stored record")
         ap.add_argument("cmd")
@@ -1653,9 +2687,11 @@ def main():
     ap.add_argument("--note", help="a note for the record's history")
     a = ap.parse_args()
     cfg = json.load(open(a.config, encoding="utf-8"))
+    cfg["_config_path"] = os.path.abspath(a.config)
     rec = json.load(open(a.record, encoding="utf-8")) if a.record else None
+    root = repo_root(a.record) if a.record else ROOT
     if rec is not None:
-        if not in_repo(a.capture):
+        if not in_repo(a.capture, root):
             raise SystemExit("the capture %s is outside the repo: copy it first, e.g.\n  Copy-Item \"%s\" "
                              "fpga/bench/switchboard/captures/%s_<date>_<tag>.dsl\nthen judge that copy (the record "
                              "links the repo path)" % (a.capture, a.capture, cfg["program"]))
@@ -1669,10 +2705,10 @@ def main():
     r = judge_capture(a.capture, cfg, parse_probes(a.probes))
     print(summary(r, cfg["program"]))
     if rec is not None:
-        attach(rec, a.capture, r, note=a.note, replace=a.replace_capture)
+        attach(rec, a.capture, r, note=a.note, replace=a.replace_capture, root=root)
         write_json(a.record, rec)
         print("  record updated: %s (verdict %s = chip %s + capture %s)"
-              % (rel(a.record), rec["verdict"], rec["chip_verdict"], rec["capture_verdict"]))
+              % (rel(a.record, root), rec["verdict"], rec["chip_verdict"], rec["capture_verdict"]))
     return 0 if r["verdict"] in ("PASS", NO_JUDGE) else 1
 
 

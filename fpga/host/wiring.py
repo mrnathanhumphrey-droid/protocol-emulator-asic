@@ -617,7 +617,7 @@ SHEETS["dmx_green"] = dict(
     notes="NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): "
           "green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, "
           "amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 "
-          "230 0 (mode 211-255: the light's sound-active show). Nathan is colour blind: the eye check is a PHONE "
+          "230 0 (mode 211-255: the light's sound-active show). The colour check is a PHONE "
           "PHOTO per run, read by agent 2.")
 
 SHEETS["spitgt"] = dict(
@@ -744,7 +744,7 @@ SHEETS["ws2812"] = dict(
             "the DSLogic only on row 36: its input on the 5 V line (row 42) is UNVERIFIED",
             "S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row; VBUS (5 V) only on row 39"],
     notes="8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, "
-          "8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.")
+          "8 orange. The colour check is a PHONE PHOTO of the lit stick, read by agent 2.")
 
 SHEETS["ws2812_sk"] = dict(
     SHEETS["ws2812"],
@@ -753,7 +753,7 @@ SHEETS["ws2812_sk"] = dict(
     setups=[dict(SHEETS["ws2812"]["setups"][0], steps=["DSView: arm the capture", RUN("ws2812_sk")])],
     notes="NO wiring change from `ws2812` (B14's first run, FAIL 12-16 on the both-tables rule: T1L 583 ns in a "
           "580-600 ns overlap, measured 560-567). 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, "
-          "4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO "
+          "4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. The colour check is a PHONE PHOTO "
           "of the lit stick, read by agent 2.")
 
 SHEETS["ws2812_dark"] = dict(
@@ -1180,7 +1180,7 @@ SHEETS["loop_ws2812"] = dict(
           "first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage "
           "banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's "
           "pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or "
-          "order is a FAIL on camera, whatever the record says. Nathan is colour blind: agent 2 reads the colours from the "
+          "order is a FAIL on camera, whatever the record says. Agent 2 reads the colours from the "
           "footage / a phone photo.")
 
 

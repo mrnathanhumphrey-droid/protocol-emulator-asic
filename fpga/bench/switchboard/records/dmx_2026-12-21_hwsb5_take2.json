@@ -1,0 +1,291 @@
+{
+  "program": "dmx",
+  "config": "fpga/bench/switchboard/progs/dmx/config.json",
+  "config_sha256": "ad963b8260db0449fb5e94aed0025989ba679cf64911c12b4248244cf8467eb7",
+  "when": "2026-12-21T16:23:28",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/bench/pico/uart_listen.py"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_dmx_take2.out",
+    "sha256": "0f84ee40e4ef4feb80c8a94af79c4c96db43fc6ca67f411569d7bcd3de759832",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "be20a9eef8daaef86f48f3ddd0e87bd92d22d67b4dbf92a32d7d4ded0e21cb67",
+  "feed_sha256": "3acb4c725f72c008cdf8825e0329d1ff99014ba93ce84eeb0c29732c845a93fa",
+  "feed_template_sha256": "3acb4c725f72c008cdf8825e0329d1ff99014ba93ce84eeb0c29732c845a93fa",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    0,
+    41,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 15.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/dmx_2026-12-21_hwsb5_take2_stream.dsl",
+    "sha256": "21b6cfdb7b1b8a31b7acabfc281eb352038746d0df4fb1d6bcd626f26341d879",
+    "judged": "2026-12-22T11:19:47",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c18d9483f6ed5bbe7ce429ef6432b0446d19e5a6fcafcbcbd2f71bde73b27f79",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+      },
+      "commit": "ba13e3b",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
+    },
+    "samplerate_hz": 20000000.0,
+    "samples": 832921600,
+    "probes": {
+      "0": 1
+    },
+    "bursts": [
+      {
+        "t_ms": 0.007,
+        "ms": 14446.401,
+        "problems": [],
+        "frames_whole": 630,
+        "frames_cut": 1,
+        "lead_slots_before_first_break": 349,
+        "release_low_at_s": 14.446408,
+        "glitches": 0,
+        "quantum_ns": 50.0,
+        "quantisation": "BREAK / MAB minima less one sample (the analyser's quantum); edges within 1 sample + E1.11's 80 ns",
+        "break_us": [
+          99.95,
+          100.0
+        ],
+        "mab_us": [
+          11.95,
+          12.05
+        ],
+        "slots_per_frame": [
+          513
+        ],
+        "channels": [
+          255,
+          255,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "break_to_break_us": [
+          22889.6,
+          22889.671,
+          22889.7
+        ],
+        "bit_us_measured": 3.99981,
+        "edge_dev_max_ns": 51.7,
+        "want_channels": [
+          255,
+          255,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "verdict": "PASS",
+    "window_samples": [
+      142,
+      288928169
+    ],
+    "take": {
+      "method": "one stream, many runs: the program's activity split at 0.2 s of silence; each segment placed on the PC clock by the .dsl's trigger time and matched to the record whose [when, next when) holds its start (start <= when + 2.5 s; duration within loop_ran_s + 0.25 s) -- capture_judge.cmd_take",
+      "index": 0,
+      "of": 3,
+      "records": [
+        "dmx",
+        "dmx_green",
+        "dmx_blue"
+      ],
+      "segment_s": [
+        0.0,
+        14.4464
+      ],
+      "duration_s": 14.4464,
+      "loop_ran_s": 15.05,
+      "start_after_when_s": 1.37,
+      "capture_start": "2026-12-21T16:23:29.370",
+      "cut_by_capture_start": true,
+      "cut_by_capture_end": false
+    },
+    "note": "12-22 final: re-judged by the final capture_judge.py of this session (all judge edits done) (segment 1 of 3)"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 15.05,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      0,
+      41,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 516,
+    "img_ck": 106,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py",
+  "history": [
+    {
+      "replaced": "2026-12-22T11:19:47",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": "PASS",
+      "judge_commit": "ba13e3b",
+      "note": "12-22 final: re-judged by the final capture_judge.py of this session (all judge edits done) (segment 1 of 3)",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/dmx_2026-12-21_hwsb5_take2_stream.dsl",
+        "sha256": "21b6cfdb7b1b8a31b7acabfc281eb352038746d0df4fb1d6bcd626f26341d879",
+        "judged": "2026-12-22T11:10:02",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "7c3e60fe5e113db0e883510e100dd337fae5712febea8899b73c6bc33b2c0c1c",
+            "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+            "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+          },
+          "commit": "ba13e3b",
+          "uncommitted": [
+            "fpga/host/capture_judge.py"
+          ]
+        },
+        "samplerate_hz": 20000000.0,
+        "samples": 832921600,
+        "probes": {
+          "0": 1
+        },
+        "bursts": [
+          {
+            "t_ms": 0.007,
+            "ms": 14446.401,
+            "problems": [],
+            "frames_whole": 630,
+            "frames_cut": 1,
+            "lead_slots_before_first_break": 349,
+            "release_low_at_s": 14.446408,
+            "glitches": 0,
+            "quantum_ns": 50.0,
+            "quantisation": "BREAK / MAB minima less one sample (the analyser's quantum); edges within 1 sample + E1.11's 80 ns",
+            "break_us": [
+              99.95,
+              100.0
+            ],
+            "mab_us": [
+              11.95,
+              12.05
+            ],
+            "slots_per_frame": [
+              513
+            ],
+            "channels": [
+              255,
+              255,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "break_to_break_us": [
+              22889.6,
+              22889.671,
+              22889.7
+            ],
+            "bit_us_measured": 3.99981,
+            "edge_dev_max_ns": 51.7,
+            "want_channels": [
+              255,
+              255,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "verdict": "PASS",
+        "window_samples": [
+          142,
+          288928169
+        ],
+        "take": {
+          "method": "one stream, many runs: the program's activity split at 0.2 s of silence; each segment placed on the PC clock by the .dsl's trigger time and matched to the record whose [when, next when) holds its start (start <= when + 2.5 s; duration within loop_ran_s + 0.25 s) -- capture_judge.cmd_take",
+          "index": 0,
+          "of": 3,
+          "records": [
+            "dmx",
+            "dmx_green",
+            "dmx_blue"
+          ],
+          "segment_s": [
+            0.0,
+            14.4464
+          ],
+          "duration_s": 14.4464,
+          "loop_ran_s": 15.05,
+          "start_after_when_s": 1.37,
+          "capture_start": "2026-12-21T16:23:29.370",
+          "cut_by_capture_start": true,
+          "cut_by_capture_end": false
+        },
+        "note": "12-22: DMX take 2 (D:/PE_video/2026-12-21_dmx_take2/stream_capture_16-23-29.dsl) judged by j_dmx (segment 1 of 3)"
+      }
+    }
+  ]
+}

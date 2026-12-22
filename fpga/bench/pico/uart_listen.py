@@ -14,7 +14,8 @@ import rp2
 import time
 from machine import Pin
 
-EXPECT = b"Hello, world! from a Tiny Tapeout chip (PE)".ljust(48)   # bench_progs.UartHello.MESSAGE less CR LF
+_MSG = b"Hello, world! from a Tiny Tapeout chip (PE)"
+EXPECT = _MSG + b" " * (48 - len(_MSG))   # bench_progs.UartHello.MESSAGE less CR LF (MicroPython bytes has no ljust)
 
 
 @rp2.asm_pio(in_shiftdir=rp2.PIO.SHIFT_RIGHT, fifo_join=rp2.PIO.JOIN_RX)

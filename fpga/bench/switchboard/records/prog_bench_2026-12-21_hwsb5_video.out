@@ -1,0 +1,85 @@
+INFO: [Common 17-3922] A valid Vivado Design Suite BASIC license has been detected. Your current license is active and will expire on 15-sep-2027.
+#-----------------------------------------------------------
+# Vivado v2026.1 (64-bit)
+# SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
+# IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
+# SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
+# Start of session at: Mon Dec 21 15:03:10 2026
+# Process ID         : 66712
+# Current directory  : D:/ProtocolEmulator/wt_bench
+# Command line       : vivado.exe -mode batch -nojournal -log fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_video.out -source fpga/pa100t/program.tcl -tclargs bench
+# Log file           : D:/ProtocolEmulator/wt_bench/fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_video.out
+# Journal file       : 
+# Running On         : DESKTOP-3IB0OCK
+# Platform           : Windows 11
+# Operating System   : 26300
+# Processor Detail   : AMD Ryzen 9 9950X3D 16-Core Processor          
+# CPU Frequency      : 4300 MHz
+# CPU Physical cores : 16
+# CPU Logical cores  : 32
+# Host memory        : 68052 MB
+# Swap memory        : 51444 MB
+# Total Virtual      : 119497 MB
+# Available Virtual  : 62192 MB
+#-----------------------------------------------------------
+source fpga/pa100t/program.tcl
+# set root [file normalize [file join [file dirname [info script]] .. ..]]
+# if {[lsearch -exact $argv bench] >= 0} {
+#   set bit [file join $root fpga build pa100t_bench pa100t_bench.bit]
+# } elseif {[lsearch -exact $argv ow] >= 0} {
+#   set bit [file join $root fpga build pa100t_ow pa100t_ow1wire.bit]
+# } elseif {[lsearch -exact $argv i2c] >= 0} {
+#   set bit [file join $root fpga build pa100t_i2c pa100t_i2cfram.bit]
+# } else {
+#   set bit [file join $root fpga build pa100t pa100t_top.bit]
+# }
+# if {![file exists $bit]} { error "no bitstream at $bit -- run build.tcl first" }
+# puts "PE_PROGRAM: bitstream $bit ([file size $bit] bytes, built [clock format [file mtime $bit] -format {%Y-%m-%d %H:%M:%S}])"
+PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)
+# open_hw_manager
+# connect_hw_server -url localhost:3121
+INFO: [Labtools 27-2285] Connecting to hw_server url TCP:localhost:3121
+INFO: [Labtools 27-2222] Launching hw_server...
+INFO: [Labtools 27-2221] Launch Output:
+
+****** Xilinx hw_server v2026.1
+  **** Build date : May 29 2026 at 14:55:19
+    ** Copyright 1986-2022 Xilinx, Inc. All Rights Reserved.
+
+
+INFO: [Labtools 27-3415] Connecting to cs_server url TCP:localhost:0
+INFO: [Labtools 27-3417] Launching cs_server...
+INFO: [Labtools 27-2221] Launch Output:
+
+****** Xilinx cs_server v2026.1
+  **** Build Info : #60 | 2026-06-15 19:15 UTC | a9691a9
+    ** Copyright 2017-2022 Xilinx, Inc. All Rights Reserved.
+    ** Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+
+
+
+connect_hw_server: Time (s): cpu = 00:00:00 ; elapsed = 00:00:06 . Memory (MB): peak = 603.250 ; gain = 6.934
+# if {[llength [get_hw_targets -quiet]] == 0} {
+#   error "PE_PROGRAM: no JTAG target -- is the cable on the FT232H (JTAG) port and the board powered?"
+# }
+# open_hw_target
+INFO: [Labtoolstcl 44-466] Opening hw_target localhost:3121/xilinx_tcf/Digilent/210251926560
+# current_hw_device [lindex [get_hw_devices] 0]
+# set dev [current_hw_device]
+# refresh_hw_device -update_hw_probes false $dev
+INFO: [Labtools 27-1434] Device xc7a100t (JTAG device index = 0) is programmed with a design that has no supported soft debug core(s) in it.
+# puts "PE_PROGRAM: device $dev part [get_property PART $dev] IDCODE 0x[get_property IDCODE_HEX $dev]"
+PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093
+# if {![string match "xc7a100t*" [get_property PART $dev]]} {
+#   error "PE_PROGRAM: wrong part on the JTAG chain -- nothing programmed"
+# }
+# set_property PROGRAM.FILE $bit $dev
+# program_hw_devices $dev
+INFO: [Labtools 27-3164] End of startup status: HIGH
+# puts "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'
+# close_hw_target
+INFO: [Labtoolstcl 44-464] Closing hw_target localhost:3121/xilinx_tcf/Digilent/210251926560
+# disconnect_hw_server
+# close_hw_manager
+INFO: [Common 17-206] Exiting Vivado at Mon Dec 21 15:03:25 2026...

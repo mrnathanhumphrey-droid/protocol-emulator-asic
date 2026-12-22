@@ -1,0 +1,147 @@
+{
+  "program": "eth_hello",
+  "config": "fpga/bench/switchboard/progs/eth_hello/config.json",
+  "config_sha256": "87b487fdc1e675327db8dc20d1163702ef4175b7de93527c381030a015a44885",
+  "when": "2026-12-21T16:56:25",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/bench/pico/uart_listen.py"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_eth_take2.out",
+    "sha256": "da63c81a790130a88fc5fd6148ec3e6ef9b2cb3daeca0f8aaff34622b3e18bd1",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "7b91405c5f2e50b21cb72b0478b6f4b865836e40f815c4cb89e92aca5d86e591",
+  "feed_sha256": "39c63d8369f3f19f724806410deadc07ade815ee216b4ef520eaa1830651cd51",
+  "feed_template_sha256": "39c63d8369f3f19f724806410deadc07ade815ee216b4ef520eaa1830651cd51",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    0,
+    41,
+    42,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=PP:10, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 30.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/eth_hello_2026-12-21_hwsb5_take2_stream.dsl",
+    "sha256": "b7dd8cff23f16719d6e1a100989876bd9968a8a981e84fe909072902a313202c",
+    "judged": "2026-12-22T11:19:23",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c18d9483f6ed5bbe7ce429ef6432b0446d19e5a6fcafcbcbd2f71bde73b27f79",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+      },
+      "commit": "ba13e3b",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
+    },
+    "samplerate_hz": 20000000.0,
+    "samples": 875286528,
+    "probes": {
+      "0": 1,
+      "1": 2
+    },
+    "bursts": [],
+    "verdict": "NO-JUDGE",
+    "note": "12-22 final: re-judged by the final capture_judge.py of this session (all judge edits done)"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 30.04,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      0,
+      41,
+      42,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 72,
+    "img_ck": 20,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "NO-JUDGE",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py",
+  "history": [
+    {
+      "replaced": "2026-12-22T11:19:23",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": "NO-JUDGE",
+      "judge_commit": "ba13e3b",
+      "note": "12-22 final: re-judged by the final capture_judge.py of this session (all judge edits done)",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/eth_hello_2026-12-21_hwsb5_take2_stream.dsl",
+        "sha256": "b7dd8cff23f16719d6e1a100989876bd9968a8a981e84fe909072902a313202c",
+        "judged": "2026-12-22T11:15:03",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "c2d8e0b7fe5204a4b76dea96303074cff67424dd791dd064de3ac51b1514b01a",
+            "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+            "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+          },
+          "commit": "ba13e3b",
+          "uncommitted": [
+            "fpga/host/capture_judge.py"
+          ]
+        },
+        "samplerate_hz": 20000000.0,
+        "samples": 875286528,
+        "probes": {
+          "0": 1,
+          "1": 2
+        },
+        "bursts": [],
+        "verdict": "NO-JUDGE",
+        "note": "12-22: linked, NOT judged: a 20 MHz stream cannot resolve 10BASE-T (50 ns half-bits = 1 sample: intervals read 1/3/5/7 samples, edges per frame 282..884 for one fixed frame); the frame witness is D:/PE_video/2026-12-21_eth_hello_take2/wireshark_frames_take2.pcapng (the PC NIC)"
+      }
+    }
+  ]
+}

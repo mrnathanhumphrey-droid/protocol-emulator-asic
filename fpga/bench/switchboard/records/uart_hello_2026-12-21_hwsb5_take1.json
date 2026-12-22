@@ -1,0 +1,219 @@
+{
+  "program": "uart_hello",
+  "config": "fpga/bench/switchboard/progs/uart_hello/config.json",
+  "config_sha256": "892fc425a9cd5e8e76c590c5a8aae1b844d09d5acc001bc01bc3fb4a6e1a1074",
+  "when": "2026-12-21T15:34:06",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/bench/pico/uart_listen.py"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_video_take1.out",
+    "sha256": "a2004ac706b390dbdce3de0933d1f1589004c501bce5d772a40c30ecffd3dd4c",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "01e6bee83964c697b6b8d70192503a8f3906fe49e2d66c0bdc8ae5f1098390cb",
+  "feed_sha256": "1ddf9126f39bf4bcce1602a86310b0a1851a177c00ea52fdf651a8061c9bfd75",
+  "feed_template_sha256": "1ddf9126f39bf4bcce1602a86310b0a1851a177c00ea52fdf651a8061c9bfd75",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    0,
+    40,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:8, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 60.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/uart_hello_2026-12-21_hwsb5_take1_stream.dsl",
+    "sha256": "55ae2f5784f7f1e0fde36a807eaf792ac5977a547eb5f27e8371ebbd5f4e55f0",
+    "judged": "2026-12-22T11:19:21",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "c18d9483f6ed5bbe7ce429ef6432b0446d19e5a6fcafcbcbd2f71bde73b27f79",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+      },
+      "commit": "ba13e3b",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
+    },
+    "samplerate_hz": 20000000.0,
+    "samples": 668344320,
+    "probes": {
+      "0": 1
+    },
+    "bursts": [
+      {
+        "t_ms": 0.012,
+        "ms": 33417.204,
+        "problems": [],
+        "bytes": 384814,
+        "dropped_lead_frames": 30,
+        "capture_opened_mid_stream": true,
+        "framing_errors": 0,
+        "glitches": 0,
+        "breaks": 0,
+        "quantum_ns": 50.0,
+        "bit_cycles_measured": 520.9446,
+        "baud_measured": 115175.4,
+        "vs_design_ppm": -106.3,
+        "edge_dev_max_ns": 241.7,
+        "lines_whole": 7696,
+        "lines_exact": 7696,
+        "first": "Hello, world! from a Tiny Tapeout chip (PE)     \r\n",
+        "start_dev_max_cycles": 14.0,
+        "start_dev_limit_cycles": 20.0
+      }
+    ],
+    "verdict": "PASS",
+    "note": "12-22 final: re-judged by the final capture_judge.py of this session (all judge edits done)"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 60.0,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      0,
+      40,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 53,
+    "img_ck": 119,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py",
+  "history": [
+    {
+      "replaced": "2026-12-22T11:07:28",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": "NO-JUDGE",
+      "judge_commit": "ba13e3b",
+      "note": "12-22: uart_hello now has a capture judge (j_uart_hello); the NO-JUDGE link of 12-21 judged",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/uart_hello_2026-12-21_hwsb5_take1_stream.dsl",
+        "sha256": "55ae2f5784f7f1e0fde36a807eaf792ac5977a547eb5f27e8371ebbd5f4e55f0",
+        "judged": "2026-12-21T15:36:54",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "95317e39c88dec1960b5632e8c8a9ac45b4ce06a6b45f5d316c7e3d619c692c7",
+            "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+            "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+          },
+          "commit": "ba13e3b",
+          "uncommitted": []
+        },
+        "samplerate_hz": 20000000.0,
+        "samples": 668344320,
+        "probes": {
+          "0": 1
+        },
+        "bursts": [],
+        "verdict": "NO-JUDGE",
+        "note": "no capture judge for program 'uart_hello': the chip record is the verdict"
+      }
+    },
+    {
+      "replaced": "2026-12-22T11:19:21",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": "PASS",
+      "judge_commit": "ba13e3b",
+      "note": "12-22 final: re-judged by the final capture_judge.py of this session (all judge edits done)",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/uart_hello_2026-12-21_hwsb5_take1_stream.dsl",
+        "sha256": "55ae2f5784f7f1e0fde36a807eaf792ac5977a547eb5f27e8371ebbd5f4e55f0",
+        "judged": "2026-12-22T11:07:28",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "b76af0ceeac95815dada3d6f2245fac80cdd14e1b9e264257fe4456b1d89d6b1",
+            "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+            "fpga/sim/bench_progs.py": "3766101e7988fa3cbe1d3ef0a3ab287781b9d9fef92589e1e99ba0f1b0dd58ee"
+          },
+          "commit": "ba13e3b",
+          "uncommitted": [
+            "fpga/host/capture_judge.py"
+          ]
+        },
+        "samplerate_hz": 20000000.0,
+        "samples": 668344320,
+        "probes": {
+          "0": 1
+        },
+        "bursts": [
+          {
+            "t_ms": 0.012,
+            "ms": 33417.204,
+            "problems": [],
+            "bytes": 384814,
+            "dropped_lead_frames": 30,
+            "capture_opened_mid_stream": true,
+            "framing_errors": 0,
+            "glitches": 0,
+            "breaks": 0,
+            "quantum_ns": 50.0,
+            "bit_cycles_measured": 520.9446,
+            "baud_measured": 115175.4,
+            "vs_design_ppm": -106.3,
+            "edge_dev_max_ns": 241.7,
+            "lines_whole": 7696,
+            "lines_exact": 7696,
+            "first": "Hello, world! from a Tiny Tapeout chip (PE)     \r\n",
+            "start_dev_max_cycles": 14.0,
+            "start_dev_limit_cycles": 20.0
+          }
+        ],
+        "verdict": "PASS",
+        "note": "12-22: uart_hello now has a capture judge (j_uart_hello); the NO-JUDGE link of 12-21 judged"
+      }
+    }
+  ]
+}

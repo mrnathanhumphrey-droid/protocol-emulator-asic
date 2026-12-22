@@ -1,0 +1,12 @@
+﻿RUN spitgt_m1 on COM9
+  table: J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=IN:4, AB21 SD-CMD=IN:5, AB18 DAT0=IN:6, AA18 DAT1=PP:7, AB22 DAT2=PP:9, AA21 DAT3=OFF
+  feed: 13 entries, time-paced, image ck 21
+  LOAD       -> b'K'
+  R          -> b'K'
+  F          -> b'K'
+  G          -> b'K'
+  PC bytes (12): 30 C0 31 C1 32 C2 33 C3 34 C4 35 C5
+  status 01, runst 9A ['ended', 'table_ok', 'img_ok', 'feed_mark']
+  part judge spi_target: {'mosi': '30 C0 31 C1 32 C2 33 C3 34 C4 35 C5'}
+BENCH-RUN: PASS
+  record: fpga/bench/switchboard/records/spitgt_m1_2026-12-21_hwsb5_ok_rerun.json

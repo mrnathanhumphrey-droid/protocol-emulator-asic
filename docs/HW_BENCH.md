@@ -693,7 +693,7 @@ Part: Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: NO wiring change from `ws2812` (B14's first run, FAIL 12-16 on the both-tables rule: T1L 583 ns in a 580-600 ns overlap, measured 560-567). 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.
+- **Notes**: NO wiring change from `ws2812` (B14's first run, FAIL 12-16 on the both-tables rule: T1L 583 ns in a 580-600 ns overlap, measured 560-567). 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. The colour check is a PHONE PHOTO of the lit stick, read by agent 2.
 
 ### B14 WS2812B NeoPixel Stick 8 (new) -- `ws2812`
 
@@ -731,7 +731,7 @@ Part: Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. Nathan is colour blind: the eye check is a PHONE PHOTO of the lit stick, read by agent 2.
+- **Notes**: 8 pixels, dim distinct colours: pixel 1 red, 2 green, 3 blue, 4 yellow, 5 cyan, 6 magenta, 7 white, 8 orange. The colour check is a PHONE PHOTO of the lit stick, read by agent 2.
 
 ### B15 ESC: DShot600 zero-throttle packets, LOOPED (new) -- PROPS OFF -- `dshot600`
 
@@ -1330,7 +1330,7 @@ Part: the Pico 2 (pulse_sweep.py step b26) on GP15 through 330 ohm -- B22's wiri
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). The tables (retimed 12-15, 6990a8e): the Pico sends T0H 333 / T1H 727 / T0L 980 / T1L 587 ns, inside EVERY table loop_ws2812 knows (WS2812B-V5, the older WS2812B, SK6812 -- the stick's family); the program stays inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or order is a FAIL on camera, whatever the record says. Nathan is colour blind: agent 2 reads the colours from the footage / a phone photo.
+- **Notes**: needs HW-SB5 (V21-9, the locked chip). THE CHAIN: the sniff (s 1, budget 2^16) gives the BIN record (T0H / T1H) and the store holds the capture; fpga/host/loop_ws2812.py builds the program from that record ALONE (the bits from the chip's own capture; ~58 % of sniffs hold a whole 3-pixel frame, so it sniffs up to 6 times, every try kept); exported by bench.py's path; the speak run loads it on the same bitstream. One folder per run: records/loop_ws2812_<date>/ (sniff_try*.json, loop_ws2812/ = the generated program, speak.json, loop.json). The tables (retimed 12-15, 6990a8e): the Pico sends T0H 333 / T1H 727 / T0L 980 / T1L 587 ns, inside EVERY table loop_ws2812 knows (WS2812B-V5, the older WS2812B, SK6812 -- the stick's family); the program stays inside the table(s) the sniff is in. No shifter at hand: B24's diode trick (the stick's 5VDC from VBUS through a 1N4001: VDD ~4.3 V, 3.3 V DIN clears 0.7 VDD) with J11 A20 -> 330 ohm -> DIN, the S3 check first. FILMING: frame the STICK (large, centre), the PICO with its USB lead, and the TERMINAL (the stage banners, a readable font); the stick must show pixel 1 RED, pixel 2 GREEN, pixel 3 BLUE -- the Pico's pattern, which the terminal's 2 SPEC lists before the stick lights; LEDs 4-8 stay dark. A wrong colour or order is a FAIL on camera, whatever the record says. Agent 2 reads the colours from the footage / a phone photo.
 
 ### B27 DMX512 to a real stage light (12-19): the chip sends DMX frames (~44 a second) through a MAX3485 into a 36-LED PAR light's DMX IN and sets its colour -- `dmx`
 
@@ -1405,7 +1405,7 @@ Part: ONE MAX3485 board 'RS485 V2.05' (5-pin header EN, VCC, RXD, TXD, GND -- la
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 230 0 (mode 211-255: the light's sound-active show). Nathan is colour blind: the eye check is a PHONE PHOTO per run, read by agent 2.
+- **Notes**: NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 230 0 (mode 211-255: the light's sound-active show). The colour check is a PHONE PHOTO per run, read by agent 2.
 
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 
