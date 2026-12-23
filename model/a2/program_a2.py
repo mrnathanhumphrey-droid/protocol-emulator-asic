@@ -359,6 +359,7 @@ def usb_t_ext(rows):
     return {}
 
 
+
 def peer_arm(a):
     """a delay-0 ARM released by a PEER's edge: not a two-pin LEVEL ARM (the bus-idle /
     stretch wait, Nathan 12-06)"""
@@ -437,6 +438,139 @@ class _TExt(dict):
 T_EXT = _TExt()
 
 
+# ---------------------------------------------------------------------------
+# ⭐ THE CS-ENTRY SPLIT (Nathan go 12-23, option 1 of the sptgt diagnosis). An
+# SPI-target lane's certificate (12-20, master premises) carries lateness on the
+# words released by CS FALLING -- the first MISO bit and the first SCK ARM (m0:
+# 17 / 18 cycles). Their deadline is the master's t_CSS, which the certificate's
+# own arming check covers (spi_premise gap_rows kind "first": +279 / +259 on
+# m0 / mosi). `lane_j_obs` took the max over EVERY pin word, so that CS-window
+# lateness was charged as release jitter on every SCK-edge release against the
+# per-edge D_tol (half the SCK period): m0 / mosi read r 24 > D_tol 17 at any
+# clock. ⇒ The per-edge J is 1 + the lateness of the STEADY (SCK-released)
+# pin words; the CS-entry words are checked against t_CSS and the program
+# FAILS CLOSED (CsEntryUncovered) if any of them is late with no t_CSS margin
+# >= 0 covering it -- never silently dropped. Computed from what spi_premise /
+# branch_budget expose in memory; the record (branch_budget.json) is untouched.
+# ---------------------------------------------------------------------------
+#: must-fire hooks for gate_a2_program: "charge" = the old behaviour (CS-entry
+#: lateness charged as per-edge J), "drop" = CS-entry lateness dropped with NO
+#: t_CSS cover check. None in production.
+CS_SPLIT_MUT = None
+
+
+class CsEntryUncovered(RuntimeError):
+    pass
+
+
+class UsbReceiveUnderpriced(RuntimeError):
+    pass
+
+
+def _usb_live(rows):
+    import proof_constants as pc
+    return pc.usb_receive_live({ln: (h, acts) for ln, h, acts in rows}, I)
+
+
+def _usb_dispatch_floor():
+    """one LS bit in cycles at the target's clock (clock.usb_bit_cycles: 40 at
+    60 MHz) -- the spacing of a USB receive's per-bit re-dispatches"""
+    import clock
+    return clock.usb_bit_cycles()
+
+
+def cs_entry_split(img):
+    """{lane: {"cs_entry": set(words), "j_steady": int, "first_margin": {ARM: m},
+    "lat": {word: lateness}}} for every SPI-target lane that takes the master
+    premises. Raises CsEntryUncovered when a late CS-entry word has no covering
+    first-SCK (t_CSS) margin >= 0."""
+    global _CS_SPLIT_BUSY
+    # ⛔ RE-ENTRANCY: image_budget reads lane_set (1.6a's queue) itself; inside
+    # this derivation the record's own J is used, exactly as before the split
+    if _CS_SPLIT_BUSY:
+        return {}
+    _CS_SPLIT_BUSY = True
+    try:
+        return _cs_entry_split(img)
+    finally:
+        _CS_SPLIT_BUSY = False
+
+
+_CS_SPLIT_BUSY = False
+
+
+def _tcss_margins(rows, lat):
+    """the first-SCK (t_CSS) arming margins the split's cover check reads, on the
+    "first" rows: spi_premise.arm_margins' formula (spacing - sync skew - 1 -
+    (rel + lateness + 4)) evaluated HERE, independent of spi_premise's own
+    must-fire switches (gate_spi_premise's M_SP_FIRST_ARM_OFF switches the first
+    ARM out of ITS check; this cover must not silently follow it). Held equal to
+    spi_premise.arm_margins by gate_a2_program 4b. A seam for its must-fire."""
+    import spi_premise as SPP
+    skew = SPP._skew()
+    out = {}
+    for a, kind, sp, rel in rows:
+        if kind != "first":
+            continue
+        m = sp - skew - 1 - (rel + lat.get(a, 0) + 4)
+        out[a] = min(out.get(a, m), m)
+    return out
+
+
+def _cs_entry_split(img):
+    import branch_budget as BB
+    import lane_cert as LC
+    import proof_constants as PC
+    import spi_premise as SPP
+    img = bytes(img)
+    sp = SPP.premise_gaps(img)
+    if not sp["lanes"]:
+        return {}
+    bb = BB.image_budget(img)
+    if bb.get("B") is None:
+        return {}
+    Ii = LC._isa()
+    prem = LC.premises(PC.load())
+    out = {}
+    for ln, li in sorted(sp["lanes"].items()):
+        lane_rec = (bb.get("lanes") or {}).get(ln) or (bb.get("lanes") or {}).get(str(ln))
+        if not lane_rec:
+            continue
+        lat = {int(w): v for w, v in lane_rec["lat"].items()}
+        g, _p, _gp = LC.build(img, ln, prem, Ii)
+        shape = SPP.lane_shape(img, ln, g, Ii)
+        firsts = sorted({a for a, kind, _s, _r in li["rows"] if kind == "first"})
+        margins = _tcss_margins([r for r in li["rows"] if r[1] == "first"], lat)
+        # the CS-entry words: the CS ARM's successor chain up to and including
+        # each first SCK ARM (released by the CS fall; armed against t_CSS)
+        entry, cover = set(), {}
+        for a in firsts:
+            w = g[shape["cs_arm"]][1][0] if len(g[shape["cs_arm"]][1]) == 1 else None
+            path = []
+            while w is not None and w != a and len(path) <= len(g):
+                path.append(w)
+                w = g[w][1][0] if len(g[w][1]) == 1 else None
+            if w != a:
+                continue
+            for q in path + [a]:
+                entry.add(q)
+                cover[q] = min(cover.get(q, margins.get(a, -1)), margins.get(a, -1))
+        if CS_SPLIT_MUT != "drop":
+            bad = sorted(q for q in entry if lat.get(q, 0) > 0 and cover.get(q, -1) < 0)
+            if bad:
+                raise CsEntryUncovered(
+                    "lane %d: CS-entry word(s) %s are late (%s) with no t_CSS margin >= 0 "
+                    "covering them (first-SCK margins %s) -- not chargeable per edge and "
+                    "not covered by the master premise"
+                    % (ln, bad, [lat.get(q) for q in bad], margins))
+        steady = [v for w, v in lat.items()
+                  if w not in entry and w in g and not BB.no_pin(g[w][0], Ii)]
+        out[ln] = {"cs_entry": entry, "j_steady": 1 + max(steady or [0]),
+                   "first_margin": margins, "lat": lat,
+                   "max_late_pin_live": lane_rec.get("max_late_pin")}
+    return out
+
+
 def lane_j_obs(entry, lane):
     """The lane's J from its certificate: the OBSERVABLE jitter (Wilson 11-15, the plain-lane
     split NopSplit + the arming premise ArmSplit, agent 2 6d24aa9/1300a1b) --
@@ -505,9 +639,17 @@ def lane_set(img, t_ext=None, j=None, budget_path=None, lateness=True):
             # certified lateness (branch_budget.lane_j) -- replaces the branch_j
             # floor wherever the record carries the lane (Wilson 11-14: j_lane
             # from the image's own certificate, no hand-shifted formula)
+            split = cs_entry_split(img) if CS_SPLIT_MUT != "charge" else {}
             for ln2 in {r[0] for r in rows}:
                 jl = lane_j_obs(qrec, ln2)
                 if jl is not None:
+                    sl = split.get(ln2)
+                    # ⭐ CS-entry split: the per-edge J from the steady words only
+                    # (cs_entry_split, above), never above the record's own J; only
+                    # when the live certificate matches the record's lateness
+                    if (sl is not None and sl["max_late_pin_live"] is not None
+                            and 1 + sl["max_late_pin_live"] == jl):
+                        jl = min(jl, sl["j_steady"])
                     br_j[ln2] = jl
     out = []
     for ln, h, acts in rows:
@@ -538,6 +680,29 @@ def lane_set(img, t_ext=None, j=None, budget_path=None, lateness=True):
         # so its bus-idle / stretch wait is in this one L_JIT (Nathan 12-06). LEVEL2 ARMs on
         # other lanes (the USB lane's SE0 / J waits) keep their own pricing (usb_t_ext)
         J = max(j_prog, br_j.get(ln, 0)) + (L_JIT if ck_od else 0)
+        # ⭐ recert-60 step 4: the USB receive's DATA-DEPENDENT LENGTH. A USB receive
+        # (C_USB, a self-timed SHIFTIN) is re-dispatched on the same PC once per bit
+        # and once per stuffed bit (pe_engine.v ck_hold: st_act & ~(st_last &
+        # ~xs_stuff)): up to pe_isa.usb_stuffed_bits(n) = n + ceil(n/6) jobs a
+        # word, one per LS bit. The lane is priced as ONE job per T, gapless --
+        # the densest arrival a burst of any length can produce -- so it covers
+        # every receive length iff T <= one LS bit. HELD, not assumed: a USB lane
+        # priced at a longer period (one job per packet edge) is REFUSED.
+        # ⛔ rean_floor (23) IS NOT 1.6a's PERIOD (recert-60, 12-23, Nathan go on
+        # option 1): the re-anchor can bring a USB receive's next release to
+        # rean_floor after the previous one (pe_engine.v 3239 / 3321: now + d/2),
+        # but ONLY while that next release is still in the future (3272, 3309:
+        # rean_cap gates on tf_diff(now_n, l_timestamp)), i.e. after the previous
+        # dispatch's writeback (3242). So a re-anchored release never overlaps
+        # the previous job -- no queue for 1.6a to see -- and lane_cert already
+        # prices the re-anchored gaps (its USB SHIFTIN gaps are
+        # min(d, rean_floor), lane_cert.py 288). T stays usb_edge_min_cycles (38).
+        if (CS_SPLIT_MUT != "usb_per_edge" and ln == I.USB_LANE
+                and _usb_live(rows) and T > _usb_dispatch_floor()):
+            raise UsbReceiveUnderpriced(
+                "lane %d: a USB receive dispatches once per LS bit (%d cycles) and "
+                "once per stuffed bit, but the lane is priced at one job per %d cycles"
+                % (ln, _usb_dispatch_floor(), T))
         bl = BLane("lane%d%s" % (ln, " ckOD" if ck_od else ""), T=T,
                    C=C_SHIPPED, D_tol=dt, D_sched=ds, J=J)
         loads, chains = hold_profile(h, acts)

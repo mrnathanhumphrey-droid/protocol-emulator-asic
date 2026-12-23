@@ -1,12 +1,12 @@
 {
  "b3b_a3_image.hex": {
   "J": 1,
-  "U": 0.5229,
+  "U": 0.4845,
   "d_min": 20,
   "k": 5,
   "lanes": {
    "2": {
-    "T": 70,
+    "T": 87,
     "budget": "pyRTA",
     "r_floor": 13,
     "r_ours": 13,
@@ -24,12 +24,12 @@
  },
  "b3b_a_image.hex": {
   "J": 1,
-  "U": 0.5229,
+  "U": 0.4845,
   "d_min": 20,
   "k": 5,
   "lanes": {
    "2": {
-    "T": 70,
+    "T": 87,
     "budget": "pyRTA",
     "r_floor": 13,
     "r_ours": 13,
@@ -47,7 +47,7 @@
  },
  "b3b_b_image.hex": {
   "J": 1,
-  "U": 0.5467,
+  "U": 0.5167,
   "d_min": 20,
   "k": 5,
   "lanes": {
@@ -85,10 +85,10 @@
    }
   },
   "w1": {
-   "0": 4
+   "0": 9
   },
   "w1_pyrta": {
-   "0": 4
+   "0": 9
   }
  },
  "ckdegen_image.hex": {
@@ -108,10 +108,10 @@
    }
   },
   "w1": {
-   "0": 4
+   "0": 9
   },
   "w1_pyrta": {
-   "0": 4
+   "0": 9
   }
  },
  "ckdense_image.hex": {
@@ -123,8 +123,8 @@
    "0": {
     "T": 20,
     "budget": "EMPIRICAL",
-    "r_floor": 16,
-    "r_ours": 16,
+    "r_floor": 22,
+    "r_ours": 22,
     "r_pyrta": null,
     "slack": 10,
     "why": "stress image, outside admissibility (fails 1.6a, ruling DT-B): pyRTA's W1 fixed point gives no bound under HS + 2, so there is NO ANALYTIC BOUND; the budget is EMPIRICAL -- measured widest 6 + stated margin 4"
@@ -132,8 +132,8 @@
    "1": {
     "T": 21,
     "budget": "EMPIRICAL",
-    "r_floor": 16,
-    "r_ours": 16,
+    "r_floor": 24,
+    "r_ours": 24,
     "r_pyrta": null,
     "slack": 11,
     "why": "stress image, outside admissibility (fails 1.6a, ruling DT-B): pyRTA's W1 fixed point gives no bound under HS + 2, so there is NO ANALYTIC BOUND; the budget is EMPIRICAL -- measured widest 7 + stated margin 4"
@@ -141,8 +141,8 @@
    "2": {
     "T": 22,
     "budget": "EMPIRICAL",
-    "r_floor": 18,
-    "r_ours": 18,
+    "r_floor": 25,
+    "r_ours": 25,
     "r_pyrta": null,
     "slack": 14,
     "why": "stress image, outside admissibility (fails 1.6a, ruling DT-B): pyRTA's W1 fixed point gives no bound under HS + 2, so there is NO ANALYTIC BOUND; the budget is EMPIRICAL -- measured widest 10 + stated margin 4"
@@ -150,18 +150,18 @@
    "3": {
     "T": 23,
     "budget": "EMPIRICAL",
-    "r_floor": 20,
-    "r_ours": 20,
+    "r_floor": 25,
+    "r_ours": 25,
     "r_pyrta": null,
     "slack": 9,
     "why": "stress image, outside admissibility (fails 1.6a, ruling DT-B): pyRTA's W1 fixed point gives no bound under HS + 2, so there is NO ANALYTIC BOUND; the budget is EMPIRICAL -- measured widest 5 + stated margin 4"
    }
   },
   "w1": {
-   "0": 13,
-   "1": 12,
-   "2": 13,
-   "3": 14
+   "0": 24,
+   "1": 25,
+   "2": 25,
+   "3": 24
   }
  },
  "ckheavy_image.hex": {
@@ -175,8 +175,8 @@
     "budget": "pyRTA",
     "r_floor": 19,
     "r_ours": 19,
-    "r_pyrta": 16,
-    "slack": 17,
+    "r_pyrta": 17,
+    "slack": 18,
     "why": null
    },
    "1": {
@@ -199,93 +199,93 @@
    }
   },
   "w1": {
-   "0": 6,
-   "1": 5,
-   "2": 2
+   "0": 11,
+   "1": 10,
+   "2": 7
   },
   "w1_pyrta": {
-   "0": 3,
-   "1": 3,
-   "2": 2
+   "0": 9,
+   "1": 8,
+   "2": 7
   }
  },
  "ckhold_at_image.hex": {
-  "J": 4,
-  "U": 0.224,
-  "d_min": 15,
+  "J": 1,
+  "U": 0.1819,
+  "d_min": 19,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 15,
+    "T": 19,
     "budget": "pyRTA",
-    "r_floor": 10,
-    "r_ours": 10,
-    "r_pyrta": 10,
-    "slack": 11,
+    "r_floor": 7,
+    "r_ours": 7,
+    "r_pyrta": 7,
+    "slack": 8,
     "why": null
    }
   },
   "w1": {
-   "0": 12
+   "0": 10
   },
   "w1_pyrta": {
-   "0": 12
+   "0": 10
   }
  },
  "ckhold_over_image.hex": {
-  "J": 3,
-  "U": 0.2115,
-  "d_min": 16,
+  "J": 1,
+  "U": 0.174,
+  "d_min": 20,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 16,
+    "T": 20,
     "budget": "pyRTA",
-    "r_floor": 9,
-    "r_ours": 9,
-    "r_pyrta": 9,
-    "slack": 10,
+    "r_floor": 7,
+    "r_ours": 7,
+    "r_pyrta": 7,
+    "slack": 8,
     "why": null
    }
   },
   "w1": {
-   "0": 10
+   "0": 9
   },
   "w1_pyrta": {
-   "0": 10
+   "0": 9
   }
  },
  "ckhold_under_image.hex": {
-  "J": 5,
-  "U": 0.2383,
-  "d_min": 14,
+  "J": 1,
+  "U": 0.1907,
+  "d_min": 18,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 14,
+    "T": 18,
     "budget": "pyRTA",
-    "r_floor": 11,
-    "r_ours": 11,
-    "r_pyrta": 11,
-    "slack": 12,
+    "r_floor": 7,
+    "r_ours": 7,
+    "r_pyrta": 7,
+    "slack": 8,
     "why": null
    }
   },
   "w1": {
-   "0": 14
+   "0": 11
   },
   "w1_pyrta": {
-   "0": 14
+   "0": 11
   }
  },
  "ckod_image.hex": {
   "J": 1,
-  "U": 0.1844,
-  "d_min": 33,
+  "U": 0.1534,
+  "d_min": 40,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 33,
+    "T": 40,
     "budget": "pyRTA",
     "r_floor": 7,
     "r_ours": 7,
@@ -294,7 +294,7 @@
     "why": null
    },
    "1": {
-    "T": 60,
+    "T": 72,
     "budget": "pyRTA",
     "r_floor": 10,
     "r_ours": 10,
@@ -303,16 +303,16 @@
     "why": null
    },
    "2": {
-    "T": 120,
+    "T": 144,
     "budget": "pyRTA",
-    "r_floor": 16,
-    "r_ours": 16,
-    "r_pyrta": 16,
-    "slack": 17,
+    "r_floor": 17,
+    "r_ours": 17,
+    "r_pyrta": 17,
+    "slack": 18,
     "why": null
    },
    "3": {
-    "T": 240,
+    "T": 302,
     "budget": "pyRTA",
     "r_floor": 17,
     "r_ours": 17,
@@ -336,12 +336,12 @@
  },
  "ckread_image.hex": {
   "J": 1,
-  "U": 0.0669,
-  "d_min": 70,
+  "U": 0.0585,
+  "d_min": 87,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 70,
+    "T": 87,
     "budget": "pyRTA",
     "r_floor": 7,
     "r_ours": 7,
@@ -359,28 +359,28 @@
  },
  "corpus_all5.hex": {
   "J": 8,
-  "U": 1.0964,
+  "U": 1.088,
   "d_min": 10,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 70,
+    "T": 87,
     "r_floor": null,
     "r_ours": null,
     "r_pyrta": null,
     "slack": null,
-    "why": "lane set overloaded (U = 1.096 > 1): no finite worst-case response exists"
+    "why": "lane set overloaded (U = 1.088 > 1): no finite worst-case response exists"
    }
   }
  },
  "corpus_i2c.hex": {
   "J": 1,
-  "U": 0.0669,
-  "d_min": 70,
+  "U": 0.0585,
+  "d_min": 87,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 70,
+    "T": 87,
     "budget": "pyRTA",
     "r_floor": 7,
     "r_ours": 7,
@@ -398,17 +398,17 @@
  },
  "i2c_fram_fpga.hex": {
   "J": 1,
-  "U": 0.0972,
-  "d_min": 41,
+  "U": 0.0852,
+  "d_min": 49,
   "k": 5,
   "lanes": {
    "0": {
-    "T": 41,
+    "T": 49,
     "budget": "pyRTA",
-    "r_floor": 7,
-    "r_ours": 7,
-    "r_pyrta": 7,
-    "slack": 8,
+    "r_floor": 16,
+    "r_ours": 16,
+    "r_pyrta": 12,
+    "slack": 13,
     "why": null
    }
   },
@@ -444,8 +444,8 @@
  },
  "probe_cov_pindiv.hex": {
   "J": 1,
-  "U": 0.4083,
-  "d_min": 23,
+  "U": 0.4029,
+  "d_min": 24,
   "k": 5,
   "lanes": {
    "3": {

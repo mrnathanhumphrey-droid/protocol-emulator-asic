@@ -170,10 +170,16 @@ def run(defines, mode0=False, clkinv=False):
         with open(ipath, "w", encoding="ascii", newline="\n") as fh:
             fh.write("\n".join("%02x" % b for b in I.full_store(bytes(img))))
             fh.write("\n")
+        # the scratch image's provenance (sim_run.SCRATCH_GENERATORS["run_spifram"])
+        import sim_run
+        sim_run.scratch_image("run_spifram", ipath)
         out, rows = R.trace(vvp, name, "spi", NCYC, img_path=ipath,
                             feed_of="corpus_spim", sck_inv=clkinv)
         prog = bytes(I.full_store(bytes(img)))
     else:
+        # a mutant build is red ON PURPOSE: its monitor FAILs are declared in
+        # test/monitor_mustfire.MUST_FIRE, matched by the arm's identity
+        # (runner, build, define, image) -- recert-60
         out, rows = R.trace(vvp, IMG, "spi", NCYC)
         prog = R.read(os.path.join(HERE, IMG))
     hdr = I.lane_programs(prog)[0][0]

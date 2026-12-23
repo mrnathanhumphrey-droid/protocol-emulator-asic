@@ -55,6 +55,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "ta01"))
 
 from gate0_external import sigrok_decode, wsl_path          # noqa: E402,F401
+from uart_ta import F_CLK as DECODE_HZ                     # noqa: E402  the samplerate sigrok_decode uses
 from jitter_dmax import levels_jittered                     # noqa: E402
 from bursty import BLane, response_time_b                   # noqa: E402
 
@@ -65,7 +66,7 @@ except Exception:
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+F_CLK = clock.a2_hz()  # LIVE A2 clock (clock.A2_TARGET: 60 MHz since 11-10); the lanes here are synthetic, clock-free
 BYTE = 0x55                      # not its own bit-reversal
 
 
@@ -169,7 +170,10 @@ def decode(deltas, tag: str) -> dict:
     with open(tmp, "wb") as fh:
         fh.write(bytes(l & 1 for l in wave))
     os.replace(tmp, path)
-    raw = sigrok_decode(path, baud=round(F_CLK / T_A))
+    # ⛔ ONE clock for both ends (recert-60 step 1): sigrok_decode sets the
+    # samplerate from uart_ta.F_CLK (clock.hz()), so the baud is derived from
+    # that SAME number, never from a second reader (it read clock.a2_hz()).
+    raw = sigrok_decode(path, baud=round(DECODE_HZ / T_A))
     try:
         os.remove(path)
     except OSError:

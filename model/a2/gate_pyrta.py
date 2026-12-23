@@ -147,12 +147,16 @@ EXPECTED_R = {"UART-tx 115200": 16,
 # shapes (`jitter_instances.TIE_INSTANCES`, ruling Z4) gives truth = pyRTA under
 # every tie rule, so these are our recurrence's pessimism at a deadline tie
 # combined with blocking, not a missing case in pyRTA.
+# ⭐ RECERT-60 (12-22, ledger 90a3226c0c29): the table re-derived at 60 MHz.
+# pyRTA's EXPECTED_R above is UNCHANGED lane for lane; ours moves on I2C only,
+# 9 -> 8, so its cited gap narrows 2 -> 1 (50 MHz values: ours {16, 12, 9, 16,
+# 9}, gaps I2C 2 / UART-rx 1 -- ledger entry 5cf5d9412aea's analysis).
 EXPECTED_OURS = {"UART-tx 115200": 16,
                  "SPI-tx 1 MHz": 12,
-                 "I2C 400 kHz": 9,
+                 "I2C 400 kHz": 8,
                  "UART-rx 115200": 16,
                  "SPI-target 1 MHz": 9}
-GAP_CITED = {"I2C 400 kHz": (2, "T-I2C / T-I2C-mirror"),
+GAP_CITED = {"I2C 400 kHz": (1, "T-I2C / T-I2C-mirror"),
              "UART-rx 115200": (1, "T-URX / T-URX-mirror")}
 
 # ⛔ ONE lane set, built once and selected from -- never a second builder call.

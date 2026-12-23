@@ -60,7 +60,9 @@ except Exception:
 LANES = lane_digest.shipped()
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-HZ = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+HZ = clock.a2_hz()  # LIVE A2 clock (clock.A2_TARGET: 60 MHz since 11-10): the latencies below are RTL cycles, so their ns are live
+#: the SPI-target master's declared maximum SCK rate (gate_admissibility_1_6.SPI_TARGET_MAX_HZ)
+SPI_TARGET_SCK_HZ = 1_000_000
 
 Z = None                        # a driver that is not driving
 
@@ -369,8 +371,11 @@ def main() -> int:
     print("          MASTER (async-assert / sync-deassert) ---")
     lat = L_SYNC + OUT_REG
     ns = lat / HZ * 1e9
-    spi_t = next(l for l in LANES if l.name.startswith("SPI-target"))
-    half = spi_t.t
+    # ⛔ THE SCK HALF-PERIOD, LIVE (recert-60 step 1). This read `spi_t.t`, the
+    # lane table's 50 MHz SCK PERIOD (t = 50 = 1 us), called it the half-period
+    # and converted it at the live clock (833 ns). The half-period at the
+    # master's declared 1 MHz, in live cycles: 30 at 60 MHz (500 ns).
+    half = clock.per_rate(2 * SPI_TARGET_SCK_HZ, HZ)
     print("    A FULLY SYNCHRONOUS enable costs L_sync %d + out_reg %d = %d"
           % (L_SYNC, OUT_REG, lat))
     print("    cycles = %.0f ns of release lag, IN BOTH DIRECTIONS. ⛔ Writing"

@@ -101,6 +101,108 @@ def stale_rows(on_disk, fresh, with_pyrta):
     return sorted(set(stale))
 
 
+def cs_split_section() -> int:
+    """⭐ program_a2.cs_entry_split, live + two must-fires (Nathan go 12-23):
+    m0 / mosi lane 0 meet their per-edge D_tol once the CS-entry words' lateness
+    (deadline t_CSS, covered by the first-SCK margin) is not charged per edge;
+    RED if the old charge returns (r 24 > D_tol) or if CS-entry lateness is
+    dropped with no t_CSS cover (the split must fail closed)."""
+    rc = 0
+    imgs = dict(program_a2.response_images())
+
+    def lane0(name):
+        q = program_a2.queue_slot(imgs[name], None)
+        ls, *_ = program_a2.lane_set(imgs[name])
+        b = ls[0]["blane"]
+        r = (q.get(0) or q.get("0"))["r_ours"]
+        return r, b.D_tol, b.D_tol - (r - b.C)
+
+    for name in ("sptgt_m0_image.hex", "sptgt_mosi_image.hex"):
+        r, dt, m = lane0(name)
+        ok = m >= 0
+        print("    %-22s lane 0: r %d, D_tol %d, margin %d   %s"
+              % (name, r, dt, m, "ok" if ok else "*** MISSES D_tol"))
+        rc |= 0 if ok else 1
+    # the split's own t_CSS margins == spi_premise.arm_margins on the first rows
+    import spi_premise as SPP
+    for name in ("sptgt_m0_image.hex", "sptgt_mosi_image.hex"):
+        sl = program_a2.cs_entry_split(imgs[name]).get(0)
+        sp = SPP.premise_gaps(imgs[name])["lanes"][0]["rows"]
+        firsts = [r for r in sp if r[1] == "first"]
+        same = sl is not None and sl["first_margin"] == SPP.arm_margins(firsts, sl["lat"])
+        print("    %-22s t_CSS cover %s == spi_premise.arm_margins: %s"
+              % (name, sl and sl["first_margin"], "ok" if same else "*** DIFFERS"))
+        rc |= 0 if same else 1
+    # must-fire 1: the old behaviour (CS-entry lateness charged as per-edge J)
+    program_a2.CS_SPLIT_MUT = "charge"
+    try:
+        r, dt, m = lane0("sptgt_m0_image.hex")
+    finally:
+        program_a2.CS_SPLIT_MUT = None
+    red = m < 0
+    print("    must-fire: CS-entry lateness charged per edge (old) -> m0 r %d, margin %d  %s"
+          % (r, m, "red ok" if red else "*** MISSED"))
+    rc |= 0 if red else 1
+    # must-fire 2: no t_CSS cover -- every first-SCK margin forced negative; the
+    # split must REFUSE, and with the cover check dropped ("drop") it would not
+    real = program_a2._tcss_margins
+
+    def uncovered(rows, lat):
+        return {a: -1 for a in real(rows, lat)}
+
+    def refused(mut):
+        program_a2._tcss_margins = uncovered
+        program_a2.CS_SPLIT_MUT = mut
+        try:
+            program_a2.lane_set(imgs["sptgt_m0_image.hex"])
+            return False
+        except program_a2.CsEntryUncovered:
+            return True
+        finally:
+            program_a2._tcss_margins = real
+            program_a2.CS_SPLIT_MUT = None
+    ref, ref_drop = refused(None), refused("drop")
+    good = ref and not ref_drop
+    print("    must-fire: CS-entry lateness with NO t_CSS cover -> %s (cover check dropped: %s)  %s"
+          % ("REFUSED" if ref else "accepted", "refused" if ref_drop else "accepted",
+             "red ok" if good else "*** MISSED"))
+    rc |= 0 if good else 1
+    # ---- 4c. the USB receive's data-dependent length (recert-60 step 4) ----
+    print()
+    print("  --- 4c. USB receive: per-bit + per-stuffed-bit dispatches are priced ---")
+    usb = [(nm, im) for nm, im in image_universe.images() if program_a2._usb_live(program_a2.lanes_of(im))]
+    for nm, im in usb:
+        try:
+            ls, *_ = program_a2.lane_set(im)
+            b = [x["blane"] for x in ls if x["lane"] == program_a2.I.USB_LANE][0]
+            ok = b.T <= program_a2._usb_dispatch_floor()
+            print("    %-22s USB lane T %d <= one LS bit %d  %s"
+                  % (nm, b.T, program_a2._usb_dispatch_floor(), "ok" if ok else "*** UNDERPRICED"))
+            rc |= 0 if ok else 1
+        except program_a2.UsbReceiveUnderpriced as e:
+            print("    %-22s *** %s" % (nm, e))
+            rc = 1
+    # must-fire: the one-job-per-packet-edge model (T = TIPD, two LS bits) on an
+    # EDGE-PACED USB lane (its T comes from t_ext) must be REFUSED
+    ep = [(nm, im) for nm, im in usb
+          if any(program_a2.edge_paced(a) for ln, _h, a in program_a2.lanes_of(im)
+                 if ln == program_a2.I.USB_LANE)]
+    if not ep:
+        print("    *** no edge-paced USB image to plant the per-edge model in")
+        rc = 1
+    else:
+        nm, im = ep[0]
+        try:
+            program_a2.lane_set(im, t_ext={program_a2.I.USB_LANE: program_a2.usb_tipd_cycles()})
+            red = False
+        except program_a2.UsbReceiveUnderpriced:
+            red = True
+        print("    must-fire: %s priced one job per packet edge (T %d) -> %s"
+              % (nm, program_a2.usb_tipd_cycles(), "REFUSED  red ok" if red else "*** ACCEPTED"))
+        rc |= 0 if red else 1
+    return rc
+
+
 def main() -> int:
     rc = 0
     print()
@@ -405,17 +507,34 @@ def main() -> int:
         rc = 1
     except program_a2.EdgePacedNoTExt:
         print("    lane_set, no T_ext: REFUSED  red ok")
+    # ⭐ recert-60 (Nathan go 12-23): the expected D_tol is COMPUTED -- the
+    # header's own tolerance, capped by the absolute budget at the half-period
+    # (bursty.abs_tolerance, TSU_MASTER = 20 ns = 2 cycles at 60 MHz). At 50 MHz
+    # (TSU 1 cycle) these read 17 and 4; at 60 MHz 16 and 3.
+    from bursty import abs_tolerance as _abs_tol
+    _hdr_dt = int(program_a2.I.read_header(bytes(timg), 0)["dtol"])
+
+    def _want(T):
+        return T, min(_hdr_dt, _abs_tol(T // 2, c9_at_completion=True,
+                                        C=program_a2.C_SHIPPED))
     l1 = program_a2.lane_set(timg, t_ext={0: 50})[0][0]["blane"]
-    ok1 = l1.T == 50 and l1.D_tol == 17
-    print("    T_ext 50 (1 MHz): T %d, D_tol %d   %s"
-          % (l1.T, l1.D_tol, "ok" if ok1 else "*** WRONG (want 50, 17)"))
+    w1 = _want(50)
+    ok1 = (l1.T, l1.D_tol) == w1
+    print("    T_ext 50: T %d, D_tol %d   %s"
+          % (l1.T, l1.D_tol, "ok" if ok1 else "*** WRONG (want %d, %d)" % w1))
     l2 = program_a2.lane_set(timg, t_ext={0: 25})[0][0]["blane"]
-    ok2 = l2.T == 25 and l2.D_tol == 4
-    print("    T_ext 25 (2 MHz): T %d, D_tol %d   %s -- the budget the 9-cycle"
-          % (l2.T, l2.D_tol, "ok" if ok2 else "*** WRONG (want 25, 4)"))
+    w2 = _want(25)
+    ok2 = (l2.T, l2.D_tol) == w2
+    print("    T_ext 25: T %d, D_tol %d   %s -- the budget the 9-cycle"
+          % (l2.T, l2.D_tol, "ok" if ok2 else "*** WRONG (want %d, %d)" % w2))
     print("      shipped r cannot meet (gate_reactive_2mhz: 2 MHz FAILS)")
     if not (ok1 and ok2):
         rc = 1
+
+    # ---- 4b. the CS-entry split (Nathan go 12-23) -------------------------
+    print()
+    print("  --- 4b. SPI target: CS-entry lateness is NOT per-edge jitter ---")
+    rc |= cs_split_section()
 
     print()
     print("  --- 5. what this gate does NOT check ---")

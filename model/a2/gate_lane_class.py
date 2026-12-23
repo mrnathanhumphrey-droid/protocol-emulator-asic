@@ -39,7 +39,9 @@ sys.path.insert(0, HERE)
 
 import lane_digest                                                  # noqa: E402
 from bursty import (BLane, F_CLK, L_JIT, L_SYNC, OUT_REG, SPI_RX,   # noqa: E402
-                    TSU_MASTER, TX, UART_RX, abs_tolerance, response_time_b)
+                    TSU_MASTER, TX, UART_RX, abs_tolerance, response_time_b,
+                    UART_BIT, HALF_SPI)
+import clock                                                        # noqa: E402  on the path via bursty
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")
@@ -160,7 +162,8 @@ def main() -> int:
     print("=" * 78)
     print("  REACTIVE-anchor -- UART-rx: the grid is anchored to DETECTION")
     print("=" * 78)
-    T, half = 434, 217
+    # the lane table's UART bit (434 / 217 at 50 MHz; 521 / 260 at 60, recert-60)
+    T, half = UART_BIT, UART_BIT // 2
     d_nom = T - half - 1
     d_anchored = d_nom - L_SYNC
     # ⛔ ONE lane set, selected from -- not two builder calls. See the identity
@@ -241,25 +244,26 @@ def main() -> int:
     print("  ⭐ SPEC R1 -- THIS BUDGET IS NOW THE LANE'S DEADLINE, NOT JUST A")
     print("     CHECK ON IT. At 1 MHz the same relation rearranged gives")
     print("     D_tol = half - tSU - L_sync - out_reg - [C9] = %d (START) / %d"
-          % (abs_tolerance(25, False, sp.C), abs_tolerance(25, True, sp.C)))
+          % (abs_tolerance(HALF_SPI, False, sp.C), abs_tolerance(HALF_SPI, True, sp.C)))
     print("     (COMPLETION), and the table ships the smaller so it is correct")
     print("     under either C9 outcome. The lane table's D_tol is %d."
           % sp.D_tol)
-    if sp.D_tol != abs_tolerance(25, True, sp.C):
+    if sp.D_tol != abs_tolerance(HALF_SPI, True, sp.C):
         print("     *** FAIL (R1): table says %d, derivation says %d ***"
-              % (sp.D_tol, abs_tolerance(25, True, sp.C)))
+              % (sp.D_tol, abs_tolerance(HALF_SPI, True, sp.C)))
         rc_gate = 1
     print("  ⚠ tSU(master) is parametric -- no device picked. Shown at %d cycle"
           % TSU_MASTER)
-    print("    (%d ns), which is generous for a real master." % (TSU_MASTER * 20))
+    print("    (%.1f ns at the A2 clock), which is generous for a real master."
+          % clock.ns(TSU_MASTER, F_CLK))
     print()
     print("  %-9s %-7s %-9s %-11s %-11s %s"
           % ("f_SCLK", "T", "half", "differential", "absolute", "binding test"))
     tsu = TSU_MASTER
     ceil_start = ceil_compl = None
     for mhz in (1, 2, 2.5, 3, 4, 5, 6):
-        T = int(round(25.0 / mhz))
-        half = 25.0 / mhz
+        T = int(round(HALF_SPI / mhz))
+        half = HALF_SPI / mhz
         D = min(T // 2, T - T // 2 - 1)
         diff_ok = rc <= D
         a_start = abs_budget(rc, False, sp.C) <= half - tsu
@@ -324,7 +328,7 @@ def main() -> int:
         if diff_ok and not a_ok and not fired:
             fired = True
             print("    T = %d cycles (%.2f MHz): differential PASSES "
-                  "(%d <= %d) but absolute FAILS" % (T, 25.0 / T, rc, D))
+                  "(%d <= %d) but absolute FAILS" % (T, HALF_SPI / T, rc, D))
             print("            (%d > %.1f - %d) -> REJECTED by the absolute test"
                   % (abs_budget(rc, True, sp.C), half, tsu))
     print("    scanned %d integer periods; separating cases: %d"
@@ -346,7 +350,7 @@ def main() -> int:
     print("    %-9s %-14s %-14s %s"
           % ("f_SCLK", "margin (r-C=1)", "margin (r-C=%d)" % rc, "effect"))
     for mhz in (1, 2, 2.5, 3):
-        half = 25.0 / mhz
+        half = HALF_SPI / mhz
         was = int(half - tsu - abs_budget(1, True, sp.C))
         now = int(half - tsu - abs_budget(rc, True, sp.C))
         eff = ("both clear the >= 4 bar" if was >= 4 and now >= 4
@@ -355,7 +359,7 @@ def main() -> int:
         print("    %-9s %-14d %-14d %s" % ("%g MHz" % mhz, was, now, eff))
     print("    ⛔ AT 2 MHz THE MARGIN FELL FROM 4 TO 2 -- from exactly at the bar")
     print("    to below it. 1 MHz is unaffected (margin %d) and 1 MHz is what is"
-          % int(25.0 - tsu - abs_budget(rc, True, sp.C)))
+          % int(HALF_SPI - tsu - abs_budget(rc, True, sp.C)))
     print("    declared, so nothing shipped moves. But the 2 MHz option is now")
     print("    out of reach without a C9 decision or a C measurement, and that")
     print("    is a consequence of R1, not of anything measured since.")
@@ -381,7 +385,7 @@ def main() -> int:
     print("     on the measured value and only A2-F6 (zero margin) is a hard stop.")
     print("  ⛔ Wilson's recommendation to declare 1 MHz STANDS: at 2 MHz the")
     print("     absolute margin is %d cycles, below the >= 4 bar."
-          % int(25.0 / 2 - tsu - abs_budget(rc, True, sp.C)))
+          % int(HALF_SPI / 2 - tsu - abs_budget(rc, True, sp.C)))
     return 0 if (fired and not rc_gate) else 1
 
 

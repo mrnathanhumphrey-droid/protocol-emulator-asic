@@ -59,18 +59,28 @@ except Exception:
     pass
 
 BAR = 4             # the >= 4 measurement reserve (spec P2). Retires after Phase 2.
-HALF_SPI = 25       # cycles, half a 1 MHz SPI bit period at 50 MHz
+# ⭐ RE-CERTIFIED AT 60 MHz (recert-60 step 2): the half-period and LANE_SPEC
+# are bursty's 60 MHz table, read from it rather than copied. At 50 MHz they
+# were 25 and (434 / 25 / 45 / 4140 at t 414 / 400 at n 16 t 25, D 216 / 23 / 15 /
+# 213); the UART-rx row was still on the pre-B3b floor 414, now the verified
+# back-to-back floor like bursty (506 at 60).
+import bursty as _B                                                  # noqa: E402
+HALF_SPI = _B.HALF_SPI
 
 # (name, T, n, t, class, D_tol spec)
 #   "src"  -> D_tol is a constant from a datasheet/protocol table
 #   "abs"  -> D_tol is a FUNCTION of (C, C9): the absolute budget
 #   "anch" -> D_tol is a constant, but the test is absolute (sync-anchored)
+_TX = {l.name: l for l in _B.TX}
 LANE_SPEC = [
-    ("UART-tx 115200", 434, 1, 434, "src", 216),
-    ("SPI-tx 1 MHz", 25, 1, 25, "src", 23),
-    ("I2C 400 kHz", 45, 1, 45, "src", 15),
-    ("UART-rx 115200", 4140, 10, 414, "anch", 216 - L_SYNC),
-    ("SPI-target 1 MHz", 400, 16, 25, "abs", None),
+    ("UART-tx 115200", _B.UART_BIT, 1, _B.UART_BIT, "src", _TX["UART-tx 115200"].D_tol),
+    ("SPI-tx 1 MHz", _B.HALF_SPI, 1, _B.HALF_SPI, "src", _TX["SPI-tx 1 MHz"].D_tol),
+    ("I2C 400 kHz", _B.I2C_N_HIGH, 1, _B.I2C_N_HIGH, "src", _B.I2C_D_TOL),
+    ("UART-rx 115200", 10 * _B.UART_T_FAST, 10, _B.UART_T_FAST, "anch", _B.D_UART - L_SYNC),
+    # ⚠ the frontier keeps its own BOTH-EDGES SPI-target shape (16 events per
+    # byte at the half-period), rescaled, not bursty's one-event-per-bit row:
+    # that model change is not a clock change and is not made here
+    ("SPI-target 1 MHz", 16 * _B.HALF_SPI, 16, _B.HALF_SPI, "abs", None),
 ]
 
 
@@ -108,11 +118,18 @@ def evaluate(C: int, j_pipe: int, c9_completion: bool):
     return min(rr["margin"] for _l, rr in rows), rows
 
 
+#: ⭐ recert-60 (Nathan go 12-22): the C scan's top. It was range(1, 8), and at
+#: 60 MHz the START frontier hit C = 7 at J_pipe 0 and 1 -- the top of the scan,
+#: so "C <= 7" was a cap, not a ceiling. The scan now runs far enough that the
+#: top row admits nothing (main() is RED if a ceiling reaches it).
+C_SCAN_MAX = 16
+
+
 def grid(c9_completion: bool) -> dict:
     """min margin over (C, J_pipe). The frontier is the >= BAR contour."""
     out = {}
     print("    %-5s %s" % ("C \\ J", "  ".join("%6d" % j for j in range(0, 4))))
-    for C in range(1, 8):
+    for C in range(1, C_SCAN_MAX + 1):
         cells = []
         for j in range(0, 4):
             m, _ = evaluate(C, j, c9_completion)
@@ -178,6 +195,7 @@ def main() -> int:
                 % C_SHIPPED)
 
     rc = 0
+    ceiling = {}
     for c9 in (False, True):
         tag = "COMPLETION" if c9 else "START"
         print()
@@ -191,8 +209,13 @@ def main() -> int:
             print("    frontier (largest admissible C per J_pipe):")
             for j in range(0, 4):
                 cs = sorted(C for (C, jj) in ok if jj == j)
+                ceiling[(c9, j)] = max(cs) if cs else None
                 print("      J_pipe = %d  ->  C <= %s"
                       % (j, max(cs) if cs else "NONE ADMISSIBLE"))
+                if cs and max(cs) >= C_SCAN_MAX:
+                    print("      *** C <= %d is the TOP OF THE SCAN -- a cap, not a"
+                          " ceiling; raise C_SCAN_MAX ***" % max(cs))
+                    rc = 1
         else:
             print("    *** no (C, J) point is admissible at C9 = %s ***" % tag)
             rc = 1
@@ -274,9 +297,15 @@ def main() -> int:
     print("     preference fell out of the numbers.")
     print()
     print("  ⭐ WHAT C9 IS WORTH, IN C RATHER THAN MHz: one cycle of service")
-    print("     budget. At J_pipe <= 1 the ceiling is C <= 6 at START and C <= 5")
-    print("     at COMPLETION. That is the same decision 0.9b priced at ~0.5 MHz")
-    print("     of SPI-target headroom, measured in the unit 1.3 actually spends.")
+    # recert-60: computed from the frontier above (it read "C <= 6 at START
+    # and C <= 5 at COMPLETION" -- the 50 MHz grid, scan-capped at 7)
+    _s = min(ceiling.get((False, j)) or 0 for j in (0, 1))
+    _c = min(ceiling.get((True, j)) or 0 for j in (0, 1))
+    print("     budget. At J_pipe <= 1 the ceiling is C <= %d at START and C <= %d"
+          % (_s, _c))
+    print("     at COMPLETION (%s). That is the same decision 0.9b priced in"
+          % ("one cycle apart" if _s - _c == 1 else "%d cycles apart" % (_s - _c)))
+    print("     SPI-target headroom, measured in the unit 1.3 actually spends.")
     print()
     print("  ⛔ A FRONTIER IS NOT A CEILING ON C ALONE. The reactive rows bend")
     print("     faster than the source rows because C is in their D_tol as well")

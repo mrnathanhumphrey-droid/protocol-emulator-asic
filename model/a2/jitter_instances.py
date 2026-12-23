@@ -188,7 +188,8 @@ TIE_RECORDED = {"T-I2C": {"nondet": 7, "index": 7},
 # survive that.
 #
 # ⭐ THE COLUMN THAT MATTERS IS THE LAST ONE. At J_pipe = 2 the two bounds are
-# IDENTICAL on all five lanes. The disagreement is entirely a large-J effect,
+# IDENTICAL on all five lanes (in THIS 50 MHz record; NOT in PYRTA_SHIPPED_60
+# below, recert-60). The disagreement is entirely a large-J effect,
 # which is why reducing J removes the ambiguity rather than merely improving a
 # number.
 # J_pipe -> {lane: (ours, pyrta)}
@@ -202,6 +203,26 @@ PYRTA_SHIPPED = {
     8: {"UART-tx 115200": (18, 18), "SPI-tx 1 MHz": (15, 15),
         "I2C 400 kHz": (16, 12), "UART-rx 115200": (19, 17),
         "SPI-target 1 MHz": (15, 13)},
+}
+
+# ⭐ RECERT-60 (12-22, Nathan go): the SAME record on the 60 MHz shipped table
+# (lane_digest 90a3226c0c29, C = 3), APPENDED -- the 50 MHz entry above is kept
+# as history and is not re-derived (it predates ruling Z's recurrence and the
+# C = 3 correction, so it does not reproduce under today's code on either
+# table). Ours = bursty.response_time_b (jitter in interference), pyRTA =
+# pinned 1f3a649 via pyrta_bound.bound, both on gate_j_sound.lanes_at(J).
+# ⚠ AT J_pipe = 2 THE TWO BOUNDS ARE NOT IDENTICAL HERE: I2C 10 / 8 and
+# UART-rx 18 / 16 -- ruling Z's pessimism (gate_pyrta GAP_CITED), not a J effect.
+PYRTA_SHIPPED_60 = {
+    2: {"UART-tx 115200": (17, 17), "SPI-tx 1 MHz": (13, 13),
+        "I2C 400 kHz": (10, 8), "UART-rx 115200": (18, 16),
+        "SPI-target 1 MHz": (10, 10)},
+    7: {"UART-tx 115200": (22, 22), "SPI-tx 1 MHz": (18, 18),
+        "I2C 400 kHz": (16, 13), "UART-rx 115200": (24, 21),
+        "SPI-target 1 MHz": (18, 15)},
+    8: {"UART-tx 115200": (23, 23), "SPI-tx 1 MHz": (19, 19),
+        "I2C 400 kHz": (18, 14), "UART-rx 115200": (25, 22),
+        "SPI-target 1 MHz": (19, 16)},
 }
 
 

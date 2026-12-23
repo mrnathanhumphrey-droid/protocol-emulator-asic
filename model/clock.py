@@ -85,16 +85,23 @@ def target_hz(name):
 #: ⛔⛔ THE A2 ANALYSIS LAYER IS A RECORD AT THIS TARGET (Wilson 11-03). The
 #: shipped lane table (model/a2/bursty.py) and every analysis on it -- the
 #: Imitator band, the TChecker / pyRTA / recurrence records, the measured
-#: bands -- were derived at 50 MHz, the FPGA board's clock, where they stay
-#: true. Until A2 is RE-CERTIFIED at the chip's clock (its own pre-registered
-#: item), A2 code converts at THIS target, never the chip's; the chip's 60 MHz
-#: is covered by the assembler's per-target checks and the cross-clock gate's
-#: simulation, NOT by formal analysis.
+#: bands -- were derived at 50 MHz, the FPGA board's clock THEN, and are
+#: RE-CERTIFIED at 60 MHz (recert-60, below). A2 code converts at THIS target.
 A2_TARGET = "fpga"
+
+#: ⭐ RE-CERTIFIED AT 60 MHz (recert-60, 12-22). The comment above went false on
+#: 11-10 (283605e4), when the board moved to 60 MHz and `a2_hz()` with it while
+#: the lane table kept its 50 MHz cycle counts. Step 1 froze those files at a
+#: record clock (A2_RECORD_HZ, 50 MHz) so they stopped mixing clocks; step 2
+#: re-derived the table and every analysis on it at THIS target's clock, and
+#: A2_RECORD_HZ is retired. The 50 MHz values survive only as labelled history
+#: (lane_digest's ledger, the v1 sweep records); the clock-literal gate keeps
+#: their 50 MHz fingerprints to catch one coming back.
 
 
 def a2_hz():
-    """The clock the A2 record was derived at (see A2_TARGET)."""
+    """The A2 layer's clock: the A2_TARGET board's (60 MHz since 11-10; the
+    A2 analysis is re-certified at it, recert-60)."""
     return target_hz(A2_TARGET)
 
 

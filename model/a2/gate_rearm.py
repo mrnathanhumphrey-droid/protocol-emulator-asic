@@ -62,7 +62,7 @@ CHUNK = WRAP_BOUND - 1                # 32767, the largest legal chunk
 CONSERVATIVE_T = 2 ** 14              # 16384 -- the rate the ruling specifies
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+F_CLK = clock.a2_hz()  # LIVE A2 clock (clock.A2_TARGET: 60 MHz since 11-10); no 50 MHz record cycles are paired with it here
 
 LANES = list(TX) + [UART_RX, SPI_RX]
 
@@ -99,8 +99,9 @@ def main() -> int:
     print("  N = %d bits -> wrap bound 2^%d = %d cycles = %.0f us at %d MHz"
           % (N_BITS, N_BITS - 1, WRAP_BOUND, clock.us(WRAP_BOUND, clock.a2_hz()), F_CLK // 10 ** 6))
     print("  largest legal chunk = %d cycles = %.1f us" % (CHUNK, clock.us(CHUNK, clock.a2_hz())))
-    print("  a 10 ms poll = %d cycles = %d chunks"
-          % (500_000, -(-500_000 // CHUNK)))
+    # ⛔ was a typed 500_000, the 50 MHz count of 10 ms (recert-60 step 1)
+    poll = clock.cycles_nominal(10_000_000, F_CLK)
+    print("  a 10 ms poll = %d cycles = %d chunks" % (poll, -(-poll // CHUNK)))
     rc = 0
 
     # ---- the schedulability cost ----------------------------------------

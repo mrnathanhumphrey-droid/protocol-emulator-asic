@@ -10,7 +10,8 @@ Gate 0.9 established that feasibility is `(r_i - C_i) <= D_i`, which made
 unbuffered Ethernet schedulably feasible by one cycle. That is a statement about
 the SCHEDULER. It says nothing about whether the engine can put the edge where
 the protocol wants it in the first place. For 10 Mbit Manchester the mid-bit
-edge falls at 50 ns, which is 2.5 cycles at 50 MHz -- not placeable. No
+edge falls at 50 ns, which is 2.5 cycles at 50 MHz -- not placeable (at the
+live 60 MHz it is exactly 3, and the check below says so: it runs at F_CLK). No
 scheduling policy, buffer width or deadline reading fixes a grid that does not
 contain the required instant.
 
@@ -41,7 +42,7 @@ except Exception:
 import os  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+F_CLK = clock.a2_hz()  # LIVE A2 clock (clock.A2_TARGET: 60 MHz since 11-10); no 50 MHz record cycles are paired with it here
 NS = 1e9
 
 
@@ -136,7 +137,8 @@ def main() -> int:
     print("  ⛔⛔ THE GRID ERROR ALONE IS %.1fx THE MOST GENEROUS WINDOW." % (err / INT))
     print("     So this is NOT repairable by a shadow register. Buffering removes")
     print("     the SCHEDULER's 20 ns and leaves the grid's 10 ns, which is still")
-    print("     outside +/-5.5 ns. 10BASE-T transmit is OUT OF SCOPE AT 50 MHz.")
+    print("     outside +/-5.5 ns. 10BASE-T transmit is OUT OF SCOPE AT %d MHz."
+          % (F_CLK // 1_000_000))
     print()
     print("  ⛔ AND IT CANNOT BE DITHERED. B.4.3.3 requires that *all* zero")
     print("     crossings fall within the interval, so alternating 40/60 ns to")

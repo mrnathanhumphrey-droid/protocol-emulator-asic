@@ -22,6 +22,8 @@ inside segment m's actual interval `[m*T + d_m, (m+1)*T + d_{m+1})`:
 
     ==> D = min(half, T - half - 1),  half = T // 2
 
+  (the pre-reg lane table at 50 MHz, kept as history; at 60 MHz: 521 -> 260,
+   30 -> 14, 75 -> 37, 6 -> 2)
   T = 434 (UART 115200) -> min(217, 216) = 216   <- EARLY side binds, 1 tighter
   T =  25 (SPI 1 MHz)   -> min( 12,  12) =  12
   T =  62 (I2C 400 kHz) -> min( 31,  30) =  30
@@ -327,8 +329,11 @@ def main() -> int:
     print("=" * 78)
     print("  %-20s %-7s %-9s %-9s %-7s %s"
           % ("lane", "T_i", "pred D", "search D", "agree", "witness"))
-    lanes = [("UART 115200", 434), ("SPI 1 MHz", 25), ("I2C 400 kHz", 62),
-             ("10 Mbit Ethernet", 5)]
+    # ⭐ the pre-reg lane table's T_i at the A2 clock (recert-60 step 2):
+    # 434 / 25 / 62 / 5 at 50 MHz, 521 / 30 / 75 / 6 at 60
+    import a2_close as _A
+    lanes = [("UART 115200", _A.UART_T), ("SPI 1 MHz", _A.SPI_T),
+             ("I2C 400 kHz", _A.I2C_T), ("10 Mbit Ethernet", _A.ETH_T)]
     results = {}
     for name, t in lanes:
         rr = search_D(t, byte=0x55)

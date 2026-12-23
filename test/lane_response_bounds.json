@@ -2,22 +2,22 @@
  "b3b_a3_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 6,
     "r_pyrta": 6,
     "why": null
    },
    "1": {
-    "T": 25,
-    "dtol": 75,
+    "T": 30,
+    "dtol": 90,
     "r_ours": 9,
     "r_pyrta": 9,
     "why": null
    },
    "2": {
-    "T": 70,
-    "dtol": 210,
+    "T": 87,
+    "dtol": 255,
     "r_ours": 13,
     "r_pyrta": 13,
     "why": null
@@ -42,22 +42,22 @@
  "b3b_a_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 6,
     "r_pyrta": 6,
     "why": null
    },
    "1": {
-    "T": 25,
-    "dtol": 75,
+    "T": 30,
+    "dtol": 90,
     "r_ours": 9,
     "r_pyrta": 9,
     "why": null
    },
    "2": {
-    "T": 70,
-    "dtol": 210,
+    "T": 87,
+    "dtol": 255,
     "r_ours": 13,
     "r_pyrta": 13,
     "why": null
@@ -82,15 +82,15 @@
  "b3b_b_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 9,
     "r_pyrta": 9,
     "why": null
    },
    "1": {
-    "T": 25,
-    "dtol": 75,
+    "T": 30,
+    "dtol": 90,
     "r_ours": 12,
     "r_pyrta": 12,
     "why": null
@@ -122,15 +122,15 @@
  "b3b_bnoi2c_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 6,
     "r_pyrta": 6,
     "why": null
    },
    "1": {
-    "T": 25,
-    "dtol": 75,
+    "T": 30,
+    "dtol": 90,
     "r_ours": 9,
     "r_pyrta": 9,
     "why": null
@@ -202,39 +202,39 @@
  "corpus_all5.hex": {
   "lanes": {
    "0": {
-    "T": 70,
-    "dtol": 210,
+    "T": 87,
+    "dtol": 255,
     "r_ours": null,
     "r_pyrta": null,
-    "why": "overloaded (U = 1.096)"
+    "why": "overloaded (U = 1.088)"
    },
    "1": {
     "T": 10,
     "dtol": 30,
     "r_ours": null,
     "r_pyrta": null,
-    "why": "overloaded (U = 1.096)"
+    "why": "overloaded (U = 1.088)"
    },
    "2": {
     "T": 11,
     "dtol": 33,
     "r_ours": null,
     "r_pyrta": null,
-    "why": "overloaded (U = 1.096)"
+    "why": "overloaded (U = 1.088)"
    },
    "3": {
     "T": 12,
     "dtol": 36,
     "r_ours": null,
     "r_pyrta": null,
-    "why": "overloaded (U = 1.096)"
+    "why": "overloaded (U = 1.088)"
    },
    "4": {
     "T": 13,
     "dtol": 39,
     "r_ours": null,
     "r_pyrta": null,
-    "why": "overloaded (U = 1.096)"
+    "why": "overloaded (U = 1.088)"
    }
   },
   "why": null
@@ -644,8 +644,8 @@
    "0": {
     "T": 24,
     "dtol": 72,
-    "r_ours": 11,
-    "r_pyrta": 9,
+    "r_ours": 16,
+    "r_pyrta": 13,
     "why": null
    },
    "1": {
@@ -762,7 +762,7 @@
  "onewire_fpga_image.hex": {
   "lanes": {
    "0": {
-    "T": 100,
+    "T": 120,
     "dtol": 255,
     "r_ours": 16,
     "r_pyrta": 16,
@@ -771,29 +771,29 @@
    "1": {
     "T": 500,
     "dtol": 240,
-    "r_ours": 16,
-    "r_pyrta": 16,
+    "r_ours": 15,
+    "r_pyrta": 15,
     "why": null
    },
    "2": {
     "T": 500,
     "dtol": 240,
-    "r_ours": 16,
-    "r_pyrta": 16,
+    "r_ours": 15,
+    "r_pyrta": 15,
     "why": null
    },
    "3": {
     "T": 500,
     "dtol": 240,
-    "r_ours": 16,
-    "r_pyrta": 16,
+    "r_ours": 15,
+    "r_pyrta": 15,
     "why": null
    },
    "4": {
     "T": 500,
     "dtol": 240,
-    "r_ours": 16,
-    "r_pyrta": 16,
+    "r_ours": 15,
+    "r_pyrta": 15,
     "why": null
    }
   },
@@ -802,7 +802,7 @@
  "onewire_image.hex": {
   "lanes": {
    "0": {
-    "T": 100,
+    "T": 120,
     "dtol": 255,
     "r_ours": 16,
     "r_pyrta": 16,
@@ -976,8 +976,8 @@
     "why": null
    },
    "2": {
-    "T": 23,
-    "dtol": 69,
+    "T": 24,
+    "dtol": 72,
     "r_ours": 6,
     "r_pyrta": 6,
     "why": null
@@ -1002,10 +1002,10 @@
  "sptgt_m0_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
-    "r_ours": 6,
-    "r_pyrta": 6,
+    "r_ours": 7,
+    "r_pyrta": 7,
     "why": null
    },
    "1": {
@@ -1042,7 +1042,7 @@
  "sptgt_m1_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 6,
     "r_pyrta": 6,
@@ -1082,7 +1082,7 @@
  "sptgt_m2_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 6,
     "r_pyrta": 6,
@@ -1122,7 +1122,7 @@
  "sptgt_m3_image.hex": {
   "lanes": {
    "0": {
-    "T": 50,
+    "T": 60,
     "dtol": 17,
     "r_ours": 6,
     "r_pyrta": 6,
@@ -1162,10 +1162,10 @@
  "sptgt_mosi_image.hex": {
   "lanes": {
    "0": {
-    "T": 100,
+    "T": 120,
     "dtol": 17,
-    "r_ours": 6,
-    "r_pyrta": 6,
+    "r_ours": 7,
+    "r_pyrta": 7,
     "why": null
    },
    "1": {

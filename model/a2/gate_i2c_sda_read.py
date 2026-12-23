@@ -85,14 +85,22 @@ try:
 except Exception:
     pass
 
-# ---- the device and bus numbers, in cycles at 50 MHz --------------------
-T_AA = 45           # MB85RC256V, fast mode: 900 ns. SDA valid NO LATER than this
-                    # after the SCL fall. A MAXIMUM, not a placement.
-T_SP = 3            # MB85RC256V: 50 ns noise suppression, rounded UP
-T_HIGH_MIN = 30     # UM10204 T11 fast mode: 0.6 us
-T_LOW_MIN = 65      # UM10204 T11 fast mode: 1.3 us
-N_LOW, N_HIGH = 80, 45      # the legal asymmetric split (spec N1)
-PERIOD = 125                # 400 kHz
+# ---- the device and bus numbers, in cycles at the A2 clock ----------------
+# ⭐ RE-CERTIFIED AT 60 MHz (recert-60 step 2): converted from ns at the A2
+# clock, never typed. At 50 MHz they were 45 / 3 / 30 / 65 / 80,45 / 125; at
+# 60 MHz 54 / 3 / 36 / 78 / 96,54 / 150. The split is the lane table's own.
+sys.path.insert(0, os.path.dirname(HERE))
+import clock                                                       # noqa: E402
+import bursty as _B                                                # noqa: E402
+_F = clock.a2_hz()
+T_AA = clock.cycles_min(900, _F, band=1)   # MB85RC256V, fast mode: 900 ns. SDA
+                    # valid NO LATER than this after the SCL fall. A MAXIMUM,
+                    # not a placement, charged whole (rounded UP).
+T_SP = clock.cycles_min(50, _F, band=1)    # MB85RC256V: 50 ns noise suppression, rounded UP
+T_HIGH_MIN = clock.cycles_min(600, _F, band=1)   # UM10204 T11 fast mode: 0.6 us
+T_LOW_MIN = clock.cycles_min(1300, _F, band=1)   # UM10204 T11 fast mode: 1.3 us
+N_LOW, N_HIGH = _B.I2C_N_LOW, _B.I2C_N_HIGH      # the legal asymmetric split (spec N1)
+PERIOD = clock.cycles_min(2500, _F, band=1)      # 400 kHz
 IN_REG = 1          # input register, pad to the sampling flop
 
 # ⛔ ONE lane set, built once and selected from (identity filtering).
@@ -224,16 +232,19 @@ def main() -> int:
     print("    %-11s %-7s %-6s %-12s %-14s %-9s %s"
           % ("mode", "period", "slack", "N_low/N_high", "counted window",
              "+-tol", "rise-release slack"))
-    tol_counted = {}
+    tol_counted, slacks = {}, {}
     for mode, f_khz, thigh_ns, tlow_ns, taa_ns in (
             ("standard", 100, 4000, 4700, 3000),
             ("fast", 400, 600, 1300, 900),
             ("fast-mode+", 1000, 400, 600, 550)):
-        period = int(round(50_000.0 / f_khz))
-        th = -(-thigh_ns // 20)        # ceil: a MINIMUM must be exceeded
-        tl = -(-tlow_ns // 20)
-        taa = -(-taa_ns // 20)         # ceil: a MAXIMUM must be waited out
+        # ⛔ recert-60: these were `50_000.0 / f_khz` and `// 20`, a typed
+        # 50 MHz clock and 20 ns period the clock-literal scan did not see
+        period = clock.per_rate(f_khz * 1000, _F)
+        th = clock.cycles_min(thigh_ns, _F, band=1)   # ceil: a MINIMUM must be exceeded
+        tl = clock.cycles_min(tlow_ns, _F, band=1)
+        taa = clock.cycles_min(taa_ns, _F, band=1)    # ceil: a MAXIMUM must be waited out
         slack = period - th - tl
+        slacks[mode] = slack
         if slack < 0:
             print("    %-11s %-7d %-6d %s"
                   % (mode, period, slack,
@@ -269,7 +280,7 @@ def main() -> int:
     print("    ⛔ THE SAME TABLE REPRODUCES THE Fm+ EXCLUSION, INDEPENDENTLY:")
     print("    at 1 MHz this part's own THIGH+TLOW minima are 400+600 = 1000 ns,")
     print("    exactly the period, so the slack row is %d. Zero slack means zero"
-          % (50 - 20 - 30))
+          % slacks["fast-mode+"])
     print("    room for rise/fall time and no jitter budget at all.")
     print("    ⚠ AND IT IS A DEVICE CONSTRAINT, NOT A BUS ONE -- UM10204 Table 11")
     print("    allows 260+500 = 760 ns at Fm+. The MB85RC256V is stricter than")
@@ -282,8 +293,8 @@ def main() -> int:
     print("    ⛔ 'it costs nothing' is a claim about the FOLDED mechanism only.")
     print("    A separate release makes the lane's minimum inter-event spacing")
     print("    delta = %d instead of %d -- the SCL fall, the rise, and the read" % (d, I2C.t))
-    print("    are then three events per 125-cycle bit at spacings 80, %d, %d."
-          % (d, PERIOD - N_LOW - d))
+    print("    are then three events per %d-cycle bit at spacings %d, %d, %d."
+          % (PERIOD, N_LOW, d, PERIOD - N_LOW - d))
     print()
     sep = BLane("I2C sep-read", PERIOD, 2, n=3, t=d, D_tol=I2C.D_tol, J=I2C.J,
                 note="SDA read as its own release")

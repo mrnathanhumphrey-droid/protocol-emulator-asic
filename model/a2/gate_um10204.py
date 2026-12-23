@@ -16,7 +16,8 @@ with the guard committed, because the submission is open source. Nothing in
 this repo can re-derive these numbers, so they are a hand-carried constant and
 are labelled as one.
 ⭐ ONE INDEPENDENT CROSS-CHECK EXISTS AND IT AGREED: the t_LOW minima here give
-`d >= 25` (Fm+), `65` (Fm) and `235` (Sm) at 50 MHz, which were derived
+`d >= 25` (Fm+), `65` (Fm) and `235` (Sm) at 50 MHz (a 50 MHz RECORD; 30 / 78 /
+282 unbanded at 60 MHz -- `table_cycles()` derives them per clock), which were derived
 separately in the ruling that ordered this gate. Two routes to the same three
 numbers is not proof of the table, but a transcription error would have had to
 survive both.

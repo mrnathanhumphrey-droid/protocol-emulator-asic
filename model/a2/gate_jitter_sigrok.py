@@ -52,7 +52,13 @@ def main() -> int:
     T = bit_period()
     rx = UartReceiver(T)
     BYTE = 0x55                  # bit-order sensitive: not its own bit-reversal
-    D = 216                      # from jitter_dmax.py; the ladder must rediscover it
+    # ⛔ DERIVED AT THE CLOCK T IS (recert-60 step 1). This was a typed 216 --
+    # jitter_dmax's closed form at T = 434, the 50 MHz bit -- while T comes from
+    # bit_period() at the live clock (521 at 60 MHz, D = 260), so rungs 217..250
+    # CONFORMED and the gate went red "for an unnamed reason". The closed form
+    # is jitter_dmax's own, D = min(half, T - half - 1); the ladder must still
+    # rediscover it from both decoders.
+    D = min(T // 2, T - T // 2 - 1)
 
     print("=" * 78)
     print("GATE A-FOREIGN -- sigrok vs our monitor across the D_i boundary")
@@ -64,7 +70,11 @@ def main() -> int:
     print()
     print("  %-6s %-10s %-10s %-9s %s" % ("v", "ours", "sigrok", "decoded", "agree"))
 
-    ladder = [0, 1, 108, 214, 215, 216, 217, 218, 250, 300, 433]
+    # the same rungs relative to D and T (at T = 434 they were 0, 1, 108,
+    # 214..218, 250, 300, 433): both sides of the boundary, the near-field
+    # beyond it, and the last cycle of the bit
+    ladder = [0, 1, D // 2, D - 2, D - 1, D, D + 1, D + 2,
+              D + (T - D) // 6, D + (T - D) // 3, T - 1]
     rows = []
     tool_failures = []
     SHIFTED = 0xD5          # 0x55 with the sample grid one bit position late

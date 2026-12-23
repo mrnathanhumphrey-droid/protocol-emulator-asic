@@ -90,7 +90,11 @@ def main() -> int:
           % ("case", "entries", "duty wanted", "sigrok duty read", "match"))
     allok = True
     for name, duties in cases:
-        tbl = table_pwm(duties, period, pin=PIN)
+        # ⛔ recert-60: `duties` are PERCENT of the period. They were passed as
+        # cycle counts, which equalled the percent only while the 500 kHz period
+        # was 100 cycles (50 MHz); at 60 MHz (120 cycles) 25 read as 20.8 %.
+        assert all(d * period % 100 == 0 for d in duties), (period, duties)
+        tbl = table_pwm([d * period // 100 for d in duties], period, pin=PIN)
         # ⛔ RUN TWO EXTRA PERIODS. The PD measures a period between consecutive
         # RISING edges, and the table's first entry drives HIGH at cycle 0, so
         # there is no opening edge for period 0 and no closing edge for the last
@@ -122,7 +126,7 @@ def main() -> int:
             print("        raw period: %s" % got_p[:4])
 
     # the period row, checked once -- the decoder's own view of our timebase
-    tbl = table_pwm([50] * 12, period, pin=PIN)
+    tbl = table_pwm([50 * period // 100] * 12, period, pin=PIN)
     wave = Interp(tbl).run(period * 14, pin=PIN)
     p = os.path.join(HERE, "wave_pwm_d50.bin")
     dump(wave, p)

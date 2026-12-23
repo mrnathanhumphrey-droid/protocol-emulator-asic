@@ -388,7 +388,12 @@ for _g, _s, _p, _w in (
          "the runner, judged by the drop count and the d = 60 must-fire"),
         ("run_rxbw", "test/run_rxbw.py", "probe_rxfast.hex",
          "make_smoke_image --rxfast d per sweep point, built by the runner's child and "
-         "recorded by the runner each time, judged by the bandwidth reading")):
+         "recorded by the runner each time, judged by the bandwidth reading"),
+        # ⭐ 12-23 (recert-60): refused on its first simulated image (the mode-0 arm's
+        # scratch build) until registered here, the same way as the 11-21 batch
+        ("run_spifram", "test/run_spifram.py", "corpus_spim_*.hex",
+         "corpus.build_spi_master in SPI mode 0 / with SCK inverted, judged by run_spifram's "
+         "own MB85RS64V check (chip RX == sigrok MISO == the written bytes)")):
     SCRATCH_GENERATORS[_g] = {"script": _s, "pattern": _p, "clocked": False,
                               "why": _w + " -- not by the A2 gap"}
 del _g, _s, _p, _w

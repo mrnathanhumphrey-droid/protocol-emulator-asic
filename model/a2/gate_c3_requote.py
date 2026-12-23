@@ -65,7 +65,7 @@ import lane_digest                                             # noqa: E402
 import pyrta_bound                                             # noqa: E402
 import pyrta_src                                               # noqa: E402
 from bursty import (BLane, C_SHIPPED, abs_tolerance,           # noqa: E402
-                    response_time_b)
+                    response_time_b, HALF_SPI)
 from gate_j_sound import MARGIN_BAR, lanes_at                  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -112,11 +112,25 @@ EXPECTED_C3_OURS = {
 EXPECTED_C2_OURS = {
     0: 13, 1: 12, 2: 11, 3: 8, 4: 7, 5: 6, 6: 5, 7: 4, 8: 1,
 }
+# ⭐⭐ RECERT-60 (12-22, Nathan go): EXPECTED_C2_OURS and EXPECTED_C3_OURS above
+# are the 50 MHz HISTORY (pre-Z search) and are now reproduced IN THEIR OWN
+# TERMS on lane_digest.history_5cf5() -- the table they were computed on -- not
+# re-fitted. The live columns are re-pinned from the 60 MHz sweep (ledger
+# 90a3226c0c29); their 50 MHz values are in the comments.
+#: pyRTA C = 2 (50 MHz: 13, 12, 11, 10, 9, 8, 7, 6, 5)
 EXPECTED_C2_PYRTA = {
-    0: 13, 1: 12, 2: 11, 3: 10, 4: 9, 5: 8, 6: 7, 7: 6, 8: 5,
+    0: 16, 1: 15, 2: 14, 3: 13, 4: 12, 5: 11, 6: 10, 7: 9, 8: 8,
 }
+#: pyRTA C = 3, the PUBLISHED sweep (50 MHz: 12, 11, 10, 9, 8, 7, 6, 5, 4)
 EXPECTED_C3_PYRTA = {
-    0: 12, 1: 11, 2: 10, 3: 9, 4: 8, 5: 7, 6: 6, 7: 5, 8: 4,
+    0: 15, 1: 14, 2: 13, 3: 12, 4: 11, 5: 10, 6: 9, 7: 8, 8: 7,
+}
+#: ours, pre-Z search, on the LIVE 60 MHz table (C = 2 / C = 3)
+EXPECTED_C2_OURS_60 = {
+    0: 16, 1: 15, 2: 14, 3: 13, 4: 10, 5: 9, 6: 8, 7: 7, 8: 6,
+}
+EXPECTED_C3_OURS_60 = {
+    0: 15, 1: 14, 2: 13, 3: 9, 4: 8, 5: 7, 6: 6, 7: 5, 8: 4,
 }
 #: ⛔ THE RETRACTED UNIVERSAL FIGURE, kept as a STRESS POINT only. This was
 #: `gate_cj_bounds`' "derived J_max"; ledger b4e51034e283 WITHDREW universal
@@ -126,6 +140,20 @@ EXPECTED_C3_PYRTA = {
 #: (Relabelled under ruling CJ; the name is kept so EXPECTED_* stay keyed.)
 J_DERIVED = 8
 J_SHIPPED = 1            # the stated design point
+
+
+def at_c_history(c: int, j_pipe: int) -> list:
+    """at_c on the 50 MHz HISTORY table (lane_digest.history_5cf5, ledger
+    5cf5d9412aea, TSU 1 cycle) -- for the history columns' own terms."""
+    import lane_digest as _ld
+    from bursty import L_JIT as _LJ
+    return [BLane(l.name, l.T, c,
+                  D_tol=(abs_tolerance(_ld.HISTORY_5CF5_HALF_SPI, True, c,
+                                       tsu=_ld.HISTORY_5CF5_TSU)
+                         if l.name.startswith("SPI-target") else l.D_tol),
+                  n=l.n, t=l.t,
+                  J=j_pipe + (_LJ if l.name.startswith("I2C") else 0))
+            for l in _ld.history_5cf5()]
 
 
 def at_c(c: int, j_pipe: int) -> list:
@@ -150,7 +178,7 @@ def at_c(c: int, j_pipe: int) -> list:
     decided.
     """
     return [BLane(l.name, l.T, c,
-                  D_tol=(abs_tolerance(25, True, c)
+                  D_tol=(abs_tolerance(HALF_SPI, True, c)   # 25 at 50 MHz (recert-60)
                          if l.name.startswith("SPI-target") else l.D_tol),
                   n=l.n, t=l.t, J=l.J)
             for l in lanes_at(j_pipe)]
@@ -162,8 +190,9 @@ def at_c(c: int, j_pipe: int) -> list:
 #: reproduced below in THEIR OWN terms (`search="historical"`), never re-fitted.
 #: This table is the fixed recurrence at C = 3 -- the cross-check, asserted
 #: never above pyRTA's margin. The PUBLISHED sweep is EXPECTED_C3_PYRTA.
+#: (recert-60: re-pinned at 60 MHz; 50 MHz: 11, 9, 7, 6, 5, 4, 2, 0, -2)
 EXPECTED_C3_OURS_Z = {
-    0: 11, 1: 9, 2: 7, 3: 6, 4: 5, 5: 4, 6: 2, 7: 0, 8: -2,
+    0: 15, 1: 13, 2: 11, 3: 9, 4: 8, 5: 7, 6: 6, 7: 5, 8: 3,
 }
 
 
@@ -260,15 +289,22 @@ def face_sweep(src) -> int:
     print("    %-7s %-8s %-9s %-8s %-9s %s"
           % ("", "C=2", "C=3", "C=2", "C=3", "pyRTA C=3 verdict"))
     cross_p, cross_o = None, None
+    def _hist_ours(c, j):
+        ls = at_c_history(c, j)
+        return min(l.margin(r) for l, (_n, r) in zip(ls, ours(ls, "historical")))
     for j in sorted(EXPECTED_C2_OURS):
         o3, p3 = mins(src, C_SPACING, j)
         o2, p2 = mins(src, C_OCCUPANCY, j)
-        for label, got, want in ((("ours", C_SPACING), o3, EXPECTED_C3_OURS[j]),
+        for label, got, want in ((("ours", C_SPACING), o3, EXPECTED_C3_OURS_60[j]),
                                  (("pyRTA", C_SPACING), p3,
                                   EXPECTED_C3_PYRTA[j]),
                                  (("pyRTA", C_OCCUPANCY), p2,
                                   EXPECTED_C2_PYRTA[j]),
-                                 (("ours", C_OCCUPANCY), o2, EXPECTED_C2_OURS[j])):
+                                 (("ours", C_OCCUPANCY), o2, EXPECTED_C2_OURS_60[j]),
+                                 (("ours@50 history", C_SPACING), _hist_ours(C_SPACING, j),
+                                  EXPECTED_C3_OURS[j]),
+                                 (("ours@50 history", C_OCCUPANCY), _hist_ours(C_OCCUPANCY, j),
+                                  EXPECTED_C2_OURS[j])):
             if got != want:
                 print("    *** J=%d %s C=%d: recorded %s, now %s -- RED, not"
                       " re-recorded" % (j, label[0], label[1], want, got))
@@ -328,7 +364,8 @@ def face_sweep(src) -> int:
 
 
 def face_derived_j(src) -> int:
-    """The J = 8 stress point at C = 3: the slack goes to EXACTLY the bar.
+    """The J = 8 stress point at C = 3 (at 50 MHz the slack went to EXACTLY
+    the bar; at 60 MHz it is printed from the live pins).
 
     ⛔ RELABELLED (ruling CJ): this face used to call J = 8 "the derived
     J_max". Ledger b4e51034e283 withdrew universal J = 8 as unsound; the
@@ -373,30 +410,50 @@ def face_derived_j(src) -> int:
           % (EXPECTED_C3_PYRTA[J_DERIVED], EXPECTED_C2_PYRTA[J_DERIVED],
              C_OCCUPANCY))
     print("    min margin, ours           : %d  (was %d) -- the conservative"
-          % (EXPECTED_C3_OURS[J_DERIVED], EXPECTED_C2_OURS[J_DERIVED]))
+          % (EXPECTED_C3_OURS_60[J_DERIVED], EXPECTED_C2_OURS_60[J_DERIVED]))
     print("                                 side, NOT the published number")
     if worst != EXPECTED_C3_PYRTA[J_DERIVED]:
         print("    *** recorded %d, now %d -- RED, not re-recorded"
               % (EXPECTED_C3_PYRTA[J_DERIVED], worst))
         rc = 1
-    print("    ⇒ AT THE J = 8 STRESS POINT the primary bound sits EXACTLY at the")
-    print("      bar: %d against %d. Our cross-check reads %d, which is"
-          % (EXPECTED_C3_PYRTA[J_DERIVED], MARGIN_BAR,
-             EXPECTED_C3_OURS[J_DERIVED]))
-    print("      negative -- so the two bounds disagree about whether this")
-    print("      case survives, and the primary one says it does.")
+    # ⭐ recert-60 (Nathan go 12-22): COMPUTED from the live pins. At 50 MHz
+    # this read "the primary bound sits EXACTLY at the bar: 4 against 4. Our
+    # cross-check reads -2, which is negative" (history, ledger 5cf5d9412aea).
+    _p8 = EXPECTED_C3_PYRTA[J_DERIVED]
+    _oh8, _oz8 = EXPECTED_C3_OURS_60[J_DERIVED], EXPECTED_C3_OURS_Z[J_DERIVED]
+    _rel = lambda m: ("EXACTLY at the bar" if m == MARGIN_BAR
+                      else "%d above the bar" % (m - MARGIN_BAR) if m > MARGIN_BAR
+                      else "%d BELOW the bar" % (MARGIN_BAR - m))
+    print("    ⇒ AT THE J = %d STRESS POINT the primary bound sits %s:"
+          % (J_DERIVED, _rel(_p8)))
+    print("      %d against %d. Our cross-check reads %d (pre-Z search, %s) and"
+          % (_p8, MARGIN_BAR, _oh8, _rel(_oh8)))
+    print("      %d (fixed recurrence, %s) -- %s"
+          % (_oz8, _rel(_oz8),
+             "so the two bounds disagree about whether this case survives, and"
+             " the primary one says it does." if min(_oh8, _oz8) < MARGIN_BAR
+             <= _p8 else "so the two bounds agree on whether it survives."))
     print("    ⚠ WHAT THAT MEANS IN PRACTICE: J = %d is NOT a worst case --"
           % J_DERIVED)
     print("      universal J = 8 was WITHDRAWN as unsound (ledger b4e51034e283;")
     print("      the stall chain reaches 20). The claim is scoped instead:")
     print("      d_min >= D* -> J = 1. The row is a stress point, not a shipped")
-    print("      configuration. ⛔ But its slack is now ZERO above the bar on")
-    print("      the primary bound and negative on the cross-check, so it")
-    print("      stops being a comfortable fallback: if this J ever had to be")
-    print("      charged, there would be nothing left over.")
-    print("      ⭐ THAT MAKES THE D* SCREEN LOAD-BEARING FOR FEASIBILITY and")
-    print("      not merely for the size of a bound -- which is a stronger")
-    print("      reason to keep it than the one it was adopted for.")
+    print("      configuration.")
+    if _p8 - MARGIN_BAR <= 0:
+        print("      ⛔ But its slack is ZERO above the bar on the primary bound, so")
+        print("      it stops being a comfortable fallback: if this J ever had to")
+        print("      be charged, there would be nothing left over -- which makes")
+        print("      the D* screen LOAD-BEARING FOR FEASIBILITY.")
+    else:
+        print("      Its slack on the primary bound is %d cycle(s) above the bar, so"
+              % (_p8 - MARGIN_BAR))
+        print("      the J = %d arithmetic still clears the bar on the published"
+              % J_DERIVED)
+        print("      bound (it bounds nothing: J = 8 is retracted); the D* screen is")
+        print("      load-bearing for the size of the bound and for the cross-check,")
+        print("      not for feasibility at this stress point.")
+    print("      (50 MHz history: the slack was ZERO above the bar on pyRTA and")
+    print("      negative on ours, and that made D* load-bearing for feasibility.)")
     return rc
 
 
@@ -432,23 +489,23 @@ def face_dtol(src) -> int:
     rc = 0
     print()
     print("  --- face (d): a deadline carries C too ---")
-    print("    abs_tolerance(25, completion, C=2) = %d   <- as shipped"
-          % abs_tolerance(25, True, C_OCCUPANCY))
-    print("    abs_tolerance(25, completion, C=3) = %d   <- same derivation,"
-          % abs_tolerance(25, True, C_SPACING))
+    print("    abs_tolerance(%d, completion, C=2) = %d   <- as shipped"
+          % (HALF_SPI, abs_tolerance(HALF_SPI, True, C_OCCUPANCY)))
+    print("    abs_tolerance(%d, completion, C=3) = %d   <- same derivation,"
+          % (HALF_SPI, abs_tolerance(HALF_SPI, True, C_SPACING)))
     print("                                             measured C")
-    print("    abs_tolerance(25, START,      C=3) = %d   <- C-INDEPENDENT"
-          % abs_tolerance(25, False, C_SPACING))
+    print("    abs_tolerance(%d, START,      C=3) = %d   <- C-INDEPENDENT"
+          % (HALF_SPI, abs_tolerance(HALF_SPI, False, C_SPACING)))
     print()
     print("    %-34s %-11s %-11s %s"
           % ("SPI-target D_tol", "min margin", "its margin", "EDF order"))
     base = None
-    for label, dt in (("18  as shipped (C=2-derived)",
-                       abs_tolerance(25, True, C_OCCUPANCY)),
-                      ("17  same derivation at C=3",
-                       abs_tolerance(25, True, C_SPACING)),
-                      ("20  C9=START, C-independent",
-                       abs_tolerance(25, False, C_SPACING))):
+    for label, dt in (("%d  as shipped (C=2-derived)" % abs_tolerance(HALF_SPI, True, C_OCCUPANCY),
+                       abs_tolerance(HALF_SPI, True, C_OCCUPANCY)),
+                      ("%d  same derivation at C=3" % abs_tolerance(HALF_SPI, True, C_SPACING),
+                       abs_tolerance(HALF_SPI, True, C_SPACING)),
+                      ("%d  C9=START, C-independent" % abs_tolerance(HALF_SPI, False, C_SPACING),
+                       abs_tolerance(HALF_SPI, False, C_SPACING))):
         ls = [BLane(l.name, l.T, C_SPACING,
                     D_tol=(dt if l.name.startswith("SPI-target") else l.D_tol),
                     n=l.n, t=l.t, J=l.J)
@@ -478,8 +535,8 @@ def face_dtol(src) -> int:
           % base[0])
     print("      in every case. Only SPI-target's OWN margin moves, between")
     print("      %d and %d, and it is never the binding lane."
-          % (abs_tolerance(25, True, C_SPACING) - 6,
-             abs_tolerance(25, False, C_SPACING) - 6))
+          % (abs_tolerance(HALF_SPI, True, C_SPACING) - 6,
+             abs_tolerance(HALF_SPI, False, C_SPACING) - 6))
     print("    ⛔ THE CANONICAL TABLE IS NOT FLIPPED HERE. `bursty.py` still")
     print("      carries C = %d, so every other gate still computes with it."
           % C_OCCUPANCY)
@@ -504,32 +561,32 @@ def selftest() -> int:
     cases = []
     # 1. the old service time must NOT reproduce the corrected table
     bad = 0
-    for j in sorted(EXPECTED_C3_OURS):
+    for j in sorted(EXPECTED_C3_OURS_60):
         ls = at_c(C_OCCUPANCY, j)
         got = min(l.margin(r) for l, (_n, r) in zip(ls, ours(ls, "historical")))
-        if got != EXPECTED_C3_OURS[j]:
+        if got != EXPECTED_C3_OURS_60[j]:
             bad += 1
     cases.append(("C = 2 does not reproduce the C = 3 table",
-                  bad == len(EXPECTED_C3_OURS),
-                  "%d of %d rows differ" % (bad, len(EXPECTED_C3_OURS))))
+                  bad == len(EXPECTED_C3_OURS_60),
+                  "%d of %d rows differ" % (bad, len(EXPECTED_C3_OURS_60))))
     # 2. and the corrected one must, or face (b) is vacuous
     bad3 = 0
-    for j in sorted(EXPECTED_C3_OURS):
+    for j in sorted(EXPECTED_C3_OURS_60):
         ls = at_c(C_SPACING, j)
         got = min(l.margin(r) for l, (_n, r) in zip(ls, ours(ls, "historical")))
-        if got != EXPECTED_C3_OURS[j]:
+        if got != EXPECTED_C3_OURS_60[j]:
             bad3 += 1
     cases.append(("C = 3 reproduces it exactly", bad3 == 0,
                   "%d rows differ" % bad3))
     # 3. ⛔ THE DIRECTION OF THE ERROR. A larger C must never IMPROVE a margin;
     #    if it did, the recurrence would not be monotone in service time and
     #    the whole "optimistic" framing would be wrong.
-    worse = all(EXPECTED_C3_OURS[j] <= EXPECTED_C2_OURS[j] for j in EXPECTED_C3_OURS)
+    worse = all(EXPECTED_C3_OURS_60[j] <= EXPECTED_C2_OURS_60[j] for j in EXPECTED_C3_OURS_60)
     cases.append(("a larger C never improves a margin", worse,
                   "monotone in service time"))
     # 4. ⛔ AND THE OLD NUMBER WAS THE OPTIMISTIC ONE, which is the claim being
     #    published. Strictly, not merely weakly.
-    strict = all(EXPECTED_C3_OURS[j] < EXPECTED_C2_OURS[j] for j in EXPECTED_C3_OURS)
+    strict = all(EXPECTED_C3_OURS_60[j] < EXPECTED_C2_OURS_60[j] for j in EXPECTED_C3_OURS_60)
     cases.append(("every row was strictly optimistic (ours)", strict,
                   "so the correction is not cosmetic on any row"))
     # 5. ⛔⛔ AND THE SAME ON THE PRIMARY BOUND, which is the one published.
@@ -546,8 +603,8 @@ def selftest() -> int:
     #    per-lane version of this is asserted in face (c) on response times;
     #    this is the same rule on the recorded minima, so a future edit to
     #    either table cannot quietly invert them.
-    safe = all(EXPECTED_C3_OURS[j] <= EXPECTED_C3_PYRTA[j]
-               for j in EXPECTED_C3_OURS)
+    safe = all(EXPECTED_C3_OURS_60[j] <= EXPECTED_C3_PYRTA[j]
+               for j in EXPECTED_C3_OURS_60)
     cases.append(("ours is never the optimistic bound", safe,
                   "margin ours <= margin pyRTA on every recorded row"))
     for name, ok, note in cases:
@@ -612,15 +669,19 @@ def main() -> int:
     print("    * the bar crossing DOES NOT MOVE on the primary bound: pyRTA")
     print("      clears margin >= %d at every swept J at both service times."
           % MARGIN_BAR)
-    print("      ⚠ ON OUR CROSS-CHECK IT MOVES FROM J = 7 TO J = 5, and an")
+    print("      ⚠ ON OUR CROSS-CHECK (50 MHz history) IT MOVED FROM J = 7 TO J = 5, and an")
     print("      earlier draft of this gate published that as the finding.")
     print("      It is a fact about the conservative bound, not about the")
     print("      analysis we quote. Recorded so the retraction is not needed")
     print("      twice.")
-    print("    * the J = %d stress point keeps margin %d -- EXACTLY the bar --"
-          % (J_DERIVED, EXPECTED_C3_PYRTA[J_DERIVED]))
-    print("      on pyRTA, and goes negative on ours. It is the RETRACTED")
-    print("      universal figure (ledger b4e51034e283), not a bound.")
+    _p8 = EXPECTED_C3_PYRTA[J_DERIVED]
+    print("    * the J = %d stress point keeps margin %d on pyRTA (%s) and"
+          % (J_DERIVED, _p8, "EXACTLY the bar" if _p8 == MARGIN_BAR
+             else "%+d against the bar" % (_p8 - MARGIN_BAR)))
+    print("      %d on ours (fixed). 50 MHz history: pyRTA 4, EXACTLY the bar, and"
+          % EXPECTED_C3_OURS_Z[J_DERIVED])
+    print("      ours negative. It is the RETRACTED universal figure (ledger")
+    print("      b4e51034e283), not a bound.")
     print("    ⛔ HOW IT SURVIVED SO LONG: the two readings AGREED. A")
     print("      structural derivation ('two states, so C = 2') and a")
     print("      simulation mean (2.00) confirmed each other, and both were")

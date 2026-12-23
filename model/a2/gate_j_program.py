@@ -119,9 +119,18 @@ J_WINNER_REG = 1      # registering the EDF winner; structural, never stalls
 # afresh each run.
 VIOLATIONS_RECORDED = 10
 
-# The shipped program's tightest inner action spacing, in cycles at 50 MHz.
-# SPI-master and SPI-target both run 1 MHz => 25 cycles per bit.
-D_MIN_SHIPPED = 25
+# The shipped program's tightest inner action spacing: SPI-master and
+# SPI-target both run 1 MHz, so a half-bit (500 ns) apart.
+# ⭐ AT THE A2 CLOCK (recert-60 step 2): 30 at 60 MHz, inside the live-measured
+# stall-0 set (d = 20, 21, 22, 25, 30, 40, 60). D_MIN_SHIPPED_V1 is the 50 MHz
+# value the RECORDED sweep and the 195,908-cycle stall-0 measurement were taken
+# at (v1 images) -- history the sweep ledger names; `main()` holds j_of to give
+# the SAME J at both, red otherwise.
+sys.path.insert(0, os.path.dirname(HERE))
+import clock                                                    # noqa: E402
+D_MIN_SHIPPED = clock.per_rate(2 * 1_000_000, clock.a2_hz())
+D_MIN_SHIPPED_V1 = 25   # clock-ok: 50 MHz RECORD -- the v1 sweep's shipped d_min (1 MHz half-bit at 50 MHz)
+D_MIN_SHIPPED_LIVE = D_MIN_SHIPPED
 
 # =========================================================================
 # THE RECORDED SWEEP
@@ -604,6 +613,12 @@ def main() -> int:
     print("        with an asserted >=100k-cycle steady window.")
     print("    SHIPPED PROGRAM   d_min = %d  ->  J = %d   [inside the claim]"
           % (D_MIN_SHIPPED, shipped))
+    live_ok = j_of(D_MIN_SHIPPED_V1) == shipped and port_feasible(D_MIN_SHIPPED)
+    print("      (at %g MHz; the v1 50 MHz record's d_min = %d -> J = %d: %s)"
+          % (clock.mhz(clock.a2_hz()), D_MIN_SHIPPED_V1, j_of(D_MIN_SHIPPED_V1),
+             "the same J" if live_ok else "*** DIFFERS -- the shipped J is NOT 1 at the live clock"))
+    if not live_ok:
+        rc = 1
     print("      measured steady stall 0 over 195,908 cycles, bench PASSING.")
     print()
     print("    RETRACTED: the universal worst case over admissible programs,")
@@ -675,7 +690,7 @@ def main() -> int:
         else:
             verdict = "J = %d%s" % (j_of(d),
                                     "   (the shipped program)"
-                                    if d == D_MIN_SHIPPED else "")
+                                    if d == D_MIN_SHIPPED_V1 else "")
         print("    %-8d %-9s %-14s %s"
               % (d, "yes" if adm else "NO", "yes" if pf else "NO", verdict))
     print("    ⛔ TWO SCREENS, AND THE PORT ONE IS THE BINDING ONE. U <= 1 asks")

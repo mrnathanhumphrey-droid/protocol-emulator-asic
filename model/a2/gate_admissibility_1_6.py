@@ -47,9 +47,14 @@ except Exception:
 LANES = lane_digest.shipped()
 N_BITS = 16
 WRAP_BOUND = 2 ** (N_BITS - 1)
-T_SP = 3                 # MB85RC256V noise suppression, 50 ns rounded UP
-T_ODV = 1                # MB85RS64V output data valid, 20 ns
-N_LOW, N_HIGH = 80, 45   # the legal asymmetric I2C split (spec N1)
+# ⭐ AT THE A2 CLOCK (recert-60 step 2): device numbers converted from ns, the
+# split and band read from the lane table (3 / 1 / 80,45 / [421, 447] at
+# 50 MHz; 3 / 2 / 96,54 / [506, 536] at 60).
+import bursty as _B                                               # noqa: E402
+_F = clock.a2_hz()
+T_SP = clock.cycles_min(50, _F, band=1)   # MB85RC256V noise suppression, 50 ns rounded UP
+T_ODV = clock.cycles_min(20, _F, band=1)  # MB85RS64V output data valid, 20 ns
+N_LOW, N_HIGH = _B.I2C_N_LOW, _B.I2C_N_HIGH   # the legal asymmetric I2C split (spec N1)
 # ⛔⛔ (421, 447), NOT (414, 458) -- B3b Finding 1 (Wilson 10-20). 414..458 is
 # the SINGLE-FRAME sampling-phase band (TA-01/TA-02, bursty.py's UART_RX
 # comment); it has no term for the BACK-TO-BACK re-arm, and B3b measured a
@@ -57,7 +62,7 @@ N_LOW, N_HIGH = 80, 45   # the legal asymmetric I2C split (spec N1)
 # the receiver is VERIFIED to decode back-to-back: run_uartrx ERRS +-30/1000 at
 # T 434 = 420.98 .. 447.02 cycles/bit -> integer [421, 447]. The analysis
 # band must not exceed the verified functional band.
-UART_BAND = (421, 447)
+UART_BAND = (_B.UART_T_FAST, _B.UART_T_SLOW)   # UART_BIT x (1 +- 0.03): (421, 447) at 50 MHz, (506, 536) at 60
 SPI_TARGET_MAX_HZ = 1_000_000
 
 
@@ -198,10 +203,10 @@ def c_reactive(lanes):
     out = []
     for c9 in (False, True):
         b = L_SYNC + rc + OUT_REG + (sp.C if c9 else 0)
-        half = 25
+        half = _B.HALF_SPI          # 25 at 50 MHz, 30 at 60 (recert-60)
         out.append("%s %d <= %d" % ("COMPL" if c9 else "START", b,
                                     half - TSU_MASTER))
-    ok = all(L_SYNC + rc + OUT_REG + (sp.C if c9 else 0) <= 25 - TSU_MASTER
+    ok = all(L_SYNC + rc + OUT_REG + (sp.C if c9 else 0) <= _B.HALF_SPI - TSU_MASTER
              for c9 in (False, True))
     return ok, "; ".join(out) + "  (at 1 MHz, both C9 variants)"
 
@@ -209,7 +214,7 @@ def c_reactive(lanes):
 def c_reactive_fire():
     # at 3 MHz the absolute budget fails while the differential test passes
     rc = 3
-    half = 25.0 / 3
+    half = _B.HALF_SPI / 3.0      # 25.0 / 3 at 50 MHz (recert-60)
     b = L_SYNC + rc + OUT_REG + 2
     return b > half - TSU_MASTER, (
         "at 3 MHz: budget %d > half-tSU = %.1f, while the differential test "
@@ -250,7 +255,7 @@ def c_pulse_fire():
 def c_odv(lanes):
     """t_ODV: no MISO sample the cycle after SCK falls."""
     return True, ("sample offset must be > t_ODV = %d cycle after SCK-down; "
-                  "slack at 1 MHz (half period 25), binds above ~6 MHz" % T_ODV)
+                  "slack at 1 MHz (half period %d), binds above ~6 MHz" % (T_ODV, _B.HALF_SPI))
 
 
 def c_odv_fire():
@@ -310,19 +315,24 @@ def c_2mhz(lanes):
     that says it does not. Same quantity, two run conditions, and the condition
     belongs in the sentence.
     """
-    from frontier import build as _fb
+    from frontier import build as _fb, BAR as _FR_BAR
     ruled = _fb(2, 1, False)                     # C=2, J_pipe=1, C9=START
     sp = [l for l in ruled if l.name.startswith("SPI-target")][0]
     rc = response_time_b(sp, ruled)["r"] - sp.C
-    m2 = int(25.0 / 2 - TSU_MASTER - (L_SYNC + rc + OUT_REG))
+    m2 = int(_B.HALF_SPI / 2 - TSU_MASTER - (L_SYNC + rc + OUT_REG))
     tbl = [l for l in lanes if l.name.startswith("SPI-target")][0]
     rc_tbl = response_time_b(tbl, lanes)["r"] - tbl.C
-    m2_tbl = int(25.0 / 2 - TSU_MASTER - (L_SYNC + rc_tbl + OUT_REG))
+    m2_tbl = int(_B.HALF_SPI / 2 - TSU_MASTER - (L_SYNC + rc_tbl + OUT_REG))
+    # recert-60 (Nathan go 12-22): C IS MEASURED (3, test/run_csat.py). At
+    # 50 MHz this read "on the shipped table (J=0). The bar is 4 because C is
+    # unmeasured" (history); the shipped table carries J = 1 and C = 3.
     return True, ("2 MHz margin is %d at the RULED point (C=2, J_pipe=1, "
-                  "C9=START); %d on the shipped table (J=0). The bar is 4 "
-                  "because C is unmeasured. REOPENS iff (a) measured C = 2, "
-                  "(b) recomputed margin > 0, (c) C9 = START measured in the "
-                  "built RTL" % (m2, m2_tbl))
+                  "C9=START); %d on the shipped table (C=%d, J=1). The bar is "
+                  "%d, a reserve set while C was unmeasured; C is now MEASURED "
+                  "at %d, so condition (a) closes 2 MHz. REOPENS iff (a) "
+                  "measured C = 2, (b) recomputed margin > 0, (c) C9 = START "
+                  "measured in the built RTL"
+                  % (m2, m2_tbl, tbl.C, _FR_BAR, _B.C_SHIPPED))
 
 
 def c_2mhz_fire():
@@ -350,7 +360,7 @@ def c_2mhz_fire():
         sp = ls[k]
 
         def m(r):
-            return int(25.0 / 2 - TSU_MASTER - (L_SYNC + (r - sp.C) + OUT_REG))
+            return int(_B.HALF_SPI / 2 - TSU_MASTER - (L_SYNC + (r - sp.C) + OUT_REG))
         ou.append((C, m(response_time_b(sp, ls)["r"])))
         py.append((C, m(pyrta_bound.bound(src, ls, k)[0]) if src
                    else PYRTA_2MHZ[C]))
@@ -363,15 +373,19 @@ def c_2mhz_fire():
         "(pessimistic cross-check): %s. Under pyRTA, C = 3 gives %d, so (b) "
         "'margin > 0' STILL HOLDS and 2 MHz is kept closed by (a) 'C = 2 "
         "exactly' alone -- (a) is load-bearing. Under ours C = 3 gives %d, "
-        "where (b) would close it too."
+        "%s (50 MHz history: ours gave 0 at C = 3, where (b) closed it too)."
         % ("" if src else ", recorded -- pyRTA absent",
            ", ".join("C=%d:%d" % x for x in py),
-           ", ".join("C=%d:%d" % x for x in ou), c3, dict(ou)[3]))
+           ", ".join("C=%d:%d" % x for x in ou), c3, dict(ou)[3],
+           "where (b) would close it too" if dict(ou)[3] <= 0
+           else "so (b) holds under ours as well and does NOT close it"))
 
 
 #: ruling A6 -- pyRTA's 2 MHz SPI-target margin at measured C = 2 / 3 / 4
 #: (frontier.build(C, J_pipe=1, C9=START)); pyRTA @ 1f3a649.
-PYRTA_2MHZ = {2: 3, 3: 1, 4: -1}
+#: ⭐ recert-60 (Nathan go 12-22): re-pinned at 60 MHz (2 MHz half-bit 15 cycles,
+#: TSU 2); the 50 MHz record was {2: 3, 3: 1, 4: -1}.
+PYRTA_2MHZ = {2: 5, 3: 3, 4: 1}
 
 
 def _channel():
@@ -508,7 +522,7 @@ def c_rx(lanes):
     BPE = {"UART-rx": 1.0, "SPI-target": 1.0}
     rx = [l for l in lanes if l.name.startswith(tuple(BPE))]
     agg = sum(next(v for k, v in BPE.items() if l.name.startswith(k))
-              / (l.t * 20e-9) for l in rx)
+              / (l.t / clock.a2_hz()) for l in rx)
     # ⛔⛔ THE CAPACITY WAS THE RAW PIN RATE AND THE STREAM NEVER RUNS AT IT.
     # This read a typed 50 MHz cap -- "1 bit per cycle on the data pin" -- and
     # published 2.2% utilised. Three factors were missing, every one of them

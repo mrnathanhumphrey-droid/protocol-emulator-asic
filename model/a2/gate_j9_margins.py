@@ -60,13 +60,21 @@ D_STAR = N_LANES * L_REFILL
 # PLAUSIBLE requirement, not a derived one from a datasheet, and the verdict
 # below is therefore about feasibility of the shape rather than about a
 # specific part.
+# ⭐ AT THE A2 CLOCK (recert-60 step 2). The name is the 50 MHz one: there the
+# 2 MHz bit was 24 cycles (d = 12) and the set 434 / 25 / 45 / 434 / 24 with
+# D_tol 216 / 23 / 15 / 216 / 12. At 60 MHz the 2 MHz bit is 30 (d = 15) and the
+# other four rows are bursty's 60 MHz values; C stays 2 as in the record.
+import bursty as _B                                    # noqa: E402
+SPI2_T = _B.clock.per_rate(2_000_000, _B.F_CLK)
+
+
 def lanes_d12(j_pipe: int) -> list:
     return [
-        BLane("UART-tx 115200", 434, 2, D_tol=216, J=j_pipe),
-        BLane("SPI-tx 1 MHz", 25, 2, D_tol=23, J=j_pipe),
-        BLane("I2C 400 kHz", 45, 2, D_tol=15, J=j_pipe + L_JIT),
-        BLane("UART-rx 115200", 434, 2, D_tol=216, J=j_pipe),
-        BLane("SPI-target 2 MHz", 24, 2, D_tol=12, J=j_pipe),
+        BLane("UART-tx 115200", _B.UART_BIT, 2, D_tol=_B.D_UART, J=j_pipe),
+        BLane("SPI-tx 1 MHz", _B.HALF_SPI, 2, D_tol=_B.TX[1].D_tol, J=j_pipe),
+        BLane("I2C 400 kHz", _B.I2C_N_HIGH, 2, D_tol=_B.I2C_D_TOL, J=j_pipe + L_JIT),
+        BLane("UART-rx 115200", _B.UART_BIT, 2, D_tol=_B.D_UART, J=j_pipe),
+        BLane("SPI-target 2 MHz", SPI2_T, 2, D_tol=SPI2_T // 2, J=j_pipe),
     ]
 
 

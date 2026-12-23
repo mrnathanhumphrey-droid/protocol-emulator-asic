@@ -620,6 +620,32 @@ CHANGE_SET = frozenset([
     "lean/JLane/JLane/HoldRun.lean",       # branch brick stage 3 (00dd985)
     "lean/JLane/JLane/Refine.lean",        # branch brick stages 1 and 3 (015df45, 00dd985)
     "lean/JLane/Replay.lean",              # toEngine sets npf, the replay exe builds (ab4d2fc)
+    # ---- AMENDMENT 22 (12-22, Nathan go). Recert-60 step 1: clock.a2_hz() has read
+    # the 60 MHz board since 283605e4 (11-10) while the A2 lane table stayed in 50 MHz
+    # cycles. These A2 inputs now convert at clock.a2_record_hz() (50 MHz, the record's
+    # clock) or label their 50 MHz copies RECORD; no recorded bound moves (items 2-4 of
+    # the step-1 report reproduce their 50 MHz outputs exactly). The re-record at
+    # 60 MHz is the declared LATER-1 debt (step 2). One by one:
+    "model/a2/frontier.py",                # HALF_SPI derived at the record clock; LANE_SPEC labelled
+    "model/a2/gate_i2c_sda_read.py",       # device / bus numbers derived at the record clock
+    "model/a2/gate_j9_margins.py",         # lanes_d12 labelled a 50 MHz RECORD
+    "model/a2/gate_jitter_sigrok.py",      # D derived from bit_period (was a typed 216)
+    "model/a2/gate_lane_class.py",         # 434 / 217 labelled; ns through clock
+    "model/a2/jitter_dmax.py",             # lane list labelled a 50 MHz RECORD
+    # ---- AMENDMENT 23 (12-22, Nathan go 12-22). Recert-60 step 2: the A2 lane table
+    # RE-DERIVED at 60 MHz (lane_digest 5cf5d9412aea -> 90a3226c0c29; pyRTA r unchanged,
+    # min margin 11 -> 14) and its pins re-quoted. The A2 / LN1 / phase-sweep re-records
+    # are still the declared debts. One by one:
+    "model/a2/lane_digest.py",             # ledger entry 7 + analysis entry recert-60 appended
+    "model/a2/gate_pyrta.py",              # EXPECTED_OURS I2C 9 -> 8, GAP_CITED 2 -> 1 at 60 MHz
+    "model/a2/gate_c3_requote.py",         # abs_tolerance(HALF_SPI); EXPECTED_* re-pinned at 60 MHz
+    "model/a2/gate_j_sound.py",            # the approved 60 MHz re-pins (EXPECTED / PYRTA_SWEEP / pre-reg on history), 12-22
+    "model/a2/jitter_instances.py",        # the approved 60 MHz re-pin: PYRTA_SHIPPED_60 appended, 12-22
+    # ---- AMENDMENT 24 (12-23, Nathan go). Recert-60: run_spifram's scratch images
+    # (corpus_spim_mode0 / _inv / _mode0_inv) were refused by sim_run's provenance rule
+    # (11-21) on the first simulated image -- registered like the 11-21 batch:
+    "test/run_spifram.py",                 # sim_run.scratch_image("run_spifram", ...) after each scratch write
+    "test/monitor_mustfire.py",            # run_spifram's three must-fire mutants declared (M_TX_LOAD_ANYPHASE, M_CKRX_*)
 ])
 
 

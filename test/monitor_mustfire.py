@@ -1307,6 +1307,42 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* (?:FAIL\\ progress\\.vh:\\ no\\ action\\ was\\ observed\\ to\\ retire,)',
         'why': 'refusal image run with no peer: nothing is meant to retire (a DELIBERATE refusal image, v2 build)',
     },
+    # ⭐ 12-23 (recert-60, Nathan go): run_spifram's three must-fire mutants, each
+    # DERIVED FROM WHAT THE MUTANT BREAKS (src/pe_engine.v), then verified to be the
+    # only monitors that fire on it:
+    #   M_TX_LOAD_ANYPHASE -- silicon fix #2's pre-form: the clocked SHIFT loads the
+    #     next byte in the HIGH phase too, so the bits on the wire leave the model's
+    #     register (V1) and the host-pushed bytes (V2);
+    #   M_CKRX_HEADER_PIN -- silicon fix #3: the capture samples the lane HEADER pin
+    #     (its own MOSI) instead of the action pin (MISO): the received bytes leave
+    #     the wire (rx_e2e) and the RX frames leave the sampled pin (V-RX);
+    #   M_CKRX_PP_OBSERVED -- the push-pull capture waits for an OBSERVED rise of a
+    #     uo_out SCK, which has no input path: the capture never fires and the
+    #     receive lane deadlocks (rx_e2e's stuck-lane checks, ruling RX2).
+    'run_spifram:spifram_M_TX_LOAD_ANYPHASE:corpus_spim': {
+        'runner': 'test/run_spifram.py',
+        'build': 'spifram_M_TX_LOAD_ANYPHASE.vvp',
+        'define': 'M_TX_LOAD_ANYPHASE',
+        'image': 'corpus_spim.hex',
+        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ clocked_conform\\[V1\\]|FAIL\\ clocked_conform\\[V2\\])',
+        'why': 'the M_TX_LOAD_ANYPHASE build: the TX load ungated, the wire leaves the register and the pushed bytes -- red on purpose',
+    },
+    'run_spifram:spifram_M_CKRX_HEADER_PIN:corpus_spim': {
+        'runner': 'test/run_spifram.py',
+        'build': 'spifram_M_CKRX_HEADER_PIN.vvp',
+        'define': 'M_CKRX_HEADER_PIN',
+        'image': 'corpus_spim.hex',
+        'expect': '^\\s*\\*\\*\\* (?:FAIL\\ clocked_conform\\[V\\-RX\\]|FAIL\\ rx_e2e:\\ (?:lane\\ \\d+\\ received|\\d+\\ of\\ \\d+\\ clocked\\ received\\ byte))',
+        'why': 'the M_CKRX_HEADER_PIN build: the capture reads the header pin, the received bytes leave the wire -- red on purpose',
+    },
+    'run_spifram:spifram_M_CKRX_PP_OBSERVED:corpus_spim': {
+        'runner': 'test/run_spifram.py',
+        'build': 'spifram_M_CKRX_PP_OBSERVED.vvp',
+        'define': 'M_CKRX_PP_OBSERVED',
+        'image': 'corpus_spim.hex',
+        'expect': '^\\s*\\*\\*\\* FAIL\\ rx_e2e:\\ (?:lane\\ \\d+\\ STOPPED\\ with\\ receive\\ work\\ owed|\\d+\\ clocked\\ receive\\ bit\\(s\\)\\ dispatched\\ but\\ NO\\ received\\ byte)',
+        'why': 'the M_CKRX_PP_OBSERVED build: the push-pull capture never fires, the receive lane deadlocks -- red on purpose',
+    },
 }
 
 #: the ONLY clean-build must-fires (Wilson 11-14): id -> why. A clean-build

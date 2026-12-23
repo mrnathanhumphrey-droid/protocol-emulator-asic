@@ -272,13 +272,13 @@ def main() -> int:
     bpe = {"UART-rx": 1.0, "SPI-target": 1.0}
     rx = [l for l in lanes if l.name.startswith(tuple(bpe))]
     agg = sum(next(v for k, v in bpe.items() if l.name.startswith(k))
-              / (l.t * 20e-9) for l in rx)
+              / (l.t / clock.a2_hz()) for l in rx)   # t: A2-clock cycles (recert-60)
     cap = clock.hz() / SLOT_DERIVED * 8
     print("    %-22s %s" % ("lane", "payload rate"))
     for l in rx:
         b = next(v for k, v in bpe.items() if l.name.startswith(k))
         print("    %-22s %.3f Mb/s   (t = %d, %.1f bit/event)"
-              % (l.name, b / (l.t * 20e-9) / 1e6, l.t, b))
+              % (l.name, b / (l.t / clock.a2_hz()) / 1e6, l.t, b))
     print("    %-22s %.3f Mb/s" % ("AGGREGATE", agg / 1e6))
     print("    %-22s %.3f Mb/s  (NOT the 50 Mb/s pin rate)"
           % ("payload capacity", cap / 1e6))

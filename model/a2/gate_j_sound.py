@@ -111,7 +111,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import lane_digest                                                 # noqa: E402
-from jitter_instances import PYRTA_SHIPPED                          # noqa: E402
+# recert-60: face (c) reads the 60 MHz record; the 50 MHz PYRTA_SHIPPED is history
+from jitter_instances import PYRTA_SHIPPED_60 as PYRTA_SHIPPED       # noqa: E402
 from bursty import (DOUBLE_BUFFER_PREREG, J_PIPE_DERIVED,          # noqa: E402
                     J_PIPE_PREDICTED, L_JIT, SPI_RX, TX, UART_RX,
                     BLane, abs_tolerance, response_time_b)
@@ -155,15 +156,18 @@ MARGIN_BAR = 4          # pre-registered in ARCH_PREREG_01.md
 # on I2C and UART-rx, pessimistic (TChecker, ruling Z4: truth = pyRTA). It is a
 # regression pin for OUR recurrence, so it moves with it; the historical C = 3
 # re-quote is protected separately in gate_c3_requote.
+# ⭐ RECERT-60 (12-22, Nathan go): re-pinned from the live sweep on the 60 MHz
+# table (ledger 90a3226c0c29). 50 MHz (5cf5d9412aea): 11, 9, 7, 6, 5, 4, 2, 0, -2.
 EXPECTED = {
-    0: 11, 1: 9, 2: 7, 3: 6, 4: 5, 5: 4, 6: 2, 7: 0, 8: -2,
+    0: 15, 1: 13, 2: 11, 3: 9, 4: 8, 5: 7, 6: 6, 7: 5, 8: 3,
 }
 # ⭐⭐ RULING A4: THE VERDICT IS pyRTA's. Its min margin per J_pipe, recorded
 # because this gate must not NEED pyRTA (its header says why); when the PINNED
 # pyRTA is present the sweep is recomputed and compared, so the record is
 # checked rather than trusted. pyRTA @ 1f3a649 via `pyrta_bound.bound`.
+# recert-60: 50 MHz values 12, 11, 10, 9, 8, 7, 6, 5, 4.
 PYRTA_SWEEP = {
-    0: 12, 1: 11, 2: 10, 3: 9, 4: 8, 5: 7, 6: 6, 7: 5, 8: 4,
+    0: 15, 1: 14, 2: 13, 3: 12, 4: 11, 5: 10, 6: 9, 7: 8, 8: 7,
 }
 # ⛔ RE-DERIVED WITH THE TABLE. This is what the UNSOUND interference form
 # (jitter omitted from the interference a jittery lane imposes) reports at
@@ -173,7 +177,7 @@ PYRTA_SWEEP = {
 # (4 >= 4) while the sound one FAILS it (-2), so the reversal the gate exists
 # to demonstrate is still demonstrated -- by a narrower margin, which is worth
 # noticing rather than smoothing over.
-OLD_SUM_AT_8 = 4        # what the unsound form reports -- the must-fire
+OLD_SUM_AT_8 = 7        # what the unsound form reports -- the must-fire (4 at 50 MHz; recert-60)
 
 
 def lanes_at(j_pipe: int) -> list:
@@ -282,11 +286,19 @@ def main() -> int:
         "run_a2" if not src else "*** DRIFTED from the record"))
     for d in py_drift:
         print("    *** J_pipe=%d: recorded %d, pyRTA now %d" % d)
-    print("    ⇒ under pyRTA every swept J clears the bar of %d; under ours "
-          "J >= 6 does not" % MARGIN_BAR)
-    print("      (ours is the pessimistic cross-check; J = 5 sits exactly at "
-          "the bar under ours). The SCOPED claim is J = 1: pyRTA %d, ours %d."
-          % (PYRTA_SWEEP[1], sound[1]["min_margin"]))
+    # recert-60: computed from the sweep, not typed (at 50 MHz it read "ours
+    # J >= 6 does not; J = 5 sits exactly at the bar"; at 60, ours fails only J = 8)
+    _ours_fail = [j for j in sorted(sound) if sound[j]["min_margin"] < MARGIN_BAR]
+    _py_fail = [j for j in sorted(PYRTA_SWEEP) if PYRTA_SWEEP[j] < MARGIN_BAR]
+    _at_bar = [j for j in sorted(sound) if sound[j]["min_margin"] == MARGIN_BAR]
+    print("    ⇒ under pyRTA %s; under ours %s"
+          % ("every swept J clears the bar of %d" % MARGIN_BAR if not _py_fail
+             else "J in %s fails the bar of %d" % (_py_fail, MARGIN_BAR),
+             "J >= %d does not" % _ours_fail[0] if _ours_fail else "every J clears it"))
+    print("      (ours is the pessimistic cross-check%s). The SCOPED claim is "
+          "J = 1: pyRTA %d, ours %d."
+          % ("; J = %s sits exactly at the bar under ours" % _at_bar if _at_bar else "",
+             PYRTA_SWEEP[1], sound[1]["min_margin"]))
     if bad_dir or py_drift:
         return 1
 
@@ -325,7 +337,7 @@ def main() -> int:
     # ---- face (c): the other sound bound, which clears the bar -----------
     print()
     print("  --- face (c): the SAME lanes under pyRTA's bound ---")
-    print("    (recorded in jitter_instances.PYRTA_SHIPPED; this gate must not")
+    print("    (recorded in jitter_instances.PYRTA_SHIPPED_60; this gate must not")
     print("     require a third-party clone to state a margin verdict)")
     print("    %-7s %-22s %-7s %-7s %-9s %s"
           % ("J_pipe", "lane", "ours", "pyRTA", "gap", "margin ours/pyRTA"))
@@ -375,10 +387,30 @@ def main() -> int:
         print("        the cross-check in the safe direction, and Spuri's full")
         print("        jitter form is NOT adopted -- our form sets no published")
         print("        number, so there is nothing to tighten.")
-    print("    ⭐ AND AT J_pipe = 2 THE TWO BOUNDS AGREE EXACTLY on every lane.")
-    print("       Reducing J buys a margin that does not depend on which sound")
-    print("       bound is quoted -- a stronger reason for the double buffer")
-    print("       than the one it was approved on.")
+    # ⭐ recert-60 (Nathan go 12-22): COMPUTED from the record face (c) reads.
+    # At 50 MHz this read "AT J_pipe = 2 THE TWO BOUNDS AGREE EXACTLY on every
+    # lane. Reducing J buys a margin that does not depend on which sound bound
+    # is quoted -- a stronger reason for the double buffer than the one it was
+    # approved on" (history; the 50 MHz PYRTA_SHIPPED record).
+    _j2 = PYRTA_SHIPPED.get(2, {})
+    _diff = [(n, o, p) for n, (o, p) in sorted(_j2.items()) if o != p]
+    if _j2 and not _diff:
+        print("    ⭐ AND AT J_pipe = 2 THE TWO BOUNDS AGREE EXACTLY on every lane.")
+        print("       Reducing J buys a margin that does not depend on which sound")
+        print("       bound is quoted -- a stronger reason for the double buffer")
+        print("       than the one it was approved on.")
+    else:
+        _ls2 = {l.name: l for l in lanes_at(2)}
+        print("    ⛔ AT J_pipe = 2 THE TWO BOUNDS DO NOT AGREE EXACTLY at this")
+        print("       clock: %s (r ours / pyRTA) -- our recurrence's pessimism, ours >= pyRTA"
+              % ", ".join("%s %d / %d" % (n.split()[0], o, p) for n, o, p in _diff))
+        print("       (as gate_pyrta asserts), not a J effect. Both clear the bar at")
+        print("       J = 2 (min margin %d ours / %d pyRTA), so the double buffer's"
+              % (min(_ls2[n].margin(o) for n, (o, _p) in _j2.items()),
+                 min(_ls2[n].margin(p) for n, (_o, p) in _j2.items())))
+        print("       DECISION (J = 2 clears the bar) stands; ⛔ the 50 MHz 'stronger")
+        print("       reason' -- that at J = 2 the margin does not depend on which")
+        print("       sound bound is quoted -- DOES NOT HOLD at 60 MHz.")
 
     print()
     print("  --- the step, located ---")
@@ -386,9 +418,13 @@ def main() -> int:
         print("    J %d -> %d:  min margin %d -> %d   (delta %+d)"
               % (a, b, sound[a]["min_margin"], sound[b]["min_margin"],
                  sound[b]["min_margin"] - sound[a]["min_margin"]))
-    print("    ⭐ the -3 at J=8 is a whole interferer job (C=2) plus I2C's L_JIT")
-    print("       crossing into the window, not a rounding effect -- so it is")
-    print("       not recoverable by tightening the bound. Only by reducing J.")
+    # recert-60: the step is printed above from the sweep; the reading below is
+    # the C = 2 / 50 MHz one, kept as labelled history (it said "-3 at J=8")
+    print("    (history, C = 2 at 50 MHz: the -3 at J=8 was a whole interferer job")
+    print("     (C=2) plus I2C's L_JIT crossing into the window, not a rounding")
+    print("     effect -- so not recoverable by tightening the bound, only by")
+    print("     reducing J. At this clock the J 7 -> 8 step is %+d.)"
+          % (sound[8]["min_margin"] - sound[7]["min_margin"]))
 
     print()
     print("  --- the double buffer, as pre-registered ---")
@@ -419,11 +455,17 @@ def main() -> int:
     # ⭐ IT ALSO MAKES THE PRE-REGISTRATION HARDER TO FUDGE, not easier: the
     #   frozen number must still be reproducible from a named configuration,
     #   so it cannot be quietly re-fitted to whatever the table says today.
+    # ⭐ recert-60 step 2b: "its own terms" include the 50 MHz TABLE it was
+    # written against, so the reproduction reads lane_digest's labelled history
+    # copy (ledger 5cf5d9412aea, TSU 1 cycle), not today's 60 MHz table.
+    import lane_digest as _ld
     hist = [BLane(l.name, l.T, C_PREREG,
-                  D_tol=(abs_tolerance(25, True, C_PREREG)
+                  D_tol=(abs_tolerance(_ld.HISTORY_5CF5_HALF_SPI, True, C_PREREG,
+                                       tsu=_ld.HISTORY_5CF5_TSU)
                          if l.name.startswith("SPI-target") else l.D_tol),
-                  n=l.n, t=l.t, J=l.J)
-            for l in lanes_at(pred)]
+                  n=l.n, t=l.t,
+                  J=pred + (L_JIT if l.name.startswith("I2C") else 0))
+            for l in _ld.history_5cf5()]
     # ⛔ RULING Z: "ITS OWN TERMS" INCLUDE THE RECURRENCE AS IT THEN WAS. The
     # frozen 11 was computed by the subject-releases-only search, which ruling
     # Z found UNSOUND (below TChecker's exact worst case on 7 of 8 instances).

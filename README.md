@@ -358,15 +358,17 @@ The five lanes are derived from the protocols, not chosen:
 
 | lane | `T` | `C` | `n` | `t` | `J` | `D_tol` |
 |---|---|---|---|---|---|---|
-| UART-tx 115200 | 434 | 3 | 1 | 434 | 1 | 216 |
-| SPI-master 1 MHz | 25 | 3 | 1 | 25 | 1 | 23 |
-| I²C Fast-mode 397 kHz formula, 393.7 kHz sim, 370.4 kHz board | 45 | 3 | 1 | 45 | 2 | 15 |
-| UART-rx 115200 | 4210 | 3 | 10 | 421 | 1 | 213 |
-| SPI-target: MISO 1 MHz; MOSI capture 500 kHz | 400 | 3 | 8 | 50 | 1 | 17 |
+| UART-tx 115200 | 521 | 3 | 1 | 521 | 1 | 260 |
+| SPI-master 1 MHz | 30 | 3 | 1 | 30 | 1 | 28 |
+| I²C Fast-mode 397 kHz formula, 393.7 kHz sim, 370.4 kHz board | 54 | 3 | 1 | 54 | 2 | 18 |
+| UART-rx 115200 | 5060 | 3 | 10 | 506 | 1 | 257 |
+| SPI-target: MISO 1 MHz; MOSI capture 500 kHz | 480 | 3 | 8 | 60 | 1 | 21 |
 
-Cycles at **50 MHz**: period `T`, service time `C` (measured), release jitter
-`J`, tolerated response `D_tol`. `n` and `t` describe the bursty lanes — UART-rx
-is 10 bits spaced 421 apart, SPI-target 8 bits spaced 50 — because a periodic
+Cycles at **60 MHz** (re-derived from the protocols at the chip's clock; the
+50 MHz table it replaces is in `model/a2/lane_digest.py`'s ledger): period `T`,
+service time `C` (measured), release jitter `J`, tolerated response `D_tol`.
+`n` and `t` describe the bursty lanes — UART-rx is 10 bits spaced 506 apart,
+SPI-target 8 bits spaced 60 — because a periodic
 model using the outer period alone would understate the burst.
 
 **The scheduler.** Non-preemptive EDF with a deadline-limited interference
@@ -374,12 +376,12 @@ bound. Jitter enters through inflated arrival counts `⌈(t + J_j)/T_j⌉` for e
 interfering lane, and `J` is derived from the program rather than assumed.
 
 ```
-r = {16, 12, 7, 15, 9}      min margin 11      bar ≥ 4
+r = {16, 12, 7, 15, 9}      min margin 14      bar ≥ 4
 ```
 
 | | ours | pyRTA | bar |
 |---|---|---|---|
-| shipped `J = 1` | 9 | **11** — the published bound | PASS both |
+| shipped `J = 1` | 13 | **14** — the published bound | PASS both |
 
 The published bound is pyRTA's. Our own analysis is a cross-check that may only
 be *more* pessimistic — and a gate fails if it is ever smaller. Removing a lane
@@ -421,9 +423,11 @@ every minimum. The clock is written once per target: `info.yaml` (the chip,
 60 MHz) and `fpga/board.yaml` (the FPGA board, 60 MHz, the chip's own clock),
 and a gate holds every other copy to those two.
 
-- **The formal analysis holds at 50 MHz**, the clock it was derived at. Its
-  re-certification at 60 MHz, including USB's data-dependent receive length, is
-  an open item.
+- **The formal analysis is re-derived at 60 MHz** (recert-60, 12-22/23): the lane
+  table, its pyRTA / recurrence bounds, the UART band (Imitator), the per-image
+  bounds and the bench table, with USB's data-dependent receive length priced
+  (one job per LS bit, which covers every stuffed length). The A2 suite runs
+  48 of 48 green at 60 MHz; its bound record is written at the commit that lands it.
 - **60 MHz is verified in simulation and by the assembler's per-target checks.**
   The shipped I²C, SPI and UART programs are built for both clocks and their wire
   timing must match in nanoseconds.
@@ -670,8 +674,9 @@ The documents are indexed in [`docs/README.md`](docs/README.md).
 
 ## Open items
 
-- **Re-certify the timing analysis at 60 MHz**, including USB's data-dependent
-  receive length. The formal analysis holds at 50 MHz, the clock it was derived at.
+- **Write the A2 suite's 60 MHz record.** The suite runs 48 of 48 green at
+  60 MHz, including USB's data-dependent receive length; `run_a2.py --record`
+  binds the record to a commit, so it is written once the re-certification lands.
 - **USB enumeration end to end** — as a keyboard, on a laptop. Attach and the
   SETUP ACK are done on the bench.
 - **The rest of the bench:** the SPI target in modes 2 and 3; a SENT sensor; MDIO

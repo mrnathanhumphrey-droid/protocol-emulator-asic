@@ -23,7 +23,7 @@ except Exception:
 import os  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+F_CLK = clock.a2_hz()  # the A2 clock (clock.A2_TARGET, 60 MHz): re-certified at 60, recert-60 step 2
 
 # ARCH_PREREG_01's lane table, verbatim: "At 50 MHz, one event per bit",
 # "engine busy at 2 clk/event".
@@ -44,13 +44,17 @@ C_EVENT = 2
 #   Ethernet            5         1            5     2     40.00%      40.0%
 #   * 125/2 = 62.5; rounded DOWN to 62, which makes the lane slightly FASTER than
 #     reality. Rounding a period down is the conservative direction for a bound.
+# ⭐ AT THE A2 CLOCK (recert-60 step 2): the pre-reg's table above is its 50 MHz
+# derivation (434 / 25 / 62 / 5, kept as history); the same events at 60 MHz
+# are 521 / 30 / 75 / 6 -- a2_close's, read from there.
+import a2_close as _A  # noqa: E402
 LANES = [
     # name,            T_event (clk),  C_i
-    ("UART 115200",    434,            C_EVENT),
-    ("SPI 1 MHz",       25,            C_EVENT),
-    ("I2C 400 kHz",     62,            C_EVENT),
+    ("UART 115200",    _A.UART_T,      C_EVENT),
+    ("SPI 1 MHz",      _A.SPI_T,       C_EVENT),
+    ("I2C 400 kHz",    _A.I2C_T,       C_EVENT),
 ]
-ETHERNET = ("10 Mbit Ethernet", 5, C_EVENT)
+ETHERNET = ("10 Mbit Ethernet", _A.ETH_T, C_EVENT)
 
 
 def lcm(a, b):

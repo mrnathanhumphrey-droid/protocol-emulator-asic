@@ -40,7 +40,7 @@ from gate_j_sound import lanes_at                    # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+F_CLK = clock.a2_hz()  # the A2 clock (clock.A2_TARGET, 60 MHz): re-certified at 60, recert-60 step 2
 
 # ---- the terms, each with its origin ------------------------------------
 L_SYNC = 3                  # the 3-flop edge-capture synchroniser
@@ -57,7 +57,9 @@ C_SVC = 2                   # measured and derived, min == max == 2
 # sampling edge. 1 cycle (20 ns) is the declared default and it is DELIBERATELY
 # OPTIMISTIC: a real master needs more, so a budget that fails at 1 fails at
 # any realistic value, and one that passes at 1 is not yet proof it passes.
-TSU_MASTER_CYCLES = 1
+# recert-60: it was a typed 1 (= 20 ns at 50 MHz); the 20 ns stand-in at the A2
+# clock is bursty.TSU_MASTER (2 at 60 MHz), one source for both gates
+from bursty import TSU_MASTER as TSU_MASTER_CYCLES  # noqa: E402
 
 
 def budget(name, bit_hz, r, c=C_SVC, tsu=TSU_MASTER_CYCLES):

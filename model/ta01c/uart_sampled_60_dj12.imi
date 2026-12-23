@@ -1,0 +1,85 @@
+(************************************************************
+ * SPEC P1 AT 60 MHz (recert-60 step 2, 12-22) -- the SAME model as
+ * uart_sampled.imi (the 50 MHz instance, U = 217, kept unchanged as history),
+ * instantiated at the A2 clock: T = 521 (115200 baud at 60 MHz), the
+ * receiver's half = T // 2 = 260 (UartReceiver), so the start sample lands at
+ * 260 and the stop sample at 260 + 9 x 521 = 4949 -- T is ODD, so 19U no
+ * longer equals 9.5 T and the windows are written out. L_sync = 3 (RTL), and
+ * Dj = r - C of the 60 MHz UART-rx lane: Dj = 12 (pyRTA r 15 - C 3).
+ *   start window  [263, 275]   stop window  [4952, 4964]
+ * PREDICTED BEFORE RUNNING: start stays inside the start bit iff 275 < Te;
+ * the stop sample inside the stop bit iff 9 Te <= 4952 and 4964 < 10 Te, so
+ * Te in [497, 550] (integers).
+ ************************************************************)
+
+var
+	x : clock;
+
+	Te          (* the PEER's actual bit period -- the only parameter *)
+		: parameter;
+
+	phase : int;   (* 0 = start bit, 1 = data, 2 = stop bit, 3 = after frame *)
+
+(************************************************************)
+(* The peer: start, 8 data bits, stop, then idle.           *)
+(* Boundaries at Te, 9Te, 10Te -- absolute on the shared clock. *)
+(* UNTOUCHED from uart_param.imi.                           *)
+(************************************************************)
+automaton Exec
+
+	loc eStart: invariant x <= Te
+		when x = Te do {phase := 1} goto eData;
+
+	loc eData: invariant x <= 9*Te
+		when x = 9*Te do {phase := 2} goto eStop;
+
+	loc eStop: invariant x <= 10*Te
+		when x = 10*Te do {phase := 3} goto eIdle;
+
+	loc eIdle: invariant True
+
+end (* Exec *)
+
+(************************************************************)
+(* The monitor, now with a DISPLACED and UNCERTAIN sampler.  *)
+(*   T = 521 (half 260), L_sync = 3, Dj = 12  (60 MHz)        *)
+(*   start window  [263, 275]                                *)
+(*   stop  window  [4952, 4964]                              *)
+(* The invariant forces the sample to be taken by the end of  *)
+(* its window; the guard lets it be taken anywhere inside.    *)
+(************************************************************)
+automaton Mon
+
+	loc m0: invariant x <= 275
+		(* start sample must land INSIDE the start bit, wherever in the window *)
+		when x >= 263 & x <= 275 & phase = 0 goto m1;
+		when x >= 263 & x <= 275 & phase >= 1 goto bad;
+
+	loc m1: invariant x <= 4964
+		(* stop sample must land INSIDE the stop bit, wherever in the window *)
+		when x >= 4952 & x <= 4964 & phase = 2 goto mOk;
+		when x >= 4952 & x <= 4964 & phase <= 1 goto bad;
+		when x >= 4952 & x <= 4964 & phase >= 3 goto bad;
+
+	loc mOk: invariant True
+
+	loc bad: invariant True
+
+end (* Mon *)
+
+(************************************************************)
+init := {
+
+	discrete =
+		loc[Exec] := eStart,
+		loc[Mon]  := m0,
+		phase     := 0
+	;
+
+	continuous =
+		x = 0
+		(* no upper bound imposed on Te, so the synthesized band is not an
+		   artefact of a box we drew *)
+		& Te > 0
+	;
+}

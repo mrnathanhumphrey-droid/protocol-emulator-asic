@@ -31,8 +31,10 @@ That turns a tie into a 4-cycle difference on the binding reactive lane
 (SPI-target margin 12 vs 16), and it is computed below rather than argued.
 
 ⛔ AND IT STILL DOES NOT RESTORE 2 MHz, WHICH I EXPECTED IT TO. At the best
-configuration SPI-target's 2 MHz absolute margin is 3 cycles -- one short of the
->= 4 bar. R1 cost this lane 2 cycles of budget by reordering EDF; pipelining and
+configuration SPI-target's 2 MHz absolute margin was 3 cycles at 50 MHz -- one
+short of the >= 4 bar (at 60 MHz it is 5 and clears the bar, and 2 MHz stays
+closed by the pre-registered "measured C = 2", C being measured at 3, where
+the margin is under the bar -- recert-60). R1 cost this lane 2 cycles of budget by reordering EDF; pipelining and
 C9 = START give 3 back; the bar needs 4. 1 MHz remains the declared rate under
 every candidate, and no architectural choice in this sketch changes that.
 """
@@ -47,7 +49,7 @@ sys.path.insert(0, HERE)
 
 import lane_digest                                                 # noqa: E402
 from bursty import (L_JIT, L_SYNC, OUT_REG, TSU_MASTER,            # noqa: E402
-                    abs_tolerance)
+                    abs_tolerance, HALF_SPI)
 from frontier import BAR, evaluate                                 # noqa: E402
 
 try:
@@ -105,10 +107,25 @@ def spi_target_rate_margins(rc: int, C: int, c9_completion: bool) -> list:
     """SPI-target's ABSOLUTE margin per SCLK rate. The lane C9 is worth MHz on."""
     out = []
     for mhz in (1, 2, 2.5, 3):
-        half = 25.0 / mhz
+        half = HALF_SPI / mhz            # 25.0 / mhz at 50 MHz (recert-60)
         budget = L_SYNC + rc + OUT_REG + (C if c9_completion else 0)
         out.append((mhz, int(half - TSU_MASTER - budget)))
     return out
+
+
+#: the MEASURED inter-dispatch spacing (test/run_csat.py), read from the table
+from bursty import C_SHIPPED as C_MEASURED                         # noqa: E402
+
+
+def _two_mhz_margin_at(C: int) -> int:
+    """SPI-target's 2 MHz absolute margin at J_pipe = 1, C9 = START, service
+    time C, on frontier.build -- the same construction gate 1.6m prices."""
+    from frontier import build as _fb
+    from bursty import response_time_b as _rtb
+    ls = _fb(C, 1, False)
+    sp = [l for l in ls if l.name.startswith("SPI-target")][0]
+    rc = _rtb(sp, ls)["r"] - sp.C
+    return [v for r, v in spi_target_rate_margins(rc, C, False) if r == 2][0]
 
 
 def main() -> int:
@@ -191,12 +208,20 @@ def main() -> int:
               % (label, "  ".join("%6d" % v for _r, v in ms)))
     print("    bar is >= %d" % BAR)
     print()
-    print("    ⛔ 2 MHz IS STILL OUT OF REACH. Best case is margin %d -- one short."
-          % [v for r, v in spi_target_rate_margins(pip[2], pip[3], False)
-             if r == 2][0])
-    print("       R1 cost this lane 2 cycles by reordering EDF; pipelining plus")
-    print("       C9 = START give 3 back; the bar wants 4. 1 MHz stays declared")
-    print("       under every candidate, and no choice in this sketch moves it.")
+    # ⭐ recert-60 (Nathan go 12-22): the rule, computed, not a typed verdict.
+    # At 50 MHz the ruled point read margin 3 -- one short of the bar; at 60 it
+    # reads 5 and CLEARS it, so what keeps 2 MHz closed is the pre-registered
+    # condition (a): C is MEASURED at 3, where the margin is under the bar.
+    _m2_ruled = [v for r, v in spi_target_rate_margins(pip[2], pip[3], False)
+                 if r == 2][0]
+    _m2_meas = _two_mhz_margin_at(C_MEASURED)
+    print("    ⛔ 2 MHz STAYS CLOSED. At the ruled point (C = 2, J = 1, C9 = START)")
+    print("       the 2 MHz margin is %d against a bar of %d (%s); but C is"
+          % (_m2_ruled, BAR, "it clears the bar" if _m2_ruled >= BAR else "under it"))
+    print("       MEASURED at %d, and there the margin is %d -- %s -- so the"
+          % (C_MEASURED, _m2_meas, "under the bar" if _m2_meas < BAR else "AT/ABOVE THE BAR"))
+    print("       pre-registered condition (a) 'measured C = 2' keeps it closed.")
+    print("       1 MHz stays declared.")
 
     # ---- robustness to the C measurement -------------------------------
     print()
@@ -376,10 +401,10 @@ def main() -> int:
     print("        when Phase 2 MEASURES the pin moving at service start.")
     print("        shipped table D_tol = %d; C9=START would allow %d"
           % (sp_ship.D_tol, sp_ruled.D_tol))
-    if sp_ship.D_tol != abs_tolerance(25, True, sp_ship.C):
+    if sp_ship.D_tol != abs_tolerance(HALF_SPI, True, sp_ship.C):
         print("        *** FAIL: the shipped D_tol is not the C9-independent")
         print("            (COMPLETION) value %d ***"
-              % abs_tolerance(25, True, sp_ship.C))
+              % abs_tolerance(HALF_SPI, True, sp_ship.C))
         rc_gate = 1
     else:
         print("        => the shipped value is the conservative one, asserted")
@@ -392,9 +417,12 @@ def main() -> int:
     print("  " + "-" * 74)
     m2 = [v for r, v in spi_target_rate_margins(pip[2], pip[3], False)
           if r == 2][0]
-    print("    2 MHz fails TODAY at margin %d against a bar of %d -- and the bar"
+    print("    At the ruled point (C = 2) the 2 MHz margin is %d against a bar of %d;"
           % (m2, BAR))
-    print("    is a RESERVE AGAINST UNMEASURED C, not a property of the lane.")
+    print("    at the MEASURED C = %d it is %d. The bar is a RESERVE AGAINST"
+          % (C_MEASURED, _two_mhz_margin_at(C_MEASURED)))
+    print("    UNMEASURED C, not a property of the lane -- and C is now measured,")
+    print("    so it is condition (a) below, not the bar, that keeps 2 MHz closed.")
     print("    So the condition is written down now, before the measurement, so")
     print("    it cannot be chosen afterwards:")
     print()

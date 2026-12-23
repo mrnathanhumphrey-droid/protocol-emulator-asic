@@ -163,6 +163,28 @@ DIGEST_LEDGER = [
      "{16, 12, 7, 15, 9}, min margin 11, measured after. A slower fastest "
      "peer can only lower interference; the EDF order and every published "
      "response stand; the bar is 4 and the minimum is 11."),
+    # ⭐⭐ RECERT-60 STEP 2 (12-22, Nathan's go via the coordinator): the table
+    # RE-DERIVED AT 60 MHz. Appended; the 50 MHz entries above are history.
+    ("90a3226c0c29",
+     "THE A2 RE-CERTIFICATION AT 60 MHz (README open item, V2_PLAN LATER-1). "
+     "The board (clock.A2_TARGET) has been 60 MHz since 283605e4 (11-10) while "
+     "this table stayed in 50 MHz cycles. Every T / t / D_tol is now DERIVED in "
+     "bursty.py from its protocol figure at the A2 clock: UART-tx T 434 -> 521, "
+     "D_tol 216 -> 260 (D = min(half, T-half-1)); SPI-tx T 25 -> 30, D_tol "
+     "23 -> 28 (MB85RS64V tSU 5 ns = 1, tCH/tCL 25 ns = 2); I2C N1 split "
+     "80/45 -> 96/54 (gate_i2c_phase, exhaustive scan, tLOW 78 / tHIGH 36 / "
+     "period 150 at 60), T 45 -> 54, D_tol 15 -> 18, J 2; UART-rx t 421 -> 506 "
+     "(521 x 0.97), T 4210 -> 5060, D_tol 213 -> 257; SPI-target t 50 -> 60, "
+     "T 400 -> 480, D_tol 17 -> 21 (abs_tolerance(30, C9=completion, C=3) with "
+     "TSU_MASTER 20 ns = 2 cycles, was 1; 22 if the stand-in stayed one cycle). "
+     "C = 3 and J (1, I2C 2) are cycle counts of the RTL and do not move. "
+     "PREDICTED BEFORE THE CHANGE (pinned pyRTA 1f3a649 + ours, scratch "
+     "prediction60_tsu2.txt) and measured after: pinned pyRTA "
+     "r = {16, 12, 7, 15, 9}, min margin 11 -> 14 -- EVERY r UNCHANGED; "
+     "margins {247, 19, 14, 245, 15}. Ours (the analysis ledger's "
+     "recert-60 entry): {16, 12, 8, 16, 9}, min 9 -> 13. EDF order unchanged "
+     "(I2C < SPI-target < SPI-tx < UART-rx < UART-tx). U 0.26083 -> 0.21724. "
+     "No verdict flips on the shipped table; the bar is 4 and the minimum is 14."),
 ]
 
 #: ⛔⛔ RULING A9 -- THE ANALYSIS LEDGER. `DIGEST_LEDGER` records why the
@@ -198,6 +220,12 @@ ANALYSIS_LEDGER = [
      "unchanged: {16, 12, 7, 15, 9}, min margin 11 "
      "(probe_reports/uart_band_f1_prediction.txt).",
      {"ours_r": [16, 12, 9, 16, 9], "ours_margin": 9}),
+    ("90a3226c0c29", "recert-60",
+     "The same analysis on the 60 MHz table (recert-60 step 2). OURS: r = {16, "
+     "12, 8, 16, 9}, min margin 13 (I2C r 9 -> 8: the EDF neighbourhood moved "
+     "with the re-derived deadlines); pyRTA: r = {16, 12, 7, 15, 9} unchanged, "
+     "min margin 14. Ours >= pyRTA on every lane.",
+     {"ours_r": [16, 12, 8, 16, 9], "ours_margin": 13}),
 ]
 
 #: ⛔⛔ P6 -- THE pyRTA THESE NUMBERS ARE WITNESSED BY, recorded beside the
@@ -224,6 +252,29 @@ PYRTA_PIN = {
     "reproduces": {"UART-tx": 16, "SPI-tx": 12, "I2C": 7, "UART-rx": 15,
                    "SPI-target": 9},
 }
+
+
+def history_5cf5():
+    """⭐ THE 50 MHz TABLE, KEPT AS LABELLED HISTORY (recert-60 step 2b, Nathan
+    go 12-22): ledger entry 5cf5d9412aea, the shipped table until the 60 MHz
+    re-derivation. For a ledger or pre-registration that must be checked IN ITS
+    OWN TERMS (gate_j_sound's double-buffer pre-reg). NOT a lane set to analyse
+    the chip with. Cycle counts at 50 MHz; the 1-cycle TSU_MASTER that derived
+    SPI-target's 17 is `HISTORY_5CF5_TSU`. `selftest` holds it to its digest.
+    A function, not a module table: a history copy, not a stored input."""
+    from bursty import BLane
+    rows = (("UART-tx 115200", 434, 1, 434, 1, 216),     # clock-ok: 50 MHz RECORD (ledger 5cf5)
+            ("SPI-tx 1 MHz", 25, 1, 25, 1, 23),          # clock-ok: 50 MHz RECORD (ledger 5cf5)
+            ("I2C 400 kHz", 45, 1, 45, 2, 15),           # clock-ok: 50 MHz RECORD (ledger 5cf5)
+            ("UART-rx 115200", 4210, 10, 421, 1, 213),   # clock-ok: 50 MHz RECORD (ledger 5cf5)
+            ("SPI-target 1 MHz", 400, 8, 50, 1, 17))     # clock-ok: 50 MHz RECORD (ledger 5cf5)
+    return [BLane(nm, T, 3, n=n, t=t, J=J, D_tol=dt) for nm, T, n, t, J, dt in rows]
+
+
+#: the TSU_MASTER the 50 MHz table was derived with (1 cycle = 20 ns at 50 MHz)
+HISTORY_5CF5_TSU = 1
+#: the 1 MHz SPI half-period of the 50 MHz table, cycles
+HISTORY_5CF5_HALF_SPI = 25   # clock-ok: 50 MHz RECORD -- ledger 5cf5's SPI half-bit
 
 
 def assert_current(verbose: bool = True) -> bool:
@@ -328,6 +379,11 @@ def selftest() -> int:
         print("      enforce %s -- the ledger names a witness the gates refuse."
               % PINNED_COMMIT[:12])
         return 1
+    if digest(history_5cf5()) != "5cf5d9412aea":
+        print("  *** FAIL lane_digest.history_5cf5() hashes to %s, not its ledger "
+              "entry 5cf5d9412aea -- the history copy drifted" % digest(history_5cf5()))
+        return 1
+    print("  50 MHz history copy (history_5cf5) hashes to its ledger entry 5cf5d9412aea")
     print("  pyRTA pin recorded beside %s: %s -- matches the enforced pin"
           % (PYRTA_PIN["digest"], PYRTA_PIN["commit"][:12]))
     # ⛔ A9: the newest analysis entry must analyse the CURRENT table, and its

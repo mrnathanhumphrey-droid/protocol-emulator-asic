@@ -122,6 +122,12 @@ SITES = [
          "stored so `gate_j_sound.py` carries the margin verdict WITHOUT "
          "needing a third-party clone -- price_gates.sh removes pyRTA to "
          "prove the pyRTA gates are real, and the verdict must survive that"),
+    Site("model/a2/jitter_instances.py", "PYRTA_SHIPPED_60", RECORD,
+         "the same pyRTA / ours record on the 60 MHz shipped table (recert-60)",
+         "model/a2/gate_j_sound.py",
+         "PYRTA_SRC=<clone>/src, pinned 1f3a649, 12-22",
+         "APPENDED beside the 50 MHz PYRTA_SHIPPED (kept as history); "
+         "gate_j_sound face (c) reads this one"),
 
     # ---- immutable by design --------------------------------------------
     Site("model/a2/bursty.py", "DOUBLE_BUFFER_PREREG", LEDGER,
@@ -243,6 +249,14 @@ SITES = [
          "model/a2/gate_j_sound.py", "pyRTA @ 1f3a649, ruling A4",
          "recomputed and compared whenever the pinned pyRTA is present "
          "(run_a2); the gate states when it is not"),
+    Site("model/a2/gate_c3_requote.py", "EXPECTED_C2_OURS_60", LIVE,
+         "ours (pre-Z search) at C = 2 on the 60 MHz table (recert-60)",
+         "model/a2/gate_c3_requote.py", "n/a -- recomputed every run",
+         "the 50 MHz EXPECTED_C2_OURS is the LEDGER, reproduced on lane_digest.history_5cf5"),
+    Site("model/a2/gate_c3_requote.py", "EXPECTED_C3_OURS_60", LIVE,
+         "ours (pre-Z search) at C = 3 on the 60 MHz table (recert-60)",
+         "model/a2/gate_c3_requote.py", "n/a -- recomputed every run",
+         "the 50 MHz EXPECTED_C3_OURS is history, reproduced on lane_digest.history_5cf5"),
     Site("model/a2/gate_c3_requote.py", "EXPECTED_C3_OURS_Z", LIVE,
          "our recurrence after ruling Z at C = 3 per J_pipe, beside the "
          "history it does not replace",

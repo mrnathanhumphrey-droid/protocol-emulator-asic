@@ -19,8 +19,8 @@ so the lane is denser than modelled, not slower.
 Source: NXP UM10204 Rev. 7.0 (1 Oct 2021), **Table 11** -- "Characteristics of
 the SDA and SCL bus lines". ⛔ Not Table 10: the numbering moved in Rev 7.0 and
 Table 10 is now the I/O stages. Fast mode, in ns, converted to cycles at the
-A2 RECORD clock (clock.A2_TARGET, 50 MHz), UNBANDED as derived -- the record
-stays what it was until A2 is re-certified (Wilson 11-03):
+A2 clock (clock.A2_TARGET; 50 MHz when first derived, 60 MHz since the recert-60
+re-certification), UNBANDED as derived:
 
     tLOW  min 1300 ns              tHIGH min 600 ns
     tr    max 300 ns               tf    max 300 ns
@@ -56,13 +56,13 @@ try:
 except Exception:
     pass
 
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
-T_LOW = clock.cycles_min(1300, clock.a2_hz(), band=1)   # cycles, fast-mode minima (banded)
-T_HIGH = clock.cycles_min(600, clock.a2_hz(), band=1)
-T_SU_DAT = clock.cycles_min(100, clock.a2_hz(), band=1) # cycles, fast-mode tSU;DAT min
-TR = clock.cycles_min(300, clock.a2_hz(), band=1)   # cycles, fast-mode MAXIMA, charged whole
-TF = clock.cycles_min(300, clock.a2_hz(), band=1)
-PERIOD = clock.cycles_min(2500, clock.a2_hz(), band=1)  # 400 kHz: the shortest legal period
+F_CLK = clock.a2_hz()  # the A2 clock (clock.A2_TARGET, 60 MHz): re-certified at 60, recert-60 step 2
+T_LOW = clock.cycles_min(1300, F_CLK, band=1)   # cycles, fast-mode minima (UNbanded: band=1, the record as derived)
+T_HIGH = clock.cycles_min(600, F_CLK, band=1)
+T_SU_DAT = clock.cycles_min(100, F_CLK, band=1) # cycles, fast-mode tSU;DAT min
+TR = clock.cycles_min(300, F_CLK, band=1)   # cycles, fast-mode MAXIMA, charged whole
+TF = clock.cycles_min(300, F_CLK, band=1)
+PERIOD = clock.cycles_min(2500, F_CLK, band=1)  # 400 kHz: the shortest legal period
 
 # every lane except I2C, so the I2C lane can be varied.
 # ⛔ SELECTED from the shipped table, not REBUILT from it. This line used to be
@@ -101,7 +101,9 @@ def main() -> int:
     # ---- MUST-FIRE: the shipped symmetric split has to FAIL --------------
     print("  --- must-fire arm: a SYMMETRIC split must be rejected ---")
     fired = True
-    for nl in (62, 63):
+    # the symmetric split at this clock: PERIOD // 2 and one past it (62 / 63
+    # at 50 MHz, 75 / 76 at 60) -- derived, not typed (recert-60)
+    for nl in (PERIOD // 2, PERIOD // 2 + 1):
         nh, T, r, dm, sl, sh = solve(nl)
         bad = sl < 0
         fired = fired and bad
@@ -122,7 +124,10 @@ def main() -> int:
           % ("N_low", "N_high", "T=min", "r", "delta", "tLOW slack",
              "tHIGH slack", "note"))
     best = None
-    for nl in range(65, 96, 5):
+    # ⛔ EVERY integer N_low from tLOW to PERIOD - tHIGH (recert-60: it was
+    # range(65, 96, 5), a 50 MHz grid; the exhaustive scan picks the same 80/45
+    # at 50 MHz, so the step was not load-bearing there)
+    for nl in range(T_LOW, PERIOD - T_HIGH + 1):
         nh, T, r, dm, sl, sh = solve(nl)
         if sl < 0 or sh < 0:
             note = "ILLEGAL"
@@ -141,9 +146,9 @@ def main() -> int:
     print()
     print("  ⭐ BALANCED-SLACK CHOICE: N_low=%d, N_high=%d -> T=%d, slacks %d/%d"
           % (NL, NH, T, sl, sh))
-    print("     (maximising the minimum inter-event spacing instead gives")
-    print("      N_low=70/N_high=55, T=55 -- but tLOW slack 0, which A2-F6 calls")
-    print("      a named obstacle rather than a pass. Margin beats density here.)")
+    print("     (at 50 MHz, maximising the minimum inter-event spacing instead")
+    print("      gave N_low=70/N_high=55, T=55 -- but tLOW slack 0, which A2-F6")
+    print("      calls a named obstacle rather than a pass. Margin beats density.)")
     D_I2C = min(NL - T_LOW, NH - T_HIGH)
     print()
     print("  D_I2C = min(N_low - tLOW, N_high - tHIGH) = min(%d, %d) = %d cycles"
@@ -201,7 +206,7 @@ def main() -> int:
     print("     What replaces it is a DECLARED SCOPE POINT: at m=%d the lane runs"
           % 10)
     print("     at ~%d kHz worst-case rise, faster with better pull-ups."
-          % (F_CLK / (TF + 80 + TR + 45) / 1000))
+          % (F_CLK / (TF + NL + TR + NH) / 1000))
     print("     Only tf stays in the controller's budget.")
 
     # ---- N1b: D over EVERY Table 11 constraint, not the phases only ------
@@ -213,8 +218,9 @@ def main() -> int:
     fixed = [("SCL low phase", NL - T_LOW, "bounded above by the f_SCL target"),
              ("SCL high phase", NH - T_HIGH, "bounded above by the f_SCL target"),
              ("SDA placement", sda_tol, "boxed inside the low phase")]
-    free = [("tSU;STA separation", 30), ("tHD;STA separation", 30),
-            ("tSU;STO separation", 30), ("tBUF separation", 65)]
+    _c = lambda ns: clock.cycles_min(ns, F_CLK, band=1)
+    free = [("tSU;STA separation", _c(600)), ("tHD;STA separation", _c(600)),
+            ("tSU;STO separation", _c(600)), ("tBUF separation", _c(1300))]
     print("  %-22s %-13s %s" % ("constraint", "tolerance", "note"))
     for n, v, note in fixed:
         print("  %-22s %-13s %s" % (n, "%d cyc" % v, note))
@@ -258,9 +264,20 @@ def main() -> int:
           % ("PASS -- illegal SDA placements are caught and the legal one is not"
              if mf else "*** FAIL ***"))
 
+    # ⭐ recert-60: the derivation and the SHIPPED I2C row must agree (the
+    # H3 shape: a derived number that is only printed is not in the model)
+    import bursty as _b
+    _i2c = TX[2]
+    table_ok = ((_b.I2C_N_LOW, _b.I2C_N_HIGH) == (NL, NH)
+                and _i2c.T == T and _i2c.D_tol == D_all)
+    print()
+    print("  table check: bursty I2C row T = %d, D_tol = %d, split %d/%d vs derived "
+          "T = %d, D = %d, split %d/%d: %s"
+          % (_i2c.T, _i2c.D_tol, _b.I2C_N_LOW, _b.I2C_N_HIGH, T, D_all, NL, NH,
+             "AGREE" if table_ok else "*** DISAGREE ***"))
     print()
     print("=" * 78)
-    ok = ok_feas and mf
+    ok = ok_feas and mf and table_ok
     print("  GATE N1: %s" % ("PASSED" if ok else "FAILED"))
     print("    * symmetric split rejected (must-fire fired)")
     print("    * split chosen on balanced margin: %d/%d" % (NL, NH))

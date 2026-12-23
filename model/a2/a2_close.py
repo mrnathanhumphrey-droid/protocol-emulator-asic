@@ -32,7 +32,7 @@ except Exception:
 import os  # noqa: E402
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+F_CLK = clock.a2_hz()  # the A2 clock (clock.A2_TARGET, 60 MHz): re-certified at 60, recert-60 step 2
 C_EVENT = 2                      # ARCH_PREREG_01: "engine busy at 2 clk/event"
 
 
@@ -71,8 +71,16 @@ class Lane:
             self.name, self.T, self.C, self.D, self.D_tol)
 
 
-REQUIRED = [Lane("UART 115200", 434), Lane("SPI 1 MHz", 25), Lane("I2C 400 kHz", 62)]
-ETHERNET = Lane("10 Mbit Ethernet", 5)
+# ⭐ the pre-reg lane table's EVENT periods at the A2 clock (recert-60 step 2):
+# a UART bit, a 1 MHz SPI half-bit, a 400 kHz I2C half-period (rounded DOWN, the
+# faster side), one 10 Mbit Ethernet bit. 434 / 25 / 62 / 5 at 50 MHz;
+# 521 / 30 / 75 / 6 at 60.
+UART_T = clock.per_rate(115200, F_CLK)
+SPI_T = clock.per_rate(2 * 1_000_000, F_CLK)
+I2C_T = clock.per_rate(400_000, F_CLK) // 2
+ETH_T = clock.per_rate(10_000_000, F_CLK)
+REQUIRED = [Lane("UART 115200", UART_T), Lane("SPI 1 MHz", SPI_T), Lane("I2C 400 kHz", I2C_T)]
+ETHERNET = Lane("10 Mbit Ethernet", ETH_T)
 
 
 # ============================================================================
@@ -313,8 +321,8 @@ def main() -> int:
     print("     see model/a2/bursty.py (five lanes, both directions): w = 2 min.")
     print("  If the Ethernet lane owns a w-bit shift register clocked at the bit")
     print("  rate, the ENGINE's event is no longer 'emit one bit' but 'refill w")
-    print("  bits'. T becomes w*5 cycles. With ping-pong buffering the engine has a")
-    print("  full outer period to refill, so D = w*5 - 1.")
+    print("  bits'. T becomes w*%d cycles. With ping-pong buffering the engine has a" % ETH_T)
+    print("  full outer period to refill, so D = w*%d - 1." % ETH_T)
     print()
     # ⛔ EVERY lane is re-checked at each w, not just Ethernet. Widening the
     # Ethernet buffer changes the interference every OTHER lane sees, and SPI
@@ -322,9 +330,9 @@ def main() -> int:
     # reported only Ethernet's own deadline would call a set feasible while SPI
     # was the lane that had actually broken.
     print("  %-4s %-7s %-7s %-7s %-9s %-34s %s"
-          % ("w", "T=5w", "D=5w-1", "U", "cond(2)", "r_i/D_i per lane", "verdict"))
+          % ("w", "T=%dw" % ETH_T, "D=T-1", "U", "cond(2)", "r_i/D_i per lane", "verdict"))
     for w in (1, 2, 4, 8, 16):
-        eth = Lane("Ethernet w=%d" % w, 5 * w, D=5 * w - 1)
+        eth = Lane("Ethernet w=%d" % w, ETH_T * w, D=ETH_T * w - 1)
         ls = REQUIRED + [eth]
         U, ok1w = cond1(ls)
         c2w = cond2(ls)
@@ -341,7 +349,7 @@ def main() -> int:
         else:
             verdict = "FEASIBLE"
         print("  %-4d %-7d %-7d %-7.4f %-9s %-34s %s"
-              % (w, 5 * w, 5 * w - 1, U, "pass" if c2w["passes"] else "FAIL",
+              % (w, ETH_T * w, ETH_T * w - 1, U, "pass" if c2w["passes"] else "FAIL",
                  detail, verdict))
     print()
     print("  ⛔ DO NOT QUOTE A MINIMUM w FROM THIS TABLE. It is the TX-only set.")

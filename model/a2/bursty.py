@@ -901,12 +901,19 @@ DOUBLE_BUFFER_PREREG = {
 }
 
 OUT_REG = 1         # cycles, output register to pad
-TSU_MASTER = 1      # cycles, the PEER master's setup requirement. ⚠ PARAMETRIC:
-                    # no SPI master device is picked, so 1 cycle (20 ns) stands
-                    # in. Generous for a real master; the R1 gate sweeps it.
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import clock  # noqa: E402  THE clock source (Wilson 11-03): never a typed copy
-F_CLK = clock.a2_hz()  # A2 RECORD clock (clock.A2_TARGET): 50 MHz until re-certified, Wilson 11-03
+# ⭐ RE-CERTIFIED AT 60 MHz (recert-60 step 2, 12-22): the A2 layer converts at
+# the A2 target's clock again (clock.A2_TARGET = fpga, 60 MHz since 11-10, the
+# chip's clock too). The 50 MHz table this replaces is lane_digest's ledger
+# entry 5cf5d9412aea and the history comments below.
+F_CLK = clock.a2_hz()
+#: the PEER master's setup requirement. ⚠ PARAMETRIC: no SPI master device is
+#: picked, so 20 ns stands in -- it was "1 cycle (20 ns)" at 50 MHz; at 60 MHz
+#: 20 ns is 1.2 cycles, so 2 (a minimum rounds UP; recert-60). Generous for a
+#: real master; the R1 gate sweeps it.
+TSU_MASTER_NS = 20
+TSU_MASTER = clock.cycles_min(TSU_MASTER_NS, F_CLK, band=1)
 
 
 def abs_tolerance(half_period: int, c9_at_completion: bool, C: int,
@@ -952,7 +959,8 @@ def abs_tolerance(half_period: int, c9_at_completion: bool, C: int,
 #   J_SHIPPED = gate_j_program.j_of(d_min = 25) = 1
 #
 # from the refill structure given the shipped program's tightest inner action
-# spacing (25 cycles -- SPI and SPI-target at 1 MHz on a 50 MHz clock). The
+# spacing (25 cycles -- SPI and SPI-target at 1 MHz on a 50 MHz clock; 30 at
+# 60 MHz, where j_of gives the same 1 -- gate_j_program asserts it). The
 # shortfall term is max(0, N*L_REFILL - (d_min + C)) = max(0, 20 - 27) = 0, so
 # only the winner-registration cycle survives. ⭐ The measurement AGREES: steady
 # -state prefetch stall 0 over 3,700 cycles, cold start 0 after
@@ -999,8 +1007,36 @@ J_SHIPPED = 1
 # have caught it -- the guard working is not a reason to rely on it.
 C_SHIPPED = 3
 
+# ⭐⭐ THE SHIPPED LANE TABLE AT 60 MHz (recert-60 step 2, 12-22). Every T / t /
+# D_tol is DERIVED here from the protocol figure at F_CLK, never typed (the
+# 50 MHz table was 434 / 25 / 45 / 4210 / 400 with D_tol 216 / 23 / 15 / 213 /
+# 17 -- lane_digest entry 5cf5d9412aea; the derivations below keep their 50 MHz
+# arithmetic as history). The one exception is the I2C row's N1 split, which
+# gate_i2c_phase derives against the other four lanes and ASSERTS equal to it.
+#: one UART 115200 bit, cycles (434 at 50 MHz, 521 at 60)
+UART_BIT = clock.per_rate(115200, F_CLK)
+#: jitter_dmax's closed form D = min(half, T - half - 1) (216 at 50, 260 at 60)
+D_UART = min(UART_BIT // 2, UART_BIT - UART_BIT // 2 - 1)
+#: a 1 MHz SPI half-bit, cycles (25 at 50, 30 at 60)
+HALF_SPI = clock.per_rate(2 * 1_000_000, F_CLK)
+#: MB85RS64V AC table (DS501-00015-6v1-E): tCH / tCL min 25 ns
+#: (docs/HOST_INTERFACE.md), tSU min 5 ns -- in cycles, rounded UP
+FRAM_TCH = FRAM_TCL = clock.cycles_min(25, F_CLK, band=1)
+FRAM_TSU = clock.cycles_min(5, F_CLK, band=1)
+#: the peer UART rate error the receiver is VERIFIED to decode back-to-back,
+#: per mille (test/run_uartrx.ERRS = +-30); the admitted band is
+#: UART_BIT x (1 +- this): [421, 447] at 50 MHz, [506, 536] at 60
+UART_PEER_ERR_PERMILLE = 30   # clock-ok: not a cycle count (per mille) -- equals the 50 MHz RECORD t_HIGH count only by coincidence
+UART_T_FAST = -(-UART_BIT * (1000 - UART_PEER_ERR_PERMILLE) // 1000)
+UART_T_SLOW = UART_BIT * (1000 + UART_PEER_ERR_PERMILLE) // 1000
+#: the I2C row: spec N1's balanced-slack SCL split at F_CLK (gate_i2c_phase
+#: derives it against the other four lanes and asserts these): 80 / 45, D 15 at
+#: 50 MHz; 96 / 54, D = min(96 - 78, 54 - 36) = 18 at 60.
+I2C_N_LOW, I2C_N_HIGH, I2C_D_TOL = 96, 54, 18
+#: one 10 Mbit Ethernet bit, cycles (5 at 50 MHz, 6 at 60): the stretch lane
+ETH_T = clock.per_rate(10_000_000, F_CLK)
 TX = [
-    BLane("UART-tx 115200", 434, C_SHIPPED, D_tol=216, J=J_SHIPPED,
+    BLane("UART-tx 115200", UART_BIT, C_SHIPPED, D_tol=D_UART, J=J_SHIPPED,
           note="periodic, one event/bit"),
     # ⭐ D = 23 DERIVED from the MB85RS64V AC table (DS501-00015-6v1-E, refs/),
     # replacing the modelled centre-sample 12. We are the MASTER here, so the
@@ -1011,13 +1047,16 @@ TX = [
     # to IMPROVE the set: a too-tight deadline had been distorting EDF into
     # prioritising SPI-tx over lanes that needed it more. Minimum margin across
     # all five lanes rises 9 -> 11; I2C r 7 -> 5, SPI-target r 5 -> 3.
-    BLane("SPI-tx 1 MHz", 25, C_SHIPPED, D_tol=23, J=J_SHIPPED,
-          note="D derived from MB85RS64V tSU/tCH/tCL"),
+    #   at 60 MHz: min(30-1, 30-2, 30-2) = 28
+    BLane("SPI-tx 1 MHz", HALF_SPI, C_SHIPPED,
+          D_tol=min(HALF_SPI - FRAM_TSU, HALF_SPI - FRAM_TCL, HALF_SPI - FRAM_TCH),
+          J=J_SHIPPED, note="D derived from MB85RS64V tSU/tCH/tCL"),
     # ⭐ J_SHIPPED + L_JIT -- the only lane with an ASYNCHRONOUSLY captured
     # release, so it pays the async-capture cycle on top of the pipeline term.
-    BLane("I2C 400 kHz", 45, C_SHIPPED, D_tol=15, J=J_SHIPPED + L_JIT,
-          note="asymmetric SCL 80/45; D derived from UM10204 T11, not modelled; "
-               "J = J_SHIPPED + L_JIT (async capture)"),
+    BLane("I2C 400 kHz", I2C_N_HIGH, C_SHIPPED, D_tol=I2C_D_TOL, J=J_SHIPPED + L_JIT,
+          note="asymmetric SCL %d/%d (N1); D derived from UM10204 T11, not "
+               "modelled; J = J_SHIPPED + L_JIT (async capture)"
+               % (I2C_N_LOW, I2C_N_HIGH)),
 ]
 
 # UART-rx: 10 samples per frame (start + 8 data + stop) at one bit period apart;
@@ -1057,12 +1096,21 @@ TX = [
 # The ADMITTED band (gate_admissibility_1_6.UART_BAND) is the verified
 # back-to-back one, 434 * (1 +- 0.030) -> [421, 447], and the lane is modelled
 # at its fastest admitted peer. Every r_i is unchanged by the move (checked).
-UART_RX = BLane("UART-rx 115200", T=4210, C=C_SHIPPED, D_tol=216 - L_SYNC,
-                n=10, t=421,
+# ⭐ AT 60 MHz (recert-60): t = UART_T_FAST = 506, T = 5060, D_tol = 260 - 3 = 257.
+# ⭐ IMITATOR AT 60 MHz (recert-60 step 2, 12-22; model/ta01c/
+# uart_sampled_60_dj12.imi / _dj13.imi, the 50 MHz model unchanged): T = 521,
+# samples at 260 and 260 + 9 x 521, L_sync 3, Dj = r - C = 12 (pyRTA) / 13
+# (ours): exact, regular termination, BOTH  5*Te > 2482 (or 2*Te > 993) &
+# 4952 > 9*Te  ->  Te in [497, 550], as predicted before the run. The admitted
+# back-to-back band [506, 536] sits inside it, as [421, 447] sat inside
+# [414, 458] at 50 MHz.
+UART_RX = BLane("UART-rx 115200", T=10 * UART_T_FAST, C=C_SHIPPED,
+                D_tol=D_UART - L_SYNC, n=10, t=UART_T_FAST,
                 J=J_SHIPPED,
-                note="10 samples/frame at the fastest admitted peer (421, the "
-                     "verified back-to-back floor, -3 %); n*t == T, gapless; "
-                     "D_tol = 216 - L_sync (REACTIVE-anchor, 0.9b)")
+                note="10 samples/frame at the fastest admitted peer (%d, the "
+                     "verified back-to-back floor, -3 %%); n*t == T, gapless; "
+                     "D_tol = %d - L_sync (REACTIVE-anchor, 0.9b)"
+                     % (UART_T_FAST, D_UART))
 
 # SPI-target: the MASTER supplies SCK, so our events are its edges -- two per bit,
 # 16 per byte, and back-to-back bytes again make n*t == T.
@@ -1107,9 +1155,11 @@ UART_RX = BLane("UART-rx 115200", T=4210, C=C_SHIPPED, D_tol=216 - L_SYNC,
 # spi_target_b2_prediction.txt, ours and pinned pyRTA): every lane's r and the
 # min margin 11 are UNCHANGED; U falls 0.32083 -> 0.26083. The MOSI-capture
 # variant (16 events per byte) is witnessed at <= 500 kHz, i.e. t >= 50 too.
-SPI_RX = BLane("SPI-target 1 MHz", T=400, C=C_SHIPPED, n=8, t=50,
-               J=J_SHIPPED,
-               D_tol=abs_tolerance(25, c9_at_completion=True, C=C_SHIPPED),
+# ⭐ AT 60 MHz (recert-60): t = 2 x HALF_SPI = 60, T = 480,
+# D_tol = abs_tolerance(30, True, 3) = 30 - 2 - 3 - 1 - 3 = 21.
+SPI_RX = BLane("SPI-target 1 MHz", T=8 * 2 * HALF_SPI, C=C_SHIPPED, n=8,
+               t=2 * HALF_SPI, J=J_SHIPPED,
+               D_tol=abs_tolerance(HALF_SPI, c9_at_completion=True, C=C_SHIPPED),
                note="master-clocked, ONE event per bit (the change-edge), "
                     "8/byte back-to-back: n*t == T; t = T_ext at 1 MHz; "
                     "D_tol DERIVED from the absolute budget (R1), C9=COMPLETION")
@@ -1216,13 +1266,14 @@ def clock_stretch() -> dict:
     out = {}
     for label, c_i2c, note in (
             ("hardware wait", 2, "the lane blocks on SCL; the engine moves on"),
-            ("engine busy-wait", 5000, "engine holds while SCL is low (5000 cyc "
-                                       "= 100 us, a SHORT stretch)")):
+            ("engine busy-wait", clock.cycles_nominal(100_000, F_CLK),
+             "engine holds while SCL is low (%d cyc = 100 us, a SHORT stretch)"
+             % clock.cycles_nominal(100_000, F_CLK))):
         # the CURRENT table's three driving lanes, so the demonstration is on
         # the shipped deadlines rather than the retracted T=62 / D=30 pair.
-        lanes = [BLane("UART-tx", 434, 2, D_tol=216),
-                 BLane("SPI-tx", 25, 2, D_tol=23),
-                 BLane("I2C", 45, c_i2c, D_tol=15)]
+        lanes = [BLane("UART-tx", TX[0].T, 2, D_tol=TX[0].D_tol),
+                 BLane("SPI-tx", TX[1].T, 2, D_tol=TX[1].D_tol),
+                 BLane("I2C", TX[2].T, c_i2c, D_tol=TX[2].D_tol)]
         U = sum(l.util for l in lanes)
         rows = [(l, response_time_b(l, lanes)) for l in lanes]
         bad = [l.name for l, r in rows if not r.get("feasible")]
@@ -1310,11 +1361,11 @@ def ethernet_width(lanes: list) -> None:
     print("  LANE SET (%d): %s" % (len(lanes), ", ".join(l.name for l in lanes)))
     print()
     print("  %-4s %-7s %-6s %-9s %-7s %-7s %-8s %-9s %s"
-          % ("w", "T=5w", "D", "U", "r_Eth", "margin", "m_Eth", "min marg", "verdict"))
+          % ("w", "T=%dw" % ETH_T, "D", "U", "r_Eth", "margin", "m_Eth", "min marg", "verdict"))
     for w in (1, 2, 4, 8):
         # legacy shape on purpose: the Ethernet stand-in D is an absolute
         # deadline from the centre-sample geometry, not a derived tolerance.
-        eth = BLane("Ethernet w=%d" % w, 5 * w, 2, 5 * w - 1)
+        eth = BLane("Ethernet w=%d" % w, ETH_T * w, 2, ETH_T * w - 1)
         ls = lanes + [eth]
         U = sum(l.util for l in ls)
         L = busy_period_b(ls)
@@ -1331,7 +1382,7 @@ def ethernet_width(lanes: list) -> None:
         else:
             v = "CLEAR (all m_i = 1)"
         print("  %-4d %-7d %-6d %-9.5f %-7d %-7d %-8d %-9d %s"
-              % (w, 5 * w, 5 * w - 1, U, rs[-1]["r"], rs[-1]["margin"],
+              % (w, ETH_T * w, ETH_T * w - 1, U, rs[-1]["r"], rs[-1]["margin"],
                  m_eth, mm, v))
     print()
     print("  ⭐ w = 2 is the MINIMUM that is both feasible and inside the")

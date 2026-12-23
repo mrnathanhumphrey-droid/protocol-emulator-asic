@@ -291,7 +291,8 @@ def main() -> int:
           % (jp.D_STAR, jp.N_LANES, jp.L_REFILL))
     print("  shipped     : D_MIN_SHIPPED = %d (tightest inner spacing, 1 MHz"
           % jp.D_MIN_SHIPPED)
-    print("                on a 50 MHz clock)")
+    print("                at %g MHz; the v1 50 MHz record's was %d, same J)"
+          % (jp.clock.mhz(jp.clock.a2_hz()), jp.D_MIN_SHIPPED_V1))
     print("  util floor  : d >= %d  (U = k*C/d <= 1 at C = %d)"
           % (min(x for x in range(1, 400) if jp.admissible(x)), jp.C_SPACING))
 
@@ -403,7 +404,7 @@ def main() -> int:
     print()
     print("  --- 3b. re-evaluated at a MODE-LEGAL d ---")
     print("    ⛔⛔ WHY §3 ALONE IS NOT THE ANSWER FOR THE FRAM PROGRAMS.")
-    print("    `D_MIN_SHIPPED = 25` is the tightest spacing in the SHIPPED")
+    print("    `D_MIN_SHIPPED = %d` is the tightest spacing in the SHIPPED" % jp.D_MIN_SHIPPED)
     print("    table -- SPI at 1 MHz -- and it is the right worst case for the")
     print("    fetch port. But these two programs are I2C, and after F1 the")
     print("    clock is symmetric (low = d, high = d + L_sync), so `d` must")
@@ -420,7 +421,7 @@ def main() -> int:
     try:
         import gate_um10204 as um
         import clock          # on the path via gate_um10204
-        modes = um.table_cycles(clock.a2_hz(), band=1)   # A2 RECORD clock
+        modes = um.table_cycles(clock.a2_hz(), band=1)   # the A2 clock (recert-60)
     except Exception as exc:                            # noqa: BLE001
         print("    *** FAIL could not import the UM10204 table: %s" % exc)
         modes, rc = {}, 1
