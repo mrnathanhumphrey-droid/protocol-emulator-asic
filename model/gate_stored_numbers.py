@@ -1418,7 +1418,10 @@ def selftest():
 #                    `PYRTA_PIN["reproduces"]` (the pinned foreign witness)
 #     D*           -> `gate_j_program.D_STAR`, computed
 #   and every WITHDRAWN claim is RED wherever it reappears.
-README = os.path.join(ROOT, "README.md")
+# (12-24, Nathan go) THE TIMING CLAIMS MOVED with the submission README: the root README.md is a
+# short landing page, and the lane table, the r line, the ours / pyRTA row, the scoped D* claim and
+# the UART-rx paragraph live in docs/VERIFICATION.md "Timing". The same audit, the same must-fires.
+README = os.path.join(ROOT, "docs", "VERIFICATION.md")
 
 #: ⛔ (pattern, ledger entry that withdrew it, what it was). A match anywhere in
 #: the README is RED: a withdrawn claim does not come back as prose either.
@@ -1584,13 +1587,13 @@ def readme_audit(text, src):
     for pat, entry, what in WITHDRAWN:
         for m in re.finditer(pat, text):
             line = text.count("\n", 0, m.start()) + 1
-            probs.append("README.md:%d restates a WITHDRAWN claim (%s, ledger "
+            probs.append("docs/VERIFICATION.md:%d restates a WITHDRAWN claim (%s, ledger "
                          "%s): %r" % (line, what, entry, m.group(0)))
     return probs
 
 
 def readme_check():
-    print("  --- RD1: README.md, traced to the ledger and the live table ---")
+    print("  --- RD1: docs/VERIFICATION.md (the published timing), traced to the ledger and the live table ---")
     src = readme_sources()
     print("    ledger %s: r = %s, min margin %d, bar %d; pyRTA witness %s"
           % (src["entry"], src["r"], src["margin"], src["bar"],
@@ -1605,7 +1608,7 @@ def readme_check():
         print("    *** %s" % p)
         rc = 1
     if not probs:
-        print("    README: every timing number traces; no withdrawn claim")
+        print("    docs/VERIFICATION.md: every timing number traces; no withdrawn claim")
     # ⛔ PRICED: the exact rows this audit exists for, re-inserted.
     print("    --- must-fire ---")
     j8 = ("| universal worst case `J = 8` | 1, FAIL | **5** | PASS under the "
