@@ -1,6 +1,6 @@
 {
  "kind": "a2_suite",
- "sha": "0e94f47a348faeea6ebae15e71301aeb93b2b099",
+ "sha": "a0be1095be90f1a6aec81ef8b8170f4c2988a9ea",
  "result": {
   "passed": 48,
   "total": 48,
@@ -227,6 +227,7 @@
    "test/run_smbus.py",
    "test/run_spiflash.py",
    "test/run_spifram.py",
+   "test/run_spimodes.py",
    "test/run_symgen.py",
    "test/run_uartrx.py",
    "test/run_usbbuf.py",
@@ -306,6 +307,6 @@
    "test/v3_table.vh",
    "test/ws2812_sub3_rearm21.hex"
   ],
-  "sha256": "2a1b385c5dcc072c983dec6eed98ec79d23d93f99ea83b6ab0d21de1c7cf3dd0"
+  "sha256": "010c874ea1a88aa1ee6b9e8623fc2f37e4108fe58133bc084f944790e521cfe8"
  }
 }
