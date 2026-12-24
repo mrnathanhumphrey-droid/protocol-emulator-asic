@@ -2688,6 +2688,11 @@ def _selftest_edges(tmp):
     print("  can_ack / ina233 / usb / w25q / pitw_*: NO-JUDGE (%s)" % (NO_JUDGE_NOTE % "can_ack"))
 
 
+#: the synthetic flash's output delay after SCK falls, for the mode-3 self-test captures: a peer
+#: timing, not a clock period
+PEER_OUT_DELAY_S = 20e-9   # clock-ok: a peer output delay (20 ns), not a clock period
+
+
 def _w25q_m3_capture(path, sr, data, park_high=True, phases=None, bad_read=False, gap_s=5e-3):
     """(12-22) a synthetic W25Q run at the chip's timing (d = 30 cycles = 500 ns; probes SCK, MOSI, CS, DO =
     the default map of the W25Q table): W25QDataM3's frames, SCK parked HIGH (or LOW: the mode-0 program)
@@ -2725,14 +2730,14 @@ def _w25q_m3_capture(path, sr, data, park_high=True, phases=None, bad_read=False
                 if k < len(bo):
                     setl("M", t, bo[k])
                 else:
-                    setl("O", t + sr * 20e-9, bi[k - len(bo)])
+                    setl("O", t + sr * PEER_OUT_DELAY_S, bi[k - len(bo)])
                 t += h
                 setl("S", t, 1)
                 t += h
             if n_in:
                 setl("S", t, 0)                 # a SHIFTIN's collect phase leaves SCK low
             setl("C", t, 1)
-            setl("O", t + sr * 20e-9, 0)
+            setl("O", t + sr * PEER_OUT_DELAY_S, 0)
             t += h
         setl("S", t + sr * 20e-6, 0)            # the pads OFF after the phase: SCK pulled down
         t += gap_s * sr
