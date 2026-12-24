@@ -473,10 +473,10 @@
       "sha": "80da023512c78c18d51e9e2248ec6f9b6464494bcdf1e3e7760ad040937665df",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0/1) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0/1) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
@@ -4520,24 +4520,74 @@
     "sptgt_m1_image.hex": {
       "sha": "0e5d330bc4e1f97c6bdee31a76d9b09eb8a4c3749d134bc1651e11535c5a2a7c",
       "branch_lanes": [],
-      "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 1: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+      "B": 8,
+      "reason": "certified",
       "cert": {
-        "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 1: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
         "d_min": 20,
-        "J": 1
+        "J": 1,
+        "premises": [
+          "PICO_SPI_SCK_M1",
+          "PICO_SPI_TCSS_M1"
+        ],
+        "premise_note": "lane 0: certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
       },
-      "lanes": {}
+      "lanes": {
+        "0": {
+          "max_late": 17,
+          "max_late_pin": 17,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 23
+        }
+      },
+      "premises": {
+        "ids": [
+          "PICO_SPI_SCK_M1",
+          "PICO_SPI_TCSS_M1"
+        ],
+        "lanes": {
+          "0": {
+            "mode": 1,
+            "sck_period": 118,
+            "sck_half": 58,
+            "tcss": 276,
+            "rate_hz": 500000,
+            "declared_hz": 1000000,
+            "min_arm_margin": 91,
+            "first_sck_margin": 252,
+            "rate_note": "certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
+          }
+        }
+      }
     },
     "sptgt_m2_image.hex": {
       "sha": "0cb283c1cf4d562d8521f7ca166dd4134eddeca4d98d59b184028ff7ca29a629",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 2: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 2: no measured master premise for that mode (witnessed: mode 0/1) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 2: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 2: no measured master premise for that mode (witnessed: mode 0/1) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
@@ -4547,10 +4597,10 @@
       "sha": "c1e41e8bec9162558dfd28d2ec7a4a9039dd4abe5537f0aed8844483477e8cf9",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0/1) -- pending its bench witness]",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0 at 500000 Hz, B12_HWSB5_RUN5) -- pending its bench witness]",
+        "reason": "A2: lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0 [lane 0 is an SPI target in mode 3: no measured master premise for that mode (witnessed: mode 0/1) -- pending its bench witness]",
         "d_min": 20,
         "J": 1
       },
