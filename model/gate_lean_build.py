@@ -576,7 +576,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6RunIP: the RTL-side run is a RunI run (no halt, no park, no-timeout rule)
        "tmoP_eq", "endsP_eq", "maskP_eq", "runI_of_P",
        # K6CloseP (re-host R5, timing part): closeA_joint_rel_t over RunI and on the RTL run
-       "hhead_K6", "closeA_joint_rel_t_i", "closeA_joint_rel_t_P")
+       "hhead_K6", "closeA_joint_rel_t_i", "closeA_joint_rel_t_P",
+       # DStarB0Prem: DStarB0's hbr1 (batch pick rule) and hsq0 (owed-word accounting)
+       "winq_runBT6", "hbr1_of_pick", "hsq0_of_owe")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
