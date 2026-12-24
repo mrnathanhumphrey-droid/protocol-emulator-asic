@@ -158,3 +158,4 @@ import JLane.K6SlotCount
 import JLane.DStarB0Rtl
 import JLane.K6RunP
 import JLane.K6InvP
+import JLane.K6WinP

@@ -559,7 +559,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "stepBPR6_ts_reb", "runP_st", "runP_now", "runP_rel_step", "runP_rel_mono2",
        "runP_dec_wb", "runP_wb_prev", "runP_wb_dec", "runP_armed_succ",
        # K6InvP (re-host stage R1): Wf6 / Ord6 across a plain edge and a plain timeout
-       "wf6_keepTsP", "wf6_rebase", "ord6_keepTsP", "ord6_rebase", "wf6_stepP", "ord6_stepP")
+       "wf6_keepTsP", "wf6_rebase", "ord6_keepTsP", "ord6_rebase", "wf6_stepP", "ord6_stepP",
+       # K6WinP (re-host stage R2a): Lemma A and the window bound on the RTL-side run
+       "viewA_X", "decA_viewA", "runP_wb_back2", "runP_lemA", "wb_bound_relP")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
