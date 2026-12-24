@@ -44,6 +44,24 @@ ARMS
   i2cfram_early the edge-paced feed with every push after the prefill PACE_EARLY cycles earlier
                (before the pop that makes room) -> TXFULL. (A push late past the byte window is
                not a fault on an I2C master: measured, see PACE_EARLY.)
+  SPI MASTER MODE 3 (12-22, bench_progs.SpiMode3; the W25Q128JV reads modes 0 and 3 alike, so the
+  mode is judged off the pins: SCK 1 at every CS fall):
+  spiflash_m3  run_spimodes.image(3) on PEER 5: spiflash_judge + MODE + sigrok spi cpol 1 cpha 1 +
+               spiflash (EF 40 18) + non-vacuity (cpha 0 gives no ID).
+  w25q_m3      W25QDataM3's three phases on PEER 14: w25q_judge + MODE (8 CS falls) + the wire judge
+               on sigrok cpol 1 cpha 1 (MOSI per frame, SR, SFDP, read == written) + non-vacuity.
+  m3_nopark    MUST-FIRE (an arm): the MODE-0 spiflash image under the mode-3 judges -> MODE red.
+  SPI TARGET MODES 2 / 3 (12-23, bench_progs.SpiTargetM2 / M3; PEER 20 +SPIMODE=2 / 3, SCK idles HIGH):
+  spitgt_m2 / spitgt_m3  spitgt's judge (MISO == the feed, the PC's MOSI) + bench_progs.spitgt_mode_judge
+               on the dump: SCK == CPOL 1 at all 6 CS falls, every data change >= 1/4 period from the
+               sample edges (falls in mode 2, rises in mode 3).
+  B3B (12-23, bench_progs.B3bBench; option 1): b3b_a's five lanes, 7 lines routed, PEER 24 (the Pico:
+               SPI master 1 MHz mode 0 MISO only + the UART sender); the feed from bench_feed.b3b_record.
+  b3b          the bench's verdict + the master's MISO + part_judges.b3b_rx + PC == the glue's RX + the RX-drops
+               by lane + capture_judge.j_b3b on the routed pins.
+  b3b_early / b3b_mode3  MUST-FIRES (arms): pushes before the room -> TX-full; the Pico in mode 3 -> MISO.
+  m2_img0 / m3_img1  MUST-FIRES (arms): the wrong-CPOL image (spitgt's mode 0 / spitgt_m1's mode 1) under
+               the mode-2 / mode-3 master, judged as m2 / m3 -> MARGIN red.
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -90,6 +108,7 @@ import sim_run                           # noqa: E402
 from toolchain import banner, tool       # noqa: E402
 import bench_feed as BF                  # noqa: E402
 import run_spiflash as SF                # noqa: E402
+import run_spimodes as SM                # noqa: E402  (12-22) the mode-3 image's sigrok judge
 import run_10baset as E                  # noqa: E402
 import run_nec as NEC                    # noqa: E402
 import run_i2s as I2S                    # noqa: E402
@@ -345,7 +364,7 @@ DS_PHASEWAIT = {"ds18b20": 700000, "ds18b20_nowait": 0}      # 11.7 ms > the ben
 #: plus each phase's reload (~85,000 cycles of UART). The must-fire waits 0 after the erase: the
 #: reload alone is ~85,000 cycles > 50,000, so it ALSO cuts the model's tSE to 200,000 (+W25_TSE).
 PHASE_WAITS = {"ds18b20": [DS_PHASEWAIT["ds18b20"]], "ds18b20_nowait": [0],
-               "w25q": [60000, 3000], "w25q_nowait": [0, 3000]}
+               "w25q": [60000, 3000], "w25q_nowait": [0, 3000], "w25q_m3": [60000, 3000]}
 ARM_PLUS = {"w25q_nowait": ["+W25_TSE=200000"]}
 
 
@@ -479,6 +498,83 @@ def w25q_nowait_judge(res, d, dump, tmp):
     if any("BUSY" in x for x in p):
         return []
     return ["must-fire w25q_nowait survived: the part judge did not see BUSY"]
+
+
+#: (12-22) SPI MASTER MODE 3 (bench_progs.SpiMode3): the W25Q run's CS frames (erase 2, program 3,
+#: read 3) and the JEDEC run's minimum (three passes, spiflash_judge's)
+W25Q_M3_CS_FALLS, SPIFLASH_M3_MIN = 8, 3
+#: the arms whose dump must span EVERY phase: tb_bench_core dumps +RUNCYC cycles from the first release
+#: (the held waits and reloads included; a once-run still ends at its mark), so their RUNCYC is this
+#: window (w25q_m3: 6,000 + 60,000 + 12,000 + 3,000 + 16,000 run / wait cycles + two reloads)
+DUMP_WHOLE = {"w25q_m3": 600000}
+
+
+def spiflash_m3_judge(res, d, dump, tmp):
+    """bench_progs.SpiFlashM3 (run_spimodes.image(3)) on tb_bench_core's flash peer (PEER 5):
+    spiflash_judge (run_spiflash's host judge, the peer saw 9F x 3, PC == tb_t0's lane-0 RX), the
+    MODE judge (SCK 1 at every CS fall, >= 3 falls), sigrok `spi` cpol 1 cpha 1 + `spiflash` (RDID
+    EF 40 18, >= 3) on run_spimodes' layout, and its NON-VACUITY (cpha 0 must not give the ID)"""
+    p = spiflash_judge(res, d["direct_rx"])
+    mp, md = BP.SpiMode3.mode_judge(dump, n_min=SPIFLASH_M3_MIN)
+    print("    MODE: %s; data margin to the SCK rises %s cycles" % (md, BP.SpiMode3.data_margin(dump)[0]))
+    p += mp
+    j = remap(dump, os.path.join(tmp, "spiflash_m3_judge.bin"), BP.SpiMode3.RUNNER)
+    rc, ids, lines = SM.sigrok_ids(j, 3)
+    if rc != 0:
+        p.append("sigrok-cli exited %d: %s" % (rc, " | ".join(lines[:2])))
+    elif len(ids) < SPIFLASH_M3_MIN or any(x != SF.JEDEC for x in ids):
+        p.append("sigrok (cpol 1 cpha 1) decoded %s" % ids[:4])
+    rc2, wrong, _l = SM.sigrok_ids(j, 2)
+    print("    sigrok cpol 1 cpha 1: %d RDID %s; cpha 0: %s" % (len(ids), ids[:1], wrong[:2] or "no ID"))
+    if rc2 == 0 and any(x == SF.JEDEC for x in wrong):
+        p.append("non-vacuity: sigrok at cpha 0 still decoded the ID")
+    return p
+
+
+def m3_nopark_judge(res, d, dump, tmp):
+    """MUST-FIRE: the MODE-0 spiflash image (SCK parked LOW) under the mode-3 judges: its own run is
+    green (the flash peer, like the W25Q, reads both modes), and only the MODE judge sees CPOL 0 --
+    it must be red. Red for that reason = this arm passes."""
+    base = spiflash_judge(res, d["direct_rx"])
+    mp, md = BP.SpiMode3.mode_judge(dump, n_min=SPIFLASH_M3_MIN)
+    j = remap(dump, os.path.join(tmp, "m3_nopark_judge.bin"), BP.SpiMode3.RUNNER)
+    rc, ids, _l = SM.sigrok_ids(j, 3)
+    print("    MODE (must be red): %s / %s; sigrok cpol 1 cpha 1 still reads %d RDID (why the mode judge exists)"
+          % (mp or "green", md, len(ids)))
+    if base:
+        return ["must-fire m3_nopark: its base run is not green: %s" % base]
+    if any(x.startswith("MODE") for x in mp):
+        return []
+    return ["must-fire m3_nopark survived: the mode judge passed a mode-0 run"]
+
+
+def w25q_m3_judge(res, d, dump, tmp):
+    """bench_progs.W25QDataM3's three phases on the W25Q128JV model (PEER 14): w25q_judge (the part
+    judge + the model erased, programmed BENCH_DATA, nothing ignored), the MODE judge (SCK 1 at all
+    8 CS falls), the WIRE judge on sigrok `spi` cpol 1 cpha 1 (every frame's MOSI = the program's,
+    the three phases in order, status not BUSY, SFDP 53 46 44 50, read == written), and its
+    NON-VACUITY (the same at cpha 0 must NOT pass)"""
+    p = w25q_judge(res, d, dump, tmp)
+    mp, md = BP.SpiMode3.mode_judge(dump, n_want=W25Q_M3_CS_FALLS)
+    print("    MODE: %s; data margin to the SCK rises %s cycles" % (md, BP.SpiMode3.data_margin(dump)[0]))
+    p += mp
+    data = d.get("run_data", BENCH_DATA)
+    j = remap(dump, os.path.join(tmp, "w25q_m3_judge.bin"), BP.SpiMode3.RUNNER)
+    rc, mosi, miso = BP.SpiMode3.frames(j, 1)
+    wp, got = BP.W25QDataM3.wire_judge(mosi, miso, data)
+    print("    sigrok cpol 1 cpha 1: %d frames, phases %s; MOSI %s" % (len(mosi), got,
+          " | ".join(" ".join("%02X" % b for b in f[:6]) for f in mosi[:8])))
+    if rc != 0:
+        p.append("sigrok-cli exited %d" % rc)
+    p += wp
+    if got != list(BP.W25QDataM3.PHASES):
+        p.append("the wire's phases %s, want %s" % (got, list(BP.W25QDataM3.PHASES)))
+    rc2, mo2, mi2 = BP.SpiMode3.frames(j, 0)
+    wp2, got2 = BP.W25QDataM3.wire_judge(mo2, mi2, data)
+    print("    cpha 0 (non-vacuity, must fail): phases %s, %d problems" % (got2, len(wp2)))
+    if rc2 == 0 and not wp2 and got2 == list(BP.W25QDataM3.PHASES):
+        p.append("non-vacuity: the wire judge at cpha 0 passed too")
+    return p
 
 
 #: a loop arm's run: the first pass + this many more periods (2 wraps of the schedule)
@@ -967,6 +1063,105 @@ def spitgt_judge_for(S):
 spitgt_judge = spitgt_judge_for(BP.SpiTarget)
 
 
+#: (12-23) the SPI-target board pins (bench_feed's spitgt table: SCK 2, MOSI 3, CS 4, MISO 5) and the chip's
+#: clock (a dump byte a cycle)
+SPITGT_BOARD = dict(SCK=2, MOSI=3, CS=4, MISO=5)
+CHIP_HZ = 60e6
+
+
+def spitgt_mode_for(S):
+    """(12-23) spitgt_m2 / spitgt_m3: spitgt's judge (MISO == the feed's, the part judge on the PC's MOSI) +
+    bench_progs.spitgt_mode_judge on the dump: SCK == CPOL at every CS fall, every data change >= a quarter
+    period from the mode's sample edges, N CS frames"""
+    base = spitgt_judge_for(S)
+
+    def judge(res, d, dump, tmp):
+        p = base(res, d, dump, tmp)
+        mp, md = BP.spitgt_mode_judge(S, BP.spitgt_dump_edges(dump, SPITGT_BOARD), 1 / CHIP_HZ)
+        print("    MODE %d: %s" % (S.MODE, md))
+        if md["cs_falls"] != S.N:
+            mp.append("MODE: %d CS falls, want %d" % (md["cs_falls"], S.N))
+        return p + mp
+    return judge
+
+
+def b3b_wire(dump, tmp):
+    """the bench dump -> capture_judge.j_b3b (the capture's own judge) on the board pins' edges"""
+    import numpy as np
+    import capture_judge as CJ
+    ed = {b: (np.array(ts, np.int64), l0) for b, (ts, l0) in BP.spitgt_dump_edges(dump, {b: b for b in range(8)}).items()}
+    n = os.path.getsize(dump)
+    return CJ.j_b3b(CJ.CHIP_HZ, ed, 0, n - 1, n, {})
+
+
+def b3b_judge(res, d, dump, tmp):
+    """(12-23) bench_progs.B3bBench through the switchboard (PEER 24 = the Pico): the bench's own verdict
+    (bench_problems: no underrun, no TX-full), the master's MISO == the feed's (SPIM, A0+k 50+k), the PC
+    bytes through part_judges.b3b_rx, the PC stream == the glue's decoded RX in order (RXK), the RX-drops
+    (engine pushes RXP - RXK) by lane, and capture_judge.j_b3b on the routed pins (the capture's judge)"""
+    B = BP.B3bBench
+    got = re.findall(r"^SPIM (\d+) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})$", res["out"], re.M)
+    miso = [int(x, 16) for g in got for x in g[1:3]]
+    p = [] if miso == B.miso() else ["master MISO %s != the feed %s" % (miso, B.miso())]
+    pp, det = PJ.judge("b3b_rx", bytes(res["pcrx"]), {})
+    rxp = [(int(k), int(b, 16)) for k, b, _t in re.findall(r"^RXP (\d) ([0-9a-f]{2}) (\d+)$", res["out"], re.M)]
+    rxk = [(int(k), int(b, 16)) for k, b, _t in re.findall(r"^RXK (\d) ([0-9a-f]{2}) (\d+)$", res["out"], re.M)]
+    by = {k: (sum(1 for x, _b in rxp if x == k), sum(1 for x, _b in rxk if x == k)) for k in sorted(set(x for x, _b in rxp))}
+    print("    master: %d transactions, MISO %s" % (len(got), " ".join("%02X" % b for b in miso[:12])))
+    print("    part judge b3b_rx: %s %s" % (det, pp or "ok"))
+    print("    RX by lane (engine pushes, reached the PC): %s; RX-drops %d" % (by, len(rxp) - len(rxk)))
+    if [b for _k, b in rxk] != list(res["pcrx"]):
+        p.append("the PC's %d bytes != the glue's %d decoded RX payloads, in order" % (len(res["pcrx"]), len(rxk)))
+    wp, wd = b3b_wire(dump, tmp)
+    print("    wire (capture_judge.j_b3b): %s" % wd)
+    d["b3b_result"] = dict(rx_by_lane=by, rx_drops=len(rxp) - len(rxk), part=det, wire=wd)
+    return p + pp + ["wire: " + x for x in wp]
+
+
+#: (12-23) B3b MUST-FIRES (arms on b3b's recording): b3b_early = every queue-1..3 push n >= 2 moved to its
+#: pop n-2 minus 100 (BEFORE the pop that makes room) -> TX-full; b3b_mode3 = the Pico in SPI mode 3 (the
+#: target's image is mode 0: its first SCK edge, a fall, already moves MISO a bit) -> the master's MISO wrong.
+#: (Mode 1 is NOT one: the target's change edge is then the master's sample edge, a few cycles of hold, and
+#: every byte still reads -- simulated 12-23.) Red for its reason = the arm passes; the bench's own verdict
+#: is not added (a TX-full is the point of b3b_early)
+B3B_EARLY = 100
+B3B_MF = {"b3b_early": "TXFULL", "b3b_mode3": "MISO"}
+
+
+def b3b_mf_for(name):
+    def judge(res, d, dump, tmp):
+        want = B3B_MF[name]
+        if want == "TXFULL":
+            red = "TXFULL" in res["fails"]
+            print("    must be red on TX-full: fails %s" % res["fails"])
+        else:
+            got = re.findall(r"^SPIM (\d+) ([0-9a-f]{2}) ([0-9a-f]{2})", res["out"], re.M)
+            miso = [int(x, 16) for g in got for x in g[1:3]]
+            red = len(got) == BP.B3bBench.N and miso != BP.B3bBench.miso()
+            print("    must be red on the master's MISO: %s" % " ".join("%02X" % b for b in miso))
+        return [] if red else ["must-fire %s survived (want red on %s)" % (name, want)]
+    return judge
+
+
+#: (12-23) MUST-FIRES (arms): the WRONG-CPOL image (same CPHA) under the right master, judged as the mode:
+#: arm -> (the image's program, the judged class, the peer's mode). Red on MARGIN (the image changes MISO
+#: on the master's sample edge) = the arm passes; the bytes are recorded, not required (they may still read)
+SPITGT_MF = {"m2_img0": ("spitgt", BP.SpiTargetM2, 2), "m3_img1": ("spitgt_m1", BP.SpiTargetM3, 3)}
+
+
+def spitgt_mf_for(name):
+    _src, S, _m = SPITGT_MF[name]
+
+    def judge(res, d, dump, tmp):
+        bp = spitgt_judge_for(S)(res, d, dump, tmp)
+        mp, md = BP.spitgt_mode_judge(S, BP.spitgt_dump_edges(dump, SPITGT_BOARD), 1 / CHIP_HZ)
+        print("    MODE %d (must be red on MARGIN): %s; %s; bytes: %s" % (S.MODE, mp or "green", md, bp or "as the feed"))
+        if any(x.startswith("MARGIN") for x in mp):
+            return []
+        return ["must-fire %s survived: the mode judge passed a wrong-CPOL image (%s)" % (name, mp)]
+    return judge
+
+
 def usb_judge(res, d, dump, tmp):
     """HW-3 glue promises: the attach pad (AB18, bit 4) HIGH on every dumped cycle of the live run
     (the dump starts one cycle after the release) and the bench's monitor found nothing (it now
@@ -1195,6 +1390,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "i2cfram": i2cfram_judge, "ds18b20": ds18b20_judge,
              "ds18b20_nowait": ds18b20_nowait_judge, "lan8720": lan8720_judge,
              "spifram": spifram_judge, "w25q": w25q_judge, "w25q_nowait": w25q_nowait_judge,
+             "spiflash_m3": spiflash_m3_judge, "w25q_m3": w25q_m3_judge, "m3_nopark": m3_nopark_judge,
              "10baset_loop": eth_loop_judge, "eth_hello": eth_hello_judge, "uart_hello": uart_hello_judge, "i2s_tone": i2s_tone_judge,
              "nec_carrier_full": nec_full_judge, "nec_rx": nec_rx_judge,
              **{n: uart_judge_for(n) for n in UART_ARMS},
@@ -1208,11 +1404,14 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "am_loose": am_judge_for(BP.AmLoose, "am_loose", must_fire=True),
              "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "spitgt_1m": spitgt_judge_for(BP.SpiTarget1M), "spitgt_m1": spitgt_judge_for(BP.SpiTargetM1),
+             "spitgt_m2": spitgt_mode_for(BP.SpiTargetM2), "spitgt_m3": spitgt_mode_for(BP.SpiTargetM3),
+             "b3b": b3b_judge, **{n: b3b_mf_for(n) for n in B3B_MF},
+             **{n: spitgt_mf_for(n) for n in SPITGT_MF},
              "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
              **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
              **{n: pitw_mf_judge_for(n) for n in PITW_MF}}
 #: an arm that runs another arm's program (a must-fire on the same recording)
-ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_rx_sim",
+ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "m3_nopark": "spiflash", **{n: v[0] for n, v in SPITGT_MF.items()}, **{n: "b3b" for n in B3B_MF}, "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
             **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
             **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
@@ -1227,7 +1426,9 @@ SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds1
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
              *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",
-             "pitw_t1_lb_mf", "pitw_t1_pico_mf"]
+             "pitw_t1_lb_mf", "pitw_t1_pico_mf",
+             # (12-23) B3b on the bench: a recording pass + ~7 ms runs
+             "b3b", *B3B_MF]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 
@@ -1258,7 +1459,7 @@ def dump_arm(name, d, vvp0, tmp):
         for x in pr:
             print("    *** " + x)
         return ["%s: %s" % (name, x) for x in pr]
-    pr = bench_problems(res)
+    pr = [] if name in B3B_MF else bench_problems(res)      # (12-23) a b3b must-fire: its own reason only
     pr += DUMP_ARMS[name](res, d, dump, tmp) if os.path.isfile(dump) else ["no dump written"]
     for x in pr:
         print("    *** " + x)
@@ -1298,7 +1499,7 @@ def main():
     import copy
     for prog in (only or ALL_ARMS):
         src = ARM_PROG.get(prog, prog)
-        if src in derived and src in ("i2cfram", "ina233"):
+        if src in derived and src in ("i2cfram", "ina233", "b3b"):
             d = copy.deepcopy(derived[src])         # the PACE arms share their program's recording
         else:
             d = BF.derive(src, tmp, vlog)
@@ -1374,6 +1575,24 @@ def main():
             d["bench_plus"] = (list(d["bench_plus"]) + ["+PHASEWAIT=%d" % waits[0]]
                                + (["+PHASEWAIT3=%d" % waits[1]] if len(waits) > 1 else [])
                                + ARM_PLUS.get(prog, []))
+        if prog == "b3b" or prog in B3B_MF:
+            d["bench_plus"] = list(d["bench_plus"]) + ["+POPLOG=1"]
+            print("    %-11s b3b recording: %s" % ("", d.get("b3b")))
+        if prog == "b3b_early":
+            ps, _p, _d = BP.B3bBench.schedule(d["rec_pops"], d["b3b"]["trigger"], early=B3B_EARLY)
+            d["entries"] = BF.with_mark(ps, d["ncyc"])
+            d["feed"] = BF.write_hex(os.path.join(tmp, "%s_feed.hex" % prog), d["entries"])
+            print("    %-11s must-fire: queues 1-3 pushed %d before the room" % ("", B3B_EARLY))
+        if prog == "b3b_mode3":
+            d["bench_plus"] = list(d["bench_plus"]) + ["+SPIMODE=3"]
+        if prog in SPITGT_MF:
+            # (12-23) the wrong-CPOL image's own recording, the master in the judged class's mode
+            d["bench_plus"] = [x for x in d["bench_plus"] if not x.startswith("+SPIMODE=")] \
+                + ["+SPIMODE=%d" % SPITGT_MF[prog][2]]
+            print("    %-11s must-fire: %s's image, the master in mode %d" % ("", SPITGT_MF[prog][0], SPITGT_MF[prog][2]))
+        if prog in DUMP_WHOLE:
+            d["ncyc"] = DUMP_WHOLE[prog]
+            print("    %-11s the dump spans every phase: RUNCYC %d" % ("", d["ncyc"]))
         feeds[prog] = d
     sf, eth = feeds.get("spiflash"), feeds.get("10baset")
 

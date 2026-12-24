@@ -1,0 +1,49 @@
+{
+  "program": "spitgt_m2",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "IN",
+      4
+    ],
+    [
+      "IN",
+      5
+    ],
+    [
+      "IN",
+      6
+    ],
+    [
+      "PP",
+      7
+    ],
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 780000,
+  "pushes": 12,
+  "expect_pc": null,
+  "part_judge": "spi_target",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "capture_required": "SPI mode 2 is proved only off the pins: SCK = 1 at every CS fall and every data change >= 1/4 period from the SCK falls (the sample edge); fpga/host/capture_judge.py on the DSLogic capture decides PASS"
+}

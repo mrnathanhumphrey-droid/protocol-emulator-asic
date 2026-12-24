@@ -1,0 +1,338 @@
+{
+  "program": "w25q_m3",
+  "config": "fpga/bench/switchboard/progs/w25q_m3/config.json",
+  "config_sha256": "e255f62e9a7cc7cd3f065ae6a29eb116f9fdfd1292247e45dbf187ed7c956f75",
+  "when": "2026-12-23T16:54:05",
+  "port": "COM9",
+  "provenance": {
+    "commit": "53cf59b2aacdb4722683df1b90c9904b4dfed069",
+    "branch": "a2/spi-m3",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/bench.py",
+      " M fpga/host/capture_judge.py",
+      " M fpga/host/wiring.py",
+      "?? fpga/bench/switchboard/progs/spiflash_m3/",
+      "?? fpga/bench/switchboard/progs/w25q_m3/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": null,
+  "bitstream_bytes": null,
+  "program_log": {
+    "file": "prog_bench_2026-12-23_hwsb5_usb2.out",
+    "sha256": "504c04de3dc47e7b6732852da2522b6b9a3a693211010c82877f2e01621027ae",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "ce79a2468f58de05ed9aae073e623a5cdbda4e78596dd67abebff7746fb21bfd",
+  "feed_sha256": "7e3b7c74bff5c5ba8cc315a22ee49b2d0356b02e8bbf5347ed597a6ac86128a9",
+  "feed_template_sha256": "7e3b7c74bff5c5ba8cc315a22ee49b2d0356b02e8bbf5347ed597a6ac86128a9",
+  "data_written": "9E 20 07 5A",
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    16,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=IN:0, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/w25q_m3_2026-12-23_hwsb5.dsl",
+    "sha256": "179f6a903ae6cdf423ef9e850daf62fdb502a510fb11566bd111a5fb953578b6",
+    "judged": "2026-12-23T16:54:35",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "01eb3344f47186577c9269ccd463f8a9102f4135f91c622e342af89b94ba47fc",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "1a4b90fd4a2e8587cecc15581e1110423fa234d1f90262d25fa3973937db88be"
+      },
+      "commit": "53cf59b2",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 10000000.0,
+    "samples": 50000896,
+    "probes": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 4
+    },
+    "bursts": [
+      {
+        "t_ms": 49.999,
+        "cycles": 6564,
+        "problems": [],
+        "cs_falls": 2,
+        "sck_at_cs_fall": "11",
+        "sck_high_before_cs_fall_min_cycles": 90,
+        "data_margin_ns": 500.0,
+        "sck_rises": 40,
+        "phase": "w25erase_m3",
+        "mosi": [
+          "06",
+          "20 7F F0 00"
+        ],
+        "miso": [
+          "00",
+          "00 00 00 00"
+        ],
+        "cpha0_wire": "passes too",
+        "widths_ns_pin0": {
+          "500": 78
+        },
+        "widths_ns_pin1": {},
+        "widths_ns_pin2": {},
+        "widths_ns_pin4": {}
+      },
+      {
+        "t_ms": 1556.004,
+        "cycles": 12558,
+        "problems": [],
+        "cs_falls": 3,
+        "sck_at_cs_fall": "111",
+        "sck_high_before_cs_fall_min_cycles": 30,
+        "data_margin_ns": 500.0,
+        "sck_rises": 88,
+        "phase": "w25prog_m3",
+        "mosi": [
+          "05 FF",
+          "06",
+          "02 7F F0 00 9E 20 07 5A"
+        ],
+        "miso": [
+          "00 00",
+          "00",
+          "00 00 00 00 00 00 00 00"
+        ],
+        "cpha0_wire": "passes too",
+        "widths_ns_pin0": {
+          "500": 174
+        },
+        "widths_ns_pin1": {
+          "1000": 10,
+          "2000": 4
+        },
+        "widths_ns_pin2": {},
+        "widths_ns_pin4": {}
+      },
+      {
+        "t_ms": 2109.586,
+        "cycles": 10056,
+        "problems": [],
+        "cs_falls": 3,
+        "sck_at_cs_fall": "111",
+        "sck_high_before_cs_fall_min_cycles": 30,
+        "data_margin_ns": 500.0,
+        "sck_rises": 152,
+        "phase": "w25read_m3",
+        "mosi": [
+          "05 FF",
+          "5A 00 00 00 00 00 00 00 00",
+          "03 7F F0 00 00 00 00 00"
+        ],
+        "miso": [
+          "00 00",
+          "00 00 00 00 00 53 46 44 50",
+          "00 00 00 00 9E 20 07 5A"
+        ],
+        "cpha0_wire": "passes too",
+        "widths_ns_pin0": {
+          "500": 298,
+          "1000": 10
+        },
+        "widths_ns_pin1": {
+          "1000": 8
+        },
+        "widths_ns_pin2": {},
+        "widths_ns_pin4": {
+          "1000": 16,
+          "2000": 5,
+          "3000": 3
+        }
+      }
+    ],
+    "verdict": "PASS",
+    "whole": {
+      "phases": [
+        "w25erase_m3",
+        "w25prog_m3",
+        "w25read_m3"
+      ],
+      "cs_falls": 8,
+      "problems": []
+    }
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": [
+    {
+      "feed_sha256": "7e3b7c74bff5c5ba8cc315a22ee49b2d0356b02e8bbf5347ed597a6ac86128a9",
+      "image_sha256": "ce79a2468f58de05ed9aae073e623a5cdbda4e78596dd67abebff7746fb21bfd",
+      "wait_after_s": 1.0,
+      "pc_bytes": "",
+      "trailer_status": 1,
+      "readback": {
+        "table": [
+          41,
+          42,
+          43,
+          0,
+          16,
+          0,
+          0,
+          0
+        ],
+        "feed_len": 8,
+        "img_ck": 51,
+        "status": 1,
+        "runst": 154,
+        "flags": {
+          "live": false,
+          "ended": true,
+          "loop": false,
+          "table_ok": true,
+          "img_ok": true,
+          "late": false,
+          "fifo_ovf": false,
+          "feed_mark": true
+        }
+      }
+    },
+    {
+      "feed_sha256": "cf03055a152a7eb9becf4b4ebe4c19b04566d847b8c0e73def0e1b97f3eda54b",
+      "image_sha256": "dc6170a7a08bb5b9099031688293a0eb7a97e232fe8c5207e68d5e310640a9aa",
+      "wait_after_s": 0.05,
+      "pc_bytes": "00",
+      "trailer_status": 1,
+      "readback": {
+        "table": [
+          41,
+          42,
+          43,
+          0,
+          16,
+          0,
+          0,
+          0
+        ],
+        "feed_len": 13,
+        "img_ck": 86,
+        "status": 1,
+        "runst": 154,
+        "flags": {
+          "live": false,
+          "ended": true,
+          "loop": false,
+          "table_ok": true,
+          "img_ok": true,
+          "late": false,
+          "fifo_ovf": false,
+          "feed_mark": true
+        }
+      }
+    },
+    {
+      "feed_sha256": "424c9dbda51b3a4138d18a38c99b3fa00590483b6c546928f65c5178a1364d8a",
+      "image_sha256": "00da591307ed5cf6848cdc33c1b74c1853ea84e4a2db7d4e560289b60d4fdf2d",
+      "wait_after_s": 0.0,
+      "pc_bytes": "00534644509e20075a",
+      "trailer_status": 1,
+      "readback": {
+        "table": [
+          41,
+          42,
+          43,
+          0,
+          16,
+          0,
+          0,
+          0
+        ],
+        "feed_len": 13,
+        "img_ck": 190,
+        "status": 1,
+        "runst": 154,
+        "flags": {
+          "live": false,
+          "ended": true,
+          "loop": false,
+          "table_ok": true,
+          "img_ok": true,
+          "late": false,
+          "fifo_ovf": false,
+          "feed_mark": true
+        }
+      }
+    }
+  ],
+  "pc_bytes": "0000534644509e20075a",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      16,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 13,
+    "img_ck": 190,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "w25q_data": {
+      "sr_after_erase": 0,
+      "sr_after_program": 0,
+      "sfdp": "53 46 44 50",
+      "read": "9E 20 07 5A",
+      "written": "9E 20 07 5A"
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "capture_required": "SPI mode 3 is proved only off the pins: SCK = 1 at all 8 CS falls of the three phases (the W25Q reads mode 0 too); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-23T16:54:35",
+      "verdict": "PENDING-CAPTURE",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py"
+}

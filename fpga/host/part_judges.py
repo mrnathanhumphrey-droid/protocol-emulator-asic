@@ -865,10 +865,68 @@ def spi_target_miso(pc, cfg):
     return ([] if not pc else ["%d PC bytes from a MISO-only target" % len(pc)]), dict(pc_bytes=len(pc))
 
 
+#: (12-23) b3b: the Pico's UART frames (fpga/bench/pico/b3b_peer.py, bench_progs.B3bBench.uart_rx_bytes)
+B3B_U_N = 64
+
+
+def b3b_uart_byte(k):
+    return 0x20 + (37 * k + 5) % 95
+
+
+def b3b_rx(pc, cfg):
+    """(12-23) fpga/sim/bench_progs.B3bBench: the PC stream carries FOUR lanes' RX payloads, UNTAGGED (the
+    glue sends the bytes raw), told apart by value:
+      FF          lane 1's in-byte (its MISO unrouted reads 1) and lane 2's ACK-slot byte (NACK: 1s)
+      00-1F, 7F   lane 2's first ACK-slot bytes (its RX register filling with 1s: 01 07 1F 7F, simulated)
+      20-7E       lane 4's data (the Pico's bytes are printable: b3b_uart_byte)
+      80-BF       lane 4's second push {stop, d7..d1}: must be 80 | data >> 1 of the data before it
+    Pass: lane 4's data an IN-ORDER run of the Pico's bytes from the first, every pair whole, and
+    cfg b3b_rx_drop_max (default 0) or fewer of the Pico's B3B_U_N frames missing (the chip's one-deep RX
+    register drops a payload that lands inside another's 50-cycle slot and sets status bit 6, RX-drop:
+    counted here, not hidden)."""
+    n_want = int(cfg.get("b3b_u_n", B3B_U_N))
+    want = [b3b_uart_byte(k) for k in range(n_want)]
+    ff = low = other = bad = orphan = 0
+    data, pend = [], None
+    for b in pc:
+        if b == 0xFF:
+            ff += 1
+        elif b < 0x20 or b == 0x7F:
+            low += 1
+        elif b <= 0x7E:
+            if pend is not None:
+                orphan += 1                      # a data byte whose second push never came
+            pend = b
+            data.append(b)
+        elif 0x80 <= b <= 0xBF:
+            if pend is None or b != (0x80 | (pend >> 1)):
+                bad += 1                         # a second push with no / the wrong data before it
+            pend = None
+        else:
+            other += 1
+    it = iter(want)
+    sub = all(any(w == b for w in it) for b in data)   # an in-order subsequence of the Pico's bytes
+    missing = n_want - len(data)
+    det = dict(pc_bytes=len(pc), ff=ff, i2c_fill=low, uart_frames=len(data), uart_missing=missing,
+               unpaired_data=orphan, bad_second=bad, other=other)
+    p = []
+    if not data:
+        p.append("no UART-rx frame in the PC's bytes")
+    elif not sub:
+        p.append("the UART-rx bytes are not the Pico's, in order: %s" % bytes(data[:12]))
+    if bad or other:
+        p.append("%d second push(es) not 80 | data >> 1, %d byte(s) of no lane" % (bad, other))
+    if missing > int(cfg.get("b3b_rx_drop_max", 0)):
+        p.append("%d of the Pico's %d UART frames missing from the PC's bytes (%d data, %d unpaired): the "
+                 "chip's RX-drop" % (missing, n_want, len(data), orphan))
+    return p, det
+
+
 JUDGES = {
     "uart_rec": uart_rec,
     "spi_target": spi_target,
     "spi_target_miso": spi_target_miso,
+    "b3b_rx": b3b_rx,
     "ina233": ina233,
     "rs485": rs485,
     "can_rx": can_rx,
