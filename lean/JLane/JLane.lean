@@ -150,3 +150,13 @@ import JLane.K6Usb
 import JLane.K6Nk
 import JLane.CloseBKNk
 import JLane.K6Timed
+import JLane.K6Edf
+import JLane.DStarK6
+import JLane.DStarB0
+import JLane.K6SlotCharge
+import JLane.K6SlotCount
+import JLane.DStarB0Rtl
+import JLane.K6RunP
+import JLane.K6InvP
+import JLane.K6WinP
+import JLane.K6ArmP

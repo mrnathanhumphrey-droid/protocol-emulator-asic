@@ -385,6 +385,30 @@ RTL_CONTRACTS = {
         # engine on every USB bench (test/run_usbpri.py, with its non-vacuity counts) and its
         # `ifdef` forces `ready` to pass the lane over -- the USBPRI check reports it
         "must_fire": {"status": PRESENT, "name": "M_USB_PRI_PASSOVER"}},
+    # a2/dstar (12-24): the EDF order the D* closures count decisions by (K6Edf)
+    "edf_order": {
+        "what": "when the dispatcher names a lane w and another lane u is ready (released, not "
+                "armed before its deadline) with a valid head, ts w + d_sched w <= ts u + "
+                "d_sched u: the argmin tree over the registered keys key_q = l_timestamp + l_d "
+                "- now (pe_engine.v l.3412, the tree proved equal to the serial `<` loop by "
+                "formal/argmin_equiv.sby), ties to the lowest index -- hence <=. Must-fire: a "
+                "planted pick of a later-deadline lane, caught",
+        "lean": "premise hedf (K6Edf.EdfLe) of K6Edf.closeA_joint_rel_edf / wb_closeA_D_rel_edf / "
+                "head_rel_K6_edf and DStarK6.dstar_k6 / dstar20_k6; satisfiable with (b') / "
+                "names-ready / hwin by DStarK6.edf_sched_sat",
+        "must_fire": {"status": OWED, "name": None}},
+    # a2/dstar (12-24, Wourt ask 1): PROPOSAL -- the owed-word counter the slot count rests on
+    "slot_owe": {
+        "what": "PROPOSED. The requester names lane u only while sq_n[u] != 0 (pe_engine.v 3592, "
+                "sq_ok); sq_n[u] is set to 2 only by the capture of an ARM of u (cap_raise 3668, "
+                "4603), loses 1 at every capture for u (4605), and is cleared at a FALLTHROUGH "
+                "flush and at reset (248). So Phi = sq_n[u] less a fetch of u in flight obeys "
+                "Phi(n+1) + [slot issue of u at n] <= Phi(n) + 2 [ARM capture of u at n], Phi <= 2: "
+                "lane u's slot fetches per window <= 2 + 2 x its ARM captures, flushes or not. "
+                "Must-fire (owed): a planted refill of sq_n other than at an ARM capture, caught",
+        "lean": "premise hstep of K6SlotCount.pot_count / slot_issues_le (the potential's step), "
+                "feeding K6SlotCharge.hB_of_counts's hNS through slotCnt_le_sum",
+        "must_fire": {"status": OWED, "name": None}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL
@@ -462,6 +486,12 @@ CONTRACT_PREMISES = {
         "rtl": ("head_at_release",),
         "why": "hhead: a lane waiting released and undecided in an idle cycle has a valid head, "
                "so hws applies to it and no idle cycle of its wait goes undecided"},
+    "edf_order": {
+        "rtl": ("edf_order",),
+        "why": "hedf: a decision made while another lane is ready with a valid head is EDF-earlier "
+               "or tied, so in a waiting lane's window another lane z is decided only for jobs "
+               "whose deadline is at most the waiting lane's -- at most m(y, z) of them when "
+               "ds y + Rr z + 2 <= ds z + G(y, z) (K6Edf.dec_span_edf), whatever the window"},
     "usb_priority_k6": {
         "rtl": ("usb_priority_k6",),
         "why": "hpri: the USB lane is named at an idle cycle where it is released with a valid "
