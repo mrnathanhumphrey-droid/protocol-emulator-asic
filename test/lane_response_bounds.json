@@ -1084,8 +1084,8 @@
    "0": {
     "T": 60,
     "dtol": 17,
-    "r_ours": 6,
-    "r_pyrta": 6,
+    "r_ours": 7,
+    "r_pyrta": 7,
     "why": null
    },
    "1": {
@@ -1124,8 +1124,8 @@
    "0": {
     "T": 60,
     "dtol": 17,
-    "r_ours": 6,
-    "r_pyrta": 6,
+    "r_ours": 7,
+    "r_pyrta": 7,
     "why": null
    },
    "1": {

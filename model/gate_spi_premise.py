@@ -16,10 +16,14 @@ the premises MEASURED and in the certificate 12-20, Nate's go).
      P3_T / 2) -- sptgt_m0's SCK ARM margin goes negative and the arming check refuses it by
      name; (b) a master whose first SCK edge comes at the CS fall (t_CSS 0, half P3B_HALF) --
      the FIRST SCK ARM's margin is negative and the refusal names that word.
+  P4 PER MODE (12-23 / 12-24): each mode 0-3 has its own premise pair and witness; a mode-m
+     premise offered to a mode-n wire (every m != n) is refused, and so is every mode's witness
+     with its first SCK edge flipped (rise for modes 0-1, fall for 2-3).
 Must-fires: M_SP_NOT_APPLIED (the check never refuses -> P3 red), M_SP_FIRST_ARM_OFF (the first
 SCK ARM left out -> P3b red), M_SP_TCSS_WRONG / M_SP_SCK_WRONG (a stored witness number the
-capture does not give -- t_CSS 9000 ns, the SCK period 1000 ns, i.e. a 1 MHz claim -> P1 red),
-M_SP_PREMISE_OFF (image_budget without the premises -> P2 red: the record is not the live
+capture does not give -- t_CSS 9000 ns, the SCK period 1000 ns, i.e. a 1 MHz claim -> P1 red,
+on every mode's witness in turn), M_SP_MODE_UNCHECKED (bounds() without its mode / first-edge
+checks -> P4 red), M_SP_PREMISE_OFF (image_budget without the premises -> P2 red: the record is not the live
 certificate and the pinned images lose their certificates).
 POSITIVE TOKEN: `GATE spi_premise: PASSED`.
 """
@@ -42,7 +46,8 @@ BENCH_IMAGE = "fpga/bench/switchboard/progs/spitgt/image.hex"
 #: the images certified ON the measured master premises (regression pin: a premise change that
 #: adds or drops one goes red here, by name)
 CERTIFIED_WITH_PREMISES = ("sptgt_m0_image.hex", "sptgt_m1_image.hex", "sptgt_mosi_image.hex",
-                           BENCH_IMAGE)   # sptgt_m1: its mode-1 premise (12-23)
+                           BENCH_IMAGE,   # sptgt_m1: its mode-1 premise (12-23)
+                           "sptgt_m2_image.hex", "sptgt_m3_image.hex")   # modes 2 / 3 (12-24)
 #: P3a: the faster master (SCK period in cycles); P3b: t_CSS 0 with this half-period
 P3_T, P3B_HALF = 40, 20
 
@@ -87,26 +92,34 @@ def judge(live=None):
         rows.append("   bounds (one-sample-safe, cycles): %s" % (b or why))
     # P4 (12-23): a premise never bounds another mode's wire, and a witness whose first SCK edge
     # is not its mode's is refused
+    # 12-24: every ordered pair of witnessed modes (a mode-m premise offered to a mode-n wire,
+    # m != n: mode 0 -> 2 is a polarity mismatch, mode 2 -> 3 the same first edge -- only the mode
+    # check stops it), and every mode's witness with its first edge flipped
     saved = dict(SP.PIDS_BY_MODE)
-    try:
-        SP.PIDS_BY_MODE[2] = SP.PIDS_BY_MODE[0]          # mode 0's premises offered to mode 2
-        bx, why_x = SP.bounds(mode=2)
-    finally:
-        SP.PIDS_BY_MODE.clear()
-        SP.PIDS_BY_MODE.update(saved)
-    if bx is not None:
-        probs.append("P4 a mode-0 premise was accepted for a mode-2 wire")
-    w1 = PM.REGISTRY[SP.PIDS_BY_MODE[1][0]]["witness"]
-    fe = PM.SPI_WITNESSES[w1]["first_edge"]
-    PM.SPI_WITNESSES[w1]["first_edge"] = "fall" if fe == "rise" else "rise"
-    try:
-        by, why_y = SP.bounds(mode=1)
-    finally:
-        PM.SPI_WITNESSES[w1]["first_edge"] = fe
-    if by is not None:
-        probs.append("P4 a mode-1 witness with its first edge flipped was accepted")
-    rows.append("P4 mode-0 premise on a mode-2 wire: %s" % (why_x or "*** ACCEPTED"))
-    rows.append("P4 mode-1 witness, first edge flipped: %s" % (why_y or "*** ACCEPTED"))
+    for m in sorted(saved):
+        for n in sorted(saved):
+            if m == n:
+                continue
+            try:
+                SP.PIDS_BY_MODE[n] = saved[m]
+                bx, why_x = SP.bounds(mode=n)
+            finally:
+                SP.PIDS_BY_MODE.clear()
+                SP.PIDS_BY_MODE.update(saved)
+            if bx is not None:
+                probs.append("P4 a mode-%d premise was accepted for a mode-%d wire" % (m, n))
+            rows.append("P4 mode-%d premise on a mode-%d wire: %s" % (m, n, why_x or "*** ACCEPTED"))
+    for m in sorted(saved):
+        wm = PM.REGISTRY[saved[m][0]]["witness"]
+        fe = PM.SPI_WITNESSES[wm]["first_edge"]
+        PM.SPI_WITNESSES[wm]["first_edge"] = "fall" if fe == "rise" else "rise"
+        try:
+            by, why_y = SP.bounds(mode=m)
+        finally:
+            PM.SPI_WITNESSES[wm]["first_edge"] = fe
+        if by is not None:
+            probs.append("P4 a mode-%d witness with its first edge flipped was accepted" % m)
+        rows.append("P4 mode-%d witness, first edge flipped: %s" % (m, why_y or "*** ACCEPTED"))
     WID0 = PM.REGISTRY[SP.PIDS[0]]["witness"]
     import program_a2 as P
     if PM.SPI_WITNESSES[WID0]["sck_hz"] != P.T_EXT_HZ.get(_bench_sha(), {}).get(0):
@@ -187,15 +200,20 @@ def main():
         SP.FIRST_ARM_MUT = False
     kills.append(("M_SP_FIRST_ARM_OFF", any(m.startswith("P3b") for m in mp)))
     # M_SP_TCSS_WRONG / M_SP_SCK_WRONG: a stored witness number the capture does not give
+    # -- on EVERY mode's witness (12-24): each must go red on its own
+    wids = sorted({PM.REGISTRY[ps[0]]["witness"] for ps in SP.PIDS_BY_MODE.values()})
     for mname, key, val in (("M_SP_TCSS_WRONG", "tcss_min_ns", 9000),
                             ("M_SP_SCK_WRONG", "sck_period_min_ns", 1000)):
-        saved = copy.deepcopy(PM.SPI_WITNESSES[WID])
-        PM.SPI_WITNESSES[WID][key] = val
-        try:
-            mp, _r, _l = judge(live)
-        finally:
-            PM.SPI_WITNESSES[WID] = saved
-        kills.append((mname, any(m.startswith("P1") and key in m for m in mp)))
+        red = True
+        for wid in wids:
+            saved = copy.deepcopy(PM.SPI_WITNESSES[wid])
+            PM.SPI_WITNESSES[wid][key] = val
+            try:
+                mp, _r, _l = judge(live)
+            finally:
+                PM.SPI_WITNESSES[wid] = saved
+            red = red and any(m.startswith("P1 " + wid) and key in m for m in mp)
+        kills.append((mname, red))
     # M_SP_MODE_UNCHECKED (12-23): bounds() without its mode / first-edge checks -- P4 must go red
     SP.MODE_CHECK_MUT = True
     try:
