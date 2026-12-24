@@ -52,9 +52,18 @@
  *                         RSDE / RSERR lines.
  *   +PEER=19              the TI INA233 (PMBus with PEC; MFR_CALIBRATION D4h R/W, TI_MFR_ID E0h) on
  *                         SCL board 0 / SDA board 1, address +I2CA (set 40). INAEV / VERDICT-LOW lines.
- *   +PEER=20              an SPI master (mode 0 | +SPIMODE=1, +SPIHALF cycles a half-period) that waits for READY
+ *   +PEER=20              an SPI master (mode 0 | +SPIMODE=1/2/3, +SPIHALF cycles a half-period) that waits for READY
  *                         (board 6) then runs +SPIN transactions +SPIPER apart from +SPID0: SCK 2, MOSI
  *                         3, CS 4, MISO 5. SPIM lines.
+ *   +PEER=24              (12-23) THE B3B BENCH PEER (bench_progs.B3bBench; the Pico's b3b_peer.py): PEER 20
+ *                         with NO MOSI (board 3 is not driven by it) + a UART SENDER on board 3 (8N1, 521
+ *                         cycles a bit, +B3UN frames back to back with +B3UGAP idle bits, from +B3USTART
+ *                         cycles after PEER 20's trigger, byte k = 0x20 + (37 k + 5) % 95). PEER 20's
+ *                         trigger (board 6's first rise) is the chip's SPI-master CS rise. SPIM lines.
+ *   +POPLOG=1             (12-23) one `POP <queue> <rt>` line per lane consume (the chip's e_host_pop, whether
+ *                         the queue held a byte or not) and `RXK <lane> <byte> <rt>` per RX payload the glue
+ *                         decodes (the lane the PC stream does not carry), `RXP <lane> <byte> <rt>` per engine RX
+ *                         push (before the one-deep host register: RXP - RXK = the RX-drops): the b3b passes.
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
@@ -154,7 +163,7 @@ module tb_bench_core;
   // 0 -> 1 change only (a release shorter than rise_ns never shows high), as PEER 10's DQ
   // (OW_RISE_NS). Everyone on the line (the glue's pad input, the peer) sees the delayed level.
   // The fall is immediate (a driven pull-down). rise_ns = 0 (the default): the line as before.
-  integer rise_ns = 0, b_rise = 0, pushlog = 0;
+  integer rise_ns = 0, b_rise = 0, pushlog = 0, poplog = 0;
   wire [7:0] line_raw, line_rise;
   // WHICH PUSH (12-13): the push in flight when the chip's sticky TX-full / a lane's underrun
   // first sets (dut.npush = the pushes completed, so the in-flight one is entry npush, 0-based);
@@ -170,6 +179,13 @@ module tb_bench_core;
       und_q = ((|dut.chip.u_eng.lane_underrun) === 1'b1);
       if (pushlog && dut.fs == 4'd5 && dut.fph == 4'd1)
         $display("PUSHAT %0d rt %0d edges %0d", dut.npush, dut.rt - 1, dut.ecnt);
+      // (12-23) +POPLOG: every lane consume (valid or not: an underrun is a consume too) and every RX payload
+      if (poplog && dut.chip.e_host_pop === 1'b1 && dut.chip.ub_sel !== 1'b1)
+        $display("POP %0d %0d", dut.chip.q_sel, dut.rt);
+      if (poplog && dut.chip.e_rx_push === 1'b1)
+        $display("RXP %0d %02x %0d", dut.chip.e_rx_lane, dut.chip.e_rx_data, dut.rt);
+      if (poplog && dut.f_lane === 1'b1)
+        $display("RXK %0d %02x %0d", dut.f_kind, dut.f_data, dut.rt);
     end else begin
       txf_q = 1'b0; und_q = 1'b0;
     end
@@ -839,21 +855,23 @@ module tb_bench_core;
   task spim_step;
     integer t, inb;
     begin
-      peer_oe[2] = 1'b1; peer_oe[3] = 1'b1; peer_oe[4] = 1'b1;
+      peer_oe[2] = 1'b1; peer_oe[3] = (peer != 24); peer_oe[4] = 1'b1;   // PEER 24: board 3 is its UART
+      // (12-23) CPOL = sm_mode >= 2: SCK idles at CPOL (before, between and after the frames)
       if (!sm_go) begin
-        peer_v[2] = 1'b0; peer_v[4] = 1'b1; peer_v[3] = 1'b0;
-        if (line[6] === 1'b1 && !sm_ready_p) begin sm_go = 1'b1; sm_t0 = cyc; sm_k = 0; end
+        peer_v[2] = (sm_mode >= 2); peer_v[4] = 1'b1; peer_v[3] = 1'b0;
+        if (line[6] === 1'b1 && !sm_ready_p) begin sm_go = 1'b1; sm_t0 = cyc; sm_k = 0;
+          if (poplog) $display("SPIM-GO rt %0d", dut.rt); end
         sm_ready_p = (line[6] === 1'b1);
       end else if (sm_k < sm_n) begin
         t = cyc - (sm_t0 + sm_d0 + sm_k * sm_per);
         // CS falls at t = 0; 16 bits of 2 half-periods each from t = 4 half-periods; CS rises after
-        if (t < 0) begin peer_v[4] = 1'b1; peer_v[2] = 1'b0; end
+        if (t < 0) begin peer_v[4] = 1'b1; peer_v[2] = (sm_mode >= 2); end
         else begin
           sm_ph = t / sm_half;
           // bit 15 on MOSI AT the CS fall: the target samples its first MOSI bit d after CS falls
           // (pe_proto.SPITarget, CPHA 0), so a master presents it before CS falls (12-11 sim)
           if (t == 0) begin sm_out = {8'h30 + sm_k[7:0], 8'hC0 + sm_k[7:0]}; sm_in = 16'h0;
-                            if (sm_mode == 0) peer_v[3] = sm_out[15]; end   // mode 1: bit 15 at the first rise
+                            if (sm_mode % 2 == 0) peer_v[3] = sm_out[15]; end   // CPHA 1 (modes 1, 3): bit 15 at the first edge
           peer_v[4] = (sm_ph >= 4 + 32 + 2);
           sm_b = (sm_ph - 4) / 2;
           if (sm_ph >= 4 && sm_ph < 4 + 32) begin
@@ -861,15 +879,37 @@ module tb_bench_core;
             // mode 0: low then high (MOSI set at the fall / CS, sampled at the rise); mode 1 (12-20): high
             // then low (MOSI set at the rise, sampled at the fall). Both: the master samples MISO at the
             // START of the bit's second half (mode 0 the rise, mode 1 the fall) -- the line below.
-            peer_v[2] = ((sm_ph - 4) % 2 == (sm_mode == 1 ? 0 : 1));
+            // (12-23) modes 2 / 3 are modes 1 / 0's levels inverted: SCK is high in the bit's FIRST half
+            // when CPOL ^ CPHA (modes 1, 2), else in its second half (modes 0, 3); the sample stays mid-bit
+            peer_v[2] = ((sm_ph - 4) % 2 == (((sm_mode >= 2) != (sm_mode % 2 == 1)) ? 0 : 1));
             if ((sm_ph - 4) % 2 == 1 && t % sm_half == 0) sm_in[15 - sm_b] = line[5];
-          end else peer_v[2] = 1'b0;
+          end else peer_v[2] = (sm_mode >= 2);
           if (sm_ph == 4 + 32 + 4 && t % sm_half == 0) begin
             $display("SPIM %0d %02x %02x %02x %02x", sm_k, sm_in[15:8], sm_in[7:0], sm_out[15:8], sm_out[7:0]);
             sm_k = sm_k + 1;
           end
         end
-      end else begin peer_v[4] = 1'b1; peer_v[2] = 1'b0; end
+      end else begin peer_v[4] = 1'b1; peer_v[2] = (sm_mode >= 2); end
+    end
+  endtask
+
+  // ---- PEER 24 (12-23): THE B3B BENCH PEER's UART sender on board 3 (PEER 20's trigger + +B3USTART)
+  integer    bu_n, bu_gap, bu_start, bu_fr, bu_bit, bu_t;
+  reg [7:0]  bu_b;
+  task b3bu_step;
+    begin
+      peer_oe[3] = 1'b1;
+      bu_t = sm_go ? cyc - (sm_t0 + bu_start) : -1;
+      if (bu_t < 0) peer_v[3] = 1'b1;
+      else begin
+        bu_fr = bu_t / ((10 + bu_gap) * 521);
+        bu_bit = (bu_t - bu_fr * (10 + bu_gap) * 521) / 521;
+        bu_b = 8'h20 + (37 * bu_fr + 5) % 95;
+        if (bu_fr >= bu_n) peer_v[3] = 1'b1;
+        else if (bu_bit == 0) peer_v[3] = 1'b0;
+        else if (bu_bit <= 8) peer_v[3] = bu_b[bu_bit - 1];
+        else peer_v[3] = 1'b1;
+      end
     end
   endtask
 
@@ -1239,6 +1279,7 @@ module tb_bench_core;
       else if (peer == 22) window_step;
       else if (peer == 21) usbpins_step;
       else if (peer == 20) spim_step;
+      else if (peer == 24) begin spim_step; b3bu_step; end
       else if (peer == 19) ina_step;
       else if (peer == 18) rs485_step;
       else if (peer == 17) can_step;
@@ -1288,7 +1329,11 @@ module tb_bench_core;
     if (!$value$plusargs("SPID0=%d", sm_d0)) sm_d0 = 60000;
     if (!$value$plusargs("SPIPER=%d", sm_per)) sm_per = 120000;
     if (!$value$plusargs("SPIHALF=%d", sm_half)) sm_half = 60;       // 500 kHz at 60 MHz
-    if (!$value$plusargs("SPIMODE=%d", sm_mode)) sm_mode = 0;        // 0 | 1 (12-20, SpiTargetM1)
+    if (!$value$plusargs("B3UN=%d", bu_n)) bu_n = 0;
+    if (!$value$plusargs("B3UGAP=%d", bu_gap)) bu_gap = 0;
+    if (!$value$plusargs("B3USTART=%d", bu_start)) bu_start = 0;
+    if (!$value$plusargs("POPLOG=%d", poplog)) poplog = 0;
+    if (!$value$plusargs("SPIMODE=%d", sm_mode)) sm_mode = 0;        // 0 | 1 (12-20, SpiTargetM1) | 2 | 3 (12-23)
     sm_go = 1'b0; sm_ready_p = 1'b0;
     if (!$value$plusargs("RSD=%d", rs_d)) rs_d = 6;
     rs_n = 0; rs_rise = 0; rs_lead = -1; rs_last_start = 0; rs_de_p = 1'b0; rs_di_p = 1'b1;

@@ -113,9 +113,9 @@ def EXEC(code):
     return "`mpremote connect COM4 exec \"%s\"`" % code
 
 
-def RUN(prog, tag="", opts=""):
-    return ("`python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/%s/config.json%s --record "
-            "fpga/bench/switchboard/records/%s_<date>%s.json --prog-log <program log>`" % (prog, opts, prog, tag))
+def RUN(prog, tag="", opts="", port="COM6"):
+    return ("`python fpga/host/bench.py run %s fpga/bench/switchboard/progs/%s/config.json%s --record "
+            "fpga/bench/switchboard/records/%s_<date>%s.json --prog-log <program log>`" % (port, prog, opts, prog, tag))
 
 
 SECOND = "in a SECOND PowerShell window, while the Pico is still going: "
@@ -731,6 +731,163 @@ SHEETS["spitgt_m1"] = dict(
                         "output beside the record as <record>_pico.log"])],
     notes="NO wiring change from `spitgt`.")
 
+
+def _spitgt_cpol1(prog, m):
+    """(12-23) spitgt_m2 / spitgt_m3: spitgt's rows, wires and probes; the Pico in mode m (SCK idles HIGH); the
+    record is PENDING-CAPTURE until capture_judge judges the DSLogic capture (it proves the mode)"""
+    cap = "fpga/bench/switchboard/captures/%s_<date>_hwsb5_ok.dsl" % prog
+    rec = "fpga/bench/switchboard/records/%s_<date>_hwsb5_ok.json" % prog
+    return dict(
+        SHEETS["spitgt"],
+        test="B12 SPI target, the Pico as master, MODE %d (CPOL 1, CPHA %d) at 500 kHz (12-23)" % (m, m & 1),
+        setups=[dict(SHEETS["spitgt"]["setups"][0], faults=[],
+                     dsview="100 MHz, 2M samples (20 ms >= the 13 ms run), trigger probe 2 (CS) FALLING, pre-trigger "
+                            "10 %%; THE PROOF: SCK (probe 0) HIGH at every CS fall, data steady at every SCK %s"
+                            % ("fall" if m == 2 else "rise"),
+                     steps=[CP("spi_master") + " -- the 12-23 copy (spi_mode 0-3)",
+                            "start the Pico FIRST: " + EXEC("import spi_master; spi_master.main('ok', spi_mode=%d)" % m)
+                            + " -- it prints `SCK 500000 Hz ..., SPI mode %d`; it waits up to 30 s for READY" % m,
+                            "DSView: arm the capture (the settings above); wait for **waiting for trigger**",
+                            SECOND + RUN(prog, "_hwsb5_ok", port="COM9") + " -- within the 30 s; 6/6 as spitgt; it ends "
+                            "`BENCH-RUN: PENDING-CAPTURE` (the chip side passed; PASS needs the capture); save the "
+                            "Pico's output beside the record as <record>_pico.log",
+                            "DSView: **save** the capture as `%s`" % cap],
+                     capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py "
+                                  "%s fpga/bench/switchboard/progs/%s/config.json --record %s` -- it must print "
+                                  "`CAPTURE-JUDGE %s: ... PASS`." % (cap, prog, rec, prog))],
+        notes="NO wiring change from `spitgt` (the same five lines, 330 ohm each, the same probes 0-4). Only the "
+              "Pico's mode differs: SCK parked HIGH (CPOL 1), data taken on the SCK %s (CPHA %d). Simulated 12-23: "
+              "fpga/sim/run_bench_core.py --arm %s and its must-fire %s." % ("fall" if m == 2 else "rise", m & 1, prog,
+                                                                           "m2_img0" if m == 2 else "m3_img1"))
+
+
+# (12-23, Nathan's go: B3b option 1) THE FIVE-LANE CONTENTION IMAGE on the bench: spitgt's five Pico lines
+# (two of them re-purposed) + two chip outputs to the DSLogic only. The I2C lane and lane 1's MOSI / MISO
+# are NOT routed (the glue reads an unrouted chip input as 1).
+_B3B_CAP = "fpga/bench/switchboard/captures/b3b_<date>_hwsb5.dsl"
+_B3B_REC = "fpga/bench/switchboard/records/b3b_<date>_hwsb5.json"
+SHEETS["b3b"] = dict(
+    test="B3b on the bench: the FIVE-LANE CONTENTION image (SPI target + SPI master + I2C + UART tx / rx), "
+         "7 lines routed (12-23)",
+    part="the Pico 2 (fpga/bench/pico/b3b_peer.py + spi_master.py), its RIGHT-side pins GP16-GP20, one 330 ohm in "
+         "each of its five lines; two chip outputs (J11 pin 3, the sniffer CD/DAT3) to the DSLogic only",
+    setups=[dict(
+        rows=[(24, "jumper from Pico GP18 (SCK) + 330 ohm"), (27, "330 ohm + the sniffer CLK's jumper (SCK)"),
+              (29, "jumper from Pico GP19 (UART to the chip) + 330 ohm"),
+              (32, "330 ohm + the sniffer CMD's jumper (lane 4's UART in)"),
+              (34, "jumper from Pico GP17 (CS) + 330 ohm"), (37, "330 ohm + the sniffer DAT0's jumper (CS)"),
+              (39, "jumper from Pico GP16 (MISO) + 330 ohm"), (42, "330 ohm + the sniffer DAT1's jumper (MISO)"),
+              (44, "jumper from Pico GP20 (TRIGGER) + 330 ohm"),
+              (47, "330 ohm + the sniffer DAT2's jumper (lane 1's CS = the trigger)"),
+              (50, "the sniffer CD/DAT3's jumper (lane 3's UART tx; the DSLogic only)"),
+              (53, "the J11 pin 3 jumper (lane 1's SCLK; the DSLogic only)")],
+        wires=[("J1", P(23), "Pico GND (pin 23)"), (0, 53, "lane 1 SCLK -> the DSLogic"),
+               (2, 27, "SCK <- 330 <- Pico GP18"), (3, 32, "lane 4 UART in <- 330 <- Pico GP19"),
+               (4, 37, "CS <- 330 <- Pico GP17"), (5, 42, "MISO -> 330 -> Pico GP16"),
+               (6, 47, "lane 1 CS -> 330 -> Pico GP20 (the trigger)"), (7, 50, "lane 3 UART tx -> the DSLogic")],
+        extra=[("jumper", P(24), 24, "GP18 SCK"), ("330 ohm", 24, 27, ""),
+               ("jumper", P(25), 29, "GP19 UART"), ("330 ohm", 29, 32, ""),
+               ("jumper", P(22), 34, "GP17 CS"), ("330 ohm", 34, 37, ""),
+               ("jumper", P(21), 39, "GP16 MISO"), ("330 ohm", 39, 42, ""),
+               ("jumper", P(26), 44, "GP20 TRIGGER"), ("330 ohm", 44, 47, "")],
+        probes=[(0, 27), (1, 32), (2, 37), (3, 42), (4, 47), (5, 50), (6, 53), ("GND", P(23))],
+        # capture_judge.PROBE_MAPS["b3b"] (probe -> board pin; its selftest checks the two agree)
+        probe_map={0: 2, 1: 3, 2: 4, 3: 5, 4: 6, 5: 7, 6: 0},
+        dsview="100 MHz, 2M samples (20 ms >= the 6.5 ms run), trigger probe 4 (lane 1's CS) RISING, pre-trigger "
+               "10 %; arm it BEFORE the run",
+        steps=[CP("spi_master") + " -- the 12-23 copy",
+               "copy b3b_peer.py too (once a session): `mpremote connect COM4 cp fpga/bench/pico/b3b_peer.py "
+               ":b3b_peer.py`",
+               "start the Pico FIRST: " + EXEC("import b3b_peer; b3b_peer.main()") + " -- it prints `B3B-PEER: SCK "
+               "1000000 Hz ...`; it waits up to 30 s for lane 1's CS to rise",
+               "DSView: arm the capture (the settings above); wait for **waiting for trigger**",
+               SECOND + RUN("b3b", "_hwsb5", port="COM9") + " -- within the 30 s; it ends `BENCH-RUN: "
+               "PENDING-CAPTURE` (PASS needs the capture); the Pico prints 6 lines and `6/6 transactions read the "
+               "chip's feed; 64 UART frames sent`; save its output beside the record as <record>_pico.log",
+               "DSView: **save** the capture as `%s`" % _B3B_CAP],
+        capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py %s "
+                     "fpga/bench/switchboard/progs/b3b/config.json --record %s` -- it must print `CAPTURE-JUDGE b3b: "
+                     "... PASS`." % (_B3B_CAP, _B3B_REC))],
+    power="the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1",
+    pullups="none to add: AB21's on-board 4.7k idles lane 4's UART line high; the I2C lane is NOT routed (the "
+            "glue reads its pins as 1: every ACK a NACK, as in the simulation)",
+    checks=["S1", "every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there",
+            "rows 50 and 53 hold ONE jumper each and the probe: nothing else"],
+    notes="spitgt's five Pico lines, two re-purposed: GP19 -> AB21 carries the Pico's UART INTO the chip (lane 4), "
+          "GP20 <- AB22 is lane 1's SPI-master CS (the Pico's trigger, its first rise). Simulated 12-23: "
+          "fpga/sim/run_bench_core.py --arm b3b (+ must-fires b3b_early, b3b_mode1).")
+
+SHEETS["spitgt_m2"] = _spitgt_cpol1("spitgt_m2", 2)
+SHEETS["spitgt_m3"] = _spitgt_cpol1("spitgt_m3", 3)
+
+# (12-22) SPI MASTER MODE 3 on the W25Q128JV: B1's / B1b's part, rows and wires UNCHANGED; the programs park
+# SCK HIGH before every CS fall. The part reads mode 0 too, so the DSLogic capture is what proves mode 3:
+# bench.py writes PENDING-CAPTURE, and only capture_judge (SCK = 1 at every CS fall) turns it into PASS.
+_M3_GRAB = [
+    ("W25Q128JV breakout (the B1 part)", "6-pin breakout board, silkscreen **VCC, CS, D0, GND, SLK, D1**",
+     "the flash under test; if B1 / B1b are still wired it is already in rows 25-30"),
+    ("**6** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
+     "J11 pins 1-4 and sniffer CLK + DAT0 to the breakout's rows"),
+    ("**1** x 10 kohm resistor", "5-band, 1 % (read by the meter: **10.0 kohm**)", "/CS pull-up, row 26 to row 25"),
+    ("DSLogic, probe leads **0-3** + its GND lead", "the logic analyser on USB, DSView open",
+     "THE PROOF: the flash also answers in mode 0, so only SCK = 1 at every CS fall, off the capture, shows mode 3"),
+]
+_M3_CHANGE = ("**NONE** -- the B1 / B1b breakout, rows 25-30 and the 10k, as they are. Only the program differs: "
+              "SCK is parked HIGH before every CS fall (CPOL 1), data still taken on the SCK rise (CPHA 1).")
+
+
+def _m3_setup(prog, dslogic, wait):
+    cap = "fpga/bench/switchboard/captures/%s_<date>_hwsb5.dsl" % prog
+    rec = "fpga/bench/switchboard/records/%s_<date>_hwsb5.json" % prog
+    return dict(_W25Q_SETUP, fmt="from_to", dslogic=dslogic, dsview="see the DSLogic block",
+                steps=["DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**",
+                       RUN(prog, "_hwsb5", port="COM9") + " -- %s; it ends `BENCH-RUN: PENDING-CAPTURE` (the "
+                       "chip side passed; PASS needs the capture)" % wait,
+                       "DSView: **save** the capture as `%s` (the .dsl only)" % cap],
+                capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py "
+                             "%s fpga/bench/switchboard/progs/%s/config.json --record %s` -- it must print "
+                             "`CAPTURE-JUDGE %s: ... PASS` and the record's verdict becomes PASS (or FAIL)."
+                             % (cap, prog, rec, prog))
+
+
+SHEETS["spiflash_m3"] = dict(
+    test="B1c SPI flash JEDEC ID in SPI MODE 3 (HW-10)",
+    part="Winbond W25Q128JV, the B1 breakout in the B1 rows (25-30), the B1 wiring unchanged",
+    grab=_M3_GRAB, change=_M3_CHANGE,
+    setups=[_m3_setup("spiflash_m3", [
+        "Rate **100 MHz**, depth **1M samples** (10 ms; the run is 0.15 ms)",
+        "Trigger: **probe 2 (CS) FALLING**, pre-trigger 10 %; arm it BEFORE the run"],
+        "the PC prints EF 40 18 at least 3 times")],
+    power="VCC (row 25) <- J11 pin 2 (3V3); GND (row 28) <- J11 pin 1",
+    pullups="the 10k on /CS only",
+    checks=["J11 3V3 only (the part runs at 2.7-3.6 V)"],
+    notes="run_spimodes' mode-3 image (SCK parked HIGH by one LEVEL word before each CS fall). Simulated 12-22: "
+          "fpga/sim/run_bench_core.py --arm spiflash_m3 (SCK 1 at all 5 CS falls, EF 40 18 x 4) and its must-fire "
+          "m3_nopark (the mode-0 image: SCK 0 at every CS fall, RED; the ID still reads). Capture judge: SCK = 1 at "
+          "every CS fall, every data change >= 100 ns from an SCK rise, sigrok spi cpol 1 cpha 1 + spiflash: "
+          "EF 40 18 x >= 3.")
+
+SHEETS["w25q_m3"] = dict(
+    test="B1d SPI flash W25Q128 data in SPI MODE 3: erase, program, SFDP + read-back (HW-10)",
+    part="Winbond W25Q128JV, the B1 breakout in the B1 rows (25-30), the B1 wiring unchanged",
+    grab=_M3_GRAB, change=_M3_CHANGE,
+    setups=[_m3_setup("w25q_m3", [
+        "Rate **10 MHz**, depth **20M samples** (2 s; the run is about 1.2 s: erase, the 1.0 s wait, program, "
+        "the 0.05 s wait, read -- the capture must hold ALL THREE phases)",
+        "Trigger: **probe 2 (CS) FALLING**, pre-trigger 1 %; arm it BEFORE the run"],
+        "three phases, about 1.2 s; the PC prints the status, 53 46 44 50 and the four bytes it wrote")],
+    power="VCC (row 25) <- J11 pin 2 (3V3); GND (row 28) <- J11 pin 1",
+    pullups="/CS: 10k to 3V3 (the run reloads the chip between its three phases; the pad is OFF with its "
+            "pull-down meanwhile); /WP and /HOLD are tied on the breakout",
+    checks=["J11 3V3 only"],
+    notes="B1b's three images with SCK parked HIGH before each of the 8 CS frames. Erases only the part's last "
+          "4 KB sector (7FF000h), as B1b. Simulated 12-22: fpga/sim/run_bench_core.py --arm w25q_m3. Capture "
+          "judge: per phase burst SCK = 1 at every CS fall, the data margin, sigrok spi cpol 1 cpha 1: every "
+          "frame's MOSI the program's, status not BUSY, SFDP 53 46 44 50, the read == the run's bytes; the WHOLE "
+          "capture must hold the three phases in order (8 CS falls). SCK is LOW at the CS rise of the status / "
+          "SFDP / read frames (a SHIFTIN's collect phase): not the textbook mode-3 idle, harmless (the part acts "
+          "on CS rise only for the erase / program frames, which end high).")
+
 SHEETS["ina233"] = dict(
     test="B13 INA233EVM: PMBus with PEC (HW-14)",
     part="TI INA233EVM REV B (SBOU299) OFF the breadboard, NO SCB controller on it. Its J3 (2 x 6, right angle): "
@@ -1280,8 +1437,13 @@ def check_setup(prog, cfg, s):
     for _k, a, b, _why in s.get("extra", []):
         _place_ok(a, rset, probs, "extra %s" % _k)
         _place_ok(b, rset, probs, "extra %s" % _k)
+    pm = s.get("probe_map")                  # (12-23) the program's own map (capture_judge.PROBE_MAPS)
     for k, x in s.get("probes", []):
         _place_ok(x, rset, probs, "DSLogic probe %s" % k)
+        if pm is not None:
+            if isinstance(k, int) and place.get(pm.get(k), "?") != x:
+                probs.append("DSLogic probe %d not on board pin %s's row (the program's probe map)" % (k, pm.get(k)))
+            continue
         if (isinstance(k, int) and k < len(routed) and place.get(routed[k], "?") != x
                 and not s.get("probes_witness")):     # (12-17) a hand-judged witness: its own map
             probs.append("DSLogic probe %d not on board pin %d's row (capture_judge's default map: probe k = "
@@ -1303,9 +1465,58 @@ def _table(prog, cfg, s):
     return out
 
 
+def _row_label(s, x):
+    """a place, with what the row map puts in that row"""
+    rm = dict(s["rows"])
+    return "%s (%s)" % (where(x), rm[x]) if isinstance(x, int) and x in rm else where(x)
+
+
+def _table_from_to(prog, cfg, s):
+    """(12-22, the 10/10 sheet format) ONE numbered table, # | From | To | Using: every wire in J11 order,
+    then every resistor / jumper by row. Numbers and printed labels only (Nathan reads no colours)."""
+    out = ["| # | From | To | Using |", "|---|---|---|---|"]
+    tab = cfg["table"]
+    n = 0
+    for e, x, what in sorted(s["wires"], key=lambda w: ORDER.index(w[0])):
+        n += 1
+        if isinstance(e, int):
+            m, p = tab[e]
+            frm = "%s = board pin %d: chip %s, %s" % (BOARD[e], e, ("uio[%d]" % p) if p < 8 else ("uo_out[%d]" % (p - 8)),
+                                                     MODES[m])
+        else:
+            frm = J11_POWER[e]
+        n_to = _row_label(s, x)
+        out.append("| %d | %s | %s, part pin **%s** | %s |" % (n, frm, n_to, what, s.get("using", "F-M jumper")))
+    for kind, a, b2, why in s.get("extra", []):
+        n += 1
+        out.append("| %d | %s | %s | **%s**%s |" % (n, _row_label(s, a), _row_label(s, b2),
+                                                    kind + (" resistor" if "ohm" in kind else ""),
+                                                    (" (%s)" % why) if why else ""))
+    return out
+
+
+def _dslogic_block(s):
+    """(12-22) the DSLogic block: one row a probe (probe, row, line), then threshold / rate / depth / trigger"""
+    out = ["**DSLogic** (threshold **1.5 V**):", "", "| Probe | Breadboard | Line |", "|---|---|---|"]
+    rm = dict(s["rows"])
+    for k, x in s["probes"]:
+        out.append("| %s | %s | %s |" % (("probe %d" % k) if isinstance(k, int) else k, where(x),
+                                        rm.get(x, "") if isinstance(x, int) else ""))
+    out.append("")
+    out += ["- %s" % t for t in s["dslogic"]]
+    return out
+
+
 def sheet(prog):
     cfg, sh = load(prog), SHEETS[prog]
     out = ["### %s -- `%s`" % (sh["test"], prog), "", "Part: %s." % sh["part"], ""]
+    if sh.get("grab"):
+        # (12-22) the 10/10 format: WHAT YOU GRAB first, then the wiring change, then the from/to table
+        out += ["**What you grab**:", "", "| # | What you grab | What it is | Why |", "|---|---|---|---|"]
+        out += ["| %d | %s | %s | %s |" % ((i + 1,) + tuple(g)) for i, g in enumerate(sh["grab"])]
+        out.append("")
+    if sh.get("change"):
+        out += ["**Wiring change**: %s" % sh["change"], ""]
     probs = []
     for k, s in enumerate(sh["setups"]):
         sprog = s.get("prog", prog)
@@ -1327,13 +1538,20 @@ def sheet(prog):
             out += ["| Row | What goes in it |", "|---|---|"]
             out += ["| %d | %s |" % (r, w) for r, w in sorted(s["rows"])]
             out.append("")
-        out += _table(sprog, scfg, s)
-        out.append("")
-        if s.get("extra"):
+        if s.get("fmt") == "from_to":
+            out += ["**Start from a clear board** (or leave the B1 rows as they are: this table IS them):", ""]
+            out += _table_from_to(sprog, scfg, s)
+            out.append("")
+            out += _dslogic_block(s)
+            out.append("")
+        else:
+            out += _table(sprog, scfg, s)
+            out.append("")
+        if s.get("extra") and s.get("fmt") != "from_to":
             out.append("- **Plus, on the breadboard**:")
             for kind, a, b, why in s["extra"]:
                 out.append("  - %s: %s -> %s%s" % (kind, where(a), where(b), ("  (%s)" % why) if why else ""))
-        if s.get("probes"):
+        if s.get("probes") and s.get("fmt") != "from_to":
             pr = ", ".join("%s -> %s" % (("probe %d" % k2) if isinstance(k2, int) else k2, where(x))
                            for k2, x in s["probes"])
             out.append("- **DSLogic** (threshold 1.5 V%s): %s." % (("; " + s["dsview"]) if s.get("dsview") else

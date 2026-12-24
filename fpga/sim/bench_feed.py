@@ -221,6 +221,31 @@ def _programs():
                                 ("w25prog", BP.W25QData.PROG_WAIT_S), ("w25read", 0.0)],
                      table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(IN, 0), 0, 0, 0],
                      bench_plus=["+PEER=14", "+PULLUP=04"]),
+        # (12-22) SPI MASTER MODE 3 on the W25Q128JV: the B1 / B1b pins, table and peers, the images
+        # parking SCK HIGH before every CS fall. spiflash_m3 = run_spimodes.image(3) (recorded on
+        # tb_t0's flash in mode 3, +SMODE=3); w25q_m3 = W25QDataM3's three phases (each recorded on
+        # the same peer in mode 3; the switchboard arm runs PEER 14 with the /CS 10k, as "w25q")
+        "spiflash_m3": dict(gen=BP.SpiFlashM3.GEN, name=BP.SpiFlashM3.NAME, image=BP.SpiFlashM3.image,
+                            ncyc=SF.NCYC,
+                            t0_plus=lambda tmp: ["+PEER=5", "+SMODE=3"] + T.feed_args((SF.CMD,)),
+                            table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0,
+                                   tbyte(IN, 0), 0, 0, 0],
+                            bench_plus=["+PEER=5"]),
+        **{name: dict(gen=BP.W25QDataM3.GEN, name="spiflash_%s_bench.hex" % name,
+                      image=(lambda nm=name: BP.W25QDataM3.image(nm)), ncyc=BP.W25QDataM3.PHASES[name][3],
+                      t0_plus=(lambda tmp, nm=name: ["+PEER=5", "+SMODE=3",
+                                                     "+FN=%d" % len(BP.W25QDataM3.PHASES[nm][1]),
+                                                     "+FEEDHEX=%s" % _hexfeed(tmp, "%s_feed.hex" % nm,
+                                                                              BP.W25QDataM3.PHASES[nm][1])]),
+                      table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(IN, 0), 0, 0, 0],
+                      bench_plus=["+PEER=14", "+PULLUP=04"],
+                      pattern=BP.W25QDataM3.PHASES[name][1] if BP.W25QDataM3.PHASES[name][2] else None,
+                      data_pos=BP.W25QDataM3.PHASES[name][2] or None)
+           for name in BP.W25QDataM3.PHASES},
+        "w25q_m3": dict(phases_of=[("w25erase_m3", BP.W25QDataM3.ERASE_WAIT_S),
+                                   ("w25prog_m3", BP.W25QDataM3.PROG_WAIT_S), ("w25read_m3", 0.0)],
+                        table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(IN, 0), 0, 0, 0],
+                        bench_plus=["+PEER=14", "+PULLUP=04"]),
         # NEC, THE WHOLE FRAME ON THE CARRIER (bench_progs.NecCarrierFull): OUT = uo_out[1] (9) ->
         # J11 A20 (1), PP: the nec_carrier config's pin. Recorded for REC_BYTES pushes (tb_t0's
         # pattern holds 256 bytes), then `extend`ed at the program's own pop spacing (6,320).
@@ -351,6 +376,15 @@ def _programs():
                           analytic=BP.SpiTargetM1.schedule,
                           table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
                           bench_plus=["+PEER=20", "+SPIMODE=1"]),
+        # (12-23) modes 2 / 3 (bench_progs.SpiTargetM2 / M3): spitgt's pins, table and schedule; PEER 20 in
+        # that mode (+SPIMODE=2 / 3: SCK idles HIGH)
+        **{"spitgt_m%d" % m: dict(gen=S.GEN, name=S.NAME, image=S.image, analytic=S.schedule,
+                                  table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
+                                  bench_plus=["+PEER=20", "+SPIMODE=%d" % m])
+           for m, S in ((2, BP.SpiTargetM2), (3, BP.SpiTargetM3))},
+        # (12-23) B3b ON THE BENCH (bench_progs.B3bBench): the five-lane contention image, 7 lines routed;
+        # the schedule from one switchboard-sim recording pass (b3b_record) + the Pico's queue 0
+        "b3b": dict(record=b3b_record, table=BP.B3bBench.table_bytes(), bench_plus=BP.B3bBench.bench_plus()),
         # HW-3 USB device pins (bench_progs.UsbPins): D+ uio[3] PP <-> J11 B20 (0), D- uio[2] PP <->
         # J11 A20 (1), the attach pull-up HI (chip pin 12) PP -> AB18 (4). No feed: a window.
         # (12-15) the BENCH's "usb" is LOOPED (the mark alone, as clockout / servo): HI is up only
@@ -698,6 +732,43 @@ def build_logger(out):
         raise RuntimeError("build %s failed: %s" % (out, (r.stdout + r.stderr)[-600:]))
 
 
+def b3b_record(tmp):
+    """(12-23) THE B3B RECORDING PASS (bench_progs.B3bBench): the image through the switchboard simulation
+    (tb_bench_core, PEER 24: the Pico's master + UART sender) with ONLY the prefill and +POPLOG -- every
+    lane consume, valid or not (an underrun is a consume at the same cycle: the lanes' timing does not
+    depend on the bytes), and the Pico's trigger -- then B3bBench.schedule. -> derive's record tuple."""
+    import bench_progs as BP
+    import run_bench_core as R
+    B = BP.B3bBench
+    img = T.write(B.GEN, tmp, B.NAME, B.image())
+    vvp = os.path.join(tmp, "tb_bench_core_mf0.vvp")
+    if not os.path.isfile(vvp):
+        vvp = R.build(tmp, 0)
+    # EVERY QUEUE KEPT FULL: a LOOP of one push per queue every REC_LOOP cycles (TX-full, by design: a push on a
+    # full queue is dropped and flagged), so every consume finds a byte and is a logged pop (an underrunning
+    # consume raises no e_host_pop); the bytes do not move the pops
+    ents = [(3 + 14 * i, q, B.qbyte(q, 0), 0) for i, q in enumerate(B.PREFILL_ORDER)] + [(B.REC_LOOP, 0, 0, 1)]
+    feed = write_hex(os.path.join(tmp, "b3b_rec_feed.hex"), ents)
+    d = dict(table=B.table_bytes(), ncyc=B.REC_END, bench_plus=B.bench_plus())
+    res = R.sim(vvp, img, R.run_args(d, feed, len(ents), ["+POPLOG=1", "+LOOP=1"]), R.est_cycles(B.REC_END, 1))
+    out = res["out"]
+    pops = {}
+    for q, t in re.findall(r"^POP (\d) (\d+)$", out, re.M):
+        pops.setdefault(int(q), []).append(int(t))
+    go = re.findall(r"^SPIM-GO rt (\d+)$", out, re.M)
+    p = [] if res["end"] else ["the recording pass did not finish"]
+    if "TXFULL" not in res["fails"]:
+        p.append("the recording pass did not keep its queues full (no TX-full)")
+    if not go:
+        return img, B.prefill(), out, [], B.REC_END, dict(record_problems=p + ["the recording: no trigger (lane 1's CS rise)"])
+    trig = int(go[0])
+    pushes, sp, det = B.schedule(pops, trig)
+    rxk = [(int(k), int(b, 16)) for k, b, _t in re.findall(r"^RXK (\d) ([0-9a-f]{2}) (\d+)$", out, re.M)]
+    det.update(pops={q: len(v) for q, v in sorted(pops.items())}, rx_by_lane={k: sum(1 for x, _b in rxk if x == k)
+                                                                            for k in sorted(set(x for x, _b in rxk))})
+    return img, pushes, out, [], B.end(trig), dict(record_problems=p + sp, b3b=det, rec_pops=pops, rec_rxk=rxk)
+
+
 def record(vvp, img, ncyc, plus):
     """-> ([(k, tag, byte)], the run's output, its lane-0 RX bytes)"""
     args = [vvp, "+IMG=%s" % img, "+NCYC=%d" % ncyc] + list(plus)
@@ -976,7 +1047,7 @@ def derive(prog, tmp, vvp=None):
     else:
         entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
     slots, sp = data_slots(pushes, P)
-    sp += extra.get("loop_problems", []) + extra.get("extend_problems", [])
+    sp += extra.get("loop_problems", []) + extra.get("extend_problems", []) + extra.get("record_problems", [])
     table = P["table"]
     if P.get("pace"):
         # EDGE-PACED: the time-paced schedule is kept (`entries_time`, the must-fire's old feed)

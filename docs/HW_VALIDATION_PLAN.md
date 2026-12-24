@@ -91,6 +91,8 @@ signal line; wiring changes between tests as their own table ("NO wiring change"
 |---|---|---|---|---|
 | B1 | SPI flash W25Q128 JEDEC ID | spiflash | expect_pc EF 40 18 | PASSED 12-11 |
 | B1b | W25Q128 data: erase, program fresh bytes, SFDP + read-back | w25q | w25q_data | the B1 wiring + /CS 10k ; PASSED 12-13 |
+| B1c | W25Q128 JEDEC ID, SPI master MODE 3 (SCK parked high before every CS fall) | spiflash_m3 | expect_pc EF 40 18 + spiflash_jedec; the CAPTURE decides PASS (SCK 1 at every CS fall; the part reads mode 0 too) | the B1 wiring unchanged + DSLogic ; sim-passed 12-22, bench to run |
+| B1d | W25Q128 data in MODE 3: erase, program, SFDP + read-back | w25q_m3 | w25q_data; the CAPTURE decides PASS (all 8 CS falls SCK 1, the three phases) | the B1b wiring unchanged + DSLogic (10 MHz, 2 s) ; sim-passed 12-22, bench to run |
 | B2 | SPI FRAM MB85RS64V | spifram | spi_fram_rs64v | the B1 wiring, FRAM in place ; PASSED 12-13 |
 | B3 | I2C FRAM MB85RC256V write + read-back | i2cfram | i2c_fram_readback | the breakout's plain 10k, edge-paced feed; PASSED on HW-SB4 12-14 (section 6) |
 | B4 | 1-Wire DS18B20: ROM, Convert T (1.0 s wait), scratchpad | ds18b20 | ds18b20 | the AB18-AB21 jumper ; PASSED 12-13 |

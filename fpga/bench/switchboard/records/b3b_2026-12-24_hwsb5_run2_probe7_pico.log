@@ -1,0 +1,8 @@
+B3B-PEER: SCK 1000000 Hz (SM at 4000000 Hz, 4 cycles a bit), SPI mode 0, MISO only; UART 115200 baud, 64 frames; CPU 160000000 Hz
+B3B-PEER k 0: MISO a050
+B3B-PEER k 1: MISO a151
+B3B-PEER k 2: MISO a252
+B3B-PEER k 3: MISO a353
+B3B-PEER k 4: MISO a454
+B3B-PEER k 5: MISO a555
+B3B-PEER: 6/6 transactions read the chip's feed; 64 UART frames sent; 0 transaction(s) late

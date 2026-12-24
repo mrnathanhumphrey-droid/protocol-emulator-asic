@@ -365,6 +365,203 @@ class W25QData:
         return sum(n_in for _o, n_in in cls.PHASES[name][0])
 
 
+# ================================================================ SPI master MODE 3 (CPOL 1, CPHA 1)
+class SpiMode3:
+    """THE MODE-3 JUDGES of the W25Q128JV runs in mode 3 (12-22), shared by the switchboard arms
+    (fpga/sim/run_bench_core.py) and the capture judge (fpga/host/capture_judge.py), both on a dump
+    in the BOARD layout (one byte a chip cycle, bit i = board pin i: SCK 0, MOSI 1, CS 2, MISO 4).
+
+    ⛔ WHY A MODE JUDGE AT ALL: the W25Q128JV reads modes 0 AND 3 (datasheet rev F, 6.1.1: "SPI bus
+    operation Mode 0 (0,0) and 3 (1,1) are supported"), and both modes sample on the SCK RISE, so a
+    run with the park word missing reads the same bytes back (run_spimodes' `nopark` must-fire saw
+    that on tb_t0 12-06). CPOL is ONLY in SCK's level at each CS fall; CPHA is in which edge the
+    data is taken on (a decode at CPHA 0 must NOT give the same bytes: the non-vacuity).
+      mode_judge   SCK == 1 at EVERY CS fall (n CS falls, exactly or at least): CPOL 1
+      frames       sigrok `spi` at cpol 1 + the asked cpha over the CS frames: MOSI and MISO bytes
+      data_margin  every MOSI / MISO change inside a CS frame, in cycles from the nearest SCK rise
+    """
+    #: board pins (the W25Q sheet's routing: bench_feed's table [PP 9, PP 10, PP 11, -, IN 0])
+    SCK, MOSI, CS, MISO = 0, 1, 2, 4
+    #: run_spiflash / run_spimodes' dump layout <- board pin (sigrok: clk 0, mosi 1, miso 2, cs 3)
+    RUNNER = {0: 0, 1: 1, 2: 4, 3: 2}
+
+    @classmethod
+    def cs_falls(cls, dump):
+        """-> [(cycle, SCK at that cycle, cycles SCK had been high before it)] at every CS fall"""
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        out, prev, hi_since = [], None, None
+        for k, b in enumerate(raw):
+            sck, cs = (b >> cls.SCK) & 1, (b >> cls.CS) & 1
+            if prev == 1 and cs == 0:
+                out.append((k, sck, (k - hi_since) if (sck and hi_since is not None) else 0))
+            if sck and hi_since is None:
+                hi_since = k
+            elif not sck:
+                hi_since = None
+            prev = cs
+        return out
+
+    @classmethod
+    def mode_judge(cls, dump, n_want=None, n_min=1):
+        """CPOL 1: SCK high at every CS fall -> (problems, details)"""
+        cf = cls.cs_falls(dump)
+        lv = [s for _k, s, _h in cf]
+        p = []
+        if n_want is not None and len(cf) != n_want:
+            p.append("%d CS falls, want %d" % (len(cf), n_want))
+        elif len(cf) < n_min:
+            p.append("%d CS falls, want >= %d" % (len(cf), n_min))
+        low = [i for i, s in enumerate(lv) if s != 1]
+        if low:
+            p.append("MODE: SCK low at CS fall(s) %s of %d (CPOL 0 there: not mode 3)" % (low[:6], len(lv)))
+        hi = [h for _k, s, h in cf if s]
+        return p, dict(cs_falls=len(cf), sck_at_cs_fall="".join(map(str, lv)),
+                       sck_high_before_cs_fall_min_cycles=min(hi) if hi else None)
+
+    @classmethod
+    def data_margin(cls, dump):
+        """the SAMPLING POINT, off the pins: inside every CS-low frame, the cycles from each MOSI / MISO
+        change to the nearest SCK RISE (the edge both modes 0 and 3 sample on). -> (min cycles or
+        None, rises seen). A clean CPHA-1 waveform changes its data at the falls, half a period
+        (30 cycles at 1 MHz) from any rise."""
+        with open(dump, "rb") as fh:
+            raw = fh.read()
+        rises, chg, prev = [], [], None
+        for k, b in enumerate(raw):
+            if prev is not None and not (b >> cls.CS) & 1 and not (prev >> cls.CS) & 1:
+                if (b >> cls.SCK) & 1 and not (prev >> cls.SCK) & 1:
+                    rises.append(k)
+                if ((b ^ prev) >> cls.MOSI) & 1 or ((b ^ prev) >> cls.MISO) & 1:
+                    chg.append(k)
+            prev = b
+        if not rises or not chg:
+            return None, len(rises)
+        import bisect
+        m = None
+        for c in chg:
+            i = bisect.bisect_left(rises, c)
+            near = min(abs(c - rises[j]) for j in (i - 1, i) if 0 <= j < len(rises))
+            m = near if m is None else min(m, near)
+        return m, len(rises)
+
+    @classmethod
+    def frames(cls, rdump, cpha=1):
+        """sigrok `spi` (cpol 1, cpha `cpha`) over a dump ALREADY in the runner's layout (the callers'
+        remap(dump, ..., SpiMode3.RUNNER)) -> (rc, MOSI frames, MISO frames): one list of bytes per
+        CS-low frame (the decoder's mosi-/miso-transfer)"""
+        import t0_common as T
+        dec = "spi:clk=0:mosi=1:miso=2:cs=3:cpol=1:cpha=%d" % cpha
+        out, rc = [], 0
+        for ann in ("spi=mosi-transfer", "spi=miso-transfer"):
+            r, lines = T.sigrok(rdump, 4, dec, ann)
+            rc = rc or r
+            out.append([[int(w, 16) for w in l.split(":", 1)[1].split()] for l in lines
+                        if l.startswith("spi-1:")])
+        return rc, out[0], out[1]
+
+
+class SpiFlashM3:
+    """B1 IN MODE 3 (12-22): READ JEDEC ID on the W25Q128JV, the chip as an SPI master in mode 3 --
+    test/run_spimodes.py's image(3) unchanged (CS, 9Fh, three self-clocked SHIFTIN bytes, REARM),
+    which parks SCK HIGH with one LEVEL word before every CS fall (a self-clocked SHIFTIN leaves SCK
+    low, so without the word every select after the first would be CPOL 0). The B1 pins and rate:
+    SCK = uo_out[1], MOSI = uo_out[2], CS = uo_out[3], MISO = uio[0], d = 30 (1 MHz).
+    Judges: part_judges.spiflash_jedec (EF 40 18 every pass) and SpiMode3 (the mode, off the pins)."""
+    GEN = "run_spimodes"                # run_spimodes' generator id: the image is its image(3)
+    NAME = "spimodes_m3_bench.hex"
+    MODE = 3
+
+    @classmethod
+    def image(cls):
+        import run_spimodes as SM
+        return SM.image(3)
+
+
+class W25QDataM3(W25QData):
+    """B1b IN MODE 3 (12-22): W25QData's three phases (erase / program fresh bytes / status + SFDP +
+    read-back), every CS frame's park word raising SCK instead of lowering it, so SCK is HIGH at
+    every CS fall (CPOL 1); the data is taken on the rise as in mode 0 (CPHA 1 = the trailing edge
+    of an idle-high clock). Word for word W25QData's images otherwise (the same count: one park
+    word a frame), so the push schedule is the same program's.
+    ⚠ SCK AT CS RISE is not the idle level after a frame that ends on a SHIFTIN (status, SFDP, read:
+    the shift's collect phase leaves SCK low); frames ending on a SHIFT (WREN, erase, page program)
+    end high. Harmless: the part acts on CS rise only for the erase / program frames, which end on
+    a whole byte with SCK high. NO raise is added before CS rise: inside CS low it would be an
+    extra rising edge, and the part ignores a Page Program that does not end on a byte boundary."""
+    PHASES = {n + "_m3": v for n, v in W25QData.PHASES.items()}
+    MODE = 3
+
+    @classmethod
+    def image(cls, name):
+        m = P.SPI(cls.MOSI, cls.SCK, cls.CS, cls.MISO, cls.D, I.ORDER_MSB, nc_count=0, mode0=True)
+        frames = cls.PHASES[name][0]
+        acts, parks = [], 0
+        for a in m.transactions(frames, loop=False):
+            if a[0] == P.OP_LEVEL and a[1] == cls.SCK:
+                if a[2] != 0:
+                    raise ValueError("an SCK LEVEL other than the mode-0 park: %r" % (a,))
+                a = (a[0], a[1], 1) + tuple(a[3:])          # park HIGH: CPOL 1
+                parks += 1
+            acts.append(a)
+        if parks != len(frames):
+            raise ValueError("%s: %d park words for %d CS frames" % (name, parks, len(frames)))
+        lane0 = (cls.MOSI, cls.SCK, 1, cls.D, 0, 2 * cls.D, 3 * cls.D, I.ORDER_MSB)   # run_spiflash's
+        return T.image(P.words(acts), lane0, used={cls.MISO})
+
+    @classmethod
+    def wire_frames(cls, data):
+        """-> [(phase, [(out bytes, n_in)])]: every CS frame of the three phases, in order, the data
+        slots holding `data` (the run's bytes)"""
+        out = []
+        for name, (frames, feed, pos, _n) in cls.PHASES.items():
+            f = list(feed)
+            for i, k in enumerate(pos):
+                f[k] = data[i]
+            k, fr = 0, []
+            for n_out, n_in in frames:
+                fr.append((f[k:k + n_out], n_in))
+                k += n_out
+            out.append((name, fr))
+        return out
+
+    @classmethod
+    def wire_judge(cls, mosi, miso, data):
+        """THE WIRE, per CS frame (sigrok's MOSI / MISO bytes, one list a frame), against the phases:
+        the frames parse as whole phases (each frame's out bytes == the program's, its length == out
+        + in), and the part's answers on MISO: Status Register-1 BUSY (bit 0) = 0, SFDP's first four
+        bytes 53 46 44 50, the read == `data`. -> (problems, [the phases found, in order])"""
+        want = cls.wire_frames(list(data))
+        p, got, i = [], [], 0
+        while i < len(mosi):
+            hit = None
+            for name, fr in want:
+                if i + len(fr) <= len(mosi) and all(list(mosi[i + j][:len(o)]) == o for j, (o, _n) in enumerate(fr)):
+                    hit = (name, fr)
+                    break
+            if hit is None:
+                p.append("CS frame %d: MOSI %s starts no phase" % (i, " ".join("%02X" % b for b in mosi[i][:9])))
+                break
+            name, fr = hit
+            for j, (o, n_in) in enumerate(fr):
+                mo, mi = mosi[i + j], (miso[i + j] if i + j < len(miso) else [])
+                tag = "%s frame %d (%02X)" % (name, j, o[0])
+                if len(mo) != len(o) + n_in or len(mi) != len(o) + n_in:
+                    p.append("%s: %d MOSI / %d MISO bytes, want %d" % (tag, len(mo), len(mi), len(o) + n_in))
+                    continue
+                ib = list(mi[len(o):])
+                if o[0] == 0x05 and ib[0] & 1:
+                    p.append("%s: status %02X, BUSY" % (tag, ib[0]))
+                elif o[0] == 0x5A and tuple(ib[:4]) != cls.SFDP_SIG:
+                    p.append("%s: SFDP %s, want 53 46 44 50" % (tag, " ".join("%02X" % b for b in ib[:4])))
+                elif o[0] == 0x03 and ib != list(data):
+                    p.append("%s: read %s, wrote %s" % (tag, " ".join("%02X" % b for b in ib),
+                                                        " ".join("%02X" % b for b in data)))
+            got.append(name)
+            i += len(fr)
+        return p, got
+
+
 # ================================================================ I2S: PCM5102A tone, LOOPED
 class I2STone:
     """A CONTINUOUS TONE for the PCM5102A, in LOOP mode (audit #2, #16).
@@ -1801,6 +1998,247 @@ class SpiTargetM1(SpiTarget):
     MODE = 1
 
 
+class SpiTargetM2(SpiTarget):
+    """(12-23) THE 500 kHz MODE-2 PROGRAM (CPOL 1, CPHA 0): SpiTarget in mode 2 -- SCK idles HIGH; the chip
+    drives MISO bit 7 at the CS fall and every later bit at an SCK RISE (the trailing edge); both sides
+    sample at the FALL (the leading edge); MOSI captured. The Pico: spi_master.main('ok', spi_mode=2)
+    (its spi16_m2). Same bytes, schedule, pins as spitgt.
+    ⛔ THE CAPTURE DECIDES: a mode-2 image also reads byte-for-byte under a mode-0 master (its change edge
+    is then the master's sample edge, a few cycles of hold), so only the pins show the mode: SCK HIGH at
+    every CS fall (CPOL) and every data change half a period from the sample edges (CPHA): mode_judge."""
+    NAME = "bench_spitgt_m2.hex"
+    MODE = 2
+
+
+class SpiTargetM3(SpiTarget):
+    """(12-23) THE 500 kHz MODE-3 PROGRAM (CPOL 1, CPHA 1): SpiTarget in mode 3 -- SCK idles HIGH; no bit at
+    the CS fall; the chip drives each MISO bit at an SCK FALL (the leading edge); both sides sample at the
+    RISE; MOSI captured. The Pico: spi_master.main('ok', spi_mode=3) (its spi16_m3). Same bytes, schedule,
+    pins as spitgt. The capture decides, as SpiTargetM2 (mode_judge)."""
+    NAME = "bench_spitgt_m3.hex"
+    MODE = 3
+
+
+class B3bBench:
+    """(12-23, Nathan's go: option 1) B3b ON THE BENCH -- the five-lane CONTENTION image, test/b3b_a_image.hex
+    (make_smoke_image.build_b3b("a"), byte for byte), all five lanes running, SEVEN lines routed (the
+    switchboard has 8 board pins; b3b needs 11):
+      lane 0 SPI TARGET mode 0, MISO only (T_ext 1 MHz): SCK uio[4] <- AA20 (IN), CS uio[6] <- AB18 (IN),
+             MISO uio[7] -> AA18 (PP); the Pico 2 is the master at 1 MHz (fpga/bench/pico/b3b_peer.py,
+             spi_master's spi16), N transactions PERIOD apart from its trigger + D0: MISO A0+k, 50+k
+      lane 1 SPI MASTER 1 MHz, one 2-out / 1-in frame a loop: SCLK uo_out[1] -> J11 B20 (PP), CS uo_out[3]
+             -> AB22 (PP, also the Pico's TRIGGER); MOSI uo_out[2] unrouted; MISO uio[0] unrouted (reads 1:
+             every in-byte FF, as tb_spitgt's MISO held at 1)
+      lane 2 I2C address write: SCL uio[1], SDA uio[2] UNROUTED (the glue reads an unrouted uio input as 1:
+             the pull-ups; every ACK slot a NACK, as tb_spitgt's bus with no target)
+      lane 3 UART TX 115200: uo_out[0] -> AA21 (PP)
+      lane 4 UART RX 115200: uio[3] <- AB21 (IN; the board's 4.7k pull-up idles it high); the Pico sends
+             U_N frames back to back from its trigger + U_START, byte k = 0x20 + (37 k + 5) % 95
+    THE TRIGGER = lane 1's CS FIRST RISE: CS is low from before the release (the pad's pull-down) through
+    the lane's first frame (its first action drives CS low at once), so its first rise -- the end of
+    frame 1, a fixed frame length after the release -- is one unambiguous edge; the UART-tx line also
+    starts low (its start bit is the lane's first action) but its first rise depends on the byte's bits.
+    THE FEED (record + schedule): lanes 1-3 pop on their own clocks, so the switchboard simulation is run
+    once with only the prefill (+POPLOG: every consume, valid or not) and each later byte n of a queue
+    is pushed between pop n-2 (room) and pop n (its use), mid-way; queue 0 is the Pico's: spitgt's rule
+    (transaction k's bytes half a PERIOD before it)."""
+    GEN = "run_bench_core"
+    NAME = "bench_b3b_a.hex"
+    ARM = "a"
+    TRACKED = os.path.join("test", "b3b_a_image.hex")
+    #: board pin -> (mode, chip pin): J11 B20, J11 A20, AA20, AB21, AB18, AA18, AB22, AA21
+    TABLE = [("PP", 9), ("OFF", 0), ("IN", 4), ("IN", 3), ("IN", 6), ("PP", 7), ("PP", 11), ("PP", 8)]
+    #: the lines, by board pin
+    BOARD = dict(MSCLK=0, SCK=2, URX=3, CS=4, MISO=5, MCS=6, UTX=7)
+    SCK_HZ, SPIHALF = 1_000_000, 30
+    N, D0, PERIOD = 6, 60000, 60000             # the Pico's transactions: 1 ms after its trigger, 1 ms apart
+    U_START, U_N, U_GAP, U_T = 6000, 64, 0, 521
+    #: lane 3's bytes (judged off the wire, from the first)
+    MESSAGE = b"B3b: five lanes, UART tx under contention\r\n"
+    #: a push lands >= this many cycles after the pop that makes room, and its end + the 6-cycle
+    #: synchroniser window this many before the pop that takes it
+    PUSH_MARGIN = 40
+    #: the recording pass: its length (every pop the run's end needs) and its loop's period (one push per
+    #: queue: 4 x 14 cycles, every queue refilled long before its next consume)
+    REC_END, REC_LOOP = 420000, 70
+    #: the glue's settle after the mark (pe_bench_core ST_SETTLE): pops in it still need their byte
+    SETTLE = 256
+    PREFILL_ORDER = (1, 2, 3, 0)                # lane 1 pops first (~30 cycles in), the target last
+
+    @classmethod
+    def image(cls):
+        import make_smoke_image as M
+        import uart_spacing
+        img, _plan = uart_spacing.space(M.build_b3b(cls.ARM), ready=None)
+        with open(os.path.join(T.ROOT, cls.TRACKED), encoding="ascii") as fh:
+            tracked = bytes(int(x, 16) for x in fh.read().split())
+        if bytes(img) != tracked:
+            raise RuntimeError("build_b3b(%r) != the tracked %s" % (cls.ARM, cls.TRACKED))
+        return img
+
+    @classmethod
+    def table_bytes(cls):
+        mode = dict(OFF=0, IN=1, PP=2, OD=3)
+        return [(mode[m] << 4) | p for m, p in cls.TABLE]
+
+    @classmethod
+    def bench_plus(cls):
+        return ["+PEER=24", "+SPIHALF=%d" % cls.SPIHALF, "+SPID0=%d" % cls.D0, "+SPIPER=%d" % cls.PERIOD,
+                "+SPIN=%d" % cls.N, "+B3UN=%d" % cls.U_N, "+B3UGAP=%d" % cls.U_GAP, "+B3USTART=%d" % cls.U_START]
+
+    @classmethod
+    def miso(cls):
+        return [b for k in range(cls.N) for b in (0xA0 + k, 0x50 + k)]
+
+    @classmethod
+    def uart_rx_bytes(cls, n=None):
+        return [0x20 + (37 * k + 5) % 95 for k in range(cls.U_N if n is None else n)]
+
+    @classmethod
+    def qbyte(cls, q, n):
+        """queue q's n-th byte: 0 the MISO pattern; 1 the master's MOSI (unrouted: n); 2 the I2C address
+        byte (unrouted, NACKed: 0x10 + 2 n, a write); 3 the UART message, cyclically"""
+        if q == 0:
+            return cls.miso()[n]
+        if q == 1:
+            return n & 0xFF
+        if q == 2:
+            return (0x10 + 2 * n) & 0xFE
+        return cls.MESSAGE[n % len(cls.MESSAGE)]
+
+    @classmethod
+    def prefill(cls):
+        out, t = [], 3
+        for q in cls.PREFILL_ORDER:
+            for n in range(2):
+                out.append((t, q, cls.qbyte(q, n)))
+                t += 14
+        return out
+
+    @classmethod
+    def end(cls, trig):
+        """the mark: half a PERIOD after the last transaction's start"""
+        return trig + cls.D0 + (cls.N - 1) * cls.PERIOD + cls.PERIOD // 2
+
+    @classmethod
+    def schedule(cls, pops, trig, early=None):
+        """pops {queue: [consume rt]} (the recording) + the Pico's trigger rt -> (pushes [(off, queue, byte)],
+        problems, details). Queues 1-3: byte n >= 2 between pop n-2 + PUSH_MARGIN and pop n - PUSH_MARGIN -
+        14, aimed mid-way, for every pop up to the mark + SETTLE (and pushed before the mark); queue 0:
+        transaction k >= 1's two bytes at trig + D0 + k PERIOD - PERIOD / 2. Then every push >= 14 after
+        the one before (the glue's rule), still inside its window."""
+        end = cls.end(trig)
+        want = []                                   # (aim, lo, hi, queue, byte)
+        p = []
+        for q in (1, 2, 3):
+            pq = sorted(pops.get(q, []))
+            need = [t for t in pq if t <= end + cls.SETTLE]
+            if not pq or pq[-1] <= end + cls.SETTLE:
+                p.append("queue %d: the recording ends before the run's end needs (last pop %d)" % (q, pq[-1]))
+            for n in range(2, len(need)):
+                lo, hi = pq[n - 2] + cls.PUSH_MARGIN, min(pq[n] - cls.PUSH_MARGIN - 14, end - 14)
+                aim = (pq[n - 2] + pq[n]) // 2 if early is None else pq[n - 2] - early   # early: a must-fire's
+                want.append((aim, lo if early is None else 0, hi, q, cls.qbyte(q, n)))
+        for k in range(1, cls.N):
+            t = trig + cls.D0 + k * cls.PERIOD - cls.PERIOD // 2
+            # the room: transaction k-1 took its bytes PERIOD / 2 before; the use: transaction k, PERIOD / 2 after
+            want += [(t, t - cls.PERIOD // 2 + 2000, t + cls.PERIOD // 2 - 2000, 0, cls.miso()[2 * k]),
+                     (t + 14, t - cls.PERIOD // 2 + 2014, t + cls.PERIOD // 2 - 1986, 0, cls.miso()[2 * k + 1])]
+        want.sort()
+        pre = cls.prefill()
+        out, prev, worst = list(pre), pre[-1][0], None
+        for aim, lo, hi, q, b in want:
+            t = max(aim, lo, prev + 14, 3)
+            if t > hi:
+                p.append("queue %d: no room for a push in [%d, %d] (the feed is too dense there)" % (q, lo, hi))
+            m = min(t - lo, hi - t)
+            worst = m if worst is None else min(worst, m)
+            out.append((t, q, b))
+            prev = t
+        per_q = {q: sum(1 for _t, qq, _b in out if qq == q) for q in range(4)}
+        return out, p, dict(trigger=trig, end=end, pushes=len(out), per_queue=per_q, window_margin_min=worst)
+
+
+#: (12-23) the SPI-target sampling margin's floor, as a fraction of the SCK period: a clean waveform changes
+#: its data at the change edges, half a period from every sample edge (the chip's MISO a few cycles later);
+#: the wrong CPHA (or a change edge on the sample edge) puts a change within the chip's latency of one
+SPITGT_MARGIN_FRAC = 0.25
+
+
+def _lv(ts, l0, t):
+    """the level of an edge list (sorted times, initial level l0) at time t (an edge AT t counts)"""
+    import bisect
+    return l0 ^ (bisect.bisect_right(ts, t) & 1)
+
+
+def spitgt_mode_judge(S, ed, tick_s):
+    """(12-23) THE MODE OFF THE PINS of an SPI-target run (SpiTarget classes; shared by the switchboard arm
+    on its dump and fpga/host/capture_judge.py on a DSLogic capture). ed: {"SCK", "MOSI", "CS", "MISO":
+    (sorted edge times in ticks, the initial level)}; tick_s: seconds a tick.
+      CPOL    SCK == S.MODE >> 1 at EVERY CS fall
+      CPHA    the sample edges (rises in modes 0 / 3, falls in 1 / 2): every MOSI / MISO change strictly
+              inside a CS-low frame >= SPITGT_MARGIN_FRAC of the period from the nearest sample edge of its
+              frame (the data was stable where it was taken; the wrong CPHA changes it AT the sample edge)
+    -> (problems, details)"""
+    cpol, cpha = S.MODE >> 1, S.MODE & 1
+    cs_t, cs0 = ed["CS"]
+    sck_t, sck0 = ed["SCK"]
+    frames = []
+    for i, t in enumerate(cs_t):
+        if _lv(cs_t, cs0, t) == 0:
+            nxt = [u for u in cs_t[i + 1:] if _lv(cs_t, cs0, u) == 1]
+            frames.append((t, nxt[0] if nxt else None))
+    lv = [_lv(sck_t, sck0, f) for f, _r in frames]
+    want_dir = 1 if S.MODE in (0, 3) else 0
+    p, margin, nsmp = [], None, []
+    for f, r in frames:
+        r = float("inf") if r is None else r
+        smp = [t for t in sck_t if f < t < r and _lv(sck_t, sck0, t) == want_dir]
+        nsmp.append(len(smp))
+        for k in ("MOSI", "MISO"):
+            for c in ed[k][0]:
+                if f < c < r and smp:
+                    m = min(abs(c - x) for x in smp)
+                    margin = m if margin is None else min(margin, m)
+    per = 1.0 / S.SCK_HZ
+    det = dict(mode=S.MODE, cpol=cpol, cpha=cpha, cs_falls=len(frames), sck_at_cs_fall="".join(map(str, lv)),
+               sample_edge="rise" if want_dir else "fall",
+               data_margin_ns=None if margin is None else round(margin * tick_s * 1e9, 1),
+               margin_floor_ns=round(SPITGT_MARGIN_FRAC * per * 1e9, 1))
+    if not frames:
+        p.append("MODE: no CS fall")
+    bad = [i for i, x in enumerate(lv) if x != cpol]
+    if bad:
+        p.append("MODE: SCK %d at CS fall(s) %s of %d, want CPOL %d (not mode %d)"
+                 % (1 - cpol, bad[:6], len(lv), cpol, S.MODE))
+    if frames and (margin is None or margin * tick_s < SPITGT_MARGIN_FRAC * per):
+        p.append("MARGIN: a data change %s ns from an SCK %s (the mode-%d sample edge), want >= %s ns: the data "
+                 "moved where it is taken (the wrong CPHA)" % (det["data_margin_ns"], det["sample_edge"], S.MODE,
+                                                               det["margin_floor_ns"]))
+    return p, det
+
+
+def spitgt_dump_edges(dump, pins):
+    """a tb_bench_core dump (one byte a cycle, bit i = board pin i) -> {name: (edge cycles, initial level)}
+    for pins {name: board pin}"""
+    with open(dump, "rb") as fh:
+        raw = fh.read()
+    out = {}
+    for name, b in pins.items():
+        if not raw:
+            out[name] = ([], 0)
+            continue
+        l0 = (raw[0] >> b) & 1
+        ts, prev = [], l0
+        for k, x in enumerate(raw):
+            v = (x >> b) & 1
+            if v != prev:
+                ts.append(k)
+                prev = v
+        out[name] = (ts, l0)
+    return out
+
+
 # ================================================================ USB device pins (HW-3)
 class UsbPins:
     """HW-3 USB KEYBOARD through the switchboard -- the GLUE's promises (fpga/sim/run_fpga_usb.py's,
@@ -2033,4 +2471,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

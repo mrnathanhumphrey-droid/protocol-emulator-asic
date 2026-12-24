@@ -399,8 +399,39 @@ PART = {
     "ina233": dict(part_judge="ina233"),
     "spitgt": dict(part_judge="spi_target"),
     "spitgt_1m": dict(part_judge="spi_target_miso"), "spitgt_m1": dict(part_judge="spi_target"),
+    # (12-22) SPI master MODE 3 on the W25Q128JV: the mode-0 programs' part judges, unchanged
+    "spiflash_m3": dict(expect_pc="EF 40 18 EF 40 18 EF 40 18", part_judge="spiflash_jedec"),
+    "w25q_m3": dict(part_judge="w25q_data"),
+    # (12-23) SPI target modes 2 / 3: spitgt's part judge (the PC's MOSI bytes), unchanged
+    "spitgt_m2": dict(part_judge="spi_target"), "spitgt_m3": dict(part_judge="spi_target"),
+    # (12-23) B3b on the bench: the PC stream's four RX lanes, told apart by value (part_judges.b3b_rx)
+    "b3b": dict(part_judge="b3b_rx"),
     "can_frames": dict(part_judge="can_rx"),
 }
+
+#: (12-22) THE CAPTURE DECIDES: programs whose chip record cannot show what the run is for. The
+#: W25Q128JV answers in mode 0 AND mode 3 (datasheet rev F 6.1.1), so a mode-3 program that lost its
+#: park word reads the same bytes: only SCK at every CS fall, off the DSLogic capture, is the mode.
+#: `export` writes the reason into config.json; `run` then records verdict PENDING-CAPTURE (chip_verdict
+#: PASS) instead of PASS, and only fpga/host/capture_judge.py attaching a JUDGED capture sets PASS / FAIL
+#: (capture_judge.top_verdict).
+CAPTURE_REQUIRED = {
+    "spiflash_m3": "SPI mode 3 is proved only off the pins: SCK = 1 at every CS fall (the W25Q reads mode 0 "
+                   "too); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+    "w25q_m3": "SPI mode 3 is proved only off the pins: SCK = 1 at all 8 CS falls of the three phases (the "
+               "W25Q reads mode 0 too); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+    # (12-23) a mode-2 / mode-3 target image also reads its bytes under a mode-0 / mode-1 master (its change
+    # edge is then the master's sample edge), and the chip's record holds MOSI only: the capture decides
+    "spitgt_m2": "SPI mode 2 is proved only off the pins: SCK = 1 at every CS fall and every data change >= 1/4 "
+                 "period from the SCK falls (the sample edge); fpga/host/capture_judge.py on the DSLogic capture "
+                 "decides PASS",
+    "spitgt_m3": "SPI mode 3 is proved only off the pins: SCK = 1 at every CS fall and every data change >= 1/4 "
+                 "period from the SCK rises (the sample edge); fpga/host/capture_judge.py on the DSLogic capture "
+                 "decides PASS",
+    "b3b": "the SPI target's MISO, the SPI master's frames and the UART tx bytes are judged only off the pins (the "
+           "PC gets lane 4's bytes and the FF fill); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+}
+PENDING = "PENDING-CAPTURE"
 
 #: (12-15) THE FAULT RUNS: per program, the `run --fault NAME` names and the cfg flags each sets
 #: for the part judge (fpga/host/part_judges.py reads them). The names are the PEER's own mode
@@ -564,6 +595,8 @@ def cmd_export(a):
         cfg["faults"] = FAULTS[a.prog]
     if a.prog in SETUP:
         cfg["setup"] = SETUP[a.prog]
+    if a.prog in CAPTURE_REQUIRED:                     # (12-22) the capture decides PASS
+        cfg["capture_required"] = CAPTURE_REQUIRED[a.prog]
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2)
         fh.write("\n")
@@ -853,6 +886,8 @@ def cmd_run(a):
         pc = b"".join(pcs)
         cfg["_phase_pc"] = pcs if len(phases) > 1 else None
         rec.update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
+        # (12-23) the run's status for a part judge that needs it (b3b_rx: RX-drop, bit 6)
+        cfg["_status"] = rb["status"] if rb is not None else st
         if not a.dry_run:
             jp, jd = part_verdict(cfg, pc, a.loop)
             probs += jp
@@ -865,13 +900,19 @@ def cmd_run(a):
         L.close()
     rec.update(problems=probs, verdict="DRY-RUN" if a.dry_run else ("PASS" if not probs else "FAIL"),
                frames=L.log if a.dry_run else None)
+    if cfg.get("capture_required"):
+        # (12-22) the chip record cannot show the run's point: PASS waits for the judged capture
+        rec["capture_required"] = cfg["capture_required"]
+        if rec["verdict"] == "PASS":
+            rec.update(chip_verdict="PASS", verdict=PENDING)
+            print("  chip PASS; %s: %s" % (PENDING, cfg["capture_required"]))
     for x in probs:
         print("  *** " + x)
     print("BENCH-RUN: %s" % rec["verdict"])
     if a.record and not a.dry_run:
         write_record(a.record, rec)
         print("  record: %s" % rel(a.record))
-    return 0 if rec["verdict"] in ("PASS", "DRY-RUN") else 1
+    return 0 if rec["verdict"] in ("PASS", "DRY-RUN", PENDING) else 1
 
 
 def pitw_verdict(L, cfg, rec):
@@ -1136,6 +1177,17 @@ def selftest():
     with open(os.path.join(PROGS_DIR, "usb", "config.json"), encoding="utf-8") as fh:
         uc = json.load(fh)
     assert uc.get("loop") is True and uc.get("loop_period_cycles"), "B17 usb is not a LOOP config"
+    # (12-22) SPI mode 3: the mode-0 programs' part rules, and the exported configs say the capture decides
+    for m3, m0 in (("spiflash_m3", "spiflash"), ("w25q_m3", "w25q"), ("spitgt_m2", "spitgt"), ("spitgt_m3", "spitgt")):
+        assert PART[m3] == PART[m0], (m3, "not the mode-0 program's part rule")
+        with open(os.path.join(PROGS_DIR, m3, "config.json"), encoding="utf-8") as fh:
+            c3 = json.load(fh)
+        assert c3.get("capture_required") == CAPTURE_REQUIRED[m3], (m3, "config without capture_required")
+        assert c3.get("part_judge") == PART[m3]["part_judge"] and c3.get("expect_pc") == PART[m3].get("expect_pc"), m3
+    with open(os.path.join(PROGS_DIR, "b3b", "config.json"), encoding="utf-8") as fh:
+        cb = json.load(fh)
+    assert cb.get("capture_required") == CAPTURE_REQUIRED["b3b"] and cb.get("part_judge") == "b3b_rx", "b3b config"
+    assert cb["pushes"] < 1024 and [m for m, _p in cb["table"]].count("OFF") == 1, "b3b: the feed / 7 routed lines"
     print("BENCH-HOST selftest: ok")
     return 0
 

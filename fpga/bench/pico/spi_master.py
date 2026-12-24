@@ -30,6 +30,15 @@
 #             sides sample on the FALL; the target drives MISO at the rise).
 #   e.g. main('ok', sck_hz=1_000_000) (the 1 MHz mode-0 witness), main('ok', spi_mode=1) (500 kHz
 #   mode 1). The print keeps `SCK <n> Hz` (spi_premise.witness() reads the rate from this log).
+# ⭐ 12-23 (desk-written, NOT RUN): spi_mode= 2 (spi16_m2: CPOL 1, CPHA 0 -- spi16 with SCK inverted:
+#   idles HIGH, bit 15 on MOSI before CS, both sides sample on the FALL, MOSI changes on the rise) |
+#   3 (spi16_m3: CPOL 1, CPHA 1 -- spi16_m1 inverted: idles HIGH, MOSI changes on the FALL, both sides
+#   sample on the RISE). SCK is HIGH at every CS fall (sideset_init OUT_HIGH; every non-bit word
+#   side 1). Same preamble, so the same t_CSS (to the first edge, a FALL in modes 2 / 3). The chip
+#   images: spitgt_m2 / spitgt_m3. Modes 0 / 1 (spi16, spi16_m1) are unchanged.
+# ⭐ 1 MHz note (12-23 runs 2 / 3): at the default 150 MHz the 1 MHz divider is 37.5 (fractional) and
+#   the capture saw SCK low 490 ns / a 996 ns period; `machine.freq(160_000_000)` before main() makes
+#   it exact (160 MHz / 4 MHz = 40).
 # t_CSS (CS fall -> the first SCK edge, a RISE in both modes; premises.PICO_SPI_TCSS): the CPU drops
 #   CS; the SM's `wait` passes on its next tick (0-1 SM cycle + the 2-clock input synchroniser),
 #   `nop [7]` takes 8 more, the bit loop's first word raises SCK on the 9th: t_CSS = 9-10 SM cycles
@@ -74,11 +83,45 @@ def spi16_m1():
     push(block)            .side(0)
 
 
+@rp2.asm_pio(out_init=rp2.PIO.OUT_LOW, sideset_init=rp2.PIO.OUT_HIGH,
+             out_shiftdir=rp2.PIO.SHIFT_LEFT, in_shiftdir=rp2.PIO.SHIFT_LEFT)
+def spi16_m2():
+    # MODE 2 (CPOL 1, CPHA 0): spi16 with every side-set inverted -- SCK idles HIGH
+    pull(block)            .side(1)
+    set(x, 15)             .side(1)
+    out(pins, 1)           .side(1)        # bit 15 on MOSI BEFORE CS falls
+    wait(0, gpio, 17)      .side(1)        # CS = GP17
+    nop()                  .side(1)[7]     # tCSS margin (as spi16)
+    label("bit")
+    in_(pins, 1)           .side(0)[1]     # SCK falls: sample MISO (mode 2)
+    out(pins, 1)           .side(1)        # SCK rises: the next MOSI bit
+    jmp(x_dec, "bit")      .side(1)
+    push(block)            .side(1)
+
+
+@rp2.asm_pio(out_init=rp2.PIO.OUT_LOW, sideset_init=rp2.PIO.OUT_HIGH,
+             out_shiftdir=rp2.PIO.SHIFT_LEFT, in_shiftdir=rp2.PIO.SHIFT_LEFT)
+def spi16_m3():
+    # MODE 3 (CPOL 1, CPHA 1): spi16_m1 with every side-set inverted -- SCK idles HIGH
+    pull(block)            .side(1)
+    set(x, 15)             .side(1)
+    wait(0, gpio, 17)      .side(1)        # CS = GP17
+    nop()                  .side(1)[7]     # tCSS margin (as spi16)
+    label("bit")
+    out(pins, 1)           .side(0)[1]     # SCK falls: the next MOSI bit (mode 3: change on the fall)
+    in_(pins, 1)           .side(1)        # SCK rises: sample MISO (the target drove it at the fall)
+    jmp(x_dec, "bit")      .side(1)
+    push(block)            .side(1)
+
+
+PROGS = {0: spi16, 1: spi16_m1, 2: spi16_m2, 3: spi16_m3}
+
+
 def main(mode="ok", timeout_s=30, sck_hz=None, spi_mode=0):
     if sck_hz is None:
         sck_hz = 2_000_000 if mode == "fast" else 500_000
-    if spi_mode not in (0, 1):
-        print("SPI-MASTER: spi_mode %r (0 or 1)" % (spi_mode,))
+    if spi_mode not in PROGS:
+        print("SPI-MASTER: spi_mode %r (0, 1, 2 or 3)" % (spi_mode,))
         return
     cs = Pin(CS, Pin.OUT, value=1)
     # RP2350 erratum E9 (12-15, measured on this bench): a GPIO input that was driven high keeps
@@ -89,11 +132,11 @@ def main(mode="ok", timeout_s=30, sck_hz=None, spi_mode=0):
     ready = Pin(READY, Pin.IN)
     # in_base: Pin(MISO, Pin.IN), not Pin(MISO): a bare Pin(id) leaves the pad as it was, and on the
     # RP2350 a pad nobody configured since reset has its input isolated (the PIO would read 0s)
-    sm = rp2.StateMachine(0, spi16_m1 if spi_mode else spi16, freq=4 * sck_hz, out_base=Pin(MOSI),
+    sm = rp2.StateMachine(0, PROGS[spi_mode], freq=4 * sck_hz, out_base=Pin(MOSI),
                           sideset_base=Pin(SCK), in_base=Pin(MISO, Pin.IN))
     sm.active(1)
     print("SPI-MASTER mode %s: SCK %d Hz (SM at %d Hz, 4 cycles a bit)%s"
-          % (mode, sck_hz, 4 * sck_hz, ", SPI mode 1" if spi_mode else ""))
+          % (mode, sck_hz, 4 * sck_hz, (", SPI mode %d" % spi_mode) if spi_mode else ""))
     t_end = time.ticks_add(time.ticks_ms(), timeout_s * 1000)
     while ready.value():                     # a LOW first: a fresh run's READY rise
         if time.ticks_diff(t_end, time.ticks_ms()) < 0:
