@@ -82,7 +82,7 @@ C_OCCUPANCY = 2          # svc_cycles/svc_jobs, test/cj_measured.txt
 # a MATCH rather than as a declared variant.
 C_SPACING = C_SHIPPED    # btbmin, test/run_csat.py arms S and T
 C_SAT_RECIPE = "test/run_csat.py"
-C_SAT_PREREG = "docs/PREREG_C_SAT.md"
+C_SAT_PREREG = "docs/dev/PREREG_C_SAT.md"
 C_SAT_BTB = 32677        # back-to-back spacings across the four arms
 
 # ---------------------------------------------------------------------------

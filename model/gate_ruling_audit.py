@@ -353,10 +353,13 @@ ID_RE = re.compile(r"\b(1\.6[a-z]|1\.[0-9]|F[1-9]|N[0-9][a-z]?|D[12])\b")
 def scrape_ids():
     """The ruling-identifier universe, from docs/ -- so coverage is measured."""
     seen = collections.Counter()
-    for fn in sorted(os.listdir(DOCS)):
-        if not fn.endswith(".md"):
+    # every .md under docs/, docs/dev/ included (the design record moved there for the
+    # submission; a top-level listdir would silently shrink this coverage count)
+    paths = sorted(os.path.join(d, fn) for d, _sub, fns in os.walk(DOCS) for fn in fns)
+    for path in paths:
+        if not path.endswith(".md"):
             continue
-        with open(os.path.join(DOCS, fn), encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             for m in ID_RE.finditer(fh.read()):
                 seen[m.group(1)] += 1
     return seen

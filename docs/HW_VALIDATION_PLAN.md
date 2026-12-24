@@ -6,7 +6,7 @@ one to-do for the hardware arc, and **section 6 is THE status table**: docs/HW_B
 docs/V2_PLAN.md's HW rows point here instead of keeping their own state (audit #12).
 
 Sources: docs/HW_BENCH.md (parts, pins, test list, §9 the generated wiring sheets),
-docs/BENCH_SWITCHBOARD.md (the switchboard), docs/FPGA_BRINGUP.md (build records),
+docs/dev/BENCH_SWITCHBOARD.md (the switchboard), docs/dev/FPGA_BRINGUP.md (build records),
 fpga/sim/bench_progs.py (the programs adapted to the real parts), test/run_*.py (the Track 0
 programs and their judges), fpga/host/part_judges.py (the real part's pass rules).
 

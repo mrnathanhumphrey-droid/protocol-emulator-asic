@@ -18,7 +18,7 @@
 > exported program is §9, generated from its config by `fpga/host/wiring.py`.
 
 Agent 2's hardware lane (Nathan 12-07: Lean list first, then hardware). Written 2026-12-08 from Nathan's
-parts list and the v1 bench record. Build commands and the timing log stay in [FPGA_BRINGUP.md](FPGA_BRINGUP.md);
+parts list and the v1 bench record. Build commands and the timing log stay in [FPGA_BRINGUP.md](dev/FPGA_BRINGUP.md);
 this file is what is on the bench, how it is wired, and the order it is used in.
 
 **Nothing on silicon yet.** Every hardware result so far is the FPGA prototype running the chip's RTL
@@ -69,7 +69,7 @@ The PA100T-EDU has no general GPIO header. What is free:
 | **J12** LCD FPC40, 0.5 mm | many IO | - | unread lead: needs an FPC40 breakout and a schematic read before use |
 
 So J11 + SD = 8 external IO. ~~Each protocol gets its own bitstream variant~~ -- superseded 12-09: ONE
-switchboard bitstream routes any chip pin to any of the 8 (docs/BENCH_SWITCHBOARD.md).
+switchboard bitstream routes any chip pin to any of the 8 (docs/dev/BENCH_SWITCHBOARD.md).
 
 ## 4. Wiring per bitstream
 
