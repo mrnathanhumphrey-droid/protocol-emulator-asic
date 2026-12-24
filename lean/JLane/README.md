@@ -48,7 +48,7 @@ superseded by the `_t` closures.
 `z` to `y`'s window whenever `K y + Rr z ≤ G y z`; at a spacing of 20 that
 needs `d ≥ 29` with one decision per window, or `d ≥ 26` with two, so the
 closure of record cannot certify a program at D* = 20. `K6Edf.lean` counts by
-the RTL's EDF instead (contract `edf_order`, owed): a decision made while `y`
+the RTL's EDF instead (contract `edf_order`, its must-fire present): a decision made while `y`
 is ready with a valid head has a deadline no later than `y`'s, so `z` is
 charged only for jobs inside a window-independent interval. `DStarK6.lean`
 then states D* on the run of record. What it does not discharge: the
@@ -122,10 +122,10 @@ The closures of record rest on these 16 contracts:
 | `slot_below_usb_rx` | Only USB receive outranks the slot. | present: `M_SLOT_OVER_USB` (and `M_SLOT_BELOW_BR1`), caught by the engine's SLOTUSB assertion |
 | `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | present: `M_SLOT_PAST_NPF`, caught by the engine's SLOTNPF assertion |
 
-Across all 31 contracts in the file, 29 must-fires are present and 2 are owed
-(`edf_order` and `slot_owe`, added with the D* work). The six
+Across all 31 contracts in the file, every must-fire is present. The eight
 contracts that had no RTL-side check of their own (`K7`, `disp_released_only`,
-`pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`) are checked by
+`pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`, and the D* work's
+`edf_order` and `slot_owe`) are checked by
 `test/run_contracts.py`: a monitor beside the bench (`test/contract_mon.v`) or
 the K6 model replay, each with a planted fault built into a scratch copy of the
 engine (or, for `disp_released_only`, forced from the monitor), with no change

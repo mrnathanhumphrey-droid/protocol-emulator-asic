@@ -396,7 +396,11 @@ RTL_CONTRACTS = {
         "lean": "premise hedf (K6Edf.EdfLe) of K6Edf.closeA_joint_rel_edf / wb_closeA_D_rel_edf / "
                 "head_rel_K6_edf and DStarK6.dstar_k6 / dstar20_k6; satisfiable with (b') / "
                 "names-ready / hwin by DStarK6.edf_sched_sat",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_EDF_LATER (the argmin tree's lane 1 / lane 0 compare inverted, a
+        # later-deadline pick), a scratch copy of pe_engine; test/contract_mon.v EDFORDER (the
+        # serial argmin over `ready` of l_timestamp + l_d - now, recomputed, ties to the lowest
+        # index) reports it; S_EDF_TIE_FLIP (every compare <=) too -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_EDF_LATER"}},
     # a2/dstar (12-24, Wourt ask 1): PROPOSAL -- the owed-word counter the slot count rests on
     "slot_owe": {
         "what": "PROPOSED. The requester names lane u only while sq_n[u] != 0 (pe_engine.v 3592, "
@@ -408,7 +412,11 @@ RTL_CONTRACTS = {
                 "Must-fire (owed): a planted refill of sq_n other than at an ARM capture, caught",
         "lean": "premise hstep of K6SlotCount.pot_count / slot_issues_le (the potential's step), "
                 "feeding K6SlotCharge.hB_of_counts's hNS through slotCnt_le_sum",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_SLOT_OWE_NODEC (a capture no longer takes an owed word off sq_n), a
+        # scratch copy of pe_engine; test/contract_mon.v SLOTOWE (a shadow sq_n from the capture /
+        # timeout / flush / reset events) and SLOTCNT (slot issues <= 2 x ARM captures) report it
+        # -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_SLOT_OWE_NODEC"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL

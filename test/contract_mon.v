@@ -1,4 +1,4 @@
-// contract_mon.v -- SIX RTL CONTRACTS, WATCHED FROM THE TEST SIDE (12-24; model/rtl_contracts.py)
+// contract_mon.v -- EIGHT RTL CONTRACTS, WATCHED FROM THE TEST SIDE (12-24; model/rtl_contracts.py)
 //
 // A second top-level beside a bench (iverilog -s <tb> -s contract_mon), reading the engine
 // hierarchically through `CMON_ENG` (the runner passes -DCMON_ENG=<tb>.dut.u_eng), so no bench
@@ -22,6 +22,8 @@
 //   K7        one fetch pointer per lane: judged by the ENGINE's own SLOTORD assertion (the head
 //             holds the word at the lane's PC); this monitor counts its window -- second fetches
 //             (a slot fetch issued with the spare full, `pb`), which read the shared pointer.
+//
+//   EDFORDER / SLOTOWE / SLOTCNT  edf_order and slot_owe (a2/dstar): see their block below.
 //
 // NON-VACUITY: one summary line at the end of every run,
 //   CMON dec=<n> cont=<n> ftarm=<n> eiss=<n> nsw=<n> nswiss=<n> slot=<n> second=<n> hwait=<n>
@@ -68,6 +70,9 @@ module contract_mon;
     if ($bits(`CMON_ENG.paddr) != AW)
       $display("*** ASSERT contract_mon CMON: address width %0d, the engine's is %0d", AW,
                $bits(`CMON_ENG.paddr));
+    if ($bits(`CMON_ENG.l_d[0]) != 8)
+      $display("*** ASSERT contract_mon CMON: D_sched width 8, the engine's is %0d",
+               $bits(`CMON_ENG.l_d[0]));
     if ($bits(`CMON_ENG.now) != TSW)
       $display("*** ASSERT contract_mon CMON: timestamp width %0d, the engine's is %0d", TSW,
                $bits(`CMON_ENG.now));
@@ -181,7 +186,100 @@ module contract_mon;
     end
     pst_q = pst;
   end
-  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d",
+  // ======================================================================== (12-24, a2/dstar)
+  // EDFORDER  edf_order (Lean hedf): at a decision cycle, the winner is the serial argmin over
+  //           `ready` of key = l_timestamp + l_d - now (TS_W bits, unsigned, the RTL's offset
+  //           form), ties to the LOWEST index. Recomputed here from l_timestamp / l_d / now, not
+  //           read from key_q. "later" = the winner's key exceeds the argmin's (the contract's
+  //           <= broken); "tie" = equal keys, a higher index named (the RTL's tie rule broken).
+  // SLOTOWE   slot_owe: a shadow of each lane's owed-word count sq_n, stepped from the events --
+  //           an ARM capture (cap_raise, not killed) sets 2, any other filed capture of the
+  //           lane takes 1 off (floor 0), an FT timeout pick or an FT edge flush clears it,
+  //           reset clears it -- compared with the engine's sq_n every cycle.
+  // SLOTCNT   slot_owe's consequence (K6SlotCount.slot_issues_le): from reset, a lane's slot
+  //           fetches (issued behind a valid head by the requester) never exceed 2 x its ARM
+  //           captures.
+  // counts: edfc = decisions with two or more ready lanes, edft = ... of which the least key
+  //         is tied, raise = ARM captures, siss = slot issues, owe = cycles with some sq_n != 0
+  function [TSW-1:0] ekey(input integer l);
+    ekey = (`CMON_ENG.l_timestamp[l] + {{(TSW-8){1'b0}}, `CMON_ENG.l_d[l]}) - `CMON_ENG.now;
+  endfunction
+  integer n_edfc = 0, n_edft = 0, n_raise = 0, n_siss = 0, n_owe = 0;
+  integer v_edf = 0, v_owe = 0, v_cnt = 0;
+  integer k, bi, nmin;
+  reg [TSW-1:0] bk, kk;
+  reg [1:0]     sh [0:NL-1];
+  reg           sh_v = 1'b0;
+  integer       c_raise [0:NL-1], c_siss [0:NL-1];
+  reg [2:0]     pst_e = 3'd7;
+  reg [NL-1:0]  hv_e = {NL{1'b0}};
+  reg [4:0]     rdy;
+  initial for (k = 0; k < NL; k = k + 1) begin sh[k] = 2'd0; c_raise[k] = 0; c_siss[k] = 0; end
+
+  always @(negedge `CMON_ENG.clk) begin
+    if (`CMON_ENG.rst_n !== 1'b1) begin
+      for (k = 0; k < NL; k = k + 1) begin sh[k] = 2'd0; c_raise[k] = 0; c_siss[k] = 0; end
+      sh_v = 1'b1;
+    end else if (`CMON_ENG.ck_live === 1'b1) begin
+      // ---- EDFORDER
+      rdy = `CMON_ENG.ready;
+      if (dec) begin
+        bi = -1; nmin = 0; bk = {TSW{1'b0}};
+        for (k = 0; k < NL; k = k + 1)
+          if (rdy[k] === 1'b1) begin
+            kk = ekey(k);
+            if (bi < 0 || kk < bk) begin bi = k; bk = kk; nmin = 1; end
+            else if (kk == bk) nmin = nmin + 1;
+          end
+        if ((rdy[0] + rdy[1] + rdy[2] + rdy[3] + rdy[4]) >= 2) n_edfc = n_edfc + 1;
+        if (nmin >= 2) n_edft = n_edft + 1;
+        if (bi >= 0 && win != bi) begin
+          v_edf = v_edf + 1;
+          $display("*** ASSERT contract_mon EDFORDER: the dispatcher named lane %0d (key %0d), the EDF argmin is lane %0d (key %0d) -- %0s, ready %b, at %0t",
+                   win, ekey(win), bi, bk, (ekey(win) == bk) ? "a tie to a higher index" : "a later deadline",
+                   rdy, $time);
+        end
+      end
+      // ---- SLOTOWE: compare the shadow (stepped last cycle) with the engine
+      if (sh_v)
+        for (k = 0; k < NL; k = k + 1)
+          if (`CMON_ENG.sq_n[k] !== sh[k]) begin
+            v_owe = v_owe + 1;
+            $display("*** ASSERT contract_mon SLOTOWE: lane %0d owes %0d slot word(s), the capture / flush events give %0d, at %0t",
+                     k, `CMON_ENG.sq_n[k], sh[k], $time);
+            sh[k] = `CMON_ENG.sq_n[k];
+          end
+      for (k = 0; k < NL; k = k + 1) if (sh[k] != 2'd0) begin n_owe = n_owe + 1; k = NL; end
+      // ---- SLOTCNT: a slot issue (P_SCAN -> P_REQ by the requester: branch 1's issue needs an
+      //      empty head, the requester's a valid one, read at the scan)
+      if (go && (pst == P_REQ) && (pst_e == P_SCAN) && (`CMON_ENG.pbr1 === 1'b1) && hv_e[pl]) begin
+        n_siss = n_siss + 1;
+        c_siss[pl] = c_siss[pl] + 1;
+        if (c_siss[pl] > 2 * c_raise[pl]) begin
+          v_cnt = v_cnt + 1;
+          $display("*** ASSERT contract_mon SLOTCNT: lane %0d's slot fetch %0d after only %0d ARM capture(s), at %0t",
+                   pl, c_siss[pl], c_raise[pl], $time);
+        end
+      end
+      // ---- the shadow's step, for the next cycle (the RTL's write order: the capture, then the
+      //      timeout pick's clear, then the edge flush's clear)
+      if (go && cap) begin
+        if (`CMON_ENG.cap_raise === 1'b1) begin
+          sh[pl] = 2'd2;
+          n_raise = n_raise + 1;
+          c_raise[pl] = c_raise[pl] + 1;
+        end else if (sh[pl] != 2'd0) sh[pl] = sh[pl] - 2'd1;
+      end
+      if (tmo) sh[win] = 2'd0;
+      for (k = 0; k < NL; k = k + 1) if (efl[k] === 1'b1) sh[k] = 2'd0;
+      sh_v = 1'b1;
+    end
+    pst_e = pst;
+    hv_e  = hv;
+  end
+
+  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d",
                  n_dec, n_cont, n_ftarm, n_eiss, n_nsw, n_nswiss, n_slot, n_second, n_hwait,
-                 v_disp, v_pedge, v_pc1, v_head);
+                 n_edfc, n_edft, n_raise, n_siss, n_owe, v_disp, v_pedge, v_pc1, v_head, v_edf,
+                 v_owe, v_cnt);
 endmodule

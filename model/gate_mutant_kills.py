@@ -409,6 +409,9 @@ SCRATCH = {
     "S_K7_OWN_PTR": "test/run_contracts.py",           # K7: pe_engine SLOTORD
     "S_BUFENG_RR_REVERSE": "test/run_contracts.py",    # bufeng_cycle: the K6 replay diverges
     "S_HEAD_LATE_REFILL": "test/run_contracts.py",     # head_at_release: contract_mon HEADREL
+    "S_EDF_TIE_FLIP": "test/run_contracts.py",         # edf_order (ties): contract_mon EDFORDER
+    "S_EDF_LATER": "test/run_contracts.py",            # edf_order (a later deadline): EDFORDER
+    "S_SLOT_OWE_NODEC": "test/run_contracts.py",       # slot_owe: contract_mon SLOTOWE / SLOTCNT
 }
 
 

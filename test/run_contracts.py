@@ -1,4 +1,4 @@
-"""run_contracts -- planted-fault checks for six RTL contracts (12-24; model/rtl_contracts.py).
+"""run_contracts -- planted-fault checks for eight RTL contracts (12-24; model/rtl_contracts.py).
 
 The six contracts in model/rtl_contracts.py that had no RTL-side check of their own: K7,
 disp_released_only, pedge, pc1_first (premises of the closures of record), bufeng_cycle and
@@ -17,6 +17,12 @@ copy of src/pe_engine.v built here (SCRATCH_MUTANTS; ruling AC2). src/ is never 
                       the K6 model cycle for cycle, FT and         M_RK6_PLAIN_FLUSH   divergence
                       plain-ARM images (a plain edge keeps its     (model side: step_b
                       spare; the RTL flushes only at an FT end)    PLAIN_FLUSH_MUT)
+  edf_order           contract_mon EDFORDER (the serial argmin     S_EDF_TIE_FLIP      EDFORDER
+                      of l_timestamp + l_d - now over `ready`,      S_EDF_LATER         EDFORDER
+                      ties to the lowest index)
+  slot_owe            contract_mon SLOTOWE (a shadow sq_n from     S_SLOT_OWE_NODEC    SLOTOWE
+                      the capture / flush events) and SLOTCNT
+                      (slot issues <= 2 x ARM captures)
   head_at_release     contract_mon HEADREL on the corpus images,   S_HEAD_LATE_REFILL  HEADREL
                       the lanes lane_cert certifies with lateness 0
                       (the plant: no spare prefetch, an empty head refilled only once released)
@@ -29,6 +35,8 @@ image of its set (the CMON summary line's counts; the replay's rows):
             FT ARM arms ONCE per run, during start-up (measured 12-24: ftarm 5 over 5 runs), where
             PC+1 is primed into the spare first, so its writeback swaps -- K6's other branch, no
             no-swap window. Every other FT image re-arms after priming: nsw > 0
+  EDFORDER  every run's image: edfc > 0 (a decision with two ready lanes); over all: edft > 0
+  SLOTOWE   every image: raise > 0 and siss > 0 (ARM captures and slot issues)
   K7        run_slotbuf's fcfs / usb / mask (the images built for a second fetch): second > 0
   HEADREL   every corpus image the window scheme certifies with a lateness-0 lane: hwait > 0
   bufeng    the replayed runs: rows > 0 and no divergence; over the plain-ARM images at least
@@ -100,6 +108,15 @@ SCRATCH_MUTANTS = {
                     "a second fetch refetches the spare's word; pe_engine SLOTORD must report it",
     "S_BUFENG_RR_REVERSE": "bufeng_cycle's plant: the refill round robin's idle step walks the "
                            "lanes downward; the K6 model replay (replay_k6) must diverge",
+    "S_EDF_TIE_FLIP": "edf_order's plant: every compare of the argmin tree taken as <=, so equal "
+                      "keys go to the HIGHER index (the RTL's tie rule flipped); contract_mon "
+                      "EDFORDER must report it",
+    "S_EDF_LATER": "edf_order's plant, the contract's own wording (a later-deadline pick): the "
+                   "lane 1 / lane 0 compare inverted, so lane 1 beats lane 0 when its key is the "
+                   "larger; contract_mon EDFORDER must report it",
+    "S_SLOT_OWE_NODEC": "slot_owe's plant: a capture no longer takes an owed word off sq_n, so a "
+                        "lane keeps requesting slot words after its ARM's two; contract_mon "
+                        "SLOTOWE / SLOTCNT must report it",
     "S_HEAD_LATE_REFILL": "head_at_release's plant: the refill lands only after the release -- "
                           "the round robin prefetches no spare and fetches an empty head only "
                           "once the lane is released (rel_q), so a released lateness-0 lane "
@@ -115,6 +132,22 @@ SUBS = {
     "S_K7_OWN_PTR": [("? l_base[gi] : l_fpc[gi];", "? l_base[gi] : l_pc[gi] + ACT_BYTES[AW-1:0];")],
     "S_BUFENG_RR_REVERSE": [("prr <= (prr == LANE_LAST) ? {LW{1'b0}} : prr + 1'b1;",
                              "prr <= (prr == {LW{1'b0}}) ? LANE_LAST : prr - 1'b1;")],
+    "S_EDF_TIE_FLIP": [
+        ("      l10 = edf_key_off[1] < edf_key_off[0];", "      l10 = edf_key_off[1] <= edf_key_off[0];"),
+        ("      l32 = edf_key_off[3] < edf_key_off[2];", "      l32 = edf_key_off[3] <= edf_key_off[2];"),
+        ("      l20 = edf_key_off[2] < edf_key_off[0];", "      l20 = edf_key_off[2] <= edf_key_off[0];"),
+        ("      l21 = edf_key_off[2] < edf_key_off[1];", "      l21 = edf_key_off[2] <= edf_key_off[1];"),
+        ("      l30 = edf_key_off[3] < edf_key_off[0];", "      l30 = edf_key_off[3] <= edf_key_off[0];"),
+        ("      l31 = edf_key_off[3] < edf_key_off[1];", "      l31 = edf_key_off[3] <= edf_key_off[1];"),
+        ("      l40 = edf_key_off[4] < edf_key_off[0];", "      l40 = edf_key_off[4] <= edf_key_off[0];"),
+        ("      l41 = edf_key_off[4] < edf_key_off[1];", "      l41 = edf_key_off[4] <= edf_key_off[1];"),
+        ("      l42 = edf_key_off[4] < edf_key_off[2];", "      l42 = edf_key_off[4] <= edf_key_off[2];"),
+        ("      l43 = edf_key_off[4] < edf_key_off[3];", "      l43 = edf_key_off[4] <= edf_key_off[3];"),
+    ],
+    "S_EDF_LATER": [("      l10 = edf_key_off[1] < edf_key_off[0];",
+                     "      l10 = edf_key_off[0] < edf_key_off[1];")],
+    "S_SLOT_OWE_NODEC": [("            else if (sq_n[pl] != 2'd0) sq_n[pl] <= sq_n[pl] - 2'd1;",
+                          "            else begin end")],
     "S_HEAD_LATE_REFILL": [
         ("      if (!hvalid)\n        want_fetch = 1'b1;",
          "      if (!hvalid)\n        want_fetch = rel_q[ln];"),
@@ -330,6 +363,14 @@ def main() -> int:
             # already held or buffered at the writeback and no fetch issues inside the window)
             if sum(tot.get(("arm2", k), {}).get("nswiss", 0) for k in PC1_IMAGES) <= 0:
                 probs.append("PC1FIRST vacuous: no issue inside any no-swap window")
+            if sum(t.get("edft", 0) for t in tot.values()) <= 0:
+                probs.append("EDFORDER's tie clause vacuous: no decision with a tied least key")
+            for (b_, n_), t in sorted(tot.items()):
+                if t.get("edfc", 0) <= 0:
+                    probs.append("EDFORDER vacuous on %s %s (no decision with two ready lanes)" % (b_, n_))
+                if t.get("raise", 0) <= 0 or t.get("siss", 0) <= 0:
+                    probs.append("SLOTOWE / SLOTCNT vacuous on %s %s (raise %s, siss %s)"
+                                 % (b_, n_, t.get("raise"), t.get("siss")))
             for k in K7_IMAGES:
                 if tot.get(("pair", k), {}).get("second", 0) <= 0:
                     probs.append("K7 vacuous on %s (no second fetch)" % k)
@@ -343,7 +384,10 @@ def main() -> int:
     plants = [("M_CMON_DISP_UNREL", "pair", "DISPREL", ("fcfs", "usb", "npf", "mask")),
               ("S_PEDGE_UNTAGGED", "arm2", "PEDGE", ("fall", "quick", "quick_b7", "spare")),
               ("S_PC1_TAGGED", "arm2", "PC1FIRST", ("fall_b2_t1", "quick_b7", "dw1", "dwrace")),
-              ("S_K7_OWN_PTR", "pair", "SLOTORD", K7_IMAGES)]
+              ("S_K7_OWN_PTR", "pair", "SLOTORD", K7_IMAGES),
+              ("S_EDF_TIE_FLIP", "pair", "EDFORDER", ("fcfs", "usb", "npf", "mask")),
+              ("S_EDF_LATER", "pair", "EDFORDER", ("fcfs", "usb", "npf", "mask")),
+              ("S_SLOT_OWE_NODEC", "pair", "SLOTOWE", ("fcfs", "usb", "npf", "mask"))]
     if not only or "plants" in only:
         print("\n  must-fires")
         for d, b, want, names in plants:

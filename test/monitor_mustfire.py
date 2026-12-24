@@ -246,6 +246,27 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* ASSERT contract_mon HEADREL:',
         'why': "head_at_release's planted case (12-24): the refill lands only after the release (no spare prefetch, an empty head fetched only once released), so a released lateness-0 lane waits with an empty head",
     },
+    'run_contracts:contracts_pair_S_EDF_TIE_FLIP': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_pair_S_EDF_TIE_FLIP.vvp',
+        'define': 'S_EDF_TIE_FLIP',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon EDFORDER:',
+        'why': "edf_order's planted case (12-24, a2/dstar): the argmin tree's compares taken as <=, so equal keys go to the higher index",
+    },
+    'run_contracts:contracts_pair_S_EDF_LATER': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_pair_S_EDF_LATER.vvp',
+        'define': 'S_EDF_LATER',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon EDFORDER:',
+        'why': "edf_order's planted case (12-24, a2/dstar): the lane 1 / lane 0 compare inverted, so the dispatcher can name a later-deadline lane",
+    },
+    'run_contracts:contracts_pair_S_SLOT_OWE_NODEC': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_pair_S_SLOT_OWE_NODEC.vvp',
+        'define': 'S_SLOT_OWE_NODEC',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon (?:SLOTOWE|SLOTCNT):',
+        'why': "slot_owe's planted case (12-24, a2/dstar): a capture no longer takes an owed word off sq_n, so the lane keeps requesting slot words",
+    },
     'run_slotbuf:p1_M_SLOT_FILE_NONE:b3b_a_image': {
         'runner': 'test/run_slotbuf.py',
         'build': 'p1_M_SLOT_FILE_NONE.vvp',
