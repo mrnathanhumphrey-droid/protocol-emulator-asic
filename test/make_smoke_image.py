@@ -222,6 +222,35 @@ def build_five(delays):
     return join_image(headers, prog)
 
 
+def build_five_dl(delays, dsched, dtol=None):
+    """`build_five` with each lane's EDF relative deadline `dsched` given (a2/dstar, 12-24).
+
+    The D* sweep's tight point is uniform `d = 20` on all five lanes (port load exactly 1).
+    Every lane's timestamp starts at 0 on reset and a looping REARM returns to the lane's
+    base, so the ISA has no per-lane phase knob short of a branch (which D* excludes): the
+    only thing that reorders the five lanes' dispatches, and so the refills behind them, is
+    the EDF order. These variants vary it. `dtol` defaults to `build_five`'s `3d` (capped at
+    the 8-bit field), raised to `dsched` where that is larger.
+    The program words are `build_five`'s, byte for byte; only the headers' deadlines move."""
+    if len(delays) != 5 or len(dsched) != 5:
+        raise ValueError("build_five_dl: five delays and five deadlines")
+    for s in dsched:
+        if not 1 <= int(s) <= 255:
+            raise ValueError("build_five_dl: dsched %r outside the 8-bit field" % (s,))
+    prog, headers, base = [], [], []
+    off = ACT_BASE
+    for n, d in enumerate(delays):
+        base.append(off)
+        prog.append(act(OP_LEVEL, n, 0, d))
+        prog.append(act(OP_LEVEL, n, 1, d))
+        prog.append(act(OP_REARM, 0, 1, d))
+        off += 3 * ACT_BYTES
+    for n, d in enumerate(delays):
+        dt = int(dtol[n]) if dtol is not None else max(min(3 * d, 255), int(dsched[n]))
+        headers.append(hdr(n, n, 1, min(d, 1023), 0, int(dsched[n]), dt, base[n]))
+    return join_image(headers, prog)
+
+
 def build_ckfive(delays):
     """`build_five`, BUT SELF-CLOCKED -- the saturation base for re-measuring `C`.
 
@@ -1898,6 +1927,18 @@ def main() -> int:
         out = os.path.join(here, "chain_image.hex")
         write_image(out, img)
         print("chain image, %d bytes -> %s" % (len(img), out))
+        return 0
+    if "--five-dl" in sys.argv:
+        # a2/dstar: `--five-dl d0..d4 s0..s4 [base]` -- build_five with the EDF deadlines given
+        k = sys.argv.index("--five-dl")
+        delays = [int(x) for x in sys.argv[k + 1:k + 6]]
+        dsched = [int(x) for x in sys.argv[k + 6:k + 11]]
+        img = build_five_dl(delays, dsched)
+        base = (sys.argv[k + 11] if len(sys.argv) > k + 11
+                and not sys.argv[k + 11].startswith("-") else "probe_five_dl")
+        out = os.path.join(here, base + ".hex")
+        write_image(out, img)
+        print("five-lane image %s, deadlines %s, %d bytes -> %s" % (delays, dsched, len(img), out))
         return 0
     if "--five" in sys.argv:
         k = sys.argv.index("--five")

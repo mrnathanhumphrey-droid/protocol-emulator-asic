@@ -169,6 +169,11 @@ function integer v3_tab;
       32'ha0716ff6: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: --five d=40..44
       32'h8c5a05fd: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: --five d=60..64
       32'hebb584a4: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: arm C (8, 100 x4)
+      32'h41aeeda6: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: uniform d=18 x5
+      32'h8ff29a3c: case (field) 0: v3_tab = 1; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: uniform d=19 x5
+      32'h67ffc6f2: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: uniform d=20 x5
+      32'h06205f36: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: uniform d=20 x5, deadlines 40..44
+      32'h7574b1be: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_dstar_check: uniform d=20 x5, deadlines 44..40
       32'h688b4b33: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_rxbw: rxfast d=32
       32'h3c71ab1c: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_rxbw: rxfast d=40
       32'hb8b7ca03: case (field) 0: v3_tab = 0; 1: v3_tab = -1; 2: v3_tab = -1; 3: v3_tab = -1; 4: v3_tab = -1; 5: v3_tab = -1; 6: v3_tab = -1; 7: v3_tab = -1; 8: v3_tab = -1; 9: v3_tab = -1; 10: v3_tab = -1; endcase  // run_rxbw: rxfast d=44
@@ -391,6 +396,11 @@ task v3_tab_name;
       32'ha0716ff6: $display("  clocked_conform[V3] image: run_dstar_check: --five d=40..44 (by its loaded bytes)");
       32'h8c5a05fd: $display("  clocked_conform[V3] image: run_dstar_check: --five d=60..64 (by its loaded bytes)");
       32'hebb584a4: $display("  clocked_conform[V3] image: run_dstar_check: arm C (8, 100 x4) (by its loaded bytes)");
+      32'h41aeeda6: $display("  clocked_conform[V3] image: run_dstar_check: uniform d=18 x5 (by its loaded bytes)");
+      32'h8ff29a3c: $display("  clocked_conform[V3] image: run_dstar_check: uniform d=19 x5 (by its loaded bytes)");
+      32'h67ffc6f2: $display("  clocked_conform[V3] image: run_dstar_check: uniform d=20 x5 (by its loaded bytes)");
+      32'h06205f36: $display("  clocked_conform[V3] image: run_dstar_check: uniform d=20 x5, deadlines 40..44 (by its loaded bytes)");
+      32'h7574b1be: $display("  clocked_conform[V3] image: run_dstar_check: uniform d=20 x5, deadlines 44..40 (by its loaded bytes)");
       32'h688b4b33: $display("  clocked_conform[V3] image: run_rxbw: rxfast d=32 (by its loaded bytes)");
       32'h3c71ab1c: $display("  clocked_conform[V3] image: run_rxbw: rxfast d=40 (by its loaded bytes)");
       32'hb8b7ca03: $display("  clocked_conform[V3] image: run_rxbw: rxfast d=44 (by its loaded bytes)");

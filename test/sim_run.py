@@ -309,6 +309,10 @@ for _g, _s, _p, _w in (
          "the v2 window image, judged by its UART windows on the bench"),
         ("run_w_sweep", "test/run_w_sweep.py", "w_*.hex",
          "W1's five-lane families (make_smoke_image.build_five), judged by the sweep's kill audit"),
+        ("run_dstar_check", "test/run_dstar_check.py", ("probe_ds*.hex", "probe_dsmix_*.hex"),
+         "the D* sweep's five-lane cells (make_smoke_image.build_five / build_five_dl; a2/dstar "
+         "12-24: written under scratch, they were refused from the committed tree), judged by "
+         "tb_jlane's released-with-an-empty-head counts"),
         ("run_within_mf", "test/run_within_mf.py",
          ("abort_inside.hex", "abort_late.hex", "continue_inside.hex", "continue_late.hex",
           "wf_*.hex"),

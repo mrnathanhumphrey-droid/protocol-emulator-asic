@@ -624,11 +624,14 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
     return out
 
 
-def full_report(img, name="image", decl=None):
+def full_report(img, name="image", decl=None, B_usb=0):
     """Prints the report; returns the failures. `full_report.last` keeps the certified numbers
     a generator reads (gen_cert_constants.py): usb_other_R, the response bound the other lanes
-    get with this USB program co-resident (RespSpan.wb_close_span, b')."""
-    full_report.last = {}
+    get with this USB program co-resident (RespSpan.wb_close_span, b').
+    `B_usb` (a2/dstar, Nate's ruling (b), 12-24): the USB lane's own port budget -- the other
+    lanes' ARM slot fetches, L_REFILL each per 23 + B window (K6SlotCharge.hB_of_counts), which
+    branch_budget charges it under CHARGE_SLOT. 0 (the default) is the slot-less figure."""
+    full_report.last = {"usb_B": B_usb}
     I = _isa()
     k = PC.load()
     prem = premises(k)
@@ -644,7 +647,8 @@ def full_report(img, name="image", decl=None):
     # by the ready-by-edge bound (test/usbdev.py hs_edge_bound; measured by run_usbaddr /
     # run_usbrst, the engine's FTUSB check) -- so PC+2 is not refilled from empty: floor 0
     lifted = I.pos4_lifted(img) if hasattr(I, "pos4_lifted") else set()
-    floor = {c2: (0 if a in lifted else ft_flush_late(0)) for a, (_c1, c2) in fts.items() if c2 in g}
+    floor = {c2: (0 if a in lifted else ft_flush_late(B_usb)) for a, (_c1, c2) in fts.items()
+             if c2 in g}
     xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
     certs = {}
     half_t = max(I.read_header(img, u)["t"] // 2, 1) - 1    # HALF's extra (see build)
@@ -687,7 +691,7 @@ def full_report(img, name="image", decl=None):
              prem["deadline_sop"], prem["trspipd1"], prem["rean_floor"], SYNC_MIN, SYNC_MAX))
     fails = []
     for sched, tail in (("b'", 2), ("shipped", 0)):
-        cert = certificate(g, preds, gaps, k, 0, tail, floor=floor, xr=xr)
+        cert = certificate(g, preds, gaps, k, B_usb, tail, floor=floor, xr=xr)
         certs[sched] = cert
         print("== scheduler %s" % sched)
         if cert is None:

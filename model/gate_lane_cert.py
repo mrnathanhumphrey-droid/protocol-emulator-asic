@@ -106,6 +106,12 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_CLOSE_Z_SHORT    every Z one short: CertCR's Rr <= Z fails (check 13r red)
   M_LC_CLOSE_REBASE_OFF lane_cert.EDGE_REBASE off: the planted lane passes (red)
   M_LC_CLOSE_M_ONE      m(y, z) = 1 for every pair: hG fails (check 13r red)
+  check 13s (a2/dstar, ruling (b)): hB with the slot charged -- every lane's B covers a recount
+           of the other lanes' slot fetches and branch-1 refills in its own window
+  M_LC_SLOT_CHARGE_OFF  CHARGE_SLOT = False (the slot-less B): hB short (check 13s red)
+  M_LC_SLOT_PHI_OFF     the slot charge without Phi_z(start) (K6SlotCount.slot_issues_le) -> check 13s red
+  check 13e (a2/dstar): the EDF / D* theorems' classes both ways; span_edf, dstar20_scope,
+           plain_scope evaluated on the certified corpus and reported
   M_LC_CLOSE_S_SHORT    S y one short wherever it is positive: hSD fails on the lanes beside a
                         timed (FT) ARM (check 13r red)
   M_LC_CLOSE_UNTIMED_ON every ARM counted as timed and nD >= 1 for every lane (the count before
@@ -956,7 +962,11 @@ def check_tmo_reset(BB, LC, I, chain_mut=False):
 #: word). Exact both ways. Empty since 11-23: uart_tx_busy lane 0 moved to GRID_ROUTE.
 #: Nate 12-20: owed for now, window route holds on every word; revisit. (uart_tx_real lane 4,
 #: the UART-rx: its two ARM-successor words, EDF gap 20 short of Rr + 2.)
-EDF_HFREE_OWED = {("uart_tx_real_image.hex", 36, 46), ("uart_tx_real_image.hex", 36, 47)}
+#: 12-24 (Nate, option 2): both entries REMOVED -- uart_tx_real_image.hex is uncertified under the
+#: slot charge (lane 1: no lateness certificate at B = 20, slot charge 16; K6SlotCount bound with
+#: Phi), so check 22e no longer evaluates its words. The debt is not paid; the image's claim is
+#: withdrawn. Re-add both if the image is re-certified.
+EDF_HFREE_OWED = set()
 
 #: the grid route (check 22g, MixedClose.wb_close_mixed): image -> the lane y0 bounded by the
 #: window argument with hM from the other lanes' release grid
@@ -1459,6 +1469,157 @@ T_EVAL = {
 }
 #: must-fire switches for check 13r
 CLOSE_MUT = None
+
+
+#: a2/dstar (12-24): the EDF / D* theorems' premise classes (gate_lean_build.EDF_OF, dstar_k6,
+#: dstar20_k6, nocharge_plain, dstar_k6_b0). Their other classes are CLOSE's / T_EVAL's; these
+#: three are new. None is the record's closure (the record runs K6Timed's span rule), so they are
+#: EVALUATED and REPORTED (how many images / pairs meet them), not gated per image; the class
+#: lists are gated both ways.
+EDF_THMS = ("wb_closeA_D_rel_edf", "head_rel_K6_edf", "dstar_k6", "dstar20_k6",
+            "nocharge_plain", "dstar_k6_b0")
+EDF_EVAL = {
+    "span_edf": "hGe: ds y + Rr z + 2 <= ds z + G(y, z) per pair (EDF span rule, K6Edf), with "
+                "m = 1 and G = z's least release gap; hK: 3 M + S + 3 <= K",
+    "dstar20_scope": "hdly: every delay >= 20; hnoend / hnotmo: no ARM word on any lane",
+    "plain_scope": "no ARM and no branch word on any lane (hunA, hnoend, hreb0, hsq0, h0b1, hbr1 "
+                   "follow on such an image; hbr1 is the RTL's pf_q rule)",
+}
+
+
+def check_edf_classes(BB, LC, PC, I):
+    """check 13e (a2/dstar): the EDF / D* theorems' classes both ways, and the three new ones
+    evaluated on every window-certified image (reported, not gated: not the record's closure)."""
+    import gate_lean_build as LB
+    import gen_branch_budget as GB
+    probs = []
+    known = (set(CLOSE_EVAL) | set(CLOSE_NOT_EVAL) | set(T_EVAL) | set(EDF_EVAL))
+    for thm in EDF_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - known)]
+    asked = set()
+    for thm in EDF_THMS:
+        asked |= set(LB.PREMISES.get(thm, {}).get("applies", {}))
+    probs += ["EDF_EVAL class %s is asked by no EDF theorem" % c for c in sorted(set(EDF_EVAL) - asked)]
+    gref = {}
+    orig_graphs = BB._graphs
+
+    def gspy(*a, **kw):
+        r = orig_graphs(*a, **kw)
+        gref["g"] = r
+        return r
+    nimg = npair = nedf = nscope20 = nplain = nplain_j1 = 0
+    BB._graphs = gspy
+    try:
+        for name, img in GB.corpus():
+            gref.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = BB._image_budget(img, scheme="window")
+            if r["B"] is None or "g" not in gref:
+                continue
+            nimg += 1
+            graphs = gref["g"]
+            lanes = sorted(graphs)
+            ds = {l: I.read_header(img, l)["dsched"] for l in lanes}
+            ops = {l: {graphs[l][0][w][0]["op"] for w in graphs[l][0]} for l in lanes}
+            arms = any(I.OP_ARM in ops[l] for l in lanes)
+            brs = any(ops[l] & set(I.BRANCH_OPS) for l in lanes)
+            gmin = {l: min((graphs[l][2][w][-1] for w in graphs[l][0]), default=0) for l in lanes}
+            rr = {l: r["lanes"][l]["R"] + r["lanes"][l]["max_late"]
+                  for l in lanes if l in r["lanes"]}
+            for y in rr:
+                for z in rr:
+                    if z == y:
+                        continue
+                    npair += 1
+                    if ds[y] + rr[z] + 2 <= ds[z] + gmin[z]:
+                        nedf += 1
+            if not arms and min(gmin.values() or [0]) >= 20:
+                nscope20 += 1
+            if not arms and not brs:
+                nplain += 1
+                if all(r["lanes"][l]["max_late"] == 0 for l in r["lanes"]):
+                    nplain_j1 += 1
+    finally:
+        BB._graphs = orig_graphs
+    if not nimg:
+        probs.append("no window-certified image read (vacuous)")
+    msg = ("EDF / D* classes both ways on %d theorems; on %d certified images: span_edf holds on "
+           "%d of %d lane pairs (m = 1), dstar20_scope on %d images, plain_scope on %d (all lanes "
+           "J = 1 on %d)" % (len(EDF_THMS), nimg, nedf, npair, nscope20, nplain, nplain_j1))
+    return (not probs), ("; ".join(probs[:4]) if probs else msg)
+
+
+def check_slot_charge(BB, LC, PC, I):
+    """check 13s (a2/dstar, Nate's ruling (b)): hB evaluated with the new B. For every lane of
+    every window-certified image, the budget its certificate ran at (branch_budget's B_lane) covers
+    a RECOUNT of what K6SlotCharge.hB_of_counts charges in that lane's own window 23 + B: slot
+    charge x (fetches per ARM x the other lanes' ARMs (arm_window_count) + Phi_z(start) <= 2 on
+    each other lane with an ARM, K6SlotCount.slot_issues_le), plus L_REFILL x the other
+    lanes' late words (br1_window_count) and the USB lane's refills. Non-vacuous: an image with a
+    positive slot charge is seen. Must-fire M_LC_SLOT_CHARGE_OFF: CHARGE_SLOT = False."""
+    import gen_branch_budget as GB
+    k = PC.load()
+    fpa = k["slot_fetches_per_arm"]
+    probs = []
+    gref = {}
+    orig_graphs = BB._graphs
+
+    def gspy(*a, **kw):
+        r = orig_graphs(*a, **kw)
+        gref["g"] = r
+        return r
+    nimg = nlane = nslot = 0
+    BB._graphs = gspy
+    try:
+        for name, img in GB.corpus():
+            gref.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = BB._image_budget(img, scheme="window")
+            if r["B"] is None or "g" not in gref:
+                continue
+            nimg += 1
+            graphs = gref["g"]
+            usb = I.USB_LANE if I.USB_LANE in graphs and graphs[I.USB_LANE][1] is None else None
+            lat = {}
+            for l in graphs:
+                if l == usb:
+                    lat[l] = LC.full_report.last["usb_graph"][2]
+                elif l in r["lanes"]:
+                    lat[l] = r["lanes"][l]["lat"]
+            usb_n = LC.full_report.last.get("usb_refills", 0) if usb is not None else 0
+            for y, ent in r["lanes"].items():
+                By = ent.get("B_lane")
+                if By is None:
+                    probs.append("%s lane %s: no B_lane recorded" % (name, y))
+                    continue
+                nlane += 1
+                W = 23 + By
+                slot = sum(k["slot_charge"] * BB.slot_fetch_bound(fpa, 
+                    graphs[z][0], graphs[z][2], lat[z], W, I, force_phi=True)
+                    for z in graphs if z != y and z in lat)
+                br1 = 0
+                if y != usb:
+                    br1 = k["l_refill"] * (sum(LC.br1_window_count(graphs[z][0], graphs[z][2],
+                                                                   lat[z], W)
+                                               for z in graphs if z != y and z != usb and z in lat)
+                                           + usb_n)
+                if slot:
+                    nslot += 1
+                if slot + br1 > By:
+                    probs.append("%s lane %s: hB short -- slot %d + branch-1 %d > B %d"
+                                 % (name, y, slot, br1, By))
+    finally:
+        BB._graphs = orig_graphs
+    if not nslot:
+        probs.append("no lane with a positive slot charge seen (vacuous)")
+    msg = ("hB with the slot charged: %d lanes on %d certified images covered, %d with a positive "
+           "slot charge" % (nlane, nimg, nslot))
+    return (not probs), ("; ".join(probs[:4]) if probs else msg)
 
 
 def _disarm_t(LC, PC, I, g, preds, gaps, GD):
@@ -2768,6 +2929,30 @@ def main():
         finally:
             globals()["CLOSE_MUT"] = None
         kills.append(("M_LC_CLOSE_" + mut.upper(), not kr, "%s: check 13r red" % what))
+    # check 13s (a2/dstar, ruling (b)): hB evaluated with the slot charged
+    ok13s, msg13s = check_slot_charge(BB, LC, PC, I)
+    print("  check 13s %s  %s" % ("GREEN" if ok13s else "RED  ", msg13s))
+    ok13 = ok13 and ok13s
+    BB.CHARGE_SLOT = False
+    try:
+        k13s, _m = check_slot_charge(BB, LC, PC, I)
+    finally:
+        BB.CHARGE_SLOT = True
+    kills.append(("M_LC_SLOT_CHARGE_OFF", not k13s,
+                  "the slot's charge off (CHARGE_SLOT = False): hB short, check 13s red"))
+    # M_LC_SLOT_PHI_OFF (a2/dstar 12-24): branch_budget's charge without the owed-count term
+    # Phi_z(start) (K6SlotCount.slot_issues_le) -> its B falls below the recount, check 13s red
+    BB.PHI_MUT = True
+    try:
+        k13p, _m = check_slot_charge(BB, LC, PC, I)
+    finally:
+        BB.PHI_MUT = False
+    kills.append(("M_LC_SLOT_PHI_OFF", not k13p,
+                  "the slot charge without Phi_z(start): hB short against the recount, check 13s red"))
+    # check 13e (a2/dstar): the EDF / D* theorems' classes, evaluated and reported
+    ok13e, msg13e = check_edf_classes(BB, LC, PC, I)
+    print("  check 13e %s  %s" % ("GREEN" if ok13e else "RED  ", msg13e))
+    ok13 = ok13 and ok13e
     # check 14: the slot under contention (ContendB, Wilson 11-17)
     ok14, msg14 = check_slot_contend(BB, PC, I)
     print("  check 14 %s  %s" % ("GREEN" if ok14 else "RED  ", msg14))

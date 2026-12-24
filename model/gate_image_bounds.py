@@ -26,6 +26,8 @@ MUST-FIRES (each must turn the gate red):
   M1 the i2c_fram_fpga.hex record removed from the clocked file
   M2 a response record removed from the response file
   M3 probe_cov_pindiv's bound removed -> its bench arm's lookup raises, naming it
+     (12-24: pindiv's branch-budget certificate is withdrawn under the slot charge --
+      model/branch_budget.json; its clocked A2 gap bound, checked here, is unchanged)
   M4 a DIFFERENT tx_image.hex in a scanned directory -> NameCollision
      (a temporary directory added to the scan; nothing in the tree is touched)
   M5 corpus_spim25's run_recert class deleted -> red naming it
