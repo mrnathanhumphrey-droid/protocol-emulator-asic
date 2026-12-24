@@ -1,0 +1,105 @@
+{
+  "program": "lan8720",
+  "config": "fpga/bench/switchboard/progs/lan8720/config.json",
+  "config_sha256": "13b5db67f2bb28405de80723d90257655c566dd8f16c7b787706cdf48ce13c33",
+  "when": "2026-12-22T13:06:31",
+  "port": "COM9",
+  "provenance": {
+    "commit": "2142adea2126fe5e0c407ef38e29c585da8d39a6",
+    "branch": "a2/bench",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/bench.py",
+      "?? fpga/bench/switchboard/progs/usb_desc8/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-22_hwsb5_mdio.out",
+    "sha256": "c48f16a02c704f4fb24b13aaadf02ec8d6331e7897fc06c7ca5d2317cd64b57b",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "94f62a187ed695f1856e831afdafd789953b9cb66ca7fd26bb241288635b006b",
+  "feed_sha256": "156b37f28e1ee74cadba39159297f4cc8bf8894abae883f3174c01c5d9d2a2f7",
+  "feed_template_sha256": "156b37f28e1ee74cadba39159297f4cc8bf8894abae883f3174c01c5d9d2a2f7",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "status_allowed": null,
+  "peer": null,
+  "table": [
+    41,
+    0,
+    0,
+    50,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OD:2, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "7fffffffffff7fffff7fffff0001ffb03c7f002abf00003f",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      41,
+      0,
+      0,
+      50,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 51,
+    "img_ck": 98,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "lan8720_mdio": {
+      "phy0": [
+        "r2=FFFF ta01",
+        "r3=FFFF ta11",
+        "r30=FFFF ta01",
+        "r30=FFFF ta01"
+      ],
+      "phy1": [
+        "r2=0007 ta00",
+        "r3=C0F1 ta10",
+        "r30=00AA ta00",
+        "r30=0000 ta00"
+      ],
+      "phy1_revision": 1,
+      "present": [
+        1
+      ]
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null
+}

@@ -398,6 +398,14 @@ def _programs():
         "usb_sim": dict(gen=BP.UsbPins.GEN, name=BP.UsbPins.NAME, image=BP.UsbPins.image, rx_only=200000,
                         table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
                         bench_plus=["+PEER=21"]),
+        # (12-22) HW-3 M1, THE FIRST DATA PACKET (bench_progs.UsbDesc8): "usb"'s image, pins and table;
+        # an ANALYTIC LOOPED feed (computed, not recorded: the device program pops nothing from a
+        # queue, the buffer is the host's), the glue replaying every entry each PERIOD (no loop
+        # point: entry 0 at off_0 + n x PERIOD): tag 2 0x01 + the descriptor's DATA1 load.
+        "usb_desc8": dict(gen=BP.UsbDesc8.GEN, name=BP.UsbDesc8.NAME, image=BP.UsbDesc8.image,
+                          analytic=BP.UsbDesc8.schedule, loop_analytic=True,
+                          table=[tbyte(PP, 3), tbyte(PP, 2), 0, 0, tbyte(PP, 12), 0, 0, 0],
+                          bench_plus=["+PEER=21", "+PUSHLOG=1"]),     # PUSHLOG: the arm times every push
         # UART RECEIVE, RECOVERED (bench_progs.UartRec): RX = uio[3] <- J11 B20 (0), IN; lane 1.
         # The bench's "uartrec" (279 ms) and the arms' "uartrec_sim" (24 frames of PEER 16, gap 30)
         "uartrec": dict(gen=BP.UartRec.GEN, name=BP.UartRec.NAME, image=BP.UartRec.image,
@@ -1007,9 +1015,13 @@ def derive(prog, tmp, vvp=None):
         img = T.write(P["gen"], tmp, P["name"], P["image"]())
         pushes, end = P["analytic"]()
         entries = with_mark(pushes, end)
+        # loop_analytic (12-22, usb_desc8): a LOOP with no loop point -- the glue replays every
+        # entry each pass, PERIOD = the mark's offset (pe_bench_core.v LOOP)
+        lp = dict(loop_analytic=True, loop_period=end) if P.get("loop_analytic") else {}
         return dict(img=img, entries=entries, problems=problems(entries), ncyc=end,
                     table=P["table"], bench_plus=P["bench_plus"], direct_rx=[], direct_out="",
-                    vvp=vvp, lag=0, raw_pushes=pushes, data_slots=[], data_pos=None, loop_point=None)
+                    vvp=vvp, lag=0, raw_pushes=pushes, data_slots=[], data_pos=None, loop_point=None,
+                    **lp)
     if "rx_only" in P:                   # a receive-only program: no push, the mark is the window
         img = T.write(P["gen"], tmp, P["name"], P["image"]())
         entries = [(P["rx_only"], 0, 0, 1)]
