@@ -93,6 +93,38 @@ REGISTRY = {
         "owed": "hw: as PICO_SPI_SCK (t_CSS is set in PIO cycles: it scales with the SCK setting)",
         "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
     },
+    # ⭐ 12-23 (Nathan go, per-mode premises): MODE 1 (CPOL 0, CPHA 1), its OWN witness -- the
+    # HW-SB5 mode-1 rerun (2026-12-21, chip PASS + capture PASS, bitstream 3ad4e4df), the Pico 2
+    # at 500 kHz in mode 1. The same two quantities as mode 0's, re-derived from this capture by
+    # spi_premise.witness() in gate_spi_premise. Modes 2 / 3 take theirs when their witnesses
+    # are committed with the bitstream recorded.
+    "PICO_SPI_SCK_M1": {
+        "kind": "document",
+        "what": "the bench SPI master (the Pico 2, spi_master.py, MODE 1) drives SCK at its "
+                "500 kHz setting: two SCK edges of one polarity at least the witnessed period "
+                "apart, and every SCK high / low phase at least the witnessed half-period, each "
+                "less one analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_m1_2026-12-21_hwsb5_ok_rerun.dsl",
+        "sha256": "71f252677c575023ed11aa142f8e3e74a0ca6c3b66357824272c261a45778de6",
+        "record": "fpga/bench/switchboard/records/spitgt_m1_2026-12-21_hwsb5_ok_rerun.json",
+        "witness": "M1_HWSB5_RERUN",
+        "label": "measured (HW-SB5 mode-1 rerun, 2026-12-21: 500 kHz, mode 1 only)",
+        "owed": "hw: a 1 MHz mode-1 witness -- until then only 500 kHz mode 1 is measured",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
+    "PICO_SPI_TCSS_M1": {
+        "kind": "document",
+        "what": "the bench SPI master (as PICO_SPI_SCK_M1) puts its first SCK edge -- a rise, "
+                "mode 1 (CPOL 0) -- at least the witnessed t_CSS after the CS fall, less one "
+                "analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_m1_2026-12-21_hwsb5_ok_rerun.dsl",
+        "sha256": "71f252677c575023ed11aa142f8e3e74a0ca6c3b66357824272c261a45778de6",
+        "record": "fpga/bench/switchboard/records/spitgt_m1_2026-12-21_hwsb5_ok_rerun.json",
+        "witness": "M1_HWSB5_RERUN",
+        "label": "measured (HW-SB5 mode-1 rerun, 2026-12-21: 500 kHz, mode 1 only)",
+        "owed": "hw: as PICO_SPI_SCK_M1 (t_CSS is set in PIO cycles: it scales with the SCK setting)",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
 }
 
 #: ⭐ THE HARDWARE WITNESSES a `measured` premise rests on (12-20). Numbers read off the pinned
@@ -112,6 +144,19 @@ SPI_WITNESSES = {
         "sck_high_min_ns": 1000,
         "sck_low_min_ns": 1000,
         "tcss_min_ns": 4600,
+    },
+    # 12-23: the mode-1 witness (PICO_SPI_SCK_M1 / PICO_SPI_TCSS_M1), at a 100 MHz capture
+    "M1_HWSB5_RERUN": {
+        "probes": {"SCK": 0, "MOSI": 1, "CS": 2, "MISO": 3, "READY": 4},
+        "mode": 1,
+        "sck_hz": 500_000,
+        "first_edge": "rise",
+        "frames": 6,
+        "quantum_ns": 10,
+        "sck_period_min_ns": 1990,
+        "sck_high_min_ns": 1000,
+        "sck_low_min_ns": 990,
+        "tcss_min_ns": 4620,
     },
 }
 

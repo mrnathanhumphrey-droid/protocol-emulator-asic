@@ -41,7 +41,8 @@ WID = "B12_HWSB5_RUN5"
 BENCH_IMAGE = "fpga/bench/switchboard/progs/spitgt/image.hex"
 #: the images certified ON the measured master premises (regression pin: a premise change that
 #: adds or drops one goes red here, by name)
-CERTIFIED_WITH_PREMISES = ("sptgt_m0_image.hex", "sptgt_mosi_image.hex", BENCH_IMAGE)
+CERTIFIED_WITH_PREMISES = ("sptgt_m0_image.hex", "sptgt_m1_image.hex", "sptgt_mosi_image.hex",
+                           BENCH_IMAGE)   # sptgt_m1: its mode-1 premise (12-23)
 #: P3a: the faster master (SCK period in cycles); P3b: t_CSS 0 with this half-period
 P3_T, P3B_HALF = 40, 20
 
@@ -65,23 +66,52 @@ def judge(live=None):
     import gen_branch_budget as GB
     import premises as PM
     probs, rows = [], []
-    # P1
-    live = live if live is not None else SP.witness(WID)
-    for pid in SP.PIDS:
-        ok, c = PM.stamp_usable(pid)
-        if not ok:
-            probs.append("P1 %s is not stamp-usable: %s (%s)" % (pid, PM.REGISTRY[pid]["label"], c["why"]))
-        if PM.REGISTRY[pid].get("witness") != WID:
-            probs.append("P1 %s cites witness %r, not %s" % (pid, PM.REGISTRY[pid].get("witness"), WID))
-    probs += ["P1 " + p for p in SP.witness_problems(WID, live)]
-    b, why = SP.bounds()
-    rows.append("P1 witness %s (re-derived from the capture): %s" % (
-        WID, {k: v for k, v in live.items() if k not in ("problems",)}))
-    rows.append("   bounds (one-sample-safe, cycles): %s" % (b or why))
+    # P1 -- per mode (12-23): each mode's premise pair, its witness re-derived from its capture
+    live = live if live is not None else {m: SP.witness(PM.REGISTRY[ps[0]]["witness"])
+                                          for m, ps in SP.PIDS_BY_MODE.items()}
+    for mode, pids in sorted(SP.PIDS_BY_MODE.items()):
+        wid = PM.REGISTRY[pids[0]].get("witness")
+        for pid in pids:
+            ok, c = PM.stamp_usable(pid)
+            if not ok:
+                probs.append("P1 %s is not stamp-usable: %s (%s)" % (pid, PM.REGISTRY[pid]["label"], c["why"]))
+            if PM.REGISTRY[pid].get("witness") != wid:
+                probs.append("P1 %s cites witness %r, not %s" % (pid, PM.REGISTRY[pid].get("witness"), wid))
+        lv = live.get(mode) or {}
+        probs += ["P1 " + p for p in SP.witness_problems(wid, lv)]
+        b, why = SP.bounds(mode=mode)
+        if b is None:
+            probs.append("P1 mode %d: no bounds -- %s" % (mode, why))
+        rows.append("P1 mode %d witness %s (re-derived from the capture): %s" % (
+            mode, wid, {k: v for k, v in lv.items() if k not in ("problems",)}))
+        rows.append("   bounds (one-sample-safe, cycles): %s" % (b or why))
+    # P4 (12-23): a premise never bounds another mode's wire, and a witness whose first SCK edge
+    # is not its mode's is refused
+    saved = dict(SP.PIDS_BY_MODE)
+    try:
+        SP.PIDS_BY_MODE[2] = SP.PIDS_BY_MODE[0]          # mode 0's premises offered to mode 2
+        bx, why_x = SP.bounds(mode=2)
+    finally:
+        SP.PIDS_BY_MODE.clear()
+        SP.PIDS_BY_MODE.update(saved)
+    if bx is not None:
+        probs.append("P4 a mode-0 premise was accepted for a mode-2 wire")
+    w1 = PM.REGISTRY[SP.PIDS_BY_MODE[1][0]]["witness"]
+    fe = PM.SPI_WITNESSES[w1]["first_edge"]
+    PM.SPI_WITNESSES[w1]["first_edge"] = "fall" if fe == "rise" else "rise"
+    try:
+        by, why_y = SP.bounds(mode=1)
+    finally:
+        PM.SPI_WITNESSES[w1]["first_edge"] = fe
+    if by is not None:
+        probs.append("P4 a mode-1 witness with its first edge flipped was accepted")
+    rows.append("P4 mode-0 premise on a mode-2 wire: %s" % (why_x or "*** ACCEPTED"))
+    rows.append("P4 mode-1 witness, first edge flipped: %s" % (why_y or "*** ACCEPTED"))
+    WID0 = PM.REGISTRY[SP.PIDS[0]]["witness"]
     import program_a2 as P
-    if PM.SPI_WITNESSES[WID]["sck_hz"] != P.T_EXT_HZ.get(_bench_sha(), {}).get(0):
+    if PM.SPI_WITNESSES[WID0]["sck_hz"] != P.T_EXT_HZ.get(_bench_sha(), {}).get(0):
         probs.append("P1 the bench image's T_EXT_HZ is not the witnessed %d Hz"
-                     % PM.SPI_WITNESSES[WID]["sck_hz"])
+                     % PM.SPI_WITNESSES[WID0]["sck_hz"])
     # P2
     rec = GB.load()["images"]
     corpus = list(GB.corpus()) + [(BENCH_IMAGE, _bench_img())]
@@ -134,7 +164,7 @@ def main():
     import branch_budget as BB
     import premises as PM
     probs, rows, live = judge()
-    for pid in SP.PIDS:
+    for pid in [p for ps in SP.PIDS_BY_MODE.values() for p in ps]:
         print("premise %s: %r" % (pid, PM.REGISTRY[pid]["label"]))
         print("   OWED (hw): %s" % PM.REGISTRY[pid]["owed"])
     for r in rows:
@@ -166,6 +196,13 @@ def main():
         finally:
             PM.SPI_WITNESSES[WID] = saved
         kills.append((mname, any(m.startswith("P1") and key in m for m in mp)))
+    # M_SP_MODE_UNCHECKED (12-23): bounds() without its mode / first-edge checks -- P4 must go red
+    SP.MODE_CHECK_MUT = True
+    try:
+        mp, _r, _l = judge(live)
+    finally:
+        SP.MODE_CHECK_MUT = False
+    kills.append(("M_SP_MODE_UNCHECKED", any(m.startswith("P4") for m in mp)))
     # M_SP_PREMISE_OFF: the certificate without the premises
     BB.SPI_PREMISE_MUT = True
     try:

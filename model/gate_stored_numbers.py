@@ -360,14 +360,18 @@ SITES = [
          "ARM-successor words; the window route holds on every word; revisit. Exact both ways -- "
          "an unlisted short is red, and an owed word no longer short is red"),
     Site("model/premises.py", "SPI_WITNESSES", LIVE,
-         "the SPI master premises' hardware witness (PICO_SPI_SCK / PICO_SPI_TCSS, 12-20): "
-         "SCK period / high / low and t_CSS minima, the analyser quantum, frames, mode, rate, "
-         "probe map -- read off the B12 HW-SB5 run-5 capture (SHA-256 pinned)",
+         "the SPI master premises' hardware witnesses, one per mode (PICO_SPI_SCK / "
+         "PICO_SPI_TCSS, mode 0, 12-20; PICO_SPI_SCK_M1 / PICO_SPI_TCSS_M1, mode 1, 12-23): "
+         "SCK period / high / low and t_CSS minima, the analyser quantum, frames, mode, first "
+         "edge, rate, probe map -- read off the B12 HW-SB5 run-5 and the mode-1 rerun captures "
+         "(SHA-256 pinned)",
          "model/gate_spi_premise.py", "n/a -- P1 re-derives every number from the pinned "
          "capture every run (spi_premise.witness)",
-         "⛔ A MEASUREMENT OF ONE SETTING: 500 kHz, mode 0. The certificate's bounds are each "
-         "number less one quantum (spi_premise.bounds); a stored number the capture does not "
-         "give is red (must-fires M_SP_TCSS_WRONG / M_SP_SCK_WRONG)"),
+         "⛔ EACH IS A MEASUREMENT OF ONE SETTING: 500 kHz, mode 0 / mode 1. The certificate's "
+         "bounds are each number less one quantum (spi_premise.bounds, keyed on the lane's "
+         "mode); a stored number the capture does not give is red (must-fires M_SP_TCSS_WRONG / "
+         "M_SP_SCK_WRONG), and a premise of one mode on another mode's wire, or a witness whose "
+         "first edge is the wrong polarity, is refused (M_SP_MODE_UNCHECKED)"),
     Site("model/gate_lane_cert.py", "RESTART_EXEMPT", LIVE,
          "check 20's declared route (b) exemption: (image, word) -> (owner, ruling, clears by)",
          "model/gate_lane_cert.py", "n/a -- check 20 recomputes the restart margins and "
@@ -401,6 +405,10 @@ SPEC_SYMBOLS = {
     # sources. The measured numbers a premise rests on live in `SPI_WITNESSES` (a LIVE site
     # above, re-derived from the pinned capture by gate_spi_premise).
     ("model/premises.py", "REGISTRY"),
+    # ... and spi_premise's FIRST_EDGE_BY_MODE (12-23): the SPI mode definition (CPOL/CPHA: the
+    # first SCK edge out of idle rises in modes 0-1, falls in 2-3) -- the standard's, not a
+    # measurement; the witness's own first edge is read off its capture and checked against it.
+    ("model/spi_premise.py", "FIRST_EDGE_BY_MODE"),
     # ⭐ v2 step 2 (10-25): three tables that are INPUTS, not observations --
     # the declared-STALE reasons (their numbers are words like "200k" and
     # "v2" in prose), the reserved opcodes' NUMBERS (the ISA's own spec, 8-21,

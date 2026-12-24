@@ -40,8 +40,19 @@ for _p in (HERE, os.path.join(HERE, "a2"), os.path.join(ROOT, "test")):
     if _p not in sys.path:
         sys.path.append(_p)
 
-#: the master premises an SPI-target certificate rests on (model/premises.py)
+#: the master premises an SPI-target certificate rests on (model/premises.py) -- mode 0's
 PIDS = ("PICO_SPI_SCK", "PICO_SPI_TCSS")
+#: ⭐ 12-23 (Nathan go): PER-MODE premises. Each SPI mode the master is witnessed in has its OWN
+#: pair, citing its own witness; a lane takes the pair of ITS mode (lane_shape) or none. Modes 2
+#: and 3 slot in here when their witnesses are committed.
+PIDS_BY_MODE = {0: PIDS, 1: ("PICO_SPI_SCK_M1", "PICO_SPI_TCSS_M1")}
+#: the master's FIRST SCK edge after the CS fall, by mode: CPOL 0 (modes 0, 1) idles low, so the
+#: first edge is a rise; CPOL 1 (modes 2, 3) idles high, so it is a fall. A witness whose first
+#: edge is not its mode's is refused (it would be a different master or a mislabelled run).
+FIRST_EDGE_BY_MODE = {0: "rise", 1: "rise", 2: "fall", 3: "fall"}
+#: must-fire switch (gate_spi_premise M_SP_MODE_UNCHECKED): bounds() skips the mode and
+#: first-edge checks -- a mode-N premise would then bound another mode's wire
+MODE_CHECK_MUT = False
 
 #: must-fire switch (gate_spi_premise M_SP_NOT_APPLIED): the arming check never refuses
 NOT_APPLIED_MUT = False
@@ -96,16 +107,21 @@ def lane_shape(img, lane, g, I):
             "sck_pin": g[sck[0]][0]["pin"], "chg_level": chg}
 
 
-def bounds(override=None, f_clk=None):
+def bounds(override=None, f_clk=None, mode=0):
     """({"period", "half", "tcss" (cycles at the target clock, floored), "modes", "first_level",
     "rate_hz", "ids", "witness"}, "") when every premise in PIDS is stamp-usable (premises.
     stamp_usable: `measured`, the pinned capture on disk and matching); else (None, why).
     One-sample-safe: each bound is the smallest measured interval LESS one analyser quantum.
-    `override` replaces fields (the gate's refusal paths only)."""
+    `override` replaces fields (the gate's refusal paths only). `mode`: the lane's SPI mode --
+    its OWN premises (PIDS_BY_MODE), refused when none is registered, when the witness ran
+    another mode, or when its first SCK edge is not the mode's (FIRST_EDGE_BY_MODE)."""
     import clock
     import premises as PM
+    pids = PIDS_BY_MODE.get(mode)
+    if pids is None:
+        return None, "no measured master premise for SPI mode %d" % mode
     wids = set()
-    for pid in PIDS:
+    for pid in pids:
         ok, c = PM.stamp_usable(pid)
         if not ok:
             return None, "%s %r: %s" % (pid, PM.REGISTRY[pid]["label"], c["why"] or "not stamp-usable")
@@ -114,6 +130,13 @@ def bounds(override=None, f_clk=None):
         return None, "the SPI master premises cite different witnesses %s" % sorted(map(str, wids))
     wid = wids.pop()
     w = PM.SPI_WITNESSES[wid]
+    if not MODE_CHECK_MUT:
+        if w["mode"] != mode:
+            return None, ("the mode-%d premises cite witness %s, which ran mode %d"
+                          % (mode, wid, w["mode"]))
+        if w["first_edge"] != FIRST_EDGE_BY_MODE[mode]:
+            return None, ("witness %s's first SCK edge is a %s; a mode-%d master's is a %s"
+                          % (wid, w["first_edge"], mode, FIRST_EDGE_BY_MODE[mode]))
     hz = clock.hz() if f_clk is None else f_clk
     q = w["quantum_ns"]
     cyc = lambda ns: (ns * hz) // 1_000_000_000         # floored: never longer than measured
@@ -121,7 +144,7 @@ def bounds(override=None, f_clk=None):
            "half": cyc(min(w["sck_high_min_ns"], w["sck_low_min_ns"]) - q),
            "tcss": cyc(w["tcss_min_ns"] - q),
            "modes": (w["mode"],), "first_level": 1 if w["first_edge"] == "rise" else 0,
-           "rate_hz": w["sck_hz"], "ids": list(PIDS), "witness": wid}
+           "rate_hz": w["sck_hz"], "ids": list(pids), "witness": wid}
     out.update(override or {})
     return out, ""
 
@@ -179,8 +202,8 @@ def premise_gaps(img, declared=None, override=None):
     img = bytes(img)
     I = LC._isa()
     prem = LC.premises(PC.load())
-    b, why = bounds(override)
     skew = _skew()
+    ids = []
     for ln in sorted(te):
         g, _p, _gp = LC.build(img, ln, prem, I)
         shape = lane_shape(img, ln, g, I)
@@ -188,15 +211,17 @@ def premise_gaps(img, declared=None, override=None):
             out["notes"].append("lane %d declares a Pico SCK (T_EXT_HZ) but is not an SPI-target "
                                 "lane: no master premise" % ln)
             continue
+        # ⭐ 12-23: the lane's OWN mode's premises (PIDS_BY_MODE), never another mode's
+        if shape["mode"] not in PIDS_BY_MODE:
+            out["notes"].append(
+                "lane %d is an SPI target in mode %d: no measured master premise for that mode "
+                "(witnessed: mode %s) -- pending its bench witness"
+                % (ln, shape["mode"], "/".join(map(str, sorted(PIDS_BY_MODE)))))
+            continue
+        b, why = bounds(override, mode=shape["mode"])
         if b is None:
             out["notes"].append("lane %d (SPI target, mode %d): no stamp-usable master premise -- %s"
                                 % (ln, shape["mode"], why))
-            continue
-        if shape["mode"] not in b["modes"]:
-            out["notes"].append(
-                "lane %d is an SPI target in mode %d: no measured master premise for that mode "
-                "(witnessed: mode %s at %d Hz, %s) -- pending its bench witness"
-                % (ln, shape["mode"], "/".join(map(str, b["modes"])), b["rate_hz"], b["witness"]))
             continue
         rows = gap_rows(g, I, shape, b)
         gaps = {}
@@ -207,8 +232,9 @@ def premise_gaps(img, declared=None, override=None):
         out["lanes"][ln] = {"mode": shape["mode"], "rows": rows, "period": b["period"],
                             "half": b["half"], "tcss": b["tcss"], "rate_hz": b["rate_hz"],
                             "declared_hz": te[ln]}
+        ids += [p for p in b["ids"] if p not in ids]
     if out["gaps"]:
-        out["ids"] = list(b["ids"])
+        out["ids"] = ids
     return out
 
 
@@ -320,7 +346,8 @@ def witness(wid="B12_HWSB5_RUN5", path=None):
     import lane_cert as LC
     import proof_constants as PC
     I = LC._isa()
-    pid = next(p for p in PIDS if PM.REGISTRY[p].get("witness") == wid)
+    pid = next(p for ps in PIDS_BY_MODE.values() for p in ps
+               if PM.REGISTRY[p].get("witness") == wid)
     e = PM.REGISTRY[pid]
     with open(os.path.join(ROOT, e["record"]), encoding="utf-8") as fh:
         rec = json.load(fh)
