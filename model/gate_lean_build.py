@@ -551,7 +551,15 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "charge_le_br1", "chargeB_le_split", "chargeSumT_le_counts", "hB_of_counts",
        "slotCnt_none", "hB_of_counts_sat",
        # K6SlotCount (Wourt ask 1): the slot count per window by the RTL's owed-word counter
-       "pot_count", "slot_issues_le", "pot_count_sat", "slotIss_le", "slotCnt_le_sum")
+       "pot_count", "slot_issues_le", "pot_count_sat", "slotIss_le", "slotCnt_le_sum",
+       # DStarB0Rtl: DStarB0 on the RTL-side run (unarmed, unhalted, no park, no watchdog)
+       "FTWin_of_unarmed", "runBPR6_eq_unarmed", "head_rtl_of_k6",
+       # K6RunP (re-host stage R0): the RTL-side run's dispatch view
+       "tsNext_haltP", "unarmedP", "isRun_runBPR6", "stepBPR6_disp", "stepBPR6_now",
+       "stepBPR6_ts_reb", "runP_st", "runP_now", "runP_rel_step", "runP_rel_mono2",
+       "runP_dec_wb", "runP_wb_prev", "runP_wb_dec", "runP_armed_succ",
+       # K6InvP (re-host stage R1): Wf6 / Ord6 across a plain edge and a plain timeout
+       "wf6_keepTsP", "wf6_rebase", "ord6_keepTsP", "ord6_rebase", "wf6_stepP", "ord6_stepP")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
