@@ -1,0 +1,2188 @@
+sr=20000000 Hz, samples=20000768, 1000.0 ms, D+ probe 0, D- probe 1
+t=  245521.0 us  SETUP 80 2D 00 10 crc5=ok
+t=  245548.2 us  DATA0 80 C3 80 06 00 01 00 00 40 00 DD 94 data=80 06 00 01 00 00 40 00 crc=DD 94 ok
+t=  245616.0 us  ACK   80 D2
+t=  246056.5 us  IN    80 69 00 10 crc5=ok
+t=  246082.4 us  NAK   80 5A
+t=  247056.5 us  IN    80 69 00 10 crc5=ok
+t=  247082.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  247153.5 us  ACK   80 D2
+t=  248056.5 us  IN    80 69 00 10 crc5=ok
+t=  248082.4 us  NAK   80 5A
+t=  249056.5 us  IN    80 69 00 10 crc5=ok
+t=  249082.4 us  NAK   80 5A
+t=  250056.5 us  IN    80 69 00 10 crc5=ok
+t=  250082.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  250153.5 us  ACK   80 D2
+t=  250168.5 us  IN    80 69 00 10 crc5=ok
+t=  250194.4 us  NAK   80 5A
+t=  251056.5 us  IN    80 69 00 10 crc5=ok
+t=  251082.4 us  NAK   80 5A
+t=  252056.5 us  IN    80 69 00 10 crc5=ok
+t=  252082.4 us  NAK   80 5A
+t=  253056.5 us  IN    80 69 00 10 crc5=ok
+t=  253082.4 us  NAK   80 5A
+t=  254056.5 us  IN    80 69 00 10 crc5=ok
+t=  254082.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  254153.6 us  ACK   80 D2
+t=  254168.5 us  IN    80 69 00 10 crc5=ok
+t=  254194.4 us  NAK   80 5A
+t=  255056.5 us  IN    80 69 00 10 crc5=ok
+t=  255082.4 us  NAK   80 5A
+t=  256056.5 us  IN    80 69 00 10 crc5=ok
+t=  256082.4 us  NAK   80 5A
+t=  257056.5 us  IN    80 69 00 10 crc5=ok
+t=  257082.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  257153.6 us  ACK   80 D2
+t=  257168.5 us  IN    80 69 00 10 crc5=ok
+t=  257194.4 us  NAK   80 5A
+t=  258056.5 us  IN    80 69 00 10 crc5=ok
+t=  258082.4 us  NAK   80 5A
+t=  259056.5 us  IN    80 69 00 10 crc5=ok
+t=  259082.4 us  NAK   80 5A
+t=  260056.5 us  IN    80 69 00 10 crc5=ok
+t=  260082.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  260153.6 us  ACK   80 D2
+t=  260168.5 us  IN    80 69 00 10 crc5=ok
+t=  260194.4 us  NAK   80 5A
+t=  261056.5 us  IN    80 69 00 10 crc5=ok
+t=  261082.5 us  NAK   80 5A
+t=  262056.5 us  IN    80 69 00 10 crc5=ok
+t=  262082.5 us  NAK   80 5A
+t=  263056.5 us  IN    80 69 00 10 crc5=ok
+t=  263082.5 us  NAK   80 5A
+t=  264056.6 us  IN    80 69 00 10 crc5=ok
+t=  264082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  264153.6 us  ACK   80 D2
+t=  264168.6 us  IN    80 69 00 10 crc5=ok
+t=  264194.5 us  NAK   80 5A
+t=  265056.6 us  IN    80 69 00 10 crc5=ok
+t=  265082.5 us  NAK   80 5A
+t=  266056.6 us  IN    80 69 00 10 crc5=ok
+t=  266082.5 us  NAK   80 5A
+t=  267056.6 us  IN    80 69 00 10 crc5=ok
+t=  267082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  267153.6 us  ACK   80 D2
+t=  267168.6 us  IN    80 69 00 10 crc5=ok
+t=  267194.4 us  NAK   80 5A
+t=  268056.6 us  IN    80 69 00 10 crc5=ok
+t=  268082.5 us  NAK   80 5A
+t=  269056.6 us  IN    80 69 00 10 crc5=ok
+t=  269082.4 us  NAK   80 5A
+t=  270056.6 us  IN    80 69 00 10 crc5=ok
+t=  270082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  270153.6 us  ACK   80 D2
+t=  270168.6 us  IN    80 69 00 10 crc5=ok
+t=  270194.5 us  NAK   80 5A
+t=  271056.6 us  IN    80 69 00 10 crc5=ok
+t=  271082.4 us  NAK   80 5A
+t=  272056.6 us  IN    80 69 00 10 crc5=ok
+t=  272082.5 us  NAK   80 5A
+t=  273056.6 us  IN    80 69 00 10 crc5=ok
+t=  273082.5 us  NAK   80 5A
+t=  274056.7 us  IN    80 69 00 10 crc5=ok
+t=  274082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  274153.7 us  ACK   80 D2
+t=  274168.7 us  IN    80 69 00 10 crc5=ok
+t=  274194.5 us  NAK   80 5A
+t=  275056.7 us  IN    80 69 00 10 crc5=ok
+t=  275082.5 us  NAK   80 5A
+t=  276056.7 us  IN    80 69 00 10 crc5=ok
+t=  276082.5 us  NAK   80 5A
+t=  277056.7 us  IN    80 69 00 10 crc5=ok
+t=  277082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  277153.6 us  ACK   80 D2
+t=  277168.7 us  IN    80 69 00 10 crc5=ok
+t=  277194.5 us  NAK   80 5A
+t=  278056.7 us  IN    80 69 00 10 crc5=ok
+t=  278082.5 us  NAK   80 5A
+t=  279056.7 us  IN    80 69 00 10 crc5=ok
+t=  279082.5 us  NAK   80 5A
+t=  280056.7 us  IN    80 69 00 10 crc5=ok
+t=  280082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  280153.6 us  ACK   80 D2
+t=  280168.7 us  IN    80 69 00 10 crc5=ok
+t=  280194.5 us  NAK   80 5A
+t=  281056.7 us  IN    80 69 00 10 crc5=ok
+t=  281082.5 us  NAK   80 5A
+t=  282056.7 us  IN    80 69 00 10 crc5=ok
+t=  282082.5 us  NAK   80 5A
+t=  283056.7 us  IN    80 69 00 10 crc5=ok
+t=  283082.5 us  NAK   80 5A
+t=  284056.7 us  IN    80 69 00 10 crc5=ok
+t=  284082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  284153.7 us  ACK   80 D2
+t=  284168.7 us  IN    80 69 00 10 crc5=ok
+t=  284194.5 us  NAK   80 5A
+t=  285056.7 us  IN    80 69 00 10 crc5=ok
+t=  285082.5 us  NAK   80 5A
+t=  286056.7 us  IN    80 69 00 10 crc5=ok
+t=  286082.5 us  NAK   80 5A
+t=  287056.7 us  IN    80 69 00 10 crc5=ok
+t=  287082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  287153.7 us  ACK   80 D2
+t=  287168.7 us  IN    80 69 00 10 crc5=ok
+t=  287194.5 us  NAK   80 5A
+t=  288056.7 us  IN    80 69 00 10 crc5=ok
+t=  288082.5 us  NAK   80 5A
+t=  289056.7 us  IN    80 69 00 10 crc5=ok
+t=  289082.6 us  NAK   80 5A
+t=  290056.7 us  IN    80 69 00 10 crc5=ok
+t=  290082.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  290153.7 us  ACK   80 D2
+t=  290168.7 us  IN    80 69 00 10 crc5=ok
+t=  290194.5 us  NAK   80 5A
+t=  291056.7 us  IN    80 69 00 10 crc5=ok
+t=  291082.6 us  NAK   80 5A
+t=  292056.7 us  IN    80 69 00 10 crc5=ok
+t=  292082.6 us  NAK   80 5A
+t=  293056.8 us  IN    80 69 00 10 crc5=ok
+t=  293082.6 us  NAK   80 5A
+t=  294056.8 us  IN    80 69 00 10 crc5=ok
+t=  294082.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  294153.8 us  ACK   80 D2
+t=  294168.8 us  IN    80 69 00 10 crc5=ok
+t=  294194.6 us  NAK   80 5A
+t=  295056.8 us  IN    80 69 00 10 crc5=ok
+t=  295082.6 us  NAK   80 5A
+t=  296056.8 us  IN    80 69 00 10 crc5=ok
+t=  296082.6 us  NAK   80 5A
+t=  297056.8 us  IN    80 69 00 10 crc5=ok
+t=  297082.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  297153.8 us  ACK   80 D2
+t=  297168.8 us  IN    80 69 00 10 crc5=ok
+t=  297194.6 us  NAK   80 5A
+t=  298056.8 us  IN    80 69 00 10 crc5=ok
+t=  298082.6 us  NAK   80 5A
+t=  299056.8 us  IN    80 69 00 10 crc5=ok
+t=  299082.6 us  NAK   80 5A
+t=  300056.8 us  IN    80 69 00 10 crc5=ok
+t=  300082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  300153.8 us  ACK   80 D2
+t=  300168.8 us  IN    80 69 00 10 crc5=ok
+t=  300194.7 us  NAK   80 5A
+t=  301056.8 us  IN    80 69 00 10 crc5=ok
+t=  301082.6 us  NAK   80 5A
+t=  302056.8 us  IN    80 69 00 10 crc5=ok
+t=  302082.7 us  NAK   80 5A
+t=  303056.8 us  IN    80 69 00 10 crc5=ok
+t=  303082.7 us  NAK   80 5A
+t=  304056.8 us  IN    80 69 00 10 crc5=ok
+t=  304082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  304153.8 us  ACK   80 D2
+t=  304168.8 us  IN    80 69 00 10 crc5=ok
+t=  304194.7 us  NAK   80 5A
+t=  305056.8 us  IN    80 69 00 10 crc5=ok
+t=  305082.7 us  NAK   80 5A
+t=  306056.8 us  IN    80 69 00 10 crc5=ok
+t=  306082.7 us  NAK   80 5A
+t=  307056.8 us  IN    80 69 00 10 crc5=ok
+t=  307082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  307153.8 us  ACK   80 D2
+t=  307168.8 us  IN    80 69 00 10 crc5=ok
+t=  307194.7 us  NAK   80 5A
+t=  308056.8 us  IN    80 69 00 10 crc5=ok
+t=  308082.7 us  NAK   80 5A
+t=  309056.8 us  IN    80 69 00 10 crc5=ok
+t=  309082.7 us  NAK   80 5A
+t=  310056.8 us  IN    80 69 00 10 crc5=ok
+t=  310082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  310153.8 us  ACK   80 D2
+t=  310168.8 us  IN    80 69 00 10 crc5=ok
+t=  310194.7 us  NAK   80 5A
+t=  311056.8 us  IN    80 69 00 10 crc5=ok
+t=  311082.7 us  NAK   80 5A
+t=  312056.8 us  IN    80 69 00 10 crc5=ok
+t=  312082.7 us  NAK   80 5A
+t=  313056.8 us  IN    80 69 00 10 crc5=ok
+t=  313082.7 us  NAK   80 5A
+t=  314056.8 us  IN    80 69 00 10 crc5=ok
+t=  314082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  314153.9 us  ACK   80 D2
+t=  314168.8 us  IN    80 69 00 10 crc5=ok
+t=  314194.7 us  NAK   80 5A
+t=  315056.8 us  IN    80 69 00 10 crc5=ok
+t=  315082.7 us  NAK   80 5A
+t=  316056.8 us  IN    80 69 00 10 crc5=ok
+t=  316082.7 us  NAK   80 5A
+t=  317056.8 us  IN    80 69 00 10 crc5=ok
+t=  317082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  317153.9 us  ACK   80 D2
+t=  317168.8 us  IN    80 69 00 10 crc5=ok
+t=  317194.7 us  NAK   80 5A
+t=  318056.8 us  IN    80 69 00 10 crc5=ok
+t=  318082.7 us  NAK   80 5A
+t=  319056.8 us  IN    80 69 00 10 crc5=ok
+t=  319082.8 us  NAK   80 5A
+t=  320056.8 us  IN    80 69 00 10 crc5=ok
+t=  320082.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  320153.9 us  ACK   80 D2
+t=  320168.8 us  IN    80 69 00 10 crc5=ok
+t=  320194.7 us  NAK   80 5A
+t=  321056.8 us  IN    80 69 00 10 crc5=ok
+t=  321082.8 us  NAK   80 5A
+t=  322056.8 us  IN    80 69 00 10 crc5=ok
+t=  322082.8 us  NAK   80 5A
+t=  323056.9 us  IN    80 69 00 10 crc5=ok
+t=  323082.8 us  NAK   80 5A
+t=  324056.9 us  IN    80 69 00 10 crc5=ok
+t=  324082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  324153.9 us  ACK   80 D2
+t=  324168.9 us  IN    80 69 00 10 crc5=ok
+t=  324194.8 us  NAK   80 5A
+t=  325056.9 us  IN    80 69 00 10 crc5=ok
+t=  325082.8 us  NAK   80 5A
+t=  326056.9 us  IN    80 69 00 10 crc5=ok
+t=  326082.8 us  NAK   80 5A
+t=  327056.9 us  IN    80 69 00 10 crc5=ok
+t=  327082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  327153.9 us  ACK   80 D2
+t=  327168.9 us  IN    80 69 00 10 crc5=ok
+t=  327194.8 us  NAK   80 5A
+t=  328056.9 us  IN    80 69 00 10 crc5=ok
+t=  328082.8 us  NAK   80 5A
+t=  329056.9 us  IN    80 69 00 10 crc5=ok
+t=  329082.8 us  NAK   80 5A
+t=  330056.9 us  IN    80 69 00 10 crc5=ok
+t=  330082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  330153.9 us  ACK   80 D2
+t=  330168.9 us  IN    80 69 00 10 crc5=ok
+t=  330194.8 us  NAK   80 5A
+t=  331056.9 us  IN    80 69 00 10 crc5=ok
+t=  331082.8 us  NAK   80 5A
+t=  332057.0 us  IN    80 69 00 10 crc5=ok
+t=  332082.8 us  NAK   80 5A
+t=  333057.0 us  IN    80 69 00 10 crc5=ok
+t=  333082.8 us  NAK   80 5A
+t=  334057.0 us  IN    80 69 00 10 crc5=ok
+t=  334082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  334153.9 us  ACK   80 D2
+t=  334169.0 us  IN    80 69 00 10 crc5=ok
+t=  334194.8 us  NAK   80 5A
+t=  335057.0 us  IN    80 69 00 10 crc5=ok
+t=  335082.8 us  NAK   80 5A
+t=  336057.0 us  IN    80 69 00 10 crc5=ok
+t=  336082.8 us  NAK   80 5A
+t=  337057.0 us  IN    80 69 00 10 crc5=ok
+t=  337082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  337153.9 us  ACK   80 D2
+t=  337169.0 us  IN    80 69 00 10 crc5=ok
+t=  337194.8 us  NAK   80 5A
+t=  338057.0 us  IN    80 69 00 10 crc5=ok
+t=  338082.8 us  NAK   80 5A
+t=  339057.0 us  IN    80 69 00 10 crc5=ok
+t=  339082.8 us  NAK   80 5A
+t=  340057.0 us  IN    80 69 00 10 crc5=ok
+t=  340082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  340154.0 us  ACK   80 D2
+t=  340169.0 us  IN    80 69 00 10 crc5=ok
+t=  340194.8 us  NAK   80 5A
+t=  341057.0 us  IN    80 69 00 10 crc5=ok
+t=  341082.8 us  NAK   80 5A
+t=  342057.0 us  IN    80 69 00 10 crc5=ok
+t=  342082.8 us  NAK   80 5A
+t=  343057.0 us  IN    80 69 00 10 crc5=ok
+t=  343082.8 us  NAK   80 5A
+t=  344057.0 us  IN    80 69 00 10 crc5=ok
+t=  344082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  344154.0 us  ACK   80 D2
+t=  344169.0 us  IN    80 69 00 10 crc5=ok
+t=  344194.8 us  NAK   80 5A
+t=  345057.0 us  IN    80 69 00 10 crc5=ok
+t=  345082.8 us  NAK   80 5A
+t=  346057.0 us  IN    80 69 00 10 crc5=ok
+t=  346082.8 us  NAK   80 5A
+t=  347057.0 us  IN    80 69 00 10 crc5=ok
+t=  347082.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  347154.0 us  ACK   80 D2
+t=  347169.0 us  IN    80 69 00 10 crc5=ok
+t=  347194.8 us  NAK   80 5A
+t=  348057.0 us  IN    80 69 00 10 crc5=ok
+t=  348082.8 us  NAK   80 5A
+t=  349057.0 us  IN    80 69 00 10 crc5=ok
+t=  349082.8 us  NAK   80 5A
+t=  350057.0 us  IN    80 69 00 10 crc5=ok
+t=  350082.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  350154.0 us  ACK   80 D2
+t=  350169.0 us  IN    80 69 00 10 crc5=ok
+t=  350194.9 us  NAK   80 5A
+t=  351057.0 us  IN    80 69 00 10 crc5=ok
+t=  351082.9 us  NAK   80 5A
+t=  352057.0 us  IN    80 69 00 10 crc5=ok
+t=  352082.9 us  NAK   80 5A
+t=  353057.0 us  IN    80 69 00 10 crc5=ok
+t=  353082.9 us  NAK   80 5A
+t=  354057.0 us  IN    80 69 00 10 crc5=ok
+t=  354082.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  354154.0 us  ACK   80 D2
+t=  354169.0 us  IN    80 69 00 10 crc5=ok
+t=  354194.9 us  NAK   80 5A
+t=  355057.0 us  IN    80 69 00 10 crc5=ok
+t=  355082.9 us  NAK   80 5A
+t=  356057.0 us  IN    80 69 00 10 crc5=ok
+t=  356082.9 us  NAK   80 5A
+t=  357057.0 us  IN    80 69 00 10 crc5=ok
+t=  357082.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  357154.0 us  ACK   80 D2
+t=  357169.0 us  IN    80 69 00 10 crc5=ok
+t=  357194.9 us  NAK   80 5A
+t=  358057.0 us  IN    80 69 00 10 crc5=ok
+t=  358082.9 us  NAK   80 5A
+t=  359057.0 us  IN    80 69 00 10 crc5=ok
+t=  359083.0 us  NAK   80 5A
+t=  360057.0 us  IN    80 69 00 10 crc5=ok
+t=  360083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  360154.0 us  ACK   80 D2
+t=  360169.0 us  IN    80 69 00 10 crc5=ok
+t=  360195.0 us  NAK   80 5A
+t=  361057.0 us  IN    80 69 00 10 crc5=ok
+t=  361083.0 us  NAK   80 5A
+t=  362057.1 us  IN    80 69 00 10 crc5=ok
+t=  362083.0 us  NAK   80 5A
+t=  363057.1 us  IN    80 69 00 10 crc5=ok
+t=  363083.0 us  NAK   80 5A
+t=  364057.1 us  IN    80 69 00 10 crc5=ok
+t=  364083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  364154.1 us  ACK   80 D2
+t=  364169.1 us  IN    80 69 00 10 crc5=ok
+t=  364195.0 us  NAK   80 5A
+t=  365057.1 us  IN    80 69 00 10 crc5=ok
+t=  365083.0 us  NAK   80 5A
+t=  366057.1 us  IN    80 69 00 10 crc5=ok
+t=  366083.0 us  NAK   80 5A
+t=  367057.1 us  IN    80 69 00 10 crc5=ok
+t=  367083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  367154.1 us  ACK   80 D2
+t=  367169.1 us  IN    80 69 00 10 crc5=ok
+t=  367195.0 us  NAK   80 5A
+t=  368057.1 us  IN    80 69 00 10 crc5=ok
+t=  368083.0 us  NAK   80 5A
+t=  369057.1 us  IN    80 69 00 10 crc5=ok
+t=  369083.0 us  NAK   80 5A
+t=  370057.1 us  IN    80 69 00 10 crc5=ok
+t=  370083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  370154.1 us  ACK   80 D2
+t=  370169.1 us  IN    80 69 00 10 crc5=ok
+t=  370195.0 us  NAK   80 5A
+t=  371057.1 us  IN    80 69 00 10 crc5=ok
+t=  371083.0 us  NAK   80 5A
+t=  372057.2 us  IN    80 69 00 10 crc5=ok
+t=  372083.0 us  NAK   80 5A
+t=  373057.2 us  IN    80 69 00 10 crc5=ok
+t=  373083.0 us  NAK   80 5A
+t=  374057.2 us  IN    80 69 00 10 crc5=ok
+t=  374083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  374154.2 us  ACK   80 D2
+t=  374169.2 us  IN    80 69 00 10 crc5=ok
+t=  374195.0 us  NAK   80 5A
+t=  375057.2 us  IN    80 69 00 10 crc5=ok
+t=  375083.0 us  NAK   80 5A
+t=  376057.2 us  IN    80 69 00 10 crc5=ok
+t=  376083.0 us  NAK   80 5A
+t=  377057.2 us  IN    80 69 00 10 crc5=ok
+t=  377083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  377154.2 us  ACK   80 D2
+t=  377169.2 us  IN    80 69 00 10 crc5=ok
+t=  377195.0 us  NAK   80 5A
+t=  378057.2 us  IN    80 69 00 10 crc5=ok
+t=  378083.0 us  NAK   80 5A
+t=  379057.2 us  IN    80 69 00 10 crc5=ok
+t=  379083.0 us  NAK   80 5A
+t=  380057.2 us  IN    80 69 00 10 crc5=ok
+t=  380083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  380154.2 us  ACK   80 D2
+t=  380169.2 us  IN    80 69 00 10 crc5=ok
+t=  380195.0 us  NAK   80 5A
+t=  381057.2 us  IN    80 69 00 10 crc5=ok
+t=  381083.0 us  NAK   80 5A
+t=  382057.2 us  IN    80 69 00 10 crc5=ok
+t=  382083.0 us  NAK   80 5A
+t=  383057.2 us  IN    80 69 00 10 crc5=ok
+t=  383083.0 us  NAK   80 5A
+t=  384057.2 us  IN    80 69 00 10 crc5=ok
+t=  384083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  384154.2 us  ACK   80 D2
+t=  384169.2 us  IN    80 69 00 10 crc5=ok
+t=  384195.0 us  NAK   80 5A
+t=  385057.2 us  IN    80 69 00 10 crc5=ok
+t=  385083.0 us  NAK   80 5A
+t=  386057.2 us  IN    80 69 00 10 crc5=ok
+t=  386083.0 us  NAK   80 5A
+t=  387057.2 us  IN    80 69 00 10 crc5=ok
+t=  387083.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  387154.2 us  ACK   80 D2
+t=  387169.2 us  IN    80 69 00 10 crc5=ok
+t=  387195.0 us  NAK   80 5A
+t=  388057.2 us  IN    80 69 00 10 crc5=ok
+t=  388083.0 us  NAK   80 5A
+t=  389057.2 us  IN    80 69 00 10 crc5=ok
+t=  389083.1 us  NAK   80 5A
+t=  390057.2 us  IN    80 69 00 10 crc5=ok
+t=  390083.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  390154.2 us  ACK   80 D2
+t=  390169.2 us  IN    80 69 00 10 crc5=ok
+t=  390195.1 us  NAK   80 5A
+t=  391057.2 us  IN    80 69 00 10 crc5=ok
+t=  391083.1 us  NAK   80 5A
+t=  392057.2 us  IN    80 69 00 10 crc5=ok
+t=  392083.1 us  NAK   80 5A
+t=  393057.2 us  IN    80 69 00 10 crc5=ok
+t=  393083.1 us  NAK   80 5A
+t=  394057.2 us  IN    80 69 00 10 crc5=ok
+t=  394083.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  394154.2 us  ACK   80 D2
+t=  394169.2 us  IN    80 69 00 10 crc5=ok
+t=  394195.1 us  NAK   80 5A
+t=  395057.2 us  IN    80 69 00 10 crc5=ok
+t=  395083.1 us  NAK   80 5A
+t=  396057.2 us  IN    80 69 00 10 crc5=ok
+t=  396083.1 us  NAK   80 5A
+t=  397057.2 us  IN    80 69 00 10 crc5=ok
+t=  397083.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  397154.2 us  ACK   80 D2
+t=  397169.2 us  IN    80 69 00 10 crc5=ok
+t=  397195.2 us  NAK   80 5A
+t=  398057.2 us  IN    80 69 00 10 crc5=ok
+t=  398083.1 us  NAK   80 5A
+t=  399057.2 us  IN    80 69 00 10 crc5=ok
+t=  399083.2 us  NAK   80 5A
+t=  400057.2 us  IN    80 69 00 10 crc5=ok
+t=  400083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  400154.2 us  ACK   80 D2
+t=  400169.2 us  IN    80 69 00 10 crc5=ok
+t=  400195.2 us  NAK   80 5A
+t=  401057.3 us  IN    80 69 00 10 crc5=ok
+t=  401083.2 us  NAK   80 5A
+t=  402057.3 us  IN    80 69 00 10 crc5=ok
+t=  402083.2 us  NAK   80 5A
+t=  403057.3 us  IN    80 69 00 10 crc5=ok
+t=  403083.2 us  NAK   80 5A
+t=  404057.3 us  IN    80 69 00 10 crc5=ok
+t=  404083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  404154.3 us  ACK   80 D2
+t=  404169.3 us  IN    80 69 00 10 crc5=ok
+t=  404195.2 us  NAK   80 5A
+t=  405057.3 us  IN    80 69 00 10 crc5=ok
+t=  405083.2 us  NAK   80 5A
+t=  406057.3 us  IN    80 69 00 10 crc5=ok
+t=  406083.2 us  NAK   80 5A
+t=  407057.3 us  IN    80 69 00 10 crc5=ok
+t=  407083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  407154.3 us  ACK   80 D2
+t=  407169.3 us  IN    80 69 00 10 crc5=ok
+t=  407195.2 us  NAK   80 5A
+t=  408057.3 us  IN    80 69 00 10 crc5=ok
+t=  408083.2 us  NAK   80 5A
+t=  409057.3 us  IN    80 69 00 10 crc5=ok
+t=  409083.2 us  NAK   80 5A
+t=  410057.3 us  IN    80 69 00 10 crc5=ok
+t=  410083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  410154.3 us  ACK   80 D2
+t=  410169.3 us  IN    80 69 00 10 crc5=ok
+t=  410195.2 us  NAK   80 5A
+t=  411057.3 us  IN    80 69 00 10 crc5=ok
+t=  411083.2 us  NAK   80 5A
+t=  412057.3 us  IN    80 69 00 10 crc5=ok
+t=  412083.2 us  NAK   80 5A
+t=  413057.3 us  IN    80 69 00 10 crc5=ok
+t=  413083.2 us  NAK   80 5A
+t=  414057.3 us  IN    80 69 00 10 crc5=ok
+t=  414083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  414154.3 us  ACK   80 D2
+t=  414169.3 us  IN    80 69 00 10 crc5=ok
+t=  414195.2 us  NAK   80 5A
+t=  415057.3 us  IN    80 69 00 10 crc5=ok
+t=  415083.2 us  NAK   80 5A
+t=  416057.3 us  IN    80 69 00 10 crc5=ok
+t=  416083.2 us  NAK   80 5A
+t=  417057.3 us  IN    80 69 00 10 crc5=ok
+t=  417083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  417154.4 us  ACK   80 D2
+t=  417169.3 us  IN    80 69 00 10 crc5=ok
+t=  417195.2 us  NAK   80 5A
+t=  418057.3 us  IN    80 69 00 10 crc5=ok
+t=  418083.2 us  NAK   80 5A
+t=  419057.3 us  IN    80 69 00 10 crc5=ok
+t=  419083.2 us  NAK   80 5A
+t=  420057.3 us  IN    80 69 00 10 crc5=ok
+t=  420083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  420154.4 us  ACK   80 D2
+t=  420169.3 us  IN    80 69 00 10 crc5=ok
+t=  420195.2 us  NAK   80 5A
+t=  421057.4 us  IN    80 69 00 10 crc5=ok
+t=  421083.2 us  NAK   80 5A
+t=  422057.4 us  IN    80 69 00 10 crc5=ok
+t=  422083.2 us  NAK   80 5A
+t=  423057.4 us  IN    80 69 00 10 crc5=ok
+t=  423083.2 us  NAK   80 5A
+t=  424057.4 us  IN    80 69 00 10 crc5=ok
+t=  424083.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  424154.4 us  ACK   80 D2
+t=  424169.4 us  IN    80 69 00 10 crc5=ok
+t=  424195.2 us  NAK   80 5A
+t=  425057.4 us  IN    80 69 00 10 crc5=ok
+t=  425083.2 us  NAK   80 5A
+t=  426057.4 us  IN    80 69 00 10 crc5=ok
+t=  426083.2 us  NAK   80 5A
+t=  427057.4 us  IN    80 69 00 10 crc5=ok
+t=  427083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  427154.4 us  ACK   80 D2
+t=  427169.4 us  IN    80 69 00 10 crc5=ok
+t=  427195.3 us  NAK   80 5A
+t=  428057.4 us  IN    80 69 00 10 crc5=ok
+t=  428083.2 us  NAK   80 5A
+t=  429057.4 us  IN    80 69 00 10 crc5=ok
+t=  429083.3 us  NAK   80 5A
+t=  430057.4 us  IN    80 69 00 10 crc5=ok
+t=  430083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  430154.5 us  ACK   80 D2
+t=  430169.5 us  IN    80 69 00 10 crc5=ok
+t=  430195.3 us  NAK   80 5A
+t=  431057.5 us  IN    80 69 00 10 crc5=ok
+t=  431083.3 us  NAK   80 5A
+t=  432057.5 us  IN    80 69 00 10 crc5=ok
+t=  432083.3 us  NAK   80 5A
+t=  433057.5 us  IN    80 69 00 10 crc5=ok
+t=  433083.3 us  NAK   80 5A
+t=  434057.5 us  IN    80 69 00 10 crc5=ok
+t=  434083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  434154.5 us  ACK   80 D2
+t=  434169.5 us  IN    80 69 00 10 crc5=ok
+t=  434195.3 us  NAK   80 5A
+t=  435057.5 us  IN    80 69 00 10 crc5=ok
+t=  435083.3 us  NAK   80 5A
+t=  436057.5 us  IN    80 69 00 10 crc5=ok
+t=  436083.3 us  NAK   80 5A
+t=  437057.5 us  IN    80 69 00 10 crc5=ok
+t=  437083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  437154.5 us  ACK   80 D2
+t=  437169.5 us  IN    80 69 00 10 crc5=ok
+t=  437195.3 us  NAK   80 5A
+t=  438057.5 us  IN    80 69 00 10 crc5=ok
+t=  438083.3 us  NAK   80 5A
+t=  439057.5 us  IN    80 69 00 10 crc5=ok
+t=  439083.3 us  NAK   80 5A
+t=  440057.5 us  IN    80 69 00 10 crc5=ok
+t=  440083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  440154.5 us  ACK   80 D2
+t=  440169.5 us  IN    80 69 00 10 crc5=ok
+t=  440195.3 us  NAK   80 5A
+t=  441057.5 us  IN    80 69 00 10 crc5=ok
+t=  441083.3 us  NAK   80 5A
+t=  442057.5 us  IN    80 69 00 10 crc5=ok
+t=  442083.3 us  NAK   80 5A
+t=  443057.5 us  IN    80 69 00 10 crc5=ok
+t=  443083.3 us  NAK   80 5A
+t=  444057.5 us  IN    80 69 00 10 crc5=ok
+t=  444083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  444154.5 us  ACK   80 D2
+t=  444169.5 us  IN    80 69 00 10 crc5=ok
+t=  444195.3 us  NAK   80 5A
+t=  445057.5 us  IN    80 69 00 10 crc5=ok
+t=  445083.3 us  NAK   80 5A
+t=  446057.5 us  IN    80 69 00 10 crc5=ok
+t=  446083.4 us  NAK   80 5A
+t=  447057.5 us  IN    80 69 00 10 crc5=ok
+t=  447083.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  447154.5 us  ACK   80 D2
+t=  447169.5 us  IN    80 69 00 10 crc5=ok
+t=  447195.3 us  NAK   80 5A
+t=  448057.5 us  IN    80 69 00 10 crc5=ok
+t=  448083.4 us  NAK   80 5A
+t=  449057.5 us  IN    80 69 00 10 crc5=ok
+t=  449083.4 us  NAK   80 5A
+t=  450057.5 us  IN    80 69 00 10 crc5=ok
+t=  450083.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  450154.5 us  ACK   80 D2
+t=  450169.5 us  IN    80 69 00 10 crc5=ok
+t=  450195.4 us  NAK   80 5A
+t=  451057.5 us  IN    80 69 00 10 crc5=ok
+t=  451083.4 us  NAK   80 5A
+t=  452057.5 us  IN    80 69 00 10 crc5=ok
+t=  452083.4 us  NAK   80 5A
+t=  453057.5 us  IN    80 69 00 10 crc5=ok
+t=  453083.4 us  NAK   80 5A
+t=  454057.5 us  IN    80 69 00 10 crc5=ok
+t=  454083.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  454154.5 us  ACK   80 D2
+t=  454169.5 us  IN    80 69 00 10 crc5=ok
+t=  454195.4 us  NAK   80 5A
+t=  455057.5 us  IN    80 69 00 10 crc5=ok
+t=  455083.4 us  NAK   80 5A
+t=  456057.5 us  IN    80 69 00 10 crc5=ok
+t=  456083.4 us  NAK   80 5A
+t=  457057.5 us  IN    80 69 00 10 crc5=ok
+t=  457083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  457154.5 us  ACK   80 D2
+t=  457169.5 us  IN    80 69 00 10 crc5=ok
+t=  457195.5 us  NAK   80 5A
+t=  458057.5 us  IN    80 69 00 10 crc5=ok
+t=  458083.4 us  NAK   80 5A
+t=  459057.5 us  IN    80 69 00 10 crc5=ok
+t=  459083.5 us  NAK   80 5A
+t=  460057.6 us  IN    80 69 00 10 crc5=ok
+t=  460083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  460154.6 us  ACK   80 D2
+t=  460169.6 us  IN    80 69 00 10 crc5=ok
+t=  460195.5 us  NAK   80 5A
+t=  461057.6 us  IN    80 69 00 10 crc5=ok
+t=  461083.5 us  NAK   80 5A
+t=  462057.6 us  IN    80 69 00 10 crc5=ok
+t=  462083.5 us  NAK   80 5A
+t=  463057.6 us  IN    80 69 00 10 crc5=ok
+t=  463083.5 us  NAK   80 5A
+t=  464057.6 us  IN    80 69 00 10 crc5=ok
+t=  464083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  464154.6 us  ACK   80 D2
+t=  464169.6 us  IN    80 69 00 10 crc5=ok
+t=  464195.5 us  NAK   80 5A
+t=  465057.6 us  IN    80 69 00 10 crc5=ok
+t=  465083.5 us  NAK   80 5A
+t=  466057.6 us  IN    80 69 00 10 crc5=ok
+t=  466083.5 us  NAK   80 5A
+t=  467057.6 us  IN    80 69 00 10 crc5=ok
+t=  467083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  467154.6 us  ACK   80 D2
+t=  467169.6 us  IN    80 69 00 10 crc5=ok
+t=  467195.5 us  NAK   80 5A
+t=  468057.6 us  IN    80 69 00 10 crc5=ok
+t=  468083.5 us  NAK   80 5A
+t=  469057.6 us  IN    80 69 00 10 crc5=ok
+t=  469083.5 us  NAK   80 5A
+t=  470057.6 us  IN    80 69 00 10 crc5=ok
+t=  470083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  470154.7 us  ACK   80 D2
+t=  470169.7 us  IN    80 69 00 10 crc5=ok
+t=  470195.5 us  NAK   80 5A
+t=  471057.7 us  IN    80 69 00 10 crc5=ok
+t=  471083.5 us  NAK   80 5A
+t=  472057.7 us  IN    80 69 00 10 crc5=ok
+t=  472083.5 us  NAK   80 5A
+t=  473057.7 us  IN    80 69 00 10 crc5=ok
+t=  473083.5 us  NAK   80 5A
+t=  474057.7 us  IN    80 69 00 10 crc5=ok
+t=  474083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  474154.7 us  ACK   80 D2
+t=  474169.7 us  IN    80 69 00 10 crc5=ok
+t=  474195.5 us  NAK   80 5A
+t=  475057.7 us  IN    80 69 00 10 crc5=ok
+t=  475083.5 us  NAK   80 5A
+t=  476057.7 us  IN    80 69 00 10 crc5=ok
+t=  476083.6 us  NAK   80 5A
+t=  477057.7 us  IN    80 69 00 10 crc5=ok
+t=  477083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  477154.7 us  ACK   80 D2
+t=  477169.7 us  IN    80 69 00 10 crc5=ok
+t=  477195.5 us  NAK   80 5A
+t=  478057.7 us  IN    80 69 00 10 crc5=ok
+t=  478083.6 us  NAK   80 5A
+t=  479057.7 us  IN    80 69 00 10 crc5=ok
+t=  479083.6 us  NAK   80 5A
+t=  480057.7 us  IN    80 69 00 10 crc5=ok
+t=  480083.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  480154.7 us  ACK   80 D2
+t=  480169.7 us  IN    80 69 00 10 crc5=ok
+t=  480195.6 us  NAK   80 5A
+t=  481057.7 us  IN    80 69 00 10 crc5=ok
+t=  481083.6 us  NAK   80 5A
+t=  482057.7 us  IN    80 69 00 10 crc5=ok
+t=  482083.6 us  NAK   80 5A
+t=  483057.7 us  IN    80 69 00 10 crc5=ok
+t=  483083.5 us  NAK   80 5A
+t=  484057.7 us  IN    80 69 00 10 crc5=ok
+t=  484083.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  484154.7 us  ACK   80 D2
+t=  484169.7 us  IN    80 69 00 10 crc5=ok
+t=  484195.5 us  NAK   80 5A
+t=  485057.7 us  IN    80 69 00 10 crc5=ok
+t=  485083.5 us  NAK   80 5A
+t=  486057.7 us  IN    80 69 00 10 crc5=ok
+t=  486083.5 us  NAK   80 5A
+t=  487057.7 us  IN    80 69 00 10 crc5=ok
+t=  487083.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  487154.7 us  ACK   80 D2
+t=  487169.7 us  IN    80 69 00 10 crc5=ok
+t=  487195.6 us  NAK   80 5A
+t=  488057.7 us  IN    80 69 00 10 crc5=ok
+t=  488083.6 us  NAK   80 5A
+t=  489057.8 us  IN    80 69 00 10 crc5=ok
+t=  489083.6 us  NAK   80 5A
+t=  490057.8 us  IN    80 69 00 10 crc5=ok
+t=  490083.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  490154.8 us  ACK   80 D2
+t=  490169.8 us  IN    80 69 00 10 crc5=ok
+t=  490195.6 us  NAK   80 5A
+t=  491057.8 us  IN    80 69 00 10 crc5=ok
+t=  491083.6 us  NAK   80 5A
+t=  492057.8 us  IN    80 69 00 10 crc5=ok
+t=  492083.6 us  NAK   80 5A
+t=  493057.8 us  IN    80 69 00 10 crc5=ok
+t=  493083.6 us  NAK   80 5A
+t=  494057.8 us  IN    80 69 00 10 crc5=ok
+t=  494083.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  494154.8 us  ACK   80 D2
+t=  494169.8 us  IN    80 69 00 10 crc5=ok
+t=  494195.6 us  NAK   80 5A
+t=  495057.8 us  IN    80 69 00 10 crc5=ok
+t=  495083.6 us  NAK   80 5A
+t=  496057.8 us  IN    80 69 00 10 crc5=ok
+t=  496083.6 us  NAK   80 5A
+t=  497057.8 us  IN    80 69 00 10 crc5=ok
+t=  497083.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  497154.8 us  ACK   80 D2
+t=  497169.8 us  IN    80 69 00 10 crc5=ok
+t=  497195.6 us  NAK   80 5A
+t=  498057.8 us  IN    80 69 00 10 crc5=ok
+t=  498083.6 us  NAK   80 5A
+t=  499057.8 us  IN    80 69 00 10 crc5=ok
+t=  499083.6 us  NAK   80 5A
+t=  500057.8 us  IN    80 69 00 10 crc5=ok
+t=  500083.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  500154.8 us  ACK   80 D2
+t=  500169.8 us  IN    80 69 00 10 crc5=ok
+t=  500195.6 us  NAK   80 5A
+t=  501057.8 us  IN    80 69 00 10 crc5=ok
+t=  501083.6 us  NAK   80 5A
+t=  502057.8 us  IN    80 69 00 10 crc5=ok
+t=  502083.6 us  NAK   80 5A
+t=  503057.8 us  IN    80 69 00 10 crc5=ok
+t=  503083.6 us  NAK   80 5A
+t=  504057.8 us  IN    80 69 00 10 crc5=ok
+t=  504083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  504154.8 us  ACK   80 D2
+t=  504169.8 us  IN    80 69 00 10 crc5=ok
+t=  504195.7 us  NAK   80 5A
+t=  505057.8 us  IN    80 69 00 10 crc5=ok
+t=  505083.7 us  NAK   80 5A
+t=  506057.8 us  IN    80 69 00 10 crc5=ok
+t=  506083.7 us  NAK   80 5A
+t=  507057.8 us  IN    80 69 00 10 crc5=ok
+t=  507083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  507154.8 us  ACK   80 D2
+t=  507169.8 us  IN    80 69 00 10 crc5=ok
+t=  507195.7 us  NAK   80 5A
+t=  508057.8 us  IN    80 69 00 10 crc5=ok
+t=  508083.7 us  NAK   80 5A
+t=  509057.9 us  IN    80 69 00 10 crc5=ok
+t=  509083.7 us  NAK   80 5A
+t=  510057.9 us  IN    80 69 00 10 crc5=ok
+t=  510083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  510154.9 us  ACK   80 D2
+t=  510169.9 us  IN    80 69 00 10 crc5=ok
+t=  510195.7 us  NAK   80 5A
+t=  511057.9 us  IN    80 69 00 10 crc5=ok
+t=  511083.7 us  NAK   80 5A
+t=  512057.9 us  IN    80 69 00 10 crc5=ok
+t=  512083.7 us  NAK   80 5A
+t=  513057.9 us  IN    80 69 00 10 crc5=ok
+t=  513083.7 us  NAK   80 5A
+t=  514057.9 us  IN    80 69 00 10 crc5=ok
+t=  514083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  514154.9 us  ACK   80 D2
+t=  514169.9 us  IN    80 69 00 10 crc5=ok
+t=  514195.7 us  NAK   80 5A
+t=  515057.9 us  IN    80 69 00 10 crc5=ok
+t=  515083.7 us  NAK   80 5A
+t=  516057.9 us  IN    80 69 00 10 crc5=ok
+t=  516083.7 us  NAK   80 5A
+t=  517057.9 us  IN    80 69 00 10 crc5=ok
+t=  517083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  517154.9 us  ACK   80 D2
+t=  517169.9 us  IN    80 69 00 10 crc5=ok
+t=  517195.7 us  NAK   80 5A
+t=  518057.9 us  IN    80 69 00 10 crc5=ok
+t=  518083.7 us  NAK   80 5A
+t=  519057.9 us  IN    80 69 00 10 crc5=ok
+t=  519083.7 us  NAK   80 5A
+t=  520057.9 us  IN    80 69 00 10 crc5=ok
+t=  520083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  520154.9 us  ACK   80 D2
+t=  520169.9 us  IN    80 69 00 10 crc5=ok
+t=  520195.7 us  NAK   80 5A
+t=  521057.9 us  IN    80 69 00 10 crc5=ok
+t=  521083.7 us  NAK   80 5A
+t=  522057.9 us  IN    80 69 00 10 crc5=ok
+t=  522083.7 us  NAK   80 5A
+t=  523057.9 us  IN    80 69 00 10 crc5=ok
+t=  523083.7 us  NAK   80 5A
+t=  524057.9 us  IN    80 69 00 10 crc5=ok
+t=  524083.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  524154.9 us  ACK   80 D2
+t=  524169.9 us  IN    80 69 00 10 crc5=ok
+t=  524195.7 us  NAK   80 5A
+t=  525057.9 us  IN    80 69 00 10 crc5=ok
+t=  525083.8 us  NAK   80 5A
+t=  526057.9 us  IN    80 69 00 10 crc5=ok
+t=  526083.8 us  NAK   80 5A
+t=  527057.9 us  IN    80 69 00 10 crc5=ok
+t=  527083.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  527154.9 us  ACK   80 D2
+t=  527169.9 us  IN    80 69 00 10 crc5=ok
+t=  527195.8 us  NAK   80 5A
+t=  528057.9 us  IN    80 69 00 10 crc5=ok
+t=  528083.8 us  NAK   80 5A
+t=  529057.9 us  IN    80 69 00 10 crc5=ok
+t=  529083.8 us  NAK   80 5A
+t=  530057.9 us  IN    80 69 00 10 crc5=ok
+t=  530083.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  530155.0 us  ACK   80 D2
+t=  530169.9 us  IN    80 69 00 10 crc5=ok
+t=  530195.8 us  NAK   80 5A
+t=  531057.9 us  IN    80 69 00 10 crc5=ok
+t=  531083.8 us  NAK   80 5A
+t=  532057.9 us  IN    80 69 00 10 crc5=ok
+t=  532083.8 us  NAK   80 5A
+t=  533057.9 us  IN    80 69 00 10 crc5=ok
+t=  533083.8 us  NAK   80 5A
+t=  534057.9 us  IN    80 69 00 10 crc5=ok
+t=  534083.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  534155.0 us  ACK   80 D2
+t=  534169.9 us  IN    80 69 00 10 crc5=ok
+t=  534195.8 us  NAK   80 5A
+t=  535057.9 us  IN    80 69 00 10 crc5=ok
+t=  535083.8 us  NAK   80 5A
+t=  536057.9 us  IN    80 69 00 10 crc5=ok
+t=  536083.8 us  NAK   80 5A
+t=  537057.9 us  IN    80 69 00 10 crc5=ok
+t=  537083.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  537155.0 us  ACK   80 D2
+t=  537169.9 us  IN    80 69 00 10 crc5=ok
+t=  537195.8 us  NAK   80 5A
+t=  538057.9 us  IN    80 69 00 10 crc5=ok
+t=  538083.8 us  NAK   80 5A
+t=  539058.0 us  IN    80 69 00 10 crc5=ok
+t=  539083.8 us  NAK   80 5A
+t=  540058.0 us  IN    80 69 00 10 crc5=ok
+t=  540083.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  540155.0 us  ACK   80 D2
+t=  540170.0 us  IN    80 69 00 10 crc5=ok
+t=  540195.8 us  NAK   80 5A
+t=  541058.0 us  IN    80 69 00 10 crc5=ok
+t=  541083.8 us  NAK   80 5A
+t=  542058.0 us  IN    80 69 00 10 crc5=ok
+t=  542083.8 us  NAK   80 5A
+t=  543058.0 us  IN    80 69 00 10 crc5=ok
+t=  543083.8 us  NAK   80 5A
+t=  544058.0 us  IN    80 69 00 10 crc5=ok
+t=  544083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  544155.0 us  ACK   80 D2
+t=  544170.0 us  IN    80 69 00 10 crc5=ok
+t=  544195.9 us  NAK   80 5A
+t=  545058.0 us  IN    80 69 00 10 crc5=ok
+t=  545083.9 us  NAK   80 5A
+t=  546058.0 us  IN    80 69 00 10 crc5=ok
+t=  546083.9 us  NAK   80 5A
+t=  547058.0 us  IN    80 69 00 10 crc5=ok
+t=  547083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  547155.0 us  ACK   80 D2
+t=  547170.0 us  IN    80 69 00 10 crc5=ok
+t=  547195.9 us  NAK   80 5A
+t=  548058.0 us  IN    80 69 00 10 crc5=ok
+t=  548083.9 us  NAK   80 5A
+t=  549058.0 us  IN    80 69 00 10 crc5=ok
+t=  549083.9 us  NAK   80 5A
+t=  550058.0 us  IN    80 69 00 10 crc5=ok
+t=  550083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  550155.0 us  ACK   80 D2
+t=  550170.0 us  IN    80 69 00 10 crc5=ok
+t=  550195.9 us  NAK   80 5A
+t=  551058.0 us  IN    80 69 00 10 crc5=ok
+t=  551083.9 us  NAK   80 5A
+t=  552058.0 us  IN    80 69 00 10 crc5=ok
+t=  552083.9 us  NAK   80 5A
+t=  553058.0 us  IN    80 69 00 10 crc5=ok
+t=  553083.9 us  NAK   80 5A
+t=  554058.0 us  IN    80 69 00 10 crc5=ok
+t=  554083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  554155.0 us  ACK   80 D2
+t=  554170.0 us  IN    80 69 00 10 crc5=ok
+t=  554195.9 us  NAK   80 5A
+t=  555058.0 us  IN    80 69 00 10 crc5=ok
+t=  555083.9 us  NAK   80 5A
+t=  556058.0 us  IN    80 69 00 10 crc5=ok
+t=  556083.9 us  NAK   80 5A
+t=  557058.0 us  IN    80 69 00 10 crc5=ok
+t=  557083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  557155.0 us  ACK   80 D2
+t=  557170.0 us  IN    80 69 00 10 crc5=ok
+t=  557195.9 us  NAK   80 5A
+t=  558058.1 us  IN    80 69 00 10 crc5=ok
+t=  558083.9 us  NAK   80 5A
+t=  559058.1 us  IN    80 69 00 10 crc5=ok
+t=  559083.9 us  NAK   80 5A
+t=  560058.1 us  IN    80 69 00 10 crc5=ok
+t=  560083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  560155.1 us  ACK   80 D2
+t=  560170.1 us  IN    80 69 00 10 crc5=ok
+t=  560195.9 us  NAK   80 5A
+t=  561058.1 us  IN    80 69 00 10 crc5=ok
+t=  561083.9 us  NAK   80 5A
+t=  562058.1 us  IN    80 69 00 10 crc5=ok
+t=  562083.9 us  NAK   80 5A
+t=  563058.1 us  IN    80 69 00 10 crc5=ok
+t=  563083.9 us  NAK   80 5A
+t=  564058.1 us  IN    80 69 00 10 crc5=ok
+t=  564083.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  564155.1 us  ACK   80 D2
+t=  564170.1 us  IN    80 69 00 10 crc5=ok
+t=  564195.9 us  NAK   80 5A
+t=  565058.1 us  IN    80 69 00 10 crc5=ok
+t=  565084.0 us  NAK   80 5A
+t=  566058.1 us  IN    80 69 00 10 crc5=ok
+t=  566083.9 us  NAK   80 5A
+t=  567058.1 us  IN    80 69 00 10 crc5=ok
+t=  567084.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  567155.2 us  ACK   80 D2
+t=  567170.2 us  IN    80 69 00 10 crc5=ok
+t=  567196.0 us  NAK   80 5A
+t=  568058.2 us  IN    80 69 00 10 crc5=ok
+t=  568084.0 us  NAK   80 5A
+t=  569058.2 us  IN    80 69 00 10 crc5=ok
+t=  569084.0 us  NAK   80 5A
+t=  570058.2 us  IN    80 69 00 10 crc5=ok
+t=  570084.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  570155.2 us  ACK   80 D2
+t=  570170.2 us  IN    80 69 00 10 crc5=ok
+t=  570196.0 us  NAK   80 5A
+t=  571058.2 us  IN    80 69 00 10 crc5=ok
+t=  571084.0 us  NAK   80 5A
+t=  572058.2 us  IN    80 69 00 10 crc5=ok
+t=  572084.0 us  NAK   80 5A
+t=  573058.2 us  IN    80 69 00 10 crc5=ok
+t=  573084.0 us  NAK   80 5A
+t=  574058.2 us  IN    80 69 00 10 crc5=ok
+t=  574084.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  574155.1 us  ACK   80 D2
+t=  574170.2 us  IN    80 69 00 10 crc5=ok
+t=  574196.0 us  NAK   80 5A
+t=  575058.2 us  IN    80 69 00 10 crc5=ok
+t=  575084.0 us  NAK   80 5A
+t=  576058.2 us  IN    80 69 00 10 crc5=ok
+t=  576084.0 us  NAK   80 5A
+t=  577058.2 us  IN    80 69 00 10 crc5=ok
+t=  577084.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  577155.1 us  ACK   80 D2
+t=  577170.2 us  IN    80 69 00 10 crc5=ok
+t=  577196.0 us  NAK   80 5A
+t=  578058.2 us  IN    80 69 00 10 crc5=ok
+t=  578084.0 us  NAK   80 5A
+t=  579058.2 us  IN    80 69 00 10 crc5=ok
+t=  579084.0 us  NAK   80 5A
+t=  580058.2 us  IN    80 69 00 10 crc5=ok
+t=  580084.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  580155.2 us  ACK   80 D2
+t=  580170.2 us  IN    80 69 00 10 crc5=ok
+t=  580196.0 us  NAK   80 5A
+t=  581058.2 us  IN    80 69 00 10 crc5=ok
+t=  581084.0 us  NAK   80 5A
+t=  582058.2 us  IN    80 69 00 10 crc5=ok
+t=  582084.0 us  NAK   80 5A
+t=  583058.2 us  IN    80 69 00 10 crc5=ok
+t=  583084.0 us  NAK   80 5A
+t=  584058.2 us  IN    80 69 00 10 crc5=ok
+t=  584084.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  584155.2 us  ACK   80 D2
+t=  584170.2 us  IN    80 69 00 10 crc5=ok
+t=  584196.1 us  NAK   80 5A
+t=  585058.2 us  IN    80 69 00 10 crc5=ok
+t=  585084.0 us  NAK   80 5A
+t=  586058.2 us  IN    80 69 00 10 crc5=ok
+t=  586084.1 us  NAK   80 5A
+t=  587058.2 us  IN    80 69 00 10 crc5=ok
+t=  587084.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  587155.2 us  ACK   80 D2
+t=  587170.2 us  IN    80 69 00 10 crc5=ok
+t=  587196.1 us  NAK   80 5A
+t=  588058.2 us  IN    80 69 00 10 crc5=ok
+t=  588084.1 us  NAK   80 5A
+t=  589058.2 us  IN    80 69 00 10 crc5=ok
+t=  589084.1 us  NAK   80 5A
+t=  590058.2 us  IN    80 69 00 10 crc5=ok
+t=  590084.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  590155.2 us  ACK   80 D2
+t=  590170.2 us  IN    80 69 00 10 crc5=ok
+t=  590196.1 us  NAK   80 5A
+t=  591058.2 us  IN    80 69 00 10 crc5=ok
+t=  591084.1 us  NAK   80 5A
+t=  592058.2 us  IN    80 69 00 10 crc5=ok
+t=  592084.1 us  NAK   80 5A
+t=  593058.2 us  IN    80 69 00 10 crc5=ok
+t=  593084.1 us  NAK   80 5A
+t=  594058.2 us  IN    80 69 00 10 crc5=ok
+t=  594084.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  594155.2 us  ACK   80 D2
+t=  594170.2 us  IN    80 69 00 10 crc5=ok
+t=  594196.1 us  NAK   80 5A
+t=  595058.2 us  IN    80 69 00 10 crc5=ok
+t=  595084.2 us  NAK   80 5A
+t=  596058.2 us  IN    80 69 00 10 crc5=ok
+t=  596084.2 us  NAK   80 5A
+t=  597058.2 us  IN    80 69 00 10 crc5=ok
+t=  597084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  597155.3 us  ACK   80 D2
+t=  597170.3 us  IN    80 69 00 10 crc5=ok
+t=  597196.2 us  NAK   80 5A
+t=  598058.3 us  IN    80 69 00 10 crc5=ok
+t=  598084.2 us  NAK   80 5A
+t=  599058.3 us  IN    80 69 00 10 crc5=ok
+t=  599084.2 us  NAK   80 5A
+t=  600058.3 us  IN    80 69 00 10 crc5=ok
+t=  600084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  600155.3 us  ACK   80 D2
+t=  600170.3 us  IN    80 69 00 10 crc5=ok
+t=  600196.2 us  NAK   80 5A
+t=  601058.3 us  IN    80 69 00 10 crc5=ok
+t=  601084.2 us  NAK   80 5A
+t=  602058.3 us  IN    80 69 00 10 crc5=ok
+t=  602084.2 us  NAK   80 5A
+t=  603058.3 us  IN    80 69 00 10 crc5=ok
+t=  603084.2 us  NAK   80 5A
+t=  604058.3 us  IN    80 69 00 10 crc5=ok
+t=  604084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  604155.3 us  ACK   80 D2
+t=  604170.3 us  IN    80 69 00 10 crc5=ok
+t=  604196.2 us  NAK   80 5A
+t=  605058.3 us  IN    80 69 00 10 crc5=ok
+t=  605084.2 us  NAK   80 5A
+t=  606058.3 us  IN    80 69 00 10 crc5=ok
+t=  606084.2 us  NAK   80 5A
+t=  607058.3 us  IN    80 69 00 10 crc5=ok
+t=  607084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  607155.3 us  ACK   80 D2
+t=  607170.3 us  IN    80 69 00 10 crc5=ok
+t=  607196.2 us  NAK   80 5A
+t=  608058.3 us  IN    80 69 00 10 crc5=ok
+t=  608084.2 us  NAK   80 5A
+t=  609058.3 us  IN    80 69 00 10 crc5=ok
+t=  609084.2 us  NAK   80 5A
+t=  610058.3 us  IN    80 69 00 10 crc5=ok
+t=  610084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  610155.3 us  ACK   80 D2
+t=  610170.3 us  IN    80 69 00 10 crc5=ok
+t=  610196.2 us  NAK   80 5A
+t=  611058.3 us  IN    80 69 00 10 crc5=ok
+t=  611084.2 us  NAK   80 5A
+t=  612058.3 us  IN    80 69 00 10 crc5=ok
+t=  612084.2 us  NAK   80 5A
+t=  613058.3 us  IN    80 69 00 10 crc5=ok
+t=  613084.2 us  NAK   80 5A
+t=  614058.3 us  IN    80 69 00 10 crc5=ok
+t=  614084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  614155.3 us  ACK   80 D2
+t=  614170.3 us  IN    80 69 00 10 crc5=ok
+t=  614196.2 us  NAK   80 5A
+t=  615058.3 us  IN    80 69 00 10 crc5=ok
+t=  615084.2 us  NAK   80 5A
+t=  616058.3 us  IN    80 69 00 10 crc5=ok
+t=  616084.2 us  NAK   80 5A
+t=  617058.3 us  IN    80 69 00 10 crc5=ok
+t=  617084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  617155.4 us  ACK   80 D2
+t=  617170.4 us  IN    80 69 00 10 crc5=ok
+t=  617196.2 us  NAK   80 5A
+t=  618058.4 us  IN    80 69 00 10 crc5=ok
+t=  618084.2 us  NAK   80 5A
+t=  619058.4 us  IN    80 69 00 10 crc5=ok
+t=  619084.2 us  NAK   80 5A
+t=  620058.4 us  IN    80 69 00 10 crc5=ok
+t=  620084.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  620155.4 us  ACK   80 D2
+t=  620170.4 us  IN    80 69 00 10 crc5=ok
+t=  620196.2 us  NAK   80 5A
+t=  621058.4 us  IN    80 69 00 10 crc5=ok
+t=  621084.3 us  NAK   80 5A
+t=  622058.4 us  IN    80 69 00 10 crc5=ok
+t=  622084.3 us  NAK   80 5A
+t=  623058.4 us  IN    80 69 00 10 crc5=ok
+t=  623084.3 us  NAK   80 5A
+t=  624058.4 us  IN    80 69 00 10 crc5=ok
+t=  624084.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  624155.4 us  ACK   80 D2
+t=  624170.4 us  IN    80 69 00 10 crc5=ok
+t=  624196.3 us  NAK   80 5A
+t=  625058.4 us  IN    80 69 00 10 crc5=ok
+t=  625084.3 us  NAK   80 5A
+t=  626058.4 us  IN    80 69 00 10 crc5=ok
+t=  626084.3 us  NAK   80 5A
+t=  627058.5 us  IN    80 69 00 10 crc5=ok
+t=  627084.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  627155.4 us  ACK   80 D2
+t=  627170.5 us  IN    80 69 00 10 crc5=ok
+t=  627196.3 us  NAK   80 5A
+t=  628058.5 us  IN    80 69 00 10 crc5=ok
+t=  628084.3 us  NAK   80 5A
+t=  629058.5 us  IN    80 69 00 10 crc5=ok
+t=  629084.3 us  NAK   80 5A
+t=  630058.5 us  IN    80 69 00 10 crc5=ok
+t=  630084.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  630155.4 us  ACK   80 D2
+t=  630170.5 us  IN    80 69 00 10 crc5=ok
+t=  630196.3 us  NAK   80 5A
+t=  631058.5 us  IN    80 69 00 10 crc5=ok
+t=  631084.3 us  NAK   80 5A
+t=  632058.5 us  IN    80 69 00 10 crc5=ok
+t=  632084.3 us  NAK   80 5A
+t=  633058.5 us  IN    80 69 00 10 crc5=ok
+t=  633084.3 us  NAK   80 5A
+t=  634058.5 us  IN    80 69 00 10 crc5=ok
+t=  634084.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  634155.4 us  ACK   80 D2
+t=  634170.5 us  IN    80 69 00 10 crc5=ok
+t=  634196.3 us  NAK   80 5A
+t=  635058.5 us  IN    80 69 00 10 crc5=ok
+t=  635084.3 us  NAK   80 5A
+t=  636058.5 us  IN    80 69 00 10 crc5=ok
+t=  636084.3 us  NAK   80 5A
+t=  637058.5 us  IN    80 69 00 10 crc5=ok
+t=  637084.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  637155.5 us  ACK   80 D2
+t=  637170.5 us  IN    80 69 00 10 crc5=ok
+t=  637196.3 us  NAK   80 5A
+t=  638058.5 us  IN    80 69 00 10 crc5=ok
+t=  638084.3 us  NAK   80 5A
+t=  639058.5 us  IN    80 69 00 10 crc5=ok
+t=  639084.3 us  NAK   80 5A
+t=  640058.5 us  IN    80 69 00 10 crc5=ok
+t=  640084.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  640155.5 us  ACK   80 D2
+t=  640170.5 us  IN    80 69 00 10 crc5=ok
+t=  640196.3 us  NAK   80 5A
+t=  641058.5 us  IN    80 69 00 10 crc5=ok
+t=  641084.3 us  NAK   80 5A
+t=  642058.5 us  IN    80 69 00 10 crc5=ok
+t=  642084.3 us  NAK   80 5A
+t=  643058.5 us  IN    80 69 00 10 crc5=ok
+t=  643084.3 us  NAK   80 5A
+t=  644058.5 us  IN    80 69 00 10 crc5=ok
+t=  644084.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  644155.5 us  ACK   80 D2
+t=  644170.5 us  IN    80 69 00 10 crc5=ok
+t=  644196.4 us  NAK   80 5A
+t=  645058.5 us  IN    80 69 00 10 crc5=ok
+t=  645084.4 us  NAK   80 5A
+t=  646058.6 us  IN    80 69 00 10 crc5=ok
+t=  646084.4 us  NAK   80 5A
+t=  647058.6 us  IN    80 69 00 10 crc5=ok
+t=  647084.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  647155.6 us  ACK   80 D2
+t=  647170.6 us  IN    80 69 00 10 crc5=ok
+t=  647196.4 us  NAK   80 5A
+t=  648058.6 us  IN    80 69 00 10 crc5=ok
+t=  648084.4 us  NAK   80 5A
+t=  649058.6 us  IN    80 69 00 10 crc5=ok
+t=  649084.4 us  NAK   80 5A
+t=  650058.6 us  IN    80 69 00 10 crc5=ok
+t=  650084.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  650155.6 us  ACK   80 D2
+t=  650170.6 us  IN    80 69 00 10 crc5=ok
+t=  650196.4 us  NAK   80 5A
+t=  651058.6 us  IN    80 69 00 10 crc5=ok
+t=  651084.4 us  NAK   80 5A
+t=  652058.6 us  IN    80 69 00 10 crc5=ok
+t=  652084.5 us  NAK   80 5A
+t=  653058.6 us  IN    80 69 00 10 crc5=ok
+t=  653084.4 us  NAK   80 5A
+t=  654058.6 us  IN    80 69 00 10 crc5=ok
+t=  654084.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  654155.6 us  ACK   80 D2
+t=  654170.6 us  IN    80 69 00 10 crc5=ok
+t=  654196.5 us  NAK   80 5A
+t=  655058.6 us  IN    80 69 00 10 crc5=ok
+t=  655084.5 us  NAK   80 5A
+t=  656058.6 us  IN    80 69 00 10 crc5=ok
+t=  656084.5 us  NAK   80 5A
+t=  657058.6 us  IN    80 69 00 10 crc5=ok
+t=  657084.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  657155.6 us  ACK   80 D2
+t=  657170.6 us  IN    80 69 00 10 crc5=ok
+t=  657196.5 us  NAK   80 5A
+t=  658058.6 us  IN    80 69 00 10 crc5=ok
+t=  658084.5 us  NAK   80 5A
+t=  659058.6 us  IN    80 69 00 10 crc5=ok
+t=  659084.5 us  NAK   80 5A
+t=  660058.6 us  IN    80 69 00 10 crc5=ok
+t=  660084.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  660155.6 us  ACK   80 D2
+t=  660170.6 us  IN    80 69 00 10 crc5=ok
+t=  660196.5 us  NAK   80 5A
+t=  661058.6 us  IN    80 69 00 10 crc5=ok
+t=  661084.5 us  NAK   80 5A
+t=  662058.6 us  IN    80 69 00 10 crc5=ok
+t=  662084.5 us  NAK   80 5A
+t=  663058.6 us  IN    80 69 00 10 crc5=ok
+t=  663084.5 us  NAK   80 5A
+t=  664058.6 us  IN    80 69 00 10 crc5=ok
+t=  664084.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  664155.6 us  ACK   80 D2
+t=  664170.6 us  IN    80 69 00 10 crc5=ok
+t=  664196.5 us  NAK   80 5A
+t=  665058.6 us  IN    80 69 00 10 crc5=ok
+t=  665084.5 us  NAK   80 5A
+t=  666058.7 us  IN    80 69 00 10 crc5=ok
+t=  666084.5 us  NAK   80 5A
+t=  667058.7 us  IN    80 69 00 10 crc5=ok
+t=  667084.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  667155.7 us  ACK   80 D2
+t=  667170.7 us  IN    80 69 00 10 crc5=ok
+t=  667196.5 us  NAK   80 5A
+t=  668058.7 us  IN    80 69 00 10 crc5=ok
+t=  668084.5 us  NAK   80 5A
+t=  669058.7 us  IN    80 69 00 10 crc5=ok
+t=  669084.5 us  NAK   80 5A
+t=  670058.7 us  IN    80 69 00 10 crc5=ok
+t=  670084.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  670155.7 us  ACK   80 D2
+t=  670170.7 us  IN    80 69 00 10 crc5=ok
+t=  670196.5 us  NAK   80 5A
+t=  671058.7 us  IN    80 69 00 10 crc5=ok
+t=  671084.5 us  NAK   80 5A
+t=  672058.7 us  IN    80 69 00 10 crc5=ok
+t=  672084.5 us  NAK   80 5A
+t=  673058.7 us  IN    80 69 00 10 crc5=ok
+t=  673084.6 us  NAK   80 5A
+t=  674058.7 us  IN    80 69 00 10 crc5=ok
+t=  674084.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  674155.7 us  ACK   80 D2
+t=  674170.7 us  IN    80 69 00 10 crc5=ok
+t=  674196.6 us  NAK   80 5A
+t=  675058.7 us  IN    80 69 00 10 crc5=ok
+t=  675084.6 us  NAK   80 5A
+t=  676058.7 us  IN    80 69 00 10 crc5=ok
+t=  676084.6 us  NAK   80 5A
+t=  677058.7 us  IN    80 69 00 10 crc5=ok
+t=  677084.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  677155.7 us  ACK   80 D2
+t=  677170.7 us  IN    80 69 00 10 crc5=ok
+t=  677196.6 us  NAK   80 5A
+t=  678058.7 us  IN    80 69 00 10 crc5=ok
+t=  678084.6 us  NAK   80 5A
+t=  679058.7 us  IN    80 69 00 10 crc5=ok
+t=  679084.6 us  NAK   80 5A
+t=  680058.7 us  IN    80 69 00 10 crc5=ok
+t=  680084.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  680155.7 us  ACK   80 D2
+t=  680170.7 us  IN    80 69 00 10 crc5=ok
+t=  680196.6 us  NAK   80 5A
+t=  681058.7 us  IN    80 69 00 10 crc5=ok
+t=  681084.6 us  NAK   80 5A
+t=  682058.7 us  IN    80 69 00 10 crc5=ok
+t=  682084.6 us  NAK   80 5A
+t=  683058.7 us  IN    80 69 00 10 crc5=ok
+t=  683084.6 us  NAK   80 5A
+t=  684058.7 us  IN    80 69 00 10 crc5=ok
+t=  684084.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  684155.7 us  ACK   80 D2
+t=  684170.7 us  IN    80 69 00 10 crc5=ok
+t=  684196.6 us  NAK   80 5A
+t=  685058.7 us  IN    80 69 00 10 crc5=ok
+t=  685084.6 us  NAK   80 5A
+t=  686058.8 us  IN    80 69 00 10 crc5=ok
+t=  686084.6 us  NAK   80 5A
+t=  687058.8 us  IN    80 69 00 10 crc5=ok
+t=  687084.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  687155.8 us  ACK   80 D2
+t=  687170.8 us  IN    80 69 00 10 crc5=ok
+t=  687196.6 us  NAK   80 5A
+t=  688058.8 us  IN    80 69 00 10 crc5=ok
+t=  688084.6 us  NAK   80 5A
+t=  689058.8 us  IN    80 69 00 10 crc5=ok
+t=  689084.6 us  NAK   80 5A
+t=  690058.8 us  IN    80 69 00 10 crc5=ok
+t=  690084.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  690155.8 us  ACK   80 D2
+t=  690170.8 us  IN    80 69 00 10 crc5=ok
+t=  690196.6 us  NAK   80 5A
+t=  691058.8 us  IN    80 69 00 10 crc5=ok
+t=  691084.6 us  NAK   80 5A
+t=  692058.8 us  IN    80 69 00 10 crc5=ok
+t=  692084.6 us  NAK   80 5A
+t=  693058.8 us  IN    80 69 00 10 crc5=ok
+t=  693084.7 us  NAK   80 5A
+t=  694058.8 us  IN    80 69 00 10 crc5=ok
+t=  694084.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  694155.8 us  ACK   80 D2
+t=  694170.8 us  IN    80 69 00 10 crc5=ok
+t=  694196.7 us  NAK   80 5A
+t=  695058.8 us  IN    80 69 00 10 crc5=ok
+t=  695084.7 us  NAK   80 5A
+t=  696058.8 us  IN    80 69 00 10 crc5=ok
+t=  696084.7 us  NAK   80 5A
+t=  697058.8 us  IN    80 69 00 10 crc5=ok
+t=  697084.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  697155.8 us  ACK   80 D2
+t=  697170.8 us  IN    80 69 00 10 crc5=ok
+t=  697196.7 us  NAK   80 5A
+t=  698058.8 us  IN    80 69 00 10 crc5=ok
+t=  698084.7 us  NAK   80 5A
+t=  699058.8 us  IN    80 69 00 10 crc5=ok
+t=  699084.7 us  NAK   80 5A
+t=  700058.8 us  IN    80 69 00 10 crc5=ok
+t=  700084.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  700155.8 us  ACK   80 D2
+t=  700170.8 us  IN    80 69 00 10 crc5=ok
+t=  700196.7 us  NAK   80 5A
+t=  701058.8 us  IN    80 69 00 10 crc5=ok
+t=  701084.7 us  NAK   80 5A
+t=  702058.8 us  IN    80 69 00 10 crc5=ok
+t=  702084.7 us  NAK   80 5A
+t=  703058.8 us  IN    80 69 00 10 crc5=ok
+t=  703084.7 us  NAK   80 5A
+t=  704058.8 us  IN    80 69 00 10 crc5=ok
+t=  704084.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  704155.8 us  ACK   80 D2
+t=  704170.8 us  IN    80 69 00 10 crc5=ok
+t=  704196.7 us  NAK   80 5A
+t=  705058.8 us  IN    80 69 00 10 crc5=ok
+t=  705084.7 us  NAK   80 5A
+t=  706058.8 us  IN    80 69 00 10 crc5=ok
+t=  706084.7 us  NAK   80 5A
+t=  707058.8 us  IN    80 69 00 10 crc5=ok
+t=  707084.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  707155.8 us  ACK   80 D2
+t=  707170.8 us  IN    80 69 00 10 crc5=ok
+t=  707196.7 us  NAK   80 5A
+t=  708058.8 us  IN    80 69 00 10 crc5=ok
+t=  708084.7 us  NAK   80 5A
+t=  709058.8 us  IN    80 69 00 10 crc5=ok
+t=  709084.7 us  NAK   80 5A
+t=  710058.8 us  IN    80 69 00 10 crc5=ok
+t=  710084.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  710155.8 us  ACK   80 D2
+t=  710170.8 us  IN    80 69 00 10 crc5=ok
+t=  710196.7 us  NAK   80 5A
+t=  711058.8 us  IN    80 69 00 10 crc5=ok
+t=  711084.7 us  NAK   80 5A
+t=  712058.8 us  IN    80 69 00 10 crc5=ok
+t=  712084.8 us  NAK   80 5A
+t=  713058.8 us  IN    80 69 00 10 crc5=ok
+t=  713084.8 us  NAK   80 5A
+t=  714058.8 us  IN    80 69 00 10 crc5=ok
+t=  714084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  714155.9 us  ACK   80 D2
+t=  714170.8 us  IN    80 69 00 10 crc5=ok
+t=  714196.8 us  NAK   80 5A
+t=  715058.8 us  IN    80 69 00 10 crc5=ok
+t=  715084.8 us  NAK   80 5A
+t=  716058.9 us  IN    80 69 00 10 crc5=ok
+t=  716084.8 us  NAK   80 5A
+t=  717058.9 us  IN    80 69 00 10 crc5=ok
+t=  717084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  717155.9 us  ACK   80 D2
+t=  717170.9 us  IN    80 69 00 10 crc5=ok
+t=  717196.8 us  NAK   80 5A
+t=  718058.9 us  IN    80 69 00 10 crc5=ok
+t=  718084.8 us  NAK   80 5A
+t=  719058.9 us  IN    80 69 00 10 crc5=ok
+t=  719084.8 us  NAK   80 5A
+t=  720058.9 us  IN    80 69 00 10 crc5=ok
+t=  720084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  720155.9 us  ACK   80 D2
+t=  720170.9 us  IN    80 69 00 10 crc5=ok
+t=  720196.8 us  NAK   80 5A
+t=  721058.9 us  IN    80 69 00 10 crc5=ok
+t=  721084.8 us  NAK   80 5A
+t=  722058.9 us  IN    80 69 00 10 crc5=ok
+t=  722084.8 us  NAK   80 5A
+t=  723058.9 us  IN    80 69 00 10 crc5=ok
+t=  723084.8 us  NAK   80 5A
+t=  724058.9 us  IN    80 69 00 10 crc5=ok
+t=  724084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  724155.9 us  ACK   80 D2
+t=  724170.9 us  IN    80 69 00 10 crc5=ok
+t=  724196.8 us  NAK   80 5A
+t=  725058.9 us  IN    80 69 00 10 crc5=ok
+t=  725084.8 us  NAK   80 5A
+t=  726058.9 us  IN    80 69 00 10 crc5=ok
+t=  726084.8 us  NAK   80 5A
+t=  727058.9 us  IN    80 69 00 10 crc5=ok
+t=  727084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  727155.9 us  ACK   80 D2
+t=  727170.9 us  IN    80 69 00 10 crc5=ok
+t=  727196.8 us  NAK   80 5A
+t=  728058.9 us  IN    80 69 00 10 crc5=ok
+t=  728084.8 us  NAK   80 5A
+t=  729058.9 us  IN    80 69 00 10 crc5=ok
+t=  729084.8 us  NAK   80 5A
+t=  730058.9 us  IN    80 69 00 10 crc5=ok
+t=  730084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  730155.9 us  ACK   80 D2
+t=  730170.9 us  IN    80 69 00 10 crc5=ok
+t=  730196.8 us  NAK   80 5A
+t=  731058.9 us  IN    80 69 00 10 crc5=ok
+t=  731084.8 us  NAK   80 5A
+t=  732058.9 us  IN    80 69 00 10 crc5=ok
+t=  732084.8 us  NAK   80 5A
+t=  733058.9 us  IN    80 69 00 10 crc5=ok
+t=  733084.8 us  NAK   80 5A
+t=  734058.9 us  IN    80 69 00 10 crc5=ok
+t=  734084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  734155.9 us  ACK   80 D2
+t=  734170.9 us  IN    80 69 00 10 crc5=ok
+t=  734196.8 us  NAK   80 5A
+t=  735059.0 us  IN    80 69 00 10 crc5=ok
+t=  735084.8 us  NAK   80 5A
+t=  736059.0 us  IN    80 69 00 10 crc5=ok
+t=  736084.8 us  NAK   80 5A
+t=  737059.0 us  IN    80 69 00 10 crc5=ok
+t=  737084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  737156.0 us  ACK   80 D2
+t=  737171.0 us  IN    80 69 00 10 crc5=ok
+t=  737196.8 us  NAK   80 5A
+t=  738059.0 us  IN    80 69 00 10 crc5=ok
+t=  738084.8 us  NAK   80 5A
+t=  739059.0 us  IN    80 69 00 10 crc5=ok
+t=  739084.8 us  NAK   80 5A
+t=  740059.0 us  IN    80 69 00 10 crc5=ok
+t=  740084.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  740156.0 us  ACK   80 D2
+t=  740171.0 us  IN    80 69 00 10 crc5=ok
+t=  740196.8 us  NAK   80 5A
+t=  741059.0 us  IN    80 69 00 10 crc5=ok
+t=  741084.9 us  NAK   80 5A
+t=  742059.0 us  IN    80 69 00 10 crc5=ok
+t=  742084.8 us  NAK   80 5A
+t=  743059.0 us  IN    80 69 00 10 crc5=ok
+t=  743084.9 us  NAK   80 5A
+t=  744059.0 us  IN    80 69 00 10 crc5=ok
+t=  744084.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  744156.0 us  ACK   80 D2
+t=  744171.0 us  IN    80 69 00 10 crc5=ok
+t=  744196.9 us  NAK   80 5A
+t=  745059.0 us  IN    80 69 00 10 crc5=ok
+t=  745084.9 us  NAK   80 5A
+t=  746059.0 us  IN    80 69 00 10 crc5=ok
+t=  746084.9 us  NAK   80 5A
+t=  747059.0 us  IN    80 69 00 10 crc5=ok
+t=  747084.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  747156.0 us  ACK   80 D2
+t=  747171.0 us  IN    80 69 00 10 crc5=ok
+t=  747196.9 us  NAK   80 5A
+t=  748059.0 us  IN    80 69 00 10 crc5=ok
+t=  748084.9 us  NAK   80 5A
+t=  749059.0 us  IN    80 69 00 10 crc5=ok
+t=  749084.9 us  NAK   80 5A
+t=  750059.0 us  IN    80 69 00 10 crc5=ok
+t=  750084.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  750156.0 us  ACK   80 D2
+t=  750171.0 us  IN    80 69 00 10 crc5=ok
+t=  750196.9 us  NAK   80 5A
+t=  751059.0 us  IN    80 69 00 10 crc5=ok
+t=  751084.9 us  NAK   80 5A
+t=  752059.0 us  IN    80 69 00 10 crc5=ok
+t=  752084.9 us  NAK   80 5A
+t=  753059.0 us  IN    80 69 00 10 crc5=ok
+t=  753084.9 us  NAK   80 5A
+t=  754059.0 us  IN    80 69 00 10 crc5=ok
+t=  754084.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  754156.1 us  ACK   80 D2
+t=  754171.1 us  IN    80 69 00 10 crc5=ok
+t=  754196.9 us  NAK   80 5A
+t=  755059.1 us  IN    80 69 00 10 crc5=ok
+t=  755084.9 us  NAK   80 5A
+t=  756059.1 us  IN    80 69 00 10 crc5=ok
+t=  756084.9 us  NAK   80 5A
+t=  757059.1 us  IN    80 69 00 10 crc5=ok
+t=  757084.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  757156.1 us  ACK   80 D2
+t=  757171.1 us  IN    80 69 00 10 crc5=ok
+t=  757196.9 us  NAK   80 5A
+t=  758059.1 us  IN    80 69 00 10 crc5=ok
+t=  758084.9 us  NAK   80 5A
+t=  759059.1 us  IN    80 69 00 10 crc5=ok
+t=  759084.9 us  NAK   80 5A
+t=  760059.1 us  IN    80 69 00 10 crc5=ok
+t=  760084.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  760156.1 us  ACK   80 D2
+t=  760171.1 us  IN    80 69 00 10 crc5=ok
+t=  760197.0 us  NAK   80 5A
+t=  761059.1 us  IN    80 69 00 10 crc5=ok
+t=  761084.9 us  NAK   80 5A
+t=  762059.1 us  IN    80 69 00 10 crc5=ok
+t=  762085.0 us  NAK   80 5A
+t=  763059.1 us  IN    80 69 00 10 crc5=ok
+t=  763085.0 us  NAK   80 5A
+t=  764059.2 us  IN    80 69 00 10 crc5=ok
+t=  764085.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  764156.2 us  ACK   80 D2
+t=  764171.2 us  IN    80 69 00 10 crc5=ok
+t=  764197.0 us  NAK   80 5A
+t=  765059.2 us  IN    80 69 00 10 crc5=ok
+t=  765085.0 us  NAK   80 5A
+t=  766059.2 us  IN    80 69 00 10 crc5=ok
+t=  766085.0 us  NAK   80 5A
+t=  767059.2 us  IN    80 69 00 10 crc5=ok
+t=  767085.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  767156.2 us  ACK   80 D2
+t=  767171.2 us  IN    80 69 00 10 crc5=ok
+t=  767197.0 us  NAK   80 5A
+t=  768059.2 us  IN    80 69 00 10 crc5=ok
+t=  768085.0 us  NAK   80 5A
+t=  769059.2 us  IN    80 69 00 10 crc5=ok
+t=  769085.0 us  NAK   80 5A
+t=  770059.2 us  IN    80 69 00 10 crc5=ok
+t=  770085.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  770156.2 us  ACK   80 D2
+t=  770171.2 us  IN    80 69 00 10 crc5=ok
+t=  770197.0 us  NAK   80 5A
+t=  771059.2 us  IN    80 69 00 10 crc5=ok
+t=  771085.1 us  NAK   80 5A
+t=  772059.2 us  IN    80 69 00 10 crc5=ok
+t=  772085.1 us  NAK   80 5A
+t=  773059.2 us  IN    80 69 00 10 crc5=ok
+t=  773085.1 us  NAK   80 5A
+t=  774059.2 us  IN    80 69 00 10 crc5=ok
+t=  774085.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  774156.2 us  ACK   80 D2
+t=  774171.2 us  IN    80 69 00 10 crc5=ok
+t=  774197.1 us  NAK   80 5A
+t=  775059.2 us  IN    80 69 00 10 crc5=ok
+t=  775085.1 us  NAK   80 5A
+t=  776059.2 us  IN    80 69 00 10 crc5=ok
+t=  776085.1 us  NAK   80 5A
+t=  777059.2 us  IN    80 69 00 10 crc5=ok
+t=  777085.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  777156.2 us  ACK   80 D2
+t=  777171.2 us  IN    80 69 00 10 crc5=ok
+t=  777197.0 us  NAK   80 5A
+t=  778059.2 us  IN    80 69 00 10 crc5=ok
+t=  778085.0 us  NAK   80 5A
+t=  779059.2 us  IN    80 69 00 10 crc5=ok
+t=  779085.0 us  NAK   80 5A
+t=  780059.2 us  IN    80 69 00 10 crc5=ok
+t=  780085.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  780156.2 us  ACK   80 D2
+t=  780171.2 us  IN    80 69 00 10 crc5=ok
+t=  780197.0 us  NAK   80 5A
+t=  781059.2 us  IN    80 69 00 10 crc5=ok
+t=  781085.0 us  NAK   80 5A
+t=  782059.2 us  IN    80 69 00 10 crc5=ok
+t=  782085.1 us  NAK   80 5A
+t=  783059.2 us  IN    80 69 00 10 crc5=ok
+t=  783085.1 us  NAK   80 5A
+t=  784059.2 us  IN    80 69 00 10 crc5=ok
+t=  784085.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  784156.2 us  ACK   80 D2
+t=  784171.2 us  IN    80 69 00 10 crc5=ok
+t=  784197.1 us  NAK   80 5A
+t=  785059.2 us  IN    80 69 00 10 crc5=ok
+t=  785085.1 us  NAK   80 5A
+t=  786059.2 us  IN    80 69 00 10 crc5=ok
+t=  786085.1 us  NAK   80 5A
+t=  787059.2 us  IN    80 69 00 10 crc5=ok
+t=  787085.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  787156.2 us  ACK   80 D2
+t=  787171.2 us  IN    80 69 00 10 crc5=ok
+t=  787197.1 us  NAK   80 5A
+t=  788059.2 us  IN    80 69 00 10 crc5=ok
+t=  788085.1 us  NAK   80 5A
+t=  789059.2 us  IN    80 69 00 10 crc5=ok
+t=  789085.1 us  NAK   80 5A
+t=  790059.2 us  IN    80 69 00 10 crc5=ok
+t=  790085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  790156.2 us  ACK   80 D2
+t=  790171.2 us  IN    80 69 00 10 crc5=ok
+t=  790197.2 us  NAK   80 5A
+t=  791059.2 us  IN    80 69 00 10 crc5=ok
+t=  791085.1 us  NAK   80 5A
+t=  792059.2 us  IN    80 69 00 10 crc5=ok
+t=  792085.2 us  NAK   80 5A
+t=  793059.2 us  IN    80 69 00 10 crc5=ok
+t=  793085.2 us  NAK   80 5A
+t=  794059.3 us  IN    80 69 00 10 crc5=ok
+t=  794085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  794156.3 us  ACK   80 D2
+t=  794171.3 us  IN    80 69 00 10 crc5=ok
+t=  794197.2 us  NAK   80 5A
+t=  795059.3 us  IN    80 69 00 10 crc5=ok
+t=  795085.2 us  NAK   80 5A
+t=  796059.3 us  IN    80 69 00 10 crc5=ok
+t=  796085.2 us  NAK   80 5A
+t=  797059.3 us  IN    80 69 00 10 crc5=ok
+t=  797085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  797156.3 us  ACK   80 D2
+t=  797171.3 us  IN    80 69 00 10 crc5=ok
+t=  797197.2 us  NAK   80 5A
+t=  798059.3 us  IN    80 69 00 10 crc5=ok
+t=  798085.2 us  NAK   80 5A
+t=  799059.3 us  IN    80 69 00 10 crc5=ok
+t=  799085.2 us  NAK   80 5A
+t=  800059.3 us  IN    80 69 00 10 crc5=ok
+t=  800085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  800156.3 us  ACK   80 D2
+t=  800171.3 us  IN    80 69 00 10 crc5=ok
+t=  800197.2 us  NAK   80 5A
+t=  801059.3 us  IN    80 69 00 10 crc5=ok
+t=  801085.2 us  NAK   80 5A
+t=  802059.3 us  IN    80 69 00 10 crc5=ok
+t=  802085.2 us  NAK   80 5A
+t=  803059.3 us  IN    80 69 00 10 crc5=ok
+t=  803085.2 us  NAK   80 5A
+t=  804059.3 us  IN    80 69 00 10 crc5=ok
+t=  804085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  804156.3 us  ACK   80 D2
+t=  804171.3 us  IN    80 69 00 10 crc5=ok
+t=  804197.2 us  NAK   80 5A
+t=  805059.3 us  IN    80 69 00 10 crc5=ok
+t=  805085.2 us  NAK   80 5A
+t=  806059.3 us  IN    80 69 00 10 crc5=ok
+t=  806085.2 us  NAK   80 5A
+t=  807059.3 us  IN    80 69 00 10 crc5=ok
+t=  807085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  807156.3 us  ACK   80 D2
+t=  807171.3 us  IN    80 69 00 10 crc5=ok
+t=  807197.2 us  NAK   80 5A
+t=  808059.3 us  IN    80 69 00 10 crc5=ok
+t=  808085.2 us  NAK   80 5A
+t=  809059.3 us  IN    80 69 00 10 crc5=ok
+t=  809085.2 us  NAK   80 5A
+t=  810059.3 us  IN    80 69 00 10 crc5=ok
+t=  810085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  810156.3 us  ACK   80 D2
+t=  810171.3 us  IN    80 69 00 10 crc5=ok
+t=  810197.2 us  NAK   80 5A
+t=  811059.3 us  IN    80 69 00 10 crc5=ok
+t=  811085.2 us  NAK   80 5A
+t=  812059.3 us  IN    80 69 00 10 crc5=ok
+t=  812085.2 us  NAK   80 5A
+t=  813059.3 us  IN    80 69 00 10 crc5=ok
+t=  813085.2 us  NAK   80 5A
+t=  814059.4 us  IN    80 69 00 10 crc5=ok
+t=  814085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  814156.4 us  ACK   80 D2
+t=  814171.4 us  IN    80 69 00 10 crc5=ok
+t=  814197.2 us  NAK   80 5A
+t=  815059.4 us  IN    80 69 00 10 crc5=ok
+t=  815085.2 us  NAK   80 5A
+t=  816059.4 us  IN    80 69 00 10 crc5=ok
+t=  816085.2 us  NAK   80 5A
+t=  817059.4 us  IN    80 69 00 10 crc5=ok
+t=  817085.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  817156.4 us  ACK   80 D2
+t=  817171.4 us  IN    80 69 00 10 crc5=ok
+t=  817197.2 us  NAK   80 5A
+t=  818059.4 us  IN    80 69 00 10 crc5=ok
+t=  818085.2 us  NAK   80 5A
+t=  819059.4 us  IN    80 69 00 10 crc5=ok
+t=  819085.2 us  NAK   80 5A
+t=  820059.4 us  IN    80 69 00 10 crc5=ok
+t=  820085.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  820156.4 us  ACK   80 D2
+t=  820171.4 us  IN    80 69 00 10 crc5=ok
+t=  820197.3 us  NAK   80 5A
+t=  821059.4 us  IN    80 69 00 10 crc5=ok
+t=  821085.2 us  NAK   80 5A
+t=  822059.4 us  IN    80 69 00 10 crc5=ok
+t=  822085.3 us  NAK   80 5A
+t=  823059.5 us  IN    80 69 00 10 crc5=ok
+t=  823085.3 us  NAK   80 5A
+t=  824059.5 us  IN    80 69 00 10 crc5=ok
+t=  824085.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  824156.5 us  ACK   80 D2
+t=  824171.5 us  IN    80 69 00 10 crc5=ok
+t=  824197.3 us  NAK   80 5A
+t=  825059.5 us  IN    80 69 00 10 crc5=ok
+t=  825085.3 us  NAK   80 5A
+t=  826059.5 us  IN    80 69 00 10 crc5=ok
+t=  826085.3 us  NAK   80 5A
+t=  827059.5 us  IN    80 69 00 10 crc5=ok
+t=  827085.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  827156.5 us  ACK   80 D2
+t=  827171.5 us  IN    80 69 00 10 crc5=ok
+t=  827197.3 us  NAK   80 5A
+t=  828059.5 us  IN    80 69 00 10 crc5=ok
+t=  828085.3 us  NAK   80 5A
+t=  829059.5 us  IN    80 69 00 10 crc5=ok
+t=  829085.3 us  NAK   80 5A
+t=  830059.5 us  IN    80 69 00 10 crc5=ok
+t=  830085.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  830156.5 us  ACK   80 D2
+t=  830171.5 us  IN    80 69 00 10 crc5=ok
+t=  830197.3 us  NAK   80 5A
+t=  831059.5 us  IN    80 69 00 10 crc5=ok
+t=  831085.3 us  NAK   80 5A
+t=  832059.5 us  IN    80 69 00 10 crc5=ok
+t=  832085.3 us  NAK   80 5A
+t=  833059.5 us  IN    80 69 00 10 crc5=ok
+t=  833085.3 us  NAK   80 5A
+t=  834059.5 us  IN    80 69 00 10 crc5=ok
+t=  834085.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  834156.5 us  ACK   80 D2
+t=  834171.5 us  IN    80 69 00 10 crc5=ok
+t=  834197.3 us  NAK   80 5A
+t=  835059.5 us  IN    80 69 00 10 crc5=ok
+t=  835085.3 us  NAK   80 5A
+t=  836059.5 us  IN    80 69 00 10 crc5=ok
+t=  836085.3 us  NAK   80 5A
+t=  837059.5 us  IN    80 69 00 10 crc5=ok
+t=  837085.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  837156.5 us  ACK   80 D2
+t=  837171.5 us  IN    80 69 00 10 crc5=ok
+t=  837197.3 us  NAK   80 5A
+t=  838059.5 us  IN    80 69 00 10 crc5=ok
+t=  838085.3 us  NAK   80 5A
+t=  839059.5 us  IN    80 69 00 10 crc5=ok
+t=  839085.3 us  NAK   80 5A
+t=  840059.5 us  IN    80 69 00 10 crc5=ok
+t=  840085.3 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  840156.5 us  ACK   80 D2
+t=  840171.5 us  IN    80 69 00 10 crc5=ok
+t=  840197.3 us  NAK   80 5A
+t=  841059.5 us  IN    80 69 00 10 crc5=ok
+t=  841085.4 us  NAK   80 5A
+t=  842059.5 us  IN    80 69 00 10 crc5=ok
+t=  842085.4 us  NAK   80 5A
+t=  843059.6 us  IN    80 69 00 10 crc5=ok
+t=  843085.4 us  NAK   80 5A
+t=  844059.6 us  IN    80 69 00 10 crc5=ok
+t=  844085.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  844156.6 us  ACK   80 D2
+t=  844171.6 us  IN    80 69 00 10 crc5=ok
+t=  844197.4 us  NAK   80 5A
+t=  845059.6 us  IN    80 69 00 10 crc5=ok
+t=  845085.4 us  NAK   80 5A
+t=  846059.6 us  IN    80 69 00 10 crc5=ok
+t=  846085.4 us  NAK   80 5A
+t=  847059.6 us  IN    80 69 00 10 crc5=ok
+t=  847085.4 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  847156.6 us  ACK   80 D2
+t=  847171.6 us  IN    80 69 00 10 crc5=ok
+t=  847197.4 us  NAK   80 5A
+t=  848059.6 us  IN    80 69 00 10 crc5=ok
+t=  848085.4 us  NAK   80 5A
+t=  849059.6 us  IN    80 69 00 10 crc5=ok
+t=  849085.4 us  NAK   80 5A
+t=  850059.6 us  IN    80 69 00 10 crc5=ok
+t=  850085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  850156.6 us  ACK   80 D2
+t=  850171.6 us  IN    80 69 00 10 crc5=ok
+t=  850197.5 us  NAK   80 5A
+t=  851059.6 us  IN    80 69 00 10 crc5=ok
+t=  851085.5 us  NAK   80 5A
+t=  852059.6 us  IN    80 69 00 10 crc5=ok
+t=  852085.5 us  NAK   80 5A
+t=  853059.6 us  IN    80 69 00 10 crc5=ok
+t=  853085.5 us  NAK   80 5A
+t=  854059.6 us  IN    80 69 00 10 crc5=ok
+t=  854085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  854156.6 us  ACK   80 D2
+t=  854171.6 us  IN    80 69 00 10 crc5=ok
+t=  854197.5 us  NAK   80 5A
+t=  855059.6 us  IN    80 69 00 10 crc5=ok
+t=  855085.5 us  NAK   80 5A
+t=  856059.6 us  IN    80 69 00 10 crc5=ok
+t=  856085.5 us  NAK   80 5A
+t=  857059.6 us  IN    80 69 00 10 crc5=ok
+t=  857085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  857156.6 us  ACK   80 D2
+t=  857171.6 us  IN    80 69 00 10 crc5=ok
+t=  857197.5 us  NAK   80 5A
+t=  858059.6 us  IN    80 69 00 10 crc5=ok
+t=  858085.5 us  NAK   80 5A
+t=  859059.6 us  IN    80 69 00 10 crc5=ok
+t=  859085.5 us  NAK   80 5A
+t=  860059.6 us  IN    80 69 00 10 crc5=ok
+t=  860085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  860156.6 us  ACK   80 D2
+t=  860171.6 us  IN    80 69 00 10 crc5=ok
+t=  860197.5 us  NAK   80 5A
+t=  861059.6 us  IN    80 69 00 10 crc5=ok
+t=  861085.5 us  NAK   80 5A
+t=  862059.6 us  IN    80 69 00 10 crc5=ok
+t=  862085.5 us  NAK   80 5A
+t=  863059.6 us  IN    80 69 00 10 crc5=ok
+t=  863085.5 us  NAK   80 5A
+t=  864059.6 us  IN    80 69 00 10 crc5=ok
+t=  864085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  864156.7 us  ACK   80 D2
+t=  864171.6 us  IN    80 69 00 10 crc5=ok
+t=  864197.5 us  NAK   80 5A
+t=  865059.6 us  IN    80 69 00 10 crc5=ok
+t=  865085.5 us  NAK   80 5A
+t=  866059.6 us  IN    80 69 00 10 crc5=ok
+t=  866085.5 us  NAK   80 5A
+t=  867059.6 us  IN    80 69 00 10 crc5=ok
+t=  867085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  867156.7 us  ACK   80 D2
+t=  867171.6 us  IN    80 69 00 10 crc5=ok
+t=  867197.5 us  NAK   80 5A
+t=  868059.6 us  IN    80 69 00 10 crc5=ok
+t=  868085.5 us  NAK   80 5A
+t=  869059.6 us  IN    80 69 00 10 crc5=ok
+t=  869085.5 us  NAK   80 5A
+t=  870059.6 us  IN    80 69 00 10 crc5=ok
+t=  870085.5 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  870156.7 us  ACK   80 D2
+t=  870171.6 us  IN    80 69 00 10 crc5=ok
+t=  870197.5 us  NAK   80 5A
+t=  871059.6 us  IN    80 69 00 10 crc5=ok
+t=  871085.5 us  NAK   80 5A
+t=  872059.6 us  IN    80 69 00 10 crc5=ok
+t=  872085.5 us  NAK   80 5A
+t=  873059.7 us  IN    80 69 00 10 crc5=ok
+t=  873085.5 us  NAK   80 5A
+t=  874059.7 us  IN    80 69 00 10 crc5=ok
+t=  874085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  874156.7 us  ACK   80 D2
+t=  874171.7 us  IN    80 69 00 10 crc5=ok
+t=  874197.6 us  NAK   80 5A
+t=  875059.7 us  IN    80 69 00 10 crc5=ok
+t=  875085.6 us  NAK   80 5A
+t=  876059.7 us  IN    80 69 00 10 crc5=ok
+t=  876085.6 us  NAK   80 5A
+t=  877059.7 us  IN    80 69 00 10 crc5=ok
+t=  877085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  877156.7 us  ACK   80 D2
+t=  877171.7 us  IN    80 69 00 10 crc5=ok
+t=  877197.6 us  NAK   80 5A
+t=  878059.7 us  IN    80 69 00 10 crc5=ok
+t=  878085.6 us  NAK   80 5A
+t=  879059.7 us  IN    80 69 00 10 crc5=ok
+t=  879085.6 us  NAK   80 5A
+t=  880059.7 us  IN    80 69 00 10 crc5=ok
+t=  880085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  880156.7 us  ACK   80 D2
+t=  880171.7 us  IN    80 69 00 10 crc5=ok
+t=  880197.6 us  NAK   80 5A
+t=  881059.7 us  IN    80 69 00 10 crc5=ok
+t=  881085.6 us  NAK   80 5A
+t=  882059.8 us  IN    80 69 00 10 crc5=ok
+t=  882085.6 us  NAK   80 5A
+t=  883059.8 us  IN    80 69 00 10 crc5=ok
+t=  883085.6 us  NAK   80 5A
+t=  884059.8 us  IN    80 69 00 10 crc5=ok
+t=  884085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  884156.8 us  ACK   80 D2
+t=  884171.8 us  IN    80 69 00 10 crc5=ok
+t=  884197.6 us  NAK   80 5A
+t=  885059.8 us  IN    80 69 00 10 crc5=ok
+t=  885085.6 us  NAK   80 5A
+t=  886059.8 us  IN    80 69 00 10 crc5=ok
+t=  886085.6 us  NAK   80 5A
+t=  887059.8 us  IN    80 69 00 10 crc5=ok
+t=  887085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  887156.8 us  ACK   80 D2
+t=  887171.8 us  IN    80 69 00 10 crc5=ok
+t=  887197.6 us  NAK   80 5A
+t=  888059.8 us  IN    80 69 00 10 crc5=ok
+t=  888085.6 us  NAK   80 5A
+t=  889059.8 us  IN    80 69 00 10 crc5=ok
+t=  889085.6 us  NAK   80 5A
+t=  890059.8 us  IN    80 69 00 10 crc5=ok
+t=  890085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  890156.8 us  ACK   80 D2
+t=  890171.8 us  IN    80 69 00 10 crc5=ok
+t=  890197.6 us  NAK   80 5A
+t=  891059.8 us  IN    80 69 00 10 crc5=ok
+t=  891085.6 us  NAK   80 5A
+t=  892059.8 us  IN    80 69 00 10 crc5=ok
+t=  892085.6 us  NAK   80 5A
+t=  893059.8 us  IN    80 69 00 10 crc5=ok
+t=  893085.6 us  NAK   80 5A
+t=  894059.8 us  IN    80 69 00 10 crc5=ok
+t=  894085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  894156.8 us  ACK   80 D2
+t=  894171.8 us  IN    80 69 00 10 crc5=ok
+t=  894197.6 us  NAK   80 5A
+t=  895059.8 us  IN    80 69 00 10 crc5=ok
+t=  895085.6 us  NAK   80 5A
+t=  896059.8 us  IN    80 69 00 10 crc5=ok
+t=  896085.6 us  NAK   80 5A
+t=  897059.8 us  IN    80 69 00 10 crc5=ok
+t=  897085.6 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  897156.8 us  ACK   80 D2
+t=  897171.8 us  IN    80 69 00 10 crc5=ok
+t=  897197.6 us  NAK   80 5A
+t=  898059.8 us  IN    80 69 00 10 crc5=ok
+t=  898085.7 us  NAK   80 5A
+t=  899059.8 us  IN    80 69 00 10 crc5=ok
+t=  899085.6 us  NAK   80 5A
+t=  900059.8 us  IN    80 69 00 10 crc5=ok
+t=  900085.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  900156.8 us  ACK   80 D2
+t=  900171.8 us  IN    80 69 00 10 crc5=ok
+t=  900197.7 us  NAK   80 5A
+t=  901059.8 us  IN    80 69 00 10 crc5=ok
+t=  901085.7 us  NAK   80 5A
+t=  902059.8 us  IN    80 69 00 10 crc5=ok
+t=  902085.7 us  NAK   80 5A
+t=  903059.8 us  IN    80 69 00 10 crc5=ok
+t=  903085.7 us  NAK   80 5A
+t=  904059.8 us  IN    80 69 00 10 crc5=ok
+t=  904085.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  904156.8 us  ACK   80 D2
+t=  904171.8 us  IN    80 69 00 10 crc5=ok
+t=  904197.7 us  NAK   80 5A
+t=  905059.8 us  IN    80 69 00 10 crc5=ok
+t=  905085.7 us  NAK   80 5A
+t=  906059.8 us  IN    80 69 00 10 crc5=ok
+t=  906085.7 us  NAK   80 5A
+t=  907059.8 us  IN    80 69 00 10 crc5=ok
+t=  907085.7 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  907156.8 us  ACK   80 D2
+t=  907171.8 us  IN    80 69 00 10 crc5=ok
+t=  907197.7 us  NAK   80 5A
+t=  908059.8 us  IN    80 69 00 10 crc5=ok
+t=  908085.7 us  NAK   80 5A
+t=  909059.8 us  IN    80 69 00 10 crc5=ok
+t=  909085.8 us  NAK   80 5A
+t=  910059.8 us  IN    80 69 00 10 crc5=ok
+t=  910085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  910156.8 us  ACK   80 D2
+t=  910171.8 us  IN    80 69 00 10 crc5=ok
+t=  910197.8 us  NAK   80 5A
+t=  911059.8 us  IN    80 69 00 10 crc5=ok
+t=  911085.8 us  NAK   80 5A
+t=  912059.9 us  IN    80 69 00 10 crc5=ok
+t=  912085.8 us  NAK   80 5A
+t=  913059.9 us  IN    80 69 00 10 crc5=ok
+t=  913085.8 us  NAK   80 5A
+t=  914059.9 us  IN    80 69 00 10 crc5=ok
+t=  914085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  914156.9 us  ACK   80 D2
+t=  914171.9 us  IN    80 69 00 10 crc5=ok
+t=  914197.8 us  NAK   80 5A
+t=  915059.9 us  IN    80 69 00 10 crc5=ok
+t=  915085.8 us  NAK   80 5A
+t=  916059.9 us  IN    80 69 00 10 crc5=ok
+t=  916085.8 us  NAK   80 5A
+t=  917059.9 us  IN    80 69 00 10 crc5=ok
+t=  917085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  917156.9 us  ACK   80 D2
+t=  917171.9 us  IN    80 69 00 10 crc5=ok
+t=  917197.8 us  NAK   80 5A
+t=  918059.9 us  IN    80 69 00 10 crc5=ok
+t=  918085.8 us  NAK   80 5A
+t=  919059.9 us  IN    80 69 00 10 crc5=ok
+t=  919085.8 us  NAK   80 5A
+t=  920059.9 us  IN    80 69 00 10 crc5=ok
+t=  920085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  920156.9 us  ACK   80 D2
+t=  920171.9 us  IN    80 69 00 10 crc5=ok
+t=  920197.8 us  NAK   80 5A
+t=  921059.9 us  IN    80 69 00 10 crc5=ok
+t=  921085.8 us  NAK   80 5A
+t=  922059.9 us  IN    80 69 00 10 crc5=ok
+t=  922085.8 us  NAK   80 5A
+t=  923059.9 us  IN    80 69 00 10 crc5=ok
+t=  923085.8 us  NAK   80 5A
+t=  924059.9 us  IN    80 69 00 10 crc5=ok
+t=  924085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  924156.9 us  ACK   80 D2
+t=  924171.9 us  IN    80 69 00 10 crc5=ok
+t=  924197.8 us  NAK   80 5A
+t=  925059.9 us  IN    80 69 00 10 crc5=ok
+t=  925085.8 us  NAK   80 5A
+t=  926059.9 us  IN    80 69 00 10 crc5=ok
+t=  926085.8 us  NAK   80 5A
+t=  927059.9 us  IN    80 69 00 10 crc5=ok
+t=  927085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  927156.9 us  ACK   80 D2
+t=  927171.9 us  IN    80 69 00 10 crc5=ok
+t=  927197.8 us  NAK   80 5A
+t=  928059.9 us  IN    80 69 00 10 crc5=ok
+t=  928085.8 us  NAK   80 5A
+t=  929059.9 us  IN    80 69 00 10 crc5=ok
+t=  929085.8 us  NAK   80 5A
+t=  930059.9 us  IN    80 69 00 10 crc5=ok
+t=  930085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  930156.9 us  ACK   80 D2
+t=  930171.9 us  IN    80 69 00 10 crc5=ok
+t=  930197.8 us  NAK   80 5A
+t=  931059.9 us  IN    80 69 00 10 crc5=ok
+t=  931085.8 us  NAK   80 5A
+t=  932060.0 us  IN    80 69 00 10 crc5=ok
+t=  932085.8 us  NAK   80 5A
+t=  933060.0 us  IN    80 69 00 10 crc5=ok
+t=  933085.8 us  NAK   80 5A
+t=  934060.0 us  IN    80 69 00 10 crc5=ok
+t=  934085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  934157.0 us  ACK   80 D2
+t=  934172.0 us  IN    80 69 00 10 crc5=ok
+t=  934197.8 us  NAK   80 5A
+t=  935060.0 us  IN    80 69 00 10 crc5=ok
+t=  935085.8 us  NAK   80 5A
+t=  936060.0 us  IN    80 69 00 10 crc5=ok
+t=  936085.8 us  NAK   80 5A
+t=  937060.0 us  IN    80 69 00 10 crc5=ok
+t=  937085.8 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  937157.0 us  ACK   80 D2
+t=  937172.0 us  IN    80 69 00 10 crc5=ok
+t=  937197.8 us  NAK   80 5A
+t=  938060.0 us  IN    80 69 00 10 crc5=ok
+t=  938085.8 us  NAK   80 5A
+t=  939060.0 us  IN    80 69 00 10 crc5=ok
+t=  939085.9 us  NAK   80 5A
+t=  940060.0 us  IN    80 69 00 10 crc5=ok
+t=  940085.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  940157.1 us  ACK   80 D2
+t=  940172.1 us  IN    80 69 00 10 crc5=ok
+t=  940197.9 us  NAK   80 5A
+t=  941060.1 us  IN    80 69 00 10 crc5=ok
+t=  941085.9 us  NAK   80 5A
+t=  942060.1 us  IN    80 69 00 10 crc5=ok
+t=  942085.9 us  NAK   80 5A
+t=  943060.1 us  IN    80 69 00 10 crc5=ok
+t=  943085.9 us  NAK   80 5A
+t=  944060.1 us  IN    80 69 00 10 crc5=ok
+t=  944085.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  944157.1 us  ACK   80 D2
+t=  944172.1 us  IN    80 69 00 10 crc5=ok
+t=  944197.9 us  NAK   80 5A
+t=  945060.1 us  IN    80 69 00 10 crc5=ok
+t=  945085.9 us  NAK   80 5A
+t=  946060.1 us  IN    80 69 00 10 crc5=ok
+t=  946085.9 us  NAK   80 5A
+t=  947060.1 us  IN    80 69 00 10 crc5=ok
+t=  947085.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  947157.0 us  ACK   80 D2
+t=  947172.1 us  IN    80 69 00 10 crc5=ok
+t=  947197.9 us  NAK   80 5A
+t=  948060.1 us  IN    80 69 00 10 crc5=ok
+t=  948085.9 us  NAK   80 5A
+t=  949060.1 us  IN    80 69 00 10 crc5=ok
+t=  949085.9 us  NAK   80 5A
+t=  950060.1 us  IN    80 69 00 10 crc5=ok
+t=  950085.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  950157.0 us  ACK   80 D2
+t=  950172.1 us  IN    80 69 00 10 crc5=ok
+t=  950197.9 us  NAK   80 5A
+t=  951060.1 us  IN    80 69 00 10 crc5=ok
+t=  951085.9 us  NAK   80 5A
+t=  952060.1 us  IN    80 69 00 10 crc5=ok
+t=  952085.9 us  NAK   80 5A
+t=  953060.1 us  IN    80 69 00 10 crc5=ok
+t=  953085.9 us  NAK   80 5A
+t=  954060.1 us  IN    80 69 00 10 crc5=ok
+t=  954085.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  954157.1 us  ACK   80 D2
+t=  954172.1 us  IN    80 69 00 10 crc5=ok
+t=  954197.9 us  NAK   80 5A
+t=  955060.1 us  IN    80 69 00 10 crc5=ok
+t=  955085.9 us  NAK   80 5A
+t=  956060.1 us  IN    80 69 00 10 crc5=ok
+t=  956085.9 us  NAK   80 5A
+t=  957060.1 us  IN    80 69 00 10 crc5=ok
+t=  957085.9 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  957157.1 us  ACK   80 D2
+t=  957172.1 us  IN    80 69 00 10 crc5=ok
+t=  957197.9 us  NAK   80 5A
+t=  958060.1 us  IN    80 69 00 10 crc5=ok
+t=  958086.0 us  NAK   80 5A
+t=  959060.1 us  IN    80 69 00 10 crc5=ok
+t=  959086.0 us  NAK   80 5A
+t=  960060.1 us  IN    80 69 00 10 crc5=ok
+t=  960086.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  960157.2 us  ACK   80 D2
+t=  960172.2 us  IN    80 69 00 10 crc5=ok
+t=  960198.0 us  NAK   80 5A
+t=  961060.2 us  IN    80 69 00 10 crc5=ok
+t=  961086.0 us  NAK   80 5A
+t=  962060.2 us  IN    80 69 00 10 crc5=ok
+t=  962086.0 us  NAK   80 5A
+t=  963060.2 us  IN    80 69 00 10 crc5=ok
+t=  963086.0 us  NAK   80 5A
+t=  964060.2 us  IN    80 69 00 10 crc5=ok
+t=  964086.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  964157.2 us  ACK   80 D2
+t=  964172.2 us  IN    80 69 00 10 crc5=ok
+t=  964198.0 us  NAK   80 5A
+t=  965060.2 us  IN    80 69 00 10 crc5=ok
+t=  965086.0 us  NAK   80 5A
+t=  966060.2 us  IN    80 69 00 10 crc5=ok
+t=  966086.0 us  NAK   80 5A
+t=  967060.2 us  IN    80 69 00 10 crc5=ok
+t=  967086.0 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  967157.2 us  ACK   80 D2
+t=  967172.2 us  IN    80 69 00 10 crc5=ok
+t=  967198.0 us  NAK   80 5A
+t=  968060.2 us  IN    80 69 00 10 crc5=ok
+t=  968086.1 us  NAK   80 5A
+t=  969060.2 us  IN    80 69 00 10 crc5=ok
+t=  969086.1 us  NAK   80 5A
+t=  970060.2 us  IN    80 69 00 10 crc5=ok
+t=  970086.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  970157.2 us  ACK   80 D2
+t=  970172.2 us  IN    80 69 00 10 crc5=ok
+t=  970198.1 us  NAK   80 5A
+t=  971060.2 us  IN    80 69 00 10 crc5=ok
+t=  971086.1 us  NAK   80 5A
+t=  972060.2 us  IN    80 69 00 10 crc5=ok
+t=  972086.1 us  NAK   80 5A
+t=  973060.2 us  IN    80 69 00 10 crc5=ok
+t=  973086.1 us  NAK   80 5A
+t=  974060.2 us  IN    80 69 00 10 crc5=ok
+t=  974086.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  974157.2 us  ACK   80 D2
+t=  974172.2 us  IN    80 69 00 10 crc5=ok
+t=  974198.1 us  NAK   80 5A
+t=  975060.2 us  IN    80 69 00 10 crc5=ok
+t=  975086.1 us  NAK   80 5A
+t=  976060.2 us  IN    80 69 00 10 crc5=ok
+t=  976086.1 us  NAK   80 5A
+t=  977060.2 us  IN    80 69 00 10 crc5=ok
+t=  977086.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  977157.2 us  ACK   80 D2
+t=  977172.2 us  IN    80 69 00 10 crc5=ok
+t=  977198.1 us  NAK   80 5A
+t=  978060.2 us  IN    80 69 00 10 crc5=ok
+t=  978086.1 us  NAK   80 5A
+t=  979060.2 us  IN    80 69 00 10 crc5=ok
+t=  979086.1 us  NAK   80 5A
+t=  980060.2 us  IN    80 69 00 10 crc5=ok
+t=  980086.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  980157.2 us  ACK   80 D2
+t=  980172.2 us  IN    80 69 00 10 crc5=ok
+t=  980198.1 us  NAK   80 5A
+t=  981060.2 us  IN    80 69 00 10 crc5=ok
+t=  981086.1 us  NAK   80 5A
+t=  982060.2 us  IN    80 69 00 10 crc5=ok
+t=  982086.1 us  NAK   80 5A
+t=  983060.2 us  IN    80 69 00 10 crc5=ok
+t=  983086.1 us  NAK   80 5A
+t=  984060.2 us  IN    80 69 00 10 crc5=ok
+t=  984086.1 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  984157.2 us  ACK   80 D2
+t=  984172.2 us  IN    80 69 00 10 crc5=ok
+t=  984198.1 us  NAK   80 5A
+t=  985060.2 us  IN    80 69 00 10 crc5=ok
+t=  985086.1 us  NAK   80 5A
+t=  986060.2 us  IN    80 69 00 10 crc5=ok
+t=  986086.1 us  NAK   80 5A
+t=  987060.2 us  IN    80 69 00 10 crc5=ok
+t=  987086.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  987157.2 us  ACK   80 D2
+t=  987172.2 us  IN    80 69 00 10 crc5=ok
+t=  987198.2 us  NAK   80 5A
+t=  988060.2 us  IN    80 69 00 10 crc5=ok
+t=  988086.2 us  NAK   80 5A
+t=  989060.2 us  IN    80 69 00 10 crc5=ok
+t=  989086.2 us  NAK   80 5A
+t=  990060.3 us  IN    80 69 00 10 crc5=ok
+t=  990086.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  990157.3 us  ACK   80 D2
+t=  990172.3 us  IN    80 69 00 10 crc5=ok
+t=  990198.2 us  NAK   80 5A
+t=  991060.3 us  IN    80 69 00 10 crc5=ok
+t=  991086.2 us  NAK   80 5A
+t=  992060.3 us  IN    80 69 00 10 crc5=ok
+t=  992086.2 us  NAK   80 5A
+t=  993060.3 us  IN    80 69 00 10 crc5=ok
+t=  993086.2 us  NAK   80 5A
+t=  994060.3 us  IN    80 69 00 10 crc5=ok
+t=  994086.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  994157.3 us  ACK   80 D2
+t=  994172.3 us  IN    80 69 00 10 crc5=ok
+t=  994198.2 us  NAK   80 5A
+t=  995060.3 us  IN    80 69 00 10 crc5=ok
+t=  995086.2 us  NAK   80 5A
+t=  996060.3 us  IN    80 69 00 10 crc5=ok
+t=  996086.2 us  NAK   80 5A
+t=  997060.3 us  IN    80 69 00 10 crc5=ok
+t=  997086.2 us  DATA1 80 4B 12 01 10 01 00 00 00 08 11 77 data=12 01 10 01 00 00 00 08 crc=11 77 ok
+t=  997157.3 us  ACK   80 D2
+t=  997172.3 us  IN    80 69 00 10 crc5=ok
+t=  997198.2 us  NAK   80 5A
+t=  998060.3 us  IN    80 69 00 10 crc5=ok
+t=  998086.2 us  NAK   80 5A
+t=  999060.3 us  IN    80 69 00 10 crc5=ok
+t=  999086.2 us  NAK   80 5A

@@ -441,7 +441,39 @@ SETUP = {
            "NAK and the host reports a descriptor-request failure. Attach + SETUP is what this run "
            "can show, not a full enumeration (that needs a feed during the run: a glue change)."
            % int(LOOP_DEFAULT_S),
+    "usb_desc8": "HW-3 M1 (12-22), LOOPED: usb's wiring, image and table (the B17 sheet, unchanged). Every "
+                 "3.33 ms the feed sends tag 2 0x01 (lowers a bus reset's fence) and reloads the response "
+                 "buffer with DATA1 12 01 10 01 00 00 00 08 + CRC16 11 77 (the first 8 bytes of the device "
+                 "descriptor; VID 1209 / PID 0001 = pid.codes' test PID, bytes 8-11, not sent in M1). So "
+                 "after the host's SETUP GET_DESCRIPTOR(device) the IN that follows a load gets that DATA1 "
+                 "packet instead of NAK; the host's ACK clears READY and the next pass reloads it. Expect "
+                 "status TX-FULL (STATUS_ALLOWED). Judged on the wire: DSView's USB decode and USBPcap.",
 }
+
+
+#: (12-22) STATUS BITS A CONFIG EXPECTS, by program: the bit's name (STATUS_BITS) -> why. Written into
+#: config.json by export; `run` refuses a config whose "status_allowed" is not exactly this table's
+#: entry (a config cannot excuse a bit by itself), drops ONLY the named bits from the verdict, and
+#: keeps the raw status in the record. Every other bit is still a FAIL.
+STATUS_ALLOWED = {
+    "usb_desc8": {"TX-FULL": "EXPECTED (HW-3 M1): the looped feed re-sends the buffer load every 3.33 ms; "
+                             "the chip REFUSES every tag-3 byte while READY (the unACKed packet is kept) "
+                             "and before the USB lane is live tag 2 / 3 are plain 2-deep queues -- both "
+                             "set the sticky TX-full by design. The run is judged on the wire "
+                             "(DSView / USBPcap), not by this bit."},
+}
+
+
+def allowed_status(cfg):
+    """the config's "status_allowed" names, checked against STATUS_ALLOWED (ValueError otherwise)"""
+    got, want = cfg.get("status_allowed"), STATUS_ALLOWED.get(cfg.get("program"))
+    if got != want:
+        raise ValueError("%s: status_allowed %r is not bench.STATUS_ALLOWED's %r (re-export the config)"
+                         % (cfg.get("program"), got, want))
+    bad = sorted(set(want or {}) - set(STATUS_BITS.values()))
+    if bad:
+        raise ValueError("%s: status_allowed names %s, not a STATUS_BITS name" % (cfg.get("program"), bad))
+    return sorted(want or {})
 
 
 def apply_fault(cfg, name):
@@ -499,7 +531,7 @@ def cmd_export(a):
         cfg["pace"] = dict(board_pin=d["pace"]["board_pin"], chip_pin=d["pace"]["chip_pin"],
                            edge="fall", offsets="N[23:12] = the glue's fall count, d[11:0] = cycles "
                                                 "after it (N = 0: the release)")
-    if d.get("loop_point") is not None or d.get("loop_mark_only"):
+    if d.get("loop_point") is not None or d.get("loop_mark_only") or d.get("loop_analytic"):
         # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
         cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
     if a.prog == "window":
@@ -564,6 +596,8 @@ def cmd_export(a):
         cfg["faults"] = FAULTS[a.prog]
     if a.prog in SETUP:
         cfg["setup"] = SETUP[a.prog]
+    if a.prog in STATUS_ALLOWED:                       # (12-22) the status bits this config expects
+        cfg["status_allowed"] = STATUS_ALLOWED[a.prog]
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2)
         fh.write("\n")
@@ -662,7 +696,8 @@ def load_route_feed(L, img, table, feed):
     return probs
 
 
-def check_readback(rb, img, table, feed, after_run):
+def check_readback(rb, img, table, feed, after_run, allowed=()):
+    """`allowed` (12-22): STATUS_BITS names the config expects (allowed_status); only those drop"""
     p = []
     if rb is None:
         return p
@@ -675,7 +710,7 @@ def check_readback(rb, img, table, feed, after_run):
     if not rb["flags"]["img_ok"] or not rb["flags"]["table_ok"]:
         p.append("readback img_ok / table_ok not set (%s)" % rb["flags"])
     if after_run:
-        p += status_problems(rb["status"])
+        p += [x for x in status_problems(rb["status"]) if x.split(": ", 1)[1] not in allowed]
         if rb["flags"]["late"]:
             p.append("RUNST late: a push went out after its cycle -- the run does not count")
         if rb["flags"]["fifo_ovf"]:
@@ -724,6 +759,7 @@ def cmd_run(a):
     cfg, img, feed, table = load_config(a.config)
     try:
         fault_flags = apply_fault(cfg, a.fault)          # (12-15) --fault NAME: the config's own names
+        st_allowed = allowed_status(cfg)                 # (12-22) the config's expected status bits
     except ValueError as e:
         print("*** run: %s" % e)
         return 2
@@ -765,7 +801,7 @@ def cmd_run(a):
                feed_sha256=hashlib.sha256(feed).hexdigest(),
                feed_template_sha256=hashlib.sha256(feed_template).hexdigest(),
                data_written=cfg.get("data_written"),
-               fault=a.fault, fault_flags=fault_flags,
+               fault=a.fault, fault_flags=fault_flags, status_allowed=st_allowed or None,
                peer=a.peer,
                table=[b for b in table], table_str=table_str(table),
                feed_mode=feed_mode(table), pace=cfg.get("pace"), loop=a.loop,
@@ -831,7 +867,7 @@ def cmd_run(a):
                     pc, st = out[:-2], (out[-1] if out else None)
             rb = L.readback()
             if rb is not None:
-                probs += [tag + x for x in check_readback(rb, pimg, table, pfeed, True)]
+                probs += [tag + x for x in check_readback(rb, pimg, table, pfeed, True, st_allowed)]
                 if st is not None and rb["status"] != st:
                     probs.append(tag + "readback status %02X != trailer %02X" % (rb["status"], st))
             if cfg.get("pitw") and not a.dry_run:
@@ -1136,6 +1172,29 @@ def selftest():
     with open(os.path.join(PROGS_DIR, "usb", "config.json"), encoding="utf-8") as fh:
         uc = json.load(fh)
     assert uc.get("loop") is True and uc.get("loop_period_cycles"), "B17 usb is not a LOOP config"
+    # ---- (12-22) STATUS_ALLOWED: only the table's bits drop, only for its programs ----
+    rbx = dict(table=t, feed_len=0, img_ck=ck(img), status=0x13, runst=0x18,
+               flags=dict(img_ok=True, table_ok=True, late=False, fifo_ovf=False))
+    assert check_readback(rbx, img, t, b"", True) == ["status bit 1: UNDERRUN", "status bit 4: TX-FULL"]
+    assert check_readback(rbx, img, t, b"", True, ("TX-FULL",)) == ["status bit 1: UNDERRUN"]
+    for prog, al in STATUS_ALLOWED.items():
+        assert allowed_status(dict(program=prog, status_allowed=al)) == sorted(al)
+        for bad in (None, dict(al, UNDERRUN="no")):
+            try:
+                allowed_status(dict(program=prog, status_allowed=bad))
+                raise AssertionError("%s: status_allowed %r accepted" % (prog, bad))
+            except ValueError:
+                pass
+        cp = os.path.join(PROGS_DIR, prog, "config.json")
+        if os.path.isfile(cp):
+            with open(cp, encoding="utf-8") as fh:
+                assert allowed_status(json.load(fh)) == sorted(al), (prog, "re-export the config")
+    assert allowed_status(dict(program="usb")) == []
+    try:
+        allowed_status(dict(program="usb", status_allowed={"TX-FULL": "x"}))
+        raise AssertionError("a config excused a status bit by itself")
+    except ValueError:
+        pass
     print("BENCH-HOST selftest: ok")
     return 0
 

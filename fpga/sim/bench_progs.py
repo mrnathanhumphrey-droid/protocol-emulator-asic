@@ -1528,6 +1528,64 @@ class UsbPins:
         return usbdev.image()
 
 
+class UsbDesc8(UsbPins):
+    """(12-22, HW-3 milestone M1, Nathan's go) THE FIRST DATA PACKET ON A REAL BUS: UsbPins' image,
+    pins and table (test/usbdev.py's certified device program, unchanged; the HW-SB5 glue,
+    unchanged), with a LOOPED feed that keeps (re)loading the chip's response buffer with the first
+    8 bytes of a low-speed HID keyboard's DEVICE descriptor as a DATA1 packet (+ CRC16), so the IN
+    after a host's SETUP GET_DESCRIPTOR(device) is answered with it.
+    EVERY PASS (PERIOD cycles = 3.33 ms), from the release: tag 2 0x01 (the reset acknowledgement:
+    lowers the fence a bus reset raised; a no-op with the fence down), then the tag-3 load (the
+    length byte, then the 12 line bytes: SYNC + DATA1 + 8 bytes + CRC16, NRZI, no stuff bit falls
+    in this payload). While READY every tag-3 byte is REFUSED by the chip (the unACKed packet is
+    kept, never mixed), so a pass changes the buffer only once the host's ACK cleared READY, or a
+    bus reset emptied it; and before the USB lane is live (the host's first packet) tag 2 / 3 are
+    plain 2-deep queues. Both set the chip's sticky TX-FULL: EXPECTED for this config and declared
+    (fpga/host/bench.py STATUS_ALLOWED), never silently.
+    THE DESCRIPTOR (USB 2.0 §9.6.1; HID 1.11 puts the class in the interface): bcdUSB 1.10, class /
+    subclass / protocol 0, bMaxPacketSize0 8 (a low-speed device's only legal EP0 size), VID 0x1209
+    / PID 0x0001 = pid.codes' TEST PID (pid.codes reserves it for private testing; never another
+    vendor's VID). Only bytes 0..7 go on the wire in M1 (VID / PID are bytes 8..11): the whole 18
+    are kept here so M2 sends the same descriptor."""
+    NAME = "bench_usbdev.hex"
+    PERIOD = 200000
+    VID, PID, BCD_DEVICE = 0x1209, 0x0001, 0x0100
+    PID_DATA1, PID_DATA0 = 0x4B, 0xC3
+
+    @classmethod
+    def descriptor(cls):
+        return [0x12, 0x01, 0x10, 0x01, 0x00, 0x00, 0x00, 0x08,
+                cls.VID & 0xFF, cls.VID >> 8, cls.PID & 0xFF, cls.PID >> 8,
+                cls.BCD_DEVICE & 0xFF, cls.BCD_DEVICE >> 8, 0x00, 0x00, 0x00, 0x01]
+
+    @classmethod
+    def payload(cls):
+        return cls.descriptor()[:8]
+
+    @classmethod
+    def packet(cls, pid=None, crc_xor=0):
+        """the DATA packet's bytes (SYNC, PID, payload, CRC16 low first); `pid` / `crc_xor`: the
+        must-fires' wrong toggle / broken CRC"""
+        import run_usbrx as U
+        c = U.crc16(cls.payload())
+        return ([0x80, cls.PID_DATA1 if pid is None else pid] + cls.payload()
+                + [c[0] ^ (crc_xor & 0xFF), c[1] ^ (crc_xor >> 8)])
+
+    @classmethod
+    def loads(cls, pid=None, crc_xor=0):
+        """[(byte, tag)] one pass pushes: the reset acknowledgement, then the buffer load"""
+        import run_usbbuf as B
+        line = B.line_bits(cls.packet(pid, crc_xor))
+        return [(I.CTL_RST_ACK, I.USB_CTL_Q), (I.buf_len_byte(len(line), 0), I.USB_BUF_Q)] + \
+            [(b, I.USB_BUF_Q) for b in B.pack(line)]
+
+    @classmethod
+    def schedule(cls, pid=None, crc_xor=0):
+        """[(off, tag, byte)], the mark: one pass, back to back from FIRST_OFF (3), 14 cycles a push"""
+        out = [(3 + 14 * k, tag, b) for k, (b, tag) in enumerate(cls.loads(pid, crc_xor))]
+        return out, cls.PERIOD
+
+
 # ================================================================ UART receive, RECOVERED (HW-15)
 class UartRec:
     """HW-15 UART RECEIVE WITH CLOCK RECOVERY: run_recv's recovered receive (pe_isa.act_shiftin_rec:

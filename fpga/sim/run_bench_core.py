@@ -167,12 +167,18 @@ def run_args(d, feedfile, nentries, extra=()):
             + tb + d["bench_plus"] + ph + list(extra))
 
 
-def bench_problems(res):
+def bench_problems(res, allow=()):
+    """`allow` (12-22, ARM_FAILS_OK): fail tags the arm expects; only those are dropped (its
+    `BENCH-CORE: ok` line is then not required: the bench prints it only with no fail at all)"""
     p = []
     if not res["end"]:
         p.append("the bench did not finish")
-    if not res["ok"] or res["fails"]:
-        p.append("bench: %s" % ("; ".join(res["failtxt"][:3]) or "no BENCH-CORE: ok line"))
+    fails = [f for f in res["fails"] if f not in allow]
+    txt = [t for t in res["failtxt"] if not any(t.startswith("*** BENCH-FAIL %s:" % a) for a in allow)]
+    if fails or not (res["ok"] or (res["fails"] and not fails)):
+        p.append("bench: %s" % ("; ".join(txt[:3]) or "no BENCH-CORE: ok line"))
+    if allow and res["fails"]:
+        print("    expected bench tags (ARM_FAILS_OK): %s" % sorted(set(res["fails"]) - set(fails)))
     return p
 
 
@@ -856,6 +862,269 @@ def usb_judge(res, d, dump, tmp):
     return p
 
 
+# ================================================================ (12-22) HW-3 M1: usb_desc8
+#: the bench fail tags an arm EXPECTS (each with its reason): only these are dropped from its verdict.
+#: usb_desc8: the looped buffer load is refused while READY and lands in 2-deep queues before the USB
+#: lane is live -> sticky TX-full by design (fpga/host/bench.py STATUS_ALLOWED, the bench's twin)
+ARM_FAILS_OK = {"usb_desc8": ("TXFULL",)}
+BENCH_PROGS = os.path.join(ROOT, "fpga", "bench", "switchboard", "progs")
+
+
+def usb_desc8_judge(res, d, dump, tmp):
+    """THE GLUE'S PROMISE for usb_desc8 (the chip's side is `usb_desc8_host`): usb's pin checks (the
+    attach pad high, D+ / D- fed back), the feed replayed EVERY pass AT ITS CYCLE -- every push the
+    glue starts (tb_bench_core +PUSHLOG: its rt) is entry i of pass n at off_i + n x PERIOD + one
+    constant, for every entry of every pass begun (2 wraps: passes 0, 1, 2) and nothing else, no
+    late push -- and the TX-full, where it sets, set by the first pass's buffer load (the 2-deep
+    queues before the USB lane is live). (The glue's own npush counter is cleared by the BREAK that
+    stops a loop run, so the push count is taken from PUSHLOG, not from STATUS.)"""
+    p = usb_judge(res, d, dump, tmp)
+    # the allowance's own must-fire (synthetic results): TXFULL alone is dropped, any other tag beside
+    # it stays red, and an arm without the allowance is red on TXFULL
+    syn = lambda tags: dict(end=True, ok=False, fails=tags, failtxt=["*** BENCH-FAIL %s: x" % t for t in tags])
+    al = ARM_FAILS_OK["usb_desc8"]
+    mf = [bench_problems(syn(["TXFULL"]), al) == [], bool(bench_problems(syn(["TXFULL", "LATE"]), al)),
+          bool(bench_problems(syn(["TXFULL"]))), bool(bench_problems(dict(syn([]), ok=False), al))]
+    print("    ARM_FAILS_OK must-fires (TXFULL dropped; +LATE red; no allowance red; no ok line red): %s"
+          % ("4/4" if all(mf) else mf))
+    if not all(mf):
+        p.append("ARM_FAILS_OK's allowance is not exact: %s" % mf)
+    ents = d["entries"][:-1]
+    per = d["loop_period"]
+    got = [int(t) for _k, t in re.findall(r"^PUSHAT (\d+) rt (\d+) edges", res["out"], re.M)]
+    # every entry of every pass, in order: the run's pushes must be a prefix of this, at least the
+    # passes 0..LOOP_PASSES whole (a pass begun just before the BREAK may add a part of the next)
+    want = [o + n * per for n in range(LOOP_PASSES + 2) for o, _t, _b, _m in ents]
+    need = len(ents) * (LOOP_PASSES + 1)
+    c = got[0] - want[0] if got else None
+    print("    PUSHLOG: %d pushes (%d a pass), first at rt %s = entry 0's offset %d + %s"
+          % (len(got), len(ents), got[:1], want[0], c))
+    if c is None or abs(c) > 2 or len(got) < need or [t - c for t in got] != want[:len(got)]:
+        bad = next((i for i, (x, y) in enumerate(zip(got, want)) if x - (c or 0) != y), len(got))
+        p.append("the glue's pushes are not entry i at off_i + n x %d (+%s) for passes 0..%d: %d pushes, "
+                 "first wrong %d (%s, want %s)" % (per, c, LOOP_PASSES, len(got), bad,
+                                                   got[bad] if bad < len(got) else None,
+                                                   want[bad] + (c or 0) if bad < len(want) else None))
+    tf = re.search(r"^TXFULL-AT push (\d+) .*$", res["out"], re.M)
+    print("    %s" % (tf.group(0) if tf else "no TX-full"))
+    if tf and int(tf.group(1)) >= len(ents):
+        p.append("TX-full first at push %s: not the first pass's (pre-live) load" % tf.group(1))
+    return p
+
+
+#: the chip-side proof's host (tb_usbdev, cycles from run entry; the glue's release ~ the same
+#: origin): a Windows-shaped low-speed enumeration start, retries 1 ms (60,000 cycles) apart
+D8_GETDESC = [0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x40, 0x00]      # GET_DESCRIPTOR(device, 64): Windows'
+D8_NCYC, D8_NCYC_MF = 700000, 230000
+D8_EXPECT = [("ACK", 1), ("NAK", 2), ("NAK", 3), ("DESC", 4), ("ACK", 7), ("ACK", 10), ("NAK", 11),
+             ("DESC", 12), ("DESC", 13), ("NAK", 15)]
+
+
+def d8_host():
+    import usbdev as V
+    P, T = V.pkt, V.token
+    s0, in0, ack = P(T(V.PID_SETUP, 0)), P(T(V.PID_IN, 0)), P([0x80, V.PID_ACK])
+    d0 = P(V.data(V.PID_DATA0, D8_GETDESC))
+    return [("A", 20000, s0), ("H", 0, d0),                       # 0, 1  SETUP + DATA0: ACK
+            ("A", 80000, in0), ("A", 140000, in0),                # 2, 3  IN: NAK (nothing loaded yet)
+            ("A", 200000, in0), ("R", 120, ack),                  # 4, 5  IN after pass 1's load: DATA1; ACK
+            ("H", 2000, P(T(V.PID_OUT, 0))), ("H", 0, P(V.data(V.PID_DATA1, []))),   # 6, 7 status OUT ZLP
+            ("A", 300000, V.se0(3000)),                           # 8     a bus reset (fence up, buffer empty)
+            ("A", 320000, s0), ("H", 0, d0),                      # 9, 10 the retried GET_DESCRIPTOR: ACK
+            ("A", 340000, in0), ("A", 400000, in0),               # 11 NAK; 12 DATA1 after pass 2 (0x01 + load)
+            # 12 gets NO handshake (the host took it as corrupt): READY stays, pass 3's load at 600003 is
+            # REFUSED, and the retry gets the same bits; its ACK clears READY; the IN after: NAK
+            ("A", 620000, in0), ("R", 120, ack), ("A", 680000, in0)]   # 13, 14, 15
+
+
+def d8_feed(path):
+    """the EXPORTED feed.hex -> (pushes [(off, tag, byte)], period); refused if it has a loop point"""
+    with open(path, encoding="ascii") as fh:
+        raw = bytes(int(t, 16) for t in fh.read().split())
+    ents = [((raw[i] << 16) | (raw[i + 1] << 8) | raw[i + 2], raw[i + 3], raw[i + 4])
+            for i in range(0, len(raw), 5)]
+    if not ents or not ents[-1][1] & 0x80 or any(f & 0x40 for _o, f, _b in ents):
+        raise ValueError("%s: not a mark-ended feed without a loop point" % path)
+    return [(o, f & 3, b) for o, f, b in ents[:-1]], ents[-1][0]
+
+
+def d8_loads(pushes, period, ncyc):
+    """the glue's replay as tb_usbdev 'A' pushes: entry i at off_i + n x PERIOD, every pass begun"""
+    out, n = [], 0
+    while n * period < ncyc:
+        out += [("A", o + n * period, b, t) for o, t, b in pushes if o + n * period < ncyc]
+        n += 1
+    return out
+
+
+def d8_sim(vvp, img, hf, lf, ncyc):
+    import usbdev as V
+    r = V.run(sim_run.vvp([vvp, "+IMG=%s" % img, "+HOST=%s" % hf, "+LOAD=%s" % lf, "+NCYC=%d" % ncyc],
+                          images=[img]))
+    out = r.stdout + r.stderr
+    g = lambda pat: re.findall(pat, out, re.M)
+    return {"tx": [(int(c), oe, o) for c, oe, o in g(r"^TX (\d+) (\d\d) (\d\d)$")],
+            "hp": [(int(c), int(k)) for c, k in g(r"^HP (\d+) (\d+)$")],
+            "lp": [(int(c), int(t), int(b)) for c, t, b in g(r"^LP (\d+) (\d+) (\d+)$")],
+            "rd": [(int(c), int(v)) for c, v in g(r"^RD (\d+) (\d)$")],
+            "tf": [int(c) for c in g(r"^TF (\d+)$")],
+            "ad": [int(v) for _c, v in g(r"^AD (\d+) (\d+)$")],
+            "fe": [(int(c), int(v)) for c, v in g(r"^FE (\d+) (\d)$")],
+            "br": [int(c) for c in g(r"^BR (\d+)$")],
+            "asserts": g(r"^\s*\*\*\* (?:ASSERT|FAIL) .*$"),
+            "end": "\nEND" in out, "tail": out[-300:]}
+
+
+def d8_lines(pid=None, crc_xor=0):
+    import usbdev as V
+    import run_usbbuf as UB
+    return {"DESC": UB.line_bits(BP.UsbDesc8.packet(pid, crc_xor)), "ZLP": V.ZLP_LINE,
+            "ACK": V.ACK_LINE, "NAK": V.NAK_LINE}
+
+
+def d8_packets(res, host):
+    """the device's packets -> [(kind, host packet answered, SOP after that packet's EOP, bits)]: kind
+    by BIT-EXACT match with the golden lines (the descriptor's built from bench_progs.UsbDesc8 + its
+    CRC16, the handshakes usbdev's), '?' for anything else"""
+    import usbdev as V
+    want = {k: [(l, 1 - l) for l in ln] + [(0, 0), (0, 0), (1, 0)] for k, ln in d8_lines().items()}
+    out = []
+    for t0, bits, _offs in V.device_packets(res["tx"]):
+        kind = next((k for k, w in want.items() if bits == w), "?")
+        prev = [(c, k) for c, k in res["hp"] if c < t0]
+        kk = prev[-1][1] if prev else None
+        sop = t0 - (prev[-1][0] + host[kk][2][1]) if prev else None
+        out.append((kind, kk, sop, bits))
+    return out
+
+
+def d8_crc16_independent(data):
+    """CRC-16/USB from its catalogue form (poly 0x8005 MSB-first on bit-reversed input, init 0xFFFF,
+    reflected out, xorout 0xFFFF) -- not run_usbrx.crc16's reflected loop -> [lo, hi]"""
+    c = 0xFFFF
+    for b in data:
+        b = int("{:08b}".format(b)[::-1], 2)
+        for i in range(8):
+            c = ((c << 1) ^ 0x8005) & 0xFFFF if ((c >> 15) ^ (b >> (7 - i))) & 1 else (c << 1) & 0xFFFF
+    c = int("{:016b}".format(c)[::-1], 2) ^ 0xFFFF
+    return [c & 0xFF, c >> 8]
+
+
+def d8_sigrok(tmp, tag, res, ncyc, want):
+    """sigrok usb_signalling -> usb_packet on the chip's wire (usbdev.wire_capture: its drive, the idle
+    bus J): every reply's PID + bytes == `want` [(PID name, bytes)], no sigrok error (CRC16 / stuffing
+    / SYNC / EOP checked by sigrok). -> (problems, decoded [(pid, data, errors)])"""
+    import usbdev as V
+    path = os.path.join(tmp, "usb_desc8_%s_wire.bin" % tag)
+    with open(path, "wb") as fh:
+        fh.write(bytes(V.wire_capture(res["tx"], ncyc)))
+    rc, ev = V.sigrok_usb(path)
+    pk = V.decoded_packets(ev)
+    if rc != 0:
+        return ["sigrok-cli rc %d: %s" % (rc, [t for _s, _c, t in ev][-3:])], []
+    return V.sigrok_judge([(tag, 0, ncyc, want)], pk), [(p["pid"], p["data"], p["errors"]) for p in pk]
+
+
+def usb_desc8_host(tmp):
+    """THE CHIP'S SIDE OF M1 (12-22): test/usbdev.py's device on test/tb_usbdev.v (both unchanged), the
+    loads = the EXPORTED progs/usb_desc8/feed.hex replayed as the glue does (every entry, every
+    PERIOD), the host d8_host(). Judged: every device packet BIT-EXACT against its golden line and in
+    the order D8_EXPECT; every reply 80..260 cycles after the host's EOP (usbdev's turnaround window,
+    inside the 7.5-bit-time limit); READY 1 -> 0 -> 1 -> 0 (pass 1's load, the ACK, pass 2's load, the
+    retry's ACK) with pass 3's load REFUSED while READY (no READY change, the retry bit-exact); the
+    fence up at the reset and down at pass 2's 0x01; no address change; sigrok decodes DATA1 + the 8
+    bytes with no CRC16 error; the CRC16 equal to a second, catalogue-form CRC. MUST-FIRES (the same
+    judge, each red for ITS reason): the load's CRC16 broken (sigrok's CRC check), the toggle DATA0,
+    no load at all (NAK)."""
+    import usbdev as V
+    print("\n  pass arm: usb_desc8_host -- the IN answered with the descriptor's DATA1 (tb_usbdev)")
+    p = []
+    prog = os.path.join(BENCH_PROGS, "usb_desc8")
+    hexb = lambda f: bytes(int(t, 16) for t in open(f, encoding="ascii").read().split()
+                           if not t.startswith("//"))
+    img = T.write(BP.UsbDesc8.GEN, tmp, BP.UsbDesc8.NAME, BP.UsbDesc8.image())
+    if hexb(os.path.join(prog, "image.hex")) != hexb(img):      # the whole store, as export writes it
+        p.append("progs/usb_desc8/image.hex is not bench_progs.UsbDesc8.image()'s store (re-export)")
+    pushes, period = d8_feed(os.path.join(prog, "feed.hex"))
+    want_push, want_end = BP.UsbDesc8.schedule()
+    if pushes != want_push or period != want_end:
+        p.append("progs/usb_desc8/feed.hex is not bench_progs.UsbDesc8.schedule() (re-export)")
+    pay = BP.UsbDesc8.payload()
+    crc_a, crc_b = BP.UsbDesc8.packet()[-2:], d8_crc16_independent(pay)
+    print("    descriptor bytes 0-7 %s, CRC16 %s (catalogue form %s), line %d bits, %d pushes a pass, "
+          "period %d" % (" ".join("%02X" % b for b in pay), " ".join("%02X" % b for b in crc_a),
+                         " ".join("%02X" % b for b in crc_b), len(d8_lines()["DESC"]), len(pushes), period))
+    if crc_a != crc_b:
+        p.append("CRC16 %s != the catalogue form's %s" % (crc_a, crc_b))
+    vvp = os.path.join(tmp, "tb_usbdev.vvp")
+    V.build(vvp)
+    host = d8_host()
+
+    def one(tag, loads, ncyc, expect):
+        hf, lf = V.write_scripts(tmp, "d8_" + tag, host, loads)
+        res = d8_sim(vvp, img, hf, lf, ncyc)
+        q = [] if res["end"] else ["no END (%s)" % res["tail"]]
+        pk = d8_packets(res, host)
+        got = [(k, kk) for k, kk, _s, _b in pk]
+        sops = [s for _k, _kk, s, _b in pk if s is not None]
+        print("    [%s] device packets %s" % (tag, got))
+        print("    [%s] SOP after the host's EOP: %s cycles (window %d..%d; %.1f..%.1f bit times)"
+              % (tag, sops, V.TURN_LO, V.TURN_HI, min(sops or [0]) / V.D, max(sops or [0]) / V.D))
+        if got != expect:
+            q.append("device packets %s, golden %s" % (got, expect))
+        bad = [s for s in sops if not V.TURN_LO <= s <= V.TURN_HI]
+        if bad:
+            q.append("SOP %s cycles after the host's EOP, outside %d..%d" % (bad, V.TURN_LO, V.TURN_HI))
+        if res["asserts"]:
+            q.append(res["asserts"][0].strip())
+        carried = {"DESC": ("DATA1", pay), "ACK": ("ACK", []), "NAK": ("NAK", [])}
+        sp, dec = d8_sigrok(tmp, tag, res, ncyc, [carried[k] for k, _kk in expect])
+        print("    [%s] sigrok: %s" % (tag, [(a, " ".join("%02X" % x for x in b), e) for a, b, e in dec]))
+        return res, q + sp, got
+
+    loads = d8_loads(pushes, period, D8_NCYC)
+    res, q, _got = one("base", loads, D8_NCYC, D8_EXPECT)
+    rd = [v for _c, v in res["rd"]]
+    rdc = [c for c, _v in res["rd"]]
+    print("    READY %s; TX-full refusal first at %s; fence %s; bus resets %s; address changes %s"
+          % (res["rd"], res["tf"][:1], res["fe"], res["br"], res["ad"]))
+    if rd != [1, 0, 1, 0]:
+        q.append("READY changes %s, golden [1, 0, 1, 0]" % rd)
+    p3 = [c for c, t, _b in res["lp"] if 3 * period <= c < 3 * period + 1000 and t == 3]
+    held = len(rdc) == 4 and len(p3) == len(pushes) - 1 and rdc[2] < min(p3) and max(p3) < rdc[3]
+    if not held:
+        q.append("pass 3's buffer load (%d tag-3 pushes at %s..) did not land while READY was held"
+                 % (len(p3), p3[:1]))
+    if not res["tf"]:
+        q.append("no TX-full refusal (pass 0 before the lane is live, pass 3 while READY: both refuse)")
+    if [v for _c, v in res["fe"]] != [1, 0] or len(res["br"]) != 1:
+        q.append("fence %s / bus resets %s, golden up at the reset, down at pass 2's 0x01; one reset"
+                 % (res["fe"], res["br"]))
+    elif not (2 * period <= res["fe"][1][0] < 2 * period + 100):
+        q.append("the fence fell at %d, not at pass 2's 0x01 (%d)" % (res["fe"][1][0], 2 * period + 3))
+    if res["ad"]:
+        q.append("address changed %s (no SET_ADDRESS was sent)" % res["ad"])
+    p += q
+    print("    base: %s" % ("PASS" if not q else "*** " + "; ".join(q)))
+    # ---- must-fires: the same judge on a WRONG feed, each red for its own reason ----
+    # (its reason: sigrok's CRC16 check / sigrok decodes DATA0 / the IN after the load NAKed)
+    exp_mf = [x for x in D8_EXPECT if x[1] <= 7]
+    for tag, why, ps, own in (
+            ("mf_crc", "CRC16 broken", BP.UsbDesc8.schedule(crc_xor=0x0100)[0],
+             lambda got, txt: "sigrok reports" in txt and "CRC" in txt.upper()),
+            ("mf_data0", "toggle DATA0", BP.UsbDesc8.schedule(pid=BP.UsbDesc8.PID_DATA0)[0],
+             lambda got, txt: "'DATA0'" in txt),
+            ("mf_nak", "no load", [], lambda got, txt: ("NAK", 4) in got)):
+        _r, mq, got = one(tag, d8_loads(ps, period, D8_NCYC_MF), D8_NCYC_MF, exp_mf)
+        txt = " | ".join(mq)
+        ok = bool(mq) and own(got, txt)
+        print("    must-fire %s (%s): %s" % (tag, why, ("red  ok: " + txt[:160]) if ok
+                                             else "*** " + (txt[:160] or "STAYED GREEN")))
+        if not ok:
+            p.append("must-fire %s not red for its reason (%s): %s" % (tag, why, txt[:200] or "green"))
+    return ["usb_desc8_host: " + x for x in p]
+
+
 def window_judge(res, d, dump, tmp):
     """HW-7: the window's bounds swept 1 cycle apart (PEER 22's offsets, A's fall to B's fall at the
     board pins): every pass's verdict from the pins (MARK = fired: early at B, late at hi; SCK right
@@ -1071,7 +1340,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()}, "servo": servo_judge,
              "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "spitgt_1m": spitgt_judge_for(BP.SpiTarget1M), "spitgt_m1": spitgt_judge_for(BP.SpiTargetM1),
-             "usb": usb_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
+             "usb": usb_judge, "usb_desc8": usb_desc8_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
              **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
              **{n: pitw_mf_judge_for(n) for n in PITW_MF}}
 #: an arm that runs another arm's program (a must-fire on the same recording)
@@ -1079,7 +1348,9 @@ ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "nec_rx": "nec_r
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
             **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
             **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
-ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS)
+#: (12-22) arms on another bench (no switchboard): name -> fn(tmp) -> problems
+HOST_ARMS = {"usb_desc8_host": usb_desc8_host}
+ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS) + list(HOST_ARMS)
 #: THE TWO SETS (12-11, audit #14): FAST = the glue's own proof (spiflash, 10baset, the 5 must-fires)
 #: + the arms that run in about a minute or two each; SLOW = the long ones (the NEC frames, 1-Wire,
 #: the loops, the phased must-fires). `--set fast` prints `GATE bench-core-fast: PASSED`, `--set
@@ -1090,7 +1361,9 @@ SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds1
              # (12-14) the PIT width arms, ~2-4 min each: the FAST set keeps the loopback's BIN arm and its
              # must-fire (the glue's GEN + 'B' proof); the rest run here
              *[n for n in PW.SIM_ARMS if n != "pitw_lb_bin_s0"], "pitw_pico_mf",
-             "pitw_t1_lb_mf", "pitw_t1_pico_mf"]
+             "pitw_t1_lb_mf", "pitw_t1_pico_mf",
+             # (12-22) HW-3 M1: 3 loop passes of 200,000 cycles through the glue; the chip-side proof
+             "usb_desc8", "usb_desc8_host"]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 
@@ -1121,7 +1394,7 @@ def dump_arm(name, d, vvp0, tmp):
         for x in pr:
             print("    *** " + x)
         return ["%s: %s" % (name, x) for x in pr]
-    pr = bench_problems(res)
+    pr = bench_problems(res, ARM_FAILS_OK.get(name, ()))
     pr += DUMP_ARMS[name](res, d, dump, tmp) if os.path.isfile(dump) else ["no dump written"]
     for x in pr:
         print("    *** " + x)
@@ -1160,6 +1433,8 @@ def main():
     derived = {}
     import copy
     for prog in (only or ALL_ARMS):
+        if prog in HOST_ARMS:
+            continue                                # its own bench (usb_desc8_host: tb_usbdev)
         src = ARM_PROG.get(prog, prog)
         if src in derived and src in ("i2cfram", "ina233"):
             d = copy.deepcopy(derived[src])         # the PACE arms share their program's recording
@@ -1218,7 +1493,7 @@ def main():
                 + UREC_ARMS[prog][1]
         if prog == "uartrx_p7":
             d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=70"]
-        if d.get("loop_point") is not None or d.get("loop_mark_only"):
+        if d.get("loop_point") is not None or d.get("loop_mark_only") or d.get("loop_analytic"):
             # a LOOP arm: the run lasts LOOP_PASSES periods past the first pass, then a BREAK
             d["ncyc"] = d["entries"][-1][0] + LOOP_PASSES * d["loop_period"]
             d["bench_plus"] = list(d["bench_plus"]) + ["+LOOP=1"]
@@ -1252,6 +1527,9 @@ def main():
     for name in DUMP_ARMS:
         if name in feeds:
             probs += dump_arm(name, feeds[name], vvp[0], tmp)
+    for name, fn in HOST_ARMS.items():
+        if name in (only or ALL_ARMS):
+            probs += fn(tmp)
     if only and a.set != "fast":
         print()
         for x in probs:

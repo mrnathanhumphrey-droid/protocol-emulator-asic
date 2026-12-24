@@ -1,0 +1,55 @@
+{
+  "program": "usb_desc8",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "PP",
+      3
+    ],
+    [
+      "PP",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      12
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 200000,
+  "pushes": 14,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "loop": true,
+  "loop_point": null,
+  "loop_period_cycles": 200000,
+  "setup": "HW-3 M1 (12-22), LOOPED: usb's wiring, image and table (the B17 sheet, unchanged). Every 3.33 ms the feed sends tag 2 0x01 (lowers a bus reset's fence) and reloads the response buffer with DATA1 12 01 10 01 00 00 00 08 + CRC16 11 77 (the first 8 bytes of the device descriptor; VID 1209 / PID 0001 = pid.codes' test PID, bytes 8-11, not sent in M1). So after the host's SETUP GET_DESCRIPTOR(device) the IN that follows a load gets that DATA1 packet instead of NAK; the host's ACK clears READY and the next pass reloads it. Expect status TX-FULL (STATUS_ALLOWED). Judged on the wire: DSView's USB decode and USBPcap.",
+  "status_allowed": {
+    "TX-FULL": "EXPECTED (HW-3 M1): the looped feed re-sends the buffer load every 3.33 ms; the chip REFUSES every tag-3 byte while READY (the unACKed packet is kept) and before the USB lane is live tag 2 / 3 are plain 2-deep queues -- both set the sticky TX-full by design. The run is judged on the wire (DSView / USBPcap), not by this bit."
+  }
+}
