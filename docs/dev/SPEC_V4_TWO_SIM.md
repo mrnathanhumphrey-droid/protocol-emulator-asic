@@ -152,17 +152,17 @@ vvp tr.vvp +IMG=test/smoke_image.hex +NBYTES=51 +OUT=/c/tmp/tr_iv.txt +NCYC=1500
 
 # Verilator, 3 seeds, with the randomisation precheck
 MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash \
-  /mnt/d/ProtocolEmulator/test/verilator_trace.sh \
-  /mnt/d/ProtocolEmulator 51 1500 /mnt/c/tmp/vtrace_clean
+  /mnt/<drive>/<repo>/test/verilator_trace.sh \
+  /mnt/<drive>/<repo> 51 1500 /mnt/c/tmp/vtrace_clean
 
 # the must-fire: this one must exit 2 (seeds disagree)
 MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash \
-  /mnt/d/ProtocolEmulator/test/verilator_trace.sh \
-  /mnt/d/ProtocolEmulator 51 1500 /mnt/c/tmp/vtrace_mut "+define+M_PFETCH_NOWAIT"
+  /mnt/<drive>/<repo>/test/verilator_trace.sh \
+  /mnt/<drive>/<repo> 51 1500 /mnt/c/tmp/vtrace_mut "+define+M_PFETCH_NOWAIT"
 
 # the cycle-exact compare
 MSYS_NO_PATHCONV=1 wsl.exe -d Ubuntu -- bash \
-  /mnt/d/ProtocolEmulator/test/two_sim_trace.sh \
+  /mnt/<drive>/<repo>/test/two_sim_trace.sh \
   /mnt/c/tmp/tr_iv.txt /mnt/c/tmp/vtrace_clean/s1.txt
 ```
 

@@ -12,7 +12,7 @@ finding bugs in.
 
 ```
 $env:PE_FLOW_NETLIST = '<run>\logs\runs\wokwi\06-yosys-synthesis\tt_um_protocol_emulator.nl.v.json'
-$env:PE_NETLIST_JSON = 'D:\ProtocolEmulator\probe_nl\ci_netlist.json'
+$env:PE_NETLIST_JSON = '<repo>\probe_nl\ci_netlist.json'
 python model/gate_flow_netlist.py
 ```
 

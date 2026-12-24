@@ -300,7 +300,7 @@ Whether an **sg13g2-library macro is accepted on the CMOS5L shuttle** belongs to
 TT, IHP and ultimately **Jane Street as sponsor**. It is not ours to settle by
 inference, and this project had been treating one as the other.
 
-⇒ **Open, and Nate's to send:** one question to `asic-competition@janestreet.com`
+⇒ **Open, and Nate's to send:** one question to the competition's contact address
 or the TT Discord. Cheap, and it **decides** whether `MEM_TYPE="sram"` is the
 shipped design or only a scaling-tier option.
 

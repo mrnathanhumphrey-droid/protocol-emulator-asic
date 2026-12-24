@@ -88,7 +88,7 @@ D1 = A.D1
 TMO = 40                     # the ARM's timeout: short, so the lane loops (later armings post-prime)
 NCYC = 360
 FLIP_LO, FLIP_HI = -6, 150   # the flip, relative to the image's first arming (one flip per run)
-#: the gate's images (thinned 11-22 from a 12-image, 35-minute exploration -- R:\claude_scratch
+#: the gate's images (thinned 11-22 from a 12-image, 35-minute exploration -- <scratch>
 #: is where the full sweeps live): each case the counts require, and each must-fire, is reached
 #: on at least one of these. `dw1` is the standing buffered-edge-word case (K3's buffer clause).
 #: `dwrace` / `dwrace2` (11-24, V2E1 in docs/V2_DEFECTS.md): the start-up order with a SHORT

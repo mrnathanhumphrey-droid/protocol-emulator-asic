@@ -1249,7 +1249,7 @@ listed, and running it found two more defects.
 | change | why |
 | --- | --- |
 | `pg_report` / `cb_report` folded into their `final` blocks | iverilog refuses `final` procedures that call tasks; Verilator accepts it. Each task had exactly one caller. That one shape kept the witness from building. |
-| no path names a machine | it hardcoded `wsl.exe -d Ubuntu`, `/mnt/d/ProtocolEmulator`, `C:\tmp\corpus`, so it could only ever run on the development box. Scratch is now inside the checkout; the Verilator half runs natively where `verilator` is on PATH (CI) and through WSL where it is not, with one `vpath()` translation instead of two hand spellings. |
+| no path names a machine | it hardcoded `wsl.exe -d Ubuntu`, `/mnt/<drive>/<repo>`, `<tmp>\corpus`, so it could only ever run on the development box. Scratch is now inside the checkout; the Verilator half runs natively where `verilator` is on PATH (CI) and through WSL where it is not, with one `vpath()` translation instead of two hand spellings. |
 | window 1500 → **8000** cycles | at D5's d = 70 a bit period is 146 cycles, so 1500 cycles was **under one START + byte + ACK + STOP**. Runtime does not scale with it (66 s either way). |
 | a **stale OPEN** entry now fails | it only printed; a program could start passing while still exempted. And the prose claimed an open arm "stays red" while the exit code never did that — corrected to say what the gate does. |
 

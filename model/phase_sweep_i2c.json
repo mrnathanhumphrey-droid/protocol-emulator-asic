@@ -29,126 +29,126 @@
     "runner": "test/run_i2c.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly1.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly1.cmd"
    },
    {
     "delay_ns": 1,
     "runner": "test/run_ckack.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly1.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly1.cmd"
    },
    {
     "delay_ns": 1,
     "runner": "test/run_recert.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly1.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly1.cmd"
    },
    {
     "delay_ns": 3,
     "runner": "test/run_i2c.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly3.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly3.cmd"
    },
    {
     "delay_ns": 3,
     "runner": "test/run_ckack.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly3.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly3.cmd"
    },
    {
     "delay_ns": 3,
     "runner": "test/run_recert.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly3.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly3.cmd"
    },
    {
     "delay_ns": 7,
     "runner": "test/run_i2c.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly7.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly7.cmd"
    },
    {
     "delay_ns": 7,
     "runner": "test/run_ckack.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly7.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly7.cmd"
    },
    {
     "delay_ns": 7,
     "runner": "test/run_recert.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly7.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly7.cmd"
    },
    {
     "delay_ns": 11,
     "runner": "test/run_i2c.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly11.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly11.cmd"
    },
    {
     "delay_ns": 11,
     "runner": "test/run_ckack.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly11.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly11.cmd"
    },
    {
     "delay_ns": 11,
     "runner": "test/run_recert.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly11.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly11.cmd"
    },
    {
     "delay_ns": 15,
     "runner": "test/run_i2c.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly15.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly15.cmd"
    },
    {
     "delay_ns": 15,
     "runner": "test/run_ckack.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly15.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly15.cmd"
    },
    {
     "delay_ns": 15,
     "runner": "test/run_recert.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly15.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly15.cmd"
    },
    {
     "delay_ns": 19,
     "runner": "test/run_i2c.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly19.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly19.cmd"
    },
    {
     "delay_ns": 19,
     "runner": "test/run_ckack.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly19.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly19.cmd"
    },
    {
     "delay_ns": 19,
     "runner": "test/run_recert.py",
     "exit": 0,
     "token": true,
-    "iverilog": "C:\\Users\\Nate\\AppData\\Local\\Temp\\pe_i2cdly_wge4ilvp\\iv_dly19.cmd"
+    "iverilog": "<tmp>\\pe_i2cdly_wge4ilvp\\iv_dly19.cmd"
    }
   ],
   "passed": 21,

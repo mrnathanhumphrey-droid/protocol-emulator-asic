@@ -1,7 +1,7 @@
 {
  "_ncyc_after_priming": 60000,
  "_rebound_wilson_11_14": "census_image.hex + corpus_i2c.hex re-keyed to their zero-filled bytes (reserved fields, Wilson 11-14): on this RTL the OLD bytes reproduce the old digests exactly; the new streams differ only in the dispatched words' unread count bits (0x800), with every P (pin) line, dispatch count and primed_at identical. Nothing else re-recorded.",
- "_recorded_from": "R:/claude_scratch/latch/src_90ec788",
+ "_recorded_from": "<scratch>/latch/src_90ec788",
  "census_image.hex": {
   "dispatch_sha256": "56b7ab30bc345de016571edf56f780fe6e72bc57395586df1b17ccd254498391",
   "dispatches": 2763,

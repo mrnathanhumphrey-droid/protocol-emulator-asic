@@ -3,7 +3,7 @@
 # returns the board to whatever it held before.
 #
 # Usage (repo root):
-#   C:\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -source fpga/pa100t/program.tcl
+#   <Vivado 2026.1>\Vivado\bin\vivado.bat -mode batch -source fpga/pa100t/program.tcl
 #
 # The board has TWO USB ports and only one is JTAG: the FT232H. The CH340E is
 # UART only -- a cable on it alone looks exactly like a dead board.

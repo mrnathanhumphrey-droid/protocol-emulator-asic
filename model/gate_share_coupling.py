@@ -35,7 +35,7 @@ try:
 except Exception:
     pass
 
-NETLIST = os.environ.get("PE_NETLIST_JSON", r"C:\tmp\local_netlist.json")
+NETLIST = os.environ.get("PE_NETLIST_JSON", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "probe_nl", "local_netlist.json"))
 TOP = "tt_um_protocol_emulator"
 
 #: target register prefix -> (forbidden source prefixes, why it must not read them)

@@ -1574,7 +1574,7 @@ AV_NSLOT = 41
 AV_PINS = dict(BCK=9, SD=10, WS=11, DMX=5)
 #: the per-step claim: the sequence manifest the configs were exported with (progs/aminor_sequence.json,
 #: one row per program: note, freq_hz, frames_per_period, light, dmx_bytes) -- the same file
-#: D:\PE_video\take_av.ps1 read to label each step on screen; its sha256 goes into the record
+#: <video>\take_av.ps1 read to label each step on screen; its sha256 goes into the record
 AV_MANIFEST = "aminor_sequence.json"
 #: the measured pitch against the design's (fS / N): the board oscillator (clock.SOURCE_PPM 100 ppm =
 #: 0.17 cents) and the analyser's timebase (DSLogic, same order) bound it; 0.5 cents is that with margin
@@ -1861,7 +1861,7 @@ def judge_av(cap, cfg, pmap, quiet=False, window=None):
 
 
 # ------------------------------------------------------------------ (12-22) ONE STREAM, MANY RUNS (a take)
-#: a take (D:\PE_video\take_*.ps1): ONE DSView stream over several `bench.py run`s, one record each.
+#: a take (<video>\take_*.ps1): ONE DSView stream over several `bench.py run`s, one record each.
 #: THE SEGMENTATION: the program's activity (its edge judge's pins, or an AV step's I2S words) split
 #: where nothing moves for TAKE_GAP_S (between two runs the host reloads the chip: ~0.7 s of silence);
 #: each segment placed on the PC clock by the .dsl's `trigger time` (DSView's capture start, epoch ms,

@@ -191,7 +191,8 @@ A second gate proves every one of the SRAM macro's 76 input bits is driven only
 through registers.
 
 **Lean 4 (`lean/JLane/`, 151 files).** A model of the engine's fetch and
-dispatch, placed the way the RTL places its slots.
+dispatch, placed the way the RTL places its slots. The closures below are stated
+on this model; where it differs from the RTL is listed at the end of this page.
 - For every program the lane certificate accepts (with prefetch slot 2 off),
   every live lane's writeback lands within the certificate's bound, and a
   waiting lane's next word is fetched in time; on ordinary programs and on
@@ -293,6 +294,10 @@ flow's netlist.
   check yet** (12 of them used by the closures of record). They are stated and
   cited to RTL lines.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
+- **Lean timing closures hold on the proof model.** On the RTL they carry over for
+  FALLTHROUGH windows and ARM-free stretches (`K6P.runBPR6_A_eq`). Plain `ARM`
+  windows, where the engine keeps its spare slot at the edge, are not yet
+  covered; the re-host onto the RTL-faithful step is in progress.
 - **The Lean replay of RTL traces** runs on request only, and is
   to be re-run on the v2 RTL; the Python twin is replayed on every push.
 - **The equivalence proofs compare the RTL with a build switch off against the

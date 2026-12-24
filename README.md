@@ -3,7 +3,7 @@
 A chip that speaks whatever protocol you load into it. Built for Jane Street's
 Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 MHz.
 
-**▶ Video:** coming  ·  **Paper:** coming ([`docs/paper/`](docs/paper/))
+**Video:** coming  ·  **Paper:** coming ([`docs/paper/`](docs/paper/))
 
 ## What sets it apart
 
@@ -13,8 +13,9 @@ Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 M
   a second time from a logic-analyser capture, by a tool that ignores the chip's
   own verdict.
 - **Bounded timing.** Up to five protocols share one engine. Each has a worst-case
-  response time from an independent real-time analysis library, and the engine's
-  timing is proved in Lean 4.
+  response time from an independent real-time analysis library, and Lean 4 proves
+  per-program timing bounds, on a model of the engine, for programs the assembler
+  certifies.
 - **It can learn a protocol.** It records an unknown bus, measures its timing and
   speaks it back. On the bench it learned an LED strip's protocol from the wire
   and reproduced it bit for bit.

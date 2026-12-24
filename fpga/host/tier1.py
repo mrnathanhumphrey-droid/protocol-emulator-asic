@@ -2,7 +2,7 @@
 reference) through the PIT, and which rule claims each wire. Written 12-14 by agent 2's build
 subagent (agent 2 took V21-9 over from agent 1). NOT YET RUN ON THE BOARD.
 
-WHAT V21-9 IS (docs/V2_PLAN.md V21-9; R:/claude_scratch/pit_width/DESIGN.md 3.2, 7.1, Q1). The v2.1
+WHAT V21-9 IS (docs/V2_PLAN.md V21-9; a local design note (pit_width/DESIGN.md, not in the repo) 3.2, 7.1, Q1). The v2.1
 width class (pe_pit_s12 S_PW0..S_PW2D) runs AFTER v2's stage 1-2 rules: only a wire they leave
 UNKNOWN (why 2..4) or LEVEL_CODE is tried (src/project.v `pw_elig`; model/pit_pw_golden.ELIG_WHY).
 "Tier 1" (DESIGN 3.2 option (b)) would test the width class BEFORE MANCHESTER / NRZ_ASYNC; the chip

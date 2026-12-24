@@ -1,6 +1,6 @@
 # Puzhi PA100T-EDU -- J11 + the SD slot for the USB build (read by `build.tcl usb` only,
 # Wilson 11-14; design delta comms/USB_PIN_DELTA.md, read off the Puzhi schematic rev 1.0
-# D:\Chips_And_Stuff\fpga\vendor\Puzhi_PA-EDU_Schematic_rev1.0_2025-08-27.pdf).
+# the vendor's Puzhi_PA-EDU_Schematic_rev1.0_2025-08-27.pdf).
 #
 # J11 = SIP4 2.54 mm: 1 GND, 2 3V3, 3 B20 (IO_L16P_T2_16), 4 A20 (IO_L16N_T2_16); bank 16 at
 #   3.3 V (VCCO_16 <- VDD_3V3 via R26 0R; R27/R28 to 2.5/1.8 V not fitted). No board pull-up or

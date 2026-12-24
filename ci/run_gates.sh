@@ -147,7 +147,7 @@ tool_banner verilator iverilog vvp yosys
 #     downloaded artefact, and its result is recorded with that harden's
 #     per-job report:
 #       $env:PE_FLOW_NETLIST = '<run>\logs\runs\wokwi\06-yosys-synthesis\tt_um_protocol_emulator.nl.v.json'
-#       $env:PE_NETLIST_JSON = 'D:\ProtocolEmulator\probe_nl\ci_netlist.json'
+#       $env:PE_NETLIST_JSON = '<repo>\probe_nl\ci_netlist.json'
 #       python model/gate_flow_netlist.py
 #     ⛔ IT IS A SECOND AUTHORITY, NOT A REPLACEMENT: `gate_reset_audit` above
 #     still gates every push on the netlist built in seconds. ⛔ AND IT IS NOT

@@ -121,7 +121,7 @@ refill ignores its flag. `FT_PREM_RETIRED = {hnpf, hsrn, hsurv}`; check 26 GREEN
 hnpf image now certifies, no corpus verdict moves; `M_LC_FT_PREM_OFF` now runs on the un-retired
 set (with every premise retired it would be vacuous). Not reached by this image: the edge
 arriving before the edge word is in a slot (keepbuf / keepcap / keepnone all 0). Evidence
-(driver, image, 16 traces, log): `R:\claude_scratch\a2_hnpf\`.
+(driver, image, 16 traces, log): `<scratch>\a2_hnpf\`.
 
 **K6P: the certificate on the RTL-side run (12-06, `ed546f8`, `ab0e926`, `3d6d3e0`).** K6's
 armed step flushes at EVERY arming end; the RTL flushes only at a FALLTHROUGH end. Found by the

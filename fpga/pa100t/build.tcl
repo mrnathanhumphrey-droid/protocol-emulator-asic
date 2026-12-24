@@ -2,7 +2,7 @@
 # Puzhi PA100T-EDU (xc7a100tfgg484-2).
 #
 # Usage (from the repo root):
-#   C:\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -source fpga/pa100t/build.tcl
+#   <Vivado 2026.1>\Vivado\bin\vivado.bat -mode batch -source fpga/pa100t/build.tcl
 # Output: fpga/build/pa100t/ -- pa100t_top.bit, timing and utilisation reports.
 #
 # ⛔ THE CHIP RTL IS READ FROM src/ UNCHANGED -- the same three files the TT

@@ -32,13 +32,13 @@ Every bitstream built before F1.5 has the board glue loading **v1's 256 bytes wi
 
 ```powershell
 # UART bring-up (default)
-& C:\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl
+& <Vivado 2026.1>\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl
 # 1-Wire on J11
-& C:\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl -tclargs ow
+& <Vivado 2026.1>\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl -tclargs ow
 # I2C FRAM on J11
-& C:\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl -tclargs i2c
+& <Vivado 2026.1>\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl -tclargs i2c
 # USB device on J11 (+ the soft-attach pin on SD DAT0)
-& C:\AMDDesignTools\2026.1\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl -tclargs usb
+& <Vivado 2026.1>\Vivado\bin\vivado.bat -mode batch -nojournal -source fpga/pa100t/build.tcl -tclargs usb
 ```
 
 To read the result:

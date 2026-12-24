@@ -27,5 +27,5 @@
   },
   "silent_log_limit_s": 2700,
   "_silent_why": "a stage whose run directory and log have not changed for 45 min is killed. The longest silent stretch in a run that routed is well under that; the 11-24 failure sat silent 2 h 20 min inside DRT pass 4.",
-  "_provenance": "R:/claude_scratch/s12c/hpipe (11-25 table of every local run's GRT usage/overflow, utilisation and DRT per pass)"
+  "_provenance": "<scratch>/s12c/hpipe (11-25 table of every local run's GRT usage/overflow, utilisation and DRT per pass)"
 }
