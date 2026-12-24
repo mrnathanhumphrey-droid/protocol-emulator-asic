@@ -48,7 +48,7 @@
     "config": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/loop_ws2812/config.json",
     "image_sha256": "21a2363132d9df5cb0fa6f6edc24b3e3042f2e399c8492e8f64568bd20c7af29",
     "feed_sha256": "06e8876764f73597ccb8645fdd639d0ae143ebbc3c083c0f7fa6bec106f96020",
-    "config_sha256": "1c5e4546fd69c9c7aeb4bba3a76493ed825c556a5b2aa679cf33fdb855c99f1c"
+    "config_sha256": "a62c8767d16601a22c8bde2b3753201278f0f1c517b4a1da93d9c36e20f389d4"
   },
   "when": "2026-12-16T18:04:08",
   "port": "COM6",
@@ -69,7 +69,7 @@
       {
         "attempt": 1,
         "record": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/sniff_try1.json",
-        "sha256": "1d0d7464b1aa06e682b440b13b29871b4145c46aebd9de150c7431861c170504",
+        "sha256": "1607ae6d58bbe52afddcc85c26806de6dfae0292f2ba2654d3d2f8274aa57fbf",
         "bench_verdict": "PASS",
         "claim": "BIN",
         "verdict": "PASS",
@@ -77,7 +77,7 @@
       }
     ],
     "used": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/sniff_try1.json",
-    "used_sha256": "1d0d7464b1aa06e682b440b13b29871b4145c46aebd9de150c7431861c170504"
+    "used_sha256": "1607ae6d58bbe52afddcc85c26806de6dfae0292f2ba2654d3d2f8274aa57fbf"
   },
   "verdicts": {
     "dark": "PASS",
@@ -284,7 +284,7 @@
         "T1L": null
       }
     },
-    "speak_record_sha256": "b352dfaf26b64a1dbf20e015a2dcf683abfe5e5f0ccde02b1c053a3c285c5534"
+    "speak_record_sha256": "04f7e88b705fbc157d7893d1e62d2cba67325efdde278b38caaca2d12a29d888"
   },
   "verdict": "FAIL"
 }

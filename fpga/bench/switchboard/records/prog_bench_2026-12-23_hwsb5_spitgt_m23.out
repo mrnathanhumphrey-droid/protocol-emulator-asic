@@ -6,9 +6,9 @@ INFO: [Common 17-3922] A valid Vivado Design Suite BASIC license has been detect
 # SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
 # Start of session at: Wed Dec 23 18:46:16 2026
 # Process ID         : 29860
-# Current directory  : D:/ProtocolEmulator/wt_bench
+# Current directory  : <repo>
 # Command line       : vivado.exe -mode batch -nojournal -log fpga\bench\switchboard\records\prog_bench_2026-12-23_hwsb5_spitgt_m23.out -source fpga/pa100t/program.tcl -tclargs bench
-# Log file           : D:/ProtocolEmulator/wt_bench/fpga/bench/switchboard/records/prog_bench_2026-12-23_hwsb5_spitgt_m23.out
+# Log file           : fpga/bench/switchboard/records/prog_bench_2026-12-23_hwsb5_spitgt_m23.out
 # Journal file       : 
 # Running On         : DESKTOP-3IB0OCK
 # Platform           : Windows 11
@@ -35,7 +35,7 @@ source fpga/pa100t/program.tcl
 # }
 # if {![file exists $bit]} { error "no bitstream at $bit -- run build.tcl first" }
 # puts "PE_PROGRAM: bitstream $bit ([file size $bit] bytes, built [clock format [file mtime $bit] -format {%Y-%m-%d %H:%M:%S}])"
-PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)
+PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)
 # open_hw_manager
 # connect_hw_server -url localhost:3121
 INFO: [Labtools 27-2285] Connecting to hw_server url TCP:localhost:3121

@@ -34,8 +34,8 @@
   "bitstream_bytes": 3825996,
   "program_log": {
     "file": "prog_bench_2026-12-22_hwsb5_av_take1.out",
-    "sha256": "7108822f5348a26780b1e252a00663c34b40c39e6f2ca643172ac1ef5060de18",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "3de84e8c240703a69f2a737277a9f824909306ea3b259e7564437d80be919ea7",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },
@@ -227,7 +227,7 @@
       "cut_by_capture_end": false
     },
     "judged_from": "this record's worktree is wt_avdemo; the judge ran from wt_bench (its commit: judge.commit)",
-    "note": "12-22: the A-minor take (D:/PE_video/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 1 of 10). RED FINDING (no ruling): the DMX edge 148.5 ns off its grid (limit 130 ns) is the start-bit fall of slot 3 of DMX frame 423 at 1.918382 s of the stream (sample 38366923): the line falls at -3 samples, is low 2 samples (100 ns), high 1 sample (50 ns), falls again at 0 -- a bounce on the fall. The <= 2-sample filter removes the first fall and the bounce, so the slot's start is read 3 samples (150 ns) late and its bit-9 boundary edge (+717 samples) reads 148.5 ns early. The bounce's high sample coincides with a BCK fall and an SD fall on the same sample (the nearest WS edge is 75 samples away): consistent with the same breadboard coupling, but no bound is widened and no ruling is made on it. Unfiltered, the same spot reads as a glitch (1.9183 s) and a 1951 ns edge."
+    "note": "12-22: the A-minor take (<video>/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 1 of 10). RED FINDING (no ruling): the DMX edge 148.5 ns off its grid (limit 130 ns) is the start-bit fall of slot 3 of DMX frame 423 at 1.918382 s of the stream (sample 38366923): the line falls at -3 samples, is low 2 samples (100 ns), high 1 sample (50 ns), falls again at 0 -- a bounce on the fall. The <= 2-sample filter removes the first fall and the bounce, so the slot's start is read 3 samples (150 ns) late and its bit-9 boundary edge (+717 samples) reads 148.5 ns early. The bounce's high sample coincides with a BCK fall and an SD fall on the same sample (the nearest WS edge is 75 samples away): consistent with the same breadboard coupling, but no bound is widened and no ruling is made on it. Unfiltered, the same spot reads as a glitch (1.9183 s) and a 1951 ns edge."
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
@@ -275,9 +275,9 @@
       "evidence": {
         "load_log": "fpga/bench/switchboard/records/prog_bench_2026-12-22_hwsb5_av_take1.out",
         "load_log_worktree": "wt_bench",
-        "load_log_sha256_lf": "7108822f5348a26780b1e252a00663c34b40c39e6f2ca643172ac1ef5060de18",
-        "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
-        "bitstream_file": "D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit",
+        "load_log_sha256_lf": "3de84e8c240703a69f2a737277a9f824909306ea3b259e7564437d80be919ea7",
+        "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+        "bitstream_file": "fpga/build/pa100t_bench/pa100t_bench.bit",
         "bytes": 3825996,
         "built": "2026-12-15 14:22:26",
         "sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",
@@ -290,7 +290,7 @@
       "chip_verdict": "PASS",
       "capture_verdict": null,
       "judge_commit": "bench.py's verdict, before any capture judge",
-      "note": "12-22: the A-minor take (D:/PE_video/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 1 of 10). RED FINDING (no ruling): the DMX edge 148.5 ns off its grid (limit 130 ns) is the start-bit fall of slot 3 of DMX frame 423 at 1.918382 s of the stream (sample 38366923): the line falls at -3 samples, is low 2 samples (100 ns), high 1 sample (50 ns), falls again at 0 -- a bounce on the fall. The <= 2-sample filter removes the first fall and the bounce, so the slot's start is read 3 samples (150 ns) late and its bit-9 boundary edge (+717 samples) reads 148.5 ns early. The bounce's high sample coincides with a BCK fall and an SD fall on the same sample (the nearest WS edge is 75 samples away): consistent with the same breadboard coupling, but no bound is widened and no ruling is made on it. Unfiltered, the same spot reads as a glitch (1.9183 s) and a 1951 ns edge."
+      "note": "12-22: the A-minor take (<video>/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 1 of 10). RED FINDING (no ruling): the DMX edge 148.5 ns off its grid (limit 130 ns) is the start-bit fall of slot 3 of DMX frame 423 at 1.918382 s of the stream (sample 38366923): the line falls at -3 samples, is low 2 samples (100 ns), high 1 sample (50 ns), falls again at 0 -- a bounce on the fall. The <= 2-sample filter removes the first fall and the bounce, so the slot's start is read 3 samples (150 ns) late and its bit-9 boundary edge (+717 samples) reads 148.5 ns early. The bounce's high sample coincides with a BCK fall and an SD fall on the same sample (the nearest WS edge is 75 samples away): consistent with the same breadboard coupling, but no bound is widened and no ruling is made on it. Unfiltered, the same spot reads as a glitch (1.9183 s) and a 1951 ns edge."
     }
   ],
   "chip_verdict": "PASS",

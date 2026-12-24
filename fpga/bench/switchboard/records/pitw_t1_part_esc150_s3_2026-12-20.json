@@ -22,8 +22,8 @@
  "bitstream_bytes": 3825996,
  "program_log": {
   "file": "fpga/bench/switchboard/records/prog_bench_2026-12-20_hwsb5.out",
-  "sha256": "cb6069ec959b60f2afc86db4f546ddd1aaf00e3790fadae045d6e7efe57c2398",
-  "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+  "sha256": "6fe85825f6c43d278549705212eee9a2b4258ebdd6b511f4a542c3ea815f6e0d",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
  },
@@ -58,7 +58,7 @@
    "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
    "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
    "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
-   "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+   "PE_BENCH: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
   ],
   "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
  },

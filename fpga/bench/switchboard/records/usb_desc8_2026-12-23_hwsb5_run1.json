@@ -19,8 +19,8 @@
  "bitstream_bytes": 3825996,
  "program_log": {
   "file": "fpga/bench/switchboard/records/prog_bench_2026-12-23_hwsb5_usb.out",
-  "sha256": "a7f5e7adca28e72ed6e65bfb0b9016504659b2fdf3e137f33946a6e7c23eeee9",
-  "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+  "sha256": "5e6f8b986e81d6d4e4dcddfee8899334f27a24c7b9e72943763aa6e84ad90c34",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
  },

@@ -27,8 +27,8 @@
   "bitstream_bytes": null,
   "program_log": {
     "file": "prog_bench_2026-12-23_hwsb5_spitgt_m23.out",
-    "sha256": "126fbfdafc27060cbdc0f6c18352c6608f8613e282b202d540b241af2b04edd1",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "9c1828fdfef505b87dbe29069ddb273bf1cc7d1c0948c53dba2c38ace0f9fa06",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },

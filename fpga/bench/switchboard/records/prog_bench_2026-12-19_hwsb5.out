@@ -21,7 +21,7 @@ source fpga/pa100t/program.tcl
 # }
 # if {![file exists $bit]} { error "no bitstream at $bit -- run build.tcl first" }
 # puts "PE_PROGRAM: bitstream $bit ([file size $bit] bytes, built [clock format [file mtime $bit] -format {%Y-%m-%d %H:%M:%S}])"
-PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)
+PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)
 # open_hw_manager
 open_hw_manager: Time (s): cpu = 00:00:08 ; elapsed = 00:00:06 . Memory (MB): peak = 596.332 ; gain = 268.109
 # connect_hw_server -url localhost:3121

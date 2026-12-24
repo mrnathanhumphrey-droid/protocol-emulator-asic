@@ -1,9 +1,9 @@
 {
   "program": "spiflash",
-  "config": "D:\\ProtocolEmulator\\wt_bench\\fpga\\bench\\switchboard\\progs\\spiflash\\config.json",
+  "config": "fpga\\bench\\switchboard\\progs\\spiflash\\config.json",
   "when": "2026-12-11T00:10:43",
   "port": "COM6",
-  "bitstream": "D:\\ProtocolEmulator\\wt_bench\\fpga\\build\\pa100t_bench\\pa100t_bench.bit",
+  "bitstream": "fpga\\build\\pa100t_bench\\pa100t_bench.bit",
   "bitstream_sha256": "db98509b87081664c17a19f909f4ced4a89fbda9aaaf9dbec03a7d6db7af005a",
   "image_sha256": "385d750687881a0846b8b7cb70a4f911560f052e55edb84d7ff21fb65bda64fd",
   "feed_sha256": "05195cd74bc9fe7dbf39fe76fd64a14d66be12abd47e483f77ff63b9d582d4b3",

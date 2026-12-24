@@ -18,8 +18,8 @@
   "bitstream_bytes": 3825996,
   "program_log": {
     "file": "fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_dmx_take3.out",
-    "sha256": "6bb4002b2efb484b46d9a5dd18c683095c3127f7bcd84521574130dc535e6841",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "aa816e1e7b80d6e989af32fa52e6a60416f93b72314e90b9fd87012e1c7c6f8d",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },
@@ -294,7 +294,7 @@
           "cut_by_capture_start": true,
           "cut_by_capture_end": false
         },
-        "note": "12-22: the DMX colour take (THE TAKE, D:/PE_video/2026-12-21_dmx_take3_THE_TAKE/stream_capture_16-26-49.dsl) judged by j_dmx (segment 1 of 8)"
+        "note": "12-22: the DMX colour take (THE TAKE, <video>/2026-12-21_dmx_take3_THE_TAKE/stream_capture_16-26-49.dsl) judged by j_dmx (segment 1 of 8)"
       }
     }
   ]

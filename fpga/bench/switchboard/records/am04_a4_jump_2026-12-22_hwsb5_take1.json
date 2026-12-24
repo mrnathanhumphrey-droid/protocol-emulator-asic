@@ -34,8 +34,8 @@
   "bitstream_bytes": 3825996,
   "program_log": {
     "file": "prog_bench_2026-12-22_hwsb5_av_take1.out",
-    "sha256": "7108822f5348a26780b1e252a00663c34b40c39e6f2ca643172ac1ef5060de18",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "3de84e8c240703a69f2a737277a9f824909306ea3b259e7564437d80be919ea7",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },
@@ -226,7 +226,7 @@
       "cut_by_capture_end": false
     },
     "judged_from": "this record's worktree is wt_avdemo; the judge ran from wt_bench (its commit: judge.commit)",
-    "note": "12-22: the A-minor take (D:/PE_video/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 4 of 10)"
+    "note": "12-22: the A-minor take (<video>/2026-12-22_av_aminor_take1/stream_capture_004415.dsl) judged by judge_av under Nathan's ruling of 2026-12-22 (pulses <= 2 samples dropped: AV_GLITCH_SAMPLES) (segment 4 of 10)"
   },
   "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
   "phases": null,
@@ -274,9 +274,9 @@
       "evidence": {
         "load_log": "fpga/bench/switchboard/records/prog_bench_2026-12-22_hwsb5_av_take1.out",
         "load_log_worktree": "wt_bench",
-        "load_log_sha256_lf": "7108822f5348a26780b1e252a00663c34b40c39e6f2ca643172ac1ef5060de18",
-        "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
-        "bitstream_file": "D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit",
+        "load_log_sha256_lf": "3de84e8c240703a69f2a737277a9f824909306ea3b259e7564437d80be919ea7",
+        "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+        "bitstream_file": "fpga/build/pa100t_bench/pa100t_bench.bit",
         "bytes": 3825996,
         "built": "2026-12-15 14:22:26",
         "sha256": "3ad4e4df790f8a2dc35b6a62c406a1cda56d28aef152e77932c24b7ef88befb8",

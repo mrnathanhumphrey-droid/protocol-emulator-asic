@@ -1,7 +1,7 @@
 {
   "program": "loop_ws2812",
   "config": "fpga/bench/switchboard/records/loop_ws2812_2026-12-16_2/loop_ws2812/config.json",
-  "config_sha256": "1c5e4546fd69c9c7aeb4bba3a76493ed825c556a5b2aa679cf33fdb855c99f1c",
+  "config_sha256": "a62c8767d16601a22c8bde2b3753201278f0f1c517b4a1da93d9c36e20f389d4",
   "when": "2026-12-16T18:04:16",
   "port": "COM6",
   "provenance": {
@@ -16,8 +16,8 @@
   "bitstream_bytes": 3825996,
   "program_log": {
     "file": "fpga/bench/switchboard/records/prog_bench_2026-12-15_hwsb5.out",
-    "sha256": "55433603aed5d0bef212c053a94d8743aac29383bb2cad0afd5bead36e37e12a",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "22faec455eb296ac52cca2536c2be5c6ca9819ce72b3423172a80d5c54ae8aad",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },
@@ -52,7 +52,7 @@
       "PE_BENCH: sw_pad[7] -> AA21 LVCMOS33 PULLTYPE=PULLDOWN DRIVE=8 SLEW=SLOW, buffer(s): IOBUF",
       "PE_BENCH: sw_pad[7] IOBUF g_pad[7].u_iob T <- 1 startpoint cell(s): u_core/pad_oe_q_reg[7]_inv",
       "PE_BENCH: sw_pad[7] ok: IOBUF, T only from pad_oe_q[7]",
-      "PE_BENCH: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
+      "PE_BENCH: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)"
     ],
     "build_src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99"
   },

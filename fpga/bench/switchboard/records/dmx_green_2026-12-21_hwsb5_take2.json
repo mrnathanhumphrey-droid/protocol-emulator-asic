@@ -18,8 +18,8 @@
   "bitstream_bytes": 3825996,
   "program_log": {
     "file": "fpga/bench/switchboard/records/prog_bench_2026-12-21_hwsb5_dmx_take2.out",
-    "sha256": "0f84ee40e4ef4feb80c8a94af79c4c96db43fc6ca67f411569d7bcd3de759832",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "28822ce3f8ecfa238d899c56bc39b4944afccaccb20e4dff4285ca7f4cb93cb0",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },
@@ -284,7 +284,7 @@
           "cut_by_capture_start": false,
           "cut_by_capture_end": false
         },
-        "note": "12-22: DMX take 2 (D:/PE_video/2026-12-21_dmx_take2/stream_capture_16-23-29.dsl) judged by j_dmx (segment 2 of 3)"
+        "note": "12-22: DMX take 2 (<video>/2026-12-21_dmx_take2/stream_capture_16-23-29.dsl) judged by j_dmx (segment 2 of 3)"
       }
     }
   ]

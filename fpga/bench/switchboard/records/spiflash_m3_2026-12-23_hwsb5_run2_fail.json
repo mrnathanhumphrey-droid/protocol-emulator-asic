@@ -22,8 +22,8 @@
   "bitstream_bytes": null,
   "program_log": {
     "file": "prog_bench_2026-12-23_hwsb5_usb2.out",
-    "sha256": "504c04de3dc47e7b6732852da2522b6b9a3a693211010c82877f2e01621027ae",
-    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "sha256": "69d79e063abd8f4e3ce8dec5a05a1e6afb683a121529b1246b9f982dd92afc97",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
     "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
     "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
   },
