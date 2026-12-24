@@ -567,7 +567,16 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "stepBPR6_ts_gen", "stepBPR6_reb_gen", "runP_armed_succ_false", "runP_ends_false",
        "runP_armE_succ", "runP_halt_ph", "runP_halt_mono", "runP_reb_lt", "runP_rel_hit",
        "runP_rel_hit_ge", "runP_rel_tmo", "runP_rel_step_q", "runP_rel_le_dec", "runP_dec_sep",
-       "cntA_wb_shiftP", "runP_armed_wb", "runP_notmid", "runP_ts_armed", "armed_originP")
+       "cntA_wb_shiftP", "runP_armed_wb", "runP_notmid", "runP_ts_armed", "armed_originP",
+       # K6RunI (re-host R2c-R2f): the run interface RunI; K6's timing layer ported over it
+       "runI_of_K6", "isRunA_shift_i", "runA_reb_lt_i", "runI_rel_wb", "runI_ts_reb_q",
+       "runA_rel_hit_i", "runA_rel_step_q_i", "wb_bound_relAL_i", "wb_bound_tmoAL_i",
+       "dec_spanAR_i", "decOther_spanAR_i", "wb_stepAU_i", "pick_boundAU_i", "wb_stepAR_nk_i",
+       "pick_boundAR_nk_i", "pickZ_spaceA_t_i", "disarmAU_t_i",
+       # K6RunIP: the RTL-side run is a RunI run (no halt, no park, no-timeout rule)
+       "tmoP_eq", "endsP_eq", "maskP_eq", "runI_of_P",
+       # K6CloseP (re-host R5, timing part): closeA_joint_rel_t over RunI and on the RTL run
+       "hhead_K6", "closeA_joint_rel_t_i", "closeA_joint_rel_t_P")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

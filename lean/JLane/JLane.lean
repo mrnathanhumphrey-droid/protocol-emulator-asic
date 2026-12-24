@@ -160,3 +160,6 @@ import JLane.K6RunP
 import JLane.K6InvP
 import JLane.K6WinP
 import JLane.K6ArmP
+import JLane.K6RunI
+import JLane.K6RunIP
+import JLane.K6CloseP
