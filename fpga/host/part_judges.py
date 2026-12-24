@@ -879,48 +879,56 @@ def b3b_rx(pc, cfg):
       FF          lane 1's in-byte (its MISO unrouted reads 1) and lane 2's ACK-slot byte (NACK: 1s)
       00-1F, 7F   lane 2's first ACK-slot bytes (its RX register filling with 1s: 01 07 1F 7F, simulated)
       20-7E       lane 4's data (the Pico's bytes are printable: b3b_uart_byte)
-      80-BF       lane 4's second push {stop, d7..d1}: must be 80 | data >> 1 of the data before it
-    Pass: lane 4's data an IN-ORDER run of the Pico's bytes from the first, every pair whole, and
-    cfg b3b_rx_drop_max (default 0) or fewer of the Pico's B3B_U_N frames missing (the chip's one-deep RX
-    register drops a payload that lands inside another's 50-cycle slot and sets status bit 6, RX-drop:
-    counted here, not hidden)."""
+      80-BF       lane 4's second push {stop, d7..d1}: 80 | data >> 1
+    Pass: lane 4's data an IN-ORDER run of the Pico's B3B_U_N bytes, every second push one of theirs.
+    ⭐ NATHAN'S RULING (12-23): a MISSING lane-4 payload (a frame's data or its second byte) PASSES only if
+    the chip flagged an RX drop -- status bit 6 (RX-drop: a payload landed inside another's 50-cycle slot
+    and the one-deep register refused it) in cfg["_status"], the run's readback (bench.py sets it); any
+    missing payload with bit 6 clear (or no status) FAILS. The drop count is recorded either way."""
     n_want = int(cfg.get("b3b_u_n", B3B_U_N))
     want = [b3b_uart_byte(k) for k in range(n_want)]
-    ff = low = other = bad = orphan = 0
-    data, pend = [], None
+    seconds = {0x80 | (w >> 1) for w in want}
+    ff = low = other = bad = 0
+    data, paired, lone2, pend = [], 0, 0, None
     for b in pc:
         if b == 0xFF:
             ff += 1
         elif b < 0x20 or b == 0x7F:
             low += 1
         elif b <= 0x7E:
-            if pend is not None:
-                orphan += 1                      # a data byte whose second push never came
             pend = b
             data.append(b)
         elif 0x80 <= b <= 0xBF:
-            if pend is None or b != (0x80 | (pend >> 1)):
-                bad += 1                         # a second push with no / the wrong data before it
+            if pend is not None and b == (0x80 | (pend >> 1)):
+                paired += 1
+            elif b in seconds:
+                lone2 += 1                       # a second push whose data byte was dropped
+            else:
+                bad += 1
             pend = None
         else:
             other += 1
     it = iter(want)
     sub = all(any(w == b for w in it) for b in data)   # an in-order subsequence of the Pico's bytes
-    missing = n_want - len(data)
-    det = dict(pc_bytes=len(pc), ff=ff, i2c_fill=low, uart_frames=len(data), uart_missing=missing,
-               unpaired_data=orphan, bad_second=bad, other=other)
+    miss_data = n_want - len(data)
+    miss_second = len(data) - paired
+    st = cfg.get("_status")
+    flagged = st is not None and bool(int(st) & 0x40)
+    det = dict(pc_bytes=len(pc), ff=ff, i2c_fill=low, uart_frames=len(data), paired=paired,
+               rx_missing=miss_data + miss_second, missing_data=miss_data, missing_second=miss_second,
+               lone_second=lone2, bad_second=bad, other=other, status=st, rx_drop_flag=flagged)
     p = []
     if not data:
         p.append("no UART-rx frame in the PC's bytes")
     elif not sub:
         p.append("the UART-rx bytes are not the Pico's, in order: %s" % bytes(data[:12]))
     if bad or other:
-        p.append("%d second push(es) not 80 | data >> 1, %d byte(s) of no lane" % (bad, other))
-    if missing > int(cfg.get("b3b_rx_drop_max", 0)):
-        p.append("%d of the Pico's %d UART frames missing from the PC's bytes (%d data, %d unpaired): the "
-                 "chip's RX-drop" % (missing, n_want, len(data), orphan))
+        p.append("%d second push(es) of no Pico byte, %d byte(s) of no lane" % (bad, other))
+    if (miss_data + miss_second) and not flagged:
+        p.append("%d lane-4 payload(s) missing (%d data, %d second) and the chip's RX-drop flag (status bit 6) "
+                 "is %s: unexplained loss" % (miss_data + miss_second, miss_data, miss_second,
+                                                "clear" if st is not None else "unknown"))
     return p, det
-
 
 JUDGES = {
     "uart_rec": uart_rec,
@@ -1181,6 +1189,21 @@ def selftest():
     assert can_rx(gf, dict(can_fault="nope"))[0], "an unknown CAN fault passed"
     assert spi_target_miso(b"", {})[0] == [], "a silent MISO-only target failed"
     assert spi_target_miso(b"\x30", {})[0], "PC bytes from a MISO-only target passed"
+    # (12-23) b3b_rx, Nathan's ruling: a missing lane-4 payload passes only under the chip's RX-drop flag
+    w = [b3b_uart_byte(k) for k in range(B3B_U_N)]
+    full = b"".join(bytes([0xFF, b, 0x80 | (b >> 1)]) for b in w)
+    p, d = b3b_rx(full, {"_status": 0x01})
+    assert not p and d["rx_missing"] == 0, (p, d)
+    cut = full[:3 * 10 + 1] + full[3 * 10 + 2:]          # frame 10's data byte dropped (its second arrives)
+    p, d = b3b_rx(cut, {"_status": 0x41})
+    assert not p and d["rx_missing"] == 1 and d["lone_second"] == 1, (p, d)
+    p, d = b3b_rx(cut, {"_status": 0x01})                # MUST-FIRE: the same loss, bit 6 clear -> RED
+    assert p and "unexplained" in p[-1], (p, d)
+    p, d = b3b_rx(cut, {})                               # no status at all -> RED
+    assert p, d
+    cut2 = full[:3 * 20 + 2] + full[3 * 20 + 3:]         # frame 20's second byte dropped
+    assert not b3b_rx(cut2, {"_status": 0x41})[0] and b3b_rx(cut2, {"_status": 0x01})[0]
+    assert b3b_rx(full[::-1], {"_status": 0x41})[0]      # out of order: red even under the flag
     print("PART-JUDGES selftest: ok")
     return 0
 

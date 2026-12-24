@@ -1103,7 +1103,8 @@ def b3b_judge(res, d, dump, tmp):
     got = re.findall(r"^SPIM (\d+) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2}) ([0-9a-f]{2})$", res["out"], re.M)
     miso = [int(x, 16) for g in got for x in g[1:3]]
     p = [] if miso == B.miso() else ["master MISO %s != the feed %s" % (miso, B.miso())]
-    pp, det = PJ.judge("b3b_rx", bytes(res["pcrx"]), {})
+    stm = re.search(r"^STATUS st=([0-9a-f]{2})", res["out"], re.M)
+    pp, det = PJ.judge("b3b_rx", bytes(res["pcrx"]), {"_status": int(stm.group(1), 16) if stm else None})
     rxp = [(int(k), int(b, 16)) for k, b, _t in re.findall(r"^RXP (\d) ([0-9a-f]{2}) (\d+)$", res["out"], re.M)]
     rxk = [(int(k), int(b, 16)) for k, b, _t in re.findall(r"^RXK (\d) ([0-9a-f]{2}) (\d+)$", res["out"], re.M)]
     by = {k: (sum(1 for x, _b in rxp if x == k), sum(1 for x, _b in rxk if x == k)) for k in sorted(set(x for x, _b in rxp))}

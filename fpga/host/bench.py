@@ -886,6 +886,8 @@ def cmd_run(a):
         pc = b"".join(pcs)
         cfg["_phase_pc"] = pcs if len(phases) > 1 else None
         rec.update(pc_bytes=pc.hex(), trailer_status=st, readback=rb)
+        # (12-23) the run's status for a part judge that needs it (b3b_rx: RX-drop, bit 6)
+        cfg["_status"] = rb["status"] if rb is not None else st
         if not a.dry_run:
             jp, jd = part_verdict(cfg, pc, a.loop)
             probs += jp
