@@ -948,6 +948,11 @@ def step_bt6(P, A, ext):
 
 #: must-fire (gate_replay_k6 M_RK6_NOWF, POS-1 item 2): the window's fire input dropped
 WF_MUT = False
+#: must-fire (test/run_contracts.py M_RK6_PLAIN_FLUSH, bufeng_cycle, 12-24): a PLAIN ARM's edge
+#: flushes the lane as a FALLTHROUGH end does, dropping the spare -- the Lean K6 model's reading.
+#: The RTL flushes only at a FALLTHROUGH end (pe_engine `ft_edge_flush`, `l_armft & ft_skip_on`),
+#: so a plain ARM keeps its spare; the replay of a plain-ARM trace must diverge under it
+PLAIN_FLUSH_MUT = False
 
 
 def step_bpr6(P, Bs, ext):
@@ -967,7 +972,7 @@ def step_bpr6(P, Bs, ext):
     L = range(K)
     tm = [tmo_p(Bs, l, win) for l in L]
     en = [hit_a(A, l) or tm[l] for l in L]
-    fl = [en[l] and Bs["ft"][l] for l in L]
+    fl = [en[l] and (Bs["ft"][l] or (PLAIN_FLUSH_MUT and hit_a(A, l))) for l in L]
     # the edge's rebase (ck_rebase, every ARM): a plain edge, or an FT edge with an offset (POS-4's
     # HALF FT on the USB lane: the flush, then ts := now + l_t / 2); an FT edge at offset 0 is
     # the flush's own ts := now (K6P.EngBP.pe6)

@@ -1,0 +1,476 @@
+"""run_contracts -- planted-fault checks for six RTL contracts (12-24; model/rtl_contracts.py).
+
+The six contracts in model/rtl_contracts.py that had no RTL-side check of their own: K7,
+disp_released_only, pedge, pc1_first (premises of the closures of record), bufeng_cycle and
+head_at_release. Every check is TEST SIDE: test/contract_mon.v reads the engine hierarchically
+beside the bench, and every plant is either that monitor's own `ifdef` (a force) or a SCRATCH
+copy of src/pe_engine.v built here (SCRATCH_MUTANTS; ruling AC2). src/ is never edited.
+
+  contract            check                                        plant (must go RED)
+  disp_released_only  contract_mon DISPREL (winner live and due)   M_CMON_DISP_UNREL   DISPREL
+  pedge               contract_mon PEDGE (edge word issued tagged) S_PEDGE_UNTAGGED    PEDGE
+  pc1_first           contract_mon PC1FIRST (no tagged issue       S_PC1_TAGGED        PC1FIRST
+                      before PC+1 after a no-swap writeback)
+  K7                  pe_engine SLOTORD (head holds the word at    S_K7_OWN_PTR        SLOTORD
+                      the lane's PC); window: second fetches
+  bufeng_cycle        model/replay_k6.py, the RTL trace against    S_BUFENG_RR_REVERSE divergence
+                      the K6 model cycle for cycle, FT and         M_RK6_PLAIN_FLUSH   divergence
+                      plain-ARM images (a plain edge keeps its     (model side: step_b
+                      spare; the RTL flushes only at an FT end)    PLAIN_FLUSH_MUT)
+  head_at_release     contract_mon HEADREL on the corpus images,   S_HEAD_LATE_REFILL  HEADREL
+                      the lanes lane_cert certifies with lateness 0
+                      (the plant: no spare prefetch, an empty head refilled only once released)
+
+CLEAN (every check): no `*** ASSERT` line on any run, and each check's window non-zero on every
+image of its set (the CMON summary line's counts; the replay's rows):
+  DISPREL   every run on every bench: dec > 0
+  PEDGE     every FT image (run_ftflush's, less the plain-ARM parkpp): ftarm > 0, eiss > 0
+  PC1FIRST  every FT image except plain2 / plain2_t2 (a plain ARM at the FT ARM's PC+2): there the
+            FT ARM arms ONCE per run, during start-up (measured 12-24: ftarm 5 over 5 runs), where
+            PC+1 is primed into the spare first, so its writeback swaps -- K6's other branch, no
+            no-swap window. Every other FT image re-arms after priming: nsw > 0
+  K7        run_slotbuf's fcfs / usb / mask (the images built for a second fetch): second > 0
+  HEADREL   every corpus image the window scheme certifies with a lateness-0 lane: hwait > 0
+  bufeng    the replayed runs: rows > 0 and no divergence; over the plain-ARM images at least
+            one edge where an armed lane keeps a valid spare
+
+POSITIVE TOKEN: `GATE contracts: PASSED`.
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+for _p in (HERE, os.path.join(ROOT, "model")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from toolchain import banner, tool, scratch_sub     # noqa: E402
+import pe_isa as I                                  # noqa: E402
+import sim_run                                      # noqa: E402
+import run_slotbuf as SB                            # noqa: E402
+import run_ftflush as RF                            # noqa: E402
+import run_arm2 as A                                # noqa: E402
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8")
+except Exception:
+    pass
+
+MON = "test/contract_mon.v"
+RTL_REST = ["src/pe_store.v", "src/project.v"]
+TRACE_BENCH = ["test/tb_trace.v", "test/fram_spi.v", "test/fram_i2c.v"]
+ARM2_NCYC = 1500
+PHA_RUNS = (-1, 2, 5, 10, 30)          # gate_replay_k6's edge timings, relative to the arming
+TRACE_NCYC = 20000
+REPLAY_NCYC = 1500
+#: the replayed images: three FT ones, and the PLAIN-ARM ones (12-24, the D* agent's finding: the
+#: RTL flushes only at a FALLTHROUGH end, so a plain ARM keeps its spare at its edge -- parkpp's
+#: looping plain re-arm is where the 12-06 replay diverged, lane 0 around row 316)
+REPLAY_IMAGES = ("fall", "quick", "loop", "parkpp", "plain1", "plain2")
+PLAIN_IMAGES = ("parkpp", "plain1", "plain2")
+
+
+def plain_holds(rows):
+    """edges at which an armed lane's spare is valid and still valid the next row (a plain ARM's
+    edge keeps its spare; an FT edge's flush empties it)"""
+    n = 0
+    for a, b in zip(rows, rows[1:]):
+        for l in range(len(a["sel"])):
+            if (a["armed"][l] and a.get("hit", [False] * len(a["sel"]))[l]
+                    and a["actv"][l][not a["sel"][l]] and b["actv"][l][not b["sel"][l]]):
+                n += 1
+    return n
+
+#: scratch-built mutants this file kills (gate_mutant_kills' SCRATCH table)
+SCRATCH_MUTANTS = {
+    "S_PEDGE_UNTAGGED": "pedge's plant: the slot requester's edge-word fetch issued untagged "
+                        "(`pedge <= ft_ne[sq_w]` -> 0); contract_mon PEDGE must report it",
+    "S_PC1_TAGGED": "pc1_first's plant: the round robin's fill of an empty head of a lane still "
+                    "owing its timeout word issues tagged, so after a no-swap writeback PC+1's "
+                    "fetch carries the edge tag; contract_mon PC1FIRST must report it",
+    "S_K7_OWN_PTR": "K7's plant: the slot requester's successor address read from its own "
+                    "pointer (l_pc + 1 word) instead of the lane's shared fetch pointer l_fpc, so "
+                    "a second fetch refetches the spare's word; pe_engine SLOTORD must report it",
+    "S_BUFENG_RR_REVERSE": "bufeng_cycle's plant: the refill round robin's idle step walks the "
+                           "lanes downward; the K6 model replay (replay_k6) must diverge",
+    "S_HEAD_LATE_REFILL": "head_at_release's plant: the refill lands only after the release -- "
+                          "the round robin prefetches no spare and fetches an empty head only "
+                          "once the lane is released (rel_q), so a released lateness-0 lane "
+                          "waits with an empty head; contract_mon HEADREL must report it",
+}
+
+#: name -> [(landmark, replacement)], each landmark once and live (toolchain.scratch_sub)
+SUBS = {
+    "S_PEDGE_UNTAGGED": [("pedge <= ft_ne[sq_w];", "pedge <= 1'b0;")],
+    "S_PC1_TAGGED": [("pedge <= ft_ne[prr] && (fetch_addr(prr) == ft_ea[prr]);",
+                      "pedge <= (ft_ne[prr] && (fetch_addr(prr) == ft_ea[prr])) || "
+                      "(ft_nt[prr] && !l_actv[hix[prr]]);")],
+    "S_K7_OWN_PTR": [("? l_base[gi] : l_fpc[gi];", "? l_base[gi] : l_pc[gi] + ACT_BYTES[AW-1:0];")],
+    "S_BUFENG_RR_REVERSE": [("prr <= (prr == LANE_LAST) ? {LW{1'b0}} : prr + 1'b1;",
+                             "prr <= (prr == {LW{1'b0}}) ? LANE_LAST : prr - 1'b1;")],
+    "S_HEAD_LATE_REFILL": [
+        ("      if (!hvalid)\n        want_fetch = 1'b1;",
+         "      if (!hvalid)\n        want_fetch = rel_q[ln];"),
+        ("      else if (SPL == 1)\n        want_fetch = 1'b0;",
+         "      else if (1'b1)\n        want_fetch = 1'b0;"),
+    ],
+}
+
+#: the window sets (see the docstring)
+FT_IMAGES = tuple(k for k in RF.IMAGES if k != "parkpp")
+PC1_IMAGES = tuple(k for k in FT_IMAGES if not k.startswith("plain2"))
+K7_IMAGES = ("fcfs", "usb", "mask")
+
+_TAG = re.compile(r"^\s*\*\*\* ASSERT (pe_engine|contract_mon) (\w+):", re.M)
+_CMON = re.compile(r"^CMON (.*)$", re.M)
+
+
+def run(cmd):
+    return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True,
+                          encoding="utf-8", errors="replace")
+
+
+def engine(tmp, name=None):
+    """src/pe_engine.v, or its scratch mutant `name` written under tmp"""
+    src = os.path.join(ROOT, "src", "pe_engine.v")
+    if name is None:
+        return src
+    with open(src, encoding="utf-8", newline="") as fh:
+        txt = fh.read().replace("\r\n", "\n")
+    for a, b in SUBS[name]:
+        txt = scratch_sub(txt, a, b, "%s (%r)" % (name, a[:50]))
+    out = os.path.join(tmp, "pe_engine_%s.v" % name)
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(txt)
+    return out
+
+
+def build(out, top, bench, eng, defines=(), mon=True, extra=()):
+    """`top` + contract_mon (CMON_ENG = top.dut.u_eng) on engine file `eng`"""
+    cmd = [tool("iverilog"), "-g2012", "-I", os.path.join(ROOT, "test"), "-I", ROOT, "-o", out,
+           "-s", top]
+    if mon:
+        cmd += ["-s", "contract_mon", "-DCMON_ENG=%s.dut.u_eng" % top,
+                "-DCMON_AB=%d" % I.ACT_BYTES, "-DCMON_AW=%d" % I.AW]
+    cmd += list(extra) + ["-D%s" % d for d in defines] + list(bench) + ([MON] if mon else [])
+    cmd += [eng] + RTL_REST
+    r = run(cmd)
+    if r.returncode != 0:
+        raise RuntimeError("build %s failed: %s" % (out, (r.stdout + r.stderr)[-600:]))
+
+
+def parse(out):
+    """(tag -> count, CMON counts)"""
+    tags = {}
+    for m in _TAG.finditer(out):
+        tags[m.group(2)] = tags.get(m.group(2), 0) + 1
+    c = _CMON.search(out)
+    cm = {k: int(v) for k, v in (kv.split("=") for kv in c.group(1).split())} if c else {}
+    return tags, cm
+
+
+def sim(args, img):
+    r = run(sim_run.vvp(args, images=[img]))
+    return parse(r.stdout + r.stderr)
+
+
+def pair_args(vvp, img):
+    return [vvp, "+IMG=%s" % img, "+NCYC=%d" % SB.NCYC]
+
+
+def arm2_args(vvp, img, pha):
+    return [vvp, "+IMG=%s" % img, "+IDLE=1", "+PHA=%d" % pha, "+PHB=-1", "+PINA=0",
+            "+NCYC=%d" % ARM2_NCYC, "+PHA_ABS=-1", "+QUIESCENT"]
+
+
+def trace_args(vvp, path, peer, tr, mask):
+    import gate_corpus_trace as G
+    return ([vvp, "+IMG=%s" % path, "+NBYTES=%d" % I.STORE_BYTES, "+PEER=%s" % peer,
+             "+OUT=%s" % tr, "+NCYC=%d" % TRACE_NCYC, "+HRMASK=%s" % format(mask, "05b")]
+            + G.feed_args(path))
+
+
+def images(tmp):
+    """{("pair"|"arm2", name): path}: run_slotbuf's and run_ftflush's own images, written and
+    registered under their generators (the run_usbpri precedent)"""
+    out = {}
+    for n in SB.VACUITY:
+        p = os.path.join(tmp, "slotbuf_%s.hex" % n)
+        I.write_image(p, SB.image(n))
+        sim_run.scratch_image(SB.GEN, p)
+        out[("pair", n)] = p
+    for k in RF.IMAGES:
+        p = os.path.join(tmp, "ftflush_%s.hex" % k)
+        I.write_image(p, RF.image(k))
+        sim_run.scratch_image(RF.GEN, p)
+        out[("arm2", k)] = p
+    return out
+
+
+def runs(imgs):
+    """[(bench, image name, path, pha)] -- every clean-sweep run"""
+    out = [("pair", n, p, None) for (b, n), p in imgs.items() if b == "pair"]
+    out += [("arm2", k, p, pha) for (b, k), p in imgs.items() if b == "arm2" for pha in PHA_RUNS]
+    return out
+
+
+def lat0_mask(img):
+    """the lanes lane_cert's window scheme certifies with lateness 0 on every word (the record,
+    slot off -- gate_lane_cert check 13r's reading), as a bit mask; None if uncertified"""
+    import branch_budget as BB
+    import lane_cert as LC
+    Iv = LC._isa()
+    calls, gref = {}, {}
+    orig_cert, orig_graphs = LC.certificate, BB._graphs
+
+    def spy(g, preds, gaps, kk, B, tail, *a, **kw):
+        r = orig_cert(g, preds, gaps, kk, B, tail, *a, **kw)
+        calls[id(g)] = r
+        calls[(id(g), tail)] = r
+        return r
+
+    def gspy(*a, **kw):
+        r = orig_graphs(*a, **kw)
+        gref["g"] = r
+        return r
+    saved = BB.SLOT
+    LC.certificate, BB._graphs = spy, gspy
+    try:
+        BB.SLOT = None
+        with contextlib.redirect_stdout(io.StringIO()):
+            r = BB._image_budget(img, scheme="window")
+    finally:
+        LC.certificate, BB._graphs, BB.SLOT = orig_cert, orig_graphs, saved
+    if r["B"] is None or "g" not in gref:
+        return None
+    graphs = gref["g"]
+    usb = Iv.USB_LANE if Iv.USB_LANE in graphs and graphs[Iv.USB_LANE][1] is None else None
+    mask = 0
+    for l in sorted(graphs):
+        g = graphs[l][0]
+        c = calls.get((id(g), 2)) if l == usb else calls.get(id(g))
+        if c is None:
+            continue
+        if all(v == 0 for v in c[0].values()):
+            mask |= 1 << l
+    return mask
+
+
+def corpus_images():
+    """[(name, path, peer, mask)] for the corpus programs (each with its own peer)"""
+    import corpus
+    import gate_degenerate_fields as dgf
+    out = []
+    for n, (_fn, peer) in sorted(corpus.CORPUS.items()):
+        path = os.path.join(ROOT, "test", n + ".hex")      # the tracked corpus images
+        out.append((n, path, peer, lat0_mask(dgf.load(path))))
+    return out
+
+
+def main() -> int:
+    banner("iverilog", "vvp")
+    print()
+    print("=" * 78)
+    print("CONTRACTS -- six RTL contracts' test-side checks and their planted faults")
+    print("=" * 78)
+    only = set(a for a in sys.argv[1:] if not a.startswith("-"))
+    probs = []
+    tmp = tempfile.mkdtemp(prefix="pe_contracts_")
+    src = engine(tmp)
+    imgs = images(tmp)
+    benches = {"pair": ("tb_pair", [SB.BENCH]), "arm2": ("tb_arm2", [A.BENCH])}
+
+    def vv(bench, tag):
+        return os.path.join(tmp, "contracts_%s_%s.vvp" % (bench, tag))
+
+    def bargs(bench, vvp, p, pha):
+        return pair_args(vvp, p) if bench == "pair" else arm2_args(vvp, p, pha)
+
+    # ---------------------------------------------------------------- clean sweep
+    if not only or "clean" in only or "sizing" in only:
+        for b, (top, bf) in benches.items():
+            build(vv(b, "clean"), top, bf, src)
+        tot = {}
+        plan = runs(imgs)
+        if "sizing" in only:
+            plan = [x for x in plan if x[0] == "pair" and x[1] == "fcfs"]
+        print("\n  clean build: %d runs (tb_pair %d images, tb_arm2 %d images x %d edge timings)"
+              % (len(plan), len(SB.VACUITY), len(RF.IMAGES), len(PHA_RUNS)))
+        for b, n, p, pha in plan:
+            tags, cm = sim(bargs(b, vv(b, "clean"), p, pha), p)
+            if not cm:
+                probs.append("%s %s pha %s: no CMON summary line" % (b, n, pha))
+                continue
+            if tags:
+                probs.append("%s %s pha %s: the clean build tripped %s" % (b, n, pha, tags))
+            if cm["dec"] <= 0:
+                probs.append("%s %s pha %s: DISPREL vacuous (no decision)" % (b, n, pha))
+            t = tot.setdefault((b, n), {})
+            for k, v in cm.items():
+                t[k] = t.get(k, 0) + v
+        for (b, n), t in sorted(tot.items()):
+            print("    %-4s %-11s %s" % (b, n, " ".join("%s=%d" % kv for kv in t.items())))
+        if "sizing" not in only:
+            for k in FT_IMAGES:
+                t = tot.get(("arm2", k), {})
+                if t.get("ftarm", 0) <= 0 or t.get("eiss", 0) <= 0:
+                    probs.append("PEDGE vacuous on %s (ftarm %s, eiss %s)"
+                                 % (k, t.get("ftarm"), t.get("eiss")))
+            for k in PC1_IMAGES:
+                if tot.get(("arm2", k), {}).get("nsw", 0) <= 0:
+                    probs.append("PC1FIRST vacuous on %s (no no-swap writeback)" % k)
+            # the window with an issue in it: PC+1 fetched after the writeback (elsewhere PC+1 is
+            # already held or buffered at the writeback and no fetch issues inside the window)
+            if sum(tot.get(("arm2", k), {}).get("nswiss", 0) for k in PC1_IMAGES) <= 0:
+                probs.append("PC1FIRST vacuous: no issue inside any no-swap window")
+            for k in K7_IMAGES:
+                if tot.get(("pair", k), {}).get("second", 0) <= 0:
+                    probs.append("K7 vacuous on %s (no second fetch)" % k)
+            print("    reported: cont %d (decisions with another live lane not yet due), nswiss %d "
+                  "(issues inside a no-swap window)"
+                  % (sum(t.get("cont", 0) for t in tot.values()),
+                     sum(t.get("nswiss", 0) for t in tot.values())))
+
+    # ---------------------------------------------------------------- the monitor plants
+    #: (plant, bench, tag that must report it, image names tried in order)
+    plants = [("M_CMON_DISP_UNREL", "pair", "DISPREL", ("fcfs", "usb", "npf", "mask")),
+              ("S_PEDGE_UNTAGGED", "arm2", "PEDGE", ("fall", "quick", "quick_b7", "spare")),
+              ("S_PC1_TAGGED", "arm2", "PC1FIRST", ("fall_b2_t1", "quick_b7", "dw1", "dwrace")),
+              ("S_K7_OWN_PTR", "pair", "SLOTORD", K7_IMAGES)]
+    if not only or "plants" in only:
+        print("\n  must-fires")
+        for d, b, want, names in plants:
+            top, bf = benches[b]
+            mv = vv(b, d)
+            if d.startswith("S_"):
+                build(mv, top, bf, engine(tmp, d))
+            else:
+                build(mv, top, bf, src, defines=[d])
+            hit = None
+            for n in names:
+                p = imgs[(b, n)]
+                for pha in ((None,) if b == "pair" else PHA_RUNS):
+                    tags, _cm = sim(bargs(b, mv, p, pha), p)
+                    if tags.get(want, 0):
+                        hit = (n, pha, tags)
+                        break
+                if hit:
+                    break
+            print("    %-20s %-9s %s" % (d, want, ("RED on %s pha %s: %s" % hit) if hit
+                                         else "*** SURVIVED on %s" % "/".join(names)))
+            if not hit:
+                probs.append("%s survived on %s (no %s)" % (d, "/".join(names), want))
+
+    # ---------------------------------------------------------------- bufeng_cycle: the replay
+    if not only or "bufeng" in only:
+        import replay_k6 as R
+        print("\n  bufeng_cycle: tb_arm2 + tr_mon traces replayed against the K6 model")
+        res = {}
+        for tag, eng in (("clean", src), ("S_BUFENG_RR_REVERSE", engine(tmp, "S_BUFENG_RR_REVERSE"))):
+            vvp = os.path.join(tmp, "contracts_replay_%s.vvp" % tag)
+            build(vvp, "tb_arm2", [A.BENCH, "test/tr_mon.v"], eng, mon=False,
+                  extra=("-s", "tr_mon", "-DE=tb_arm2.dut.u_eng", "-DCLK=tb_arm2.clk"))
+            reps = []
+            for n in REPLAY_IMAGES:
+                p = imgs[("arm2", n)]
+                for pha in PHA_RUNS:
+                    tr = os.path.join(tmp, "trace_%s_%s_a%d.csv" % (tag, n, pha))
+                    args = [vvp, "+IMG=" + p, "+IDLE=1", "+PHA=%d" % pha, "+PHB=-1", "+PINA=0",
+                            "+NCYC=%d" % REPLAY_NCYC, "+PHA_ABS=-1", "+QUIESCENT", "+SLOTSTAT",
+                            "+K6COLS", "+TRACE=" + tr, "+MAXROWS=%d" % REPLAY_NCYC]
+                    r = run(sim_run.vvp(args, images=[p]))
+                    na = len(re.findall(r"^\s*\*\*\* ASSERT", r.stdout + r.stderr, re.M))
+                    reps.append(("%s pha %d" % (n, pha), na, R.replay_file(tr, p), tr, p, n))
+            res[tag] = reps
+        for name, na, rep, _tr, _p, _n in res["clean"]:
+            if na or rep.get("refused") or rep.get("divergence") or rep.get("rows", 0) <= 0:
+                probs.append("bufeng clean %s: asserts %d, refused %s, divergence %s, rows %s"
+                             % (name, na, rep.get("refused"), rep.get("divergence"), rep.get("rows")))
+        # the plain-ARM window: edges where an armed lane keeps its spare
+        holds = {}
+        for _name, _na, _rep, tr, _p, n in res["clean"]:
+            if n in PLAIN_IMAGES:
+                holds[n] = holds.get(n, 0) + plain_holds(R.read_trace(tr)[1])
+        print("    plain-ARM edges keeping the spare: %s" % holds)
+        if not sum(holds.values()):
+            probs.append("bufeng: no plain-ARM edge kept a valid spare on %s -- the plain case is "
+                         "vacuous" % "/".join(PLAIN_IMAGES))
+        # M_RK6_PLAIN_FLUSH (model side): the model flushes at a plain edge too -> must diverge
+        import step_b as B
+        B.PLAIN_FLUSH_MUT = True
+        try:
+            mdiv = [(name, R.replay_file(tr, p)) for name, _na, _rep, tr, p, n in res["clean"]
+                    if n in PLAIN_IMAGES]
+        finally:
+            B.PLAIN_FLUSH_MUT = False
+        mdiv = [(name, rep["divergence"]) for name, rep in mdiv
+                if not rep.get("refused") and rep.get("divergence")]
+        print("    %-20s %s" % ("M_RK6_PLAIN_FLUSH", ("RED: diverges on %d run(s), first %s row %d %s"
+                                                     % (len(mdiv), mdiv[0][0], mdiv[0][1][0],
+                                                        mdiv[0][1][1][:2]))
+                                 if mdiv else "*** SURVIVED (the replay never diverged)"))
+        if not mdiv:
+            probs.append("M_RK6_PLAIN_FLUSH survived: the model dropping the spare at a plain edge "
+                         "was not seen by the replay")
+        div = [(n, rep["divergence"]) for n, _na, rep, _t, _i, _k in res["S_BUFENG_RR_REVERSE"]
+               if not rep.get("refused") and rep.get("divergence")]
+        print("    clean: %d runs, %d rows, no divergence expected" % (
+            len(res["clean"]), sum(r[2].get("rows", 0) for r in res["clean"])))
+        print("    %-20s %s" % ("S_BUFENG_RR_REVERSE", ("RED: diverges on %d of %d runs, first %s row %d %s"
+                                                       % (len(div), len(res["S_BUFENG_RR_REVERSE"]),
+                                                          div[0][0], div[0][1][0], div[0][1][1][:2]))
+                                 if div else "*** SURVIVED (no divergence)"))
+        if not div:
+            probs.append("S_BUFENG_RR_REVERSE survived: the replay never diverged")
+
+    # ---------------------------------------------------------------- head_at_release
+    if not only or "head" in only:
+        print("\n  head_at_release: the corpus images on tb_trace, +HRMASK = lane_cert's lateness-0 lanes")
+        cimgs = corpus_images()
+        for tag, eng in (("clean", src), ("S_HEAD_LATE_REFILL", engine(tmp, "S_HEAD_LATE_REFILL"))):
+            vvp = os.path.join(tmp, "contracts_trace_%s.vvp" % tag)
+            build(vvp, "tb_trace", TRACE_BENCH, eng)
+            hit = None
+            for n, path, peer, mask in cimgs:
+                if not mask:
+                    if tag == "clean":
+                        print("    %-14s %s" % (n, "uncertified" if mask is None else "no lateness-0 lane"))
+                    continue
+                tr = os.path.join(tmp, "trace_%s_%s.txt" % (tag, n))
+                tags, cm = sim(trace_args(vvp, path, peer, tr, mask), path)
+                if tag == "clean":
+                    print("    %-14s mask %s  hwait %s vhead %s  %s" % (
+                        n, format(mask, "05b"), cm.get("hwait"), cm.get("vhead"),
+                        ("asserts %s" % tags) if tags else "no asserts"))
+                    if tags:
+                        probs.append("head %s: the clean build tripped %s" % (n, tags))
+                    if cm.get("hwait", 0) <= 0:
+                        probs.append("HEADREL vacuous on %s" % n)
+                else:
+                    print("    %-14s %s: hwait %s vhead %s dec %s  %s" % (
+                        n, tag, cm.get("hwait"), cm.get("vhead"), cm.get("dec"), tags or "no asserts"))
+                    if tags.get("HEADREL", 0):
+                        hit = (n, tags)
+                        break
+            if tag != "clean":
+                print("    %-20s %s" % (tag, ("RED on %s: %s" % hit) if hit else "*** SURVIVED"))
+                if not hit:
+                    probs.append("%s survived (no HEADREL)" % tag)
+
+    print()
+    for x in probs:
+        print("  *** %s" % x)
+    print("=" * 78)
+    print("  GATE contracts: %s" % ("PASSED" if not probs else "FAILED"))
+    return 0 if not probs else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

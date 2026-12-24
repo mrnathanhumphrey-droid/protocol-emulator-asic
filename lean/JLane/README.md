@@ -87,21 +87,26 @@ The closures of record rest on these 16 contracts:
 | `usb_priority_k6` (USB closures) | An idle cycle with the USB lane released and its word loaded chooses the USB lane. | present: `M_USB_PRI_PASSOVER`, caught by a test-side monitor |
 | `K6` | A FALLTHROUGH ARM's writeback puts PC+1 in the head and holds the edge word as the spare. | present: `M_FT_TMO_KEEP` |
 | `K1` | At a FALLTHROUGH edge the edge word is kept. | present: `M_FT_DROP_EDGE` |
-| `disp_released_only` | The dispatcher chooses only a live lane whose release has passed. | owed |
-| `sched_bprime` | The chosen lane's next word is always loaded. | owed |
-| `sched_names_ready` | An idle cycle with a ready lane whose word is loaded chooses a lane. | owed |
-| `K11` | An armed lane is never chosen before its deadline. | owed (the engine's K11 simulation assertion watches it) |
-| `K7` | One fetch pointer per lane, shared by slot fetches and refills. | owed |
-| `K9` | The fetch scan never selects a lane whose slots are being flushed. | owed |
-| `pedge` | Every fetch of an edge word is tagged as one. | owed |
-| `pc1_first` | After a FALLTHROUGH ARM's writeback, PC+1 is fetched before the edge word. | owed |
-| `issue_at_capture` | An ARM's slot request is raised in its own fetch's capture cycle. | owed |
-| `slot_fcfs_capture` | The slot serves requesters first come, first served. | owed |
-| `slot_below_usb_rx` | Only USB receive outranks the slot. | owed |
-| `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | owed |
+| `disp_released_only` | The dispatcher chooses only a live lane whose release has passed. | present: `M_CMON_DISP_UNREL`, caught by a test-side monitor |
+| `sched_bprime` | The chosen lane's next word is always loaded. | present: `M_GLOBAL_STALL`, caught by the engine's BPRIME assertion |
+| `sched_names_ready` | An idle cycle with a ready lane whose word is loaded chooses a lane. | present: `M_SCHED_SKIP`, caught by the engine's NAMES assertion |
+| `K11` | An armed lane is never chosen before its deadline. | present: `M_K11_EARLY`, caught by the engine's K11 assertion |
+| `K7` | One fetch pointer per lane, shared by slot fetches and refills. | present: `S_K7_OWN_PTR` (a scratch copy of the engine), caught by the engine's SLOTORD assertion |
+| `K9` | The fetch scan never selects a lane whose slots are being flushed. | present: `M_FT_SCAN_RACE`, caught by the engine's K9 assertion |
+| `pedge` | Every fetch of an edge word is tagged as one. | present: `S_PEDGE_UNTAGGED`, caught by a test-side monitor |
+| `pc1_first` | After a FALLTHROUGH ARM's writeback, PC+1 is fetched before the edge word. | present: `S_PC1_TAGGED`, caught by a test-side monitor |
+| `issue_at_capture` | An ARM's slot request is raised in its own fetch's capture cycle. | present: `M_SLOT_RAISE_LATE`, caught by the engine's SLOTRAISE assertion |
+| `slot_fcfs_capture` | The slot serves requesters first come, first served. | present: `M_SLOT_LIFO`, caught by the engine's SLOTFCFS assertion |
+| `slot_below_usb_rx` | Only USB receive outranks the slot. | present: `M_SLOT_OVER_USB` (and `M_SLOT_BELOW_BR1`), caught by the engine's SLOTUSB assertion |
+| `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | present: `M_SLOT_PAST_NPF`, caught by the engine's SLOTNPF assertion |
 
-Across all 29 contracts in the file, the last `gate_lane_cert` run reports 12
-must-fires present and 17 owed.
+Across all 29 contracts in the file, every must-fire is present. The six
+contracts that had no RTL-side check of their own (`K7`, `disp_released_only`,
+`pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`) are checked by
+`test/run_contracts.py`: a monitor beside the bench (`test/contract_mon.v`) or
+the K6 model replay, each with a planted fault built into a scratch copy of the
+engine (or, for `disp_released_only`, forced from the monitor), with no change
+to `src/`.
 
 `usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
 bench reads the engine directly, with no change to `src/`. Over 71 runs it saw
@@ -150,8 +155,6 @@ published number changed.
   placed in check 13r, not evaluated.
 - Programs that use prefetch slot 2 are not covered by this closure: check 13r
   runs with the slot off.
-- 17 RTL contracts have their must-fire owed (12 of them used by the closures
-  of record, listed above).
 - The LN1 replay of the Lean step against RTL traces is to be re-run on the v2
   RTL. It runs on request, not on every push. After that, `Spacing.lean` is
   retired.

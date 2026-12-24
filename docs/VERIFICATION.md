@@ -102,8 +102,8 @@ on the integration branches. 77 of them also run before every push
 the suite is green on the tagged commit of `v2.2-lock` ([run 49933070951](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
 of 12 jobs).
 
-**Every check is tested by breaking the design.** 240 defects are planted in the
-RTL or the benches; 233 have a named gate that kills them, and 7 are declared
+**Every check is tested by breaking the design.** 241 defects are planted in the
+RTL or the benches; 234 have a named gate that kills them, and 7 are declared
 survivors, each with the reason no check should see it
 (`model/gate_mutant_kills.py`). A kill is confirmed by its failure message: drive an open-drain clock high instead of releasing it, and the
 bus check must report the 2,680 cycles of hard-driven high the clean design does
@@ -289,9 +289,6 @@ flow's netlist.
   bound as a hypothesis, and without it at a spacing of 39. On v2 the stall sweep
   reads zero from d = 20 to 60, but its below-`D*` control also reads zero, so
   those zeros are not yet counted as a measurement.
-- **17 of the 29 RTL contracts the Lean proofs rest on have no planted-fault
-  check yet** (12 of them used by the closures of record). They are stated and
-  cited to RTL lines.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
 - **The Lean replay of RTL traces** runs on request only, and is
   to be re-run on the v2 RTL; the Python twin is replayed on every push.

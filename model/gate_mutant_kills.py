@@ -195,6 +195,9 @@ KILLERS = {
     # monitor test/usbpri_mon.v, which forces the engine's `ready` from outside (src/ untouched):
     # the scheduler passes over the released, head-valid USB lane; USBPRI reports it
     "M_USB_PRI_PASSOVER": "test/run_usbpri.py",
+    # disp_released_only (12-24, Lean premise hwin): a TEST-SIDE plant -- the `ifdef` is in the
+    # monitor test/contract_mon.v, which forces `ready` to offer unreleased lanes; DISPREL reports it
+    "M_CMON_DISP_UNREL": "test/run_contracts.py",
     "M_SLOT_PAST_NPF": "test/run_slotbuf.py", "M_SLOT_NOMASK": "test/run_slotbuf.py",
     "M_SG_NOSPARE": "test/run_symgen.py",        # the spare codes read as HOLD: nrzi, biphase
     "M_SG_LAT_LONG": "test/run_symgen.py",       # lat_* arms, first edge SG + LAT + 3 (RTL-10, timer T9)
@@ -399,6 +402,13 @@ SCRATCH = {
     # the USB sweep (Wilson 11-13 condition 4; a2 02bf147): the deadline margin at 1
     # -- gate usb_sweep's J <= 2 reds (CI, sim2)
     "M_USB_MARGIN1": "model/gate_usb_sweep.py",
+    # the RTL contracts' must-fires (12-24, model/rtl_contracts.py): scratch copies of pe_engine,
+    # each red on its own check in test/run_contracts.py (CI, shard trace)
+    "S_PEDGE_UNTAGGED": "test/run_contracts.py",       # pedge: contract_mon PEDGE
+    "S_PC1_TAGGED": "test/run_contracts.py",           # pc1_first: contract_mon PC1FIRST
+    "S_K7_OWN_PTR": "test/run_contracts.py",           # K7: pe_engine SLOTORD
+    "S_BUFENG_RR_REVERSE": "test/run_contracts.py",    # bufeng_cycle: the K6 replay diverges
+    "S_HEAD_LATE_REFILL": "test/run_contracts.py",     # head_at_release: contract_mon HEADREL
 }
 
 

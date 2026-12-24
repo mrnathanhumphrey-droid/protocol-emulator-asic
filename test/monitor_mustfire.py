@@ -208,6 +208,44 @@ MUST_FIRE: dict = {
     } for _b, _w in (('usbdev', 'the USB device program (tb_usbdev)'),
                      ('usbrx', "run_usbrx's images (tb_usbrx)"),
                      ('pair', "run_slotbuf's slotbuf_usb (tb_pair)"))},
+    # the RTL contracts' must-fires (12-24, model/rtl_contracts.py; test/run_contracts.py): the
+    # test-side monitor test/contract_mon.v and scratch copies of pe_engine, each red on its own
+    # check. The expect patterns were set from the measured runs (12-24), not ahead of them.
+    'run_contracts:contracts_pair_M_CMON_DISP_UNREL': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_pair_M_CMON_DISP_UNREL.vvp',
+        'define': 'M_CMON_DISP_UNREL',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon DISPREL:',
+        'why': "disp_released_only's planted case (12-24): `ready` forced to offer live, unarmed, head-valid lanes whose timestamp has not arrived, so the dispatcher names an unreleased lane",
+    },
+    'run_contracts:contracts_arm2_S_PEDGE_UNTAGGED': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_arm2_S_PEDGE_UNTAGGED.vvp',
+        'define': 'S_PEDGE_UNTAGGED',
+        'expect': '^\\s*\\*\\*\\* ASSERT (?:contract_mon PEDGE|pe_engine (?:FTTMO|SLOTORD)):',
+        'why': "pedge's planted case (12-24): the slot requester's edge-word fetch issued untagged; the untagged edge word is then filed as an ordinary word, so the K6 drop misses it (FTTMO) and the head order breaks (SLOTORD)",
+    },
+    'run_contracts:contracts_arm2_S_PC1_TAGGED': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_arm2_S_PC1_TAGGED.vvp',
+        'define': 'S_PC1_TAGGED',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon (?:PC1FIRST|PEDGE):',
+        'why': "pc1_first's planted case (12-24): PC+1's fetch after a no-swap writeback issued tagged (a tagged issue that is not the edge word: PEDGE reports it too)",
+    },
+    'run_contracts:contracts_pair_S_K7_OWN_PTR': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_pair_S_K7_OWN_PTR.vvp',
+        'define': 'S_K7_OWN_PTR',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine SLOTORD:',
+        'why': "K7's planted case (12-24): the slot requester's successor read from its own pointer, so a second fetch refetches the spare's word and the head later holds the wrong word",
+    },
+    'run_contracts:contracts_trace_S_HEAD_LATE_REFILL': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_trace_S_HEAD_LATE_REFILL.vvp',
+        'define': 'S_HEAD_LATE_REFILL',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon HEADREL:',
+        'why': "head_at_release's planted case (12-24): the refill lands only after the release (no spare prefetch, an empty head fetched only once released), so a released lateness-0 lane waits with an empty head",
+    },
     'run_slotbuf:p1_M_SLOT_FILE_NONE:b3b_a_image': {
         'runner': 'test/run_slotbuf.py',
         'build': 'p1_M_SLOT_FILE_NONE.vvp',
