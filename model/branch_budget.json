@@ -486,10 +486,10 @@
       "sha": "6594891e083cfe06a888022c08ce5cc8cd54228400ebcae5652d9416b135980a",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
+      "reason": "lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
+        "reason": "A2: lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
         "d_min": 20,
         "J": 1
       },
@@ -499,10 +499,10 @@
       "sha": "60df2086bdcac9cee7be6b2bbbe995a8841b257441498694cc0a48cea0a65971",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
+      "reason": "lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
+        "reason": "A2: lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
         "d_min": 20,
         "J": 1
       },
@@ -512,10 +512,10 @@
       "sha": "738df4dc5d0a7be590400e42d475dee5a98e72bd6c6727d8bc80dfecdf2da8eb",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
+      "reason": "lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 1: no lateness certificate at B = 16; EDF response bounds: lane 1: no lateness certificate at B = 16",
+        "reason": "A2: lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
         "d_min": 20,
         "J": 1
       },
@@ -4245,41 +4245,15 @@
     "probe_cov_pindiv.hex": {
       "sha": "195885cc80811aad0747e5243f20dfb4d5ba52659f1967c93ab621f638bc6ebd",
       "branch_lanes": [],
-      "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "B": null,
+      "reason": "lane 0: no lateness certificate at B = 16 (slot charge 16); EDF response bounds: lane 0: no lateness certificate at B = 16 (slot charge 16)",
       "cert": {
-        "status": "certified",
-        "reason": "pe_asm.compute_j",
+        "status": "uncertified",
+        "reason": "A2: lane 0: no lateness certificate at B = 16 (slot charge 16); EDF response bounds: lane 0: no lateness certificate at B = 16 (slot charge 16)",
         "d_min": 24,
         "J": 1
       },
-      "lanes": {
-        "0": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 17
-        },
-        "1": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 20
-        },
-        "2": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 14
-        },
-        "3": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 41
-        },
-        "4": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 23
-        }
-      }
+      "lanes": {}
     },
     "probe_cov_sim40.hex": {
       "sha": "490c53848f1d5f6fdbe705571548f1964e2cd3ab69af8841526d9e4fa0490cb7",
@@ -5323,42 +5297,15 @@
     "uart_tx_real_image.hex": {
       "sha": "152c8825c3b67f0acffa9a348962f71b1207d75de5aa9a12a17bfa0d65c7d797",
       "branch_lanes": [],
-      "B": 8,
-      "reason": "certified",
+      "B": null,
+      "reason": "lane 1: no lateness certificate at B = 20 (slot charge 16); EDF response bounds: lane 1: no lateness certificate at B = 20 (slot charge 16)",
       "cert": {
-        "status": "certified",
-        "reason": "pe_asm.compute_j",
+        "status": "uncertified",
+        "reason": "A2: lane 1: no lateness certificate at B = 20 (slot charge 16); EDF response bounds: lane 1: no lateness certificate at B = 20 (slot charge 16)",
         "d_min": 20,
         "J": 1
       },
-      "lanes": {
-        "0": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 26
-        },
-        "1": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 23
-        },
-        "2": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 26
-        },
-        "3": {
-          "max_late": 0,
-          "max_late_pin": 0,
-          "R": 26
-        },
-        "4": {
-          "max_late": 19,
-          "max_late_pin": 0,
-          "R": 17,
-          "arm_margin": 64
-        }
-      }
+      "lanes": {}
     },
     "usbbuf_queue.hex": {
       "sha": "8a503e193ee717268b8e680a4d3e7e5488df92dc31becd87a51ee30e022f6206",
