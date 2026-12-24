@@ -102,7 +102,7 @@ headers = {0: m.header(flags)}
 The front-end tracks the SCL level each action leaves behind and picks the
 condition sequence from it, so the repeated START and STOP are always well
 formed. Its repeated START waits for both lines to be high first, because a
-target may stretch SCL after its ACK. That case was found by this work: the usual
+target may stretch SCL after its ACK. This project found that case: the usual
 sequence lands START with SCL still low, and the target reads it as data.
 
 ## Example 3: DMX512, 513 slots in 20 words
@@ -131,7 +131,7 @@ def program(brk=6000, mab=720):
     return p
 ```
 
-What it shows about the timing model: with a tight EDF deadline on its lane
+With a tight EDF deadline on its lane
 (`dsched` 20) every edge sits within 2 cycles of its grid while four other lanes
 toggle at full rate; with a loose deadline (255) each start bit lands 12 cycles
 late, outside E1.11's 4.8. The gate keeps that loose case as a must-fail. On the

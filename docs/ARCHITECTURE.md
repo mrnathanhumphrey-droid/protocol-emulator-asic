@@ -72,8 +72,8 @@ A lane is one protocol stream. Its header fixes:
 
 Each lane has a 16-bit release timestamp, compared with a free-running cycle
 counter (`now - timestamp >= 0`, modulo 2^16). An action's writeback adds the
-action's delay to the stored timestamp, never to "now", so a periodic program
-does not drift by its own service time. A relative form would drift by the
+action's delay to the stored timestamp, so a periodic program does not drift by
+its own service time. Adding the delay to the current time would drift by the
 service time on every repeat: 15,260 cycles over a one-second delay.
 
 Lane identity matters in three places: the USB receive runs on lane 0, CAN mode
@@ -91,12 +91,11 @@ head (the next action), a spare (the one after) and one buffered word, and the
 port refills them in the background. The dispatcher only picks a lane whose head
 is loaded, so it never spends a cycle waiting on memory. A lane whose actions
 are at least `D* = 20` cycles apart never waits on the port either; the assembler
-enforces that spacing, and it is what keeps each lane's release jitter at one
-cycle.
+enforces that spacing, which keeps each lane's release jitter at one cycle.
 
 **Reactive release.** An `ARM` parks a lane until an edge (or a level pair) on a
 named pin, with an optional timeout. The scheduler's own deadline comparator is
-the timeout, so no second comparator exists. A FALLTHROUGH `ARM` continues at
+the timeout; there is no second comparator. A FALLTHROUGH `ARM` continues at
 the next word on timeout and jumps one further on the edge; both successors are
 already on chip when the decision is made.
 
@@ -104,11 +103,11 @@ already on chip when the decision is made.
 branch decides at its own release, and its successor releases a fixed wait
 `W ≥ 33` cycles later, so the successor's fetch never stalls another lane.
 
-**Why one shared engine, not a barrel.** A barrel gives each lane a fixed time
-slice: isolation is free, but every idle slot is wasted and the slice sets every
-lane's resolution. Here a lane costs a 6-byte header, not a hardware context, and
-the cost of sharing is bounded by analysis (the response times in
-[VERIFICATION.md](VERIFICATION.md)) rather than designed away.
+**One shared engine instead of a barrel.** A barrel gives each lane a fixed
+time slice: isolation is free, but every idle slot is wasted and the slice sets
+every lane's resolution. Here a lane costs a 6-byte header, and the cost of
+sharing is bounded by analysis (the response times in
+[VERIFICATION.md](VERIFICATION.md#timing)).
 
 ## 4. Pins and drive classes
 
@@ -146,14 +145,14 @@ or FPGA). The full contract is [HOST_INTERFACE.md](HOST_INTERFACE.md).
 - **Receive and status.** `uo[6:4]` is a serial view: 12-bit frames (8 payload
   bits, a 3-bit kind, a marker), one bit every two clocks. Kinds 0–4 are received
   bytes from that lane; 5 a USB bus reset; 6 a window verdict (EARLY or LATE,
-  with the lane); 7 status or readback. Overflow is reported in the stream, never
-  as a stall. An idle chip is silent.
+  with the lane); 7 status or readback. Overflow is reported in the stream; the
+  chip does not stall. An idle chip is silent.
 - **Clock-domain crossing.** Every control input passes a 2- or 3-flop
   synchroniser. The data nibble is not synchronised bit by bit; it is sampled
   only on the synchronised write edge. A yosys induction proof shows no flop
   changes on a raw qualified pin unless that edge is up (11,640 of 11,641 flop
   bits; the remaining one is the declared synchroniser).
-- **CONFIG_ERR halts every lane**: an illegal program is never partly run.
+- **CONFIG_ERR halts every lane**, so an illegal program does not run at all.
 
 ## 6. Helper units
 
@@ -188,7 +187,7 @@ the store (Rice-coded intervals), then works on the capture:
 
 The results are 136 bytes in the store. The host reads them back and
 `model/pit_emit.py` writes them as a text spec that states only what the chip
-determined; anything undetermined is written `? unknown`, never guessed. The
+determined; anything it did not determine is written `? unknown`. The
 spec feeds the assembler, so a sniffed bus can become a program.
 
 ## 8. Build switches
@@ -221,4 +220,4 @@ checked: no metal in that band). Every per-corner number is in
 Synthesized from `test/pe_isa.py`, `docs/HOST_INTERFACE.md`,
 `docs/PORT_SPEC.md`, `docs/dev/CRC_DESIGN.md`, `docs/dev/V2_STATUS.md`,
 `model/pit_emit.py`, `src/config.json` and `info.yaml`. Where this page and the
-RTL disagree, the RTL is right; please report it.
+RTL disagree, the RTL is the reference.

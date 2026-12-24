@@ -21,8 +21,8 @@ the AI design partner "Wilson".
 
 ## How AI-written work is checked
 
-AI-written code and prose can be confidently wrong, so the verification is built
-not to take any of it on trust:
+AI-written code and prose can be confidently wrong, so every claim is checked
+by something other than the agent that wrote it:
 
 - **Every check must be shown to fail.** A planted defect turns each gate red,
   and each gate's check is also stubbed to always pass to show the gate still
@@ -30,16 +30,14 @@ not to take any of it on trust:
 - **Verdicts come from tools we did not write**: sigrok decoders, pyRTA,
   TChecker, IMITATOR, Lean's kernel, SymbiYosys, a PC's network card, a Windows
   USB host, real parts. Removing each independent judge must turn its gate red.
-- **Published numbers are checked by machine.** The timing numbers in the README
-  are recomputed against their source on every push
+- **Published numbers are checked by machine.** The timing numbers in
+  [VERIFICATION.md](VERIFICATION.md#timing) are recomputed against their source on every push
   (`model/gate_stored_numbers.py`), and a stored number with no way back to its
   source is a failure.
 - **Hardware results are judged from the wire**, by a logic-analyser capture
   and a judge separate from the chip's own verdict, with failures kept.
 
-## What this means for a reader
+## The design record
 
-Treat the repository as you would any other: the claims are the ones a gate,
-a proof or a record backs, and the limits are stated beside them. The design
-record and working logs in [`docs/dev/`](dev/) were written during the work,
-mostly by the agents, and are kept as written.
+The design record and working logs in [`docs/dev/`](dev/) were written during
+the work, mostly by the agents, and are kept as written.
