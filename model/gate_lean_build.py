@@ -549,7 +549,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "nocharge_plain", "dstar_k6_b0",
        # K6SlotCharge (ruling (b)): the slot term of any lane's budget, the USB lane's included
        "charge_le_br1", "chargeB_le_split", "chargeSumT_le_counts", "hB_of_counts",
-       "slotCnt_none", "hB_of_counts_sat")
+       "slotCnt_none", "hB_of_counts_sat",
+       # K6SlotCount (Wourt ask 1): the slot count per window by the RTL's owed-word counter
+       "pot_count", "slot_issues_le", "pot_count_sat", "slotIss_le", "slotCnt_le_sum")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

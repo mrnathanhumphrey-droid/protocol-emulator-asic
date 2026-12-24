@@ -353,6 +353,18 @@ RTL_CONTRACTS = {
                 "head_rel_K6_edf and DStarK6.dstar_k6 / dstar20_k6; satisfiable with (b') / "
                 "names-ready / hwin by DStarK6.edf_sched_sat",
         "must_fire": {"status": OWED, "name": None}},
+    # a2/dstar (12-24, Wourt ask 1): PROPOSAL -- the owed-word counter the slot count rests on
+    "slot_owe": {
+        "what": "PROPOSED. The requester names lane u only while sq_n[u] != 0 (pe_engine.v 3592, "
+                "sq_ok); sq_n[u] is set to 2 only by the capture of an ARM of u (cap_raise 3668, "
+                "4603), loses 1 at every capture for u (4605), and is cleared at a FALLTHROUGH "
+                "flush and at reset (248). So Phi = sq_n[u] less a fetch of u in flight obeys "
+                "Phi(n+1) + [slot issue of u at n] <= Phi(n) + 2 [ARM capture of u at n], Phi <= 2: "
+                "lane u's slot fetches per window <= 2 + 2 x its ARM captures, flushes or not. "
+                "Must-fire (owed): a planted refill of sq_n other than at an ARM capture, caught",
+        "lean": "premise hstep of K6SlotCount.pot_count / slot_issues_le (the potential's step), "
+                "feeding K6SlotCharge.hB_of_counts's hNS through slotCnt_le_sum",
+        "must_fire": {"status": OWED, "name": None}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL

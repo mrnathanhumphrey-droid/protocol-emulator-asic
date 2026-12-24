@@ -154,3 +154,4 @@ import JLane.K6Edf
 import JLane.DStarK6
 import JLane.DStarB0
 import JLane.K6SlotCharge
+import JLane.K6SlotCount
