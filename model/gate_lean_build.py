@@ -537,7 +537,19 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # untimed_not_pri)
        "endsT_notmo_false", "hut_of_edgeFirst", "untimed_unnamed", "untimed_not_pri",
        "pickZ_endsT", "pickZ_spaceA_t", "disarmAU_t", "closeA_joint_rel_t", "wb_closeA_D_rel_t",
-       "head_rel_K6_t", "closeA_joint_usb_t", "wb_closeA_D_usb_t", "head_usb_K6_t")
+       "head_rel_K6_t", "closeA_joint_usb_t", "wb_closeA_D_usb_t", "head_usb_K6_t",
+       # a2/dstar (12-24): K6Edf (the decision count by EDF) and DStarK6 (D* on v2)
+       "dec_span_edf", "decOther_edf", "hMw_edf", "hMp_edf", "wb_bound_relALw",
+       "wb_bound_tmoALw", "wb_stepAUw", "pick_boundAUw", "closeA_joint_rel_w",
+       "closeA_joint_rel_edf", "wb_closeA_D_rel_edf", "head_rel_K6_edf",
+       "certCR_on_time", "certCR_two_part", "two_part_at_dstar", "two_part_tight",
+       "edf_sched_sat", "dstar_k6", "dstar20_k6",
+       # DStarB0: the budget B = 0 proved on a plain program
+       "chargeB_zero", "chargeSumT_zero", "head_wait_certR1", "closeA_joint_rel_wN",
+       "nocharge_plain", "dstar_k6_b0",
+       # K6SlotCharge (ruling (b)): the slot term of any lane's budget, the USB lane's included
+       "charge_le_br1", "chargeB_le_split", "chargeSumT_le_counts", "hB_of_counts",
+       "slotCnt_none", "hB_of_counts_sat")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -1114,6 +1126,40 @@ for _t, _orig in T_OF.items():
         PREMISES[_orig],
         applies=dict(PREMISES[_orig]["applies"], disarm_s=("hspanD", "hGD", "hSD")),
         contract=dict(PREMISES[_orig]["contract"], untimed_unreleased=("hut",)))
+#: a2/dstar (12-24): the _t closures with the decision count by EDF (K6Edf) -> the _t closures.
+#: Each asks its original's premises with span_min less hm1 and span_fixpoint replaced by
+#: span_edf (hGe: ds y + Rr z + 2 <= ds z + G y z, window-independent; hK: 3 M + S + 3 <= K), and
+#: the contract edf_order (hedf: the RTL's EDF with ties). dstar_k6 is head_rel_K6_edf at lat = 0
+#: (no hlat; the certificate on time, hC0 / hCf); dstar20_k6 is dstar_k6 at the D* = 20 numbers,
+#: its scope dstar20_scope (hdly: every delay >= 20; hnoend / hnotmo: no edge, no timeout)
+EDF_OF = {"wb_closeA_D_rel_edf": "wb_closeA_D_rel_t", "head_rel_K6_edf": "head_rel_K6_t"}
+for _e, _orig in EDF_OF.items():
+    _ap = dict(PREMISES[_orig]["applies"])
+    assert _ap.pop("span_min") == ("hm1", "hspan") and _ap.pop("span_fixpoint") == ("hG", "hK"), _orig
+    PREMISES[_e] = dict(
+        PREMISES[_orig],
+        applies=dict(_ap, span_min=("hm1", "hspan"), span_edf=("hGe", "hK")),
+        contract=dict(PREMISES[_orig]["contract"], edf_order=("hedf",)))
+PREMISES["dstar_k6"] = dict(
+    PREMISES["head_rel_K6_edf"],
+    applies=dict(PREMISES["head_rel_K6_edf"]["applies"], head_cert_rel=("hC0", "hCf")),
+    anon=3)
+PREMISES["dstar20_k6"] = dict(
+    PREMISES["dstar_k6"],
+    applies={"span_min": ("hspan",), "head_cert_rel": ("hC0", "hCf"), "rr_room": ("hwinA",),
+             "dstar20_scope": ("hdly", "hnoend", "hnotmo")},
+    contract={c: b for c, b in PREMISES["dstar_k6"]["contract"].items()
+              if c != "untimed_unreleased"})
+#: DStarB0 (a2/dstar): B = 0 proved on a plain program (nocharge_plain), and dstar_k6 with it
+#: (dstar_k6_b0): dstar_k6's premises with hC0 / hCf replaced by the certificate's arithmetic
+#: given the zero budget (hCert) and the plain scope (plain_scope: no arming, no edge, no rebase,
+#: no slot request; branch 1's target released with an empty head the cycle before -- pf_q)
+for _b, _anon in (("nocharge_plain", 0), ("dstar_k6_b0", 3)):
+    PREMISES[_b] = dict(
+        PREMISES["dstar_k6"],
+        applies=dict(PREMISES["dstar_k6"]["applies"], head_cert_rel=("hCert",),
+                     plain_scope=("hunA", "hnoend", "hreb0", "hsq0", "h0b1", "hbr1")),
+        anon=_anon)
 #: the M_LEAN_EDGE_BUFFERED plant (Wilson 11-22): BufEng's buffered word never loads and the buffer
 #: never clears -- the edge word stays in the buffer. (file, [(text, replacement)])
 EDGEBUF_PLANT = ("BufEng.lean", [

@@ -28,6 +28,13 @@ no `sorry`, no `axiom`, no `native_decide`, no Mathlib.
 | `global_names_ready_unsat`, `k11_prio_unsat` | Two premise pairs that cannot hold together, proved so, so no theorem can rest on them unnoticed (see below). | `SchedSat.lean`, `K6Usb.lean` |
 | `stall_free_bprime` | The shipped dispatcher never spends a cycle on a lane whose next word is missing. | `BPrime.lean` |
 | `lemmaA_b` | A lane waiting `t` cycles, ready and with its word loaded, sees at least `(t − 2) / 3` other actions: the counting step behind every response bound. | `BPrime.lean` |
+| `dstar_k6` | D* on the shipped dispatcher, the two-part rule: on K6's armed run, every live lane whose certificate is on time (lateness 0, chain value `Rr`) has its head valid whenever it waits released (J = 1). The response bound is proved in the same induction. | `DStarK6.lean` |
+| `dstar20_k6` | D* = 20: with equal relative deadlines, every delay at least 20 and no arming, the numbers `K = 15`, `Rr = 14`, one decision per other lane per window, and an on-time certificate give J = 1. | `DStarK6.lean` |
+| `certCR_two_part` | The on-time certificate from the closed-form rule `d ≥ D* + B` and `2d ≥ Rr + 26 + B` (constant `Rr`, no rebase, retirements and gaps at least `d`); `B` is the per-victim port charge, other lanes' slot fetches and branch-1 refills included. | `DStarK6.lean` |
+| `closeA_joint_rel_edf`, `wb_closeA_D_rel_edf`, `head_rel_K6_edf` | `closeA_joint_rel_t` with the decision count by EDF: lane `z` is charged to `y`'s window only for jobs whose deadline beats `y`'s, under `ds y + Rr z + 2 ≤ ds z + G y z`, which does not grow with the window. | `K6Edf.lean` |
+| `hB_of_counts` | The slot term of any lane's port budget, the USB lane's included: a certificate's `hB` holds when every window of at most `23 + B` cycles has at most `NS` slot fetches and `NB` branch-1 refills for other lanes and `L_REFILL · (NS + NB) ≤ B`. | `K6SlotCharge.lean` |
+| `nocharge_plain`, `dstar_k6_b0` | On a plain program (no arming, no edge, no slot request) the budget is 0, proved by a joint induction over time rather than assumed; `dstar_k6` follows with `B = 0`. | `DStarB0.lean` |
+| `edf_sched_sat` | One concrete EDF scheduler meets (b′), names-ready, `hwin` and the EDF contract at once, for any program and any deadlines. | `DStarK6.lean` |
 
 The closures of record are built on `K6Nk.lean` (the K11-free closures, suffix
 `_nk`), `K6Usb.lean` (the USB lane), `K6Rel.lean` (the certificate's own
@@ -36,6 +43,21 @@ terms), `K6Prio.lean` (the USB lane's bound), `K6Late.lean` (late words) and
 (`wb_closeA_D`, `wb_closeA_D_head`, `wb_closeA_D_rel`, `wb_closeBK_span_K11`
 and others) stay in the build because published records cite them. They are
 superseded by the `_t` closures.
+
+**D* on v2 (a2/dstar).** The span rule of the closures of record charges lane
+`z` to `y`'s window whenever `K y + Rr z ≤ G y z`; at a spacing of 20 that
+needs `d ≥ 29` with one decision per window, or `d ≥ 26` with two, so the
+closure of record cannot certify a program at D* = 20. `K6Edf.lean` counts by
+the RTL's EDF instead (contract `edf_order`, owed): a decision made while `y`
+is ready with a valid head has a deadline no later than `y`'s, so `z` is
+charged only for jobs inside a window-independent interval. `DStarK6.lean`
+then states D* on the run of record. What it does not discharge: the
+certificate's run-side fields (`hB`, the spacing facts of `certCR_two_part`)
+and the run invariants the closures of record also take. With different
+relative deadlines the EDF rule needs `ds y + Rr z + 2 ≤ ds z + G y z` for
+each pair: a lane whose deadline is much longer than another's can be charged
+twice per window, its `Rr` grows past 14, and at `d = 20` the latency half
+`2d ≥ Rr + 26 + B` then fails (`two_part_tight`).
 
 `dstar` and `dstar39` (`DStar.lean`, `DStar39.lean`) are refill-spacing
 results on the earlier dispatcher model: `dstar` gives D* = 20 with the
@@ -100,8 +122,8 @@ The closures of record rest on these 16 contracts:
 | `slot_below_usb_rx` | Only USB receive outranks the slot. | owed |
 | `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | owed |
 
-Across all 29 contracts in the file, the last `gate_lane_cert` run reports 12
-must-fires present and 17 owed.
+Across all 30 contracts in the file, the last `gate_lane_cert` run reports 12
+must-fires present and 18 owed (the 30th, `edf_order`, a2/dstar, is owed).
 
 `usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
 bench reads the engine directly, with no change to `src/`. Over 71 runs it saw
