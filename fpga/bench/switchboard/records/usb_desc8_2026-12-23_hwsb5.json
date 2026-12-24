@@ -56,13 +56,13 @@
   "judged": "2026-12-23",
   "judge": {
    "files": {
-    "fpga/host/usb_ls_decode.py": "85c04d668fe2521ce61d9fffe218c957063c0f1dc9e30ea2821acf90a3570443"
+    "fpga/host/usb_ls_decode.py": "5c0fdcd7e5f4a12a0a7a1fd0a8ab686b4ba6b34351f3de1803f67fa8ffc447a5"
    },
    "command": "python fpga/host/usb_ls_decode.py fpga/bench/switchboard/captures/usb_desc8_2026-12-23_hwsb5.dsl"
   },
   "decode": {
    "file": "fpga/bench/switchboard/captures/usb_desc8_2026-12-23_hwsb5_decode.txt",
-   "sha256": "e59e0995ffbf04d75c2758877830c92356fb81305b16008b77cefd0c9d57a3c0"
+   "sha256": "2c9c05cb94bd97b7e373fec671be76a220c4ace3a7004c1eb686a4db76bd8db7"
   },
   "samplerate_hz": 20000000.0,
   "samples": 20000768,
