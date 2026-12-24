@@ -1,0 +1,178 @@
+{
+  "program": "spiflash_m3",
+  "config": "fpga/bench/switchboard/progs/spiflash_m3/config.json",
+  "config_sha256": "1cc5870371afa19696425697e1a45484a79efc149be6f2509e6f26b8b7d663dd",
+  "when": "2026-12-23T16:50:10",
+  "port": "COM9",
+  "provenance": {
+    "commit": "53cf59b2aacdb4722683df1b90c9904b4dfed069",
+    "branch": "a2/spi-m3",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/bench.py",
+      " M fpga/host/capture_judge.py",
+      " M fpga/host/wiring.py",
+      "?? fpga/bench/switchboard/progs/spiflash_m3/",
+      "?? fpga/bench/switchboard/progs/w25q_m3/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": null,
+  "bitstream_bytes": null,
+  "program_log": {
+    "file": "prog_bench_2026-12-23_hwsb5_usb2.out",
+    "sha256": "504c04de3dc47e7b6732852da2522b6b9a3a693211010c82877f2e01621027ae",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "b8e7032c938cf8867aa30e56775a922acf7e503dcce5e4c19a21986f8ad8f9d0",
+  "feed_sha256": "05195cd74bc9fe7dbf39fe76fd64a14d66be12abd47e483f77ff63b9d582d4b3",
+  "feed_template_sha256": "05195cd74bc9fe7dbf39fe76fd64a14d66be12abd47e483f77ff63b9d582d4b3",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    16,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=IN:0, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/spiflash_m3_2026-12-23_hwsb5.dsl",
+    "sha256": "f12723a7d252e8f8d66ca404659063283d3dfbfc52761ca82f172315b68cf159",
+    "judged": "2026-12-23T16:50:23",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "01eb3344f47186577c9269ccd463f8a9102f4135f91c622e342af89b94ba47fc",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "1a4b90fd4a2e8587cecc15581e1110423fa234d1f90262d25fa3973937db88be"
+      },
+      "commit": "53cf59b2",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 1000448,
+    "probes": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 4
+    },
+    "bursts": [
+      {
+        "t_ms": 0.998,
+        "cycles": 9627,
+        "problems": [],
+        "cs_falls": 5,
+        "sck_at_cs_fall": "11111",
+        "sck_high_before_cs_fall_min_cycles": 30,
+        "data_margin_ns": 466.7,
+        "sck_rises": 137,
+        "ids": 4,
+        "ids_cpha0": [
+          "EF 40 18",
+          "EF 40 18",
+          "EF 40 18",
+          "EF 40 18"
+        ],
+        "widths_ns_pin0": {
+          "470": 5,
+          "490": 9,
+          "500": 235,
+          "510": 10,
+          "530": 6,
+          "1000": 11,
+          "1500": 3
+        },
+        "widths_ns_pin1": {
+          "2000": 4,
+          "33500": 3
+        },
+        "widths_ns_pin2": {
+          "1500": 4,
+          "34000": 4
+        },
+        "widths_ns_pin4": {
+          "1000": 8,
+          "1500": 4,
+          "2000": 4,
+          "3000": 4,
+          "4000": 4,
+          "9500": 4,
+          "13500": 4
+        }
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "ef4018ef4018ef4018ef4018",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      16,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 8,
+    "img_ck": 2,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "expect_pc": "EF 40 18 EF 40 18 EF 40 18",
+    "spiflash_jedec": {
+      "replies": 4,
+      "first": "EF 40 18"
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "capture_required": "SPI mode 3 is proved only off the pins: SCK = 1 at every CS fall (the W25Q reads mode 0 too); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-23T16:50:23",
+      "verdict": "PENDING-CAPTURE",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py"
+}

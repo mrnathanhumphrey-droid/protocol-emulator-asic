@@ -7,7 +7,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1), rs485, nec_rx, servo; (12-22) uart_hello,
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE), rs485, nec_rx, servo; (12-22) uart_hello,
       dmx + B27's colour set): straight from the raw edge times at the analyser's own rate -- no
       re-sampling, so a long window costs nothing.
   AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
@@ -15,6 +15,10 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
   clockout (B16): the .dsl's blocks streamed one at a time, only the clock pin's edges kept
       (bounded: at most CLOCK_EDGE_CAP_X x the edges a 1 kHz clock makes): every whole period's
       statistics, the mean frequency and its ppm against the ANALYSER'S OWN timebase.
+  (12-22) spiflash_m3 / w25q_m3 (SPI master MODE 3 on the W25Q128JV): dump judges with the MODE check
+      (SCK 1 at every CS fall), the sampling MARGIN and sigrok spi cpol 1 cpha 1; w25q_m3 also a WHOLE
+      check (its three phases, one burst each). Their configs carry `capture_required`: the run's
+      record is PENDING-CAPTURE until this judge attaches a judged capture (the part reads mode 0 too).
   Any other program (can_ack, ina233, usb, w25q, pitw_*, ...): NO-JUDGE -- the chip record is the
       verdict; with --record the capture is still linked (path + sha256) to the run.
 
@@ -82,9 +86,11 @@ PROGS = os.path.join(ROOT, "fpga", "bench", "switchboard", "progs")
 CAPTURES = os.path.join(ROOT, "fpga", "bench", "switchboard", "captures")
 MODE_NAMES = ("OFF", "IN", "PP", "OD")            # bench.py MODES: the table byte's bits 5..4
 NO_JUDGE = "NO-JUDGE"
+PENDING = "PENDING-CAPTURE"            # bench.PENDING: a capture_required run before its judged capture
 NO_JUDGE_NOTE = "no capture judge for program %r: the chip record is the verdict"
 VERDICT_RULE = ("verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS "
-                "(a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py")
+                "(a NO-JUDGE capture does not vote; a capture_required run with no judged capture is "
+                "PENDING-CAPTURE) -- fpga/host/capture_judge.py")
 #: the files whose code makes a capture verdict (their sha256 goes into every capture section)
 JUDGE_FILES = ("fpga/host/capture_judge.py", "fpga/host/part_judges.py", "fpga/sim/bench_progs.py")
 
@@ -293,6 +299,105 @@ def j_spiflash(dump, tmp, cfg):
     return p, dict(ids=len(ids))
 
 
+#: (12-22) SPI MASTER MODE 3 (bench_progs.SpiMode3). The W25Q128JV answers in mode 0 AND mode 3, so the
+#: chip's record cannot show the mode: these judges are what proves it, and the program's config says
+#: so (`capture_required`: the record stays PENDING-CAPTURE until a judged capture is attached).
+#:   MODE     SCK = 1 at every CS fall of the burst (CPOL 1), off the dump
+#:   DECODE   sigrok `spi` cpol 1 cpha 1 (data on the SCK rise)
+#:   MARGIN   every MOSI / MISO change inside a CS frame >= M3_MARGIN_NS from the nearest SCK rise: the
+#:            bytes were taken where the data is stable (the sampling point, measured, not assumed)
+#: The decode at cpha 0 (on the falls) is RECORDED, not voted: on the wire the part's DO changes
+#: tCLQV <= 7 ns after a fall (datasheet 9.6), inside one 10 ns sample, so whether a fall-sampled decode
+#: sees the old or the new bit is the analyser's quantum, not the chip's mode.
+M3_MARGIN_NS = 100.0
+SPIFLASH_M3_MIN_IDS = 3
+
+
+def _m3_common(dump, tmp, n_min):
+    import bench_progs as BP
+    S = BP.SpiMode3
+    p, det = S.mode_judge(dump, n_min=n_min)
+    m, nr = S.data_margin(dump)
+    det = dict(det, data_margin_ns=None if m is None else round(m * 1e9 / CHIP_HZ, 1), sck_rises=nr)
+    if det["cs_falls"] and (m is None or m * 1e9 / CHIP_HZ < M3_MARGIN_NS):
+        p = p + ["MARGIN: a data change %s ns from an SCK rise, want >= %g" % (det["data_margin_ns"], M3_MARGIN_NS)]
+    return list(p), det
+
+
+def j_spiflash_m3(dump, tmp, cfg):
+    """(12-22) B1 in MODE 3 (bench_progs.SpiFlashM3): MODE (SCK 1 at every CS fall), MARGIN, and sigrok
+    `spi` cpol 1 cpha 1 + `spiflash` (run_spimodes.sigrok_ids(..., 3)): every READ JEDEC ID EF 40 18, at
+    least SPIFLASH_M3_MIN_IDS of them. The cpha 0 decode is recorded (ids_cpha0)."""
+    import bench_progs as BP
+    import run_spimodes as SM
+    p, det = _m3_common(dump, tmp, SPIFLASH_M3_MIN_IDS)
+    j = remap(dump, os.path.join(tmp, "sfm3.bin"), BP.SpiMode3.RUNNER)
+    rc, ids, _l = SM.sigrok_ids(j, 3)
+    rc2, ids0, _l2 = SM.sigrok_ids(j, 2)
+    if rc != 0:
+        p.append("sigrok-cli exited %d" % rc)
+    elif len(ids) < SPIFLASH_M3_MIN_IDS:
+        p.append("sigrok (cpol 1 cpha 1) decoded %d READ JEDEC ID, want >= %d" % (len(ids), SPIFLASH_M3_MIN_IDS))
+    p += ["JEDEC %s != EF 40 18" % " ".join("%02X" % b for b in t) for t in ids if t != (0xEF, 0x40, 0x18)]
+    det.update(ids=len(ids), ids_cpha0=[" ".join("%02X" % b for b in t) for t in ids0[:4]] if rc2 == 0 else None)
+    return p, det
+
+
+def j_w25q_m3(dump, tmp, cfg):
+    """(12-22) B1b in MODE 3 (bench_progs.W25QDataM3): ONE PHASE A BURST (the host's waits split them).
+    MODE + MARGIN; sigrok `spi` cpol 1 cpha 1 -> W25QDataM3.wire_judge: the burst is exactly one whole
+    phase (every frame's MOSI the program's), status not BUSY, SFDP 53 46 44 50, the read == the run's
+    data. A burst with no CS fall (a pad's edge between phases) is recorded, not judged: the
+    whole-capture check (w_w25q_m3) counts the phases."""
+    import bench_progs as BP
+    W = BP.W25QDataM3
+    data = cfg.get("data_written")
+    if data is None:
+        return ["no data_written (from the run's record or --data): the read-back cannot be judged"], {}
+    data = list(bytes.fromhex(data) if isinstance(data, str) else bytes(data))
+    p, det = _m3_common(dump, tmp, 1)
+    if det["cs_falls"] == 0:
+        det["stray"] = "no CS fall in this burst: not a phase (w_w25q_m3 counts the phases)"
+        return [], det
+    j = remap(dump, os.path.join(tmp, "w25qm3.bin"), BP.SpiMode3.RUNNER)
+    rc, mosi, miso = BP.SpiMode3.frames(j, 1)
+    wp, got = W.wire_judge(mosi, miso, data)
+    p += (["sigrok-cli exited %d" % rc] if rc else []) + wp
+    if len(got) != 1:
+        p.append("the burst holds phases %s, want exactly one" % got)
+    else:
+        n = len(W.PHASES[got[0]][0])
+        if det["cs_falls"] != n:
+            p.append("%d CS falls in the %s burst, want %d" % (det["cs_falls"], got[0], n))
+    _rc0, mo0, mi0 = BP.SpiMode3.frames(j, 0)
+    wp0, got0 = W.wire_judge(mo0, mi0, data)
+    det.update(phase=got[0] if len(got) == 1 else None,
+               mosi=[" ".join("%02X" % b for b in f) for f in mosi], miso=[" ".join("%02X" % b for b in f) for f in miso],
+               cpha0_wire=("passes too" if (not wp0 and got0 == got) else "fails: %s" % (wp0[:1] or got0)))
+    return p, det
+
+
+def w_w25q_m3(out, cfg):
+    """THE WHOLE CAPTURE of a w25q_m3 run: its three phases, one burst each, in the program's order, and
+    all 8 CS falls (every one at SCK 1: the bursts' MODE) -- a capture that missed a phase cannot pass"""
+    import bench_progs as BP
+    want = list(BP.W25QDataM3.PHASES)
+    ph = [b.get("phase") for b in out if not b.get("stray")]
+    n = sum(b.get("cs_falls") or 0 for b in out)
+    nw = sum(len(v[0]) for v in BP.W25QDataM3.PHASES.values())
+    p = []
+    if ph != want:
+        p.append("the capture's phase bursts %s, want %s (arm DSView before the run; the whole run is ~1.2 s)"
+                 % (ph, want))
+    if n != nw:
+        p.append("%d CS falls in the capture, want %d" % (n, nw))
+    return p, dict(phases=ph, cs_falls=n)
+
+
+#: (12-22) program -> a check over ALL the bursts' results (a run whose evidence spans bursts)
+WHOLE = {"w25q_m3": w_w25q_m3}
+
+
 def j_i2cfram(dump, tmp, cfg):
     import bench_progs as BP
     import run_i2cread as IC
@@ -426,6 +531,8 @@ SPECS = {
     "nec_carrier_full": (20e-3, 600, 600, j_nec_carrier_full),
     "i2s_tone": (1e-3, 120, 120, j_i2s_tone),
     "spiflash": (1e-3, 120, 120, j_spiflash),
+    "spiflash_m3": (1e-3, 120, 120, j_spiflash_m3),   # (12-22) SPI mode 3: MODE + MARGIN + cpol 1 cpha 1
+    "w25q_m3": (1e-3, 120, 120, j_w25q_m3),           # one phase a burst; WHOLE: the three, in order
     "i2cfram": (1e-3, 600, 600, j_i2cfram),
     "nec": (20e-3, 600, 600, j_nec),
     "nec_carrier": (20e-3, 600, 600, j_nec_carrier),
@@ -728,6 +835,162 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     rec = cfg.get("_record") or {}
     if mosi_cap and rec.get("pc_bytes") is not None and rec.get("pc_bytes") != "":
         det["chip_mosi_equal_wire"] = bytes.fromhex(rec["pc_bytes"]) == bytes(mosi)   # information
+    if mode in (2, 3):
+        # (12-23) SpiTargetM2 / M3: THE MODE OFF THE PINS (bench_progs.spitgt_mode_judge, the switchboard arm's
+        # judge too): SCK = CPOL 1 at every CS fall, every data change >= 1/4 period from the sample edges
+        def _win(k):
+            e, l0 = ed[pins[k]]
+            sel = (e >= a0) & (e <= b0)
+            return e[sel].tolist(), int(level(e, l0, np.array([a0 - 1]))[0]) if a0 > 0 else int(l0)
+        mp, md = BP.spitgt_mode_judge(S, {k: _win(k) for k in ("SCK", "MOSI", "CS", "MISO")}, 1.0 / sr)
+        det["spi_mode"] = md
+        p += mp
+    return p, det
+
+
+#: (12-23) B3b ON THE BENCH (bench_progs.B3bBench): the chip-cycle limits off the wire. UART frame starts on
+#: the 10-bit grid within the plain UART-tx lane's response bound (UartHello.RR, 14 cycles); the SPI
+#: master's SCLK high / low within its d (30 cycles = 500 ns) +- B3B_MASTER_JIT: the simulation's own range
+#: under the five lanes' contention (12-23, run_bench_core --arm b3b: 28..32 cycles); the target's MISO change
+#: after the SCK fall that caused it: RECORDED (the contention's headline), judged only against half a
+#: period (it must be stable at the next rise)
+B3B_UART_RR, B3B_MASTER_D, B3B_MASTER_JIT = 14, 30, 2
+B3B_MIN_UART_TX = 40
+
+
+def j_b3b(sr, ed, a0, b0, n, cfg):
+    """(12-23) B3b (bench_progs.B3bBench), ONE burst = the run. ed keyed by BOARD pin (the capture's probes
+    through PROBE_MAPS["b3b"], or the switchboard simulation's dump, CHIP_HZ samples a second):
+      TARGET   (lane 0) N CS frames, 16 SCK rises each, MISO at the rises == A0+k, 50+k; PICO_SPI_SCK at
+               1 MHz (as j_spitgt); no SCK edge while CS is high; edge->MISO (each MISO change after the
+               SCK fall before it): recorded, and < half the SCK period
+      MASTER   (lane 1) every CS-low frame holds 24 SCLK rises (2 bytes out, 1 in), SCLK high / low >= d - B3B_MASTER_JIT;
+               no SCLK edge while CS is high; the frame period recorded (min / max: the contention)
+      UART TX  (lane 3) 8N1 at 521 cycles a bit: every stop bit 1, the bytes == B3bBench.MESSAGE cyclically
+               from its first byte (or its second: a capture opened late), >= B3B_MIN_UART_TX frames, consecutive starts 10 bits apart within B3B_UART_RR cycles
+      UART RX  (lane 4's line: the Pico's frames) the bytes == B3bBench.uart_rx_bytes() from the first,
+               U_N of them, every stop bit 1 (what the PC's bytes are judged against)"""
+    import bench_progs as BP
+    B = BP.B3bBench
+    bp = B.BOARD
+    miss = [k for k, b in bp.items() if b not in ed]
+    if miss:
+        return ["%s (board pin %d) has no probe in the map" % (k, bp[k]) for k in miss], {}
+    cyc = sr / CHIP_HZ
+    inb = lambda x: x[(x >= a0) & (x <= b0)]
+    p, det = [], {}
+
+    def edges(b):
+        e, l0 = ed[b]
+        d = _dirs(e, l0)
+        return inb(e[d == 1]), inb(e[d == 0])
+
+    def frames_of(b):
+        r, f = edges(b)
+        out = []
+        for x in f:
+            k = int(np.searchsorted(r, x, side="right"))
+            out.append((int(x), int(r[k]) if k < len(r) else int(b0) + 1))
+        return out
+    # ---- lane 0, the target
+    fr = frames_of(bp["CS"])
+    sr_, sf_ = edges(bp["SCK"])
+    em, lm = ed[bp["MISO"]]
+    miso, nb, e2m = [], [], []
+    for f, r in fr:
+        R = sr_[(sr_ > f) & (sr_ < r)]
+        nb.append(len(R))
+        bits = level(em, lm, R)
+        miso += [int(sum(int(x) << (7 - j) for j, x in enumerate(bits[8 * i:8 * i + 8]))) for i in range(len(bits) // 8)]
+        mc = inb(em)[(inb(em) > f) & (inb(em) < r)]
+        Fl = sf_[(sf_ > f) & (sf_ < r)]
+        for c in mc:
+            j = int(np.searchsorted(Fl, c, side="right")) - 1
+            if j >= 0:
+                e2m.append(int(c - Fl[j]))
+    per = np.concatenate([np.diff(sr_[(sr_ > f) & (sr_ < r)]) for f, r in fr]) if fr else np.zeros(0)
+    t_ext = sr / B.SCK_HZ
+    det["target"] = dict(frames=len(fr), bits=sorted(set(nb)), miso=" ".join("%02X" % x for x in miso),
+                         edge_to_miso_max_ns=_ns(max(e2m), sr) if e2m else None,
+                         edge_to_miso_max_cycles=round(max(e2m) / cyc, 1) if e2m else None,
+                         sck_period_min_ns=_ns(per.min(), sr) if len(per) else None)
+    if len(fr) != B.N:
+        p.append("TARGET: %d CS frames, want %d" % (len(fr), B.N))
+    if any(x != 16 for x in nb):
+        p.append("TARGET: SCK rises per frame %s, want 16" % nb)
+    if miso != B.miso():
+        p.append("TARGET: MISO %s, want the feed's %s" % (det["target"]["miso"], " ".join("%02X" % x for x in B.miso())))
+    if len(per) and per.min() < t_ext - 1:
+        p.append("TARGET: SCK faster than %d Hz: a rise pair %s ns apart" % (B.SCK_HZ, _ns(per.min(), sr)))
+    if e2m and max(e2m) >= t_ext / 2:
+        p.append("TARGET: MISO changed %s ns after an SCK fall: not stable at the next rise" % _ns(max(e2m), sr))
+    allsck = np.concatenate([sr_, sf_])
+    inside = np.zeros(len(allsck), bool)
+    for f, r in fr:
+        inside |= (allsck > f) & (allsck < r)
+    if (~inside).sum():
+        p.append("TARGET: %d SCK edge(s) while CS is high" % int((~inside).sum()))
+    # ---- lane 1, the master (CS + SCLK)
+    mf = frames_of(bp["MCS"])
+    mr, mfl = edges(bp["MSCLK"])
+    nrise = [int(((mr > f) & (mr < r)).sum()) for f, r in mf]
+    whole = [(f, r) for (f, r), k in zip(mf, nrise) if r <= b0]
+    j = np.searchsorted(mfl, mr, side="right")
+    hi = mfl[j[j < len(mfl)]] - mr[j < len(mfl)]
+    j = np.searchsorted(mr, mfl, side="right")
+    lo = mr[j[j < len(mr)]] - mfl[j < len(mr)]
+    fper = np.diff([f for f, _r in mf])
+    det["master"] = dict(frames=len(mf), rises_per_frame=sorted(set(nrise)),
+                         sclk_high_min_ns=_ns(hi.min(), sr) if len(hi) else None, sclk_low_min_ns=_ns(lo.min(), sr) if len(lo) else None,
+                         frame_period_min_us=round(float(fper.min()) / sr * 1e6, 3) if len(fper) else None,
+                         frame_period_max_us=round(float(fper.max()) / sr * 1e6, 3) if len(fper) else None)
+    if len(mf) < 10:
+        p.append("MASTER: %d CS frames" % len(mf))
+    bad = [k for (f, r), k in zip(mf, nrise) if r <= b0 and k != 24]
+    if bad:
+        p.append("MASTER: SCLK rises per frame %s, want 24" % sorted(set(bad)))
+    dmin = (B3B_MASTER_D - B3B_MASTER_JIT) * cyc - 1
+    if (len(hi) and hi.min() < dmin) or (len(lo) and lo.min() < dmin):
+        p.append("MASTER: SCLK high %s / low %s ns, want >= %s (d %d - %d)" % (det["master"]["sclk_high_min_ns"],
+                 det["master"]["sclk_low_min_ns"], _ns((B3B_MASTER_D - B3B_MASTER_JIT) * cyc, sr), B3B_MASTER_D,
+                 B3B_MASTER_JIT))
+    alls = np.concatenate([mr, mfl])
+    ins = np.zeros(len(alls), bool)
+    for f, r in mf:
+        ins |= (alls > f) & (alls < r)
+    # the SCLK before the first CS fall: lane 1's first frame starts at the release (CS already low)
+    first = mf[0][0] if mf else b0
+    stray = int(((~ins) & (alls > first)).sum())
+    if stray:
+        p.append("MASTER: %d SCLK edge(s) while CS is high" % stray)
+    # ---- lane 3, UART tx; lane 4's line
+    T = B.U_T * cyc
+    for name, b, want, kind in (("UART TX", bp["UTX"], None, "tx"), ("UART RX", bp["URX"], B.uart_rx_bytes(), "rx")):
+        e, l0 = ed[b]
+        u = uart_frames(e, l0, a0, b0, T, n)
+        got = [x for _s, x, _st in u["frames"]]
+        stops = sum(1 for _s, _x, st in u["frames"] if not st)
+        starts = [s0 for s0, _x, _st in u["frames"]]
+        dv = [abs((y - x) - 10 * T) for x, y in zip(starts, starts[1:]) if (y - x) < 10.5 * T]
+        dd = dict(frames=len(got), stop_errors=stops, text=bytes(got[:48]).decode("ascii", "replace"),
+                  T_fit_cycles=round(u["T_fit"] / cyc, 2) if u["T_fit"] else None,
+                  start_dev_max_cycles=round(max(dv) / cyc, 1) if dv else None)
+        if stops:
+            p.append("%s: %d frame(s) with a stop bit 0" % (name, stops))
+        if kind == "tx":
+            M = B.MESSAGE
+            off = next((o for o in (0, 1) if got == [M[(i + o) % len(M)] for i in range(len(got))]), None)
+            dd["first_index"] = off
+            if off is None:
+                p.append("UART TX: the bytes %r are not the message from its first byte" % bytes(got[:16]))
+            if len(got) < B3B_MIN_UART_TX:
+                p.append("UART TX: %d frames, want >= %d" % (len(got), B3B_MIN_UART_TX))
+            if dv and max(dv) > B3B_UART_RR * cyc + 1:
+                p.append("UART TX: a frame start %s cycles off the 10-bit grid > %d" % (dd["start_dev_max_cycles"], B3B_UART_RR))
+        else:
+            if got != want:
+                p.append("UART RX line: %d frames %r, want the Pico's %d" % (len(got), bytes(got[:8]), len(want)))
+        det[kind] = dd
     return p, det
 
 
@@ -1160,7 +1423,7 @@ def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
-    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt),
+    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
     "rs485": (0.05, j_rs485),
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
@@ -1175,7 +1438,10 @@ EDGE_SPECS = {
 #: program -> its default probe map when it is not the routed pins' (`default_probes`): B26's speak
 #: config routes J11 A20 only, but its capture holds the Pico's wire too (the B26 sheet: probe 0 on J11
 #: B20, probe 1 on J11 A20)
-PROBE_MAPS = {"loop_ws2812": {0: 0, 1: 1}}
+PROBE_MAPS = {"loop_ws2812": {0: 0, 1: 1},
+              # (12-23) b3b: probes 0-4 on spitgt's five rows (SCK, the UART-rx line on spitgt's MOSI wire, CS,
+              # MISO, the master's CS on spitgt's READY wire), 5 the UART tx (AA21), 6 the master's SCLK (J11 B20)
+              "b3b": {0: 2, 1: 3, 2: 4, 3: 5, 4: 6, 5: 7, 6: 0}}
 
 
 # ------------------------------------------------------------------ clockout (B16), streamed
@@ -1822,6 +2088,14 @@ def judge_capture(cap, cfg, probes=None, quiet=False, window=None):
     ok = bool(out) and all(not b["problems"] for b in out)
     r = dict(samplerate_hz=sr, samples=int(n), probes={str(k): v for k, v in pmap.items()},
              bursts=out, verdict="PASS" if ok else "FAIL")
+    if prog in WHOLE:
+        # (12-22) the evidence spans bursts: a check over all of them votes too
+        wp, wd = WHOLE[prog](out, cfg)
+        r["whole"] = dict(wd, problems=wp)
+        if wp:
+            r["verdict"] = "FAIL"
+        if not quiet:
+            print("  whole capture: %s problems %s" % (wd, wp or "none"))
     if window is not None:
         r["window_samples"] = [int(window[0]), int(window[1])]
     if prog in GLITCH_NS:
@@ -1839,12 +2113,16 @@ def parse_probes(s):
 
 # ------------------------------------------------------------------ the record
 def top_verdict(rec):
-    """VERDICT_RULE: the chip's verdict and the capture's (NO-JUDGE does not vote)"""
+    """VERDICT_RULE: the chip's verdict and the capture's (NO-JUDGE does not vote). (12-22) A record whose
+    program needs its capture (`capture_required`, bench.CAPTURE_REQUIRED) stays PENDING-CAPTURE on a chip
+    PASS until a JUDGED capture votes"""
     chip = rec.get("chip_verdict", rec.get("verdict"))
     cap = rec.get("capture") if isinstance(rec.get("capture"), dict) else None
     votes = [cap["verdict"]] if cap and cap.get("verdict") in ("PASS", "FAIL") else []
     if chip not in ("PASS", "FAIL"):
         return chip
+    if rec.get("capture_required") and chip == "PASS" and not votes:
+        return PENDING
     return "PASS" if chip == "PASS" and all(v == "PASS" for v in votes) else "FAIL"
 
 
@@ -2270,7 +2548,12 @@ def _selftest_edges(tmp):
     for prog, hz, mode, ok, rmode in (("spitgt", 500e3, 0, True, "rise"), ("spitgt", 2e6, 0, False, "rise"),
                                       ("spitgt_1m", 1e6, 0, True, "rise"), ("spitgt_1m", 2e6, 0, False, "rise"),
                                       ("spitgt_m1", 500e3, 1, True, "rise"), ("spitgt_m1", 500e3, 0, False, "rise"),
-                                      ("spitgt", 500e3, 0, True, "open_high_release"), ("spitgt", 500e3, 0, False, "low")):
+                                      ("spitgt", 500e3, 0, True, "open_high_release"), ("spitgt", 500e3, 0, False, "low"),
+                                      # (12-23) modes 2 / 3 PASS; the wrong CPOL (a mode-0 / mode-1 wave) and the
+                                      # wrong CPHA (a mode-3 / mode-2 wave) judged as m2 / m3 must go RED
+                                      ("spitgt_m2", 500e3, 2, True, "rise"), ("spitgt_m3", 500e3, 3, True, "rise"),
+                                      ("spitgt_m2", 500e3, 0, False, "rise"), ("spitgt_m3", 500e3, 1, False, "rise"),
+                                      ("spitgt_m2", 500e3, 3, False, "rise"), ("spitgt_m3", 500e3, 2, False, "rise")):
         S = BP.PROGRAMS[prog]
         sr = 100e6
         h = sr / hz / 2
@@ -2285,14 +2568,14 @@ def _selftest_edges(tmp):
             lvm, lvi = 0, 0
             for j in range(16):
                 bm, bi = (mo >> (15 - j)) & 1, (mi >> (15 - j)) & 1
-                if mode == 0:       # MOSI set at the previous fall (bit 15 before CS), sampled at the rise
+                if mode % 2 == 0:   # CPHA 0: MOSI set at the previous change edge (bit 15 before CS)
                     tch = f - 200 if j == 0 else f + 500 + (2 * j - 1) * h
                 else:               # mode 1: set at the bit's rise, sampled at its fall
                     tch = f + 500 + 2 * j * h
                 if bm != lvm:
                     mosi.append(int(tch)); lvm = bm
                 if bi != lvi:
-                    miso.append(int(f + 30 if (j == 0 and mode == 0) else tch + 20)); lvi = bi
+                    miso.append(int(f + 30 if (j == 0 and mode % 2 == 0) else tch + 20)); lvi = bi
                 sck += [int(f + 500 + 2 * j * h), int(f + 500 + (2 * j + 1) * h)]
             if lvm:
                 mosi.append(int(f + 500 + 32 * h)); lvm = 0
@@ -2303,12 +2586,38 @@ def _selftest_edges(tmp):
             sck, mosi, cs, miso = ([x - 1000 - 100000 + 10 for x in v] for v in (sck, mosi, cs, miso))
             rdy = [x - 1000 - 100000 + 10 for x in rdy]
             n -= 1000 + 100000 - 10
-        path = write_dsl(os.path.join(tmp, "spi.dsl"), sr, [(sck, 0), (mosi, 0), (cs, 1), (miso, 0), (rdy, rl0)], n)
+        path = write_dsl(os.path.join(tmp, "spi.dsl"), sr, [(sck, mode >> 1), (mosi, 0), (cs, 1), (miso, 0), (rdy, rl0)], n)
         r = judge_capture(path, _cfg(prog), quiet=True)
         b = r["bursts"][0]
         assert (r["verdict"] == "PASS") == ok, (prog, hz, mode, rmode, b["problems"])
+        if prog in ("spitgt_m2", "spitgt_m3") and not ok:
+            # the reason: the wrong CPOL is MODE, the wrong CPHA is MARGIN
+            why = "MODE" if (mode >> 1) != (S.MODE >> 1) else "MARGIN"
+            assert any(x.startswith(why) for x in b["problems"]), (prog, mode, b["problems"])
+            b["problems"] = [x for x in b["problems"] if x.startswith(why)] + b["problems"]
         print("  %s mode-%d wave SCK %.0f kHz, READY %s: %s, PICO_SPI_SCK %s%s" % (prog, mode, hz / 1e3, rmode, r["verdict"], b.get("PICO_SPI_SCK"),
                                                              "" if ok else " -- " + b["problems"][0]))
+    # (12-23) THE REAL CAPTURES: 12-21's mode-0 and mode-1 runs judged as m2 / m3 go RED on MODE (SCK 0 at the CS
+    # falls); the same captures with SCK INVERTED (mode 2 = mode 0's data timing on an inverted SCK, mode 3 =
+    # mode 1's) PASS as m2 / m3 -- and still FAIL as the other one (the wrong CPHA: MARGIN)
+    for real, ok_as in (("spitgt_2026-12-21_hwsb5_ok.dsl", "spitgt_m2"), ("spitgt_m1_2026-12-21_hwsb5_ok_rerun.dsl", "spitgt_m3")):
+        path = os.path.join(CAPTURES, real)
+        other = "spitgt_m3" if ok_as == "spitgt_m2" else "spitgt_m2"
+        r = judge_capture(path, _cfg(ok_as), quiet=True)
+        pr = [x for b in r["bursts"] for x in b["problems"]]
+        assert r["verdict"] == "FAIL" and any(x.startswith("MODE") for x in pr), (real, pr)
+        sr, ed, n = read_dsl(path, [0, 1, 2, 3, 4])
+        e0, l0 = ed[0]
+        inv = write_dsl(os.path.join(tmp, "spi_inv.dsl"), sr, [(e0, 1 - l0), ed[1], ed[2], ed[3], ed[4]], n)
+        r2 = judge_capture(inv, _cfg(ok_as), quiet=True)
+        b2 = r2["bursts"][0]
+        assert r2["verdict"] == "PASS", (real, b2["problems"])
+        r3 = judge_capture(inv, _cfg(other), quiet=True)
+        pr3 = [x for b in r3["bursts"] for x in b["problems"]]
+        assert r3["verdict"] == "FAIL" and any(x.startswith("MARGIN") for x in pr3), (real, other, pr3)
+        print("  %s (REAL) as %s: FAIL -- %s; SCK inverted: PASS as %s (%s), FAIL as %s -- %s"
+              % (real, ok_as, [x for x in pr if x.startswith("MODE")][0], ok_as, b2["spi_mode"], other,
+                 [x for x in pr3 if x.startswith("MARGIN")][0]))
     # ---- RS-485: DE ahead (the first message by RS485_FIRST_LEAD_CYC, then one bit), released at the stop end;
     # then DE late (lead 1/4 bit), TX moving with DE low, and (12-17) the first message at one bit / at 700 cycles
     for case in ("rtl", "late", "txmoves", "first521", "first700"):
@@ -2377,6 +2686,218 @@ def _selftest_edges(tmp):
         r = judge_capture(path, _cfg(prog), quiet=True)
         assert r["verdict"] == NO_JUDGE and "chip record is the verdict" in r["note"], r
     print("  can_ack / ina233 / usb / w25q / pitw_*: NO-JUDGE (%s)" % (NO_JUDGE_NOTE % "can_ack"))
+
+
+def _w25q_m3_capture(path, sr, data, park_high=True, phases=None, bad_read=False, gap_s=5e-3):
+    """(12-22) a synthetic W25Q run at the chip's timing (d = 30 cycles = 500 ns; probes SCK, MOSI, CS, DO =
+    the default map of the W25Q table): W25QDataM3's frames, SCK parked HIGH (or LOW: the mode-0 program)
+    before each CS fall, MOSI changed at the fall, the part's DO 20 ns after the fall, a SHIFTIN frame ending
+    SCK low, a pad's SCK fall 20 us after each phase (pads OFF), the phases gap_s apart"""
+    import bench_progs as BP
+    W = BP.W25QDataM3
+    h = sr * 500e-9
+    ch, lv = {k: [] for k in "SMCO"}, dict(S=0, M=0, C=1, O=0)
+
+    def setl(c, t, v):
+        if lv[c] != v:
+            ch[c].append(int(round(t)))
+            lv[c] = v
+
+    def resp(op, n):
+        r = {0x05: [0x00], 0x5A: list(W.SFDP_SIG), 0x03: list(data)}.get(op, [0] * n)[:n]
+        if op == 0x03 and bad_read:
+            r = r[:-1] + [r[-1] ^ 0x01]
+        return r
+
+    t = 1e-3 * sr
+    for name, frames in W.wire_frames(data):
+        if phases is not None and name not in phases:
+            continue
+        for out, n_in in frames:
+            setl("S", t, 1 if park_high else 0)
+            t += h
+            setl("C", t, 0)
+            t += h
+            bo = [(b >> (7 - j)) & 1 for b in out for j in range(8)]
+            bi = [(b >> (7 - j)) & 1 for b in resp(out[0], n_in) for j in range(8)]
+            for k in range(len(bo) + len(bi)):
+                setl("S", t, 0)
+                if k < len(bo):
+                    setl("M", t, bo[k])
+                else:
+                    setl("O", t + sr * 20e-9, bi[k - len(bo)])
+                t += h
+                setl("S", t, 1)
+                t += h
+            if n_in:
+                setl("S", t, 0)                 # a SHIFTIN's collect phase leaves SCK low
+            setl("C", t, 1)
+            setl("O", t + sr * 20e-9, 0)
+            t += h
+        setl("S", t + sr * 20e-6, 0)            # the pads OFF after the phase: SCK pulled down
+        t += gap_s * sr
+    return write_dsl(path, sr, [(ch["S"], 0), (ch["M"], 0), (ch["C"], 1), (ch["O"], 0)], int(t + sr * 1e-3))
+
+
+def _b3b_capture(path, fault=None, sr=100e6):
+    """(12-23) a synthetic b3b run at the chip's timing (bench_progs.B3bBench; probes as PROBE_MAPS["b3b"]):
+    the release at 1 ms; lane 1's CS high 2 cycles after it then frames of 24 SCLK pulses (d 30) every 1,560
+    cycles; lane 3's UART from the release (its first start bit hidden under the pull-down); the Pico's 6
+    MISO-only transactions at 1 MHz (MISO 100 ns after each SCK fall) and its 64 UART frames. fault: "miso"
+    (a MISO bit flipped), "utx" (a UART-tx byte changed), "sclk" (lane 1's d 20), "urx" (a frame missing)"""
+    import bench_progs as BP
+    B = BP.B3bBench
+    c = sr / CHIP_HZ
+    t0 = 1e-3 * sr
+    ch = {k: [] for k in ("SCK", "URX", "CS", "MISO", "MCS", "UTX", "MSCLK")}
+    lv = dict(SCK=0, URX=0, CS=0, MISO=0, MCS=0, UTX=0, MSCLK=0)
+
+    def setl(k, t, v):
+        if lv[k] != v:
+            ch[k].append(int(round(t)))
+            lv[k] = v
+    setl("CS", t0 - 0.5e-3 * sr, 1)             # the Pico's CS idles high
+    setl("URX", t0 - 0.5e-3 * sr, 1)            # AB21's pull-up / the Pico's UART idle
+    end = t0 + B.end(2) * c
+    # lane 1: CS high at release + 2, then frames
+    d = (20 if fault == "sclk" else B3B_MASTER_D) * c
+    setl("MCS", t0 + 2 * c, 1)
+    f = t0 + 140 * c
+    while f + 1560 * c < end:
+        setl("MCS", f, 0)
+        for j in range(24):
+            setl("MSCLK", f + 30 * c + 2 * j * d, 0)
+            setl("MSCLK", f + 30 * c + (2 * j + 1) * d, 1)
+        setl("MSCLK", f + 30 * c + 48 * d, 0)
+        setl("MCS", f + 30 * c + 48 * d + 30 * c, 1)
+        f += 1560 * c
+    # lane 3: UART tx: idle HIGH from the release, its first start bit 148 cycles later (as simulated)
+    T = B.U_T * c
+    setl("UTX", t0 + 2 * c, 1)
+    t, k = t0 + 148 * c, 0
+    while t + 10 * T < end:
+        b = B.MESSAGE[k % len(B.MESSAGE)] ^ (0x04 if (fault == "utx" and k == 7) else 0)
+        for j, bit in enumerate([0] + [(b >> i) & 1 for i in range(8)] + [1]):
+            setl("UTX", t + j * T, bit)
+        t += 10 * T
+        k += 1
+    # the Pico: UART frames into lane 4, MISO-only transactions
+    t = t0 + 2 * c + B.U_START * c
+    for k, b in enumerate(B.uart_rx_bytes()):
+        if fault == "urx" and k == 30:
+            t += 10 * T
+            continue
+        for j, bit in enumerate([0] + [(b >> i) & 1 for i in range(8)] + [1]):
+            setl("URX", t + j * T, bit)
+        t += 10 * T
+    h = sr / B.SCK_HZ / 2
+    for k in range(B.N):
+        f = t0 + 2 * c + (B.D0 + k * B.PERIOD) * c
+        mi = (B.miso()[2 * k] << 8) | B.miso()[2 * k + 1]
+        if fault == "miso" and k == 2:
+            mi ^= 0x0100
+        setl("CS", f, 0)
+        setl("MISO", f + 0.1e-6 * sr, (mi >> 15) & 1)
+        for j in range(16):
+            setl("SCK", f + 2e-6 * sr + 2 * j * h + h, 1)
+            setl("SCK", f + 2e-6 * sr + (2 * j + 1) * h + h, 0)
+            if j < 15:
+                setl("MISO", f + 2e-6 * sr + (2 * j + 1) * h + h + 0.1e-6 * sr, (mi >> (14 - j)) & 1)
+        setl("CS", f + 2e-6 * sr + 34 * h, 1)
+        setl("MISO", f + 2e-6 * sr + 34 * h + 0.1e-6 * sr, 0)
+    n = int(end + 0.5e-3 * sr)
+    order = ("SCK", "URX", "CS", "MISO", "MCS", "UTX", "MSCLK")
+    l0 = dict(SCK=0, URX=0, CS=0, MISO=0, MCS=0, UTX=0, MSCLK=0)
+    return write_dsl(path, sr, [(ch[k], l0[k]) for k in order], n)
+
+
+def _selftest_b3b(tmp):
+    """(12-23) b3b's capture judge: a synthetic run PASSES (as PROBE_MAPS["b3b"] maps the probes), and each
+    fault goes RED on its own lane: a MISO bit (TARGET), a UART-tx byte (UART TX), lane 1's SCLK at d 20
+    (MASTER), a missing UART-rx frame (UART RX)"""
+    cfg = _cfg("b3b")
+    assert cfg.get("capture_required"), "the b3b config lacks capture_required"
+    import wiring
+    assert wiring.SHEETS["b3b"]["setups"][0]["probe_map"] == PROBE_MAPS["b3b"], "wiring's b3b probe map != PROBE_MAPS"
+    for fault, tag in ((None, None), ("miso", "TARGET"), ("utx", "UART TX"), ("sclk", "MASTER"), ("urx", "UART RX")):
+        r = judge_capture(_b3b_capture(os.path.join(tmp, "b3b.dsl"), fault), cfg, quiet=True)
+        pr = [x for b in r["bursts"] for x in b["problems"]]
+        assert (r["verdict"] == "PASS") == (fault is None), (fault, pr)
+        if fault:
+            assert any(x.startswith(tag) for x in pr), (fault, pr)
+        b = r["bursts"][0]
+        print("  b3b synthetic %s: %s%s" % (fault or "clean", r["verdict"],
+              (" -- target %s, master %s, uart tx %d frames" % (b["target"]["miso"][:23], b["master"]["frames"],
+                                                               b["tx"]["frames"])) if not fault
+              else " -- " + [x for x in pr if x.startswith(tag)][0]))
+
+
+def _selftest_m3(tmp):
+    """(12-22) SPI MASTER MODE 3. The REAL mode-0 captures of 12-19 (B1 spiflash, B1b w25q's erase phase)
+    judged as mode 3 must go RED on the MODE check -- and the JEDEC one still decodes EF 40 18 at cpol 1
+    cpha 1 (why the mode check exists); the real B1 capture with SCK raised 500 ns before each CS fall (the
+    park word's waveform) PASSES; a synthetic whole w25q_m3 run PASSES, and goes RED parked low, with a
+    wrong read-back, or with a phase missing; a capture_required record is PENDING-CAPTURE until judged"""
+    data = "5A C3 0F E1"
+    cs_m3, cw_m3 = _cfg("spiflash_m3"), dict(_cfg("w25q_m3"), data_written=data)
+    assert cs_m3.get("capture_required") and cw_m3.get("capture_required"), "the m3 configs lack capture_required"
+    real = os.path.join(CAPTURES, "spiflash_2026-12-19_hwsb5.dsl")
+    r = judge_capture(real, cs_m3, quiet=True)
+    b = r["bursts"][0]
+    assert r["verdict"] == "FAIL" and any(x.startswith("MODE") for x in b["problems"]) and b["ids"] >= 3, b
+    r0 = judge_capture(real, _cfg("spiflash"), quiet=True)
+    assert r0["verdict"] == "PASS", r0
+    print("  spiflash_m3 on the REAL mode-0 capture (12-19): FAIL -- %s; cpol 1 cpha 1 still decodes %d x EF 40 18 "
+          "(the part reads both modes); as spiflash (mode 0): PASS" % (b["problems"][0], b["ids"]))
+    # the real waveform, parked high: SCK raised d before each CS fall, lowered d after it (where the mode-3
+    # program's first bit starts: the mode-0 program's SCK is already low there, its first rise 2 d after)
+    sr, ed, n = read_dsl(real, [0, 1, 2, 3])
+    h = int(round(sr * 500e-9))
+    e, l0 = ed[0]
+    ec, lc = ed[2]
+    falls = ec[_dirs(ec, lc) == 0]
+    ins = []
+    for f in falls.tolist():
+        nxt = e[e > f - h]
+        assert int(level(e, l0, np.array([f - h, f]))[0]) == 0 and (not len(nxt) or nxt[0] > f + h + 5), f
+        ins += [f - h, f + h]
+    der = write_dsl(os.path.join(tmp, "spiflash_m3_derived.dsl"), sr,
+                    [(np.sort(np.concatenate([e, np.array(ins, np.int64)])), l0), ed[1], ed[2], ed[3]], n)
+    r = judge_capture(der, cs_m3, quiet=True)
+    b = r["bursts"][0]
+    assert r["verdict"] == "PASS", b["problems"]
+    print("  spiflash_m3 on that capture parked HIGH (%d CS falls): PASS, %d x EF 40 18, SCK at the CS falls %s, "
+          "margin %s ns, cpha 0 decode %s" % (len(falls), b["ids"], b["sck_at_cs_fall"], b["data_margin_ns"],
+                                              b["ids_cpha0"]))
+    realw = os.path.join(CAPTURES, "w25q_2026-12-19_hwsb5.dsl")
+    r = judge_capture(realw, cw_m3, quiet=True)
+    assert r["verdict"] == "FAIL" and any(x.startswith("MODE") for b in r["bursts"] for x in b["problems"]), r
+    print("  w25q_m3 on the REAL mode-0 capture (12-19, its 10 ms: the erase phase): FAIL -- %s; whole: %s"
+          % ([x for b in r["bursts"] for x in b["problems"]][0], r["whole"]["problems"][:1]))
+    for case, kw, ok in (("mode 3, the whole run", {}, True), ("parked LOW (the mode-0 program)", dict(park_high=False), False),
+                         ("a wrong read-back bit", dict(bad_read=True), False),
+                         ("no read phase", dict(phases=("w25erase_m3", "w25prog_m3")), False)):
+        p = _w25q_m3_capture(os.path.join(tmp, "w25q_m3.dsl"), 10e6, list(bytes.fromhex(data)), **kw)
+        r = judge_capture(p, cw_m3, quiet=True)
+        pr = [x for b in r["bursts"] for x in b["problems"]] + r["whole"]["problems"]
+        assert (r["verdict"] == "PASS") == ok, (case, pr, r["whole"])
+        print("  w25q_m3 synthetic (10 MHz, the sheet's rate) %s: %s%s" % (case, r["verdict"], (" -- phases %s, %d CS falls"
+              % (r["whole"]["phases"], r["whole"]["cs_falls"])) if ok else " -- " + pr[0]))
+    # the record rule: PENDING-CAPTURE until a JUDGED capture votes
+    cap = write_dsl(os.path.join(tmp, "z.dsl"), 10e6, [([100, 200], 0)], 1000)
+    rec = dict(program="spiflash_m3", verdict=PENDING, chip_verdict="PASS", capture_required="x")
+    assert top_verdict(rec) == PENDING
+    attach(rec, cap, dict(verdict=NO_JUDGE, bursts=[]))
+    assert rec["verdict"] == PENDING, rec["verdict"]
+    attach(rec, cap, dict(verdict="PASS", bursts=[dict(problems=[])]), note="judged")
+    assert rec["verdict"] == "PASS"
+    attach(rec, cap, dict(verdict="FAIL", bursts=[dict(problems=["MODE"])]), note="re-judged")
+    assert rec["verdict"] == "FAIL"
+    rec2 = dict(program="spiflash_m3", verdict="FAIL", capture_required="x")
+    attach(rec2, cap, dict(verdict="PASS", bursts=[dict(problems=[])]))
+    assert rec2["verdict"] == "FAIL"
+    print("  capture_required: chip PASS -> PENDING-CAPTURE, NO-JUDGE keeps it pending, a judged PASS / FAIL "
+          "decides, a chip FAIL stays FAIL: ok")
 
 
 def _selftest_loop(tmp):
@@ -2625,6 +3146,8 @@ def selftest():
               % (len(r["bursts"]), r["bursts"][0]["fcs"], r["bursts"][0]["tp_idl_cycles"]))
         os.chdir(os.path.join(ROOT, "test"))
         _selftest_edges(tmp)
+        _selftest_m3(tmp)
+        _selftest_b3b(tmp)
         _selftest_loop(tmp)
         _selftest_witness()
         _selftest_record(tmp)

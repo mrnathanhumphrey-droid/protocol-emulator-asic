@@ -1,0 +1,175 @@
+{
+  "program": "spitgt_m3",
+  "config": "fpga/bench/switchboard/progs/spitgt_m3/config.json",
+  "config_sha256": "67304fdc565a6b5250f7f834b1aa3e6ab07a9614096d30613c663ede9155f706",
+  "when": "2026-12-23T18:52:06",
+  "port": "COM9",
+  "provenance": {
+    "commit": "53cf59b2aacdb4722683df1b90c9904b4dfed069",
+    "branch": "a2/spi-m3",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/bench/pico/spi_master.py",
+      " M fpga/host/bench.py",
+      " M fpga/host/capture_judge.py",
+      " M fpga/host/part_judges.py",
+      " M fpga/host/wiring.py",
+      "?? fpga/bench/pico/b3b_peer.py",
+      "?? fpga/bench/switchboard/progs/spiflash_m3/",
+      "?? fpga/bench/switchboard/progs/spitgt_m2/",
+      "?? fpga/bench/switchboard/progs/spitgt_m3/",
+      "?? fpga/bench/switchboard/progs/w25q_m3/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": null,
+  "bitstream_bytes": null,
+  "program_log": {
+    "file": "prog_bench_2026-12-23_hwsb5_spitgt_m23.out",
+    "sha256": "126fbfdafc27060cbdc0f6c18352c6608f8613e282b202d540b241af2b04edd1",
+    "bitstream_line": "PE_PROGRAM: bitstream D:/ProtocolEmulator/wt_bench/fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-15 14:22:26)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "99a6b1dfa9872f87e7d0dccbb41649425fbb1c654fd9a59fdb991c75ed9afc15",
+  "feed_sha256": "29bc679aa012c6ae51b359f2dea1f2c2f5a9479623c2738f43ac767f96864be2",
+  "feed_template_sha256": "29bc679aa012c6ae51b359f2dea1f2c2f5a9479623c2738f43ac767f96864be2",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    0,
+    0,
+    20,
+    21,
+    22,
+    39,
+    41,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=IN:4, AB21 SD-CMD=IN:5, AB18 DAT0=IN:6, AA18 DAT1=PP:7, AB22 DAT2=PP:9, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/spitgt_m3_2026-12-23_hwsb5_ok.dsl",
+    "sha256": "8287a963a80e7b51ce098dca94f2ed346e69dcb3e0cfb233a4baa28e5627e131",
+    "judged": "2026-12-23T18:52:25",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "24b15317c11a82168d1f9748e10584d1a54dfe3f2ca21708ada0f0eb76178127",
+        "fpga/host/part_judges.py": "1cb1256f83101740abd8161dd42fcf1688ac40ca5e000fb842de0863b99157d5",
+        "fpga/sim/bench_progs.py": "6304cc1d8533bacbcd859ee8d8c83b15426f24e3aecb1b20d1969a3336ef8e44"
+      },
+      "commit": "53cf59b2",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/host/part_judges.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 20000768,
+    "probes": {
+      "0": 2,
+      "1": 3,
+      "2": 4,
+      "3": 5,
+      "4": 6
+    },
+    "bursts": [
+      {
+        "t_ms": 0.007,
+        "ms": 199.995,
+        "problems": [],
+        "frames": 6,
+        "bits": [
+          16
+        ],
+        "mosi": "30 C0 31 C1 32 C2 33 C3 34 C4 35 C5",
+        "miso": "A0 50 A1 51 A2 52 A3 53 A4 54 A5 55",
+        "quantum_ns": 10.0,
+        "sck_hz_mean": 500000.0,
+        "sck_period_min_ns": 1990.0,
+        "sck_high_min_ns": 1000.0,
+        "sck_low_min_ns": 990.0,
+        "PICO_SPI_SCK": {
+          "limit_hz": 500000,
+          "max_hz_measured": 502512.6,
+          "margin_ns": -10.0,
+          "within_quantum": true
+        },
+        "ready_edges_after_last_frame": 1,
+        "ready_to_first_cs_us": 1064.3,
+        "chip_mosi_equal_wire": true,
+        "spi_mode": {
+          "mode": 3,
+          "cpol": 1,
+          "cpha": 1,
+          "cs_falls": 6,
+          "sck_at_cs_fall": "111111",
+          "sample_edge": "rise",
+          "data_margin_ns": 870.0,
+          "margin_floor_ns": 500.0
+        }
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "30c031c132c233c334c435c5",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      0,
+      0,
+      20,
+      21,
+      22,
+      39,
+      41,
+      0
+    ],
+    "feed_len": 13,
+    "img_ck": 33,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "spi_target": {
+      "mosi": "30 C0 31 C1 32 C2 33 C3 34 C4 35 C5"
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "capture_required": "SPI mode 3 is proved only off the pins: SCK = 1 at every CS fall and every data change >= 1/4 period from the SCK rises (the sample edge); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-23T18:52:25",
+      "verdict": "PENDING-CAPTURE",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py"
+}
