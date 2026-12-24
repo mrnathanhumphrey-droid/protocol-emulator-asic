@@ -51,6 +51,8 @@ ARMS
   w25q_m3      W25QDataM3's three phases on PEER 14: w25q_judge + MODE (8 CS falls) + the wire judge
                on sigrok cpol 1 cpha 1 (MOSI per frame, SR, SFDP, read == written) + non-vacuity.
   m3_nopark    MUST-FIRE (an arm): the MODE-0 spiflash image under the mode-3 judges -> MODE red.
+  spitgt_m1_1m (12-24, bench_progs.SpiTargetM1_1M): PEER 20 +SPIHALF=30 +SPIMODE=1 (mode 1 at 1 MHz), spitgt's
+               judge, MISO only (as spitgt_1m: the PC gets nothing). No must-fire of its own (spitgt_1m has none).
   SPI TARGET MODES 2 / 3 (12-23, bench_progs.SpiTargetM2 / M3; PEER 20 +SPIMODE=2 / 3, SCK idles HIGH):
   spitgt_m2 / spitgt_m3  spitgt's judge (MISO == the feed, the PC's MOSI) + bench_progs.spitgt_mode_judge
                on the dump: SCK == CPOL 1 at all 6 CS falls, every data change >= 1/4 period from the
@@ -1405,6 +1407,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "am_loose": am_judge_for(BP.AmLoose, "am_loose", must_fire=True),
              "ws2812": ws2812_judge, "ws2812_sk": ws2812_sk_judge, "ws2812_dark": ws2812_dark_judge, "clockout": clockout_judge, "spitgt": spitgt_judge,
              "spitgt_1m": spitgt_judge_for(BP.SpiTarget1M), "spitgt_m1": spitgt_judge_for(BP.SpiTargetM1),
+             "spitgt_m1_1m": spitgt_judge_for(BP.SpiTargetM1_1M),
              "spitgt_m2": spitgt_mode_for(BP.SpiTargetM2), "spitgt_m3": spitgt_mode_for(BP.SpiTargetM3),
              "b3b": b3b_judge, **{n: b3b_mf_for(n) for n in B3B_MF},
              **{n: spitgt_mf_for(n) for n in SPITGT_MF},

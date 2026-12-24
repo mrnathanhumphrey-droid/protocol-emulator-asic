@@ -1998,6 +1998,20 @@ class SpiTargetM1(SpiTarget):
     MODE = 1
 
 
+class SpiTargetM1_1M(SpiTarget):
+    """(12-24, Nathan's go) THE 1 MHz MODE-1 WITNESS for premises.PICO_SPI_SCK_M1 / PICO_SPI_TCSS_M1 (56b5a094,
+    a2/recert-60: certified from the 500 kHz mode-1 rerun; the lane's declared rate is 1 MHz): SpiTargetM1's mode (CPOL 0, CPHA 1) at
+    SpiTarget1M's rate, MISO ONLY (MOSI capture is certified to 500 kHz, as SpiTarget1M). The Pico:
+    machine.freq(160_000_000), then spi_master.main('ok', sck_hz=1_000_000, spi_mode=1) (its spi16_m1; at
+    160 MHz the SM's 4 MHz divider is exactly 40 -- at 150 MHz it is 37.5 and the 12-23 spitgt_1m captures
+    saw SCK low 490 ns / a 996 ns period). It still sends 30+k, C0+k (judged off the wire); the PC gets
+    nothing. Same bytes, schedule, pins as spitgt."""
+    NAME = "bench_spitgt_m1_1m.hex"
+    SCK_HZ = 1_000_000
+    MOSI_CAP = False
+    MODE = 1
+
+
 class SpiTargetM2(SpiTarget):
     """(12-23) THE 500 kHz MODE-2 PROGRAM (CPOL 1, CPHA 0): SpiTarget in mode 2 -- SCK idles HIGH; the chip
     drives MISO bit 7 at the CS fall and every later bit at an SCK RISE (the trailing edge); both sides
@@ -2471,4 +2485,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

@@ -7,7 +7,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE), rs485, nec_rx, servo; (12-22) uart_hello,
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
       dmx + B27's colour set): straight from the raw edge times at the analyser's own rate -- no
       re-sampling, so a long window costs nothing.
   AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
@@ -746,7 +746,8 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     half of it, each within one sample (the analyser's quantum: sample at 100 MHz for 0.5 %).
     (12-20) THE CLASS FROM THE CONFIG: bench_progs.PROGRAMS[cfg program] -- SpiTarget1M (1 MHz, MISO
     only: the chip captures no MOSI, so chip_mosi_equal_wire is not reported) or SpiTargetM1 (mode 1:
-    the master changes MOSI at the rise and both sides sample at the FALL). The limit is the class's
+    the master changes MOSI at the rise and both sides sample at the FALL) or (12-24) SpiTargetM1_1M (both:
+    mode 1 at 1 MHz, MISO only). The limit is the class's
     SCK_HZ; the Pico sends 30+k, C0+k in every mode, read off the wire here."""
     import bench_progs as BP
     S = BP.PROGRAMS.get(cfg.get("program"), BP.SpiTarget)
@@ -1423,7 +1424,7 @@ def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
-    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
+    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m1_1m": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
     "rs485": (0.05, j_rs485),
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
@@ -2548,6 +2549,9 @@ def _selftest_edges(tmp):
     for prog, hz, mode, ok, rmode in (("spitgt", 500e3, 0, True, "rise"), ("spitgt", 2e6, 0, False, "rise"),
                                       ("spitgt_1m", 1e6, 0, True, "rise"), ("spitgt_1m", 2e6, 0, False, "rise"),
                                       ("spitgt_m1", 500e3, 1, True, "rise"), ("spitgt_m1", 500e3, 0, False, "rise"),
+                                      # (12-24) the mode-1 1 MHz MISO-only witness: PASS at 1 MHz, RED at 2 MHz, RED on a mode-0 wave
+                                      ("spitgt_m1_1m", 1e6, 1, True, "rise"), ("spitgt_m1_1m", 2e6, 1, False, "rise"),
+                                      ("spitgt_m1_1m", 1e6, 0, False, "rise"),
                                       ("spitgt", 500e3, 0, True, "open_high_release"), ("spitgt", 500e3, 0, False, "low"),
                                       # (12-23) modes 2 / 3 PASS; the wrong CPOL (a mode-0 / mode-1 wave) and the
                                       # wrong CPHA (a mode-3 / mode-2 wave) judged as m2 / m3 must go RED

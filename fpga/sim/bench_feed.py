@@ -376,6 +376,12 @@ def _programs():
                           analytic=BP.SpiTargetM1.schedule,
                           table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
                           bench_plus=["+PEER=20", "+SPIMODE=1"]),
+        # (12-24) the mode-1 witness at 1 MHz, MISO only (bench_progs.SpiTargetM1_1M): spitgt's pins, table and
+        # schedule; PEER 20 at 1 MHz in mode 1 (tb_bench_core's spim_step takes SPIHALF and SPIMODE independently)
+        "spitgt_m1_1m": dict(gen=BP.SpiTargetM1_1M.GEN, name=BP.SpiTargetM1_1M.NAME, image=BP.SpiTargetM1_1M.image,
+                             analytic=BP.SpiTargetM1_1M.schedule,
+                             table=[0, 0, tbyte(IN, 4), tbyte(IN, 5), tbyte(IN, 6), tbyte(PP, 7), tbyte(PP, 9), 0],
+                             bench_plus=["+PEER=20", "+SPIHALF=30", "+SPIMODE=1"]),
         # (12-23) modes 2 / 3 (bench_progs.SpiTargetM2 / M3): spitgt's pins, table and schedule; PEER 20 in
         # that mode (+SPIMODE=2 / 3: SCK idles HIGH)
         **{"spitgt_m%d" % m: dict(gen=S.GEN, name=S.NAME, image=S.image, analytic=S.schedule,
