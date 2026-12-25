@@ -930,7 +930,95 @@ def b3b_rx(pc, cfg):
                                                 "clear" if st is not None else "unknown"))
     return p, det
 
+#: (12-25) B28 SWD (fpga/sim/bench_progs.SwdDpidr; the Pico's fpga/bench/pico/swd_target.py): the emulated
+#: single-drop SW-DP's DPIDR (= test/run_swd.py DPIDR, tb_t0 PEER 1's default), the `wrongid` fault's (the
+#: RP2040's own SW-DP DPIDR), the samples a read (run_swd.NREAD) and the reads a run (bench_progs NREADS)
+SWD_DPIDR, SWD_WRONG_DPIDR, SWD_NSAMP, SWD_READS = 0x2BA01477, 0x0BC12477, 40, 8
+#: (12-25) B29 JTAG (bench_progs.JtagIdcode; fpga/bench/pico/jtag_tap.py): the TAP's IDCODE (= run_jtag IDCODE),
+#: what BYPASS reads (0, then TDI's 1s), the `wrongid` fault's, the reads a run
+JTAG_IDCODE, JTAG_BYPASS_READ, JTAG_WRONG_IDCODE, JTAG_READS = 0x4BA00477, 0xFFFFFFFE, 0x6BA00477, 8
+
+
+def swd_reads(pc, nsamp=SWD_NSAMP):
+    """the chip's SWD samples (each PC byte LSB first: run_swd.samples) -> [40-sample reads]"""
+    s = [(b >> i) & 1 for b in pc for i in range(8)]
+    return [s[i:i + nsamp] for i in range(0, len(s) - nsamp + 1, nsamp)]
+
+
+def swd_dpidr(pc, cfg):
+    """(12-25) fpga/sim/bench_progs.SwdDpidr: the PC gets 5 bytes a read = the chip's 40 SWDIO samples after the
+    request A5h (DP read of DPIDR), LSB first: [0] the turnaround (released: 1), [1..3] ACK (OK = 1, 0, 0 on the
+    wire), [4..35] the 32 data bits LSB first, [36] the parity bit, [37..39] released (1). Pass: exactly
+    cfg["swd_reads"] (8) reads, each trn 1, ACK OK, data == SWD_DPIDR, parity == the data's, released after.
+    FAULTS (`bench.py run --fault`; the Pico's swd_target.py mode of the same name):
+      swd_badpar   every read ACK OK, data SWD_DPIDR, the parity bit WRONG (the chip passes the bit through)
+      swd_wrongid  every read ACK OK, data SWD_WRONG_DPIDR, parity right
+      swd_silent   (`jtagmode`: the target never left JTAG mode) every read all 40 samples 1 (ACK 111: no
+                   target drove the line; AB21's pull-up)"""
+    n = int(cfg.get("swd_reads", SWD_READS))
+    badpar, wrongid, silent = bool(cfg.get("swd_badpar")), bool(cfg.get("swd_wrongid")), bool(cfg.get("swd_silent"))
+    want = SWD_WRONG_DPIDR if wrongid else SWD_DPIDR
+    reads = swd_reads(pc)
+    p, det = [], dict(reads=len(reads), want_reads=n, fault=("badpar" if badpar else "wrongid" if wrongid else
+                                                             "jtagmode" if silent else None))
+    if len(reads) != n or len(pc) != 5 * n:
+        p.append("%d PC bytes = %d whole reads, want %d bytes = %d reads" % (len(pc), len(reads), 5 * n, n))
+    vals = []
+    for k, r in enumerate(reads):
+        ack, data, par = r[1:4], sum(b << i for i, b in enumerate(r[4:36])), r[36]
+        vals.append("%s/%08X/%d" % ("".join(map(str, ack)), data, par))
+        if silent:
+            if r != [1] * len(r):
+                p.append("read %d: ACK %s data 0x%08X: the jtagmode fault wants no target (all 40 samples 1)"
+                         % (k, "".join(map(str, ack)), data))
+            continue
+        if r[0] != 1:
+            p.append("read %d: turnaround sample %d, want released (1)" % (k, r[0]))
+        if ack != [1, 0, 0]:
+            p.append("read %d: ACK %s, want OK (100 on the wire)%s" % (k, "".join(map(str, ack)),
+                                                                     " -- no target (111)" if ack == [1, 1, 1] else ""))
+            continue
+        if data != want:
+            p.append("read %d: DPIDR 0x%08X, want 0x%08X" % (k, data, want))
+        good = par == bin(data).count("1") % 2
+        if good == badpar:
+            p.append("read %d: parity bit %d %s the data's parity%s" % (k, par, "matches" if good else "does not match",
+                                                                       " (the badpar fault wants it wrong)" if badpar else ""))
+        if r[37:] != [1] * (len(r) - 37):
+            p.append("read %d: SWDIO not released after the parity bit (%s)" % (k, r[37:]))
+    det["reads_ack_data_par"] = vals[:n]
+    return p, det
+
+
+def jtag_ids(pc):
+    """the chip's IDCODE reads, 5 PC bytes each (run_jtag.ids): three bytes, a 7-bit push (the RX register
+    shifts right: 7 samples in bits 7..1), a 1-bit push (bit 7)"""
+    return [pc[i] | pc[i + 1] << 8 | pc[i + 2] << 16 | (pc[i + 3] >> 1) << 24 | (pc[i + 4] >> 7) << 31
+            for i in range(0, len(pc) - 4, 5)]
+
+
+def jtag_idcode(pc, cfg):
+    """(12-25) fpga/sim/bench_progs.JtagIdcode: the PC gets 5 bytes a read (jtag_ids). Pass: exactly
+    cfg["jtag_reads"] (8) reads, each == JTAG_IDCODE, bit 0 = 1 (an IDCODE register, not BYPASS's 0).
+    FAULTS (`bench.py run --fault`; the Pico's jtag_tap.py mode): jtag_bypass every read JTAG_BYPASS_READ (bit 0
+    = 0); jtag_wrongid every read JTAG_WRONG_IDCODE."""
+    n = int(cfg.get("jtag_reads", JTAG_READS))
+    want = (JTAG_BYPASS_READ if cfg.get("jtag_bypass") else JTAG_WRONG_IDCODE if cfg.get("jtag_wrongid")
+            else JTAG_IDCODE)
+    ids = jtag_ids(pc)
+    p = []
+    if len(ids) != n or len(pc) != 5 * n:
+        p.append("%d PC bytes = %d whole reads, want %d bytes = %d reads" % (len(pc), len(ids), 5 * n, n))
+    for k, v in enumerate(ids):
+        if v != want:
+            p.append("read %d: 0x%08X, want 0x%08X%s" % (k, v, want, " (bit 0 is 0: BYPASS, not an IDCODE)"
+                                                         if not v & 1 and want & 1 else ""))
+    return p, dict(reads=len(ids), want_reads=n, want="0x%08X" % want, ids=["0x%08X" % v for v in ids[:n]])
+
+
 JUDGES = {
+    "swd_dpidr": swd_dpidr,
+    "jtag_idcode": jtag_idcode,
     "uart_rec": uart_rec,
     "spi_target": spi_target,
     "spi_target_miso": spi_target_miso,
@@ -1204,6 +1292,41 @@ def selftest():
     cut2 = full[:3 * 20 + 2] + full[3 * 20 + 3:]         # frame 20's second byte dropped
     assert not b3b_rx(cut2, {"_status": 0x41})[0] and b3b_rx(cut2, {"_status": 0x01})[0]
     assert b3b_rx(full[::-1], {"_status": 0x41})[0]      # out of order: red even under the flag
+    # (12-25) SWD: a read's 40 samples (trn, ACK, data, parity, 3 released) packed LSB first; JTAG: 5 bytes a read
+    def swd_pc(reads):
+        s = []
+        for ack, data, par in reads:
+            s += [1] + ack + [(data >> i) & 1 for i in range(32)] + [par, 1, 1, 1]
+        return bytes(sum(s[i + k] << k for k in range(8)) for i in range(0, len(s), 8))
+    par = lambda v: bin(v).count("1") % 2
+    ok8 = [([1, 0, 0], SWD_DPIDR, par(SWD_DPIDR))] * SWD_READS
+    p, d = swd_dpidr(swd_pc(ok8), {})
+    assert not p and d["reads"] == 8, (p, d)
+    assert swd_dpidr(swd_pc(ok8[:7]), {})[0], "7 reads passed"
+    assert any("parity" in x for x in swd_dpidr(swd_pc([([1, 0, 0], SWD_DPIDR, 1 - par(SWD_DPIDR))] * 8), {})[0])
+    assert swd_dpidr(swd_pc([([1, 0, 0], SWD_DPIDR, 1 - par(SWD_DPIDR))] * 8), dict(swd_badpar=True))[0] == []
+    assert swd_dpidr(swd_pc(ok8), dict(swd_badpar=True))[0], "badpar fault with good parity passed"
+    wr8 = [([1, 0, 0], SWD_WRONG_DPIDR, par(SWD_WRONG_DPIDR))] * 8
+    assert any("DPIDR" in x for x in swd_dpidr(swd_pc(wr8), {})[0]) and swd_dpidr(swd_pc(wr8), dict(swd_wrongid=True))[0] == []
+    silent = bytes([0xFF] * 40)
+    assert any("ACK" in x for x in swd_dpidr(silent, {})[0]), "no target (ACK 111) passed"
+    assert swd_dpidr(silent, dict(swd_silent=True))[0] == [] and swd_dpidr(swd_pc(ok8), dict(swd_silent=True))[0]
+    assert swd_dpidr(swd_pc([([0, 1, 0], SWD_DPIDR, par(SWD_DPIDR))] * 8), {})[0], "ACK WAIT passed"
+
+    def jt_pc(vals):
+        out = b""
+        for v in vals:          # the RX register shifts right: 7 samples in bits 7..1 (bit 0 the last byte's bit 7)
+            out += bytes([v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, ((v >> 24) & 0x7F) << 1 | ((v >> 23) & 1),
+                          ((v >> 31) & 1) << 7 | ((v >> 24) & 0x7F)])
+        return out
+    assert jtag_ids(jt_pc([JTAG_IDCODE, JTAG_WRONG_IDCODE, JTAG_BYPASS_READ])) == [JTAG_IDCODE, JTAG_WRONG_IDCODE,
+                                                                                   JTAG_BYPASS_READ]
+    assert jtag_idcode(jt_pc([JTAG_IDCODE] * 8), {})[0] == []
+    assert any("BYPASS" in x for x in jtag_idcode(jt_pc([JTAG_BYPASS_READ] * 8), {})[0])
+    assert jtag_idcode(jt_pc([JTAG_BYPASS_READ] * 8), dict(jtag_bypass=True))[0] == []
+    assert jtag_idcode(jt_pc([JTAG_WRONG_IDCODE] * 8), dict(jtag_wrongid=True))[0] == []
+    assert jtag_idcode(jt_pc([JTAG_IDCODE] * 8), dict(jtag_wrongid=True))[0], "wrongid fault with the IDCODE passed"
+    assert jtag_idcode(jt_pc([JTAG_IDCODE] * 7), {})[0], "7 reads passed"
     print("PART-JUDGES selftest: ok")
     return 0
 

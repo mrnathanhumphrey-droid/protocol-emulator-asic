@@ -164,6 +164,28 @@ def _programs():
                      t0_plus=lambda tmp: ["+PEER=4"] + T.feed_args(MD.FEED),
                      table=[tbyte(PP, 9), 0, 0, tbyte(OD, MD.MDIO), 0, 0, 0, 0],
                      bench_plus=["+PEER=4"]),
+        # (12-25) B28 SWD DPIDR (bench_progs.SwdDpidr: run_swd's image): SWCLK = uo_out[1] (9) -> AB22 (6),
+        # PP; SWDIO = uio[2] <-> AB21 (3), OD (its 4.7k: the turnaround's released 1). Recorded on tb_t0's
+        # SW-DP (PEER 1: the host's pops are its own clock's, the peer only answers), cut by `end_rx` right
+        # after the 8th read's 5th push; the switchboard arm runs PEER 1 on the board pins. swd_noswitch:
+        # the must-fire's image (no E79Eh), its own recording (the feed is A5 alone).
+        **{n: dict(gen=BP.SwdDpidr.GEN, name=nm, image=(lambda v=v: BP.SwdDpidr.image(v)),
+                   ncyc=BP.SwdDpidr.ncyc(),
+                   t0_plus=(lambda tmp, v=v: ["+PEER=1"] + T.feed_args(BP.SwdDpidr.feed(v))),
+                   table=BP.SwdDpidr.table(), bench_plus=["+PEER=1"],
+                   end_rx=5 * BP.SwdDpidr.NREADS)
+           for n, v, nm in (("swd", "ok", BP.SwdDpidr.NAME), ("swd_noswitch", "noswitch", "swd_noswitch_bench.hex"))},
+        # (12-25) B29 JTAG IDCODE (bench_progs.JtagIdcode: run_jtag's image): TCK uo_out[1] (9) -> AA20 (2),
+        # TMS uo_out[2] (10) -> AB18 (4), TDI uo_out[3] (11) -> AB22 (6), all PP; TDO uio[0] <- AA18 (5), IN.
+        # Recorded on tb_t0's TAP (PEER 2: the self-clocked shifts are the chip's own clock), cut after the
+        # 8th read's 5th push; the arm runs PEER 2 on the board pins. jtag_short: the must-fire's image (the
+        # walk one clock short; feed 5F 01), its own recording.
+        **{n: dict(gen=BP.JtagIdcode.GEN, name=nm, image=(lambda v=v: BP.JtagIdcode.image(v)),
+                   ncyc=BP.JtagIdcode.ncyc(),
+                   t0_plus=(lambda tmp, v=v: ["+PEER=2"] + T.feed_args(BP.JtagIdcode.feed(v))),
+                   table=BP.JtagIdcode.table(), bench_plus=["+PEER=2"],
+                   end_rx=5 * BP.JtagIdcode.NREADS)
+           for n, v, nm in (("jtag", "ok", BP.JtagIdcode.NAME), ("jtag_short", "short", "jtag_short_bench.hex"))},
         # I2C read, 100 kHz: SCL = uio[1] <-> J11 B20 (0), SDA = uio[2] <-> J11 A20 (1), both OD
         # with a modelled pull-up on each (+PULLUP=03: on the bench, the breakout's resistors).
         # The target is tb_t0's PEER 6 on those board pins. LAG: see `lagged` -- the chip's

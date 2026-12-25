@@ -2173,6 +2173,157 @@ class B3bBench:
         return out, p, dict(trigger=trig, end=end, pushes=len(out), per_queue=per_q, window_margin_min=worst)
 
 
+# ================================================================ SWD / JTAG (12-25): the chip as the debug HOST
+def _tbyte(mode, pin):
+    """a routing-table byte {2'b00, mode, pin} (bench_feed.tbyte; modes OFF 0, IN 1, PP 2, OD 3)"""
+    return (dict(OFF=0, IN=1, PP=2, OD=3)[mode] << 4) | pin
+
+
+class SwdDpidr:
+    """(12-25) B28 SWD (ARM ADIv5 Serial Wire Debug) -- THE CHIP AS THE DEBUG HOST reads DPIDR: test/run_swd.py's
+    image, byte for byte (run_swd.image(); test/run_swd.py:5-19 has the program: line reset, JTAG-to-SWD E79Eh,
+    line reset, 4 idle, request A5h = DP read of address 0, 40 samples, 8 idle, REARM; the host feeds 9E E7 A5).
+    Level-driven SWCLK (run_swd.py:15-19: the target changes SWDIO at the rise, the chip samples in the LOW
+    phase, D after the fall and D before the rise -- not the self-clocked SHIFTIN's own-rise race).
+      PINS   SWCLK uo_out[1] (chip pin 9) -> AB22 = board pin 6 (PP); SWDIO uio[2] <-> AB21 = board pin 3 (OD:
+             R80's 4.7k on the board is the line's pull-up -- the turnaround / a released target reads 1, as
+             tb_t0's od_bus pull-up; pe_bench_core.v header: AB21 is OD / IN only).
+      PEER   sim: tb_bench_core PEER 1 (tb_t0 PEER 1 on those board pins). Bench: the Pico 2 EMULATING a
+             SINGLE-DROP SW-DP (fpga/bench/pico/swd_target.py: PIO on SWCLK's edges, ACK OK, DPIDR, parity).
+             ⛔ A REAL RP2040 / RP2350 WILL NOT ANSWER this program: both are MULTI-DROP SW-DPs (DPv2) that need a
+             dormant wake-up (the selection alert) and a TARGETSEL write after the line reset, which the program
+             (and src/) does not send; a single-drop part (an STM32 / nRF52 / SAMD SW-DP) or the emulator does.
+      CLOCK  at the board's 60 MHz, D = 30 and the LOOP word W = I.BR_W_MIN (33): a plain clock (line reset /
+             idle) 2D + W = 93 cycles = 1.55 us (645 kHz); a data clock (request / read) 3D + W = 123 cycles =
+             2.05 us (488 kHz); every high phase D + W = 1.05 us, every low phase >= D = 0.5 us. The Pico's PIO at
+             150 MHz follows an edge in <= ~5 PIO cycles (~33 ns: 2-cycle synchroniser + wait + out), and the
+             chip samples a target bit ~1.55 us after the rise that changed it: > 10x margin, so the bench image
+             is run_swd's own (no slower delays needed; `swclk()` prints these numbers).
+      READS  NREADS = 8 per run (8 loops; the first is the switch, every later loop's E79Eh reaches a target
+             already in SWD mode and is refused as a malformed request: run_swd's non-vacuity). The recording
+             is cut right after the 8th read's last push (bench_feed end_rx = 5 x NREADS): 40 PC bytes.
+      JUDGES sim arm (run_bench_core `swd`): run_swd.host_judge + peer_judge + sigrok swd on the routed pins,
+             part_judges.swd_dpidr, capture_judge.j_swd on the dump, PC == tb_t0's lane-0 RX. Bench:
+             part_judges.swd_dpidr on the PC's bytes (every read trn 1, ACK OK, DPIDR == DPIDR, parity, released
+             after) and capture_judge.j_swd on a DSLogic capture (SWD decoded off the pins).
+      MUST-FIRES (sim arms) swd_badpar (the peer's wrong parity bit) and swd_noswitch (run_swd's noswitch image:
+             no E79Eh, the target stays in JTAG mode, ACK 111). Bench faults (`bench.py run --fault`, the
+             Pico's mode of the same name): badpar, wrongid (DPIDR WRONG_DPIDR), jtagmode (never answers)."""
+    GEN = "run_swd"
+    NAME = "swd_dpidr_bench.hex"
+    SWCLK, SWDIO = I.UO1, 2                  # chip pins (run_swd.SWCLK / SWDIO)
+    BOARD_SWCLK, BOARD_SWDIO = 6, 3          # AB22, AB21
+    DPIDR = 0x2BA01477                       # run_swd.DPIDR = tb_t0's default +ID (an ARM SW-DP's)
+    WRONG_DPIDR = 0x0BC12477                 # the `wrongid` fault: the RP2040's own SW-DP DPIDR (its 2-wire DP)
+    NREADS = 8
+    NSAMP = 40                               # run_swd.NREAD: trn, ACK x 3, 32 data, parity, 3 released
+    LOOP_CYC = 24000                         # an UPPER bound on one loop (run_swd.py:61 says ~23,600)
+
+    @classmethod
+    def image(cls, variant="ok"):
+        import run_swd
+        return run_swd.image(variant)
+
+    @classmethod
+    def feed(cls, variant="ok"):
+        import run_swd
+        return run_swd.feed(variant)
+
+    @classmethod
+    def table(cls):
+        t = [0] * 8
+        t[cls.BOARD_SWDIO] = _tbyte("OD", cls.SWDIO)
+        t[cls.BOARD_SWCLK] = _tbyte("PP", cls.SWCLK)
+        return t
+
+    @classmethod
+    def ncyc(cls):
+        """the tb_t0 recording's length: one loop more than NREADS (end_rx cuts it after the 8th read)"""
+        return (cls.NREADS + 1) * cls.LOOP_CYC
+
+    @classmethod
+    def swclk(cls, hz=60e6):
+        """the program's SWCLK at the board clock, from run_swd's delays (CLOCK above)"""
+        import run_swd as SW
+        plain, data = 2 * SW.D + SW.W, 3 * SW.D + SW.W
+        return dict(plain_cycles=plain, plain_hz=hz / plain, data_cycles=data, data_hz=hz / data,
+                    high_us=(SW.D + SW.W) / hz * 1e6, low_min_us=SW.D / hz * 1e6)
+
+    @classmethod
+    def judge(cls, pc, cfg=None):
+        """the bench's rule on the PC's bytes (part_judges.swd_dpidr)"""
+        import part_judges as PJ
+        return PJ.judge("swd_dpidr", bytes(pc), dict(cfg or {}, swd_reads=cls.NREADS))
+
+
+class JtagIdcode:
+    """(12-25) B29 JTAG (IEEE 1149.1) -- THE CHIP AS THE TAP MASTER reads IDCODE: test/run_jtag.py's image, byte for
+    byte (run_jtag.image(); test/run_jtag.py:5-19: TMS walk 5Fh = Test-Logic-Reset x 5, Run-Test/Idle, Select-DR,
+    Capture-DR; 00h one bit = Shift-DR; 32 TDO samples (8 + 8 + 8 + 7, LEVEL TMS 1, the 32nd into Exit1-DR); 01h
+    two bits = Update-DR, Run-Test/Idle; REARM). Self-clocked SHIFT / SHIFTIN: TMS / TDI change with TCK low and
+    the TAP samples them at the rise; the TAP changes TDO at the fall and the chip samples it at its own rise, D
+    after. After Test-Logic-Reset the IDCODE instruction is selected: no IR scan.
+      PINS   TCK uo_out[1] (9) -> AA20 = board pin 2 (PP); TMS uo_out[2] (10) -> AB18 = board pin 4 (PP); TDI
+             uo_out[3] (11) -> AB22 = board pin 6 (PP); TDO uio[0] <- AA18 = board pin 5 (IN). B12's (spitgt's)
+             rows and 330 ohm lines; AB21 (board 3) is OFF.
+      PEER   sim: tb_bench_core PEER 2 (tb_t0 PEER 2 on those board pins). Bench: the Pico 2 EMULATING a TAP that
+             returns IDCODE after Test-Logic-Reset (fpga/bench/pico/jtag_tap.py: PIO on TCK's edges).
+      CLOCK  TCK = 2D = 60 cycles = 1 us (1 MHz) inside every self-clocked word, 500 ns each phase; the Pico's
+             PIO follows an edge in ~33 ns and drives TDO ~500 ns before the chip's sampling rise: > 10x margin,
+             the bench image is run_jtag's own.
+      READS  NREADS = 8 per run; 5 PC bytes a read (three bytes, a 7-bit push, a 1-bit push: run_jtag.ids);
+             the recording cut after the 8th read (end_rx = 5 x NREADS).
+      JUDGES sim arm (run_bench_core `jtag`): run_jtag.host_judge + the TAP's JTAGCAP + sigrok jtag on the
+             routed pins, part_judges.jtag_idcode, capture_judge.j_jtag on the dump, PC == tb_t0's lane-0 RX.
+             Bench: part_judges.jtag_idcode (every read == IDCODE, bit 0 = 1) and capture_judge.j_jtag (the TAP
+             walked off the pins: 16-state controller over TMS at the TCK rises, every Shift-DR scan's TDO).
+      MUST-FIRES (sim arms) jtag_bypass (the TAP's reset instruction BYPASS: reads FFFFFFFE) and jtag_short
+             (run_jtag's short image: the walk one clock short, every bit one late). Bench faults: bypass, wrongid
+             (IDCODE WRONG_IDCODE)."""
+    GEN = "run_jtag"
+    NAME = "jtag_idcode_bench.hex"
+    TCK, TMS, TDI, TDO = I.UO1, I.UO2, I.UO3, 0
+    BOARD_TCK, BOARD_TMS, BOARD_TDO, BOARD_TDI = 2, 4, 5, 6       # AA20, AB18, AA18, AB22
+    IDCODE = 0x4BA00477                      # run_jtag.IDCODE = tb_t0's PEER 2 default +ID (an ARM JTAG-DP's)
+    BYPASS_READ = 0xFFFFFFFE                 # BYPASS captures 0, then shifts TDI's 1s (tb_t0's {31'h0, tdi})
+    WRONG_IDCODE = 0x6BA00477                # the `wrongid` fault: the same part number, version 6
+    NREADS = 8
+    LOOP_CYC = 13000                         # an UPPER bound (run_jtag.NCYC = 26000 holds two loops)
+
+    @classmethod
+    def image(cls, variant="ok"):
+        import run_jtag
+        return run_jtag.image(variant)
+
+    @classmethod
+    def feed(cls, variant="ok"):
+        import run_jtag
+        return run_jtag.feed(variant)
+
+    @classmethod
+    def table(cls):
+        t = [0] * 8
+        t[cls.BOARD_TCK] = _tbyte("PP", cls.TCK)
+        t[cls.BOARD_TMS] = _tbyte("PP", cls.TMS)
+        t[cls.BOARD_TDO] = _tbyte("IN", cls.TDO)
+        t[cls.BOARD_TDI] = _tbyte("PP", cls.TDI)
+        return t
+
+    @classmethod
+    def ncyc(cls):
+        return (cls.NREADS + 1) * cls.LOOP_CYC
+
+    @classmethod
+    def tck(cls, hz=60e6):
+        import run_jtag as JT
+        return dict(period_cycles=2 * JT.D, hz=hz / (2 * JT.D), phase_us=JT.D / hz * 1e6)
+
+    @classmethod
+    def judge(cls, pc, cfg=None):
+        import part_judges as PJ
+        return PJ.judge("jtag_idcode", bytes(pc), dict(cfg or {}, jtag_reads=cls.NREADS))
+
+
 #: (12-23) the SPI-target sampling margin's floor, as a fraction of the SCK period: a clean waveform changes
 #: its data at the change edges, half a period from every sample edge (the chip's MISO a few cycles later);
 #: the wrong CPHA (or a change edge on the sample edge) puts a change within the chip's latency of one
@@ -2543,4 +2694,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720, "swd": SwdDpidr, "jtag": JtagIdcode}
