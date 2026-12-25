@@ -592,7 +592,16 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6ArmHeadP (re-host R3 d): hhead's armed half on the RTL run from hNS (head valid in the window)
        "head_armed_heldP", "head_armed_waitP", "hArm_of_NS",
        # K6HaltP (re-host R4, timing part): RunI and the closure with lanes halting (hnh dropped)
-       "winA_mask_eq", "runI_of_PH", "closeA_joint_rel_t_PR4")
+       "winA_mask_eq", "runI_of_PH", "closeA_joint_rel_t_PR4",
+       # K6StretchP (re-host R3 e): StretchR at the three restart points on the RTL run, from TagProvP
+       "stP_eqK", "sedge_actvP", "flight_stepP", "pkill_srcP", "head_flightP", "nef_flushP",
+       "nef_stepP", "flush_tagP", "capW_runP", "cap_after_flush1P", "cap_after_flush2P", "kill_provP",
+       "stretchR_run", "nef_runP", "stretchR_firstP", "stretchR_flushP", "stretchR_plainP_ns",
+       "stretchR_plainP",
+       # K6NoSwapP (re-host R3 f): hNS on the RTL run (S3b refill), hArm, the closure with both discharged
+       "stP_head", "stP_portOf", "stP_clean", "chargeSumP_add", "good_hitR", "buf_loadR", "buf_badR",
+       "cleanR", "scan_after_capR", "port_waitP", "pc1_wait_boundP", "pc1_headP", "hNS_of_winP",
+       "hArm_of_winP", "closeA_joint_rel_t_PS")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
