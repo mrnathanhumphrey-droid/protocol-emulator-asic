@@ -550,7 +550,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6SlotCharge (ruling (b)): the slot term of any lane's budget, the USB lane's included
        "charge_le_br1", "chargeB_le_split", "chargeSumT_le_counts", "hB_of_counts",
        "slotCnt_none", "hB_of_counts_sat",
-       # K6SlotCount (Wourt ask 1): the slot count per window by the RTL's owed-word counter
+       # K6SlotCount (a checker-side ask): the slot count per window by the RTL's owed-word counter
        "pot_count", "slot_issues_le", "pot_count_sat", "slotIss_le", "slotCnt_le_sum",
        # DStarB0Rtl: DStarB0 on the RTL-side run (unarmed, unhalted, no park, no watchdog)
        "FTWin_of_unarmed", "runBPR6_eq_unarmed", "head_rtl_of_k6",
@@ -615,7 +615,7 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6RunI (12-24 FLAG_WAIT): the scheduler premise in prefix / local form
        "noDec_pickOUL", "namesReady_at", "wb_stepAU_iL", "pick_boundAU_iL", "wb_stepAR_nk_iL",
        "pick_boundAR_nk_iL",
-       # K6FlagP (12-24, Wourt R14 Q11): the flag gate (fl_ok) and FLAG_WAIT's prefix lemma
+       # K6FlagP (12-24, a checker-side ask): the flag gate (fl_ok) and FLAG_WAIT's prefix lemma
        "fcnt_ge", "flOk_noWait", "flagWait_open_of_acks", "flagWait_open_of_FlagAcks",
        "closeA_joint_rel_t_iL", "hwsP_of_global", "hwsP_of_flags", "flags_trivial",
        "closeA_joint_rel_t_PR4F", "closeA_joint_rel_t_PSHF",
@@ -1263,7 +1263,7 @@ PREMISES["closeA_joint_rel_t_PSH"] = {"applies": _PSH_APPLIES, "contract": _PSH_
 #: K6FlagProgP.closeA_joint_rel_t_PSHFO (12-25): PSH with FLAG_WAIT -- hws replaced by hwsF (names
 #: ready through the flag gate: flag_names_ready) and the acks derived from hoblig
 #: (flag_obligations: each SET lane's next writeback is the POST, a program-order fact the
-#: compiler discharges -- Wourt's side, placed, not evaluated here)
+#: compiler discharges -- placed, not evaluated here)
 PREMISES["closeA_joint_rel_t_PSHFO"] = {
     "applies": dict(_PSH_APPLIES, flag_obligations=("hoblig",)),
     "contract": dict({c: b for c, b in _PSH_CONTRACT.items() if c != "sched_names_ready"},

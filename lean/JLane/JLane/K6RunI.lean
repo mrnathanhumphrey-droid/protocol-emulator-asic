@@ -16,7 +16,7 @@ through seven step facts. `RunI` bundles exactly those, with the edge's release 
 * the `_i` lemmas -- K6's timing layer (30 lemmas, `K6Resp` … `K6Timed`, the dependency closure
   of `wb_stepAU`, `pick_boundAU`, `wb_stepAR_nk`, `pick_boundAR_nk`, `pickZ_spaceA_t`,
   `disarmAU_t`) restated over `RunI`, proofs K6's own, mechanically ported
-  (`scratchpad/dstar/port/xform.py`): renamed `_i`; the three inline step openings
+  (a mechanical port script): renamed `_i`; the three inline step openings
   (`stepBT6_rel_wb`, `stepBT6_ts_reb_q`, `armed_stepBT6`) replaced by `runI_rel_wb`,
   `runI_ts_reb_q`, `runA_armed_succ_i`. No statement changed but `IsRunBT6` → `RunI`.
 -/

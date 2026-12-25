@@ -1500,7 +1500,7 @@ PSH_EVAL = {
 }
 PSH_NOT_EVAL = {
     "flag_obligations": "hoblig (PSHFO): each SET lane's next writeback in the window is the POST "
-                        "-- a program-order fact the compiler discharges (Wourt's side, Nate "
+                        "-- a program-order fact the compiler discharges (the compiler's side, Nate "
                         "12-25); placed, not evaluated here",
 }
 #: must-fire switches for check 13r

@@ -409,7 +409,7 @@ RTL_CONTRACTS = {
         # serial argmin over `ready` of l_timestamp + l_d - now, recomputed, ties to the lowest
         # index) reports it; S_EDF_TIE_FLIP (every compare <=) too -- test/run_contracts.py
         "must_fire": {"status": PRESENT, "name": "S_EDF_LATER"}},
-    # a2/dstar (12-24, Wourt ask 1): PROPOSAL -- the owed-word counter the slot count rests on
+    # a2/dstar (12-24, a checker-side ask): PROPOSAL -- the owed-word counter the slot count rests on
     "slot_owe": {
         "what": "PROPOSED. The requester names lane u only while sq_n[u] != 0 (pe_engine.v 3592, "
                 "sq_ok); sq_n[u] is set to 2 only by the capture of an ARM of u (cap_raise 3668, "

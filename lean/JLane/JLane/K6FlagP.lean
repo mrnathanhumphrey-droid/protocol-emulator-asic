@@ -1,6 +1,6 @@
 import JLane.K6HaltHeadP
 /-!
-# FLAG_WAIT on the RTL-side run (12-24, Wourt R14 Q10/Q11): the flag gate and its prefix lemma
+# FLAG_WAIT on the RTL-side run (12-24, a checker-side ask): the flag gate and its prefix lemma
 
 **RTL (pe_engine.v, read-only).** Per flag `f` (8 flags, `FCW = 3`-bit counts, l.785) a POSTED
 count `fl_post[f]` and a CONSUMED count `fl_cons[f]`; `fl_av[f] = (fl_post[f] != fl_cons[f])`

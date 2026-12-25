@@ -1,6 +1,6 @@
 import JLane.K6SlotCharge
 /-!
-# a2/dstar (12-24, Wourt ask 1) -- the slot-fetch count per window, by the RTL's owed-word counter
+# a2/dstar (12-24, a checker-side ask) -- the slot-fetch count per window, by the RTL's owed-word counter
 
 `BufEng.slot_countB` bounds a lane's slot fetches by its retirements + 2, on `runB`, which never
 flushes; its potential argues that only a retirement lowers a lane's held words, which K6's run
@@ -14,7 +14,7 @@ So, with `Φ n` = the owed words not yet in flight (`sq_n[u]` less a fetch of `u
 slot issue of `u` lowers `Φ` by one, an ARM capture raises it to at most 2, and nothing else raises
 it. **Over any window, lane `u`'s slot fetches ≤ `Φ` at the window's start (≤ 2) + 2 × `u`'s ARM
 captures in the window** -- flushes, retirements and the requester's choice among owed lanes do
-not enter (Wourt's `c` is 0 in this form). The potential's step is the RTL contract `slot_owe`
+not enter (the checker's `c` is 0 in this form). The potential's step is the RTL contract `slot_owe`
 (the three RTL lines above; must-fire owed); the counting is proved here:
 
 * `cntN`, `pot_count` -- the potential argument on any sequence;
