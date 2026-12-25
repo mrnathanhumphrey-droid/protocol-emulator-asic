@@ -73,6 +73,10 @@
  *                         <picoseconds>" (decimal), played in a loop; every duration is scaled by
  *                         (1 + +PWPPM / 1e6) (the Pico's crystal against the board's, signed ppm).
  *                         Real-time delays: the edges fall anywhere inside a board clock cycle.
+ *   +PEER=25              (12-25) A REFERENCE PPS (the Pico's pps_source.py; tb_t0's PEER 7 on board pins, for
+ *                         bench_progs.IrigB): board pin +PPSPIN (default 0) LOW from the release, HIGH from +XPPS
+ *                         (default 2000) cycles after it for +PPSHI (default 6000); +PPSN (default 1) pulses
+ *                         +PPSPER apart (a later edge the one-time lock ignores). XPPS <cyc> lines at each rise.
  *                         Any other PEER: no peer.
  *   (a table byte with bit 6: the glue's GEN pin -- its pad driven with the feed's LEVEL entries,
  *    12-14; the monitor expects it driven with dut.gen while the run is live)
@@ -1251,6 +1255,22 @@ module tb_bench_core;
       pit_prev = dut.chip.uio_q1;
     end
   end
+  // ---- PEER 25 (12-25): A REFERENCE PPS (the Pico's fpga/bench/pico/pps_source.py; tb_t0's PEER 7 on board
+  // pins) for bench_progs.IrigB: board pin +PPSPIN (default 0, J11 B20 -> uio[3] IN) driven LOW from the
+  // release, HIGH from +XPPS (default 2000) cycles after it for +PPSHI (default 6000) cycles; +PPSN (default 1)
+  // such pulses, +PPSPER cycles apart (a later edge the chip's one-time lock must ignore). Prints XPPS <cyc>
+  // at each rise (cyc counted from the release, as every peer here).
+  integer pps_x, pps_hi, pps_n, pps_per, pps_pin, pps_k;
+  task pps_step;
+    begin
+      peer_oe[pps_pin] = 1'b1;
+      pps_k = (pps_per > 0 && cyc >= pps_x) ? (cyc - pps_x) / pps_per : 0;
+      peer_v[pps_pin] = (cyc >= pps_x) && (pps_k < pps_n) && ((cyc - pps_x - pps_k * pps_per) < pps_hi);
+      if (cyc >= pps_x && pps_k < pps_n && (cyc - pps_x - pps_k * pps_per) == 0)
+        $display("XPPS %0d", cyc);
+    end
+  endtask
+
   // ---- PEER 23: the pulse source (the Pico's PIO), real-time, looped, from time 0 ----
   integer   pw_n = 0, pw_pin = 0, pw_ppm = 0, pw_i, pw_fd, pw_r;
   reg       pw_lv [0:4095];
@@ -1322,6 +1342,7 @@ module tb_bench_core;
       else if (peer == 15) necrx_step;
       else if (peer == 14) w25_step;
       else if (peer == 13) rsfram_step;
+      else if (peer == 25) pps_step;
     end
   end
 
@@ -1361,6 +1382,12 @@ module tb_bench_core;
     if (rise_ns > 0) $display("RISE %0d ns on the +PULLUP pins %02x", rise_ns, pullup_x);
     if (!$value$plusargs("PUSHLOG=%d", pushlog)) pushlog = 0;
     if (!$value$plusargs("NECSTART=%d", nec_start)) nec_start = 300000;
+    if (!$value$plusargs("PPSPIN=%d", pps_pin)) pps_pin = 0;          // (12-25) PEER 25
+    if (!$value$plusargs("XPPS=%d", pps_x)) pps_x = 2000;
+    if (!$value$plusargs("PPSHI=%d", pps_hi)) pps_hi = 6000;
+    if (!$value$plusargs("PPSN=%d", pps_n)) pps_n = 1;
+    if (!$value$plusargs("PPSPER=%d", pps_per)) pps_per = 0;
+    pps_k = 0;
     if (!$value$plusargs("WINDN=%d", wp_n)) wp_n = 0;
     if (wp_n > 0 && $value$plusargs("WINDLYS=%s", wp_file)) $readmemh(wp_file, wp_d, 0, wp_n - 1);
     wp_k = 0; wp_cur = 0; wp_t = 0; wp_a_p = 1'b1;

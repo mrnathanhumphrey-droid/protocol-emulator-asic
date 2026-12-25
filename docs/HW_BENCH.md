@@ -192,6 +192,7 @@ hardware.
 | 14 | Window bench peer | HW-7 | exist | Pico | on hand |
 | 15 | Everything again on the locked RTL (12-18): the results of record | all | | | after lock |
 | 16 | Manchester (IEEE 802.3) TX, A / B differential, 10 Mb/s and 1 Mb/s, looped (B28 `manch10` / B28b `manch1`, 12-25) | new | `test/run_manch.py`'s image unchanged (`fpga/sim/bench_progs.Manch10` / `Manch1`) | none: the DSLogic on J11 A20 + sniffer CLK | **built, sim pending**: arms `manch10`, `manch1` + must-fires `manch_thomas`, `manch_skew` (`fpga/sim/run_bench_core.py`); export, then the §9 sheet (`fpga/host/wiring.py`); judge = `capture_judge.py` `manch10` / `manch1` |
+| 17 | IRIG-B (B00x) + 1PPS from the chip, locked once to a reference PPS (B29 `irig`, 12-25) | new | `test/run_irig.py`'s engine + frame, with a 1 ms unit marker for the EDGE-PACED feed (`fpga/sim/bench_progs.IrigB`) | the Pico 2 as the reference PPS (`fpga/bench/pico/pps_source.py`, GP15 -> 330 ohm -> J11 B20) | **built, sim pending**: arms `irig_sim`, `irig_real` + must-fires `irig_short`, `irig_bad`; PEER 25 in `tb_bench_core.v`; export, then the §9 sheet; judge = `capture_judge.py` `irig`. The bench run: 3 consecutive frames (340 12:34:56 / :57 / :58), 3 PPS pulses, the lock latency, the chip-vs-Pico drift (ppm) |
 
 ## 7. Open items
 
