@@ -376,13 +376,17 @@ module contract_mon;
   //   RWISS  (ii)  an issue for y (the port leaves its scan with pl = y) decided at a scan
   //                cycle a + j where y's head is empty is untagged (pedge, the RTL's pett).
   //   RWCAP  (iii) a tagged (pedge) capture of y (P_CAP, pl = y: Lean Hit, kill or not) at a + j
-  //                meets an empty spare (l_actv[six]).
-  //                ⛔ STOPPED (12-24): the CLEAN engine breaks this field on arm2 plain1_t2
-  //                (pha 2 and 5) at j = 35, so with any window 23 + B >= 36 (B >= 13): the
-  //                lane's next FT ARM, prefetched into the spare, has its edge word slot-fetched
-  //                tagged and filed into the buffer past the valid spare (cap_tobuf), head valid,
-  //                no event of y yet. At the default B 12 the window stops at j = 34 and the run
-  //                is clean; plain1_t2 has no certified B. Not registered as a contract.
+  //                WHILE y's HEAD IS EMPTY at a + j (!hv) meets an empty spare (l_actv[six]).
+  //                Restated 12-25 (Lean RefillWinP (iii) now asks it only under an empty head,
+  //                as (ii) does): the old whole-window form broke on the CLEAN engine on arm2
+  //                plain1_t2 (pha 2 and 5) at j = 35 (B >= 13) -- the head had refilled, the
+  //                lane looped back to its FT ARM, and that ARM's edge word, slot-fetched tagged,
+  //                was filed into the buffer past the valid spare (cap_tobuf) with the head
+  //                VALID: normal operation, outside the restated field. Counted apart: rwcap /
+  //                rwtcap (all / tagged captures in a window), rwecap / rwetcap (the same with
+  //                the head empty; rwetcap is the asserted case). NOT a contract: in the
+  //                Lean the restated field (unkilled captures) is a THEOREM (K6StretchP.plain_capP,
+  //                K6PlainEmptyP.hwinE_of3P); the closures ask only (i), (ii), (iv).
   //   RWCHG  (iv)  chargeSumP y a (23 + B) <= B: a scan cycle a + j whose port goes to another
   //                lane w != y by branch 1 or the slot requester (pbr1: chargeB = L_REFILL = 4;
   //                the round robin charges nothing) adds 4. B is the image's CERTIFIED budget:
@@ -396,6 +400,7 @@ module contract_mon;
   // counts: rwe = windows opened, rwfull = ... that ran 23 + B cycles, rwbuf = windows with a
   //         buffered word at f + 1, pebuf = plain edges (all) with one, rwiss = empty-head issues
   //         for y in a window, rwcap = captures of y in a window, rwtcap = tagged ones,
+  //         rwecap / rwetcap = captures / tagged captures with y's head empty,
   //         rwchg = total charge in windows (over 23 + B), rwbs = max B* (-1: no window fit)
 `ifndef CMON_RWBMAX
 `define CMON_RWBMAX 64
@@ -404,7 +409,8 @@ module contract_mon;
   localparam integer RWLEN = 23 + RWBMAX;
   integer rwb = 12, rwb_given = 0;
   initial if ($value$plusargs("RWB=%d", rwb)) rwb_given = 1;
-  integer n_rwe = 0, n_rwfull = 0, n_rwbuf = 0, n_pebuf = 0, n_rwiss = 0, n_rwcap = 0, n_rwtcap = 0;
+  integer n_rwe = 0, n_rwfull = 0, n_rwbuf = 0, n_pebuf = 0, n_rwiss = 0, n_rwcap = 0, n_rwtcap = 0,
+          n_rwecap = 0, n_rwetcap = 0;
   integer n_rwchg = 0, n_rwbs = -1;
   integer v_rwbuf = 0, v_rwiss = 0, v_rwcap = 0, v_rwchg = 0;
   reg [NL-1:0] rw_on = {NL{1'b0}};
@@ -490,11 +496,13 @@ module contract_mon;
         if (rw_on[y2]) begin
           if (rw_j[y2] < 23 + rwb && (pst == P_CAP) && pl == y2) begin
             n_rwcap = n_rwcap + 1;
-            if (`CMON_ENG.pedge === 1'b1) begin
-              n_rwtcap = n_rwtcap + 1;
+            if (!hv[y2]) n_rwecap = n_rwecap + 1;
+            if (`CMON_ENG.pedge === 1'b1) n_rwtcap = n_rwtcap + 1;
+            if ((`CMON_ENG.pedge === 1'b1) && !hv[y2]) begin
+              n_rwetcap = n_rwetcap + 1;
               if (`CMON_ENG.l_actv[`CMON_ENG.six[y2]] === 1'b1) begin
                 v_rwcap = v_rwcap + 1;
-                $display("*** ASSERT contract_mon RWCAP: lane %0d's tagged capture (%0d) met a valid spare, %0d cycle(s) into its refill window, at %0t",
+                $display("*** ASSERT contract_mon RWCAP: lane %0d's tagged capture (%0d) with its head empty met a valid spare, %0d cycle(s) into its refill window, at %0t",
                          y2, paddr, rw_j[y2], $time);
               end
             end
@@ -579,11 +587,11 @@ module contract_mon;
     end
   end
 
-  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d pedge=%0d pedgeft=%0d pheh=%0d pheh1=%0d rwe=%0d rwfull=%0d rwbuf=%0d pebuf=%0d rwiss=%0d rwcap=%0d rwtcap=%0d rwchg=%0d rwbs=%0d dech=%0d sqv=%0d sqho=%0d ckp=%0d ckw=%0d h0=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d vrwbuf=%0d vrwiss=%0d vrwcap=%0d vrwchg=%0d vsql=%0d vwd=%0d vh0=%0d",
+  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d pedge=%0d pedgeft=%0d pheh=%0d pheh1=%0d rwe=%0d rwfull=%0d rwbuf=%0d pebuf=%0d rwiss=%0d rwcap=%0d rwtcap=%0d rwecap=%0d rwetcap=%0d rwchg=%0d rwbs=%0d dech=%0d sqv=%0d sqho=%0d ckp=%0d ckw=%0d h0=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d vrwbuf=%0d vrwiss=%0d vrwcap=%0d vrwchg=%0d vsql=%0d vwd=%0d vh0=%0d",
                  n_dec, n_cont, n_ftarm, n_eiss, n_nsw, n_nswiss, n_slot, n_second, n_hwait,
                  n_edfc, n_edft, n_raise, n_siss, n_owe, n_arm, n_armfx, n_xne, n_xnt, n_xsb,
                  n_pe, n_peft, n_pheh, n_pheh1, n_rwe, n_rwfull, n_rwbuf, n_pebuf, n_rwiss, n_rwcap,
-                 n_rwtcap, n_rwchg, n_rwbs, n_dech, n_sqv, n_sqho, n_ckp, n_ckw, n_h0,
+                 n_rwtcap, n_rwecap, n_rwetcap, n_rwchg, n_rwbs, n_dech, n_sqv, n_sqho, n_ckp, n_ckw, n_h0,
                  v_disp, v_pedge, v_pc1, v_head, v_edf, v_owe, v_cnt, v_arm,
                  v_rwbuf, v_rwiss, v_rwcap, v_rwchg, v_sql, v_wd, v_h0);
 endmodule

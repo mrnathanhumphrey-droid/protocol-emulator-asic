@@ -42,8 +42,11 @@ copy of src/pe_engine.v built here (SCRATCH_MUTANTS; ruling AC2). src/ is never 
                       parked lane halted)
   start_all_live      h0h: H0LIVE (every lane live at the run's    S_H0_HALT           H0LIVE
                       first cycle)
-  RefillWinP (iii) (RWCAP): judged, NOT a contract -- the clean RTL breaks it for B >= 13 on
-  arm2 plain1_t2 (contract_mon's note). PLAINHEAD (the old hK1): a counter, no assert.
+  RefillWinP (iii) (RWCAP): judged, NOT a contract -- a THEOREM in the Lean since 12-25
+  (K6StretchP.plain_capP / K6PlainEmptyP.hwinE_of3P: after a plain edge a tagged, unkilled
+  capture of y finds y's head valid; the closures ask only fields (i), (ii), (iv)). RWCAP checks
+  the restated form (head empty only) and stays clean. PLAINHEAD (the old hK1): a counter, no
+  assert.
 
 CLEAN (every check): no `*** ASSERT` line on any run, and each check's window non-zero on every
 image of its set (the CMON summary line's counts; the replay's rows):
@@ -58,8 +61,9 @@ image of its set (the CMON summary line's counts; the replay's rows):
   ARMRAISE  over all runs: arm > 0 (in-scope ARM captures), and the excluded captures counted
             apart and reported -- xne (ft_ne pending), xnt (ft_nt only), xsb (EN_SLOTBUF = 0):
             xne + xnt > 0 over all (the exclusion is exercised, not only stated)
-  RefillWinP over all runs: rwe > 0 (empty-head plain edges), rwiss > 0, rwcap > 0; reported:
-            rwbuf / pebuf (buffered at f + 1), rwtcap, the charge and B*
+  RefillWinP over all runs: rwe > 0 (empty-head plain edges), rwiss > 0, rwcap > 0, rwecap > 0
+            (captures with the head empty: (iii)'s scope); reported: rwbuf / pebuf (buffered at
+            f + 1), rwtcap, rwetcap (the asserted case), the charge and B*
   halts     over all runs: dech > 0 (decisions with a halted lane), sqv > 0, ckp > 0; every run:
             h0 > 0 (H0LIVE saw the start)
   K7        run_slotbuf's fcfs / usb / mask (the images built for a second fetch): second > 0
@@ -407,6 +411,8 @@ def main() -> int:
     print("CONTRACTS -- fifteen RTL contracts' test-side checks and their planted faults")
     print("=" * 78)
     only = set(a for a in sys.argv[1:] if not a.startswith("-"))
+    #: plant=NAME (repeatable): build and judge only the named plants
+    pick = set(a[len("plant="):] for a in sys.argv[1:] if a.startswith("plant="))
     probs = []
     plain_tot = {}
     tmp = tempfile.mkdtemp(prefix="pe_contracts_")
@@ -479,13 +485,14 @@ def main() -> int:
             if arm["xne"] + arm["xnt"] <= 0:
                 probs.append("ARMRAISE's exclusion never exercised: no ARM captured under a pending FT")
             sm = {k: sum(t.get(k, 0) for t in tot.values())
-                  for k in ("rwe", "rwfull", "rwbuf", "pebuf", "rwiss", "rwcap", "rwtcap", "rwchg",
+                  for k in ("rwe", "rwfull", "rwbuf", "pebuf", "rwiss", "rwcap", "rwtcap", "rwecap",
+                            "rwetcap", "rwchg",
                             "dech", "sqv", "sqho", "ckp")}
             sm["rwbs"] = max(t.get("rwbs", -1) for t in tot.values())
             sm["ckw"] = max(t.get("ckw", 0) for t in tot.values())
             print("    RefillWinP: windows %(rwe)d (full %(rwfull)d); (i) buffered at f + 1: in a "
                   "window %(rwbuf)d, at any plain edge %(pebuf)d; (ii) empty-head issues %(rwiss)d; "
-                  "(iii) captures %(rwcap)d, tagged %(rwtcap)d; (iv) charge %(rwchg)d, B* max "
+                  "(iii) captures %(rwcap)d, tagged %(rwtcap)d, head empty %(rwecap)d, both %(rwetcap)d; (iv) charge %(rwchg)d, B* max "
                   "%(rwbs)d" % sm)
             print("    halts: decisions with a halted lane %(dech)d (DISPREL's live half); requester "
                   "requests %(sqv)d, halted lane owing %(sqho)d; parked cycles %(ckp)d, watchdog "
@@ -494,6 +501,7 @@ def main() -> int:
                            ("rwfull", "RefillWinP: no window ran its 23 + B cycles"),
                            ("rwiss", "RWISS vacuous: no empty-head issue in a window"),
                            ("rwcap", "RWCAP vacuous: no capture in a window"),
+                           ("rwecap", "RWCAP vacuous: no capture in a window with the head empty"),
                            ("dech", "DISPREL's live half vacuous: no decision with a halted lane"),
                            ("sqv", "SQLIVE vacuous: no slot request"),
                            ("ckp", "WDOG vacuous: no lane parked")):
@@ -519,9 +527,8 @@ def main() -> int:
               ("S_ARM_NORAISE", "pair", "ARMRAISE", ("fcfs", "usb", "npf", "mask")),
               ("S_RW_BUFTAG", "pair", "RWBUF", ("fcfs", "usb", "npf", "mask")),
               ("S_RW_ISSTAG", "arm2", "RWISS", ("plain1_t2",)),
-              # RefillWinP (iii) (RWCAP): NO plant registered -- the item is STOPPED (12-24): the
-              # clean engine breaks the field on plain1_t2 once the window is 23 + B >= 36
-              # (contract_mon's RWCAP note); left to the Lean lane
+              # RefillWinP (iii) (RWCAP): no plant -- a theorem in the Lean since 12-25
+              # (plain_capP / hwinE_of3P); RWCAP is judged on the clean sweep in the restated form
               # (iv) judged at B = 0: plain1_t2 has no certified B (the record's reading refuses
               # it), so the clean sweep only reports its charge and B* (0 on both windows); the
               # plant is judged at that B
@@ -533,6 +540,8 @@ def main() -> int:
     if not only or "plants" in only:
         print("\n  must-fires")
         for d, b, want, names, *ex in plants:
+            if pick and d not in pick:
+                continue
             ex = ex[0] if ex else []
             top, bf = benches[b]
             mv = vv(b, d)
@@ -541,10 +550,12 @@ def main() -> int:
             else:
                 build(mv, top, bf, src, defines=[d])
             hit = None
+            tried = []
             for n in names:
                 p = imgs[(b, n)]
                 for pha in ((None,) if b == "pair" else PHA_RUNS):
                     tags, _cm = sim(bargs(b, mv, p, pha) + ex, p)
+                    tried.append((n, pha, tags, _cm))
                     if tags.get(want, 0):
                         hit = (n, pha, tags)
                         break
@@ -553,6 +564,11 @@ def main() -> int:
             print("    %-20s %-9s %s" % (d, want, ("RED on %s pha %s: %s" % hit) if hit
                                          else "*** SURVIVED on %s" % "/".join(names)))
             if not hit:
+                for ln, lp, lt, lc in tried:
+                    print("      run %s pha %s: tags %s; rwe %s rwcap %s rwtcap %s rwecap %s "
+                          "rwetcap %s rwiss %s" % (ln, lp, lt, lc.get("rwe"), lc.get("rwcap"),
+                                                    lc.get("rwtcap"), lc.get("rwecap"),
+                                                    lc.get("rwetcap"), lc.get("rwiss")))
                 probs.append("%s survived on %s (no %s)" % (d, "/".join(names), want))
 
     # ---------------------------------------------------------------- bufeng_cycle: the replay

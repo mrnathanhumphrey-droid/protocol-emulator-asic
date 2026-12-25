@@ -451,10 +451,12 @@ RTL_CONTRACTS = {
         # excluded captures counted apart) reports it -- test/run_contracts.py
         "must_fire": {"status": PRESENT, "name": "S_ARM_NORAISE"}},
     # 12-25 (R3 (g), K6PlainEmptyP.RefillWinP): the refill window after an empty-head plain edge,
-    # asked at a = f + 1 over j < 23 + B. Fields (i), (ii), (iv) are contracts here; field (iii)
-    # (a tagged capture of y meets an empty spare) is NOT: the clean RTL breaks it on arm2
-    # plain1_t2 once the window reaches j = 35 (B >= 13; the lane's next FT ARM's edge word,
-    # slot-fetched tagged, filed into the buffer past the valid spare) -- left to the Lean lane
+    # asked at a = f + 1 over j < 23 + B. Fields (i), (ii), (iv) are contracts here. Field (iii)
+    # (a tagged capture of y meets an empty spare) is NOT a premise any more: restated 12-25 to
+    # head-empty, unkilled captures, it is a theorem (K6StretchP.plain_capP, K6PlainEmptyP.
+    # hwinE_of3P), and the closures ask RefillWin3P. (The whole-window form broke on the clean RTL
+    # on arm2 plain1_t2 at j = 35, B >= 13, after the head had refilled.) contract_mon RWCAP
+    # still judges the restated form on the sweep
     "refill_buf_untagged": {
         "what": "the cycle after a plain ARM edge (arm_hit with l_armft clear, pe_engine.v l.1771 / "
                 "l.6087), the lane's buffered word, if any (l_bufv, l.3555), carries no edge tag "
@@ -463,7 +465,7 @@ RTL_CONTRACTS = {
                 "word at f + 1 (the ARM's retirement drains the buffer first), so the plant must "
                 "both tag and hold one. Must-fire: a tagged buffered word held at f + 1, caught",
         "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (i) of "
-                "K6PlainEmptyP.RefillWinP: (P a).A.X.x.buf y -> (P a).A.X.bedge y = false",
+                "K6PlainEmptyP.RefillWin3P: (P a).A.X.x.buf y -> (P a).A.X.bedge y = false",
         # PRESENT (12-25): S_RW_BUFTAG (tg_b <= 1 on every buffered capture, and no buffer ->
         # spare load), a scratch copy of pe_engine; test/contract_mon.v RWBUF -- run_contracts.py
         "must_fire": {"status": PRESENT, "name": "S_RW_BUFTAG"}},

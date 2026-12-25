@@ -152,10 +152,15 @@ empty) are `refill_buf_untagged`, `refill_issue_untagged` and
 `refill_charge_le_b`. The charge bound needs the image's certified budget B,
 so it is judged only where the image has one. No window on the test sweep
 opens on a certified image, so on the sweep that field is reported, not judged.
-The fourth field (a tagged capture of the lane meets an empty spare) is not a
-contract: the RTL breaks it on one test image once the window is 36 cycles or
-longer (B of 13 or more). The lane's next FALLTHROUGH ARM is already in the
-spare, and its edge word is filed into the buffer behind it.
+The fourth field (a tagged capture of the lane meets an empty spare) is no
+longer a premise. As first written it covered the whole window, and the RTL
+breaks it on one test image once the window is 36 cycles or longer (B of 13 or
+more), after the head has already refilled. Asked only while the head is empty,
+and only of captures that are not killed (the only ones the refill argument
+reads), it is a theorem: after a plain edge, a tagged capture of the lane that
+is not killed finds the lane's head valid (`plain_capP`). The closures now ask
+only the other three fields (`RefillWin3P`), and `hwinE_of3P` supplies the
+fourth. The test-side monitor still checks the restated form on the sweep.
 
 `usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
 bench reads the engine directly, with no change to `src/`. Over 71 runs it saw
