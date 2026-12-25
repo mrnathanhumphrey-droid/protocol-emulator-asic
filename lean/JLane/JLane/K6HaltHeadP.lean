@@ -1197,7 +1197,7 @@ theorem closeA_joint_rel_t_PSH (h0 : (𝓟 0).A.X.x.e.st = .idle)
     (hwinE : ∀ y t f, P.live y = true → (𝓟 f).pe y = true →
       (𝓟 (f + 1)).A.X.x.e.headValid y = false → f + 1 + (23 + Bc y) ≤ t →
       (∀ j, f < j → j < t → (𝓟 j).ends win y = false ∧ ftwt (𝓟 j).A.X.x.e.now y = false) →
-      RefillWinP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
+      RefillWin3P P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
         (Bc y))
     (hLe : ∀ y f, P.live y = true → (𝓟 f).pe y = true →
       (𝓟 (f + 1)).A.X.x.e.headValid y = false → 24 + Bc y ≤ (𝓟 f).rOff y + lat y (f + 1))
@@ -1240,7 +1240,9 @@ theorem closeA_joint_rel_t_PSH (h0 : (𝓟 0).A.X.x.e.st = .idle)
       (stretchR_flushP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0p hk0 hW hT)
       (stretchR_plainP_ns P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0p hk0 hW hT hpk hftA
         hftFT hnsE)
-      Bc Zc hC0 hCf hCp hwinE hLe hCe
+      Bc Zc hC0 hCf hCp
+      (hwinE_of3P P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0p hT
+        hpk hftA hftFT Bc hwinE) hLe hCe
       (hArm_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0a hW
         (armed_not_halted P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hwd0 h0 h0h) Rr hwinP))
 

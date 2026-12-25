@@ -114,8 +114,17 @@ theorem stretchR_shift (y : Lane) (a T s : Nat)
 /-- **The refill window after a plain edge** from cycle `a` (= edge + 1) with budget `B`:
 `NoSwapWinP`'s fields without the release distance -- a buffered word is not an edge word
 (`bedge`), no issue for `y` while its head is empty carries the edge tag (`pett` = the RTL's
-`pedge`), a tagged capture of `y` meets an empty spare, and the charge over `23 + B` cycles is at
-most `B` (branch_budget's B, slot charge included). -/
+`pedge`), a tagged, unkilled capture of `y` **while its head is empty** meets an empty spare, and
+the charge over `23 + B` cycles is at most `B` (branch_budget's B, slot charge included).
+
+Field (iii) is asked only while `y`'s head is empty, as (ii) is (12-25): once the head has
+refilled, the lane runs on and may loop back to an FT ARM whose edge word is captured tagged into
+the buffer behind a full spare (sim: plain1_t2, B ≥ 13, window index 35) -- normal operation, and
+the refill argument (`pc1_headP`'s `hbuf`) only reads the field under an empty head. It is asked
+only of unkilled captures: the buffer step (`buf_bad6`) reads it only through `tcB`, which is
+unkilled. In that form it is a THEOREM after a plain edge (`plain_capP`: a tagged unkilled capture
+of `y` finds `y`'s head valid), so the closures ask only `RefillWin3P` (fields (i), (ii), (iv)) and
+build the rest with `hwinE_of3P`. -/
 def RefillWinP (y : Lane) (a B : Nat) : Prop :=
   ((𝓟 a).A.X.x.buf y = true → (𝓟 a).A.X.bedge y = false) ∧
   (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
@@ -123,9 +132,53 @@ def RefillWinP (y : Lane) (a B : Nat) : Prop :=
       (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
       (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pl = y →
       pett (𝓟 (a + j)).A.X.x.e.now = false) ∧
-  (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.pedge = true → Hit y (𝓟 (a + j)).A.X.x.e →
-      (𝓟 (a + j)).A.X.x.e.spareValid y = false) ∧
+  (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
+      (𝓟 (a + j)).A.X.pedge = true → (𝓟 (a + j)).A.X.pkill = false →
+      Hit y (𝓟 (a + j)).A.X.x.e → (𝓟 (a + j)).A.X.x.e.spareValid y = false) ∧
   chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y a (23 + B) ≤ B
+
+/-- **The refill window's asked fields**: `RefillWinP` less field (iii), which `hwinE_of3P`
+proves (12-25). (i) a buffered word is not an edge word, (ii) no tagged issue for `y` while its
+head is empty, (iv) the charge over `23 + B` cycles is at most `B`. -/
+def RefillWin3P (y : Lane) (a B : Nat) : Prop :=
+  ((𝓟 a).A.X.x.buf y = true → (𝓟 a).A.X.bedge y = false) ∧
+  (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
+      (𝓟 (a + j)).A.X.x.e.pst = .scan →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pl = y →
+      pett (𝓟 (a + j)).A.X.x.e.now = false) ∧
+  chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y a (23 + B) ≤ B
+
+/-- **RefillWinP's field (iii) proved** (12-25): after a plain edge of `y` at `f` with no event of
+`y` on `(f, t)`, a tagged, unkilled capture of `y` finds `y`'s head valid (`plain_capP`), so under
+an empty head there is none, and the field holds vacuously. The closures' `hwinE` is built from
+`RefillWin3P`. -/
+theorem hwinE_of3P (h0 : (𝓟 0).A.X.x.e.st = .idle) (h0p : B0.A.X.x.e.pst = .scan)
+    (hT : ∀ y j, P.live y = true →
+      TagRun P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y j)
+    (hpk : ∀ n l, (𝓟 n).parks isPark l = false)
+    (hftA : ∀ y j, P.live y = true → ftwt (𝓟 j).A.X.x.e.now y = true →
+      (𝓟 j).A.arms P isArm y = true)
+    (hftFT : ∀ y j, P.live y = true → ftwt (𝓟 j).A.X.x.e.now y = true →
+      isFT (𝓟 j).A.X.base = true)
+    (Bc : Lane → Nat)
+    (hwinE3 : ∀ y t f, P.live y = true → (𝓟 f).pe y = true →
+      (𝓟 (f + 1)).A.X.x.e.headValid y = false → f + 1 + (23 + Bc y) ≤ t →
+      (∀ j, f < j → j < t → (𝓟 j).ends win y = false ∧ ftwt (𝓟 j).A.X.x.e.now y = false) →
+      RefillWin3P P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
+        (Bc y)) :
+    ∀ y t f, P.live y = true → (𝓟 f).pe y = true →
+      (𝓟 (f + 1)).A.X.x.e.headValid y = false → f + 1 + (23 + Bc y) ≤ t →
+      (∀ j, f < j → j < t → (𝓟 j).ends win y = false ∧ ftwt (𝓟 j).A.X.x.e.now y = false) →
+      RefillWinP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
+        (Bc y) := by
+  intro y t f hy hpe he1 hfit hev
+  obtain ⟨h1, h2, h4⟩ := hwinE3 y t f hy hpe he1 hfit hev
+  refine ⟨h1, h2, fun j hj hh hp hk hH => ?_, h4⟩
+  have hv := plain_capP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
+    h0 h0p hT hpk hftA hftFT y t f hy hpe hev (f + 1 + j) (by omega) (by omega) hH.1 hH.2 hp hk
+  rw [hh] at hv
+  cases hv
 
 /-- **The refill after an empty-head plain edge**: the refill window from `f + 1`, inside a
 no-event stretch, puts a valid head at some `f + 1 + c`, `c ≤ 23 + B` (`pc1_headP`). -/
@@ -562,7 +615,7 @@ theorem closeA_joint_rel_t_PSE (h0 : (𝓟 0).A.X.x.e.st = .idle)
     (hwinE : ∀ y t f, P.live y = true → (𝓟 f).pe y = true →
       (𝓟 (f + 1)).A.X.x.e.headValid y = false → f + 1 + (23 + Bc y) ≤ t →
       (∀ j, f < j → j < t → (𝓟 j).ends win y = false ∧ ftwt (𝓟 j).A.X.x.e.now y = false) →
-      RefillWinP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
+      RefillWin3P P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
         (Bc y))
     (hLe : ∀ y f, P.live y = true → (𝓟 f).pe y = true →
       (𝓟 (f + 1)).A.X.x.e.headValid y = false → 24 + Bc y ≤ (𝓟 f).rOff y + lat y (f + 1))
@@ -608,7 +661,9 @@ theorem closeA_joint_rel_t_PSE (h0 : (𝓟 0).A.X.x.e.st = .idle)
         hk0 hW hT)
       (stretchR_plainP_ns P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
         h0 h0p hk0 hW hT hpk hftA hftFT hnsE)
-      Bc Zc hC0 hCf hCp hwinE hLe hCe
+      Bc Zc hC0 hCf hCp
+      (hwinE_of3P P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0p hT
+        hpk hftA hftFT Bc hwinE) hLe hCe
       (hArm_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0a
         hW (fun n l _ => hnh n l) Rr hwinP))
 
@@ -619,6 +674,7 @@ end
 #print axioms runP_ts_step_q
 #print axioms noWB_plain_empty
 #print axioms stretchR_shift
+#print axioms hwinE_of3P
 #print axioms plain_refillP
 #print axioms plain_empty_noneP
 #print axioms plain_restart_atP

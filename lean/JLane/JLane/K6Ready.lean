@@ -156,7 +156,7 @@ free (so not the buffer), and a tagged capture finds the spare empty (`hsp`), so
 into the spare, not the buffer. -/
 theorem buf_bad6 (X : EngBK) (y : Lane) (hh : X.x.e.headValid y = false)
     (hb : X.x.buf y = false) (hfl : fl y = false)
-    (hsp : X.pedge = true → Hit y X.x.e → X.x.e.spareValid y = false) :
+    (hsp : X.pedge = true → X.pkill = false → Hit y X.x.e → X.x.e.spareValid y = false) :
     (stepBK6 P win usb sreq ftw fl tm pet k X).x.buf y = false := by
   rw [z_buf, hfl]
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -169,8 +169,8 @@ theorem buf_bad6 (X : EngBK) (y : Lane) (hh : X.x.e.headValid y = false)
     · rfl
     · exfalso
       simp only [EngBK.tcB, Bool.and_eq_true, decide_eq_true_eq] at h
-      obtain ⟨hl, ⟨⟨⟨⟨hc, hpe⟩, -⟩, -⟩, hs⟩⟩ := h
-      have := hsp hpe ⟨hc, hl.symm⟩
+      obtain ⟨hl, ⟨⟨⟨⟨hc, hpe⟩, hk⟩, -⟩, hs⟩⟩ := h
+      have := hsp hpe (by simpa using hk) ⟨hc, hl.symm⟩
       rw [← hl, this] at hs
       exact Bool.noConfusion hs
   rw [hcb, htb]
@@ -398,7 +398,7 @@ theorem buf_badT6 (ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : Eng
     (hsp : A.X.pedge = true → Hit y A.X.x.e → A.X.x.e.spareValid y = false) :
     (stepBT6 P win usb sreq isArm edge ftw pet k A).X.x.buf y = false := by
   rw [stepBT6_buf]
-  exact buf_bad6 P _ usb sreq _ _ _ _ _ A.X y hh hb hfl hsp
+  exact buf_bad6 P _ usb sreq _ _ _ _ _ A.X y hh hb hfl (fun hp _ hH => hsp hp hH)
 
 theorem cleanT6 (ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (A : EngBA) (hW : Wf6 A.X)
     (y : Lane) (hfl : A.ends win y = false) (hC : Clean A.X y)

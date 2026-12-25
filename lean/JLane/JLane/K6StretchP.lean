@@ -859,6 +859,85 @@ theorem stretchR_plainP_ns (h0 : (𝓟 0).A.X.x.e.st = .idle) (h0p : B0.A.X.x.e.
     (f + 1) hns1 n (fun j h1 h2 => ⟨hW j, hnfE j (by omega) (by omega),
       hnwE j (by omega) (by omega), hcq j (by omega) (by omega)⟩)
 
+/-- **A tagged, unkilled capture of `y` after its plain edge finds `y`'s head valid** (the `hcq`
+of `stretchR_plainP_ns`, standing alone): after a plain edge of `y` at `f`, with no event of `y` on
+`(f, t)`, a capture of `y` at `j ∈ (f, t)` that carries the edge tag and is not killed has `y`'s
+head valid (`capW_runP`; the edge cycle and the one before it carry no flush and no FT writeback
+of `y`: `hpk`, `hftA`, `hftFT`). Used for RefillWinP's field (iii) (12-25), which therefore holds
+vacuously under an empty head. -/
+theorem plain_capP (h0 : (𝓟 0).A.X.x.e.st = .idle) (h0p : B0.A.X.x.e.pst = .scan)
+    (hT : ∀ y j, P.live y = true →
+      TagRun P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y j)
+    (hpk : ∀ n l, (𝓟 n).parks isPark l = false)
+    (hftA : ∀ y j, P.live y = true → ftwt (𝓟 j).A.X.x.e.now y = true →
+      (𝓟 j).A.arms P isArm y = true)
+    (hftFT : ∀ y j, P.live y = true → ftwt (𝓟 j).A.X.x.e.now y = true →
+      isFT (𝓟 j).A.X.base = true) :
+    ∀ y t f, P.live y = true → (𝓟 f).pe y = true →
+      (∀ j, f < j → j < t → (𝓟 j).ends win y = false ∧ ftwt (𝓟 j).A.X.x.e.now y = false) →
+      ∀ j, f < j → j < t → (𝓟 j).A.X.x.e.pst = .cap → (𝓟 j).A.X.x.e.pl = y →
+        (𝓟 j).A.X.pedge = true → (𝓟 j).A.X.pkill = false →
+        (𝓟 j).A.X.x.e.headValid y = true := by
+  intro y t f hy hpe hq
+  have hRun := isRun_runBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
+  have ha : (𝓟 f).A.armed y = true := by
+    have h := hpe
+    unfold EngBP.pe EngBA.hit at h
+    simp only [Bool.and_eq_true] at h
+    exact h.1.1
+  have hft0 : (𝓟 f).ft y = false := by
+    have h := hpe
+    unfold EngBP.pe at h
+    simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
+    exact h.2
+  have hnfE : ∀ j, f ≤ j + 1 → j < t → (𝓟 j).fl win y = false := by
+    intro j h1 h2
+    rcases Nat.lt_or_ge j f with hl | hl
+    · obtain rfl : f = j + 1 := by omega
+      obtain ⟨hh, htm⟩ := runP_ends_false P win usb sreq isArm edge isFT offW ntW isPark hdW _ hRun y
+        j ha
+      apply flP_of_ends
+      unfold EngBP.ends
+      rw [hh, htm]
+      rfl
+    · rcases Nat.eq_or_lt_of_le hl with he | hl
+      · subst he; exact pe_not_fl _ win y hpe
+      · exact flP_of_ends _ win y (hq j hl h2).1
+  have hnwE : ∀ j, f ≤ j + 1 → j < t → ftwt (𝓟 j).A.X.x.e.now y = false := by
+    intro j h1 h2
+    rcases Nat.lt_or_ge j f with hl | hl
+    · obtain rfl : f = j + 1 := by omega
+      cases hw : ftwt (𝓟 j).A.X.x.e.now y
+      · rfl
+      · exfalso
+        have hm := hftA y j hy hw
+        have hF := hftFT y j hy hw
+        have h1 : (𝓟 (j + 1)).ft y = isFT (𝓟 j).A.X.base := by
+          rw [runBPR6_succ]
+          show (if (𝓟 j).parks isPark y = true then false
+            else if (𝓟 j).A.arms P isArm y = true then isFT (𝓟 j).A.X.base else (𝓟 j).ft y) = _
+          rw [hpk j y, hm]
+          rfl
+        rw [h1, hF] at hft0
+        cases hft0
+    · rcases Nat.eq_or_lt_of_le hl with he | hl
+      · subst he
+        cases hw : ftwt (𝓟 f).A.X.x.e.now y
+        · rfl
+        · exfalso
+          have hm := hftA y f hy hw
+          unfold EngBA.arms at hm
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hm
+          have := runP_armed_wb P win usb sreq isArm edge isFT offW ntW isPark hdW _ hRun h0 y f
+            ⟨hm.1.1.1, hm.1.1.2.symm⟩
+          rw [ha] at this
+          cases this
+      · exact (hq j hl h2).2
+  exact fun j h1 h2 hc hl hp hk => (capW_runP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt
+    ftwt pett kt B0 h0p y j (fun i _ _ => hT y i hy)
+    (fun i h3 h4 => hnfE i (by omega) (by omega)) (fun i h3 h4 => hnwE i (by omega) (by omega))
+    hc hl hp hk).2
+
 /-- **`hSp` discharged with `hK1`**: `stretchR_plainP_ns` with `ns` at `f + 1` from the head
 valid there (`head_plain_edge1` from `hK1`). NOTE (sim, 12-24): `hK1` is FALSE on the RTL by two
 mechanisms (post-ARM word captured on the edge's own clock; FT-timeout fallthrough to a plain ARM
@@ -907,6 +986,7 @@ end run
 #print axioms stretchR_firstP
 #print axioms stretchR_flushP
 #print axioms stretchR_plainP_ns
+#print axioms plain_capP
 #print axioms stretchR_plainP
 
 end JLane

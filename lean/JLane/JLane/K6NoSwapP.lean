@@ -103,7 +103,8 @@ theorem buf_loadR (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane)
 
 theorem buf_badR (n : Nat) (y : Lane) (hh : (𝓟 n).A.X.x.e.headValid y = false)
     (hb : (𝓟 n).A.X.x.buf y = false) (hfl : (𝓟 n).fl win y = false)
-    (hsp : (𝓟 n).A.X.pedge = true → Hit y (𝓟 n).A.X.x.e → (𝓟 n).A.X.x.e.spareValid y = false) :
+    (hsp : (𝓟 n).A.X.pedge = true → (𝓟 n).A.X.pkill = false → Hit y (𝓟 n).A.X.x.e →
+      (𝓟 n).A.X.x.e.spareValid y = false) :
     (𝓟 (n + 1)).A.X.x.buf y = false := by
   rw [runBPR6_succ, stP_buf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
   exact buf_bad6 P _ usb sreq _ _ _ _ _ _ y hh hb hfl hsp
@@ -196,7 +197,8 @@ theorem pc1_headP (y : Lane) (hy : P.live y = true) (a B : Nat)
       (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
       (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pl = y →
       pett (𝓟 (a + j)).A.X.x.e.now = false)
-    (hsp : ∀ j, j < 23 + B → (𝓟 (a + j)).A.X.pedge = true → Hit y (𝓟 (a + j)).A.X.x.e →
+    (hsp : ∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
+      (𝓟 (a + j)).A.X.pedge = true → (𝓟 (a + j)).A.X.pkill = false → Hit y (𝓟 (a + j)).A.X.x.e →
       (𝓟 (a + j)).A.X.x.e.spareValid y = false)
     (hB : chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y a
       (23 + B) ≤ B) :
@@ -223,7 +225,7 @@ theorem pc1_headP (y : Lane) (hy : P.live y = true) (a B : Nat)
     | succ c ih =>
       intro hc
       exact buf_badR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
-        (a + c) y (hE' c (by omega)) (ih (by omega)) (hfl c (by omega)) (hsp c (by omega))
+        (a + c) y (hE' c (by omega)) (ih (by omega)) (hfl c (by omega)) (hsp c (by omega) (hE' c (by omega)))
   have hgood : ∀ c, c < 23 + B → Clean (𝓟 (a + c)).A.X y → ¬Hit y (𝓟 (a + c)).A.X.x.e := by
     intro c hc hC hH
     obtain ⟨hpe, hk0⟩ := hC (by rw [hH.1]; decide) hH.2
@@ -364,7 +366,7 @@ theorem hNS_of_winP (h0 : (𝓟 0).A.X.x.e.st = .idle) (hW : ∀ j, Wf6 (𝓟 j)
       omega
     obtain ⟨c, hc, hv⟩ := pc1_headP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett
       kt B0 y hy (x + 1) B (fun j hj => hah _ y (harm _ (by omega) (by omega))) (fun j _ => hW _)
-      (fun j hj => flP_of_ends _ win y (hend _ (by omega) (by omega))) hh hb0 hpet hsp hB
+      (fun j hj => flP_of_ends _ win y (hend _ (by omega) (by omega))) hh hb0 hpet (fun j hj _ hp _ hH => hsp j hj hp hH) hB
     exact ⟨x + 1 + c, by omega, by omega, hv⟩
 
 /-- **`hhead_P`'s armed half from the arming windows** on the RTL run: `hArm_of_NS` with `hNS`
