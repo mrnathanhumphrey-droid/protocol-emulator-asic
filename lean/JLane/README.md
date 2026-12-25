@@ -122,10 +122,13 @@ The closures of record rest on these 16 contracts:
 | `slot_below_usb_rx` | Only USB receive outranks the slot. | present: `M_SLOT_OVER_USB` (and `M_SLOT_BELOW_BR1`), caught by the engine's SLOTUSB assertion |
 | `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | present: `M_SLOT_PAST_NPF`, caught by the engine's SLOTNPF assertion |
 
-Across all 32 contracts in the file, every must-fire is present. The nine
+Across all 38 contracts in the file, every must-fire is present. The fifteen
 contracts that had no RTL-side check of their own (`K7`, `disp_released_only`,
 `pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`, the D* work's
-`edf_order` and `slot_owe`, and `slot_traffic_iff_arm`) are checked by
+`edf_order` and `slot_owe`, `slot_traffic_iff_arm`, and the premises of the
+halt-aware closure `closeA_joint_rel_t_PSH`: `refill_buf_untagged`,
+`refill_issue_untagged`, `refill_charge_le_b`, `slot_req_live`,
+`no_watchdog_fire` and `start_all_live`) are checked by
 `test/run_contracts.py`: a monitor beside the bench (`test/contract_mon.v`) or
 the K6 model replay, each with a planted fault built into a scratch copy of the
 engine (or, for `disp_released_only`, forced from the monitor), with no change
@@ -139,6 +142,20 @@ raises nothing, and an ARM captured while an FT ARM's edge or timeout word is
 still owed gets no slot request. That second exclusion is where a plain ARM's
 head can be empty at its edge (the hK1 work). The "only if" half (only an ARM
 capture raises) is `slot_owe` and `issue_at_capture`.
+
+The premises of `closeA_joint_rel_t_PSH` (K6HaltHeadP) map to the RTL as follows.
+`hwinH` (the scheduler never names a halted lane) is the live half of
+`disp_released_only`, with its own planted fault. `hsqH`, `hwd0` and `h0h` are
+`slot_req_live`, `no_watchdog_fire` and `start_all_live`. Three of the four
+fields of `RefillWinP` (the refill window after a plain edge whose head is
+empty) are `refill_buf_untagged`, `refill_issue_untagged` and
+`refill_charge_le_b`. The charge bound needs the image's certified budget B,
+so it is judged only where the image has one. No window on the test sweep
+opens on a certified image, so on the sweep that field is reported, not judged.
+The fourth field (a tagged capture of the lane meets an empty spare) is not a
+contract: the RTL breaks it on one test image once the window is 36 cycles or
+longer (B of 13 or more). The lane's next FALLTHROUGH ARM is already in the
+spare, and its edge word is filed into the buffer behind it.
 
 `usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
 bench reads the engine directly, with no change to `src/`. Over 71 runs it saw

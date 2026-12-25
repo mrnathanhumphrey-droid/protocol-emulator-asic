@@ -1,4 +1,4 @@
-// contract_mon.v -- NINE RTL CONTRACTS, WATCHED FROM THE TEST SIDE (12-24; model/rtl_contracts.py)
+// contract_mon.v -- RTL CONTRACTS, WATCHED FROM THE TEST SIDE (12-24; model/rtl_contracts.py)
 //
 // A second top-level beside a bench (iverilog -s <tb> -s contract_mon), reading the engine
 // hierarchically through `CMON_ENG` (the runner passes -DCMON_ENG=<tb>.dut.u_eng), so no bench
@@ -25,6 +25,9 @@
 //
 //   EDFORDER / SLOTOWE / SLOTCNT  edf_order and slot_owe (a2/dstar): see their block below.
 //   ARMRAISE  slot_traffic_iff_arm (its "if" half, the true form): see its block below.
+//   PLAINHEAD plain_edge_head (the old Lean hK1): a COUNTER now, not an assert; see its block.
+//   RWBUF / RWISS / RWCAP / RWCHG  RefillWinP's four fields (Lean hwinE): see their block.
+//   SQLIVE / WDOG / H0LIVE  the halt premises hsqH / hwd0 / h0h (hwinH = DISPREL): their block.
 //
 // NON-VACUITY: one summary line at the end of every run,
 //   CMON dec=<n> cont=<n> ftarm=<n> eiss=<n> nsw=<n> nswiss=<n> slot=<n> second=<n> hwait=<n>
@@ -330,8 +333,257 @@ module contract_mon;
     end
   end
 
-  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d",
+  // ======================================================================== (12-24, hK1)
+  // PLAINHEAD plain_edge_head -- A COUNTER, NOT AN ASSERT (12-24). The Lean premise hK1 (a live
+  //           lane's head valid at its PLAIN edge) was FALSE on the RTL (this clause, as an
+  //           assert, fired: corpus_all5 lane 4 now 14268, the post-ARM word captured at the
+  //           edge's own clock; arm2 plain1_t2 lane 0 at both of its plain edges, head empty at
+  //           f and f + 1). hK1 is gone from the Lean (K6PlainEmptyP: an empty head at a plain
+  //           edge is handled, its refill window RefillWinP below), so this block only COUNTS.
+  //           A plain edge = arm_hit with the FALLTHROUGH latch l_armft clear, a live lane (the
+  //           edge the RTL takes with no flush, the spare kept); sampled at the state before the
+  //           edge's step.
+  // counts: pedge = plain edges of live lanes, pedgeft = FT edges (the other side),
+  //         pheh = plain edges with an empty head (in that cycle), pheh1 = ... still empty the
+  //         next cycle (the RefillWinP case; the rest are the tight case, the word captured at
+  //         the edge's own clock)
+  integer n_pe = 0, n_peft = 0, n_pheh = 0, n_pheh1 = 0, j;
+  reg [NL-1:0] pe_q = {NL{1'b0}}, pe_eh = {NL{1'b0}};
+  always @(negedge `CMON_ENG.clk) begin
+    if (go)
+      for (j = 0; j < NL; j = j + 1) begin
+        if (pe_eh[j] && !hv[j]) n_pheh1 = n_pheh1 + 1;
+        pe_q[j] = 1'b0; pe_eh[j] = 1'b0;
+        if (live[j] && (`CMON_ENG.arm_hit[j] === 1'b1)) begin
+          if (`CMON_ENG.l_armft[j] === 1'b1) n_peft = n_peft + 1;
+          else begin
+            n_pe = n_pe + 1;
+            pe_q[j] = 1'b1;
+            if (!hv[j]) begin n_pheh = n_pheh + 1; pe_eh[j] = 1'b1; end
+          end
+        end
+      end
+    else begin pe_q = {NL{1'b0}}; pe_eh = {NL{1'b0}}; end
+  end
+
+  // ======================================================================== (12-24, R3 (g))
+  // RefillWinP (K6PlainEmptyP.lean:119, premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH):
+  //   asked at a = f + 1 after a PLAIN edge of y at f (pe = hit & !ft) whose head is EMPTY at
+  //   f + 1, over j < 23 + B, the window inside y's no-event stretch. Four fields:
+  //   RWBUF  (i)   buf(a) -> !bedge(a): y's buffered word (l_bufv) at f + 1 carries no edge tag
+  //                (tg_b). Judged at f + 1 of EVERY plain edge (stronger than the Lean, which
+  //                asks it only for the empty-head ones; counted apart: rwbuf / pebuf).
+  //   RWISS  (ii)  an issue for y (the port leaves its scan with pl = y) decided at a scan
+  //                cycle a + j where y's head is empty is untagged (pedge, the RTL's pett).
+  //   RWCAP  (iii) a tagged (pedge) capture of y (P_CAP, pl = y: Lean Hit, kill or not) at a + j
+  //                meets an empty spare (l_actv[six]).
+  //                ⛔ STOPPED (12-24): the CLEAN engine breaks this field on arm2 plain1_t2
+  //                (pha 2 and 5) at j = 35, so with any window 23 + B >= 36 (B >= 13): the
+  //                lane's next FT ARM, prefetched into the spare, has its edge word slot-fetched
+  //                tagged and filed into the buffer past the valid spare (cap_tobuf), head valid,
+  //                no event of y yet. At the default B 12 the window stops at j = 34 and the run
+  //                is clean; plain1_t2 has no certified B. Not registered as a contract.
+  //   RWCHG  (iv)  chargeSumP y a (23 + B) <= B: a scan cycle a + j whose port goes to another
+  //                lane w != y by branch 1 or the slot requester (pbr1: chargeB = L_REFILL = 4;
+  //                the round robin charges nothing) adds 4. B is the image's CERTIFIED budget:
+  //                given as +RWB=<B> by the runner where the record has one, and only then
+  //                asserted. Always reported: the charge, and B* = the least B <= RWBMAX with
+  //                charge over 23 + B cycles <= B (the B the window would need), per window.
+  //   The window closes early at an event of y (the Lean asks RefillWinP only when the whole
+  //   window is event-free): an edge of y (arm_hit), its timeout pick, its edge flush, an FT
+  //   arming of y (l_armed & l_armft: the FT writeback, seen one cycle on), a halt, a reset.
+  //   (ii) / (iii) are judged on j < 23 + B (B = +RWB, else RWBDEF = 12, the record's largest).
+  // counts: rwe = windows opened, rwfull = ... that ran 23 + B cycles, rwbuf = windows with a
+  //         buffered word at f + 1, pebuf = plain edges (all) with one, rwiss = empty-head issues
+  //         for y in a window, rwcap = captures of y in a window, rwtcap = tagged ones,
+  //         rwchg = total charge in windows (over 23 + B), rwbs = max B* (-1: no window fit)
+`ifndef CMON_RWBMAX
+`define CMON_RWBMAX 64
+`endif
+  localparam integer RWBMAX = `CMON_RWBMAX;
+  localparam integer RWLEN = 23 + RWBMAX;
+  integer rwb = 12, rwb_given = 0;
+  initial if ($value$plusargs("RWB=%d", rwb)) rwb_given = 1;
+  integer n_rwe = 0, n_rwfull = 0, n_rwbuf = 0, n_pebuf = 0, n_rwiss = 0, n_rwcap = 0, n_rwtcap = 0;
+  integer n_rwchg = 0, n_rwbs = -1;
+  integer v_rwbuf = 0, v_rwiss = 0, v_rwcap = 0, v_rwchg = 0;
+  reg [NL-1:0] rw_on = {NL{1'b0}};
+  integer      rw_j  [0:NL-1];
+  integer      rw_c  [0:NL-1][0:RWLEN-1];   // the charge at each window index
+  reg [NL-1:0] rw_hve = {NL{1'b0}};         // y's head was empty last cycle (the scan's state)
+  reg [NL-1:0] rw_onq = {NL{1'b0}};         // y's window was open last cycle, judged index rw_jq
+  integer      rw_jq [0:NL-1];
+  reg [2:0]    rw_pstq = 3'd7;
+  integer y2, q, bs, csum, ln;
+  // the plain edges of the previous cycle (the PLAINHEAD block's pe_q, one cycle on)
+  reg [NL-1:0] pe_q1 = {NL{1'b0}};
+  always @(posedge `CMON_ENG.clk) pe_q1 <= pe_q;
+
+  // close y's window: its B* and, with a given B, the charge judge
+  task rw_close(input integer yy);
+    begin
+      ln = rw_j[yy];
+      bs = -1;
+      csum = 0;
+      for (q = 0; q < 23 && q < ln; q = q + 1) csum = csum + rw_c[yy][q];
+      for (q = 0; q <= RWBMAX && bs < 0 && 23 + q <= ln; q = q + 1) begin
+        if (csum <= q) bs = q;
+        else if (23 + q < RWLEN) csum = csum + rw_c[yy][23 + q];
+      end
+      if (bs > n_rwbs) n_rwbs = bs;
+      if (ln >= 23 + rwb) begin
+        n_rwfull = n_rwfull + 1;
+        csum = 0;
+        for (q = 0; q < 23 + rwb; q = q + 1) csum = csum + rw_c[yy][q];
+        n_rwchg = n_rwchg + csum;
+        if (rwb_given && csum > rwb) begin
+          v_rwchg = v_rwchg + 1;
+          $display("*** ASSERT contract_mon RWCHG: lane %0d's refill window after an empty-head plain edge carried charge %0d over %0d cycles, above its certified B %0d, at %0t",
+                   yy, csum, 23 + rwb, rwb, $time);
+        end
+      end
+      rw_on[yy] = 1'b0;
+    end
+  endtask
+
+  always @(negedge `CMON_ENG.clk) begin
+    if (`CMON_ENG.rst_n !== 1'b1) begin
+      rw_on = {NL{1'b0}}; rw_onq = {NL{1'b0}}; rw_hve = {NL{1'b0}};
+    end else if (go) begin
+      for (y2 = 0; y2 < NL; y2 = y2 + 1) begin
+        // ---- (ii) / (iv): the port's step decided at last cycle's scan (state a + rw_jq)
+        if (rw_onq[y2] && (rw_pstq == P_SCAN) && (pst == P_REQ)) begin
+          if (pl == y2 && rw_hve[y2] && rw_jq[y2] < 23 + rwb) begin
+            n_rwiss = n_rwiss + 1;
+            if (`CMON_ENG.pedge === 1'b1) begin
+              v_rwiss = v_rwiss + 1;
+              $display("*** ASSERT contract_mon RWISS: lane %0d's fetch (%0d) issued tagged with its head empty, %0d cycle(s) into its refill window, at %0t",
+                       y2, paddr, rw_jq[y2], $time);
+            end
+          end
+          if (pl != y2 && (`CMON_ENG.pbr1 === 1'b1) && rw_on[y2]) rw_c[y2][rw_jq[y2]] = 4;
+        end
+        // ---- the window's events close it (no judge of this cycle)
+        if (rw_on[y2] && ((`CMON_ENG.arm_hit[y2] === 1'b1) || (tmo && win == y2) || (efl[y2] === 1'b1) ||
+                          (armd[y2] && (`CMON_ENG.l_armft[y2] === 1'b1)) || !live[y2]))
+          rw_close(y2);
+        // ---- open: f + 1 of a plain edge at f (pe_q1: the PLAINHEAD block's pe_q, one cycle on)
+        if (pe_q1[y2]) begin
+          if (`CMON_ENG.l_bufv[y2] === 1'b1) begin
+            n_pebuf = n_pebuf + 1;
+            if (!hv[y2]) n_rwbuf = n_rwbuf + 1;
+            if (`CMON_ENG.tg_b[y2] === 1'b1) begin
+              v_rwbuf = v_rwbuf + 1;
+              $display("*** ASSERT contract_mon RWBUF: lane %0d's buffered word carries the edge tag the cycle after its plain edge (head %0s), at %0t",
+                       y2, hv[y2] ? "valid" : "empty", $time);
+            end
+          end
+          if (!hv[y2] && live[y2] && !rw_on[y2]) begin
+            n_rwe = n_rwe + 1;
+            rw_on[y2] = 1'b1;
+            rw_j[y2] = 0;
+            for (q = 0; q < RWLEN; q = q + 1) rw_c[y2][q] = 0;
+          end
+        end
+        // ---- (iii) at state a + j
+        rw_onq[y2] = 1'b0;
+        if (rw_on[y2]) begin
+          if (rw_j[y2] < 23 + rwb && (pst == P_CAP) && pl == y2) begin
+            n_rwcap = n_rwcap + 1;
+            if (`CMON_ENG.pedge === 1'b1) begin
+              n_rwtcap = n_rwtcap + 1;
+              if (`CMON_ENG.l_actv[`CMON_ENG.six[y2]] === 1'b1) begin
+                v_rwcap = v_rwcap + 1;
+                $display("*** ASSERT contract_mon RWCAP: lane %0d's tagged capture (%0d) met a valid spare, %0d cycle(s) into its refill window, at %0t",
+                         y2, paddr, rw_j[y2], $time);
+              end
+            end
+          end
+          rw_onq[y2] = 1'b1;
+          rw_jq[y2] = rw_j[y2];
+          rw_j[y2] = rw_j[y2] + 1;
+          if (rw_j[y2] >= RWLEN) rw_close(y2);
+        end
+        rw_hve[y2] = !hv[y2];
+      end
+    end
+    rw_pstq = pst;
+  end
+
+  // ======================================================================== (12-24, R4)
+  // The halt premises of K6HaltHeadP.closeA_joint_rel_t_PSH. Every lane the header loads is set
+  // live (pe_engine.v l.4420), so a lane not live after the start is HALTED (Lean halt).
+  //   hwinH -- the scheduler never names a halted lane: disp_released_only's DISPREL (winner
+  //            live, at every ck_dec & dec_v cycle, which includes the timeout picks) -- counted
+  //            here: dech = decision cycles with some lane halted.
+  //   SQLIVE hsqH -- the slot requester never names a halted lane: whenever the FCFS requester
+  //            holds a request (sq_v), its lane sq_w is live (pe_engine sq_ok l.3592 gates
+  //            l_live). counts: sqv = cycles with a request, sqho = cycles where a halted lane
+  //            owes slot words with its head valid and no buffered word (where the gate matters).
+  //   WDOG   hwd0 -- the stretch watchdog never fires (it halts only a lane under l_ckpark,
+  //            l.6041-6051, raising clk_stretch_err): no rise of clk_stretch_err and no lane
+  //            leaving live while parked. counts: ckp = cycles with a lane parked, ckw = the
+  //            largest watchdog count seen.
+  //   H0LIVE h0h -- no lane halted at cycle 0: at the run's first cycle (go rising after the
+  //            header) every lane is live. counts: h0 = runs checked.
+  integer n_dech = 0, n_sqv = 0, n_sqho = 0, n_ckp = 0, n_ckw = 0, n_h0 = 0;
+  integer v_sql = 0, v_wd = 0, v_h0 = 0, h;
+  reg go_q = 1'b0, cse_q = 1'b0;
+  reg [NL-1:0] live_q = {NL{1'b0}}, ckp_q = {NL{1'b0}};
+  always @(negedge `CMON_ENG.clk) begin
+    if (`CMON_ENG.rst_n !== 1'b1) begin
+      go_q = 1'b0; cse_q = 1'b0;
+    end else begin
+      if (go && !go_q) begin
+        n_h0 = n_h0 + 1;
+        if (live !== {NL{1'b1}}) begin
+          v_h0 = v_h0 + 1;
+          $display("*** ASSERT contract_mon H0LIVE: at the run's first cycle lane(s) %b are not live (halted at cycle 0), at %0t",
+                   ~live, $time);
+        end
+      end
+      if (go) begin
+        if (dec && (live !== {NL{1'b1}})) n_dech = n_dech + 1;
+        if (`CMON_ENG.sq_v === 1'b1) begin
+          n_sqv = n_sqv + 1;
+          if (!live[`CMON_ENG.sq_w]) begin
+            v_sql = v_sql + 1;
+            $display("*** ASSERT contract_mon SQLIVE: the slot requester names halted lane %0d, at %0t",
+                     `CMON_ENG.sq_w, $time);
+          end
+        end
+        for (h = 0; h < NL; h = h + 1)
+          if (!live[h] && (`CMON_ENG.sq_n[h] != 2'd0) && hv[h] && (`CMON_ENG.l_bufv[h] !== 1'b1)) begin
+            n_sqho = n_sqho + 1; h = NL;
+          end
+        for (h = 0; h < NL; h = h + 1) begin
+          if (`CMON_ENG.l_ckpark[h] === 1'b1) begin
+            n_ckp = n_ckp + 1;
+            if (`CMON_ENG.l_ckwdog[h] > n_ckw) n_ckw = `CMON_ENG.l_ckwdog[h];
+          end
+          if (go_q && ckp_q[h] && live_q[h] && !live[h]) begin
+            v_wd = v_wd + 1;
+            $display("*** ASSERT contract_mon WDOG: lane %0d halted while parked (the stretch watchdog fired), at %0t",
+                     h, $time);
+          end
+        end
+        if ((`CMON_ENG.clk_stretch_err === 1'b1) && !cse_q) begin
+          v_wd = v_wd + 1;
+          $display("*** ASSERT contract_mon WDOG: clk_stretch_err rose (the stretch watchdog fired), at %0t", $time);
+        end
+      end
+      cse_q = (`CMON_ENG.clk_stretch_err === 1'b1);
+      go_q = go;
+      live_q = live;
+      for (h = 0; h < NL; h = h + 1) ckp_q[h] = (`CMON_ENG.l_ckpark[h] === 1'b1);
+    end
+  end
+
+  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d pedge=%0d pedgeft=%0d pheh=%0d pheh1=%0d rwe=%0d rwfull=%0d rwbuf=%0d pebuf=%0d rwiss=%0d rwcap=%0d rwtcap=%0d rwchg=%0d rwbs=%0d dech=%0d sqv=%0d sqho=%0d ckp=%0d ckw=%0d h0=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d vrwbuf=%0d vrwiss=%0d vrwcap=%0d vrwchg=%0d vsql=%0d vwd=%0d vh0=%0d",
                  n_dec, n_cont, n_ftarm, n_eiss, n_nsw, n_nswiss, n_slot, n_second, n_hwait,
                  n_edfc, n_edft, n_raise, n_siss, n_owe, n_arm, n_armfx, n_xne, n_xnt, n_xsb,
-                 v_disp, v_pedge, v_pc1, v_head, v_edf, v_owe, v_cnt, v_arm);
+                 n_pe, n_peft, n_pheh, n_pheh1, n_rwe, n_rwfull, n_rwbuf, n_pebuf, n_rwiss, n_rwcap,
+                 n_rwtcap, n_rwchg, n_rwbs, n_dech, n_sqv, n_sqho, n_ckp, n_ckw, n_h0,
+                 v_disp, v_pedge, v_pc1, v_head, v_edf, v_owe, v_cnt, v_arm,
+                 v_rwbuf, v_rwiss, v_rwcap, v_rwchg, v_sql, v_wd, v_h0);
 endmodule

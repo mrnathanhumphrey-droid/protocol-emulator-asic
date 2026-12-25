@@ -413,6 +413,13 @@ SCRATCH = {
     "S_EDF_LATER": "test/run_contracts.py",            # edf_order (a later deadline): EDFORDER
     "S_SLOT_OWE_NODEC": "test/run_contracts.py",       # slot_owe: contract_mon SLOTOWE / SLOTCNT
     "S_ARM_NORAISE": "test/run_contracts.py",          # slot_traffic_iff_arm: contract_mon ARMRAISE
+    "S_RW_BUFTAG": "test/run_contracts.py",            # refill_buf_untagged: contract_mon RWBUF
+    "S_RW_ISSTAG": "test/run_contracts.py",            # refill_issue_untagged: contract_mon RWISS
+    "S_RW_SQANY": "test/run_contracts.py",             # refill_charge_le_b: contract_mon RWCHG
+    "S_HALT_NAMED": "test/run_contracts.py",           # disp_released_only (hwinH): DISPREL
+    "S_SQ_HALTED": "test/run_contracts.py",            # slot_req_live: contract_mon SQLIVE
+    "S_WDOG_SHORT": "test/run_contracts.py",           # no_watchdog_fire: contract_mon WDOG
+    "S_H0_HALT": "test/run_contracts.py",              # start_all_live: contract_mon H0LIVE
 }
 
 

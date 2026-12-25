@@ -180,10 +180,18 @@ RTL_CONTRACTS = {
     "disp_released_only": {
         "what": "the dispatcher picks only a live lane whose release time has passed "
                 "(ts <= now)",
-        "lean": "hwin (SlotReadyB.ready_pc2_arm_T, disp_pick_T)",
+        "lean": "hwin (SlotReadyB.ready_pc2_arm_T, disp_pick_T); its live half is also premise "
+                "hwinH of K6HaltHeadP.closeA_joint_rel_t_PSH (`(P n).halt l -> win (P n) != some "
+                "l`: the scheduler never names a halted lane -- every lane the header loads is "
+                "live, pe_engine.v l.4420, so a lane not live is halted; the release rel_q takes "
+                "live_n, l.6269-6274, ready_hd l.2021)",
         # PRESENT (12-24) from the TEST side: test/contract_mon.v DISPREL checks every decision
         # (winner live, now - ts not negative, from l_live / l_timestamp, not rel_q); its `ifdef`
-        # M_CMON_DISP_UNREL forces `ready` to offer unreleased lanes -- test/run_contracts.py
+        # M_CMON_DISP_UNREL forces `ready` to offer unreleased lanes -- test/run_contracts.py.
+        # hwinH (12-25) maps HERE, not to a new contract: DISPREL's `!live[win]` half, on every
+        # ck_dec & dec_v cycle (timeout picks included); its own plant S_HALT_NAMED (rel_q without
+        # the live term: a halted, head-valid lane named) is red on arm2 plain1_t2 (DISPREL);
+        # window: 211 decision cycles with a halted lane on the sweep (CMON dech)
         "must_fire": {"status": PRESENT, "name": "M_CMON_DISP_UNREL"}},
     # step 2f (12-15): the untimed arm. Measurement evidence (lostcyc, 12-15, test side, src/
     # untouched): over the clean benches a waiting lane lost a decision cycle to another lane's
@@ -442,6 +450,84 @@ RTL_CONTRACTS = {
         # word's opcode, ft_ne / ft_nt and EN_SLOTBUF, against cap_raise and sq_n the next cycle;
         # excluded captures counted apart) reports it -- test/run_contracts.py
         "must_fire": {"status": PRESENT, "name": "S_ARM_NORAISE"}},
+    # 12-25 (R3 (g), K6PlainEmptyP.RefillWinP): the refill window after an empty-head plain edge,
+    # asked at a = f + 1 over j < 23 + B. Fields (i), (ii), (iv) are contracts here; field (iii)
+    # (a tagged capture of y meets an empty spare) is NOT: the clean RTL breaks it on arm2
+    # plain1_t2 once the window reaches j = 35 (B >= 13; the lane's next FT ARM's edge word,
+    # slot-fetched tagged, filed into the buffer past the valid spare) -- left to the Lean lane
+    "refill_buf_untagged": {
+        "what": "the cycle after a plain ARM edge (arm_hit with l_armft clear, pe_engine.v l.1771 / "
+                "l.6087), the lane's buffered word, if any (l_bufv, l.3555), carries no edge tag "
+                "(tg_b, l.3559 / l.4573). Judged at f + 1 of EVERY plain edge (the Lean asks only "
+                "the empty-head ones). Measured 12-25: no plain edge on the sweep has a buffered "
+                "word at f + 1 (the ARM's retirement drains the buffer first), so the plant must "
+                "both tag and hold one. Must-fire: a tagged buffered word held at f + 1, caught",
+        "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (i) of "
+                "K6PlainEmptyP.RefillWinP: (P a).A.X.x.buf y -> (P a).A.X.bedge y = false",
+        # PRESENT (12-25): S_RW_BUFTAG (tg_b <= 1 on every buffered capture, and no buffer ->
+        # spare load), a scratch copy of pe_engine; test/contract_mon.v RWBUF -- run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_RW_BUFTAG"}},
+    "refill_issue_untagged": {
+        "what": "inside the refill window after a plain ARM edge whose head is empty at f + 1 (the "
+                "window closes at the lane's next edge, timeout pick, edge flush, FT arming or "
+                "halt), every fetch issued for the lane (P_SCAN -> P_REQ with pl = y, "
+                "pe_engine.v l.4502-4533) from a scan cycle where its head is empty is untagged "
+                "(pedge, l.3561; set only by the slot requester's ft_ne edge-word fetch, l.4526, "
+                "and the round robin's, l.4531). Judged on j < 23 + B (B the certified B, else "
+                "12). Must-fire: a tagged refill issue, caught",
+        "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (ii) of "
+                "K6PlainEmptyP.RefillWinP (pett at an issue for y while headValid y = false)",
+        # PRESENT (12-25): S_RW_ISSTAG (branch 1's head fill issues tagged), a scratch copy of
+        # pe_engine; test/contract_mon.v RWISS -- run_contracts.py (window: arm2 plain1_t2)
+        "must_fire": {"status": PRESENT, "name": "S_RW_ISSTAG"}},
+    "refill_charge_le_b": {
+        "what": "over the refill window's 23 + B cycles the lane's charge is <= B, the charge "
+                "being L_REFILL = 4 for each scan cycle whose port goes to another lane by "
+                "branch 1 or the slot requester (pbr1, pe_engine.v l.4502-4526; the round robin "
+                "charges nothing), B the image's CERTIFIED budget (branch_budget's window "
+                "scheme). NOT MONITORABLE GENERICALLY: B is a per-image certificate; the runner "
+                "passes it (+RWB) where the image is certified and only then is it asserted. On "
+                "the 12-25 sweep the only windows open on arm2 plain1_t2, which has no "
+                "certificate: there the charge is reported (0) with B* (the least B the window "
+                "would need: 0). Must-fire: a window charged past B, caught at B = 0",
+        "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (iv) of "
+                "K6PlainEmptyP.RefillWinP: chargeSumP y a (23 + B) <= B",
+        # PRESENT (12-25): S_RW_SQANY (lanes holding a branch / chaining head request slot words
+        # without end), a scratch copy of pe_engine; test/contract_mon.v RWCHG at +RWB=0 (charge
+        # 24 over 23 cycles) -- run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_RW_SQANY"}},
+    # 12-25 (R4 head side): the halt premises of K6HaltHeadP.closeA_joint_rel_t_PSH (hwinH is
+    # disp_released_only's live half, above)
+    "slot_req_live": {
+        "what": "the slot requester never names a halted lane: whenever the FCFS requester holds "
+                "a request (sq_v, pe_engine.v l.3617-3636), its lane sq_w is live -- sq_ok gates "
+                "l_live (l.3592). Measured 12-25: no halted lane ever owes slot words with its "
+                "head valid and no buffered word (CMON sqho 0), so the plant both drops the gate "
+                "and leaves owed words at a halt. Must-fire: a halted lane named, caught",
+        "lean": "premise hsqH of K6HaltHeadP.closeA_joint_rel_t_PSH: sreq (P n).A.X.base = some "
+                "w -> (P n).halt w = false",
+        # PRESENT (12-25): S_SQ_HALTED, a scratch copy of pe_engine; test/contract_mon.v SQLIVE
+        "must_fire": {"status": PRESENT, "name": "S_SQ_HALTED"}},
+    "no_watchdog_fire": {
+        "what": "on the certified scope the clock-stretch watchdog never fires: it halts only a "
+                "lane under l_ckpark whose count reaches CK_STRETCH_TO (pe_engine.v l.6041-6051), "
+                "raising clk_stretch_err (l.1358). Checked as: clk_stretch_err never rises and no "
+                "lane leaves live while parked. Measured 12-25: lanes park (parkft / parkqual, "
+                "corpus_all5 / i2c) and the watchdog count never leaves 0. Must-fire: a watchdog "
+                "fire, caught",
+        "lean": "premise hwd0 of K6HaltHeadP.closeA_joint_rel_t_PSH: wdt (P n).A.X.x.e.now l = "
+                "false",
+        # PRESENT (12-25): S_WDOG_SHORT (the bound cut to zero ticks), a scratch copy of
+        # pe_engine; test/contract_mon.v WDOG (arm2 parkft)
+        "must_fire": {"status": PRESENT, "name": "S_WDOG_SHORT"}},
+    "start_all_live": {
+        "what": "no lane is halted at cycle 0: the header load sets every lane live "
+                "(pe_engine.v l.4420), so at the run's first cycle (ck_live & hdr_done rising) "
+                "every lane is live. Must-fire: a lane left not live by the load, caught",
+        "lean": "premise h0h of K6HaltHeadP.closeA_joint_rel_t_PSH: (P 0).halt l = false",
+        # PRESENT (12-25): S_H0_HALT (the load leaves the last lane not live), a scratch copy of
+        # pe_engine; test/contract_mon.v H0LIVE (pair fcfs)
+        "must_fire": {"status": PRESENT, "name": "S_H0_HALT"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL

@@ -1,4 +1,4 @@
-"""run_contracts -- planted-fault checks for nine RTL contracts (12-24; model/rtl_contracts.py).
+"""run_contracts -- planted-fault checks for fifteen RTL contracts (12-24/25; model/rtl_contracts.py).
 
 The six contracts in model/rtl_contracts.py that had no RTL-side check of their own: K7,
 disp_released_only, pedge, pc1_first (premises of the closures of record), bufeng_cycle and
@@ -29,6 +29,21 @@ copy of src/pe_engine.v built here (SCRATCH_MUTANTS; ruling AC2). src/ is never 
   head_at_release     contract_mon HEADREL on the corpus images,   S_HEAD_LATE_REFILL  HEADREL
                       the lanes lane_cert certifies with lateness 0
                       (the plant: no spare prefetch, an empty head refilled only once released)
+  (12-25) the premises of K6HaltHeadP.closeA_joint_rel_t_PSH:
+  disp_released_only  hwinH = DISPREL's live half                  S_HALT_NAMED        DISPREL
+  refill_buf_untagged RefillWinP (i): no tagged buffered word at   S_RW_BUFTAG         RWBUF
+                      f + 1 of a plain edge
+  refill_issue_untagged (ii): no tagged empty-head issue for y in  S_RW_ISSTAG         RWISS
+                      the refill window
+  refill_charge_le_b  (iv): window charge <= the certified B       S_RW_SQANY          RWCHG
+                      (+RWB; asserted only where certified)        (judged at +RWB=0)
+  slot_req_live       hsqH: SQLIVE (sq_v -> sq_w live)             S_SQ_HALTED         SQLIVE
+  no_watchdog_fire    hwd0: WDOG (no clk_stretch_err rise, no      S_WDOG_SHORT        WDOG
+                      parked lane halted)
+  start_all_live      h0h: H0LIVE (every lane live at the run's    S_H0_HALT           H0LIVE
+                      first cycle)
+  RefillWinP (iii) (RWCAP): judged, NOT a contract -- the clean RTL breaks it for B >= 13 on
+  arm2 plain1_t2 (contract_mon's note). PLAINHEAD (the old hK1): a counter, no assert.
 
 CLEAN (every check): no `*** ASSERT` line on any run, and each check's window non-zero on every
 image of its set (the CMON summary line's counts; the replay's rows):
@@ -43,6 +58,10 @@ image of its set (the CMON summary line's counts; the replay's rows):
   ARMRAISE  over all runs: arm > 0 (in-scope ARM captures), and the excluded captures counted
             apart and reported -- xne (ft_ne pending), xnt (ft_nt only), xsb (EN_SLOTBUF = 0):
             xne + xnt > 0 over all (the exclusion is exercised, not only stated)
+  RefillWinP over all runs: rwe > 0 (empty-head plain edges), rwiss > 0, rwcap > 0; reported:
+            rwbuf / pebuf (buffered at f + 1), rwtcap, the charge and B*
+  halts     over all runs: dech > 0 (decisions with a halted lane), sqv > 0, ckp > 0; every run:
+            h0 > 0 (H0LIVE saw the start)
   K7        run_slotbuf's fcfs / usb / mask (the images built for a second fetch): second > 0
   HEADREL   every corpus image the window scheme certifies with a lateness-0 lane: hwait > 0
   bufeng    the replayed runs: rows > 0 and no divergence; over the plain-ARM images at least
@@ -126,6 +145,32 @@ SCRATCH_MUTANTS = {
     "S_ARM_NORAISE": "slot_traffic_iff_arm's plant: a PLAIN ARM's capture raises nothing "
                      "(cap_raise = cap_armft only), so an in-scope ARM -- no FT word pending, "
                      "EN_SLOTBUF 1 -- gets no slot request; contract_mon ARMRAISE must report it",
+    "S_RW_BUFTAG": "refill_buf_untagged's plant (RefillWinP (i)): every buffered capture takes "
+                   "the edge tag (tg_b <= 1), and the buffer no longer loads into an empty spare "
+                   "(only into an empty head), so a buffered, tagged word is held at a plain "
+                   "edge's f + 1 (the clean RTL never holds one there: pebuf 0); contract_mon "
+                   "RWBUF must report it",
+    "S_RW_ISSTAG": "refill_issue_untagged's plant (RefillWinP (ii)): branch 1's fill of a "
+                   "released lane's empty head issues tagged (pedge), so the refill after an "
+                   "empty-head plain edge issues an edge-tagged fetch; contract_mon RWISS must "
+                   "report it",
+    "S_RW_SQANY": "refill_charge_le_b's plant (RefillWinP (iv)): the slot requester serves, "
+                  "without end, a lane whose head is a branch / chaining word (h_npf) and that "
+                  "owes nothing, so the idle lanes take the port by the requester (branch 1 "
+                  "yields to the slot) and charge the refilling lane; contract_mon RWCHG (with "
+                  "the window's B given) must report it",
+    "S_HALT_NAMED": "disp_released_only's live half (Lean hwinH): the release rel_q drops the "
+                    "live term, so a halted lane with a valid head and an arrived stamp is named; "
+                    "contract_mon DISPREL must report it",
+    "S_SQ_HALTED": "slot_req_live's plant (Lean hsqH): the requester's sq_ok drops l_live, and a "
+                   "plain timeout's halt leaves the lane owing two slot words (the clean RTL never "
+                   "has a halted lane owing one: sqho 0), so the halted lane is named; "
+                   "contract_mon SQLIVE must report it",
+    "S_WDOG_SHORT": "no_watchdog_fire's plant (Lean hwd0): the stretch watchdog's bound cut to "
+                    "zero ticks, so a lane halts as soon as it parks; contract_mon WDOG must "
+                    "report it",
+    "S_H0_HALT": "start_all_live's plant (Lean h0h): the header load leaves the last lane not "
+                 "live, a lane halted at cycle 0; contract_mon H0LIVE must report it",
     "S_HEAD_LATE_REFILL": "head_at_release's plant: the refill lands only after the release -- "
                           "the round robin prefetches no spare and fetches an empty head only "
                           "once the lane is released (rel_q), so a released lateness-0 lane "
@@ -159,6 +204,24 @@ SUBS = {
                           "            else begin end")],
     "S_ARM_NORAISE": [("  wire                  cap_raise = cap_arm | cap_armft;",
                        "  wire                  cap_raise = cap_armft;")],
+    "S_RW_BUFTAG": [("            tg_b[pl]    <= pedge;       // piece 3: the edge tag rides with the word",
+                     "            tg_b[pl]    <= 1'b1;"),
+                    ("        end else if ((SPL > 1) && l_bufv[i] && !tmo_ldblk[i] && !l_actv[six[i]]) begin",
+                     "        end else if (1'b0) begin")],
+    "S_RW_ISSTAG": [("              paddr <= l_pc[pf_q];",
+                     "              paddr <= l_pc[pf_q];\n              pedge <= 1'b1;")],
+    "S_RW_SQANY": [("(sq_n[gi] != 2'd0) && l_live[gi] && hv_q &&\n                         !l_bufv[gi] && (!npf_hold || ft_t2) &&",
+                    "(((sq_n[gi] != 2'd0) && !l_bufv[gi] && (!npf_hold || ft_t2)) || h_npf) && "
+                    "l_live[gi] && hv_q &&")],
+    "S_HALT_NAMED": [("                     live_n[i]\n`endif", "                     1'b1\n`endif")],
+    "S_SQ_HALTED": [("(sq_n[gi] != 2'd0) && l_live[gi] && hv_q", "(sq_n[gi] != 2'd0) && hv_q"),
+                    ("                     live_n[winner]    = 1'b0;       // HALT this lane",
+                     "                     live_n[winner]    = 1'b0;       // HALT this lane\n"
+                     "                     sq_n[winner]      <= 2'd2;")],
+    "S_WDOG_SHORT": [("          if (l_ckwdog[i] >= CK_STRETCH_TO[CKW-1:0]) begin",
+                      "          if (l_ckwdog[i] >= {CKW{1'b0}}) begin")],
+    "S_H0_HALT": [("                    live_n[hl]   = 1'b1;",
+                   "                    live_n[hl]   = (hl != LANE_LAST);")],
     "S_HEAD_LATE_REFILL": [
         ("      if (!hvalid)\n        want_fetch = 1'b1;",
          "      if (!hvalid)\n        want_fetch = rel_q[ln];"),
@@ -166,6 +229,7 @@ SUBS = {
          "      else if (1'b1)\n        want_fetch = 1'b0;"),
     ],
 }
+
 
 #: the window sets (see the docstring)
 FT_IMAGES = tuple(k for k in RF.IMAGES if k != "parkpp")
@@ -308,6 +372,23 @@ def lat0_mask(img):
     return mask
 
 
+def image_b(path):
+    """the image's CERTIFIED branch budget B (branch_budget._image_budget, the record's reading;
+    the window scheme), or None when uncertified -- RefillWinP (iv)'s bound"""
+    import branch_budget as BB
+    import gate_degenerate_fields as dgf
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return BB._image_budget(dgf.load(path), scheme="window")["B"]
+    except Exception:
+        return None
+
+
+def rwb_args(b):
+    """contract_mon's +RWB (RWCHG asserted) when the image has a certified B"""
+    return [] if b is None else ["+RWB=%d" % b]
+
+
 def corpus_images():
     """[(name, path, peer, mask)] for the corpus programs (each with its own peer)"""
     import corpus
@@ -323,14 +404,17 @@ def main() -> int:
     banner("iverilog", "vvp")
     print()
     print("=" * 78)
-    print("CONTRACTS -- nine RTL contracts' test-side checks and their planted faults")
+    print("CONTRACTS -- fifteen RTL contracts' test-side checks and their planted faults")
     print("=" * 78)
     only = set(a for a in sys.argv[1:] if not a.startswith("-"))
     probs = []
+    plain_tot = {}
     tmp = tempfile.mkdtemp(prefix="pe_contracts_")
     src = engine(tmp)
     imgs = images(tmp)
     benches = {"pair": ("tb_pair", [SB.BENCH]), "arm2": ("tb_arm2", [A.BENCH])}
+    #: each sweep image's certified B (RefillWinP (iv): RWCHG asserted only where one exists)
+    imgb = {k: image_b(p) for k, p in imgs.items()}
 
     def vv(bench, tag):
         return os.path.join(tmp, "contracts_%s_%s.vvp" % (bench, tag))
@@ -349,7 +433,7 @@ def main() -> int:
         print("\n  clean build: %d runs (tb_pair %d images, tb_arm2 %d images x %d edge timings)"
               % (len(plan), len(SB.VACUITY), len(RF.IMAGES), len(PHA_RUNS)))
         for b, n, p, pha in plan:
-            tags, cm = sim(bargs(b, vv(b, "clean"), p, pha), p)
+            tags, cm = sim(bargs(b, vv(b, "clean"), p, pha) + rwb_args(imgb[(b, n)]), p)
             if not cm:
                 probs.append("%s %s pha %s: no CMON summary line" % (b, n, pha))
                 continue
@@ -359,9 +443,12 @@ def main() -> int:
                 probs.append("%s %s pha %s: DISPREL vacuous (no decision)" % (b, n, pha))
             t = tot.setdefault((b, n), {})
             for k, v in cm.items():
-                t[k] = t.get(k, 0) + v
+                t[k] = max(t.get(k, -1), v) if k == "rwbs" else t.get(k, 0) + v
+            if cm.get("h0", 0) <= 0:
+                probs.append("%s %s pha %s: H0LIVE vacuous (no run start seen)" % (b, n, pha))
         for (b, n), t in sorted(tot.items()):
             print("    %-4s %-11s %s" % (b, n, " ".join("%s=%d" % kv for kv in t.items())))
+            plain_tot["%s:%s" % (b, n)] = (t.get("pedge", 0), t.get("pheh", 0), t.get("pheh1", 0))
         if "sizing" not in only:
             for k in FT_IMAGES:
                 t = tot.get(("arm2", k), {})
@@ -391,6 +478,27 @@ def main() -> int:
                 probs.append("ARMRAISE vacuous: no ARM captured with no FT word pending")
             if arm["xne"] + arm["xnt"] <= 0:
                 probs.append("ARMRAISE's exclusion never exercised: no ARM captured under a pending FT")
+            sm = {k: sum(t.get(k, 0) for t in tot.values())
+                  for k in ("rwe", "rwfull", "rwbuf", "pebuf", "rwiss", "rwcap", "rwtcap", "rwchg",
+                            "dech", "sqv", "sqho", "ckp")}
+            sm["rwbs"] = max(t.get("rwbs", -1) for t in tot.values())
+            sm["ckw"] = max(t.get("ckw", 0) for t in tot.values())
+            print("    RefillWinP: windows %(rwe)d (full %(rwfull)d); (i) buffered at f + 1: in a "
+                  "window %(rwbuf)d, at any plain edge %(pebuf)d; (ii) empty-head issues %(rwiss)d; "
+                  "(iii) captures %(rwcap)d, tagged %(rwtcap)d; (iv) charge %(rwchg)d, B* max "
+                  "%(rwbs)d" % sm)
+            print("    halts: decisions with a halted lane %(dech)d (DISPREL's live half); requester "
+                  "requests %(sqv)d, halted lane owing %(sqho)d; parked cycles %(ckp)d, watchdog "
+                  "max %(ckw)d" % sm)
+            for k, why in (("rwe", "RefillWinP: no window (no empty-head plain edge)"),
+                           ("rwfull", "RefillWinP: no window ran its 23 + B cycles"),
+                           ("rwiss", "RWISS vacuous: no empty-head issue in a window"),
+                           ("rwcap", "RWCAP vacuous: no capture in a window"),
+                           ("dech", "DISPREL's live half vacuous: no decision with a halted lane"),
+                           ("sqv", "SQLIVE vacuous: no slot request"),
+                           ("ckp", "WDOG vacuous: no lane parked")):
+                if sm[k] <= 0:
+                    probs.append(why)
             for k in K7_IMAGES:
                 if tot.get(("pair", k), {}).get("second", 0) <= 0:
                     probs.append("K7 vacuous on %s (no second fetch)" % k)
@@ -408,10 +516,24 @@ def main() -> int:
               ("S_EDF_TIE_FLIP", "pair", "EDFORDER", ("fcfs", "usb", "npf", "mask")),
               ("S_EDF_LATER", "pair", "EDFORDER", ("fcfs", "usb", "npf", "mask")),
               ("S_SLOT_OWE_NODEC", "pair", "SLOTOWE", ("fcfs", "usb", "npf", "mask")),
-              ("S_ARM_NORAISE", "pair", "ARMRAISE", ("fcfs", "usb", "npf", "mask"))]
+              ("S_ARM_NORAISE", "pair", "ARMRAISE", ("fcfs", "usb", "npf", "mask")),
+              ("S_RW_BUFTAG", "pair", "RWBUF", ("fcfs", "usb", "npf", "mask")),
+              ("S_RW_ISSTAG", "arm2", "RWISS", ("plain1_t2",)),
+              # RefillWinP (iii) (RWCAP): NO plant registered -- the item is STOPPED (12-24): the
+              # clean engine breaks the field on plain1_t2 once the window is 23 + B >= 36
+              # (contract_mon's RWCAP note); left to the Lean lane
+              # (iv) judged at B = 0: plain1_t2 has no certified B (the record's reading refuses
+              # it), so the clean sweep only reports its charge and B* (0 on both windows); the
+              # plant is judged at that B
+              ("S_RW_SQANY", "arm2", "RWCHG", ("plain1_t2",), ["+RWB=0"]),
+              ("S_HALT_NAMED", "arm2", "DISPREL", ("plain1_t2", "plain1", "plain2", "plain2_t2")),
+              ("S_SQ_HALTED", "arm2", "SQLIVE", ("plain1_t2", "plain1", "plain2", "plain2_t2")),
+              ("S_WDOG_SHORT", "arm2", "WDOG", ("parkft", "parkqual")),
+              ("S_H0_HALT", "pair", "H0LIVE", ("fcfs", "usb"))]
     if not only or "plants" in only:
         print("\n  must-fires")
-        for d, b, want, names in plants:
+        for d, b, want, names, *ex in plants:
+            ex = ex[0] if ex else []
             top, bf = benches[b]
             mv = vv(b, d)
             if d.startswith("S_"):
@@ -422,7 +544,7 @@ def main() -> int:
             for n in names:
                 p = imgs[(b, n)]
                 for pha in ((None,) if b == "pair" else PHA_RUNS):
-                    tags, _cm = sim(bargs(b, mv, p, pha), p)
+                    tags, _cm = sim(bargs(b, mv, p, pha) + ex, p)
                     if tags.get(want, 0):
                         hit = (n, pha, tags)
                         break
@@ -528,6 +650,35 @@ def main() -> int:
                 print("    %-20s %s" % (tag, ("RED on %s: %s" % hit) if hit else "*** SURVIVED"))
                 if not hit:
                     probs.append("%s survived (no HEADREL)" % tag)
+
+    # ---------------------------------------------------------------- PLAINHEAD diagnostic (old hK1)
+    #: a COUNTER, not a check (12-24): hK1 is gone from the Lean (K6PlainEmptyP handles an empty
+    #: head at a plain edge); the plain edges and the empty-head ones are counted per image, on
+    #: the corpus (tb_trace) here and on every clean-sweep run above
+    if not only or "plain" in only:
+        print("\n  PLAINHEAD (diagnostic, no assert): plain edges and empty-head plain edges, the "
+              "corpus on tb_trace")
+        vvp = os.path.join(tmp, "contracts_plain_clean.vvp")
+        build(vvp, "tb_trace", TRACE_BENCH, src)
+        for n, path, peer in [(n, os.path.join(ROOT, "test", n + ".hex"), peer)
+                              for n, (_fn, peer) in sorted(__import__("corpus").CORPUS.items())]:
+            tr = os.path.join(tmp, "trace_plain_%s.txt" % n)
+            b_ = image_b(path)
+            tags, cm = sim(trace_args(vvp, path, peer, tr, 0) + rwb_args(b_), path)
+            print("    %-14s pedge %s pheh %s pheh1 %s | rwe %s rwbuf %s pebuf %s rwiss %s rwcap %s "
+                  "rwchg %s rwbs %s (B %s) | sqv %s sqho %s ckp %s ckw %s h0 %s dech %s  %s" % (
+                      n, cm.get("pedge"), cm.get("pheh"), cm.get("pheh1"), cm.get("rwe"),
+                      cm.get("rwbuf"), cm.get("pebuf"), cm.get("rwiss"), cm.get("rwcap"),
+                      cm.get("rwchg"), cm.get("rwbs"), b_, cm.get("sqv"), cm.get("sqho"),
+                      cm.get("ckp"), cm.get("ckw"), cm.get("h0"), cm.get("dech"),
+                      ("asserts %s" % tags) if tags else "no asserts"))
+            if tags:
+                probs.append("plain %s: the clean build tripped %s" % (n, tags))
+            if cm.get("h0", 0) <= 0:
+                probs.append("H0LIVE vacuous on %s (no run start seen)" % n)
+            plain_tot[n] = (cm.get("pedge", 0), cm.get("pheh", 0), cm.get("pheh1", 0))
+        print("    PLAINHEAD per image (plain edges, empty head at f, still empty at f + 1): %s"
+              % " ".join("%s=%s" % kv for kv in sorted(plain_tot.items())))
 
     print()
     for x in probs:

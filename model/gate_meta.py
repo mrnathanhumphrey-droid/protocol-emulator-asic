@@ -356,7 +356,7 @@ NOT_STUBBABLE = {
                           "M_USB_PRI_PASSOVER arms, one per bench, each of which must fire USBPRI",
     "test/run_contracts.py": "verdict made inline in main() from contract_mon's ASSERT tags and "
                              "CMON counts, the engine's SLOTORD and the K6 replay's divergence "
-                             "(nine RTL contracts); priced by its plants (M_CMON_DISP_UNREL "
+                             "(fifteen RTL contracts); priced by its plants (M_CMON_DISP_UNREL "
                              "and the S_* scratch engines) and the model-side M_RK6_PLAIN_FLUSH, "
                              "each of which must fire its own check",
     # 12-02 (CI push 46855738363): the window-top, V2E2 backstop, clock recovery and CAN gates
