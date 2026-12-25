@@ -43,7 +43,8 @@
  *   +PEER=15              an NEC remote as a TSOP38238's OUTPUT (active low) on board pin 0, from
  *                         +NECSTART cycles after the release; +NECADDR / +NECCMD (00 / 45).
  *   +PEER=16              a UART sender on board pin 0 (8N1, 115200 x (1 + +UARTERR/1000), byte k =
- *                         37k + 5, +UARTN frames, +UARTGAP idle bits each, +UARTBADSTOP=f).
+ *                         37k + 5, +UARTN frames, +UARTGAP idle bits each, +UARTBADSTOP=f). (12-25) +UARTBAUD=<b>:
+ *                         b x (1 + +UARTERR/1000) instead (the bit PE_FPGA_CLK_HZ / b cycles, not 521).
  *   +PEER=17              THE CAN BUS: a CAN 2.0A transmitter (the dongle) + two transceivers (see
  *                         can_step): chip TXD = board 0, chip RXD = board 1. +CANBITS1/+CANNB1 (the
  *                         frame's wire bits), +CANBITS2/+CANNB2 + +CANBADIDX (a corrupted frame),
@@ -668,8 +669,9 @@ module tb_bench_core;
   // ---- PEER 16: a UART SENDER (the Pico's uart_sender.py) on board pin 0, 8N1, LSB first, at
   // 115200 x (1 + +UARTERR per mille): byte k = (37 k + 5) & FF, +UARTN frames from +UARTSTART
   // (default 20000) cycles after the release, each followed by +UARTGAP idle bits. +UARTBADSTOP=f:
-  // frame f's stop bit is 0 (a framing error). Bit edges at round(start + n x T_bit).
-  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit, ua_brk;
+  // frame f's stop bit is 0 (a framing error). Bit edges at round(start + n x T_bit). (12-25) +UARTBAUD=<b>: T_bit
+  // = PE_FPGA_CLK_HZ / b x (1 + err) (bench_progs.UartRx230: 230400, 260.4 cycles); absent: 521 x (1 + err), as before.
+  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit, ua_brk, ua_baud;
   real       ua_tb, ua_t;
   reg [7:0]  ua_b;
   task uart_step;
@@ -1448,7 +1450,8 @@ module tb_bench_core;
     if (!$value$plusargs("UARTERR=%d", ua_err)) ua_err = 0;
     if (!$value$plusargs("UARTBADSTOP=%d", ua_bad)) ua_bad = -1;
     if (!$value$plusargs("UARTBREAK=%d", ua_brk)) ua_brk = -1;
-    ua_tb = 521.0 * (1000.0 + ua_err) / 1000.0;
+    if (!$value$plusargs("UARTBAUD=%d", ua_baud)) ua_baud = 0;
+    ua_tb = (ua_baud > 0 ? (1.0 * PE_FPGA_CLK_HZ) / ua_baud : 521.0) * (1000.0 + ua_err) / 1000.0;
     if (!$value$plusargs("PSN=%d", ps_n)) ps_n = 0;
     if (!$value$plusargs("PSH=%d", ps_h)) ps_h = 2400;
     if (!$value$plusargs("PSBAD=%d", ps_bad)) ps_bad = -1;

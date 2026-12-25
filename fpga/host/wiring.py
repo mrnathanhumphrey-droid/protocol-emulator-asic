@@ -1415,6 +1415,47 @@ SHEETS["loop_ws2812"] = dict(
           "footage / a phone photo.")
 
 
+# (12-25) B9c UART RECEIVE AT 230,400: B9's two rows, a 330 ohm (on hand) in place of the 1 kohm; the Pico at
+# baud=230400, gap=50 (bench_progs.UartRx230: the PC link at 115,200 needs >= 32 idle bits a frame at +3 %)
+_U230 = "uart_sender.main(err_pct=%d, seconds=30, mode='%s', gap=50, baud=230400)"
+_U230_SETUP = dict(
+    port="COM9",
+    rows=[(25, "jumper from Pico GP0 (row 2) + the 330 ohm's Pico-side leg"),
+          (28, "the 330 ohm's board-side leg + J11 B20's jumper")],
+    wires=[("J1", P(3), "Pico GND (pin 3)"), (0, 28, "330 ohm -> Pico GP0 (the Pico's UART TX)")],
+    extra=[("jumper", P(1), 25, "Pico GP0 down to the part rows"),
+           ("330 ohm", 25, 28, "series resistor (limits a wiring mistake)")],
+    probes=[(0, 28), ("GND", P(3))],
+    dsview="10 MHz, 5M samples (0.5 s >= the 279.6 ms run; 43 samples a bit at 230,400)",
+    steps=[CP("uart_sender") + " -- the 12-25 copy (it takes baud=)",
+           "start the Pico FIRST: " + EXEC("import uart_sender; " + _U230 % (0, "ok")) + " -- it prints "
+           "`UART-SENDER mode ok: nominal 230400, gap 50: ... achieved ... baud`; it sends for 30 s",
+           "DSView: arm the capture (the settings above)",
+           SECOND + RUN("uartrx230", "_hwsb5_0pct", " --peer err_pct=0,mode=ok,gap=50,baud=230400", port="COM9")
+           + " -- within the 30 s (--peer: the Pico's asked settings, recorded for the capture judge); it ends "
+           "`BENCH-RUN: PASS` (part judge uart_rx230: ~1075 frames, 0 framing errors)",
+           "steps 2-4 again for +3 % and -3 %, one record each, the Pico's err_pct AND the run's --peer err_pct the "
+           "same: err_pct=3 -> record tag _hwsb5_p3, --peer err_pct=3,mode=ok,gap=50,baud=230400; err_pct=-3 -> "
+           "record tag _hwsb5_m3, --peer err_pct=-3,mode=ok,gap=50,baud=230400"],
+    faults=[dict(name="badstop", tag="_hwsb5_badstop", peer="err_pct=0,mode=badstop,gap=50,baud=230400",
+                 pico="import uart_sender; " + _U230 % (0, "badstop"),
+                 expect="every 50th frame has stop = 0: framing errors the judge must count (about 21)"),
+            dict(name="break", tag="_hwsb5_break", peer="err_pct=0,mode=break,gap=50,baud=230400",
+                 pico="import uart_sender; " + _U230 % (0, "break"),
+                 expect="a BREAK inserted before every 50th frame (that frame still follows)")])
+SHEETS["uartrx230"] = dict(
+    test="B9c UART receive at 230,400 baud from the Pico, 0 / +-3 % (12-25)",
+    part="the Pico 2 (fpga/bench/pico/uart_sender.py baud=230400, gap=50: PIO UART); one 330 ohm",
+    setups=[_U230_SETUP],
+    power="the Pico from USB; Pico GND (pin 3, LEFT row 4) <- J11 pin 1",
+    pullups="none (the Pico drives the line push-pull; the chip pin is IN)",
+    checks=["S1"],
+    notes="B9's program (test/uart_rx.py) built at T = 260 cycles a bit (230,400 at 60 MHz). The chip pushes two "
+          "PC bytes a frame and the PC link is 115,200: the gap MUST stay 50 (>= 32 is the limit at +3 %; see "
+          "bench_progs.UartRx230). B9's wiring with its 1 kohm works the same if it is still in place. Simulated "
+          "12-25: fpga/sim/run_bench_core.py --arm uartrx230_0 / _p3 / _m3 / _badstop and the must-fire uartrx230_p7.")
+
+
 # (12-25) B30 PS/2 DEVICE -> HOST: the Pico 2 as the keyboard (fpga/bench/pico/ps2_device.py), open-drain on two
 # lines, a 4.7k pull-up on each to the BOARD's 3V3 (J11 pin 2), a 330 ohm in each Pico line; the chip only reads
 _PS2_CAP = "fpga/bench/switchboard/captures/ps2_<date>_hwsb5.dsl"

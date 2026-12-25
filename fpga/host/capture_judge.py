@@ -7,7 +7,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, (12-25) ps2, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, (12-25) uartrx230, ps2, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
       dmx + B27's colour set): straight from the raw edge times at the analyser's own rate -- no
       re-sampling, so a long window costs nothing.
   AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
@@ -545,6 +545,8 @@ SPECS = {
 # Each: fn(sr, ed {board pin: (edges, first level)}, a0, b0 (the burst, samples), n (the
 # capture's samples), cfg) -> (problems, details). cfg["_record"] is the run's record when given.
 UART_BAUD = 115200
+#: (12-25) a program's nominal baud when it is not UART_BAUD (the run record's --peer baud= overrides it)
+UART_PROG_BAUD = {"uartrx230": 230400}
 #: the measured bit time against the asked one (the Pico's PIO divider is within 0.01 %)
 UART_RATE_TOL = 0.005
 #: a low this many bits long is a BREAK (a frame's longest low: start + 8 zeros + a bad stop = 10)
@@ -634,10 +636,11 @@ def _uart_mode(cfg):
 
 
 def j_uart(sr, ed, a0, b0, n, cfg):
-    """HW-15 (B9 uartrx / B9b uartrec): THE LINE the chip receives (J11 B20, the Pico's
-    uart_sender.py), decoded off the wire. Judged: the bit time against the ASKED baud (115200 x (1 +
-    --uart-err-pct / 100)) within UART_RATE_TOL; every edge on its bit grid; the idle after each
-    frame >= the program's GAP_BITS (uartrx 20, uartrec 30: the chip's PC link needs it); no
+    """HW-15 (B9 uartrx / B9b uartrec / (12-25) B9c uartrx230): THE LINE the chip receives (J11 B20, the Pico's
+    uart_sender.py), decoded off the wire. Judged: the bit time against the ASKED baud (the program's nominal --
+    115200, uartrx230 230400: UART_PROG_BAUD, or the record's --peer baud= -- x (1 + --uart-err-pct / 100))
+    within UART_RATE_TOL; every edge on its bit grid; the idle after each frame >= the program's GAP_BITS
+    (uartrx 20, uartrec 30, uartrx230 50: the chip's PC link needs it); no
     glitch; then the bytes by part_judges' OWN rule (uart_rx / uart_rec, clean mode) on the records
     the chip would make of them. --uart-mode badstop / break: the faults must sit exactly
     UART_FAULT_EVERY frames apart (a BREAK is no frame: the sender inserts it, none is lost). The
@@ -648,12 +651,14 @@ def j_uart(sr, ed, a0, b0, n, cfg):
     u = cfg.get("_uart") or (cfg.get("_record") or {}).get("peer") or {}   # CLI flags first, else the run record's --peer
     err = float(u.get("err_pct") or 0.0)
     mode = _uart_mode(cfg)
-    need = int(u.get("gap") or {"uartrx": BP.UartRx.GAP_BITS, "uartrec": BP.UartRec.GAP_BITS}[prog])
+    need = int(u.get("gap") or {"uartrx": BP.UartRx.GAP_BITS, "uartrec": BP.UartRec.GAP_BITS,
+                                "uartrx230": BP.UartRx230.GAP_BITS}[prog])
+    nominal = float(u.get("baud") or UART_PROG_BAUD.get(prog, UART_BAUD))
     pin = _pin(cfg, 3, ("IN",))
     if pin not in ed:
         return ["the UART line (board pin %s) has no probe in the map" % pin], {}
     e, l0 = ed[pin]
-    baud = UART_BAUD * (1 + err / 100.0)
+    baud = nominal * (1 + err / 100.0)
     T = sr / baud
     dec = uart_frames(e, l0, a0, b0, T, n)
     if dec["T_fit"] and abs(dec["T_fit"] / T - 1) > 0.01:     # far from the asked rate: re-read at its own
@@ -665,11 +670,11 @@ def j_uart(sr, ed, a0, b0, n, cfg):
     if lead_cut:
         fr = fr[1:]
     p = []
-    det = dict(asked=dict(err_pct=err, baud=round(baud, 1), mode=mode, gap_bits=need),
+    det = dict(asked=dict(err_pct=err, baud=round(baud, 1), mode=mode, gap_bits=need, nominal=nominal),
                frames=len(fr), breaks=len(brk), glitches=len(dec["glitches"]), dropped_first=lead_cut)
     if dec["T_fit"]:
         got = sr / dec["T_fit"]
-        det.update(baud_measured=round(got, 1), vs_115200_pct=round((got / UART_BAUD - 1) * 100, 3),
+        det.update(baud_measured=round(got, 1), **{"vs_%d_pct" % nominal: round((got / nominal - 1) * 100, 3)},
                    vs_asked_pct=round((got / baud - 1) * 100, 3), bit_us=round(dec["T_fit"] / sr * 1e6, 4),
                    edge_dev_max_ns=_ns(dec["dev_max"], sr), quantum_ns=_ns(1, sr))
         if abs(got / baud - 1) > UART_RATE_TOL:
@@ -1558,6 +1563,7 @@ def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
+    "uartrx230": (0.5, j_uart),                # (12-25) B9c: UART receive at 230,400
     "ps2": (0.05, j_ps2),                      # (12-25) B30: the Pico idles 400 us between frames, never 50 ms
     "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m1_1m": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
     "rs485": (0.05, j_rs485),
@@ -2701,9 +2707,13 @@ def _selftest_edges(tmp):
     for prog, err, gap, mode, ask, ok in (("uartrx", 3, 20, "ok", 3, True), ("uartrx", 3, 20, "ok", 0, False),
                                           ("uartrec", -5, 30, "ok", -5, True), ("uartrec", 0, 20, "ok", 0, False),
                                           ("uartrx", 0, 20, "badstop", 0, True), ("uartrx", 0, 20, "badstop", None, False),
-                                          ("uartrec", 3, 30, "break", 3, True)):
+                                          ("uartrec", 3, 30, "break", 3, True),
+                                          # (12-25) 230,400: PASS at +3 % gap 50; RED at gap 30 (the PC link's
+                                          # margin) and when the line is 115,200 (a wrong asked baud)
+                                          ("uartrx230", 3, 50, "ok", 3, True), ("uartrx230", 0, 30, "ok", 0, False),
+                                          ("uartrx230", 0, 50, "badstop", 0, True)):
         sr = 10e6
-        e, l0, n = _uart_line(sr, UART_BAUD * (1 + err / 100.0), 260, gap, k0=17, mode=mode)
+        e, l0, n = _uart_line(sr, UART_PROG_BAUD.get(prog, UART_BAUD) * (1 + err / 100.0), 260, gap, k0=17, mode=mode)
         path = write_dsl(os.path.join(tmp, "%s.dsl" % prog), sr, [(e, l0)], n)
         cfg = dict(_cfg(prog), _uart=dict(err_pct=ask or 0, mode=mode if ask is not None else "ok"))
         r = judge_capture(path, cfg, quiet=True)

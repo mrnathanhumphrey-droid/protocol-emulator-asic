@@ -2228,6 +2228,42 @@ Part: the Pico 2 (fpga/bench/pico/uart_sender.py, gap=30); the B9 wiring unchang
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: run_recv's recovered receive (lane 1); the chip pushes 3 bytes a frame, so the sender's gap is 30 bits.
 
+### B9c UART receive at 230,400 baud from the Pico, 0 / +-3 % (12-25) -- `uartrx230`
+
+Part: the Pico 2 (fpga/bench/pico/uart_sender.py baud=230400, gap=50: PIO UART); one 330 ohm.
+
+| Row | What goes in it |
+|---|---|
+| 25 | jumper from Pico GP0 (row 2) + the 330 ohm's Pico-side leg |
+| 28 | the 330 ohm's board-side leg + J11 B20's jumper |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 4 LEFT (Pico pin 3 GND; hole a/b) | Pico GND (pin 3) | - |
+| 2 | J11 pin 3 (B20) | row 28 | 330 ohm -> Pico GP0 (the Pico's UART TX) | uio[3], input |
+
+- **Plus, on the breadboard**:
+  - jumper: row 2 LEFT (Pico pin 1 GP0; hole a/b) -> row 25  (Pico GP0 down to the part rows)
+  - 330 ohm: row 25 -> row 28  (series resistor (limits a wiring mistake))
+- **DSLogic** (threshold 1.5 V; 10 MHz, 5M samples (0.5 s >= the 279.6 ms run; 43 samples a bit at 230,400)): probe 0 -> row 28, GND -> row 4 LEFT (Pico pin 3 GND; hole a/b).
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/uart_sender.py :uart_sender.py` -- the 12-25 copy (it takes baud=)
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='ok', gap=50, baud=230400)"` -- it prints `UART-SENDER mode ok: nominal 230400, gap 50: ... achieved ... baud`; it sends for 30 s
+  3. DSView: arm the capture (the settings above)
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/uartrx230/config.json --peer err_pct=0,mode=ok,gap=50,baud=230400 --record fpga/bench/switchboard/records/uartrx230_<date>_hwsb5_0pct.json --prog-log <program log>` -- within the 30 s (--peer: the Pico's asked settings, recorded for the capture judge); it ends `BENCH-RUN: PASS` (part judge uart_rx230: ~1075 frames, 0 framing errors)
+  5. steps 2-4 again for +3 % and -3 %, one record each, the Pico's err_pct AND the run's --peer err_pct the same: err_pct=3 -> record tag _hwsb5_p3, --peer err_pct=3,mode=ok,gap=50,baud=230400; err_pct=-3 -> record tag _hwsb5_m3, --peer err_pct=-3,mode=ok,gap=50,baud=230400
+- **Fault run `badstop`**: the Pico: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='badstop', gap=50, baud=230400)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/uartrx230/config.json --fault badstop --peer err_pct=0,mode=badstop,gap=50,baud=230400 --record fpga/bench/switchboard/records/uartrx230_<date>_hwsb5_badstop.json --prog-log <program log>`. Expect: every 50th frame has stop = 0: framing errors the judge must count (about 21).
+- **Fault run `break`**: the Pico: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='break', gap=50, baud=230400)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/uartrx230/config.json --fault break --peer err_pct=0,mode=break,gap=50,baud=230400 --record fpga/bench/switchboard/records/uartrx230_<date>_hwsb5_break.json --prog-log <program log>`. Expect: a BREAK inserted before every 50th frame (that frame still follows).
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/uartrx230/config.json --record <that record>`.
+
+- **Power**: the Pico from USB; Pico GND (pin 3, LEFT row 4) <- J11 pin 1.
+- **Pull-ups**: none (the Pico drives the line push-pull; the chip pin is IN).
+- **Before power**: S1.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: B9's program (test/uart_rx.py) built at T = 260 cycles a bit (230,400 at 60 MHz). The chip pushes two PC bytes a frame and the PC link is 115,200: the gap MUST stay 50 (>= 32 is the limit at +3 %; see bench_progs.UartRx230). B9's wiring with its 1 kohm works the same if it is still in place. Simulated 12-25: fpga/sim/run_bench_core.py --arm uartrx230_0 / _p3 / _m3 / _badstop and the must-fire uartrx230_p7.
+
 ### GO DARK (12-16): the stick's 8 pixels latched OFF (000000), SK6812 timing -- before a stick test; B26's stage 0 runs it itself -- `ws2812_dark`
 
 Part: Adafruit 1426 NeoPixel Stick 8, SKC6812 LEDs (its DIN-end header: GND, DIN, 5VDC, GND -- one GND lead is enough) + a BSS138-type 4-channel level shifter (top row HV1 HV2 HV GND HV3 HV4, bottom row LV1 LV2 LV GND LV3 LV4), both OFF the breadboard, M-F jumpers to the rows; 5 V from the Pico's VBUS. THE B26 LAYOUT (re-laid 12-16, rows 3 apart): B14 is B26 without the Pico's wire.

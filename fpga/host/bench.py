@@ -412,6 +412,8 @@ PART = {
     "can_frames": dict(part_judge="can_rx"),
     # (12-25) PS/2 device -> host (bench_progs.Ps2Host): the Pico's keyboard frames, the bit stream re-sliced
     "ps2": dict(part_judge="ps2_rx"),
+    # (12-25) UART receive at 230,400 (bench_progs.UartRx230): uart_rx's rule at its baud / gap
+    "uartrx230": dict(part_judge="uart_rx230"),
 }
 
 #: (12-22) THE CAPTURE DECIDES: programs whose chip record cannot show what the run is for. The
@@ -450,6 +452,7 @@ PENDING = "PENDING-CAPTURE"
 #: config.json as "faults"; `run --fault` is validated against the CONFIG's "faults" (the config,
 #: hashed into the record, is the rule) and records the name and the flags.
 #:   uartrx / uartrec  badstop  every 50th frame's stop = 0      -> part_judges._uart_judge's lattice
+#:   (+ uartrx230)
 #:                     break    a BREAK before every 50th frame  -> (one record, the frame after it)
 #:   nec_rx            badrepeat repeat codes with a 3.4 ms space -> nec_rx: broken repeats only
 #:   can_frames        badcrc / stuff (every frame corrupted, the chip must not ACK: the Pico's
@@ -459,6 +462,7 @@ PENDING = "PENDING-CAPTURE"
 FAULTS = {
     "uartrx": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
     "uartrec": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
+    "uartrx230": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},     # (12-25) uart_sender's
     "nec_rx": {"badrepeat": {"nec_badrepeat": True}},
     "can_frames": {m: {"can_fault": m} for m in ("badcrc", "stuff", "fast", "slow")},
     "ps2": {"badstop": {"ps2_badstop": True}},
@@ -477,6 +481,10 @@ SETUP = {
                   "can_frames.main(mode, n) with n large enough to outlast the 279.6 ms window, then "
                   "run; no --fault for mode 'ok', else --fault <mode>. The ACKs are the Pico's report "
                   "(CAN-FRAMES ... n/n ACKed: all for ok / fast / slow, none for badcrc / stuff).",
+    "uartrx230": "THE PICO AT 230,400 BAUD (fpga/bench/pico/uart_sender.py baud=230400, gap=50, 12-25): the chip "
+                 "pushes two PC bytes a frame and the PC link is 115,200, so the sender's gap must be >= 32 bits "
+                 "(bench_progs.UartRx230.min_gap_bits at +3 %); 50 is the config's. --peer must name baud=230400 "
+                 "and gap=50 (the capture judge reads them).",
     "ps2": "THE PICO AS THE KEYBOARD (fpga/bench/pico/ps2_device.py, 12-25): it sends run_ps2's frames 1C F0 1C 5A "
            "AA over and over (5A with a WRONG parity bit, every pass), open-drain on CLK / DATA with the 4.7k "
            "pull-ups to J11 3V3, at 12.5 kHz, for --seconds. Start it FIRST, then run within its time; "

@@ -578,7 +578,8 @@ def _uart_judge(recs, partial, cfg, gap_default):
     span = k1 - k0 + 1
     det.update(span=span)
     if cfg.get("run_cycles"):                   # information: what a full window holds
-        T = 521                                 # 115200 at the board's 60 MHz (bench_progs.UartRx)
+        # 115200 at the board's 60 MHz = 521 (bench_progs.UartRx); (12-25) cfg uart_baud: 230400 = 260 (UartRx230)
+        T = round(60e6 / float(cfg.get("uart_baud", 115200)))
         cap = int(cfg["run_cycles"]) / ((10 + int(cfg.get("uart_gap", gap_default))) * T)
         det["window_capacity_frames"] = round(cap)
     if not (badstop or brk):
@@ -616,6 +617,19 @@ def uart_rx(pc, cfg):
     recs = [(pc[2 * i], 0, pc[2 * i + 1] >> 7, (pc[2 * i + 1] & 0x7F) == pc[2 * i] >> 1) for i in range(n)]
     partial = (0, pc[-1]) if len(pc) % 2 else None
     return _uart_judge(recs, partial, cfg, 20)
+
+
+#: (12-25) UART receive at 230,400 (fpga/sim/bench_progs.UartRx230): its gap (the Pico's uart_sender gap=50)
+UART230_BAUD, UART230_GAP = 230400, 50
+
+
+def uart_rx230(pc, cfg):
+    """(12-25) fpga/sim/bench_progs.UartRx230: uart_rx's rule unchanged (the data, every stop, the faults' lattice)
+    at 230,400 baud -- the baud and the gap (cfg uart_baud / uart_gap) only size the window's capacity (info)"""
+    c = dict(cfg)
+    c.setdefault("uart_baud", UART230_BAUD)
+    c.setdefault("uart_gap", UART230_GAP)
+    return uart_rx(pc, c)
 
 
 #: (12-25) THE PS/2 DEVICE'S STREAM (fpga/sim/bench_progs.Ps2Host; the Pico's fpga/bench/pico/ps2_device.py,
@@ -1039,6 +1053,7 @@ JUDGES = {
     "rs485": rs485,
     "can_rx": can_rx,
     "uart_rx": uart_rx,
+    "uart_rx230": uart_rx230,
     "ps2_rx": ps2_rx,
     "nec_rx": nec_rx,
     "w25q_data": w25q_data,
@@ -1305,6 +1320,12 @@ def selftest():
     cut2 = full[:3 * 20 + 2] + full[3 * 20 + 3:]         # frame 20's second byte dropped
     assert not b3b_rx(cut2, {"_status": 0x41})[0] and b3b_rx(cut2, {"_status": 0x01})[0]
     assert b3b_rx(full[::-1], {"_status": 0x41})[0]      # out of order: red even under the flag
+    # (12-25) uart_rx230: uart_rx's rule; the window's capacity at 230,400 with gap 50: 60 x 260 cycles a frame
+    # -> 1075 (uartrx's 30 x 521 -> 1073)
+    p, d = uart_rx230(pcb(uart_recs(1037, 1075)), dict(run_cycles=(1 << 24) - 4096))
+    assert not p and d["window_capacity_frames"] == 1075, (p, d)
+    assert uart_rx(pcb(uart_recs(1037, 1073)), dict(run_cycles=(1 << 24) - 4096))[1]["window_capacity_frames"] == 1073
+    assert uart_rx230(pcb(uart_recs(3, 12, flip=(7,))), {})[0], "a framing error passed at 230,400"
     # (12-25) ps2_rx: the device's stream (PS2_SEQ over and over, frame PS2_BAD's parity wrong) as the chip
     # samples it -- the DATA level at every CLK fall, from any bit of the stream -- packed in the chip's pairs
     def ps2_stream(nfr, k0=0, skip=0, bad=PS2_BAD, stopbad=-1, flip=None, drop=None):

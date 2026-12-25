@@ -857,6 +857,51 @@ class UartRx:
         return uart_rx.build(clock.per_rate(uart_rx.BAUD, clock.target_hz("fpga")))
 
 
+# ================================================================ UART receive at 230,400 (12-25)
+class UartRx230:
+    """(12-25) UART RECEIVE AT 230,400 BAUD: UartRx's program (test/uart_rx.py's 8N1: ARM on the start edge, 8
+    mid-bit samples, the stop sample) built at T = clock.per_rate(230400, the board's 60 MHz) = 260 cycles a bit
+    (uart_rx.build; offset 1.5 T - 10 = 380). T_MIN = 232 (uart_rx.py: the re-arm race of BACK-TO-BACK frames) is
+    not in play: every frame here is followed by GAP_BITS idle bits. RX = uio[3] <- J11 B20 (board 0, IN), as
+    UartRx. No host feed: a receive window.
+    THE PEER: the Pico's uart_sender.py with baud=230400 (the sim's PEER 16 with +UARTBAUD=230400): byte k =
+    (37 k + 5) & FF, 8N1, GAP_BITS idle bits after each frame; faults badstop / break as UartRx.
+    THE GAP (min_gap_bits): the chip pushes TWO PC bytes a frame (the data, then {stop, d7..d1}) and the glue
+    sends them to the PC at PC_BAUD = 115,200, 10 bits a byte: 20 PC-link bits = 40 bit times at 230,400 per
+    frame. Sustained, the frame period must be >= 40 bits: GAP >= 30 at the nominal rate, >= 32 with the Pico 3 %
+    fast (20 x 230400 x 1.03 / 115200 - 10 = 31.2); below that the glue's 1,024-byte PC FIFO (pe_bench_core.v
+    `fifo`) fills in well under the 279.6 ms window. GAP_BITS = 50 keeps UartRx's margin: a 60-bit frame period
+    for 40 needed (UartRx: 30 for 20 at 115,200), the PC link 2/3 busy (2/3 x 1.03 at +3 %), the RX line 1/6.
+    Judge (part_judges.uart_rx230 = uart_rx with uart_baud 230400 / uart_gap GAP_BITS: the rule is the same; the
+    baud only sizes the window's capacity, ~1075 frames). Sim arms (run_bench_core): uartrx230_0 / _p3 / _m3 /
+    _badstop; MUST-FIRE uartrx230_p7 (+7 %: 9.5 bits x 7 % = 0.665 bit of drift, past the fixed samples' half
+    bit), as uartrx_p7 at 115,200."""
+    GEN = "run_uartrx"
+    NAME = "uart_bench_rx230.hex"
+    BAUD = 230400
+    PC_BAUD = 115200                    # the switchboard's UART to the PC (fpga/host/bench.py BAUD)
+    GAP_BITS = 50
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def bit_cycles(cls):
+        import clock
+        return clock.per_rate(cls.BAUD, clock.target_hz("fpga"))
+
+    @classmethod
+    def min_gap_bits(cls, err=0.03):
+        """the least idle bits a frame for the PC link to keep up, the sender `err` fast (see the docstring)"""
+        import math
+        return math.ceil(20.0 * cls.BAUD * (1 + err) / cls.PC_BAUD - 10)
+
+    @classmethod
+    def image(cls):
+        import uart_rx
+        if cls.GAP_BITS < cls.min_gap_bits():
+            raise ValueError("UartRx230.GAP_BITS %d < %d: the PC link cannot keep up" % (cls.GAP_BITS, cls.min_gap_bits()))
+        return uart_rx.build(cls.bit_cycles())
+
+
 # ================================================================ PS/2, device to host (12-25)
 class Ps2Host:
     """(12-25) PS/2 DEVICE TO HOST: the chip as the HOST reading a keyboard's frames -- test/run_ps2.py's
@@ -2616,4 +2661,4 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "ps2": Ps2Host, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "uartrx230": UartRx230, "ps2": Ps2Host, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}

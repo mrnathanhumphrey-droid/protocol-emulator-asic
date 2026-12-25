@@ -72,6 +72,10 @@ ARMS
                re-slice the bit stream at offset 7 (9 frames).
   ps2_late / ps2_nobad  MUST-FIRES (arms): run_ps2's 'late' image (each sample the next bit) / the peer with
                no bad parity (the live-parity rule) -> ps2_rx red.
+  UART RECEIVE AT 230,400 (12-25, bench_progs.UartRx230: uart_rx.build at T = 260, gap 50; PEER 16 +UARTBAUD=230400,
+  24 frames; the fast set, as the uartrx arms):
+  uartrx230_0 / _p3 / _m3 / _badstop   part_judges.uart_rx230 (>= 20 frames; the badstop arm its framing error).
+  uartrx230_p7 MUST-FIRE (an arm): the sender +7 % fast -> uart_rx230 red.
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -727,6 +731,31 @@ def uart_judge_for(name):
         print("    part judge (err %+d per mille): %s" % (UART_ARMS[name][0], det))
         return p
     return j
+
+
+#: (12-25) UART RECEIVE AT 230,400 (bench_progs.UartRx230: T = 260, gap 50): name -> (baud error per mille,
+#: the tb's extra plusargs, the judge's cfg), on bench_feed's uartrx230_sim (PEER 16 +UARTBAUD=230400)
+UART230_ARMS = {"uartrx230_0": (0, [], {}), "uartrx230_p3": (30, [], {}), "uartrx230_m3": (-30, [], {}),
+                "uartrx230_badstop": (0, ["+UARTBADSTOP=5"], dict(uart_badstop=True))}
+
+
+def uart230_judge_for(name):
+    def j(res, d, dump, tmp):
+        """(12-25) UART receive at 230,400: test/uart_rx.py's program at T = 260 through the switchboard against
+        PEER 16 at 230,400 x (1 + err), gap 50; part_judges.uart_rx230 on the PC's bytes (>= 20 frames)"""
+        cfg = dict(UART230_ARMS[name][2], uart_min=20)
+        p, det = PJ.judge("uart_rx230", bytes(res["pcrx"]), cfg)
+        print("    part judge (230,400, err %+d per mille): %s" % (UART230_ARMS[name][0], det))
+        return p
+    return j
+
+
+def uartrx230_p7_judge(res, d, dump, tmp):
+    """MUST-FIRE (12-25): the fixed-sample 8N1 at T = 260 with the sender +7 % fast (0.665 bit of drift by the
+    stop sample) must fail uart_rx230, as uartrx_p7 at 115,200"""
+    p, det = PJ.judge("uart_rx230", bytes(res["pcrx"]), dict(uart_min=20))
+    print("    uart_rx230 at +7 %% (must be red): %s / %s" % (p[:2], det))
+    return [] if p else ["must-fire uartrx230_p7 survived: the plain 8N1 program read 230,400 +7 % cleanly"]
 
 
 #: (12-25) the PS/2 arms (bench_progs.Ps2Host, test/run_ps2.py's image; PEER 30, the sequence twice):
@@ -1753,6 +1782,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              **{n: ps2_judge_for(n) for n in PS2_ARMS}, **{n: ps2_mf_for(n) for n in PS2_MF},
+             **{n: uart230_judge_for(n) for n in UART230_ARMS}, "uartrx230_p7": uartrx230_p7_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
              **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()},
              **{n: av_judge_for(L, n) for n, L in BP.AV_SET.items()},
@@ -1773,6 +1803,7 @@ ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "m3_nopark": "sp
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
             **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
             **{n: v[0] for n, v in PS2_ARMS.items()}, **{n: v[0] for n, v in PS2_MF.items()},
+            **{n: "uartrx230_sim" for n in UART230_ARMS}, "uartrx230_p7": "uartrx230_sim",
             **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
 #: (12-22) arms on another bench (no switchboard): name -> fn(tmp) -> problems
 HOST_ARMS = {"usb_desc8_host": usb_desc8_host}
@@ -1922,6 +1953,11 @@ def main():
             d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=%d" % UREC_ARMS[prog][0]] \
                 + UREC_ARMS[prog][1]
         if prog == "uartrx_p7":
+            d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=70"]
+        if prog in UART230_ARMS:                    # (12-25) 230,400
+            d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=%d" % UART230_ARMS[prog][0]] \
+                + UART230_ARMS[prog][1]
+        if prog == "uartrx230_p7":
             d["bench_plus"] = list(d["bench_plus"]) + ["+UARTERR=70"]
         if d.get("loop_point") is not None or d.get("loop_mark_only") or d.get("loop_analytic"):
             # a LOOP arm: the run lasts LOOP_PASSES periods past the first pass, then a BREAK
