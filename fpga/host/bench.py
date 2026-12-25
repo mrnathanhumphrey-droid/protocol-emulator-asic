@@ -399,6 +399,8 @@ PART = {
     "ina233": dict(part_judge="ina233"),
     "spitgt": dict(part_judge="spi_target"),
     "spitgt_1m": dict(part_judge="spi_target_miso"), "spitgt_m1": dict(part_judge="spi_target"),
+    # (12-24) the mode-1 witness at 1 MHz, MISO only: spitgt_1m's part judge (the PC gets nothing)
+    "spitgt_m1_1m": dict(part_judge="spi_target_miso"),
     # (12-22) SPI master MODE 3 on the W25Q128JV: the mode-0 programs' part judges, unchanged
     "spiflash_m3": dict(expect_pc="EF 40 18 EF 40 18 EF 40 18", part_judge="spiflash_jedec"),
     "w25q_m3": dict(part_judge="w25q_data"),
@@ -428,6 +430,11 @@ CAPTURE_REQUIRED = {
     "spitgt_m3": "SPI mode 3 is proved only off the pins: SCK = 1 at every CS fall and every data change >= 1/4 "
                  "period from the SCK rises (the sample edge); fpga/host/capture_judge.py on the DSLogic capture "
                  "decides PASS",
+    # (12-24) the mode-1 witness at 1 MHz, MISO only: the PC gets nothing, and a MISO-only PASS says nothing about
+    # the mode -- only the capture shows it (and the PICO_SPI_SCK_M1 / _TCSS_M1 numbers come from it)
+    "spitgt_m1_1m": "SPI mode 1 at 1 MHz is proved only off the pins: MISO-only, the PC gets no bytes; MOSI and MISO "
+                    "sampled at every SCK fall (CPHA 1) and SCK within the 1 MHz limit; fpga/host/capture_judge.py on "
+                    "the DSLogic capture decides PASS",
     "b3b": "the SPI target's MISO, the SPI master's frames and the UART tx bytes are judged only off the pins (the "
            "PC gets lane 4's bytes and the FF fill); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
 }
@@ -1214,7 +1221,8 @@ def selftest():
         uc = json.load(fh)
     assert uc.get("loop") is True and uc.get("loop_period_cycles"), "B17 usb is not a LOOP config"
     # (12-22) SPI mode 3: the mode-0 programs' part rules, and the exported configs say the capture decides
-    for m3, m0 in (("spiflash_m3", "spiflash"), ("w25q_m3", "w25q"), ("spitgt_m2", "spitgt"), ("spitgt_m3", "spitgt")):
+    for m3, m0 in (("spiflash_m3", "spiflash"), ("w25q_m3", "w25q"), ("spitgt_m2", "spitgt"), ("spitgt_m3", "spitgt"),
+                   ("spitgt_m1_1m", "spitgt_1m")):
         assert PART[m3] == PART[m0], (m3, "not the mode-0 program's part rule")
         with open(os.path.join(PROGS_DIR, m3, "config.json"), encoding="utf-8") as fh:
             c3 = json.load(fh)

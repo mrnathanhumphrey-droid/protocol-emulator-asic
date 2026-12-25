@@ -7,7 +7,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE), rs485, nec_rx, servo; (12-22) uart_hello,
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
       dmx + B27's colour set): straight from the raw edge times at the analyser's own rate -- no
       re-sampling, so a long window costs nothing.
   AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
@@ -746,7 +746,8 @@ def j_spitgt(sr, ed, a0, b0, n, cfg):
     half of it, each within one sample (the analyser's quantum: sample at 100 MHz for 0.5 %).
     (12-20) THE CLASS FROM THE CONFIG: bench_progs.PROGRAMS[cfg program] -- SpiTarget1M (1 MHz, MISO
     only: the chip captures no MOSI, so chip_mosi_equal_wire is not reported) or SpiTargetM1 (mode 1:
-    the master changes MOSI at the rise and both sides sample at the FALL). The limit is the class's
+    the master changes MOSI at the rise and both sides sample at the FALL) or (12-24) SpiTargetM1_1M (both:
+    mode 1 at 1 MHz, MISO only). The limit is the class's
     SCK_HZ; the Pico sends 30+k, C0+k in every mode, read off the wire here."""
     import bench_progs as BP
     S = BP.PROGRAMS.get(cfg.get("program"), BP.SpiTarget)
@@ -867,7 +868,9 @@ def j_b3b(sr, ed, a0, b0, n, cfg):
       MASTER   (lane 1) every CS-low frame holds 24 SCLK rises (2 bytes out, 1 in), SCLK high / low >= d - B3B_MASTER_JIT;
                no SCLK edge while CS is high; the frame period recorded (min / max: the contention)
       UART TX  (lane 3) 8N1 at 521 cycles a bit: every stop bit 1, the bytes == B3bBench.MESSAGE cyclically
-               from its first byte (or its second: a capture opened late), >= B3B_MIN_UART_TX frames, consecutive starts 10 bits apart within B3B_UART_RR cycles
+               from its first byte (or its second: a capture opened late), >= B3B_MIN_UART_TX frames, consecutive starts 10 bits apart within B3B_UART_RR cycles;
+               (12-24) the RUN'S RELEASE (the pads OFF at the mark + ST_SETTLE, the pull-down takes the line low) ends
+               the judged frames: a frame whose stop sample is after it is "cut by the run's end" (cut_by_run_end)
       UART RX  (lane 4's line: the Pico's frames) the bytes == B3bBench.uart_rx_bytes() from the first,
                U_N of them, every stop bit 1 (what the PC's bytes are judged against)"""
     import bench_progs as BP
@@ -968,6 +971,21 @@ def j_b3b(sr, ed, a0, b0, n, cfg):
     for name, b, want, kind in (("UART TX", bp["UTX"], None, "tx"), ("UART RX", bp["URX"], B.uart_rx_bytes(), "rx")):
         e, l0 = ed[b]
         u = uart_frames(e, l0, a0, b0, T, n)
+        cut = None
+        if kind == "tx":
+            # (12-24, Nathan) THE RUN'S RELEASE, as dmx_frames: the glue turns the pads OFF at the mark + ST_SETTLE
+            # (pe_bench_core), and the pull-down takes the chip's tx line low mid-frame. The window's last edge a
+            # fall with no rise after it by b0 is that release (or the last fall before it, the line already
+            # low): only frames whose stop sample lands before it are judged; the frame it interrupts is "cut by
+            # the run's end", not a stop error
+            ee = np.asarray(e, np.int64)
+            i0, i1 = int(np.searchsorted(ee, a0, side="left")), int(np.searchsorted(ee, b0, side="right"))
+            if i1 > i0 and ((l0 + i1) & 1) == 0 and (i1 >= len(ee) or ee[i1] > b0):
+                rel = int(ee[i1 - 1])
+                cf = [fr for fr in u["frames"] if fr[0] + 9.5 * T >= rel]
+                u = dict(u, frames=[fr for fr in u["frames"] if fr[0] + 9.5 * T < rel])
+                cut = dict(release_us=round((rel - a0) / sr * 1e6, 2), frames=len(cf),
+                           at_bits=[round((rel - fr[0]) / T, 2) for fr in cf])
         got = [x for _s, x, _st in u["frames"]]
         stops = sum(1 for _s, _x, st in u["frames"] if not st)
         starts = [s0 for s0, _x, _st in u["frames"]]
@@ -975,6 +993,8 @@ def j_b3b(sr, ed, a0, b0, n, cfg):
         dd = dict(frames=len(got), stop_errors=stops, text=bytes(got[:48]).decode("ascii", "replace"),
                   T_fit_cycles=round(u["T_fit"] / cyc, 2) if u["T_fit"] else None,
                   start_dev_max_cycles=round(max(dv) / cyc, 1) if dv else None)
+        if cut is not None:
+            dd["cut_by_run_end"] = cut          # information: the frame(s) the release interrupted, not judged
         if stops:
             p.append("%s: %d frame(s) with a stop bit 0" % (name, stops))
         if kind == "tx":
@@ -1423,7 +1443,7 @@ def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
-    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
+    "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m1_1m": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
     "rs485": (0.05, j_rs485),
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
@@ -2548,6 +2568,9 @@ def _selftest_edges(tmp):
     for prog, hz, mode, ok, rmode in (("spitgt", 500e3, 0, True, "rise"), ("spitgt", 2e6, 0, False, "rise"),
                                       ("spitgt_1m", 1e6, 0, True, "rise"), ("spitgt_1m", 2e6, 0, False, "rise"),
                                       ("spitgt_m1", 500e3, 1, True, "rise"), ("spitgt_m1", 500e3, 0, False, "rise"),
+                                      # (12-24) the mode-1 1 MHz MISO-only witness: PASS at 1 MHz, RED at 2 MHz, RED on a mode-0 wave
+                                      ("spitgt_m1_1m", 1e6, 1, True, "rise"), ("spitgt_m1_1m", 2e6, 1, False, "rise"),
+                                      ("spitgt_m1_1m", 1e6, 0, False, "rise"),
                                       ("spitgt", 500e3, 0, True, "open_high_release"), ("spitgt", 500e3, 0, False, "low"),
                                       # (12-23) modes 2 / 3 PASS; the wrong CPOL (a mode-0 / mode-1 wave) and the
                                       # wrong CPHA (a mode-3 / mode-2 wave) judged as m2 / m3 must go RED
@@ -2777,13 +2800,22 @@ def _b3b_capture(path, fault=None, sr=100e6):
         setl("MCS", f + 30 * c + 48 * d + 30 * c, 1)
         f += 1560 * c
     # lane 3: UART tx: idle HIGH from the release, its first start bit 148 cycles later (as simulated)
+    # (12-24) to THE RELEASE: the glue turns the pads OFF at the mark + ST_SETTLE (256 cycles) and the pull-down
+    # takes the chip's outputs low -- here inside frame 74 at 8.77 T (d7 = 0: no edge), as HW-SB5's 12-24 run 3.
+    # fault "ustop": frame 20's stop bit 0 mid-run (one idle bit after it), which must still go RED
     T = B.U_T * c
+    rel = end + B.SETTLE * c                  # bench_progs.B3bBench.SETTLE = pe_bench_core ST_SETTLE
     setl("UTX", t0 + 2 * c, 1)
     t, k = t0 + 148 * c, 0
-    while t + 10 * T < end:
+    while t < rel:
         b = B.MESSAGE[k % len(B.MESSAGE)] ^ (0x04 if (fault == "utx" and k == 7) else 0)
-        for j, bit in enumerate([0] + [(b >> i) & 1 for i in range(8)] + [1]):
-            setl("UTX", t + j * T, bit)
+        stop = 0 if (fault == "ustop" and k == 20) else 1
+        for j, bit in enumerate([0] + [(b >> i) & 1 for i in range(8)] + [stop]):
+            if t + j * T < rel:
+                setl("UTX", t + j * T, bit)
+        if not stop:
+            setl("UTX", t + 10 * T, 1)
+            t += T
         t += 10 * T
         k += 1
     # the Pico: UART frames into lane 4, MISO-only transactions
@@ -2810,6 +2842,8 @@ def _b3b_capture(path, fault=None, sr=100e6):
                 setl("MISO", f + 2e-6 * sr + (2 * j + 1) * h + h + 0.1e-6 * sr, (mi >> (14 - j)) & 1)
         setl("CS", f + 2e-6 * sr + 34 * h, 1)
         setl("MISO", f + 2e-6 * sr + 34 * h + 0.1e-6 * sr, 0)
+    for kk in ("UTX", "MCS", "MSCLK", "MISO"):  # the chip's outputs at the release (the Pico's lines stay)
+        setl(kk, rel, 0)
     n = int(end + 0.5e-3 * sr)
     order = ("SCK", "URX", "CS", "MISO", "MCS", "UTX", "MSCLK")
     l0 = dict(SCK=0, URX=0, CS=0, MISO=0, MCS=0, UTX=0, MSCLK=0)
@@ -2819,21 +2853,26 @@ def _b3b_capture(path, fault=None, sr=100e6):
 def _selftest_b3b(tmp):
     """(12-23) b3b's capture judge: a synthetic run PASSES (as PROBE_MAPS["b3b"] maps the probes), and each
     fault goes RED on its own lane: a MISO bit (TARGET), a UART-tx byte (UART TX), lane 1's SCLK at d 20
-    (MASTER), a missing UART-rx frame (UART RX)"""
+    (MASTER), a missing UART-rx frame (UART RX). (12-24) Every run ends at THE RELEASE (the chip's outputs low at
+    the mark + SETTLE, frame 74 cut at 8.77 T): the clean run PASSES with that frame "cut by the run's end", and a
+    real stop bit 0 mid-run ("ustop", frame 20) still goes RED on its stop error"""
     cfg = _cfg("b3b")
     assert cfg.get("capture_required"), "the b3b config lacks capture_required"
     import wiring
     assert wiring.SHEETS["b3b"]["setups"][0]["probe_map"] == PROBE_MAPS["b3b"], "wiring's b3b probe map != PROBE_MAPS"
-    for fault, tag in ((None, None), ("miso", "TARGET"), ("utx", "UART TX"), ("sclk", "MASTER"), ("urx", "UART RX")):
+    for fault, tag in ((None, None), ("miso", "TARGET"), ("utx", "UART TX"), ("sclk", "MASTER"), ("urx", "UART RX"),
+                       ("ustop", "UART TX: 1 frame(s) with a stop bit 0")):
         r = judge_capture(_b3b_capture(os.path.join(tmp, "b3b.dsl"), fault), cfg, quiet=True)
         pr = [x for b in r["bursts"] for x in b["problems"]]
         assert (r["verdict"] == "PASS") == (fault is None), (fault, pr)
         if fault:
             assert any(x.startswith(tag) for x in pr), (fault, pr)
         b = r["bursts"][0]
+        if fault is None:
+            assert (b["tx"].get("cut_by_run_end") or {}).get("frames") == 1, ("the release cut no frame", b["tx"])
         print("  b3b synthetic %s: %s%s" % (fault or "clean", r["verdict"],
-              (" -- target %s, master %s, uart tx %d frames" % (b["target"]["miso"][:23], b["master"]["frames"],
-                                                               b["tx"]["frames"])) if not fault
+              (" -- target %s, master %s, uart tx %d frames, cut by the run's end %s"
+               % (b["target"]["miso"][:23], b["master"]["frames"], b["tx"]["frames"], b["tx"]["cut_by_run_end"])) if not fault
               else " -- " + [x for x in pr if x.startswith(tag)][0]))
 
 

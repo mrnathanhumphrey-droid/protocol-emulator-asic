@@ -83,7 +83,7 @@
   "loop": false,
   "seconds": null,
   "capture": {
-    "file": "fpga/bench/switchboard/captures/b3b_2026-12-24_hwsb5.dsl",
+    "file": "fpga/bench/switchboard/captures/b3b_2026-12-24_hwsb5_run1_fail.dsl",
     "sha256": "28725330f0be9b2add6435ad528bb9bf9cfeebf546bead0c317527105f6d21dd",
     "judged": "2026-12-24T13:52:49",
     "judge": {

@@ -731,6 +731,33 @@ SHEETS["spitgt_m1"] = dict(
                         "output beside the record as <record>_pico.log"])],
     notes="NO wiring change from `spitgt`.")
 
+# (12-24, Nathan's go) the mode-1 witness at the lane's declared 1 MHz, MISO only (bench_progs.SpiTargetM1_1M)
+SHEETS["spitgt_m1_1m"] = dict(
+    SHEETS["spitgt"],
+    test="B12 SPI target, the PICO_SPI_SCK_M1 / _TCSS_M1 WITNESS in mode 1 at 1 MHz, MISO only (12-24)",
+    setups=[dict(SHEETS["spitgt"]["setups"][0], faults=[],
+                 steps=[CP("spi_master") + " -- the 12-23 copy (sck_hz / spi_mode 0-3)",
+                        "start the Pico FIRST: " + EXEC("import machine; machine.freq(160_000_000); import spi_master; "
+                                                        "spi_master.main('ok', sck_hz=1_000_000, spi_mode=1)")
+                        + " -- it prints `SCK 1000000 Hz (SM at 4000000 Hz, 4 cycles a bit), SPI mode 1`; it waits up "
+                          "to 30 s for READY",
+                        "DSView: arm the capture (100 MHz, 2M samples)",
+                        SECOND + RUN("spitgt_m1_1m", "_hwsb5_ok", port="COM9") + " -- within the 30 s; the Pico prints 6 "
+                        "lines and `6/6 transactions read the chip's feed`; it ends `BENCH-RUN: PENDING-CAPTURE` (the "
+                        "chip side passed; PASS needs the capture); save the Pico's output beside the record as "
+                        "<record>_pico.log",
+                        "DSView: **save** the capture as "
+                        "`fpga/bench/switchboard/captures/spitgt_m1_1m_<date>_hwsb5_ok.dsl`"],
+                 capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py "
+                              "fpga/bench/switchboard/captures/spitgt_m1_1m_<date>_hwsb5_ok.dsl "
+                              "fpga/bench/switchboard/progs/spitgt_m1_1m/config.json --record "
+                              "fpga/bench/switchboard/records/spitgt_m1_1m_<date>_hwsb5_ok.json` -- it must print "
+                              "`CAPTURE-JUDGE spitgt_m1_1m: ... PASS`.")],
+    notes="NO wiring change from `spitgt` (same five lines, 330 ohm each, same probes 0-4). `machine.freq(160_000_000)` "
+          "first: the SM's 4 MHz is then an exact divider (40); at the default 150 MHz it is 37.5 and the 12-23 "
+          "spitgt_1m captures saw SCK low 490 ns / a 996 ns period. The chip does not capture MOSI at 1 MHz "
+          "(certified to 500 kHz): the PC stream is empty; MOSI is judged off the wire.")
+
 
 def _spitgt_cpol1(prog, m):
     """(12-23) spitgt_m2 / spitgt_m3: spitgt's rows, wires and probes; the Pico in mode m (SCK idles HIGH); the
