@@ -473,10 +473,10 @@
       "sha": "80da023512c78c18d51e9e2248ec6f9b6464494bcdf1e3e7760ad040937665df",
       "branch_lanes": [],
       "B": null,
-      "reason": "lane 1: no lateness certificate at B = 12; EDF response bounds: lane 1: no lateness certificate at B = 12",
+      "reason": "lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
       "cert": {
         "status": "uncertified",
-        "reason": "A2: lane 1: no lateness certificate at B = 12; EDF response bounds: lane 1: no lateness certificate at B = 12",
+        "reason": "A2: lane 1: no lateness certificate at B = 56 (slot charge 40); EDF response bounds: lane 1: no lateness certificate at B = 56 (slot charge 40)",
         "d_min": 20,
         "J": 1
       },
@@ -4572,8 +4572,8 @@
       },
       "lanes": {
         "0": {
-          "max_late": 18,
-          "max_late_pin": 18,
+          "max_late": 22,
+          "max_late_pin": 22,
           "R": 14
         },
         "1": {
@@ -4610,8 +4610,8 @@
             "tcss": 273,
             "rate_hz": 500000,
             "declared_hz": 1000000,
-            "min_arm_margin": 91,
-            "first_sck_margin": 286,
+            "min_arm_margin": 86,
+            "first_sck_margin": 282,
             "rate_note": "certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
           }
         }
@@ -4620,7 +4620,7 @@
     "sptgt_m3_image.hex": {
       "sha": "c1e41e8bec9162558dfd28d2ec7a4a9039dd4abe5537f0aed8844483477e8cf9",
       "branch_lanes": [],
-      "B": 8,
+      "B": 12,
       "reason": "certified",
       "cert": {
         "status": "certified",
@@ -4635,8 +4635,8 @@
       },
       "lanes": {
         "0": {
-          "max_late": 17,
-          "max_late_pin": 17,
+          "max_late": 21,
+          "max_late_pin": 21,
           "R": 14
         },
         "1": {
@@ -4673,8 +4673,8 @@
             "tcss": 270,
             "rate_hz": 500000,
             "declared_hz": 1000000,
-            "min_arm_margin": 91,
-            "first_sck_margin": 246,
+            "min_arm_margin": 86,
+            "first_sck_margin": 242,
             "rate_note": "certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
           }
         }
