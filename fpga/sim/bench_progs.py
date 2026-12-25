@@ -857,6 +857,124 @@ class UartRx:
         return uart_rx.build(clock.per_rate(uart_rx.BAUD, clock.target_hz("fpga")))
 
 
+# ================================================================ UART receive at 230,400 (12-25)
+class UartRx230:
+    """(12-25) UART RECEIVE AT 230,400 BAUD: UartRx's program (test/uart_rx.py's 8N1: ARM on the start edge, 8
+    mid-bit samples, the stop sample) built at T = clock.per_rate(230400, the board's 60 MHz) = 260 cycles a bit
+    (uart_rx.build; offset 1.5 T - 10 = 380). T_MIN = 232 (uart_rx.py: the re-arm race of BACK-TO-BACK frames) is
+    not in play: every frame here is followed by GAP_BITS idle bits. RX = uio[3] <- J11 B20 (board 0, IN), as
+    UartRx. No host feed: a receive window.
+    THE PEER: the Pico's uart_sender.py with baud=230400 (the sim's PEER 16 with +UARTBAUD=230400): byte k =
+    (37 k + 5) & FF, 8N1, GAP_BITS idle bits after each frame; faults badstop / break as UartRx.
+    THE GAP (min_gap_bits): the chip pushes TWO PC bytes a frame (the data, then {stop, d7..d1}) and the glue
+    sends them to the PC at PC_BAUD = 115,200, 10 bits a byte: 20 PC-link bits = 40 bit times at 230,400 per
+    frame. Sustained, the frame period must be >= 40 bits: GAP >= 30 at the nominal rate, >= 32 with the Pico 3 %
+    fast (20 x 230400 x 1.03 / 115200 - 10 = 31.2); below that the glue's 1,024-byte PC FIFO (pe_bench_core.v
+    `fifo`) fills in well under the 279.6 ms window. GAP_BITS = 50 keeps UartRx's margin: a 60-bit frame period
+    for 40 needed (UartRx: 30 for 20 at 115,200), the PC link 2/3 busy (2/3 x 1.03 at +3 %), the RX line 1/6.
+    Judge (part_judges.uart_rx230 = uart_rx with uart_baud 230400 / uart_gap GAP_BITS: the rule is the same; the
+    baud only sizes the window's capacity, ~1075 frames). Sim arms (run_bench_core): uartrx230_0 / _p3 / _m3 /
+    _badstop; MUST-FIRE uartrx230_p7 (+7 %: 9.5 bits x 7 % = 0.665 bit of drift, past the fixed samples' half
+    bit), as uartrx_p7 at 115,200."""
+    GEN = "run_uartrx"
+    NAME = "uart_bench_rx230.hex"
+    BAUD = 230400
+    PC_BAUD = 115200                    # the switchboard's UART to the PC (fpga/host/bench.py BAUD)
+    GAP_BITS = 50
+    WINDOW = (1 << 24) - 4096
+
+    @classmethod
+    def bit_cycles(cls):
+        import clock
+        return clock.per_rate(cls.BAUD, clock.target_hz("fpga"))
+
+    @classmethod
+    def min_gap_bits(cls, err=0.03):
+        """the least idle bits a frame for the PC link to keep up, the sender `err` fast (see the docstring)"""
+        import math
+        return math.ceil(20.0 * cls.BAUD * (1 + err) / cls.PC_BAUD - 10)
+
+    @classmethod
+    def image(cls):
+        import uart_rx
+        if cls.GAP_BITS < cls.min_gap_bits():
+            raise ValueError("UartRx230.GAP_BITS %d < %d: the PC link cannot keep up" % (cls.GAP_BITS, cls.min_gap_bits()))
+        return uart_rx.build(cls.bit_cycles())
+
+
+# ================================================================ PS/2, device to host (12-25)
+class Ps2Host:
+    """(12-25) PS/2 DEVICE TO HOST: the chip as the HOST reading a keyboard's frames -- test/run_ps2.py's
+    program, byte for byte (run_ps2.image: lane 0, 11 x (ARM CLK falling ; SHIFTIN DATA, delay 40) -- 8 at
+    count 8, 3 at count 3 -- then REARM). PINS: CLK = uio[4] <- J11 B20 (board 0, IN), DATA = uio[5] <- J11
+    A20 (board 1, IN); the host side of a device-to-host frame drives nothing. The bus is OPEN-DRAIN: the
+    device pulls a line low or releases it, a 4.7k on each line to J11 pin 2 (3V3) pulls it up (tb_bench_core
+    +PULLUP=03). No host feed: a receive window (the mark), as UartRx.
+    THE FRAME (run_ps2's docstring): start 0, 8 data LSB first, odd parity, stop 1; the device clocks at
+    12.5 kHz (HALF = 2,400 cycles at 60 MHz: 40 us low, 40 us high), DATA changed in the middle of CLK high,
+    sampled by the chip ~40 cycles after CLK falls. Two PC bytes a frame: a = {d6..d0, start} (8 samples),
+    b = {stop, parity, d7, d6..d2} (3 more samples shifted into the RX register's top; its low 5 bits are a's
+    top 5: run_ps2.frames).
+    THE PEER sends SEQ = run_ps2.FRAMES (1C F0 1C 5A AA) over and over, sequence frame BAD = 3 (5A) with a
+    WRONG parity bit (run_ps2's corrupted frame: the parity check is live). The Pico 2
+    (fpga/bench/pico/ps2_device.py: a PIO state machine at 1 MHz, a 20 us quarter-bit) idles both lines
+    5 bits between frames: a frame every 64 quarters = 1.28 ms = PICO_FRAME_CYC; the sim's PEER 30
+    (tb_t0 PEER 3 on BOARD pins) idles 4 half periods (tb_t0's). Fault (`bench.py run --fault badstop`,
+    the Pico's mode 'badstop'): sequence frame STOPBAD = 1 (F0) also sent with stop 0.
+    THE WINDOW OPENS AT ANY PHASE of the Pico's stream, and the program counts CLK falls, not frames: a
+    window opened mid-frame groups every later frame's bits off by the same count. So the PC's bytes are
+    read as what they are -- the DATA level at every CLK fall, in order (11 samples a pair) -- and
+    part_judges.ps2_rx re-slices that bit stream into 11-bit frames at the one offset (0..10) and sequence
+    phase (0..4) where the data are the device's sequence. A lost push or a missed / extra CLK fall shifts
+    every later frame: red.
+    Judge (part_judges.ps2_rx): >= ps2_min frames (default: 90 % of what the window holds); every frame
+    start 0, stop 1 (badstop fault: exactly the STOPBAD frames 0), the data the device's sequence,
+    consecutive; the parity right on every frame but the BAD ones and wrong on every BAD one (none seen:
+    red); each pair's b & 1F == a >> 3 (the RX register is one register). Sim arms (run_bench_core): ps2,
+    ps2_mid (the peer starts 4 bits into its first frame: the bench's arbitrary phase); MUST-FIRES
+    ps2_late (run_ps2's 'late' image: every byte wrong) and ps2_nobad (the peer sends no bad parity: the
+    judge's live-parity rule must fire)."""
+    GEN = "run_ps2"
+    NAME = "ps2_bench.hex"
+    CLK, DATA = 4, 5                    # test/run_ps2.py CLK, DATA (uio[4], uio[5])
+    BOARD_CLK, BOARD_DATA = 0, 1        # J11 B20, J11 A20
+    HALF = 2400                         # run_ps2.HALF: 12.5 kHz at 60 MHz
+    SEQ = (0x1C, 0xF0, 0x1C, 0x5A, 0xAA)    # run_ps2.FRAMES
+    BAD = 3                             # run_ps2.BAD: the sequence frame with a wrong parity bit
+    STOPBAD = 1                         # the 'badstop' fault's frame (F0): stop 0
+    SIM_IDLE_HALVES = 4                 # tb_t0 PEER 3's idle after a frame (4 half periods)
+    PICO_QUARTERS = 64                  # ps2_device.py: 44 quarters a frame + 20 idle = 4 PIO words
+    PICO_FRAME_CYC = PICO_QUARTERS * HALF // 2      # 76,800 cycles = 1.28 ms
+    WINDOW = (1 << 24) - 4096           # 279.6 ms: ~218 Pico frames
+    SIM_REP, SIM_SKIP = 2, 4            # the sim arms: the sequence twice; ps2_mid's first frame cut
+
+    @classmethod
+    def image(cls, variant="ok"):
+        import run_ps2
+        return run_ps2.image(variant)
+
+    @classmethod
+    def table_bytes(cls):
+        t = [0] * 8
+        t[cls.BOARD_CLK], t[cls.BOARD_DATA] = (1 << 4) | cls.CLK, (1 << 4) | cls.DATA     # IN
+        return t
+
+    @classmethod
+    def sim_plus(cls, rep=SIM_REP, skip=0, bad=BAD, stopbad=-1):
+        """tb_bench_core PEER 30's plusargs (its header): the sequence, the corrupted frame, the cut. A
+        frame index < 0 (none) is left out: the bench's default is -1 (no signed %d parse relied on)"""
+        return (["+PEER=30", "+PULLUP=03", "+PSN=%d" % len(cls.SEQ), "+PSH=%d" % cls.HALF,
+                 "+PSREP=%d" % rep, "+PSSKIP=%d" % skip, "+PSIDLE=%d" % cls.SIM_IDLE_HALVES]
+                + (["+PSBAD=%d" % bad] if bad >= 0 else []) + (["+PSSTOPBAD=%d" % stopbad] if stopbad >= 0 else [])
+                + ["+PSB%d=%02x" % (i, b) for i, b in enumerate(cls.SEQ)])
+
+    @classmethod
+    def sim_window(cls, rep=SIM_REP):
+        """the sim arm's window: the peer's 200-cycle lead, rep x 5 frames of (22 + idle) half periods,
+        run_ps2's 6000 cycles after"""
+        return 200 + rep * len(cls.SEQ) * (22 + cls.SIM_IDLE_HALVES) * cls.HALF + 6000
+
+
 # ================================================================ CAN: receive + ACK (HW-9)
 def crc15(bits):
     c = 0
@@ -3099,7 +3217,7 @@ class IrigBReal(IrigB):
     TRUNC = 8
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720,
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "uartrx230": UartRx230, "ps2": Ps2Host, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720,
             # (12-25) Manchester TX (capture_judge.j_manch picks H by the program)
             "manch10": Manch10, "manch1": Manch1, "manch_thomas": ManchThomas, "manch_skew": ManchSkew,
             # (12-25) IRIG-B + 1PPS (capture_judge.j_irig picks U / SECONDS by the program)

@@ -43,7 +43,8 @@
  *   +PEER=15              an NEC remote as a TSOP38238's OUTPUT (active low) on board pin 0, from
  *                         +NECSTART cycles after the release; +NECADDR / +NECCMD (00 / 45).
  *   +PEER=16              a UART sender on board pin 0 (8N1, 115200 x (1 + +UARTERR/1000), byte k =
- *                         37k + 5, +UARTN frames, +UARTGAP idle bits each, +UARTBADSTOP=f).
+ *                         37k + 5, +UARTN frames, +UARTGAP idle bits each, +UARTBADSTOP=f). (12-25) +UARTBAUD=<b>:
+ *                         b x (1 + +UARTERR/1000) instead (the bit PE_FPGA_CLK_HZ / b cycles, not 521).
  *   +PEER=17              THE CAN BUS: a CAN 2.0A transmitter (the dongle) + two transceivers (see
  *                         can_step): chip TXD = board 0, chip RXD = board 1. +CANBITS1/+CANNB1 (the
  *                         frame's wire bits), +CANBITS2/+CANNB2 + +CANBADIDX (a corrupted frame),
@@ -64,6 +65,16 @@
  *                         the queue held a byte or not) and `RXK <lane> <byte> <rt>` per RX payload the glue
  *                         decodes (the lane the PC stream does not carry), `RXP <lane> <byte> <rt>` per engine RX
  *                         push (before the one-deep host register: RXP - RXK = the RX-drops): the b3b passes.
+ *   +PEER=30              (12-25) THE PS/2 DEVICE (a keyboard; tb_t0 PEER 3 adapted to BOARD pins, the Pico's
+ *                         fpga/bench/pico/ps2_device.py; bench_progs.Ps2Host): CLK = board 0, DATA = board 1,
+ *                         open-drain (pulled low or released: +PULLUP=03 the 4.7k pull-ups). Sends +PSREP
+ *                         (default 1) times the +PSN (<= 8) frames +PSB0.. +PSB7 (start 0, 8 data LSB first, odd
+ *                         parity, stop 1), CLK half period +PSH cycles (default 2400: 12.5 kHz), DATA changed in
+ *                         the middle of CLK high, +PSIDLE half periods idle after each frame (default 4, tb_t0's);
+ *                         list frame +PSBAD carries a wrong parity bit, list frame +PSSTOPBAD a stop bit 0
+ *                         (default -1: none); +PSSKIP=<b>: the FIRST frame starts at its bit b (the peer caught
+ *                         mid-frame). From 200 cycles after the release (tb_t0's). Prints PS2TX <c> <byte>
+ *                         <badpar> <badstop> per frame (tb_t0's line + the stop flag).
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
@@ -662,8 +673,9 @@ module tb_bench_core;
   // ---- PEER 16: a UART SENDER (the Pico's uart_sender.py) on board pin 0, 8N1, LSB first, at
   // 115200 x (1 + +UARTERR per mille): byte k = (37 k + 5) & FF, +UARTN frames from +UARTSTART
   // (default 20000) cycles after the release, each followed by +UARTGAP idle bits. +UARTBADSTOP=f:
-  // frame f's stop bit is 0 (a framing error). Bit edges at round(start + n x T_bit).
-  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit, ua_brk;
+  // frame f's stop bit is 0 (a framing error). Bit edges at round(start + n x T_bit). (12-25) +UARTBAUD=<b>: T_bit
+  // = PE_FPGA_CLK_HZ / b x (1 + err) (bench_progs.UartRx230: 230400, 260.4 cycles); absent: 521 x (1 + err), as before.
+  integer    ua_n, ua_gap, ua_start, ua_err, ua_bad, ua_fr, ua_bit, ua_brk, ua_baud;
   real       ua_tb, ua_t;
   reg [7:0]  ua_b;
   task uart_step;
@@ -951,6 +963,46 @@ module tb_bench_core;
       end
     end
   endtask
+
+  // ---- PEER 30 (12-25): THE PS/2 DEVICE -- tb_t0's PEER 3 (test/tb_t0.v ps2_frames) on BOARD pins: CLK = board 0,
+  // DATA = board 1; uio_oe_tb / uio_drv[4] / [5] -> peer_oe / peer_v[PS_CLK] / [PS_DAT] (it only ever drives 0:
+  // open-drain, the line's +PULLUP otherwise). Its own process, on negedges, counted by `cyc`, as tb_t0's.
+  // Added to it: +PSREP repeats of the list, +PSSKIP (the first frame cut), +PSSTOPBAD (a stop bit 0),
+  // +PSIDLE (the idle after a frame, in half periods; tb_t0's 4 is the default).
+  localparam integer PS_CLK = 0, PS_DAT = 1;
+  reg [7:0] ps_byte [0:7];
+  integer   ps_n, ps_h, ps_bad, ps_rep, ps_skip, ps_idle, ps_stopbad;
+  task ps2_frames;
+    integer r, f, b, t0, fi;
+    reg [10:0] fr;
+    begin
+      fi = 0;
+      for (r = 0; r < ps_rep; r = r + 1)
+        for (f = 0; f < ps_n; f = f + 1) begin
+          fr = {(f == ps_stopbad) ? 1'b0 : 1'b1, ~(^ps_byte[f]) ^ (f == ps_bad), ps_byte[f], 1'b0};
+          $display("PS2TX %0d %0d %0d %0d", cyc, ps_byte[f], f == ps_bad, f == ps_stopbad);
+          for (b = (fi == 0) ? ps_skip : 0; b < 11; b = b + 1) begin
+            // DATA changes in the middle of CLK high, then CLK low for a half period
+            peer_oe[PS_DAT] = ~fr[b]; peer_v[PS_DAT] = 1'b0;
+            t0 = cyc; while (cyc < t0 + ps_h / 2) @(negedge clk);
+            peer_oe[PS_CLK] = 1'b1; peer_v[PS_CLK] = 1'b0;            // CLK falls: the host samples
+            t0 = cyc; while (cyc < t0 + ps_h) @(negedge clk);
+            peer_oe[PS_CLK] = 1'b0;                                    // CLK released (rises)
+            t0 = cyc; while (cyc < t0 + ps_h / 2) @(negedge clk);
+          end
+          peer_oe[PS_DAT] = 1'b0;                                      // DATA released: idle
+          t0 = cyc; while (cyc < t0 + ps_idle * ps_h) @(negedge clk);
+          fi = fi + 1;
+        end
+    end
+  endtask
+  initial begin : ps2_proc
+    wait (sp_on);
+    if (peer == 30) begin
+      repeat (200) @(negedge clk);
+      ps2_frames;
+    end
+  end
 
   // ---- PEER 21: USB pins -- drives D+ (board 0) / D- (board 1) through J, K, SE0 every 2,000 cycles
   // whenever the chip is not driving them, and checks the chip's uio_in[3] / [2] == the pads then
@@ -1425,7 +1477,23 @@ module tb_bench_core;
     if (!$value$plusargs("UARTERR=%d", ua_err)) ua_err = 0;
     if (!$value$plusargs("UARTBADSTOP=%d", ua_bad)) ua_bad = -1;
     if (!$value$plusargs("UARTBREAK=%d", ua_brk)) ua_brk = -1;
-    ua_tb = 521.0 * (1000.0 + ua_err) / 1000.0;
+    if (!$value$plusargs("UARTBAUD=%d", ua_baud)) ua_baud = 0;
+    ua_tb = (ua_baud > 0 ? (1.0 * PE_FPGA_CLK_HZ) / ua_baud : 521.0) * (1000.0 + ua_err) / 1000.0;
+    if (!$value$plusargs("PSN=%d", ps_n)) ps_n = 0;
+    if (!$value$plusargs("PSH=%d", ps_h)) ps_h = 2400;
+    if (!$value$plusargs("PSBAD=%d", ps_bad)) ps_bad = -1;
+    if (!$value$plusargs("PSSTOPBAD=%d", ps_stopbad)) ps_stopbad = -1;
+    if (!$value$plusargs("PSREP=%d", ps_rep)) ps_rep = 1;
+    if (!$value$plusargs("PSSKIP=%d", ps_skip)) ps_skip = 0;
+    if (!$value$plusargs("PSIDLE=%d", ps_idle)) ps_idle = 4;
+    if (!$value$plusargs("PSB0=%h", b)) b = 0; ps_byte[0] = b;
+    if (!$value$plusargs("PSB1=%h", b)) b = 0; ps_byte[1] = b;
+    if (!$value$plusargs("PSB2=%h", b)) b = 0; ps_byte[2] = b;
+    if (!$value$plusargs("PSB3=%h", b)) b = 0; ps_byte[3] = b;
+    if (!$value$plusargs("PSB4=%h", b)) b = 0; ps_byte[4] = b;
+    if (!$value$plusargs("PSB5=%h", b)) b = 0; ps_byte[5] = b;
+    if (!$value$plusargs("PSB6=%h", b)) b = 0; ps_byte[6] = b;
+    if (!$value$plusargs("PSB7=%h", b)) b = 0; ps_byte[7] = b;
     if (!$value$plusargs("NECADDR=%h", nec_addr)) nec_addr = 8'h00;
     if (!$value$plusargs("NECCMD=%h", nec_cmd)) nec_cmd = 8'h45;
     nec_build;

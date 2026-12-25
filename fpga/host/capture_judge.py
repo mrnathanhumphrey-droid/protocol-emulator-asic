@@ -7,7 +7,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       the judge its switchboard arm runs (fpga/sim/run_bench_core.py), on the routed pins. It
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
-  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
+  EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, (12-25) uartrx230, ps2, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
       dmx + B27's colour set; (12-25) manch10 / manch1, irig): straight from the raw edge times at the analyser's own rate -- no
       re-sampling, so a long window costs nothing.
   AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
@@ -545,6 +545,8 @@ SPECS = {
 # Each: fn(sr, ed {board pin: (edges, first level)}, a0, b0 (the burst, samples), n (the
 # capture's samples), cfg) -> (problems, details). cfg["_record"] is the run's record when given.
 UART_BAUD = 115200
+#: (12-25) a program's nominal baud when it is not UART_BAUD (the run record's --peer baud= overrides it)
+UART_PROG_BAUD = {"uartrx230": 230400}
 #: the measured bit time against the asked one (the Pico's PIO divider is within 0.01 %)
 UART_RATE_TOL = 0.005
 #: a low this many bits long is a BREAK (a frame's longest low: start + 8 zeros + a bad stop = 10)
@@ -634,10 +636,11 @@ def _uart_mode(cfg):
 
 
 def j_uart(sr, ed, a0, b0, n, cfg):
-    """HW-15 (B9 uartrx / B9b uartrec): THE LINE the chip receives (J11 B20, the Pico's
-    uart_sender.py), decoded off the wire. Judged: the bit time against the ASKED baud (115200 x (1 +
-    --uart-err-pct / 100)) within UART_RATE_TOL; every edge on its bit grid; the idle after each
-    frame >= the program's GAP_BITS (uartrx 20, uartrec 30: the chip's PC link needs it); no
+    """HW-15 (B9 uartrx / B9b uartrec / (12-25) B9c uartrx230): THE LINE the chip receives (J11 B20, the Pico's
+    uart_sender.py), decoded off the wire. Judged: the bit time against the ASKED baud (the program's nominal --
+    115200, uartrx230 230400: UART_PROG_BAUD, or the record's --peer baud= -- x (1 + --uart-err-pct / 100))
+    within UART_RATE_TOL; every edge on its bit grid; the idle after each frame >= the program's GAP_BITS
+    (uartrx 20, uartrec 30, uartrx230 50: the chip's PC link needs it); no
     glitch; then the bytes by part_judges' OWN rule (uart_rx / uart_rec, clean mode) on the records
     the chip would make of them. --uart-mode badstop / break: the faults must sit exactly
     UART_FAULT_EVERY frames apart (a BREAK is no frame: the sender inserts it, none is lost). The
@@ -648,12 +651,14 @@ def j_uart(sr, ed, a0, b0, n, cfg):
     u = cfg.get("_uart") or (cfg.get("_record") or {}).get("peer") or {}   # CLI flags first, else the run record's --peer
     err = float(u.get("err_pct") or 0.0)
     mode = _uart_mode(cfg)
-    need = int(u.get("gap") or {"uartrx": BP.UartRx.GAP_BITS, "uartrec": BP.UartRec.GAP_BITS}[prog])
+    need = int(u.get("gap") or {"uartrx": BP.UartRx.GAP_BITS, "uartrec": BP.UartRec.GAP_BITS,
+                                "uartrx230": BP.UartRx230.GAP_BITS}[prog])
+    nominal = float(u.get("baud") or UART_PROG_BAUD.get(prog, UART_BAUD))
     pin = _pin(cfg, 3, ("IN",))
     if pin not in ed:
         return ["the UART line (board pin %s) has no probe in the map" % pin], {}
     e, l0 = ed[pin]
-    baud = UART_BAUD * (1 + err / 100.0)
+    baud = nominal * (1 + err / 100.0)
     T = sr / baud
     dec = uart_frames(e, l0, a0, b0, T, n)
     if dec["T_fit"] and abs(dec["T_fit"] / T - 1) > 0.01:     # far from the asked rate: re-read at its own
@@ -665,11 +670,11 @@ def j_uart(sr, ed, a0, b0, n, cfg):
     if lead_cut:
         fr = fr[1:]
     p = []
-    det = dict(asked=dict(err_pct=err, baud=round(baud, 1), mode=mode, gap_bits=need),
+    det = dict(asked=dict(err_pct=err, baud=round(baud, 1), mode=mode, gap_bits=need, nominal=nominal),
                frames=len(fr), breaks=len(brk), glitches=len(dec["glitches"]), dropped_first=lead_cut)
     if dec["T_fit"]:
         got = sr / dec["T_fit"]
-        det.update(baud_measured=round(got, 1), vs_115200_pct=round((got / UART_BAUD - 1) * 100, 3),
+        det.update(baud_measured=round(got, 1), **{"vs_%d_pct" % nominal: round((got / nominal - 1) * 100, 3)},
                    vs_asked_pct=round((got / baud - 1) * 100, 3), bit_us=round(dec["T_fit"] / sr * 1e6, 4),
                    edge_dev_max_ns=_ns(dec["dev_max"], sr), quantum_ns=_ns(1, sr))
         if abs(got / baud - 1) > UART_RATE_TOL:
@@ -1472,6 +1477,121 @@ def j_dmx(sr, ed, a0, b0, n, cfg):
     return p, det
 
 
+#: (12-25) PS/2 (IBM PS/2 device-to-host timing): the clock 10.0-16.7 kHz, CLK low and high 30-50 us each,
+#: DATA changed only while CLK is high and >= 5 us from either CLK edge
+PS2_HZ = (10000.0, 16700.0)
+PS2_HALF_US = (30.0, 50.0)
+PS2_DATA_MARGIN_US = 5.0
+PS2_MIN = 20                        # whole frames a capture must hold (0.5 s of the Pico: ~390)
+
+
+def _ps2_mode(cfg):
+    rec = cfg.get("_record") or {}
+    if cfg.get("ps2_badstop") or rec.get("fault") == "badstop" or (rec.get("peer") or {}).get("mode") == "badstop":
+        return "badstop"
+    return "ok"
+
+
+def j_ps2(sr, ed, a0, b0, n, cfg):
+    """(12-25, B30 ps2) THE PS/2 BUS the chip reads (J11 B20 = CLK, J11 A20 = DATA: the Pico's ps2_device.py),
+    off the wire. The CLK falls grouped into frames (a pause over 1.5 bit periods ends one); a frame cut by
+    the capture's start or end is dropped, any other frame must have 11 falls. Judged: the clock within
+    PS2_HZ and every CLK low / high within PS2_HALF_US; every DATA edge inside a frame while CLK is high and
+    >= PS2_DATA_MARGIN_US from both CLK edges (what the host's fall sample needs); then the DATA level at
+    each fall, packed as the chip packs it, by part_judges.ps2_rx -- the rule the chip's record is judged by
+    (the device's sequence, start / stop, the corrupted frame's parity wrong; --fault badstop: F0's stop 0).
+    The chip's own bit stream (the record's pc_bytes) inside the wire's: information only."""
+    import bench_progs as BP
+    import part_judges as PJ
+    P = BP.Ps2Host
+    pc_, pd_ = _pin(cfg, P.CLK, ("IN",)), _pin(cfg, P.DATA, ("IN",))
+    p = _need(ed, {"CLK": pc_, "DATA": pd_})
+    if p:
+        return p, {}
+    ec, lc = ed[pc_]
+    edd, ld = ed[pd_]
+    dc = _dirs(ec, lc)
+    sel = (ec >= a0) & (ec <= b0)
+    falls, rises = ec[sel & (dc == 0)], ec[sel & (dc == 1)]
+    if len(falls) < 22:
+        return ["%d CLK falls on the line: no PS/2 stream" % len(falls)], dict(falls=len(falls))
+    bit = float(np.median(np.diff(falls)))
+    cuts = np.nonzero(np.diff(falls) > 1.5 * bit)[0]
+    groups = np.split(falls, cuts + 1)
+    det = dict(groups=len(groups))
+    if len(groups[0]) != 11:
+        groups, det["dropped_first"] = groups[1:], True
+    if groups and len(groups[-1]) != 11:
+        groups, det["dropped_last"] = groups[:-1], True
+    short = [i for i, g in enumerate(groups) if len(g) != 11]
+    if short:
+        p.append("%d frame(s) with %s CLK falls (want 11) at frames %s"
+                 % (len(short), sorted(set(len(groups[i]) for i in short)), short[:6]))
+    groups = [g for g in groups if len(g) == 11]
+    det["frames"] = len(groups)
+    if len(groups) < PS2_MIN:
+        p.append("%d whole frames on the line, want >= %d" % (len(groups), PS2_MIN))
+    if not groups:
+        return p, det
+    # the clock: fall-to-fall inside a frame, and each low (fall -> rise) / high (rise -> next fall)
+    per = np.concatenate([np.diff(g) for g in groups]) / sr
+    hz = 1.0 / float(per.mean())
+    lows, highs = [], []
+    for g in groups:
+        ix = np.searchsorted(rises, g, side="right")            # the first rise after each fall
+        ok = ix < len(rises)
+        r, gg = rises[ix[ok]], g[ok]
+        lows.append((r - gg) / sr * 1e6)                        # fall -> its rise
+        nh = min(len(r), len(g) - 1)
+        highs.append((g[1:1 + nh] - r[:nh]) / sr * 1e6)         # that rise -> the next fall
+    lows, highs = np.concatenate(lows), np.concatenate(highs)
+    det.update(clk_hz=round(hz, 1), clk_period_us=[round(float(per.min()) * 1e6, 2), round(float(per.max()) * 1e6, 2)],
+               low_us=[round(float(lows.min()), 2), round(float(lows.max()), 2)],
+               high_us=[round(float(highs.min()), 2), round(float(highs.max()), 2)])
+    if not (PS2_HZ[0] <= 1.0 / float(per.max()) and 1.0 / float(per.min()) <= PS2_HZ[1]):
+        p.append("the clock %.1f Hz (periods %s us), want %g-%g Hz" % (hz, det["clk_period_us"], *PS2_HZ))
+    for nm, w in (("low", lows), ("high", highs)):
+        if w.min() < PS2_HALF_US[0] or w.max() > PS2_HALF_US[1]:
+            p.append("CLK %s %.2f-%.2f us, want %g-%g us" % (nm, w.min(), w.max(), *PS2_HALF_US))
+    # DATA: every edge inside a frame (its first fall - 1 bit .. its last fall + 1 bit) while CLK is high and
+    # PS2_DATA_MARGIN_US from both CLK edges
+    marg, bad_at = [], []
+    for g in groups:
+        de = edd[(edd >= g[0] - bit) & (edd <= g[-1] + bit)]
+        for t in de.tolist():
+            k = int(np.searchsorted(ec, t, side="right"))
+            before = t - int(ec[k - 1]) if k > 0 else None
+            after = int(ec[k]) - t if k < len(ec) else None
+            hi = int(level(ec, lc, np.array([t]))[0]) == 1
+            m = min(x for x in (before, after) if x is not None) / sr * 1e6
+            marg.append(m)
+            if not hi or m < PS2_DATA_MARGIN_US:
+                bad_at.append(round(t / sr * 1e3, 4))
+    det["data_margin_us_min"] = round(min(marg), 2) if marg else None
+    if bad_at:
+        p.append("%d DATA edge(s) while CLK is low or < %g us from a CLK edge, at %s ms"
+                 % (len(bad_at), PS2_DATA_MARGIN_US, bad_at[:4]))
+    # the bits the host reads (DATA at each fall), packed as the chip packs them -> part_judges.ps2_rx
+    pc = bytearray()
+    for g in groups:
+        f = level(edd, ld, g).tolist()
+        a = sum(int(f[j]) << j for j in range(8))
+        pc += bytes([a, (a >> 3) | (int(f[8]) << 5) | (int(f[9]) << 6) | (int(f[10]) << 7)])
+    mode = _ps2_mode(cfg)
+    pp, pdet = PJ.ps2_rx(bytes(pc), dict(ps2_min=PS2_MIN, ps2_badstop=(mode == "badstop")))
+    p += ["the frames (part_judges.ps2_rx): %s" % x for x in pp if "whole frames" not in x]
+    det.update(mode=mode, first=pdet.get("first"), parity_errors_seen=pdet.get("parity_errors_seen"),
+               stop0_seen=pdet.get("stop0_seen"))
+    rec = cfg.get("_record") or {}
+    if rec.get("pc_bytes"):
+        chip, _c, _o = PJ.ps2_bits(bytes.fromhex(rec["pc_bytes"]))
+        wire, _c2, _o2 = PJ.ps2_bits(bytes(pc))
+        cs, ws = "".join(map(str, chip)), "".join(map(str, wire))
+        det["chip_bits"] = len(chip)
+        det["chip_bits_on_the_wire"] = (ws.find(cs) >= 0) if cs else None     # information only
+    return p, det
+
+
 #: program -> (gap_s between bursts, judge) -- the EDGE judges
 def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
     """(B26, 12-15) THE FULL LOOP's speak run: BOTH wires -- J11 B20 (the Pico's frames, board pin 0) and
@@ -1485,6 +1605,8 @@ def j_loop_ws2812(sr, ed, a0, b0, n, cfg):
 EDGE_SPECS = {
     "uartrx": (0.5, j_uart),
     "uartrec": (0.5, j_uart),
+    "uartrx230": (0.5, j_uart),                # (12-25) B9c: UART receive at 230,400
+    "ps2": (0.05, j_ps2),                      # (12-25) B30: the Pico idles 400 us between frames, never 50 ms
     "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m1_1m": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
     "rs485": (0.05, j_rs485),
     "nec_rx": (1.0, j_nec_rx),
@@ -2528,6 +2650,42 @@ def _uart_line(sr, baud, nframes, gap, k0=0, mode="ok", lead_s=0.002, every=UART
     return e, 1, int(t)
 
 
+def _ps2_lines(sr, nframes, k0=0, mode="ok", bit_us=80.0, shift_us=0.0, idle_bits=5, skip=3, lead_s=0.0):
+    """(12-25) ps2_device.py's two lines: CLK and DATA edges for frames k0.. of the sequence (part_judges.PS2_SEQ,
+    PS2_BAD's parity wrong; mode badstop: PS2_STOPBAD's stop 0). Bit b of a frame starting at t: DATA set at
+    t + bT + shift (shift 0: mid-high, a quarter bit after the rise), CLK low from t + (b + 1/4) T to t + (b + 3/4) T.
+    The capture opens `skip` bits into frame k0 (its first frame cut). -> (CLK edges, l0), (DATA edges, l0), n"""
+    import part_judges as PJ
+    T = bit_us * 1e-6 * sr
+    sh = shift_us * 1e-6 * sr
+    t = lead_s * sr - skip * T
+    cev, dev = [], []                         # (time, level after)
+    for k in range(k0, k0 + nframes):
+        j = k % len(PJ.PS2_SEQ)
+        d = PJ.PS2_SEQ[j]
+        par = (bin(d).count("1") + 1) % 2 ^ (1 if j == PJ.PS2_BAD else 0)
+        stop = 0 if (mode == "badstop" and j == PJ.PS2_STOPBAD) else 1
+        for b, v in enumerate([0] + [(d >> i) & 1 for i in range(8)] + [par, stop]):
+            dev.append((t + b * T + sh, v))
+            cev += [(t + (b + 0.25) * T, 0), (t + (b + 0.75) * T, 1)]
+        dev.append((t + 11 * T + sh, 1))      # released: idle
+        t += (11 + idle_bits) * T
+    n = int(t + 0.002 * sr)
+
+    def edges(ev):
+        lv0 = 1
+        for tt, v in ev:
+            if tt < 0:
+                lv0 = v
+        e, cur = [], lv0
+        for tt, v in ev:
+            if tt >= 0 and v != cur:
+                e.append(int(np.ceil(tt)))
+                cur = v
+        return np.array(e, np.int64), lv0
+    return edges(cev), edges(dev), n
+
+
 def _cfg(prog):
     return json.load(open(os.path.join(PROGS, prog, "config.json"), encoding="utf-8"))
 
@@ -2595,9 +2753,13 @@ def _selftest_edges(tmp):
     for prog, err, gap, mode, ask, ok in (("uartrx", 3, 20, "ok", 3, True), ("uartrx", 3, 20, "ok", 0, False),
                                           ("uartrec", -5, 30, "ok", -5, True), ("uartrec", 0, 20, "ok", 0, False),
                                           ("uartrx", 0, 20, "badstop", 0, True), ("uartrx", 0, 20, "badstop", None, False),
-                                          ("uartrec", 3, 30, "break", 3, True)):
+                                          ("uartrec", 3, 30, "break", 3, True),
+                                          # (12-25) 230,400: PASS at +3 % gap 50; RED at gap 30 (the PC link's
+                                          # margin) and when the line is 115,200 (a wrong asked baud)
+                                          ("uartrx230", 3, 50, "ok", 3, True), ("uartrx230", 0, 30, "ok", 0, False),
+                                          ("uartrx230", 0, 50, "badstop", 0, True)):
         sr = 10e6
-        e, l0, n = _uart_line(sr, UART_BAUD * (1 + err / 100.0), 260, gap, k0=17, mode=mode)
+        e, l0, n = _uart_line(sr, UART_PROG_BAUD.get(prog, UART_BAUD) * (1 + err / 100.0), 260, gap, k0=17, mode=mode)
         path = write_dsl(os.path.join(tmp, "%s.dsl" % prog), sr, [(e, l0)], n)
         cfg = dict(_cfg(prog), _uart=dict(err_pct=ask or 0, mode=mode if ask is not None else "ok"))
         r = judge_capture(path, cfg, quiet=True)
@@ -2606,6 +2768,21 @@ def _selftest_edges(tmp):
         print("  %s line %+d %% gap %d %s (asked %s): %s, %s baud, %d frames%s"
               % (prog, err, gap, mode, ask, r["verdict"], b.get("baud_measured"), b["frames"],
                  "" if ok else " -- " + b["problems"][0]))
+    # ---- (12-25) PS/2: the Pico's stream at 12.5 kHz from sequence frame 2 (a cut first frame), PASS; badstop as
+    # the --fault, PASS; a 20 kHz clock, DATA changed 2 us after the rise, badstop with no fault flag: FAIL
+    for name, kw, rec, ok, why in (("ok", dict(), {}, True, None),
+                                   ("badstop", dict(mode="badstop"), dict(fault="badstop"), True, None),
+                                   ("20 kHz", dict(bit_us=50.0), {}, False, "the clock"),
+                                   ("DATA 2 us after the rise", dict(shift_us=-18.0), {}, False, "DATA edge"),
+                                   ("badstop, no fault", dict(mode="badstop"), {}, False, "stop bits")):
+        sr = 10e6
+        (ec, lc), (ed_, ld), n = _ps2_lines(sr, 60, k0=2, **kw)
+        path = write_dsl(os.path.join(tmp, "ps2.dsl"), sr, [(ec, lc), (ed_, ld)], n)
+        r = judge_capture(path, dict(_cfg("ps2"), _record=rec) if rec else _cfg("ps2"), quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok and (ok or any(why in x for x in b["problems"])), (name, b["problems"])
+        print("  ps2 %s: %s, %s Hz, %d frames%s" % (name, r["verdict"], b.get("clk_hz"), b.get("frames", 0),
+                                                   "" if ok else " -- " + b["problems"][0]))
     # ---- SPI target: the Pico at 500 kHz (100 MHz capture), then 'fast' (2 MHz); (12-20) the 1 MHz
     # MISO-only witness and mode 1 (the last case: a mode-0 waveform judged as mode 1 must go RED)
     import bench_progs as BP

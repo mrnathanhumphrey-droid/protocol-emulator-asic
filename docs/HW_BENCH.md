@@ -1820,6 +1820,76 @@ Part: Adafruit #1895 MB85RC256V breakout (0x50), header VCC, GND, WP, SCL, SDA, 
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: PASSED on HW-SB4 12-14 with the plain 10k (records/i2cfram_2026-12-14_hwsb4_10k.json, _10k_capture.json, records/i2cfram_repeats_2026-12-14_hwsb4/: 23/23; capture judge 93.5 kHz, UM10204 ok). Fresh random bytes every run (bench.py data slots).
 
+### B30 PS/2 device to host (12-25): the chip as the HOST reads a keyboard's frames, the Pico 2 is the keyboard -- `ps2`
+
+Part: the Pico 2 (fpga/bench/pico/ps2_device.py: PIO, open-drain, 12.5 kHz); two 330 ohm, two 4.7 kohm.
+
+**What you grab**:
+
+| # | What you grab | What it is | Why |
+|---|---|---|---|
+| 1 | the Pico 2 | on the breadboard, pin 1 (GP0) in row 2, USB to the PC (COM4) | the PS/2 DEVICE: it sends the keyboard frames |
+| 2 | **2** x 330 ohm resistor | read by the meter: **330 ohm** (0.33 kohm) | one in each Pico line (limits the current if a wire is ever wrong) |
+| 3 | **2** x 4.7 kohm resistor | read by the meter: **4.7 kohm** | the open-drain PULL-UPS, CLK and DATA to the BOARD's 3V3 |
+| 4 | **4** F-M jumpers | female end on J11, male end in a breadboard row | J11 pins 1-4: GND to the Pico's row 4, 3V3 to row 29, B20 to row 28, A20 to row 30 |
+| 5 | **2** M-M jumpers | male both ends | Pico GP2 (row 5) to row 25, Pico GP3 (row 6) to row 33 |
+| 6 | DSLogic, probe leads **0-1** + its GND lead | the logic analyser on USB, DSView open | the wire: the clock rate, every DATA change inside CLK high, the frames |
+
+**Wiring change**: **Start from a clear board** (all jumpers off, §8). Nothing else on rows 25-33.
+
+| Row | What goes in it |
+|---|---|
+| 25 | jumper from Pico GP2 (CLK) + the first 330 ohm's Pico leg |
+| 28 | the CLK NODE: the first 330 ohm's other leg + the first 4.7 kohm's leg + J11 B20's jumper |
+| 29 | the 3V3 NODE: J11 pin 2's jumper + the two 4.7 kohm's other legs |
+| 30 | the DATA NODE: the second 330 ohm's other leg + the second 4.7 kohm's leg + J11 A20's jumper |
+| 33 | jumper from Pico GP3 (DATA) + the second 330 ohm's Pico leg |
+
+**Every wire, in J11 order, then every jumper and resistor by row**:
+
+| # | From | To | Using |
+|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 4 LEFT (Pico pin 3 GND; hole a/b), part pin **Pico GND (pin 3)** | F-M jumper |
+| 2 | J11 pin 2 3V3 | row 29 (the 3V3 NODE: J11 pin 2's jumper + the two 4.7 kohm's other legs), part pin **the two pull-ups' 3V3** | F-M jumper |
+| 3 | J11 pin 3 (B20) = board pin 0: chip uio[4], input | row 28 (the CLK NODE: the first 330 ohm's other leg + the first 4.7 kohm's leg + J11 B20's jumper), part pin **CLK (the Pico's GP2 through 330 ohm)** | F-M jumper |
+| 4 | J11 pin 4 (A20, the inner pin) = board pin 1: chip uio[5], input | row 30 (the DATA NODE: the second 330 ohm's other leg + the second 4.7 kohm's leg + J11 A20's jumper), part pin **DATA (the Pico's GP3 through 330 ohm)** | F-M jumper |
+| 5 | row 5 LEFT (Pico pin 4 GP2; hole a/b) | row 25 (jumper from Pico GP2 (CLK) + the first 330 ohm's Pico leg) | **jumper** (Pico GP2 = PS/2 CLK) |
+| 6 | row 25 (jumper from Pico GP2 (CLK) + the first 330 ohm's Pico leg) | row 28 (the CLK NODE: the first 330 ohm's other leg + the first 4.7 kohm's leg + J11 B20's jumper) | **330 ohm resistor** (CLK series) |
+| 7 | row 28 (the CLK NODE: the first 330 ohm's other leg + the first 4.7 kohm's leg + J11 B20's jumper) | row 29 (the 3V3 NODE: J11 pin 2's jumper + the two 4.7 kohm's other legs) | **4.7 kohm resistor** (CLK pull-up to the BOARD's 3V3 (never the Pico's: S1)) |
+| 8 | row 6 LEFT (Pico pin 5 GP3; hole a/b) | row 33 (jumper from Pico GP3 (DATA) + the second 330 ohm's Pico leg) | **jumper** (Pico GP3 = PS/2 DATA) |
+| 9 | row 33 (jumper from Pico GP3 (DATA) + the second 330 ohm's Pico leg) | row 30 (the DATA NODE: the second 330 ohm's other leg + the second 4.7 kohm's leg + J11 A20's jumper) | **330 ohm resistor** (DATA series) |
+| 10 | row 30 (the DATA NODE: the second 330 ohm's other leg + the second 4.7 kohm's leg + J11 A20's jumper) | row 29 (the 3V3 NODE: J11 pin 2's jumper + the two 4.7 kohm's other legs) | **4.7 kohm resistor** (DATA pull-up to the BOARD's 3V3) |
+
+**DSLogic** (threshold **1.5 V**):
+
+| Probe | Breadboard | Line |
+|---|---|---|
+| probe 0 | row 28 | the CLK NODE: the first 330 ohm's other leg + the first 4.7 kohm's leg + J11 B20's jumper |
+| probe 1 | row 30 | the DATA NODE: the second 330 ohm's other leg + the second 4.7 kohm's leg + J11 A20's jumper |
+| GND | row 4 LEFT (Pico pin 3 GND; hole a/b) |  |
+
+- Rate **10 MHz**, depth **5M samples** (0.5 s >= the 279.6 ms run)
+- No trigger: **Start** it, then the run (the Pico sends for 30 s)
+
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/ps2_device.py :ps2_device.py`
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import ps2_device; ps2_device.main(seconds=30)"` -- it prints `PS2-DEVICE mode ok: CLK GP2, DATA GP3, 12500 Hz clock ...` (if it prints `*** PS2-DEVICE: CLK reads ...`, a pull-up is missing or the board is off: stop and check rows 28-30)
+  3. DSView: the settings above, then **Start**
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/ps2/config.json --peer mode=ok --record fpga/bench/switchboard/records/ps2_<date>_hwsb5.json --prog-log <program log>` -- within the 30 s; it ends `BENCH-RUN: PASS` (part judge ps2_rx: ~218 frames, the data 1C F0 1C 5A AA in order, 5A's parity wrong every pass)
+  5. DSView: **save** the capture as `fpga/bench/switchboard/captures/ps2_<date>_hwsb5.dsl` (the .dsl only)
+- **Fault run `badstop`**: the Pico: `mpremote connect COM4 exec "import ps2_device; ps2_device.main(seconds=30, mode='badstop')"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/ps2/config.json --fault badstop --peer mode=badstop --record fpga/bench/switchboard/records/ps2_<date>_hwsb5_badstop.json --prog-log <program log>`. Expect: F0 is also sent with stop 0: the judge must see exactly the F0 frames' stop 0 (about 1 frame in 5), every other stop 1.
+- **Capture judge**: `python fpga/host/capture_judge.py fpga/bench/switchboard/captures/ps2_<date>_hwsb5.dsl fpga/bench/switchboard/progs/ps2/config.json --record fpga/bench/switchboard/records/ps2_<date>_hwsb5.json` -- it must print `CAPTURE-JUDGE ps2: ... PASS` (12.5 kHz, CLK low / high 40 us, DATA changes 20 us from both CLK edges, the frames by ps2_rx).
+
+- **Power**: the Pico from USB; Pico GND (pin 3, LEFT row 4) <- J11 pin 1; the pull-ups from J11 pin 2 (the board's 3V3).
+- **Pull-ups**: 4.7 kohm from each line (rows 28, 30) to J11 3V3 (row 29): the bus pull-ups, and they beat the pads' pull-down (3.3 V x 10k / 14.7k = 2.24 V even against the strongest).
+- **Before power**: S1: nothing on the Pico's 3V3 (pin 36, RIGHT row 6).
+- **Before power**: the Pico plugged in (USB) BEFORE the board is on: the pull-ups must not feed an unpowered Pico's pins.
+- **Before power**: no 5 V anywhere: the pull-ups go to J11 pin 2 (3V3) only.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: test/run_ps2.py's program, byte for byte (11 x ARM CLK falling + SHIFTIN DATA). The window opens at any phase of the Pico's stream: part_judges.ps2_rx re-slices the chip's bit stream (DATA at every CLK fall). Simulated 12-25: fpga/sim/run_bench_core.py --arm ps2 / ps2_mid and the must-fires ps2_late, ps2_nobad. ps2_device.py is desk-written, not yet run on the Pico.
+
 ### B3b on the bench: the FIVE-LANE CONTENTION image (SPI target + SPI master + I2C + UART tx / rx), 7 lines routed (12-23) -- `b3b`
 
 Part: the Pico 2 (fpga/bench/pico/b3b_peer.py + spi_master.py), its RIGHT-side pins GP16-GP20, one 330 ohm in each of its five lines; two chip outputs (J11 pin 3, the sniffer CD/DAT3) to the DSLogic only.
@@ -2159,6 +2229,42 @@ Part: the Pico 2 (fpga/bench/pico/uart_sender.py, gap=30); the B9 wiring unchang
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: run_recv's recovered receive (lane 1); the chip pushes 3 bytes a frame, so the sender's gap is 30 bits.
+
+### B9c UART receive at 230,400 baud from the Pico, 0 / +-3 % (12-25) -- `uartrx230`
+
+Part: the Pico 2 (fpga/bench/pico/uart_sender.py baud=230400, gap=50: PIO UART); one 330 ohm.
+
+| Row | What goes in it |
+|---|---|
+| 25 | jumper from Pico GP0 (row 2) + the 330 ohm's Pico-side leg |
+| 28 | the 330 ohm's board-side leg + J11 B20's jumper |
+
+| # | Board end (F) | Breadboard (M) | Part pin | Chip pin (mode) |
+|---|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 4 LEFT (Pico pin 3 GND; hole a/b) | Pico GND (pin 3) | - |
+| 2 | J11 pin 3 (B20) | row 28 | 330 ohm -> Pico GP0 (the Pico's UART TX) | uio[3], input |
+
+- **Plus, on the breadboard**:
+  - jumper: row 2 LEFT (Pico pin 1 GP0; hole a/b) -> row 25  (Pico GP0 down to the part rows)
+  - 330 ohm: row 25 -> row 28  (series resistor (limits a wiring mistake))
+- **DSLogic** (threshold 1.5 V; 10 MHz, 5M samples (0.5 s >= the 279.6 ms run; 43 samples a bit at 230,400)): probe 0 -> row 28, GND -> row 4 LEFT (Pico pin 3 GND; hole a/b).
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/uart_sender.py :uart_sender.py` -- the 12-25 copy (it takes baud=)
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='ok', gap=50, baud=230400)"` -- it prints `UART-SENDER mode ok: nominal 230400, gap 50: ... achieved ... baud`; it sends for 30 s
+  3. DSView: arm the capture (the settings above)
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/uartrx230/config.json --peer err_pct=0,mode=ok,gap=50,baud=230400 --record fpga/bench/switchboard/records/uartrx230_<date>_hwsb5_0pct.json --prog-log <program log>` -- within the 30 s (--peer: the Pico's asked settings, recorded for the capture judge); it ends `BENCH-RUN: PASS` (part judge uart_rx230: ~1075 frames, 0 framing errors)
+  5. steps 2-4 again for +3 % and -3 %, one record each, the Pico's err_pct AND the run's --peer err_pct the same: err_pct=3 -> record tag _hwsb5_p3, --peer err_pct=3,mode=ok,gap=50,baud=230400; err_pct=-3 -> record tag _hwsb5_m3, --peer err_pct=-3,mode=ok,gap=50,baud=230400
+- **Fault run `badstop`**: the Pico: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='badstop', gap=50, baud=230400)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/uartrx230/config.json --fault badstop --peer err_pct=0,mode=badstop,gap=50,baud=230400 --record fpga/bench/switchboard/records/uartrx230_<date>_hwsb5_badstop.json --prog-log <program log>`. Expect: every 50th frame has stop = 0: framing errors the judge must count (about 21).
+- **Fault run `break`**: the Pico: `mpremote connect COM4 exec "import uart_sender; uart_sender.main(err_pct=0, seconds=30, mode='break', gap=50, baud=230400)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/uartrx230/config.json --fault break --peer err_pct=0,mode=break,gap=50,baud=230400 --record fpga/bench/switchboard/records/uartrx230_<date>_hwsb5_break.json --prog-log <program log>`. Expect: a BREAK inserted before every 50th frame (that frame still follows).
+- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/uartrx230/config.json --record <that record>`.
+
+- **Power**: the Pico from USB; Pico GND (pin 3, LEFT row 4) <- J11 pin 1.
+- **Pull-ups**: none (the Pico drives the line push-pull; the chip pin is IN).
+- **Before power**: S1.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: B9's program (test/uart_rx.py) built at T = 260 cycles a bit (230,400 at 60 MHz). The chip pushes two PC bytes a frame and the PC link is 115,200: the gap MUST stay 50 (>= 32 is the limit at +3 %; see bench_progs.UartRx230). B9's wiring with its 1 kohm works the same if it is still in place. Simulated 12-25: fpga/sim/run_bench_core.py --arm uartrx230_0 / _p3 / _m3 / _badstop and the must-fire uartrx230_p7.
 
 ### GO DARK (12-16): the stick's 8 pixels latched OFF (000000), SK6812 timing -- before a stick test; B26's stage 0 runs it itself -- `ws2812_dark`
 
