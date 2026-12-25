@@ -398,6 +398,76 @@ def empty_edge_floor(B):
     return EMPTY_EDGE_LATE + B - EMPTY_EDGE_ROFF_MIN
 
 
+#: K6PlainP.plain_start_terms (the held case of K6PlainEmptyP.plain_start_terms_at): after a plain
+#: ARM edge at f (EngBP.pe = hit && !ft: every non-FALLTHROUGH ARM, SE0 / LEVEL2 included) the lane
+#: restarts at f + 1 holding the edge word w0, its first retirement; the stretch's start terms read
+#:   Z[w0]  >= DSTAR + B - 2 - off - rb                 (DSTAR + B <= off + rb w0 + Z w0 + 2)
+#:   lat[c] >= HEAD_SLACK + B - 2 - off - gp[w0]       (each successor c of w0; L w0 pairs with
+#:                                                      gp w0, stored at c as check 20's hHS0)
+#: off = the ARM's ck_rebase offset (pe_engine.v ck_rebase: l_t >> 1 on a HALF ARM; a park ARM's
+#: hdly >= 0 is taken as 0, the larger floor), rb = 1 iff off == 0 (w0 is the first retirement).
+#: The floors are static. must-fire switch (gate_lane_cert M_LC_PLAIN_RESTART_OFF): False = off
+#: (the pre-12-25 certificate: usbdev's QUAL ARMs short by 9 on Z, 5 on L).
+PLAIN_RESTART_FLOOR = True
+
+
+def plain_restart_floors(g, gaps, k, B, I=None):
+    """({w0: Z floor}, {c: {w0: lat floor}}) from K6PlainP.plain_start_terms at every plain ARM
+    edge (PLAIN_RESTART_FLOOR above); the lat floor at c is keyed by the edge word w0 it enters
+    from, so a ready_entry skip of w0 drops it."""
+    I = I or _isa()
+    D, HS = k["dstar"], k["head_slack"]
+    zf, lf = {}, {}
+    for a in g:
+        x = g[a][0]
+        if x["op"] != I.OP_ARM or x["mod"] & I.ARM_MOD_FT:
+            continue
+        # a planted probe word may carry no count field: not HALF (off 0, the larger floor)
+        off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+        rb = 1 if off == 0 else 0
+        for w0 in g[a][1]:
+            if w0 not in g:
+                continue
+            zf[w0] = max(zf.get(w0, 0), D + B - 2 - off - rb)
+            v = HS + B - 2 - off - gaps[w0][-1]
+            for c in g[w0][1]:
+                if c in g:
+                    d = lf.setdefault(c, {})
+                    d[w0] = max(d.get(w0, 0), v)
+    return zf, lf
+
+
+def plain_restart_margins(g, gaps, k, B, cert, ready_entry=None, I=None):
+    """K6PlainP.plain_start_terms on a certificate: [(ARM a, edge word w0, SE0?, margin Z, margin
+    L or None)] for every plain (non-FALLTHROUGH) ARM edge of `g`, with
+      margin Z = off + rb + Z[w0] + 2 - (DSTAR + B)
+      margin L = min over successors c of w0 (not ready-entered from w0) of
+                 off + gp[w0] + lat[c] + 2 - (HEAD_SLACK + B).
+    `cert` = certificate(...)'s (lat, Z, Rr). Nothing here certifies: gate_lane_cert check 20p
+    asserts every margin >= 0 on every certified image (the floor makes it so; the check is the
+    floor's witness)."""
+    I = I or _isa()
+    lat, Z, _Rr = cert
+    skip = ready_entry or {}
+    D, HS = k["dstar"], k["head_slack"]
+    out = []
+    for a in sorted(g):
+        x = g[a][0]
+        if x["op"] != I.OP_ARM or x["mod"] & I.ARM_MOD_FT:
+            continue
+        # a planted probe word may carry no count field: not HALF (off 0, the larger floor)
+        off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+        rb = 1 if off == 0 else 0
+        for w0 in sorted(g[a][1]):
+            if w0 not in g:
+                continue
+            cs = [c for c in g[w0][1] if c in g and w0 not in skip.get(c, ())]
+            ml = min(off + gaps[w0][-1] + lat[c] + 2 - (HS + B) for c in cs) if cs else None
+            out.append((a, w0, bool(x["mod"] & I.ARM_MOD_LEVEL2),
+                        off + rb + Z[w0] + 2 - (D + B), ml))
+    return out
+
+
 def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
                 ready_entry=None):
     """GapRun's certificate on the word graph with Rr = L + 2 (+ tail): returns (lat, Z, Rr) or
@@ -425,6 +495,8 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
     # prefetched c)
     efl = {c: {p for _r, p, _a in v} for c, v in empty_head_succ(g, I).items()} \
         if EMPTY_FLOOR else {}
+    # K6PlainP.plain_start_terms (PLAIN_RESTART_FLOOR above): the restart after a plain ARM edge
+    zpf, lpf = plain_restart_floors(g, gaps, k, B, I) if PLAIN_RESTART_FLOOR else ({}, {})
     npf = {w: g[w][0]["op"] in I.BRANCH_OPS for w in g}
     gp = {w: gaps[w][-1] for w in g}
     # the release distance between consecutive retirements a -> b: a's retiring gap plus b's
@@ -449,7 +521,7 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
             z = Rr[w] + (D + B if npf[w] else 0)
             for p in preds[w]:
                 z = max(z, zr(Z, p, w) + D + B)
-            Zn[w] = z
+            Zn[w] = max(z, zpf.get(w, 0))
         ln = {}
         for c in g:
             skip = ready_entry.get(c, ())
@@ -464,6 +536,9 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
             ln[c] = 0 if c in ready else v
             if any(p not in skip for p in efl.get(c, ())):
                 ln[c] = max(ln[c], empty_edge_floor(B))
+            for w0, v in lpf.get(c, {}).items():
+                if w0 not in skip:
+                    ln[c] = max(ln[c], v)
         if ln == lat and Zn == Z:
             return lat, Z, Rr
         if max(ln.values()) > 10 ** 4:

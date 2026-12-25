@@ -3055,7 +3055,7 @@
       "sha": "a20774022403ebf03f9c46d7b4da6e843e565368d956daf6de03320ac275543c",
       "branch_lanes": [],
       "B": null,
-      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 24 > T 12 (J 19) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 24 > T 12 (J 19) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
+      "reason": "1.6a queue check fails with the certified lane lateness in J: lane 0 r 28 > T 12 (J 23) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1); EDF response bounds: 1.6a queue check fails with the certified lane lateness in J: lane 0 r 28 > T 12 (J 23) (J = 1 + max_late, lane_j; Wilson 11-15 UART ruling item 1)",
       "cert": {
         "status": "uncertified",
         "reason": "compute_j refuses: d_min = 12 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 12 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
@@ -3063,11 +3063,11 @@
         "J": null
       },
       "lanes": {},
-      "queue_B": 8,
+      "queue_B": 12,
       "queue_lanes": {
         "0": {
-          "max_late": 18,
-          "max_late_pin": 18,
+          "max_late": 22,
+          "max_late_pin": 22,
           "R": 14
         },
         "1": {
@@ -4446,8 +4446,8 @@
       },
       "lanes": {
         "0": {
-          "max_late": 18,
-          "max_late_pin": 18,
+          "max_late": 22,
+          "max_late_pin": 22,
           "R": 14
         },
         "1": {
@@ -4484,8 +4484,8 @@
             "tcss": 270,
             "rate_hz": 500000,
             "declared_hz": 1000000,
-            "min_arm_margin": 87,
-            "first_sck_margin": 279,
+            "min_arm_margin": 82,
+            "first_sck_margin": 275,
             "rate_note": "certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
           }
         }
@@ -4494,7 +4494,7 @@
     "sptgt_m1_image.hex": {
       "sha": "0e5d330bc4e1f97c6bdee31a76d9b09eb8a4c3749d134bc1651e11535c5a2a7c",
       "branch_lanes": [],
-      "B": 8,
+      "B": 12,
       "reason": "certified",
       "cert": {
         "status": "certified",
@@ -4509,8 +4509,8 @@
       },
       "lanes": {
         "0": {
-          "max_late": 17,
-          "max_late_pin": 17,
+          "max_late": 21,
+          "max_late_pin": 21,
           "R": 14
         },
         "1": {
@@ -4547,8 +4547,8 @@
             "tcss": 276,
             "rate_hz": 500000,
             "declared_hz": 1000000,
-            "min_arm_margin": 91,
-            "first_sck_margin": 252,
+            "min_arm_margin": 86,
+            "first_sck_margin": 248,
             "rate_note": "certified at the witnessed 500000 Hz; the declared 1000000 Hz (program_a2.T_EXT_HZ) is pending its bench witness"
           }
         }
@@ -4597,8 +4597,8 @@
       },
       "lanes": {
         "0": {
-          "max_late": 18,
-          "max_late_pin": 18,
+          "max_late": 22,
+          "max_late_pin": 22,
           "R": 14
         },
         "1": {
@@ -4635,8 +4635,8 @@
             "tcss": 270,
             "rate_hz": 500000,
             "declared_hz": 500000,
-            "min_arm_margin": 66,
-            "first_sck_margin": 259
+            "min_arm_margin": 63,
+            "first_sck_margin": 255
           }
         }
       }

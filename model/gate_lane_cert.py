@@ -175,6 +175,12 @@ every must-fire must turn its check red, or the gate is not testing what it says
            measured minimum (lane_cert.ROUTE_B_MEASURED_MIN) beside it, and not counted red.
            Exempt rows do not count toward the non-vacuity rows. Everything else fail-closed
   M_LC_RESTART_LATE_EDGE  every FALLTHROUGH edge 100 cycles after its release (check 20 red)
+  check 20p (12-25) K6PlainP.plain_start_terms: at every plain (non-FALLTHROUGH, SE0 included)
+           ARM edge of every certified image, slot off and at slot 2, the edge word w0 and each
+           successor c meet off + rb + Z[w0] + 2 >= DSTAR + B and off + gp[w0] + lat[c] + 2 >=
+           HEAD_SLACK + B (lane_cert.plain_restart_margins; PLAIN_RESTART_FLOOR puts them in the
+           certificate). Non-vacuous: a USB-lane row, a generic row and an SE0 row
+  M_LC_PLAIN_RESTART_OFF  lane_cert.PLAIN_RESTART_FLOOR = False -> check 20p red
   M_LC_RB_BOUND_FAIL      a lifted word's route (b) bound raised past TIPD (check 20 red, for
                           that reason: the exemption cannot excuse a bad case)
   check 21 the run-level contract list (model/rtl_contracts.py, Wilson 11-19): every contract
@@ -1629,6 +1635,67 @@ def check_slot_charge(BB, LC, PC, I):
 #: K6PlainEmptyP.closeA_joint_rel_t_PSE, premise hLe: `24 + Bc <= (P f).rOff y + lat y (f + 1)`
 #: -- the gate's own copy of the 24 (and rOff >= 1, K6ArmP.one_le_rOff), not lane_cert's
 HLE_EMPTY = 24
+
+
+def check_plain_restart(BB, LC, I):
+    """check 20p (12-25): K6PlainP.plain_start_terms -- the restart's start terms at every plain
+    (non-FALLTHROUGH, SE0 included: EngBP.pe = hit && !ft) ARM edge of every certified image, the
+    image universe slot off and at slot 2, on the record's path (branch_budget.image_budget, the
+    measured master premise gaps included) (lane_cert.plain_restart_margins: margin Z, margin L >= 0).
+    lane_cert.PLAIN_RESTART_FLOOR puts the terms in the certificate; this is its witness.
+    Non-vacuous: at least one USB-lane row (rbase 2), one generic-lane row and one SE0 row.
+    Must-fire M_LC_PLAIN_RESTART_OFF: lane_cert.PLAIN_RESTART_FLOOR = False (usbdev's QUAL ARMs
+    short: check 20p red)."""
+    import gen_branch_budget as GB
+    orig = LC.certificate
+    rows = []
+    CTX = [None]
+
+    def spy(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
+            ready_entry=None):
+        r = orig(g, preds, gaps, k, B, tail, iters=iters, floor=floor, xr=xr, rbase=rbase,
+                 ready=ready, ready_entry=ready_entry)
+        if r is not None:
+            for a, w0, se0, mz, ml in LC.plain_restart_margins(g, gaps, k, B, r, ready_entry, I):
+                rows.append({"ctx": CTX[0], "rbase": rbase, "a": a, "w0": w0, "se0": se0,
+                             "mz": mz, "ml": ml})
+        return r
+    saved = BB.SLOT
+    keep = []
+    LC.certificate = spy
+    try:
+        for s in (None, 2):
+            BB.SLOT = s
+            for n, img in GB.corpus():
+                CTX[0] = "%s (slot %s)" % (n, s)
+                n0 = len(rows)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    # the record's entry point (measured master premise gaps included)
+                    ok = BB.image_budget(img)["B"] is not None
+                if ok:
+                    keep.extend(rows[n0:])
+    finally:
+        LC.certificate = orig
+        BB.SLOT = saved
+    # the last fixpoint per (image, lane certificate, ARM, edge word) is the certified one
+    last = {}
+    for r in keep:
+        last[(r["ctx"], r["rbase"], r["a"], r["w0"])] = r
+    rs = list(last.values())
+    bad = ["%s a %d -> w%d: margin Z %+d, L %s" % (r["ctx"], r["a"], r["w0"], r["mz"], r["ml"])
+           for r in rs if r["mz"] < 0 or (r["ml"] is not None and r["ml"] < 0)]
+    usb = [r for r in rs if r["rbase"] == 2]
+    gen = [r for r in rs if r["rbase"] != 2]
+    se0 = [r for r in rs if r["se0"]]
+    if not (usb and gen and se0):
+        bad.append("vacuous: USB rows %d, generic rows %d, SE0 rows %d (each must be > 0)"
+                   % (len(usb), len(gen), len(se0)))
+    mz = min([r["mz"] for r in rs] or [None])
+    ml = min([r["ml"] for r in rs if r["ml"] is not None] or [None])
+    return (not bad), ("%d plain ARM edge(s) on certified images (%d USB lane, %d generic, %d SE0): "
+                       "least margin Z %s, L %s%s"
+                       % (len(rs), len(usb), len(gen), len(se0), mz, ml,
+                          "" if not bad else "; SHORT: " + "; ".join(bad[:3])))
 
 
 def check_empty_floor(BB, LC, PC, I):
@@ -3112,6 +3179,18 @@ def main():
     k20b, m20b = check_restart(BB, LC, I, rb_mut=True)
     kills.append(("M_LC_RB_BOUND_FAIL", not k20b and "route (b) bound fails" in m20b,
                   "a lifted word's route (b) bound raised past TIPD (D* + margin + 1): check 20 "
+                  "red"))
+    # check 20p (12-25): the restart's start terms at every certified plain ARM edge
+    ok20p, msg20p = check_plain_restart(BB, LC, I)
+    print("  check 20p %s  %s" % ("GREEN" if ok20p else "RED  ", msg20p))
+    ok20 = ok20 and ok20p
+    LC.PLAIN_RESTART_FLOOR = False
+    try:
+        k20p, m20p = check_plain_restart(BB, LC, I)
+    finally:
+        LC.PLAIN_RESTART_FLOOR = True
+    kills.append(("M_LC_PLAIN_RESTART_OFF", not k20p and "SHORT" in m20p,
+                  "lane_cert's plain-edge restart floor off: usbdev's QUAL ARMs short, check 20p "
                   "red"))
     # check 21: the run-level contract list (theorem -> premise -> RTL contract -> must-fire)
     ok21, msg21 = check_contracts()
