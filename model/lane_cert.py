@@ -351,6 +351,51 @@ REBASE = 1
 #: must-fire switch (gate_lane_cert M_LC_CLOSE_REBASE_OFF): False = an edge-entered branch /
 #: self-timed word keeps its full price on its first writeback (the pre-12-15 optimism)
 EDGE_REBASE = True
+#: the empty-head plain-edge floor (a2/dstar R3 (g), 12-24): K6PlainEmptyP.closeA_joint_rel_t_PSE
+#: (and head_plain_emptyP / hhead_PE) takes premise `hLe : 24 + Bc <= (P f).rOff y + lat y (f + 1)`
+#: at every plain ARM edge f whose head is EMPTY at f + 1: the word after the ARM must be late
+#: enough to cover the refill window 23 + B from the edge (pc1_headP) -- the lane is released at
+#: now f + rOff, and nothing is in its head until the refill lands. The head can be empty there
+#: on two routes (pe_engine.v: cap_isarm l.3660 raises no slot request while an FT ARM's PC+1 /
+#: PC+2 are owed; the FT timeout l.4705 and the FT edge flush l.6133 set sq_n <= 0):
+#:   route B: an FT ARM WITH a timeout (delay != 0) falls through to a plain ARM at its PC+1;
+#:   route C: a plain ARM is an FT ARM's PC+2, kept at the edge flush, captured without a raise.
+#: (route A, the post-ARM word captured on the edge clock, needs no floor; statically we cannot
+#: tell A from B / C, so every B / C successor carries it.) rOff >= 1 always (K6ArmP.one_le_rOff:
+#: `off`, or 1 at offset 0); the floor takes rOff = 1, the largest it can be: 23 + B.
+EMPTY_EDGE_LATE = 24
+EMPTY_EDGE_ROFF_MIN = 1
+#: must-fire switch (gate_lane_cert M_LC_EMPTY_FLOOR_OFF): False = the floor off (a plain edge
+#: priced as "no restart, spare kept", the pre-R3 (g) optimism) -> check 13p red
+EMPTY_FLOOR = True
+
+
+def empty_head_succ(g, I=None):
+    """{c: {(route, plain ARM p, FT ARM a)}} for every word c that is the successor of a plain ARM
+    p reachable with an EMPTY head at its edge (routes B and C above; hk1scan/scan.py's
+    patterns, read on the lane's reachable words `g`)."""
+    I = I or _isa()
+    out = {}
+    for a in g:
+        x = g[a][0]
+        if not PC.arm_is_ft(x, I):
+            continue
+        for route, p in (("B", a + 1), ("C", a + 2)):
+            if route == "B" and x["delay"] == 0:
+                continue                      # no timeout: PC+1 is never taken
+            if p not in g[a][1] or p not in g:
+                continue
+            y = g[p][0]
+            if y["op"] != I.OP_ARM or PC.arm_is_ft(y, I):
+                continue
+            for c in g[p][1]:
+                out.setdefault(c, set()).add((route, p, a))
+    return out
+
+
+def empty_edge_floor(B):
+    """the hLe floor on the word after an empty-head plain ARM edge: 24 + B - rOff, rOff = 1"""
+    return EMPTY_EDGE_LATE + B - EMPTY_EDGE_ROFF_MIN
 
 
 def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
@@ -374,6 +419,12 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
     ready_entry = ready_entry or {}
     I = _isa()
     D, HS = k["dstar"], k["head_slack"]
+    # K6PlainEmptyP hLe (EMPTY_FLOOR above): {c: plain ARMs p entering c with an empty head}. The
+    # floor is p's entry's: ready_entry's skipped predecessors do not drop it unless p is one,
+    # and a `ready` word keeps it (the route-B/C capture raises no slot request, so nothing
+    # prefetched c)
+    efl = {c: {p for _r, p, _a in v} for c, v in empty_head_succ(g, I).items()} \
+        if EMPTY_FLOOR else {}
     npf = {w: g[w][0]["op"] in I.BRANCH_OPS for w in g}
     gp = {w: gaps[w][-1] for w in g}
     # the release distance between consecutive retirements a -> b: a's retiring gap plus b's
@@ -411,6 +462,8 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
                 for a in preds[b]:
                     v = max(v, zr(Zn, a, b) + HS + B - gp[b])
             ln[c] = 0 if c in ready else v
+            if any(p not in skip for p in efl.get(c, ())):
+                ln[c] = max(ln[c], empty_edge_floor(B))
         if ln == lat and Zn == Z:
             return lat, Z, Rr
         if max(ln.values()) > 10 ** 4:

@@ -110,6 +110,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
            of the other lanes' slot fetches and branch-1 refills in its own window
   M_LC_SLOT_CHARGE_OFF  CHARGE_SLOT = False (the slot-less B): hB short (check 13s red)
   M_LC_SLOT_PHI_OFF     the slot charge without Phi_z(start) (K6SlotCount.slot_issues_le) -> check 13s red
+  check 13p (a2/dstar R3 (g)): K6PlainEmptyP.closeA_joint_rel_t_PSE's hLe -- on every certified
+           lane, the word after a plain ARM reachable with an empty head (route B: an FT ARM's
+           timeout falls through to it; route C: it is an FT ARM's unraised PC+2) is >= 23 + B late
+  M_LC_EMPTY_FLOOR_OFF  lane_cert.EMPTY_FLOOR = False (the floor off) -> check 13p red
   check 13e (a2/dstar): the EDF / D* theorems' classes both ways; span_edf, dstar20_scope,
            plain_scope evaluated on the certified corpus and reported
   M_LC_CLOSE_S_SHORT    S y one short wherever it is positive: hSD fails on the lanes beside a
@@ -1622,6 +1626,78 @@ def check_slot_charge(BB, LC, PC, I):
     return (not probs), ("; ".join(probs[:4]) if probs else msg)
 
 
+#: K6PlainEmptyP.closeA_joint_rel_t_PSE, premise hLe: `24 + Bc <= (P f).rOff y + lat y (f + 1)`
+#: -- the gate's own copy of the 24 (and rOff >= 1, K6ArmP.one_le_rOff), not lane_cert's
+HLE_EMPTY = 24
+
+
+def check_empty_floor(BB, LC, PC, I):
+    """check 13p (a2/dstar R3 (g), 12-24): K6PlainEmptyP.closeA_joint_rel_t_PSE's hLe on every lane
+    of every window-certified image. The gate finds, on each lane's reachable words, every plain
+    ARM p the head can be EMPTY after (route B: an FT ARM with a timeout falls through to p at its
+    PC+1; route C: p is an FT ARM's PC+2, captured without a slot raise -- hk1scan's patterns) and
+    asserts the certificate's lateness on each successor c of p is >= 24 + B - 1 (B the lane's
+    B_lane, rOff = 1 its least value). Non-vacuous: a certified image with such a word is seen.
+    Must-fire M_LC_EMPTY_FLOOR_OFF: lane_cert.EMPTY_FLOOR = False."""
+    import gen_branch_budget as GB
+    probs = []
+    gref = {}
+    orig_graphs = BB._graphs
+
+    def gspy(*a, **kw):
+        r = orig_graphs(*a, **kw)
+        gref["g"] = r
+        return r
+
+    def succ_empty(g):
+        out = []
+        for a in sorted(g):
+            x = g[a][0]
+            if not PC.arm_is_ft(x, I):
+                continue
+            for p in ((a + 1,) if x["delay"] != 0 else ()) + (a + 2,):
+                if p in g and p in g[a][1] and g[p][0]["op"] == I.OP_ARM \
+                        and not PC.arm_is_ft(g[p][0], I):
+                    out += [(p, c) for c in g[p][1]]
+        return out
+    nimg = nhit = 0
+    BB._graphs = gspy
+    try:
+        for name, img in GB.corpus():
+            gref.clear()
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = BB._image_budget(img, scheme="window")
+            if r["B"] is None or "g" not in gref:
+                continue
+            graphs = gref["g"]
+            usb = I.USB_LANE if I.USB_LANE in graphs and graphs[I.USB_LANE][1] is None else None
+            seen = False
+            for l in graphs:
+                ent = r["lanes"].get(l)
+                if ent is None:
+                    continue
+                lat = (LC.full_report.last["usb_graph"][2] if l == usb else ent.get("lat"))
+                By = ent.get("B_lane")
+                for p, c in succ_empty(graphs[l][0]):
+                    seen = True
+                    nhit += 1
+                    if lat is None or By is None:
+                        probs.append("%s lane %d w%d: no lateness / B_lane to check" % (name, l, c))
+                        continue
+                    need = HLE_EMPTY + By - 1
+                    if lat.get(c, 0) < need:
+                        probs.append("%s lane %d: hLe fails at w%d after plain ARM w%d -- lat %d < "
+                                     "24 + B - rOff = %d" % (name, l, c, p, lat.get(c, 0), need))
+            nimg += seen
+    finally:
+        BB._graphs = orig_graphs
+    if not nhit:
+        probs.append("no certified image with an empty-head plain ARM edge seen (vacuous)")
+    msg = ("hLe (K6PlainEmptyP.closeA_joint_rel_t_PSE): %d empty-head plain-edge successors on %d "
+           "certified images, each lat >= 23 + B" % (nhit, nimg))
+    return (not probs), ("; ".join(probs[:4]) if probs else msg)
+
+
 def _disarm_t(LC, PC, I, g, preds, gaps, GD):
     """K6Timed's nD(y, z) for lane z's graph and GD = GD(y, z): (nD, #timed ARMs, #plain timed
     ARMs). hspanD over timed ends (EngBA.endsT): from a timed end p1, the timed end with >= nD
@@ -2949,6 +3025,17 @@ def main():
         BB.PHI_MUT = False
     kills.append(("M_LC_SLOT_PHI_OFF", not k13p,
                   "the slot charge without Phi_z(start): hB short against the recount, check 13s red"))
+    # check 13p (a2/dstar R3 (g)): K6PlainEmptyP's hLe -- the empty-head plain-edge floor
+    ok13p, msg13p = check_empty_floor(BB, LC, PC, I)
+    print("  check 13p %s  %s" % ("GREEN" if ok13p else "RED  ", msg13p))
+    ok13 = ok13 and ok13p
+    LC.EMPTY_FLOOR = False
+    try:
+        k13f, _m = check_empty_floor(BB, LC, PC, I)
+    finally:
+        LC.EMPTY_FLOOR = True
+    kills.append(("M_LC_EMPTY_FLOOR_OFF", not k13f,
+                  "lane_cert's empty-head plain-edge floor off: hLe fails, check 13p red"))
     # check 13e (a2/dstar): the EDF / D* theorems' classes, evaluated and reported
     ok13e, msg13e = check_edf_classes(BB, LC, PC, I)
     print("  check 13e %s  %s" % ("GREEN" if ok13e else "RED  ", msg13e))
