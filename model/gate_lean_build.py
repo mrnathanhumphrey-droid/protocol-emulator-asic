@@ -590,7 +590,9 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "endsP_armed", "hitP_of_ends", "flP_of_ends", "head_flushP1", "head_restartP", "armedP_keep",
        "armedP_arm", "head_flushP123", "head_stretch_certR", "hhead_P", "closeA_joint_rel_t_PH",
        # K6ArmHeadP (re-host R3 d): hhead's armed half on the RTL run from hNS (head valid in the window)
-       "head_armed_heldP", "head_armed_waitP", "hArm_of_NS")
+       "head_armed_heldP", "head_armed_waitP", "hArm_of_NS",
+       # K6HaltP (re-host R4, timing part): RunI and the closure with lanes halting (hnh dropped)
+       "winA_mask_eq", "runI_of_PH", "closeA_joint_rel_t_PR4")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

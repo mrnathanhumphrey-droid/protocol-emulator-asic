@@ -169,3 +169,4 @@ import JLane.GapRunT1
 import JLane.K6PlainP
 import JLane.K6HeadP
 import JLane.K6ArmHeadP
+import JLane.K6HaltP
