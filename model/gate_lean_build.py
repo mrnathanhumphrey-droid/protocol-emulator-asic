@@ -611,7 +611,14 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "stP_winq", "halt_succP", "not_halted_before", "halted_noWB", "armed_not_halted",
        "winq_not_halted", "br1_haltP", "chargeSumT_congr", "cntT_congr", "certT_congr", "sreqR_maskB",
        "trajY_runBPR6M", "head_restartPM", "head_stretch_certRM", "plain_restart_atPM",
-       "head_plain_emptyPM", "head_haltedP", "hhead_PEH", "closeA_joint_rel_t_PSH")
+       "head_plain_emptyPM", "head_haltedP", "hhead_PEH", "closeA_joint_rel_t_PSH",
+       # K6RunI (12-24 FLAG_WAIT): the scheduler premise in prefix / local form
+       "noDec_pickOUL", "namesReady_at", "wb_stepAU_iL", "pick_boundAU_iL", "wb_stepAR_nk_iL",
+       "pick_boundAR_nk_iL",
+       # K6FlagP (12-24, Wourt R14 Q11): the flag gate (fl_ok) and FLAG_WAIT's prefix lemma
+       "fcnt_ge", "flOk_noWait", "flagWait_open_of_acks", "flagWait_open_of_FlagAcks",
+       "closeA_joint_rel_t_iL", "hwsP_of_global", "hwsP_of_flags", "flags_trivial",
+       "closeA_joint_rel_t_PR4F", "closeA_joint_rel_t_PSHF")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

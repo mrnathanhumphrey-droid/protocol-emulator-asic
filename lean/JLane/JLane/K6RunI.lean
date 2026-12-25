@@ -44,6 +44,55 @@ structure RunI (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
       (R n).X.x.e.now + 1 ≤ (R (n + 1)).X.rel y ∧
       ((R (n + 1)).X.reb y = true → (R (n + 1)).X.x.e.ts y ≤ (R n).X.x.e.now)
 
+/-- **`K6Usb.noDec_pickOU` with the scheduler premise taken at this state only** (FLAG_WAIT, 12-24):
+`hne` -- the scheduler names a lane at this idle cycle -- replaces the global `NamesReadyValid`.
+On the RTL the global form fails for a lane held by its head WAIT (`ready = ready_hd & fl_ok`,
+pe_engine.v:2034); the local form is what the flag gate lemma supplies. -/
+theorem noDec_pickOUL (win : Engine → Option Lane) (y : Lane) (A : EngBA) (hwt : WaitE win y A)
+    (hne : A.X.x.e.st = .idle → win A.X.x.e ≠ none)
+    (hb : BPrimeWin win)
+    (hq : (noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) = true) :
+    pickOU win y A = true := by
+  obtain ⟨hrel, _, hnh⟩ := hwt
+  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hq
+  obtain ⟨hnd, hnt⟩ := hq
+  have hst : A.X.x.e.st = .idle := by
+    have h' := hnd
+    unfold noDecB at h'
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h'
+    exact h'.1
+  have hts : A.X.x.e.ts y ≤ A.X.x.e.now := Nat.le_trans (EngBK.ts_le_rel A.X y) hrel
+  have hne := hne hst
+  cases hw : win A.X.x.e with
+  | none => exact absurd hw hne
+  | some v =>
+    have hva : A.armed v = true := by
+      cases ha : A.armed v with
+      | true => rfl
+      | false =>
+        exfalso
+        have hwA : winA win A.armed A.X.x.e = some v := by
+          simp [winA, hw, ha]
+        have hv := hb A.X.x.e v hw
+        unfold noDecB at hnd
+        simp [hwA, hv] at hnd
+    have hvy : v ≠ y := by
+      intro hv
+      rw [hv] at hva hw
+      have : A.tmo win y = true := by
+        unfold EngBA.tmo
+        simp [hva, hts, hst, hw, hnh]
+      rw [this] at hnt
+      cases hnt
+    unfold pickOU
+    simp [hst, hw, hvy, hva]
+
+/-- The global `NamesReadyValid` gives the local premise at any waiting state. -/
+theorem namesReady_at (P : Program) (win : Engine → Option Lane) (y : Lane) (A : EngBA)
+    (hy : P.live y = true) (hws : NamesReadyValid P win) (hwt : WaitE win y A)
+    (hst : A.X.x.e.st = .idle) (hv : A.X.x.e.headValid y = true) : win A.X.x.e ≠ none :=
+  hws y A.X.x.e hst ⟨hy, Nat.le_trans (EngBK.ts_le_rel A.X y) hwt.1⟩ hv
+
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (sreq : EngB → Option Lane) (isArm : EngB → Bool) (edge : Nat → Lane → Nat)
@@ -847,11 +896,11 @@ theorem decOther_spanAR_i (hwin : ∀ e w, win e = some w → P.live w = true �
   · have a := hz L0 (by decide); have b := hz L1 (by decide)
     have c' := hz L2 (by decide); have d := hz L3 (by decide); omega
 
-theorem wb_stepAU_i (h0 : (R 0).X.x.e.st = .idle)
+theorem wb_stepAU_iL (h0 : (R 0).X.x.e.st = .idle)
     (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
-    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (hb : BPrimeWin win)
     (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
     (y : Lane) (hy : P.live y = true)
     (hm1 : ∀ z, 1 ≤ m y z)
@@ -875,6 +924,8 @@ theorem wb_stepAU_i (h0 : (R 0).X.x.e.st = .idle)
     (hheadL : ∀ n, n < t → (R n).X.x.e.st = .idle → WaitE win y (R n) →
       ((R n).armed y = true ∨ (R n).X.rel y + lat y n ≤ (R n).X.x.e.now) →
       (R n).X.x.e.headValid y = true)
+    (hwsL : ∀ n, n < t → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true → win (R n).X.x.e ≠ none)
     (hwb : IsWB y (R t).X.x.e)
     (hDt : ∀ c, c + K y + 2 ≤ t → cntA (pickOU win y) R c (K y) ≤ S y) :
     (R t).X.x.e.now ≤ (R t).X.rel y + Rr y t + 2 := by
@@ -901,8 +952,9 @@ theorem wb_stepAU_i (h0 : (R 0).X.x.e.st = .idle)
     intro c hc hw
     have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y)
       (pickOU win y) R c (K y)
-      (fun s hs hq => noDec_pickOU P win y (R (c + s)) hy (hw s hs).1 hws
-        (fun hst => hheadL (c + s) (by omega) hst (hw s hs).1 (Or.inr (hw s hs).2)) hb hq)
+      (fun s hs hq => noDec_pickOUL win y (R (c + s)) (hw s hs).1
+        (fun hst => hwsL (c + s) (by omega) hst (hw s hs).1
+          (hheadL (c + s) (by omega) hst (hw s hs).1 (Or.inr (hw s hs).2))) hb hq)
     have h2 := hDt c hc
     omega
   have hSA : ∀ c, c + K y + 2 ≤ t →
@@ -1095,10 +1147,45 @@ theorem wb_stepAU_i (h0 : (R 0).X.x.e.st = .idle)
         try dsimp only at hbd
         omega
 
-theorem pick_boundAU_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l = false)
+theorem wb_stepAU_i (h0 : (R 0).X.x.e.st = .idle)
+    (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
+    (y : Lane) (hy : P.live y = true)
+    (hm1 : ∀ z, 1 ≤ m y z)
+    (hlat : ∀ n, (R n).hit y = false → ¬IsWB y (R n).X.x.e → lat y (n + 1) = lat y n)
+    (hRr : ∀ t, IsWB y (R t).X.x.e → K y + lat y t ≤ Rr y t + 1)
+    (hRrT : ∀ f t, (R f).tmo win y = true → f < t → IsWB y (R t).X.x.e →
+      (∀ j, f < j → j < t → ¬IsWB y (R j).X.x.e) → K y + lat y t ≤ Rr y t)
+    (hgap : ∀ x, IsWB y (R x).X.x.e →
+      Rr y x + 3 + (if (R x).X.reb y = true then 1 else 0) ≤ P.dly y + P.ext (R x).X.x.e.now y ∨
+      ((R x).arms P isArm y = true ∧
+        ∀ j, x < j → (∀ i, x ≤ i → i ≤ j → (R i).hit y = false) → (R j).tmo win y = false))
+    (hspan : ∀ z x1 n, IsWB z (R x1).X.x.e →
+      cntA (fun A => decide (IsWB z A.X.x.e)) R x1 n = m y z →
+      (∀ x, x1 ≤ x → x < x1 + n → IsWB z (R x).X.x.e →
+        (R x).X.x.e.now ≤ (R x).X.rel z + Rr z x + 2) →
+      (R x1).X.rel z + G y z ≤ (R (x1 + n)).X.rel z)
+    (hG : ∀ z n, z ≠ y → IsWB z (R n).X.x.e → K y + Rr z n ≤ G y z)
+    (hK : 3 * (m y L0 + m y L1 + m y L2 + m y L3 + m y L4 - m y y) + S y + 3 ≤ K y)
+    (t : Nat) (IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
+      (R t').X.x.e.now ≤ (R t').X.rel z + Rr z t' + 2)
+    (hheadL : ∀ n, n < t → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      ((R n).armed y = true ∨ (R n).X.rel y + lat y n ≤ (R n).X.x.e.now) →
+      (R n).X.x.e.headValid y = true)
+    (hwb : IsWB y (R t).X.x.e)
+    (hDt : ∀ c, c + K y + 2 ≤ t → cntA (pickOU win y) R c (K y) ≤ S y) :
+    (R t).X.x.e.now ≤ (R t).X.rel y + Rr y t + 2 :=
+  wb_stepAU_iL P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb K S m G lat Rr y hy hm1 hlat
+    hRr hRrT hgap hspan hG hK t IH hheadL
+    (fun n _ hst hwt hv => namesReady_at P win y (R n) hy hws hwt hst hv) hwb hDt
+
+theorem pick_boundAU_iL (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l = false)
+    (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
+    (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
+    (hb : BPrimeWin win)
     (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
     (z : Lane) (hm1 : ∀ l, 1 ≤ m z l)
     (hgap : ∀ x, IsWB z (R x).X.x.e →
@@ -1118,6 +1205,8 @@ theorem pick_boundAU_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l
     (hheadL : ∀ n, n < p → (R n).X.x.e.st = .idle → WaitE win z (R n) →
       ((R n).armed z = true ∨ (R n).X.rel z + lat z n ≤ (R n).X.x.e.now) →
       (R n).X.x.e.headValid z = true)
+    (hwsL : ∀ n, n < p → P.live z = true → (R n).X.x.e.st = .idle → WaitE win z (R n) →
+      (R n).X.x.e.headValid z = true → win (R n).X.x.e ≠ none)
     (hDp : ∀ c, c + K z ≤ p → cntA (pickOU win z) R c (K z) ≤ S z)
     (htm : (R p).tmo win z = true) : (R p).X.x.e.now + 1 ≤ (R p).X.x.e.ts z + K z := by
   have htm' := htm
@@ -1177,9 +1266,9 @@ theorem pick_boundAU_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l
         have hwt : WaitE win z (R (c + s)) :=
           ⟨rel_le_now _ z (runA_reb_lt_i P win usb sreq isArm edge R hR h0reb (c + s) z) hts_s,
             hnd s hs, hn'.1⟩
-        refine noDec_pickOU P win z (R (c + s)) hlz hwt hws
-          (fun hst => hheadL (c + s) (by omega) hst hwt
-            (Or.inl (hpers (c + s) (by omega) (by omega)))) hb ?_
+        refine noDec_pickOUL win z (R (c + s)) hwt
+          (fun hst => hwsL (c + s) (by omega) hlz hst hwt (hheadL (c + s) (by omega) hst hwt
+            (Or.inl (hpers (c + s) (by omega) (by omega))))) hb ?_
         · show (noDecB (winA win (R (c + s)).armed) (R (c + s)).X.x.e
             && !(R (c + s)).tmo win z) = true
           rw [hn'.2]
@@ -1200,6 +1289,34 @@ theorem pick_boundAU_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l
         simp [EngBA.hit, hux])
     rw [htm] at hx
     cases hx
+
+theorem pick_boundAU_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l = false)
+    (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
+    (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
+    (hb : BPrimeWin win) (hws : NamesReadyValid P win)
+    (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
+    (z : Lane) (hm1 : ∀ l, 1 ≤ m z l)
+    (hgap : ∀ x, IsWB z (R x).X.x.e →
+      Rr z x + 3 + (if (R x).X.reb z = true then 1 else 0) ≤ P.dly z + P.ext (R x).X.x.e.now z ∨
+      ((R x).arms P isArm z = true ∧
+        ∀ j, x < j → (∀ i, x ≤ i → i ≤ j → (R i).hit z = false) → (R j).tmo win z = false))
+    (hspan : ∀ l x1 n, IsWB l (R x1).X.x.e →
+      cntA (fun A => decide (IsWB l A.X.x.e)) R x1 n = m z l →
+      (∀ x, x1 ≤ x → x < x1 + n → IsWB l (R x).X.x.e →
+        (R x).X.x.e.now ≤ (R x).X.rel l + Rr l x + 2) →
+      (R x1).X.rel l + G z l ≤ (R (x1 + n)).X.rel l)
+    (hG : ∀ l n, l ≠ z → IsWB l (R n).X.x.e → K z + Rr l n ≤ G z l)
+    (hK : 3 * (m z L0 + m z L1 + m z L2 + m z L3 + m z L4 - m z z) + S z + 3 ≤ K z)
+    (p : Nat)
+    (IH : ∀ t', t' < p → ∀ l, P.live l = true → IsWB l (R t').X.x.e →
+      (R t').X.x.e.now ≤ (R t').X.rel l + Rr l t' + 2)
+    (hheadL : ∀ n, n < p → (R n).X.x.e.st = .idle → WaitE win z (R n) →
+      ((R n).armed z = true ∨ (R n).X.rel z + lat z n ≤ (R n).X.x.e.now) →
+      (R n).X.x.e.headValid z = true)
+    (hDp : ∀ c, c + K z ≤ p → cntA (pickOU win z) R c (K z) ≤ S z)
+    (htm : (R p).tmo win z = true) : (R p).X.x.e.now + 1 ≤ (R p).X.x.e.ts z + K z :=
+  pick_boundAU_iL P win usb sreq isArm edge R hR h0 h0a h0reb hwin hb K S m G lat Rr z hm1 hgap hspan
+    hG hK p IH hheadL (fun n _ hy hst hwt hv => namesReady_at P win z (R n) hy hws hwt hst hv) hDp htm
 
 theorem wb_stepAR_nk_i (h0 : (R 0).X.x.e.st = .idle)
     (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
@@ -1235,6 +1352,42 @@ theorem wb_stepAR_nk_i (h0 : (R 0).X.x.e.st = .idle)
     (hlat y) (hRr y) (hRrT y) (hgap y) (hspan y) (hG y) (hK y) t IH
     (fun n hn => hheadL y n hn hy) hwb hDt
 
+theorem wb_stepAR_nk_iL (h0 : (R 0).X.x.e.st = .idle)
+    (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
+    (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
+    (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
+    (hb : BPrimeWin win)
+    (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
+    (hm1 : ∀ y z, 1 ≤ m y z)
+    (hlat : ∀ y n, (R n).hit y = false → ¬IsWB y (R n).X.x.e → lat y (n + 1) = lat y n)
+    (hRr : ∀ y t, IsWB y (R t).X.x.e → K y + lat y t ≤ Rr y t + 1)
+    (hRrT : ∀ y f t, (R f).tmo win y = true → f < t → IsWB y (R t).X.x.e →
+      (∀ j, f < j → j < t → ¬IsWB y (R j).X.x.e) → K y + lat y t ≤ Rr y t)
+    (hgap : ∀ y x, IsWB y (R x).X.x.e →
+      Rr y x + 3 + (if (R x).X.reb y = true then 1 else 0) ≤ P.dly y + P.ext (R x).X.x.e.now y ∨
+      ((R x).arms P isArm y = true ∧
+        ∀ j, x < j → (∀ i, x ≤ i → i ≤ j → (R i).hit y = false) → (R j).tmo win y = false))
+    (hspan : ∀ y z x1 n, IsWB z (R x1).X.x.e →
+      cntA (fun A => decide (IsWB z A.X.x.e)) R x1 n = m y z →
+      (∀ x, x1 ≤ x → x < x1 + n → IsWB z (R x).X.x.e →
+        (R x).X.x.e.now ≤ (R x).X.rel z + Rr z x + 2) →
+      (R x1).X.rel z + G y z ≤ (R (x1 + n)).X.rel z)
+    (hG : ∀ y z n, z ≠ y → IsWB z (R n).X.x.e → K y + Rr z n ≤ G y z)
+    (hK : ∀ y, 3 * (m y L0 + m y L1 + m y L2 + m y L3 + m y L4 - m y y) + S y + 3 ≤ K y)
+    (t : Nat) (IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
+      (R t').X.x.e.now ≤ (R t').X.rel z + Rr z t' + 2)
+    (hheadL : ∀ y n, n < t → P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      ((R n).armed y = true ∨ (R n).X.rel y + lat y n ≤ (R n).X.x.e.now) →
+      (R n).X.x.e.headValid y = true)
+    (y : Lane) (hy : P.live y = true) (hwb : IsWB y (R t).X.x.e)
+    (hwsL : ∀ y n, n < t → P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true → win (R n).X.x.e ≠ none)
+    (hDt : ∀ c, c + K y + 2 ≤ t → cntA (pickOU win y) R c (K y) ≤ S y) :
+    (R t).X.x.e.now ≤ (R t).X.rel y + Rr y t + 2 :=
+  wb_stepAU_iL P win usb sreq isArm edge R hR h0 h0rel h0a h0reb hwin hb K S m G lat Rr y hy (hm1 y)
+    (hlat y) (hRr y) (hRrT y) (hgap y) (hspan y) (hG y) (hK y) t IH
+    (fun n hn => hheadL y n hn hy) (fun n hn => hwsL y n hn hy) hwb hDt
+
 theorem pick_boundAR_nk_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
     (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
@@ -1267,6 +1420,41 @@ theorem pick_boundAR_nk_i (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).arme
   have hlz := (hwin _ z hwz).1
   exact pick_boundAU_i P win usb sreq isArm edge R hR h0 h0a h0reb hwin hb hws K S m G lat Rr z (hm1 z)
     (hgap z) (hspan z) (hG z) (hK z) p IH (fun n hn => hheadL z n hn hlz) hDp htm
+
+theorem pick_boundAR_nk_iL (h0 : (R 0).X.x.e.st = .idle) (h0a : ∀ l, (R 0).armed l = false)
+    (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
+    (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
+    (hb : BPrimeWin win)
+    (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
+    (hm1 : ∀ y z, 1 ≤ m y z)
+    (hgap : ∀ y x, IsWB y (R x).X.x.e →
+      Rr y x + 3 + (if (R x).X.reb y = true then 1 else 0) ≤ P.dly y + P.ext (R x).X.x.e.now y ∨
+      ((R x).arms P isArm y = true ∧
+        ∀ j, x < j → (∀ i, x ≤ i → i ≤ j → (R i).hit y = false) → (R j).tmo win y = false))
+    (hspan : ∀ y z x1 n, IsWB z (R x1).X.x.e →
+      cntA (fun A => decide (IsWB z A.X.x.e)) R x1 n = m y z →
+      (∀ x, x1 ≤ x → x < x1 + n → IsWB z (R x).X.x.e →
+        (R x).X.x.e.now ≤ (R x).X.rel z + Rr z x + 2) →
+      (R x1).X.rel z + G y z ≤ (R (x1 + n)).X.rel z)
+    (hG : ∀ y z n, z ≠ y → IsWB z (R n).X.x.e → K y + Rr z n ≤ G y z)
+    (hK : ∀ y, 3 * (m y L0 + m y L1 + m y L2 + m y L3 + m y L4 - m y y) + S y + 3 ≤ K y)
+    (z : Lane) (p : Nat)
+    (IH : ∀ t', t' < p → ∀ l, P.live l = true → IsWB l (R t').X.x.e →
+      (R t').X.x.e.now ≤ (R t').X.rel l + Rr l t' + 2)
+    (hheadL : ∀ y n, n < p → P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      ((R n).armed y = true ∨ (R n).X.rel y + lat y n ≤ (R n).X.x.e.now) →
+      (R n).X.x.e.headValid y = true)
+    (hDp : ∀ c, c + K z ≤ p → cntA (pickOU win z) R c (K z) ≤ S z)
+    (hwsL : ∀ y n, n < p → P.live y = true → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true → win (R n).X.x.e ≠ none)
+    (htm : (R p).tmo win z = true) : (R p).X.x.e.now + 1 ≤ (R p).X.x.e.ts z + K z := by
+  have htm' := htm
+  unfold EngBA.tmo at htm'
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true'] at htm'
+  obtain ⟨⟨⟨⟨_, _⟩, _⟩, hwz⟩, _⟩ := htm'
+  have hlz := (hwin _ z hwz).1
+  exact pick_boundAU_iL P win usb sreq isArm edge R hR h0 h0a h0reb hwin hb K S m G lat Rr z (hm1 z)
+    (hgap z) (hspan z) (hG z) (hK z) p IH (fun n hn => hheadL z n hn hlz) (fun n hn => hwsL z n hn) hDp htm
 
 theorem pickZ_spaceA_t_i (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
     (notmo : EngBA → Lane → Bool)
@@ -1362,7 +1550,13 @@ end
 
 #print axioms runI_of_K6
 #print axioms runA_reb_lt_i
+#print axioms noDec_pickOUL
+#print axioms namesReady_at
+#print axioms wb_stepAU_iL
 #print axioms wb_stepAU_i
+#print axioms pick_boundAU_iL
+#print axioms wb_stepAR_nk_iL
+#print axioms pick_boundAR_nk_iL
 #print axioms pick_boundAU_i
 #print axioms wb_stepAR_nk_i
 #print axioms pick_boundAR_nk_i

@@ -174,3 +174,4 @@ import JLane.K6StretchP
 import JLane.K6NoSwapP
 import JLane.K6PlainEmptyP
 import JLane.K6HaltHeadP
+import JLane.K6FlagP
