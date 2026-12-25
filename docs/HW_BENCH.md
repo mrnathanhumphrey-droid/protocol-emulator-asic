@@ -1752,6 +1752,173 @@ Part: ONE MAX3485 board 'RS485 V2.05' (5-pin header EN, VCC, RXD, TXD, GND -- la
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: NO wiring change from `dmx` (B27). Channels from address 1 (dimmer, R, G, B, strobe, mode, speed): green 255 0 255 0 0 0 0, blue 255 0 0 255 0 0 0, white 255 255 255 255 0 0 0, purple 255 255 0 255 0 0 0, amber 255 255 100 0 0 0 0, strobe 255 255 255 255 128 0 0 (white, mid-speed strobe), audio 255 0 0 0 0 230 0 (mode 211-255: the light's sound-active show). The colour check is a PHONE PHOTO per run, read by agent 2.
 
+### B28 Manchester (IEEE 802.3) TX at 10 Mb/s: the symbol generator's Manchester path, A / B differential, LOOPED (new, 12-25) -- `manch10`
+
+Part: NO part: the chip's line A (J11 A20) and line B (the sniffer CLK, AA20) straight to the DSLogic.
+
+**What you grab**:
+
+| # | What you grab | What it is | Why |
+|---|---|---|---|
+| 1 | **3** F-M jumpers | female end on J11 / the sniffer, male end in a breadboard row | J11 pin 1 (GND), J11 pin 4 (A20 = line A) and the sniffer CLK (AA20 = line B) to their rows |
+| 2 | DSLogic, probe leads **0** and **1** + its GND lead | the logic analyser on USB, DSView open | THE JUDGE: the frames are decoded off these two probes (there is no part on the line) |
+
+**Wiring change**: a CLEAR board (§8), then the 3 jumpers below. The same two board pins as B8 10BASE-T (J11 A20, the sniffer CLK) -- WITHOUT the 220 ohm resistors and the MagJack: nothing on the lines but the probes.
+
+| Row | What goes in it |
+|---|---|
+| 26 | line A: J11 A20's jumper + DSLogic probe 0 |
+| 32 | line B: the sniffer CLK's jumper + DSLogic probe 1 |
+| 38 | GND: J11 pin 1's jumper + the DSLogic's GND lead |
+
+**Start from a clear board** (or leave the B1 rows as they are: this table IS them):
+
+| # | From | To | Using |
+|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 38 (GND: J11 pin 1's jumper + the DSLogic's GND lead), part pin **GND (the DSLogic's only)** | F-M jumper |
+| 2 | J11 pin 4 (A20, the inner pin) = board pin 1: chip uo_out[1], push-pull out | row 26 (line A: J11 A20's jumper + DSLogic probe 0), part pin **line A (nothing but probe 0)** | F-M jumper |
+| 3 | sniffer CLK (AA20) = board pin 2: chip uo_out[2], push-pull out | row 32 (line B: the sniffer CLK's jumper + DSLogic probe 1), part pin **line B (nothing but probe 1)** | F-M jumper |
+
+**DSLogic** (threshold **1.5 V**):
+
+| Probe | Breadboard | Line |
+|---|---|---|
+| probe 0 | row 26 | line A: J11 A20's jumper + DSLogic probe 0 |
+| probe 1 | row 32 | line B: the sniffer CLK's jumper + DSLogic probe 1 |
+| GND | row 38 | GND: J11 pin 1's jumper + the DSLogic's GND lead |
+
+- Rate **250 MHz**, depth **1M samples (4 ms; about 90 frames)**
+- Trigger: **probe 0 RISING**, pre-trigger 10 %; arm it BEFORE the run (the loop runs 10 s: any window of it holds dozens of frames)
+
+- **Run, in this order**:
+  1. DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**
+  2. `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/manch10/config.json --seconds 10 --record fpga/bench/switchboard/records/manch10_<date>_hwsb5.json --prog-log <program log>` -- a LOOP config, 10 s; it ends `BENCH-RUN: PENDING-CAPTURE` (the chip side passed; PASS needs the capture)
+  3. DSView: **save** the capture as `fpga/bench/switchboard/captures/manch10_<date>_hwsb5.dsl` (the .dsl only)
+- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py fpga/bench/switchboard/captures/manch10_<date>_hwsb5.dsl fpga/bench/switchboard/progs/manch10/config.json --record fpga/bench/switchboard/records/manch10_<date>_hwsb5.json` -- it must print `CAPTURE-JUDGE manch10: ... PASS` (every whole frame D5 DE AD BE, B = NOT A) and the record's verdict becomes PASS (or FAIL).
+
+- **Power**: none (the DSLogic on USB only).
+- **Pull-ups**: none.
+- **Before power**: S4: J11 pin 1 (GND) at the board EDGE, pin 4 (A20) the inner one -- the GND jumper on pin 1.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: test/run_manch.py's image UNCHANGED at h = 3 cycles a half-bit (50 ns: 10 Mb/s, 10BASE-T's rate; 12.5 samples at 250 MHz, as B8): the frame 55 55 55 55 D5 DE AD BE, LSB first, 802.3 (a 1 = low then high at mid-bit), B = NOT A every cycle, a 2,000-cycle gap (both low) between frames. Capture judge: capture_judge `manch10` (bench_progs.Manch10.decode_edges).
+
+### B28b Manchester (IEEE 802.3) TX at 1 Mb/s, LOOPED (new, 12-25) -- `manch1`
+
+Part: NO part: the chip's line A (J11 A20) and line B (the sniffer CLK, AA20) straight to the DSLogic.
+
+**What you grab**:
+
+| # | What you grab | What it is | Why |
+|---|---|---|---|
+| 1 | **3** F-M jumpers | female end on J11 / the sniffer, male end in a breadboard row | J11 pin 1 (GND), J11 pin 4 (A20 = line A) and the sniffer CLK (AA20 = line B) to their rows |
+| 2 | DSLogic, probe leads **0** and **1** + its GND lead | the logic analyser on USB, DSView open | THE JUDGE: the frames are decoded off these two probes (there is no part on the line) |
+
+**Wiring change**: **NONE** from B28 `manch10` (same 3 jumpers, same probes). Only the program differs: h = 30 cycles a half-bit (500 ns).
+
+| Row | What goes in it |
+|---|---|
+| 26 | line A: J11 A20's jumper + DSLogic probe 0 |
+| 32 | line B: the sniffer CLK's jumper + DSLogic probe 1 |
+| 38 | GND: J11 pin 1's jumper + the DSLogic's GND lead |
+
+**Start from a clear board** (or leave the B1 rows as they are: this table IS them):
+
+| # | From | To | Using |
+|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 38 (GND: J11 pin 1's jumper + the DSLogic's GND lead), part pin **GND (the DSLogic's only)** | F-M jumper |
+| 2 | J11 pin 4 (A20, the inner pin) = board pin 1: chip uo_out[1], push-pull out | row 26 (line A: J11 A20's jumper + DSLogic probe 0), part pin **line A (nothing but probe 0)** | F-M jumper |
+| 3 | sniffer CLK (AA20) = board pin 2: chip uo_out[2], push-pull out | row 32 (line B: the sniffer CLK's jumper + DSLogic probe 1), part pin **line B (nothing but probe 1)** | F-M jumper |
+
+**DSLogic** (threshold **1.5 V**):
+
+| Probe | Breadboard | Line |
+|---|---|---|
+| probe 0 | row 26 | line A: J11 A20's jumper + DSLogic probe 0 |
+| probe 1 | row 32 | line B: the sniffer CLK's jumper + DSLogic probe 1 |
+| GND | row 38 | GND: J11 pin 1's jumper + the DSLogic's GND lead |
+
+- Rate **100 MHz**, depth **1M samples (10 ms; about 100 frames)**
+- Trigger: **probe 0 RISING**, pre-trigger 10 %; arm it BEFORE the run (the loop runs 10 s: any window of it holds dozens of frames)
+
+- **Run, in this order**:
+  1. DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**
+  2. `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/manch1/config.json --seconds 10 --record fpga/bench/switchboard/records/manch1_<date>_hwsb5.json --prog-log <program log>` -- a LOOP config, 10 s; it ends `BENCH-RUN: PENDING-CAPTURE` (the chip side passed; PASS needs the capture)
+  3. DSView: **save** the capture as `fpga/bench/switchboard/captures/manch1_<date>_hwsb5.dsl` (the .dsl only)
+- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py fpga/bench/switchboard/captures/manch1_<date>_hwsb5.dsl fpga/bench/switchboard/progs/manch1/config.json --record fpga/bench/switchboard/records/manch1_<date>_hwsb5.json` -- it must print `CAPTURE-JUDGE manch1: ... PASS` (every whole frame D5 DE AD BE, B = NOT A) and the record's verdict becomes PASS (or FAIL).
+
+- **Power**: none (the DSLogic on USB only).
+- **Pull-ups**: none.
+- **Before power**: S4: J11 pin 1 (GND) at the board EDGE, pin 4 (A20) the inner one -- the GND jumper on pin 1.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: test/run_manch.py's image UNCHANGED at h = 30 (1 Mb/s): the same frame, pins and judge (capture_judge `manch1`); its sim arm also passes sigrok's `ook` decoder.
+
+### B29 IRIG-B (B00x, DC level shift) + 1PPS from the chip, locked ONCE to the Pico's PPS (new, 12-25) -- `irig`
+
+Part: the Pico 2 (fpga/bench/pico/pps_source.py: a free-running 1 PPS, 100 ms high, on GP15 = Pico pin 20, LEFT side) as the reference -- a GPS receiver's PPS stood in for; one 330 ohm; the chip's IRIG-B, 1PPS and unit-marker lines to the DSLogic only.
+
+**What you grab**:
+
+| # | What you grab | What it is | Why |
+|---|---|---|---|
+| 1 | Pico 2 on the breadboard (rows 2-21, pin 1 in row 2) + its USB lead | the reference PPS (COM4) | pps_source.py drives GP15 (pin 20, LEFT row 21) |
+| 2 | **1** x 330 ohm resistor | read by the meter: **330 ohm** | the reference's series resistor, LEFT row 21 (Pico GP15) to row 25 |
+| 3 | **5** F-M jumpers | female end on J11 / the sniffer, male end in a breadboard row | J11 pin 1 (GND), J11 pin 3 (B20), J11 pin 4 (A20), the sniffer CLK (AA20), the sniffer DAT0 (AB18) |
+| 4 | DSLogic, probe leads **0-3** + its GND lead | the logic analyser on USB, DSView open | THE JUDGE: the frames, the 1PPS and the lock are decoded off these four probes |
+
+**Wiring change**: a CLEAR board (§8), then the table below. Nothing but the probes on J11 A20, the sniffer CLK and the sniffer DAT0 (the chip drives them; DAT0 is the glue's pacing pin: no load on it).
+
+| Row | What goes in it |
+|---|---|
+| 25 | the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's jumper + DSLogic probe 0 |
+| 30 | IRIG-B out: J11 A20's jumper + DSLogic probe 1 |
+| 33 | 1PPS out: the sniffer CLK's jumper + DSLogic probe 2 |
+| 36 | the unit marker (1 ms, the feed's pacing pin): the sniffer DAT0's jumper + DSLogic probe 3 |
+
+**Start from a clear board** (or leave the B1 rows as they are: this table IS them):
+
+| # | From | To | Using |
+|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 LEFT (Pico pin 18 GND; hole a/b), part pin **Pico GND (pin 18)** | F-M jumper |
+| 2 | J11 pin 3 (B20) = board pin 0: chip uio[3], input | row 25 (the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's jumper + DSLogic probe 0), part pin **the reference PPS in (330 ohm -> Pico GP15)** | F-M jumper |
+| 3 | J11 pin 4 (A20, the inner pin) = board pin 1: chip uo_out[1], push-pull out | row 30 (IRIG-B out: J11 A20's jumper + DSLogic probe 1), part pin **IRIG-B (nothing but probe 1)** | F-M jumper |
+| 4 | sniffer CLK (AA20) = board pin 2: chip uo_out[2], push-pull out | row 33 (1PPS out: the sniffer CLK's jumper + DSLogic probe 2), part pin **1PPS (nothing but probe 2)** | F-M jumper |
+| 5 | sniffer DAT0 (AB18) = board pin 4: chip uo_out[0], push-pull out | row 36 (the unit marker (1 ms, the feed's pacing pin): the sniffer DAT0's jumper + DSLogic probe 3), part pin **the unit marker (nothing but probe 3)** | F-M jumper |
+| 6 | row 21 LEFT (Pico pin 20 GP15; hole a/b) | row 25 (the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's jumper + DSLogic probe 0) | **330 ohm resistor** (the reference's series resistor (GP15)) |
+
+**DSLogic** (threshold **1.5 V**):
+
+| Probe | Breadboard | Line |
+|---|---|---|
+| probe 0 | row 25 | the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's jumper + DSLogic probe 0 |
+| probe 1 | row 30 | IRIG-B out: J11 A20's jumper + DSLogic probe 1 |
+| probe 2 | row 33 | 1PPS out: the sniffer CLK's jumper + DSLogic probe 2 |
+| probe 3 | row 36 | the unit marker (1 ms, the feed's pacing pin): the sniffer DAT0's jumper + DSLogic probe 3 |
+| GND | row 19 LEFT (Pico pin 18 GND; hole a/b) |  |
+
+- Rate **10 MHz**, depth **50M samples** (5 s; the run is <= 1 s waiting for the Pico's edge + about 3.03 s of frames), probes 0-3
+- Trigger: **probe 1 (IRIG-B) RISING**, pre-trigger 10 %; arm it BEFORE the run (the chip's start-up pulse at the release triggers it)
+
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/pps_source.py :pps_source.py`
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import pps_source; pps_source.main(60)"` -- a rising edge every 1 s for 60 s
+  3. DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/irig/config.json --record fpga/bench/switchboard/records/irig_<date>_hwsb5.json --prog-log <program log>` -- a ONCE-run of about 4 s (the chip waits at its lock for the Pico's next edge, then sends 3 seconds of frames); it ends `BENCH-RUN: PENDING-CAPTURE` (the chip side passed; PASS needs the capture). No 'S' trailer = the Pico was not running: start it, run again
+  5. DSView: **save** the capture as `fpga/bench/switchboard/captures/irig_<date>_hwsb5.dsl` (the .dsl only)
+- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py fpga/bench/switchboard/captures/irig_<date>_hwsb5.dsl fpga/bench/switchboard/progs/irig/config.json --record fpga/bench/switchboard/records/irig_<date>_hwsb5.json` -- it must print `CAPTURE-JUDGE irig: ... PASS` (3 frames 340 12:34:56 / :57 / :58, 3 PPS pulses, the lock latency) and the record's verdict becomes PASS (or FAIL).
+
+- **Power**: the Pico from USB; Pico GND (pin 18, LEFT row 19) <- J11 pin 1.
+- **Pull-ups**: none (the pads' pull-down holds the reference LOW until the Pico drives it, as a PPS idles).
+- **Before power**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row.
+- **Before power**: the 330 ohm's Pico leg in LEFT row 21 (GP15), not RIGHT row 21 (GP16).
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: bench_progs.IrigB: run_irig's engine and frame (IRIG Standard 200, B00x: a bit = 10 ms, high 2 / 5 / 8 ms = 0 / 1 / P; the 1PPS 100 ms high, 20 cycles after each frame's Pr edge), the unit 60,000 cycles exactly, locked ONCE (later Pico edges are ignored: the capture judge reports the chip's 1PPS drift against them, board vs Pico crystal, ppm). The feed is EDGE-PACED on the chip's own 1 ms marker (sniffer DAT0): the glue's 24-bit offsets (279.6 ms) cannot hold 3 s time-paced, and the lock comes whenever the Pico's edge does. 757 feed entries + the mark.
+
 ### B3 I2C FRAM write + read-back (HW-2) -- `i2cfram`
 
 Part: Adafruit #1895 MB85RC256V breakout (0x50), header VCC, GND, WP, SCL, SDA, A2, A1, A0 in rows 25-32 (its silkscreen order).
@@ -1889,6 +2056,150 @@ Part: the Pico 2 (fpga/bench/pico/ps2_device.py: PIO, open-drain, 12.5 kHz); two
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
 - **Notes**: test/run_ps2.py's program, byte for byte (11 x ARM CLK falling + SHIFTIN DATA). The window opens at any phase of the Pico's stream: part_judges.ps2_rx re-slices the chip's bit stream (DATA at every CLK fall). Simulated 12-25: fpga/sim/run_bench_core.py --arm ps2 / ps2_mid and the must-fires ps2_late, ps2_nobad. ps2_device.py is desk-written, not yet run on the Pico.
+
+### B31 SWD: the chip as the debug host reads DPIDR; the Pico 2 is a single-drop SW-DP (12-25) -- `swd`
+
+Part: the Pico 2 (fpga/bench/pico/swd_target.py: PIO, an emulated ARM SW-DP answering DPIDR 2BA01477), its RIGHT-side pins GP19 (SWDIO) and GP20 (SWCLK), one 330 ohm in each of the two lines. A real Pico's own debug port will NOT answer: RP2040 / RP2350 are multi-drop SW-DPs (dormant wake-up + TARGETSEL first).
+
+**What you grab**:
+
+| # | What you grab | What it is | Why |
+|---|---|---|---|
+| 1 | the Pico 2 on the breadboard | pin 1 (GP0) at row 2 column c, as every sheet | the SW-DP: swd_target.py |
+| 2 | **3** F-M jumpers | female end on J11 / the sniffer, male end in a breadboard row | J11 pin 1 (GND) to the Pico GND row; sniffer CMD and DAT2 to their rows |
+| 3 | **2** M-M jumpers | male both ends | Pico GP19 / GP20 rows to rows 29 / 44 |
+| 4 | **2** x 330 ohm resistor | read by the meter: **330 ohm** | one in each line (rows 29-32, 44-47) |
+| 5 | DSLogic, probe leads **0-1** + its GND lead | the logic analyser on USB, DSView open | the capture judge decodes SWD off the pins |
+
+**Wiring change**: from a clear board. These are TWO of B12's (spitgt's) five lines, in B12's rows: if B12 is still wired, keep GP19 -- rows 29 / 32 -- sniffer CMD and GP20 -- rows 44 / 47 -- sniffer DAT2, and take out the other three (rows 24 / 27, 34 / 37, 39 / 42 and their jumpers)
+
+| Row | What goes in it |
+|---|---|
+| 29 | jumper from Pico GP19 (SWDIO) + 330 ohm |
+| 32 | 330 ohm + the sniffer CMD's jumper (SWDIO) |
+| 44 | jumper from Pico GP20 (SWCLK) + 330 ohm |
+| 47 | 330 ohm + the sniffer DAT2's jumper (SWCLK) |
+
+**Start from a clear board** (or leave the B1 rows as they are: this table IS them):
+
+| # | From | To | Using |
+|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 RIGHT (Pico pin 23 GND; hole i/j), part pin **Pico GND (pin 23)** | F-M jumper |
+| 2 | sniffer CMD (AB21, board 4.7k pull-up) = board pin 3: chip uio[2], open drain | row 32 (330 ohm + the sniffer CMD's jumper (SWDIO)), part pin **SWDIO <-> 330 <-> Pico GP19** | F-M jumper |
+| 3 | sniffer DAT2 (AB22) = board pin 6: chip uo_out[1], push-pull out | row 47 (330 ohm + the sniffer DAT2's jumper (SWCLK)), part pin **SWCLK -> 330 -> Pico GP20** | F-M jumper |
+| 4 | row 17 RIGHT (Pico pin 25 GP19; hole i/j) | row 29 (jumper from Pico GP19 (SWDIO) + 330 ohm) | **jumper** (GP19 SWDIO) |
+| 5 | row 29 (jumper from Pico GP19 (SWDIO) + 330 ohm) | row 32 (330 ohm + the sniffer CMD's jumper (SWDIO)) | **330 ohm resistor** |
+| 6 | row 16 RIGHT (Pico pin 26 GP20; hole i/j) | row 44 (jumper from Pico GP20 (SWCLK) + 330 ohm) | **jumper** (GP20 SWCLK) |
+| 7 | row 44 (jumper from Pico GP20 (SWCLK) + 330 ohm) | row 47 (330 ohm + the sniffer DAT2's jumper (SWCLK)) | **330 ohm resistor** |
+
+**DSLogic** (threshold **1.5 V**):
+
+| Probe | Breadboard | Line |
+|---|---|---|
+| probe 0 | row 32 | 330 ohm + the sniffer CMD's jumper (SWDIO) |
+| probe 1 | row 47 | 330 ohm + the sniffer DAT2's jumper (SWCLK) |
+| GND | row 19 RIGHT (Pico pin 23 GND; hole i/j) |  |
+
+- Rate **100 MHz**, depth **2M samples** (20 ms; the run is about 3.2 ms: 8 loops)
+- Trigger: **probe 1 (SWCLK) RISING**, pre-trigger 10 %; arm it BEFORE the run
+
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/swd_target.py :swd_target.py`
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import swd_target; swd_target.main('ok', 30)"` -- it prints `SWD-TARGET mode ok: DPIDR 0x2BA01477 parity 0, SWDIO GP19 / SWCLK GP20 ...`; it listens for 30 s
+  3. DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/swd/config.json --record fpga/bench/switchboard/records/swd_<date>_hwsb5_ok.json --prog-log <program log>` -- within the 30 s; the PC gets 40 bytes (8 reads of 5) and it ends `BENCH-RUN: PASS` (part judge swd_dpidr: every read ACK OK, DPIDR 2BA01477, parity right)
+  5. after the 30 s the Pico prints `switch seen 1 time(s), 8 request(s) answered with DPIDR 0x2BA01477 parity 0` (one switch: the target stays in SWD mode; one more per extra run); save its output beside the record as <record>_pico.log
+  6. DSView: **save** the capture as `fpga/bench/switchboard/captures/swd_<date>_hwsb5_ok.dsl` (the .dsl only)
+- **Fault run `badpar`**: the Pico: `mpremote connect COM4 exec "import swd_target; swd_target.main('badpar', 30)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/swd/config.json --fault badpar --record fpga/bench/switchboard/records/swd_<date>_hwsb5_badpar.json --prog-log <program log>`. Expect: every read ACK OK and DPIDR 2BA01477 with the parity bit WRONG: PASS under --fault badpar (the part judge wants exactly that; the same run with no --fault is RED on parity).
+- **Fault run `wrongid`**: the Pico: `mpremote connect COM4 exec "import swd_target; swd_target.main('wrongid', 30)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/swd/config.json --fault wrongid --record fpga/bench/switchboard/records/swd_<date>_hwsb5_wrongid.json --prog-log <program log>`. Expect: every read DPIDR 0BC12477: PASS under --fault wrongid.
+- **Fault run `jtagmode`**: the Pico: `mpremote connect COM4 exec "import swd_target; swd_target.main('jtagmode', 30)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/swd/config.json --fault jtagmode --record fpga/bench/switchboard/records/swd_<date>_hwsb5_jtagmode.json --prog-log <program log>`. Expect: the Pico never takes the JTAG-to-SWD switch: no answer, every read's 40 samples 1 (ACK 111): PASS under --fault jtagmode; the Pico prints `switch seen 0 time(s), 0 request(s) answered`.
+- **Capture judge**: `python fpga/host/capture_judge.py fpga/bench/switchboard/captures/swd_<date>_hwsb5_ok.dsl fpga/bench/switchboard/progs/swd/config.json --record fpga/bench/switchboard/records/swd_<date>_hwsb5_ok.json` -- it must print `CAPTURE-JUDGE swd: ... PASS`.
+
+- **Power**: the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1.
+- **Pull-ups**: AB21's on-board 4.7k (R80) is SWDIO's pull-up (the turnaround reads 1): add NONE; the Pico's two pads have no pull (swd_target.py).
+- **Before power**: S1.
+- **Before power**: every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there.
+- **Before power**: GP19 and GP20 next to each other (pins 25 and 26): the PIO needs SWCLK = SWDIO + 1.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: the program is test/run_swd.py's, byte for byte, 8 loops (SWCLK 488-645 kHz at 60 MHz: the Pico's PIO follows it with > 10x margin). The table: SWCLK uo_out[1] -> AB22 PP, SWDIO uio[2] <-> AB21 OD. Simulated (pending): fpga/sim/run_bench_core.py --arm swd + must-fires swd_badpar, swd_noswitch.
+
+### B32 JTAG: the chip as the TAP master reads IDCODE; the Pico 2 is the TAP (12-25) -- `jtag`
+
+Part: the Pico 2 (fpga/bench/pico/jtag_tap.py: PIO, an emulated IEEE 1149.1 TAP, IDCODE 4BA00477 after Test-Logic-Reset), its RIGHT-side pins GP18 (TCK), GP17 (TMS), GP16 (TDO), one 330 ohm in each; TDI to the DSLogic only.
+
+**What you grab**:
+
+| # | What you grab | What it is | Why |
+|---|---|---|---|
+| 1 | the Pico 2 on the breadboard | pin 1 (GP0) at row 2 column c, as every sheet | the TAP: jtag_tap.py |
+| 2 | **5** F-M jumpers | female end on J11 / the sniffer, male end in a breadboard row | J11 pin 1 (GND) to the Pico GND row; sniffer CLK, DAT0, DAT1, DAT2 to their rows |
+| 3 | **3** M-M jumpers | male both ends | Pico GP18 / GP17 / GP16 rows to rows 24 / 34 / 39 |
+| 4 | **3** x 330 ohm resistor | read by the meter: **330 ohm** | one in each Pico line |
+| 5 | DSLogic, probe leads **0-3** + its GND lead | the logic analyser on USB, DSView open | the capture judge walks the TAP off the pins |
+
+**Wiring change**: from a clear board. B12's (spitgt's) rows: its GP18 line (rows 24 / 27, sniffer CLK) is TCK, its GP17 line (rows 34 / 37, sniffer DAT0) is TMS, its GP16 line (rows 39 / 42, sniffer DAT1) is TDO; its DAT2 jumper stays in row 47 with NOTHING else there (TDI, the DSLogic only); B12's GP19 line (rows 29 / 32, sniffer CMD) and GP20's jumper + 330 (row 44) come out
+
+| Row | What goes in it |
+|---|---|
+| 24 | jumper from Pico GP18 (TCK) + 330 ohm |
+| 27 | 330 ohm + the sniffer CLK's jumper (TCK) |
+| 34 | jumper from Pico GP17 (TMS) + 330 ohm |
+| 37 | 330 ohm + the sniffer DAT0's jumper (TMS) |
+| 39 | jumper from Pico GP16 (TDO) + 330 ohm |
+| 42 | 330 ohm + the sniffer DAT1's jumper (TDO) |
+| 47 | the sniffer DAT2's jumper (TDI; the DSLogic only) |
+
+**Start from a clear board** (or leave the B1 rows as they are: this table IS them):
+
+| # | From | To | Using |
+|---|---|---|---|
+| 1 | J11 pin 1 GND (the board EDGE pin) | row 19 RIGHT (Pico pin 23 GND; hole i/j), part pin **Pico GND (pin 23)** | F-M jumper |
+| 2 | sniffer CLK (AA20) = board pin 2: chip uo_out[1], push-pull out | row 27 (330 ohm + the sniffer CLK's jumper (TCK)), part pin **TCK -> 330 -> Pico GP18** | F-M jumper |
+| 3 | sniffer DAT0 (AB18) = board pin 4: chip uo_out[2], push-pull out | row 37 (330 ohm + the sniffer DAT0's jumper (TMS)), part pin **TMS -> 330 -> Pico GP17** | F-M jumper |
+| 4 | sniffer DAT1 (AA18) = board pin 5: chip uio[0], input | row 42 (330 ohm + the sniffer DAT1's jumper (TDO)), part pin **TDO <- 330 <- Pico GP16** | F-M jumper |
+| 5 | sniffer DAT2 (AB22) = board pin 6: chip uo_out[3], push-pull out | row 47 (the sniffer DAT2's jumper (TDI; the DSLogic only)), part pin **TDI -> the DSLogic only** | F-M jumper |
+| 6 | row 18 RIGHT (Pico pin 24 GP18; hole i/j) | row 24 (jumper from Pico GP18 (TCK) + 330 ohm) | **jumper** (GP18 TCK) |
+| 7 | row 24 (jumper from Pico GP18 (TCK) + 330 ohm) | row 27 (330 ohm + the sniffer CLK's jumper (TCK)) | **330 ohm resistor** |
+| 8 | row 20 RIGHT (Pico pin 22 GP17; hole i/j) | row 34 (jumper from Pico GP17 (TMS) + 330 ohm) | **jumper** (GP17 TMS) |
+| 9 | row 34 (jumper from Pico GP17 (TMS) + 330 ohm) | row 37 (330 ohm + the sniffer DAT0's jumper (TMS)) | **330 ohm resistor** |
+| 10 | row 21 RIGHT (Pico pin 21 GP16; hole i/j) | row 39 (jumper from Pico GP16 (TDO) + 330 ohm) | **jumper** (GP16 TDO) |
+| 11 | row 39 (jumper from Pico GP16 (TDO) + 330 ohm) | row 42 (330 ohm + the sniffer DAT1's jumper (TDO)) | **330 ohm resistor** |
+
+**DSLogic** (threshold **1.5 V**):
+
+| Probe | Breadboard | Line |
+|---|---|---|
+| probe 0 | row 27 | 330 ohm + the sniffer CLK's jumper (TCK) |
+| probe 1 | row 37 | 330 ohm + the sniffer DAT0's jumper (TMS) |
+| probe 2 | row 42 | 330 ohm + the sniffer DAT1's jumper (TDO) |
+| probe 3 | row 47 | the sniffer DAT2's jumper (TDI; the DSLogic only) |
+| GND | row 19 RIGHT (Pico pin 23 GND; hole i/j) |  |
+
+- Rate **100 MHz**, depth **1M samples** (10 ms; the run is about 1-2 ms: 8 loops)
+- Trigger: **probe 0 (TCK) RISING**, pre-trigger 10 %; arm it BEFORE the run
+
+- **Run, in this order**:
+  1. copy the script (once a session): `mpremote connect COM4 cp fpga/bench/pico/jtag_tap.py :jtag_tap.py`
+  2. start the Pico FIRST: `mpremote connect COM4 exec "import jtag_tap; jtag_tap.main('ok', 30)"` -- it prints `JTAG-TAP mode ok: DR 0x4BA00477 after Capture-DR, TCK GP18 / TMS GP17 / TDO GP16 ...`; it listens for 30 s
+  3. DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**
+  4. in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/jtag/config.json --record fpga/bench/switchboard/records/jtag_<date>_hwsb5_ok.json --prog-log <program log>` -- within the 30 s; the PC gets 40 bytes (8 reads of 5) and it ends `BENCH-RUN: PASS` (part judge jtag_idcode: every read 4BA00477)
+  5. after the 30 s the Pico prints `8 Shift-DR scan(s) answered with 0x4BA00477`; save its output beside the record as <record>_pico.log
+  6. DSView: **save** the capture as `fpga/bench/switchboard/captures/jtag_<date>_hwsb5_ok.dsl` (the .dsl only)
+- **Fault run `bypass`**: the Pico: `mpremote connect COM4 exec "import jtag_tap; jtag_tap.main('bypass', 30)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/jtag/config.json --fault bypass --record fpga/bench/switchboard/records/jtag_<date>_hwsb5_bypass.json --prog-log <program log>`. Expect: every read FFFFFFFE (BYPASS: 0, then TDI's 1s): PASS under --fault bypass; RED without it.
+- **Fault run `wrongid`**: the Pico: `mpremote connect COM4 exec "import jtag_tap; jtag_tap.main('wrongid', 30)"`; then in a SECOND PowerShell window, while the Pico is still going: `python fpga/host/bench.py run COM9 fpga/bench/switchboard/progs/jtag/config.json --fault wrongid --record fpga/bench/switchboard/records/jtag_<date>_hwsb5_wrongid.json --prog-log <program log>`. Expect: every read 6BA00477: PASS under --fault wrongid.
+- **Capture judge**: `python fpga/host/capture_judge.py fpga/bench/switchboard/captures/jtag_<date>_hwsb5_ok.dsl fpga/bench/switchboard/progs/jtag/config.json --record fpga/bench/switchboard/records/jtag_<date>_hwsb5_ok.json` -- it must print `CAPTURE-JUDGE jtag: ... PASS`.
+
+- **Power**: the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1.
+- **Pull-ups**: none to add: the chip drives TCK / TMS / TDI push-pull; TDO released reads AA18's pad pull-down (the chip samples it only in Shift-DR, where the Pico drives it).
+- **Before power**: S1.
+- **Before power**: every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there.
+- **Before power**: row 47 holds ONE jumper (TDI) and the probe: nothing else.
+- **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
+- **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
+- **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
+- **Notes**: the program is test/run_jtag.py's, byte for byte, 8 loops (TCK 1 MHz inside each word at 60 MHz: the Pico's PIO follows it with > 10x margin). The table: TCK uo_out[1] -> AA20, TMS uo_out[2] -> AB18, TDI uo_out[3] -> AB22 (PP), TDO uio[0] <- AA18 (IN); AB21 OFF. Simulated (pending): fpga/sim/run_bench_core.py --arm jtag + must-fires jtag_bypass, jtag_short.
 
 ### B3b on the bench: the FIVE-LANE CONTENTION image (SPI target + SPI master + I2C + UART tx / rx), 7 lines routed (12-23) -- `b3b`
 

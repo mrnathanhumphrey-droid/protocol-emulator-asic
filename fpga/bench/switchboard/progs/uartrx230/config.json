@@ -1,0 +1,57 @@
+{
+  "program": "uartrx230",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 16773120,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": "uart_rx230",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "faults": {
+    "badstop": {
+      "uart_badstop": true
+    },
+    "break": {
+      "uart_break": true
+    }
+  },
+  "setup": "THE PICO AT 230,400 BAUD (fpga/bench/pico/uart_sender.py baud=230400, gap=50, 12-25): the chip pushes two PC bytes a frame and the PC link is 115,200, so the sender's gap must be >= 32 bits (bench_progs.UartRx230.min_gap_bits at +3 %); 50 is the config's. --peer must name baud=230400 and gap=50 (the capture judge reads them)."
+}

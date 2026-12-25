@@ -1,0 +1,52 @@
+{
+  "program": "manch1",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      9
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 36840,
+  "pushes": 10,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "loop": true,
+  "loop_point": 2,
+  "loop_period_cycles": 6000,
+  "capture_required": "the Manchester frames (802.3 convention, B = NOT A, D5 DE AD BE from the SFD) exist only on the pins: no part on the line and the PC gets nothing; fpga/host/capture_judge.py on the DSLogic capture decides PASS"
+}

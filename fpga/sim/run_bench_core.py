@@ -787,7 +787,11 @@ def uartrx230_p7_judge(res, d, dump, tmp):
 #: (12-25) the PS/2 arms (bench_progs.Ps2Host, test/run_ps2.py's image; PEER 30, the sequence twice):
 #: name -> (bench_feed program, the part judge's cfg). ps2_mid: the peer starts 4 bits into its first frame
 #: (the bench window's arbitrary phase: part_judges.ps2_rx must re-slice the bit stream at offset 7)
-PS2_ARMS = {"ps2": ("ps2_sim", dict(ps2_min=10)), "ps2_mid": ("ps2_mid_sim", dict(ps2_min=9))}
+#: ps2_mid's 8 (12-25, measured and derived): the peer's 10 frames with the first cut 4 bits in are 7 + 9 x 11
+#: = 106 CLK falls; the program pushes a pair every 11 falls (run_ps2: 8 + 3 samples), so 106 // 11 = 9
+#: pairs = 99 bits reach the PC and 7 stay in the RX register; past the 7-bit offset that is
+#: (99 - 7) // 11 = 8 whole frames
+PS2_ARMS = {"ps2": ("ps2_sim", dict(ps2_min=10)), "ps2_mid": ("ps2_mid_sim", dict(ps2_min=8))}
 #: MUST-FIRES: name -> (bench_feed program, why it must be red). ps2_late = run_ps2's own must-fire image
 #: (each sample ~1,300 cycles after the RISE: the next bit); ps2_nobad = the peer sends every parity RIGHT
 #: (the judge's live-parity rule: the corrupted frame must be seen wrong)

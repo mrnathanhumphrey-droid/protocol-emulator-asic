@@ -1,0 +1,60 @@
+{
+  "program": "swd",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OD",
+      2
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 155957,
+  "pushes": 26,
+  "expect_pc": null,
+  "part_judge": "swd_dpidr",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": "73 47 01 BA E2 73 47 01 BA E2 73 47 01 BA E2 73 47 01 BA E2 73 47 01 BA E2 73 47 01 BA E2 73 47",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "faults": {
+    "badpar": {
+      "swd_badpar": true
+    },
+    "wrongid": {
+      "swd_wrongid": true
+    },
+    "jtagmode": {
+      "swd_silent": true
+    }
+  },
+  "setup": "(12-25) B31: THE PICO 2 AS A SINGLE-DROP SW-DP (fpga/bench/pico/swd_target.py: two PIO state machines on SWCLK's rises -- one takes the JTAG-to-SWD switch, one answers the request A5h with ACK OK, DPIDR 2BA01477 and its parity). Start it FIRST (swd_target.main(mode, seconds)), then run within that time; no --fault for mode 'ok', else --fault <mode>. A real RP2040 / RP2350 does NOT answer this program (multi-drop SW-DPs: they need a dormant wake-up and a TARGETSEL the program does not send)."
+}

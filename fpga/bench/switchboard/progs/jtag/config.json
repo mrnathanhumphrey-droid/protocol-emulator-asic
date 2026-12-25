@@ -1,0 +1,57 @@
+{
+  "program": "jtag",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      9
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "IN",
+      0
+    ],
+    [
+      "PP",
+      11
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 22802,
+  "pushes": 27,
+  "expect_pc": null,
+  "part_judge": "jtag_idcode",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": "77 04 A0 97 4B 77 04 A0 97 4B 77 04 A0 97 4B 77 04 A0 97 4B 77 04 A0 97 4B 77 04 A0 97 4B 77 04",
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "faults": {
+    "bypass": {
+      "jtag_bypass": true
+    },
+    "wrongid": {
+      "jtag_wrongid": true
+    }
+  },
+  "setup": "(12-25) B32: THE PICO 2 AS A TAP (fpga/bench/pico/jtag_tap.py: one PIO state machine on TCK's edges, Test-Logic-Reset selects IDCODE 4BA00477, TDO driven in Shift-DR only). Start it FIRST (jtag_tap.main(mode, seconds)), then run within that time; no --fault for mode 'ok', else --fault <mode>."
+}

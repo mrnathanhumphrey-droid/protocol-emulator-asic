@@ -1,0 +1,54 @@
+{
+  "program": "ps2",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      4
+    ],
+    [
+      "IN",
+      5
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 16773120,
+  "pushes": 0,
+  "expect_pc": null,
+  "part_judge": "ps2_rx",
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "faults": {
+    "badstop": {
+      "ps2_badstop": true
+    }
+  },
+  "setup": "THE PICO AS THE KEYBOARD (fpga/bench/pico/ps2_device.py, 12-25): it sends run_ps2's frames 1C F0 1C 5A AA over and over (5A with a WRONG parity bit, every pass), open-drain on CLK / DATA with the 4.7k pull-ups to J11 3V3, at 12.5 kHz, for --seconds. Start it FIRST, then run within its time; --fault badstop with its mode 'badstop' (F0's stop 0 too)."
+}

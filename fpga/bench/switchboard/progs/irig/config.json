@@ -1,0 +1,56 @@
+{
+  "program": "irig",
+  "image": "image.hex",
+  "feed": "feed.hex",
+  "table": [
+    [
+      "IN",
+      3
+    ],
+    [
+      "PP",
+      9
+    ],
+    [
+      "PP",
+      10
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "PP",
+      8
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ],
+    [
+      "OFF",
+      0
+    ]
+  ],
+  "run_cycles": 181443000,
+  "pushes": 757,
+  "expect_pc": null,
+  "part_judge": null,
+  "data_slots": null,
+  "data_len": null,
+  "data_mask": null,
+  "sim_pc": null,
+  "note": "exported by fpga/host/bench.py from the program's simulation (fpga/sim/bench_feed.py). sim_pc = that run's first lane-0 RX bytes: the SIMULATED peer's, information only. expect_pc (the real part's known answer) and part_judge (fpga/host/part_judges.py) are the bench's pass rules.",
+  "pace": {
+    "board_pin": 4,
+    "chip_pin": 8,
+    "edge": "fall",
+    "offsets": "N[23:12] = the glue's fall count, d[11:0] = cycles after it (N = 0: the release)"
+  },
+  "capture_required": "the IRIG-B frames, the 1PPS and the lock to the Pico's PPS exist only on the pins (the PC gets nothing but the trailer); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+  "run_s_max": 4.53
+}
