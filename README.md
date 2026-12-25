@@ -14,8 +14,9 @@ Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 M
   own verdict.
 - **Bounded timing.** Up to five protocols share one engine. Each has a worst-case
   response time from an independent real-time analysis library, and Lean 4 proves
-  per-program timing bounds, on a model of the engine, for programs the assembler
-  certifies.
+  per-program timing bounds for programs the assembler certifies: on a model of
+  the engine, and for programs with no clock-stretch park, on a model of the RTL's
+  own step whose hardware premises are each checked by a planted fault.
 - **It can learn a protocol.** It records an unknown bus, measures its timing and
   speaks it back. On the bench it learned an LED strip's protocol from the wire
   and reproduced it bit for bit.

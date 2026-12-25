@@ -190,7 +190,7 @@ changes on a raw strobe-qualified pin unless the synchronised strobe is up:
 A second gate proves every one of the SRAM macro's 76 input bits is driven only
 through registers.
 
-**Lean 4 (`lean/JLane/`, 151 files).** A model of the engine's fetch and
+**Lean 4 (`lean/JLane/`, 177 files).** A model of the engine's fetch and
 dispatch, placed the way the RTL places its slots. The closures below are stated
 on this model; where it differs from the RTL is listed at the end of this page.
 - For every program the lane certificate accepts (with prefetch slot 2 off),
@@ -198,6 +198,15 @@ on this model; where it differs from the RTL is listed at the end of this page.
   waiting lane's next word is fetched in time; on ordinary programs and on
   programs with the USB lane (`wb_closeA_D_rel_t`, `head_rel_K6_t`,
   `wb_closeA_D_usb_t`).
+- On a model of the RTL's own step (`runBPR6`: the slots placed as the RTL places
+  them, lanes halting by timeout), the same three conclusions hold for programs
+  with plain `ARM` edges, whether the head is held at the edge or empty until its
+  refill (`closeA_joint_rel_t_PSH`), and with `FLAG_WAIT`, its acknowledgements
+  derived from a progress lemma rather than assumed (`closeA_joint_rel_t_PSHFO`).
+  Each of their 43 and 44 premises is classed in `model/gate_lean_build.py`:
+  certificate conditions checked per image by `gate_lane_cert` (the restart
+  terms at every plain edge, check 20p), or RTL contracts, each with a monitor
+  and a planted fault (`model/rtl_contracts.py`, 40 of 40).
 - The shipped dispatcher never spends a cycle on a lane whose next word is
   missing (`stall_free_bprime`).
 - Every scheduler premise is shown satisfiable by one concrete scheduler
@@ -291,10 +300,13 @@ flow's netlist.
   reads zero from d = 20 to 60, but its below-`D*` control also reads zero, so
   those zeros are not yet counted as a measurement.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
-- **Lean timing closures hold on the proof model.** On the RTL they carry over for
-  FALLTHROUGH windows and ARM-free stretches (`K6P.runBPR6_A_eq`). Plain `ARM`
-  windows, where the engine keeps its spare slot at the edge, are not yet
-  covered; the re-host onto the RTL-faithful step is in progress.
+- **The RTL-step closures assume no lane parks** (`hpk`). A clock-stretch park
+  is possible on 9 of the certified images (18 of 182 image and slot-depth
+  cases, all I2C or open-drain clocked lanes); those rest on the proof-model
+  closures above, whose step differs from the RTL's at plain `ARM` edges.
+- **`FLAG_WAIT`'s obligation is the compiler's.** `closeA_joint_rel_t_PSHFO`
+  assumes each setting lane's next writeback in the wait window is the `POST`; a
+  program-order fact the compiler must establish, not checked by the gates.
 - **The Lean replay of RTL traces** runs on request only, and is
   to be re-run on the v2 RTL; the Python twin is replayed on every push.
 - **The equivalence proofs compare the RTL with a build switch off against the

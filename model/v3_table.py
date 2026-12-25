@@ -303,8 +303,9 @@ GENERATED = (
     ("run_dstar_check: --five d=60..64", _gen_five([60, 61, 62, 63, 64]), 0,
      "the D* sweep's port-feasible point d = 60"),
     ("run_dstar_check: arm C (8, 100 x4)", _gen_five([8, 100, 100, 100, 100]), 1,
-     "sub-D* but under-loaded (port load 0.66): kept as an informational cell, "
-     "predicted 0 on v2; a sub-D* probe, never a published program"),
+     "sub-D* but under-loaded (port load 0.66): kept as an informational cell; "
+     "no theorem applies below D*, so its reading is reported, not predicted; a sub-D* probe, "
+     "never a published program"),
     # a2/dstar (12-24): the tight point and the forced-stall controls
     ("run_dstar_check: uniform d=20 x5", _gen_five([20] * 5), 0,
      "the D* sweep's tight point: port load exactly 1 (Theorem 3 predicts sum = 0)"),

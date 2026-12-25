@@ -77,7 +77,8 @@ TIGHT = [("u20", None), ("u20 dl 40..44", (40, 41, 42, 43, 44)),
 # ⛔ THE CONTROLS: uniform sub-D*, port load > 1. They MUST read blk > 0 on some lane.
 # Registered in model/v3_table.py (DSTAR_CTRL_D).
 CONTROLS = [19, 18]
-# informational: sub-D* and under-loaded; printed, no verdict (predicted 0 on v2)
+# informational: sub-D* (d = 8 < D*) and under-loaded; printed, no verdict -- no theorem applies
+# below D*, so its reading is reported, not predicted
 INFO = ("arm C", [8, 100, 100, 100, 100])
 
 SRCS = ["src/pe_engine.v", "src/pe_store.v", "src/project.v"]
@@ -187,7 +188,7 @@ def cell(vvp, label, base, delays, dsched, mode):
         verdict = "blk > 0  ok" if ok else "*** blk = 0 -- the instrument sees nothing here"
     else:
         ok = True
-        verdict = "(informational; predicted 0)"
+        verdict = "(informational; no theorem below D*)"
     print("    %-16s sum %-18s blk %-30s rq %-14s %s"
           % (label, " ".join(map(str, sums)), " ".join(map(str, blks)),
              " ".join(map(str, rqs)), verdict))

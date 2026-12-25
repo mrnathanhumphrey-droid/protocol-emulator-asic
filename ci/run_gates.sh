@@ -631,7 +631,8 @@ GATES=(
   test/run_usbpri.py
   # the RTL contracts' must-fires (12-24, model/rtl_contracts.py): K7, disp_released_only,
   # pedge, pc1_first, bufeng_cycle, head_at_release, edf_order, slot_owe, slot_traffic_iff_arm, refill_buf_untagged,
-  # refill_issue_untagged, refill_charge_le_b, slot_req_live, no_watchdog_fire, start_all_live -- a test-side monitor (test/contract_mon.v),
+  # refill_issue_untagged, refill_charge_le_b, slot_req_live, no_watchdog_fire, start_all_live,
+  # refill_spare_untagged -- a test-side monitor (test/contract_mon.v),
   # the K6 replay, and a planted fault for each (scratch copies of pe_engine; src/ untouched).
   test/run_contracts.py
   # ⭐⭐ SP2 -- the pe_asm protocol front-end (model/pe_proto.py): every
