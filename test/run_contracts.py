@@ -42,6 +42,8 @@ copy of src/pe_engine.v built here (SCRATCH_MUTANTS; ruling AC2). src/ is never 
                       parked lane halted)
   start_all_live      h0h: H0LIVE (every lane live at the run's    S_H0_HALT           H0LIVE
                       first cycle)
+  refill_spare_untagged hnsE: RWSPARE (at f + 1 of an empty-head    S_RW_SPARETAG       RWSPARE
+                      plain edge the spare carries no edge tag)
   RefillWinP (iii) (RWCAP): judged, NOT a contract -- a THEOREM in the Lean since 12-25
   (K6StretchP.plain_capP / K6PlainEmptyP.hwinE_of3P: after a plain edge a tagged, unkilled
   capture of y finds y's head valid; the closures ask only fields (i), (ii), (iv)). RWCAP checks
@@ -64,6 +66,7 @@ image of its set (the CMON summary line's counts; the replay's rows):
   RefillWinP over all runs: rwe > 0 (empty-head plain edges), rwiss > 0, rwcap > 0, rwecap > 0
             (captures with the head empty: (iii)'s scope); reported: rwbuf / pebuf (buffered at
             f + 1), rwtcap, rwetcap (the asserted case), the charge and B*
+  RWSPARE   over all runs: rwsp > 0 (empty-head plain edges judged); reported: rwspv (spare valid)
   halts     over all runs: dech > 0 (decisions with a halted lane), sqv > 0, ckp > 0; every run:
             h0 > 0 (H0LIVE saw the start)
   K7        run_slotbuf's fcfs / usb / mask (the images built for a second fetch): second > 0
@@ -175,6 +178,9 @@ SCRATCH_MUTANTS = {
                     "report it",
     "S_H0_HALT": "start_all_live's plant (Lean h0h): the header load leaves the last lane not "
                  "live, a lane halted at cycle 0; contract_mon H0LIVE must report it",
+    "S_RW_SPARETAG": "refill_spare_untagged's plant (Lean hnsE): every plain ARM edge sets the "
+                     "edge tag on the lane's spare slot (tg_s[six]), so the cycle after an "
+                     "empty-head plain edge the spare is tagged; contract_mon RWSPARE must report it",
     "S_HEAD_LATE_REFILL": "head_at_release's plant: the refill lands only after the release -- "
                           "the round robin prefetches no spare and fetches an empty head only "
                           "once the lane is released (rel_q), so a released lateness-0 lane "
@@ -226,6 +232,9 @@ SUBS = {
                       "          if (l_ckwdog[i] >= {CKW{1'b0}}) begin")],
     "S_H0_HALT": [("                    live_n[hl]   = 1'b1;",
                    "                    live_n[hl]   = (hl != LANE_LAST);")],
+    "S_RW_SPARETAG": [("        if (arm_hit[i]) l_ckpark[i] <= 1'b0;\n`endif\n",
+                       "        if (arm_hit[i]) l_ckpark[i] <= 1'b0;\n`endif\n"
+                       "        if (arm_hit[i] && !l_armft[i]) tg_s[six[i]] <= 1'b1;\n")],
     "S_HEAD_LATE_REFILL": [
         ("      if (!hvalid)\n        want_fetch = 1'b1;",
          "      if (!hvalid)\n        want_fetch = rel_q[ln];"),
@@ -487,13 +496,14 @@ def main() -> int:
             sm = {k: sum(t.get(k, 0) for t in tot.values())
                   for k in ("rwe", "rwfull", "rwbuf", "pebuf", "rwiss", "rwcap", "rwtcap", "rwecap",
                             "rwetcap", "rwchg",
-                            "dech", "sqv", "sqho", "ckp")}
+                            "dech", "sqv", "sqho", "ckp", "rwsp", "rwspv")}
             sm["rwbs"] = max(t.get("rwbs", -1) for t in tot.values())
             sm["ckw"] = max(t.get("ckw", 0) for t in tot.values())
             print("    RefillWinP: windows %(rwe)d (full %(rwfull)d); (i) buffered at f + 1: in a "
                   "window %(rwbuf)d, at any plain edge %(pebuf)d; (ii) empty-head issues %(rwiss)d; "
                   "(iii) captures %(rwcap)d, tagged %(rwtcap)d, head empty %(rwecap)d, both %(rwetcap)d; (iv) charge %(rwchg)d, B* max "
                   "%(rwbs)d" % sm)
+            print("    RWSPARE: empty-head plain edges judged %(rwsp)d (spare valid %(rwspv)d)" % sm)
             print("    halts: decisions with a halted lane %(dech)d (DISPREL's live half); requester "
                   "requests %(sqv)d, halted lane owing %(sqho)d; parked cycles %(ckp)d, watchdog "
                   "max %(ckw)d" % sm)
@@ -504,7 +514,8 @@ def main() -> int:
                            ("rwecap", "RWCAP vacuous: no capture in a window with the head empty"),
                            ("dech", "DISPREL's live half vacuous: no decision with a halted lane"),
                            ("sqv", "SQLIVE vacuous: no slot request"),
-                           ("ckp", "WDOG vacuous: no lane parked")):
+                           ("ckp", "WDOG vacuous: no lane parked"),
+                           ("rwsp", "RWSPARE vacuous: no empty-head plain edge judged")):
                 if sm[k] <= 0:
                     probs.append(why)
             for k in K7_IMAGES:
@@ -536,7 +547,8 @@ def main() -> int:
               ("S_HALT_NAMED", "arm2", "DISPREL", ("plain1_t2", "plain1", "plain2", "plain2_t2")),
               ("S_SQ_HALTED", "arm2", "SQLIVE", ("plain1_t2", "plain1", "plain2", "plain2_t2")),
               ("S_WDOG_SHORT", "arm2", "WDOG", ("parkft", "parkqual")),
-              ("S_H0_HALT", "pair", "H0LIVE", ("fcfs", "usb"))]
+              ("S_H0_HALT", "pair", "H0LIVE", ("fcfs", "usb")),
+              ("S_RW_SPARETAG", "arm2", "RWSPARE", ("plain1_t2", "plain1", "plain2", "plain2_t2"))]
     if not only or "plants" in only:
         print("\n  must-fires")
         for d, b, want, names, *ex in plants:

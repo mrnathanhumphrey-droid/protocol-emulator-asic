@@ -27,6 +27,8 @@
 //   ARMRAISE  slot_traffic_iff_arm (its "if" half, the true form): see its block below.
 //   PLAINHEAD plain_edge_head (the old Lean hK1): a COUNTER now, not an assert; see its block.
 //   RWBUF / RWISS / RWCAP / RWCHG  RefillWinP's four fields (Lean hwinE): see their block.
+//   RWSPARE   refill_spare_untagged (Lean hnsE): at f + 1 of an empty-head plain edge, the spare
+//             slot carries no edge tag (tg_s[six]); in the refill-window block.
 //   SQLIVE / WDOG / H0LIVE  the halt premises hsqH / hwd0 / h0h (hwinH = DISPREL): their block.
 //
 // NON-VACUITY: one summary line at the end of every run,
@@ -413,6 +415,10 @@ module contract_mon;
           n_rwecap = 0, n_rwetcap = 0;
   integer n_rwchg = 0, n_rwbs = -1;
   integer v_rwbuf = 0, v_rwiss = 0, v_rwcap = 0, v_rwchg = 0;
+  // RWSPARE (12-25, Lean hnsE of closeA_joint_rel_t_PSH): at f + 1 of a plain edge whose head is
+  // EMPTY, the spare slot (six) carries no edge tag (tg_s[six]; the Lean sedge y (!sel)).
+  // counts: rwsp = empty-head plain edges judged, rwspv = ... with the spare valid
+  integer n_rwsp = 0, n_rwspv = 0, v_rwsp = 0;
   reg [NL-1:0] rw_on = {NL{1'b0}};
   integer      rw_j  [0:NL-1];
   integer      rw_c  [0:NL-1][0:RWLEN-1];   // the charge at each window index
@@ -482,6 +488,15 @@ module contract_mon;
               v_rwbuf = v_rwbuf + 1;
               $display("*** ASSERT contract_mon RWBUF: lane %0d's buffered word carries the edge tag the cycle after its plain edge (head %0s), at %0t",
                        y2, hv[y2] ? "valid" : "empty", $time);
+            end
+          end
+          if (!hv[y2] && live[y2]) begin
+            n_rwsp = n_rwsp + 1;
+            if (`CMON_ENG.l_actv[`CMON_ENG.six[y2]] === 1'b1) n_rwspv = n_rwspv + 1;
+            if (`CMON_ENG.tg_s[`CMON_ENG.six[y2]] === 1'b1) begin
+              v_rwsp = v_rwsp + 1;
+              $display("*** ASSERT contract_mon RWSPARE: lane %0d's spare carries the edge tag the cycle after its plain edge with the head empty (spare %0s), at %0t",
+                       y2, (`CMON_ENG.l_actv[`CMON_ENG.six[y2]] === 1'b1) ? "valid" : "empty", $time);
             end
           end
           if (!hv[y2] && live[y2] && !rw_on[y2]) begin
@@ -587,11 +602,12 @@ module contract_mon;
     end
   end
 
-  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d pedge=%0d pedgeft=%0d pheh=%0d pheh1=%0d rwe=%0d rwfull=%0d rwbuf=%0d pebuf=%0d rwiss=%0d rwcap=%0d rwtcap=%0d rwecap=%0d rwetcap=%0d rwchg=%0d rwbs=%0d dech=%0d sqv=%0d sqho=%0d ckp=%0d ckw=%0d h0=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d vrwbuf=%0d vrwiss=%0d vrwcap=%0d vrwchg=%0d vsql=%0d vwd=%0d vh0=%0d",
+  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d pedge=%0d pedgeft=%0d pheh=%0d pheh1=%0d rwe=%0d rwfull=%0d rwbuf=%0d pebuf=%0d rwiss=%0d rwcap=%0d rwtcap=%0d rwecap=%0d rwetcap=%0d rwchg=%0d rwbs=%0d dech=%0d sqv=%0d sqho=%0d ckp=%0d ckw=%0d h0=%0d rwsp=%0d rwspv=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d vrwbuf=%0d vrwiss=%0d vrwcap=%0d vrwchg=%0d vsql=%0d vwd=%0d vh0=%0d vrwsp=%0d",
                  n_dec, n_cont, n_ftarm, n_eiss, n_nsw, n_nswiss, n_slot, n_second, n_hwait,
                  n_edfc, n_edft, n_raise, n_siss, n_owe, n_arm, n_armfx, n_xne, n_xnt, n_xsb,
                  n_pe, n_peft, n_pheh, n_pheh1, n_rwe, n_rwfull, n_rwbuf, n_pebuf, n_rwiss, n_rwcap,
                  n_rwtcap, n_rwecap, n_rwetcap, n_rwchg, n_rwbs, n_dech, n_sqv, n_sqho, n_ckp, n_ckw, n_h0,
+                 n_rwsp, n_rwspv,
                  v_disp, v_pedge, v_pc1, v_head, v_edf, v_owe, v_cnt, v_arm,
-                 v_rwbuf, v_rwiss, v_rwcap, v_rwchg, v_sql, v_wd, v_h0);
+                 v_rwbuf, v_rwiss, v_rwcap, v_rwchg, v_sql, v_wd, v_h0, v_rwsp);
 endmodule

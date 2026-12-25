@@ -1483,6 +1483,26 @@ T_EVAL = {
                 "K y + K z <= GD + 1 (GD = K y + K z - 1, K u = USB_PICK_LAG); hSD: the sum over "
                 "z != y of nD(y, z) <= branch_budget's S y, with which hK holds",
 }
+#: check 13r (12-25): the closure on the RTL-faithful run (K6HaltHeadP.closeA_joint_rel_t_PSH, and
+#: K6FlagProgP's FLAG_WAIT closure PSHFO). Its classes are the _t closures' (rr_room on hwinP, the
+#: NoSwapWinP window, as on hwinA) plus PSH_EVAL's, evaluated by other checks of this gate, and,
+#: per theorem, the PSH_NOT_EVAL classes named in PSH_THMS -- both ways
+PSH_THMS = {"closeA_joint_rel_t_PSH": (), "closeA_joint_rel_t_PSHFO": ("flag_obligations",)}
+PSH_EVAL = {
+    "plain_restart_cert": "hCp / hCe: the stretch certificate from a plain edge (held: f + 1; "
+                          "empty head: the refill's s) -- CertCR as head_cert_rel's, its start "
+                          "terms K6PlainP.plain_start_terms / K6PlainEmptyP.plain_start_terms_at "
+                          "(d = 23 + B) checked by check 20p (lane_cert floors them)",
+    "empty_edge_floor": "hLe: lat >= 24 + B - rOff on the word after an empty-head plain edge "
+                        "(check 13p; lane_cert.EMPTY_FLOOR)",
+    "nopark_scope": "hpk: no lane ever parks -- PSH's scope; check 20p counts the certified "
+                    "contexts with no park-capable lane (lane_cert.park_restart_margins: none)",
+}
+PSH_NOT_EVAL = {
+    "flag_obligations": "hoblig (PSHFO): each SET lane's next writeback in the window is the POST "
+                        "-- a program-order fact the compiler discharges (Wourt's side, Nate "
+                        "12-25); placed, not evaluated here",
+}
 #: must-fire switches for check 13r
 CLOSE_MUT = None
 
@@ -1684,6 +1704,7 @@ def check_plain_restart(BB, LC, I):
         return r
     saved = BB.SLOT
     keep = []
+    cert_ctx = []
     LC.certificate = spy
     try:
         for s in (None, 2):
@@ -1696,6 +1717,7 @@ def check_plain_restart(BB, LC, I):
                     ok = BB.image_budget(img)["B"] is not None
                 if ok:
                     keep.extend(rows[n0:])
+                    cert_ctx.append(CTX[0])
     finally:
         LC.certificate = orig
         BB.SLOT = saved
@@ -1722,15 +1744,20 @@ def check_plain_restart(BB, LC, I):
                    % (len(usb), len(gen), len(se0)))
     mz = min([r["mz"] for r in rs] or [None])
     ml = min([r["ml"] for r in rs if r["ml"] is not None] or [None])
+    # PSH's scope (hpk: no lane ever parks; gate_lean_build.PREMISES nopark_scope): the certified
+    # contexts with no park-capable lane
+    parky = {r["ctx"] for r in pk}
+    nopark = [c for c in cert_ctx if c not in parky]
     pz = min([r["mz"] for r in pk] or [None])
     pl = min([r["ml"] for r in pk if r["ml"] is not None] or [None])
     ez = min([r["mz"] for r in em] or [None])
     el = min([r["ml"] for r in em if r["ml"] is not None] or [None])
     return (not bad), ("%d plain ARM edge(s) on certified images (%d USB lane, %d generic, %d SE0): "
                        "least margin Z %s, L %s; %d clocked park rise(s): least margin Z %s, L %s; "
-                       "%d empty-head plain edge(s), d = 23 + B: least margin Z %s, L %s%s"
+                       "%d empty-head plain edge(s), d = 23 + B: least margin Z %s, L %s; "
+                       "PSH scope (hpk, no park-capable lane): %d of %d certified contexts%s"
                        % (len(rs), len(usb), len(gen), len(se0), mz, ml, len(pk), pz, pl, len(em),
-                          ez, el,
+                          ez, el, len(nopark), len(cert_ctx),
                           "" if not bad else "; SHORT: " + "; ".join(bad[:3])))
 
 
@@ -2011,6 +2038,18 @@ def check_close_premises(BB, LC, PC, I):
                       for c in sorted(lean - mine)]
             probs += ["%s: class %s is no premise class of it" % (thm, c)
                       for c in sorted(mine - lean)]
+    # 12-25: the RTL-run closures -- the _t classes, PSH_EVAL's, and each one's PSH_NOT_EVAL
+    for thm, extra in sorted(PSH_THMS.items()):
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = t_rest | set(PSH_EVAL) | set(extra)
+        probs += ["%s: placed class %s is not in PSH_NOT_EVAL" % (thm, c)
+                  for c in sorted(set(extra) - set(PSH_NOT_EVAL))]
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
     if not set(T_EVAL) <= set(CLOSE_NOT_EVAL) or set(T_EVAL) & (set(CLOSE_EVAL) | set(USB_EVAL)
                                                                | set(USBJ_EVAL)):
         probs.append("T_EVAL is not a class moved out of CLOSE_NOT_EVAL")

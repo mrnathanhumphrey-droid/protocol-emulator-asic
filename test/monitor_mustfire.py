@@ -323,6 +323,13 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* ASSERT contract_mon H0LIVE:',
         'why': "start_all_live's planted case (12-24, Lean h0h): the header load leaves the last lane not live, a lane halted at cycle 0",
     },
+    'run_contracts:contracts_arm2_S_RW_SPARETAG': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_arm2_S_RW_SPARETAG.vvp',
+        'define': 'S_RW_SPARETAG',
+        'expect': '^\\s*\\*\\*\\* ASSERT (?:contract_mon RWSPARE|pe_engine TAGSTALE):',
+        'why': "refill_spare_untagged's planted case (12-25, Lean hnsE): every plain ARM edge tags the lane's spare slot, so the cycle after an empty-head plain edge the spare carries the edge tag (pe_engine's TAGSTALE reports the tagged empty slot too)",
+    },
     'run_slotbuf:p1_M_SLOT_FILE_NONE:b3b_a_image': {
         'runner': 'test/run_slotbuf.py',
         'build': 'p1_M_SLOT_FILE_NONE.vvp',

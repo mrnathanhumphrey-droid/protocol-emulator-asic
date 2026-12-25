@@ -420,6 +420,7 @@ SCRATCH = {
     "S_SQ_HALTED": "test/run_contracts.py",            # slot_req_live: contract_mon SQLIVE
     "S_WDOG_SHORT": "test/run_contracts.py",           # no_watchdog_fire: contract_mon WDOG
     "S_H0_HALT": "test/run_contracts.py",              # start_all_live: contract_mon H0LIVE
+    "S_RW_SPARETAG": "test/run_contracts.py",          # refill_spare_untagged: contract_mon RWSPARE
 }
 
 

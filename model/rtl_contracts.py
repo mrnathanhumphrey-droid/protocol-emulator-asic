@@ -530,11 +530,63 @@ RTL_CONTRACTS = {
         # PRESENT (12-25): S_H0_HALT (the load leaves the last lane not live), a scratch copy of
         # pe_engine; test/contract_mon.v H0LIVE (pair fcfs)
         "must_fire": {"status": PRESENT, "name": "S_H0_HALT"}},
+    # 12-25 (PREMISES for closeA_joint_rel_t_PSH / PSHFO): the two premises no contract covered
+    "refill_spare_untagged": {
+        "what": "the cycle after a plain ARM edge whose head is empty (arm_hit with l_armft "
+                "clear, pe_engine.v l.6075), the lane's spare slot (six, l.1466) carries no edge "
+                "tag (tg_s[six]: set only by a capture, l.4580, cleared at retirement and flush). "
+                "Measured 12-25: on the clean sweep the spare is EMPTY at every such f + 1 (rwsp "
+                "2, rwspv 0), where the engine's own TAGSTALE assert (a slot holding no word "
+                "carries no tag) already covers it. Must-fire: the spare tagged at every plain "
+                "edge, caught",
+        "lean": "premise hnsE of K6HaltHeadP.closeA_joint_rel_t_PSH (and PSHF / PSHFO): "
+                "(P (f + 1)).A.X.sedge y (!sel) = false at an empty-head plain edge",
+        # PRESENT (12-25): S_RW_SPARETAG, a scratch copy of pe_engine; test/contract_mon.v
+        # RWSPARE (and pe_engine TAGSTALE) on arm2 plain1_t2 -- run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_RW_SPARETAG"}},
+    "flag_gate": {
+        "what": "FLAG_WAIT's gate: a lane whose head is a WAIT is ready only while its flag has a "
+                "count (ready = ready_hd & fl_ok, pe_engine.v l.2034; fl_ok = no WAIT head or "
+                "fl_post != fl_cons, l.2027 / l.1858), the count moved by a POST at a writeback "
+                "(post_at_wb) and a consume at the WAIT's pass -- the RTL side of the Lean's flOk "
+                "(flPost / flCons mod 8). Must-fire: WAIT not holding the lane, caught "
+                "(test/run_flags.py; M_FLAG_NOCONSUME / M_FLAG_POST2 for the counts)",
+        "lean": "premise hwsF of K6FlagP.closeA_joint_rel_t_PSHF / K6FlagProgP."
+                "closeA_joint_rel_t_PSHFO, with sched_names_ready: an idle cycle with a "
+                "flag-open, head-valid waiting lane names one",
+        "must_fire": {"status": PRESENT, "name": "M_FLAG_NOGATE"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL
 #: contracts that provide it, and how the Lean side uses it
 CONTRACT_PREMISES = {
+    # 12-25: the RTL-run closure's own premises (K6HaltHeadP.closeA_joint_rel_t_PSH; PSHFO's
+    # flag premise beside them)
+    "sched_live": {
+        "rtl": ("disp_released_only",),
+        "why": "hwinH: the scheduler never names a halted lane -- DISPREL's live half"},
+    "requester_live": {
+        "rtl": ("slot_req_live",),
+        "why": "hsqH: the slot requester never names a halted lane"},
+    "no_watchdog": {
+        "rtl": ("no_watchdog_fire",),
+        "why": "hwd0: the stretch watchdog never fires, so no halt but a timeout's"},
+    "start_live": {
+        "rtl": ("start_all_live",),
+        "why": "h0h: nothing halted at cycle 0"},
+    "refill_window": {
+        "rtl": ("refill_buf_untagged", "refill_issue_untagged", "refill_charge_le_b"),
+        "why": "hwinE: RefillWin3P's fields (i), (ii), (iv) after an empty-head plain edge -- the "
+               "refill lands by f + 1 + 23 + B (pc1_headP); field (iii) is a theorem (plain_capP)"},
+    "refill_spare": {
+        "rtl": ("refill_spare_untagged",),
+        "why": "hnsE: at an empty-head plain edge's f + 1 the spare carries no edge tag, so the "
+               "refill's capture is the head's (head_plain_emptyP)"},
+    "flag_names_ready": {
+        "rtl": ("sched_names_ready", "flag_gate", "post_at_wb"),
+        "why": "hwsF: an idle cycle with a released, head-valid lane whose flag is open names a "
+               "lane -- names-ready through the RTL's flag gate (ready = ready_hd & fl_ok), the "
+               "count the POSTs at writebacks"},
     "engine_model": {
         "rtl": ("bufeng_cycle", "K1", "K2", "K3", "K4", "K5", "K7"),
         "why": "hT: y's run agrees with stepB along the trajectory; between flushes runBK is "

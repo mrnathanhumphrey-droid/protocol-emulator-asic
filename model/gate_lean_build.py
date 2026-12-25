@@ -1235,6 +1235,40 @@ for _b, _anon in (("nocharge_plain", 0), ("dstar_k6_b0", 3)):
         applies=dict(PREMISES["dstar_k6"]["applies"], head_cert_rel=("hCert",),
                      plain_scope=("hunA", "hnoend", "hreb0", "hsq0", "h0b1", "hbr1")),
         anon=_anon)
+#: K6HaltHeadP.closeA_joint_rel_t_PSH (12-25): the closure on the RTL-faithful run (runBPR6), lanes
+#: halting. applies: wb_closeA_D_rel_t's classes (hwinP -- the NoSwapWinP window -- in rr_room's
+#: place of hwinA), plus plain_restart_cert (hCp / hCe: the stretch certificate from a plain
+#: edge, held at f + 1 or after the empty head's refill -- their start terms gate_lane_cert check
+#: 20p), empty_edge_floor (hLe: check 13p) and nopark_scope (hpk: no lane ever parks -- PSH's
+#: scope; check 20p counts the certified images in it). contract: the K6 run contracts (hW),
+#: the scheduler's, the tag's provenance (hT, TagRun), the FT ARM facts (hftA / hftFT), untimed
+#: arms (hut / hnt), and the RTL-run closure's own: the halt premises (hwinH / hsqH / hwd0 /
+#: h0h), the refill window (hwinE) and the spare's tag at an empty-head plain edge (hnsE)
+_PSH_APPLIES = {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                "span_fixpoint": ("hG", "hK"), "disarm_s": ("hspanD", "hGD", "hSD"),
+                "head_cert_rel": ("hlat", "hC0", "hCf"), "rr_base": ("hRr", "hRrT"),
+                "rr_room": ("hwinP",), "plain_restart_cert": ("hCp", "hCe"),
+                "empty_edge_floor": ("hLe",), "nopark_scope": ("hpk",)}
+_PSH_CONTRACT = dict(_wf6_contract("hW"),
+                     disp_released_only=("hwin",), sched_bprime=("hb",), sched_names_ready=("hws",),
+                     slot_requester=("hW", "hok"), edge_tag=("hW", "hT", "hedge", "hwinP"),
+                     ft_arming=("hW", "hftA", "hftFT"), fetch_order=("hedge",),
+                     k6_timeout_keep=("hW", "hedge"), k6_pc1_first=("hwinP",),
+                     untimed_unreleased=("hut", "hnt"), sched_live=("hwinH",),
+                     requester_live=("hsqH",), no_watchdog=("hwd0",), start_live=("h0h",),
+                     refill_window=("hwinE",), refill_spare=("hnsE",))
+_PSH_SHAPE = ("h0", "h0rel", "h0a", "h0reb", "h0p", "hk0", "hn0", "hH0")
+PREMISES["closeA_joint_rel_t_PSH"] = {"applies": _PSH_APPLIES, "contract": _PSH_CONTRACT,
+                                      "shape": _PSH_SHAPE, "anon": 0}
+#: K6FlagProgP.closeA_joint_rel_t_PSHFO (12-25): PSH with FLAG_WAIT -- hws replaced by hwsF (names
+#: ready through the flag gate: flag_names_ready) and the acks derived from hoblig
+#: (flag_obligations: each SET lane's next writeback is the POST, a program-order fact the
+#: compiler discharges -- Wourt's side, placed, not evaluated here)
+PREMISES["closeA_joint_rel_t_PSHFO"] = {
+    "applies": dict(_PSH_APPLIES, flag_obligations=("hoblig",)),
+    "contract": dict({c: b for c, b in _PSH_CONTRACT.items() if c != "sched_names_ready"},
+                     flag_names_ready=("hwsF",)),
+    "shape": _PSH_SHAPE, "anon": 0}
 #: the M_LEAN_EDGE_BUFFERED plant (Wilson 11-22): BufEng's buffered word never loads and the buffer
 #: never clears -- the edge word stays in the buffer. (file, [(text, replacement)])
 EDGEBUF_PLANT = ("BufEng.lean", [
