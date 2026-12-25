@@ -1147,6 +1147,99 @@ theorem wb_stepAU_iL (h0 : (R 0).X.x.e.st = .idle)
         try dsimp only at hbd
         omega
 
+/-- **PROGRESS, the counting core (12-25, for FLAG_WAIT's acks).** `y` unarmed and late
+(`rel + Lf ≤ now`) on the `K` cycles from `c`, with the other lanes' decisions (`hM`) and the
+no-decision cycles while `y` waits (`hS`) inside the budget `3 M + S + 3 ≤ K`: `y` is decided on
+one of those cycles. The closure (`wb_stepAU_iL`) bounds writebacks that happen; this says one
+happens. Same counting (`runA_lemA_i`) as `wb_bound_relAL_i`'s contradiction. -/
+theorem dec_within_KAL_i (y : Lane) (M S K : Nat) (hK : 3 * M + S + 3 ≤ K) (Lf : Nat → Nat)
+    (c : Nat)
+    (hun : ∀ i, i < K → (R (c + i)).armed y = false)
+    (hlate : ∀ i, i < K → (R (c + i)).X.rel y + Lf (c + i) ≤ (R (c + i)).X.x.e.now)
+    (hM : cntA (fun A => decOther (winA win A.armed) y A.X.x.e) R c K ≤ M)
+    (hS : (∀ i, i < K → WaitA win y (R (c + i)) ∧
+        (R (c + i)).X.rel y + Lf (c + i) ≤ (R (c + i)).X.x.e.now) →
+      cntA (fun A => noDecB (winA win A.armed) A.X.x.e) R c K ≤ S) :
+    ∃ s, s < K ∧ DecA win y (R (c + s)) := by
+  rcases bounded_dec (fun s => DecA win y (R (c + s))) (K - 1) with ⟨s, hs, hd⟩ | hno
+  · exact ⟨s, by omega, hd⟩
+  · exfalso
+    have hnd : ∀ s, s < K → ¬DecA win y (R (c + s)) := fun s hs => hno s (by omega)
+    have hA := runA_lemA_i P win usb sreq isArm edge R hR y c K hnd
+    have hs := hS (fun i hi => ⟨⟨hun i hi, by have := hlate i hi; omega, hnd i hi⟩, hlate i hi⟩)
+    have h2 := ph_le (R c).X.x.e.st
+    omega
+
+/-- **PROGRESS: the writeback lands within `K + 2`** (`dec_within_KAL_i`, the decision's writeback
+two cycles on). -/
+theorem wb_within_KAL_i (y : Lane) (M S K : Nat) (hK : 3 * M + S + 3 ≤ K) (Lf : Nat → Nat)
+    (c : Nat)
+    (hun : ∀ i, i < K → (R (c + i)).armed y = false)
+    (hlate : ∀ i, i < K → (R (c + i)).X.rel y + Lf (c + i) ≤ (R (c + i)).X.x.e.now)
+    (hM : cntA (fun A => decOther (winA win A.armed) y A.X.x.e) R c K ≤ M)
+    (hS : (∀ i, i < K → WaitA win y (R (c + i)) ∧
+        (R (c + i)).X.rel y + Lf (c + i) ≤ (R (c + i)).X.x.e.now) →
+      cntA (fun A => noDecB (winA win A.armed) A.X.x.e) R c K ≤ S) :
+    ∃ s, s < K ∧ IsWB y (R (c + s + 2)).X.x.e := by
+  obtain ⟨s, hs, hd⟩ := dec_within_KAL_i P win usb sreq isArm edge R hR y M S K hK Lf c hun hlate
+    hM hS
+  exact ⟨s, hs, (runA_dec_wb_i P win usb sreq isArm edge R hR y (c + s) hd).2⟩
+
+/-- **PROGRESS IN THE CLOSURE'S TERMS** (12-25): a live lane `y`, unarmed and late on the `K y`
+cycles from `c`, with a valid head whenever it waits late (`hheadL`) and a scheduler that names a
+lane whenever `y` waits ready (`hwsL`: on the RTL, `ready` includes `fl_ok` -- "unblocked"), is
+written back at some `c + s + 2`, `s < K y`. Premises as `wb_stepAU_iL`'s, read before `t` only
+(`c + K y + 2 ≤ t`): the other lanes' decisions by the span rule under the prefix bounds `IH`, the
+picks while `y` waits by `hDt`. -/
+theorem wb_progress_iL (hwin : ∀ e w, win e = some w → P.live w = true ∧ e.ts w ≤ e.now)
+    (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
+    (hb : BPrimeWin win)
+    (K S : Lane → Nat) (m G : Lane → Lane → Nat) (lat Rr : Lane → Nat → Nat)
+    (y : Lane) (hm1 : ∀ z, 1 ≤ m y z)
+    (hspan : ∀ z x1 n, IsWB z (R x1).X.x.e →
+      cntA (fun A => decide (IsWB z A.X.x.e)) R x1 n = m y z →
+      (∀ x, x1 ≤ x → x < x1 + n → IsWB z (R x).X.x.e →
+        (R x).X.x.e.now ≤ (R x).X.rel z + Rr z x + 2) →
+      (R x1).X.rel z + G y z ≤ (R (x1 + n)).X.rel z)
+    (hG : ∀ z n, z ≠ y → IsWB z (R n).X.x.e → K y + Rr z n ≤ G y z)
+    (hK : 3 * (m y L0 + m y L1 + m y L2 + m y L3 + m y L4 - m y y) + S y + 3 ≤ K y)
+    (t : Nat) (IH : ∀ t', t' < t → ∀ z, P.live z = true → IsWB z (R t').X.x.e →
+      (R t').X.x.e.now ≤ (R t').X.rel z + Rr z t' + 2)
+    (hheadL : ∀ n, n < t → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      ((R n).armed y = true ∨ (R n).X.rel y + lat y n ≤ (R n).X.x.e.now) →
+      (R n).X.x.e.headValid y = true)
+    (hwsL : ∀ n, n < t → (R n).X.x.e.st = .idle → WaitE win y (R n) →
+      (R n).X.x.e.headValid y = true → win (R n).X.x.e ≠ none)
+    (hDt : ∀ c, c + K y + 2 ≤ t → cntA (pickOU win y) R c (K y) ≤ S y)
+    (c : Nat) (hct : c + K y + 2 ≤ t)
+    (hun : ∀ i, i < K y → (R (c + i)).armed y = false)
+    (hlate : ∀ i, i < K y → (R (c + i)).X.rel y + lat y (c + i) ≤ (R (c + i)).X.x.e.now) :
+    ∃ s, s < K y ∧ IsWB y (R (c + s + 2)).X.x.e := by
+  refine wb_within_KAL_i P win usb sreq isArm edge R hR y
+    (m y L0 + m y L1 + m y L2 + m y L3 + m y L4 - m y y) (S y) (K y) hK (lat y) c hun hlate
+    (decOther_spanAR_i P win usb sreq isArm edge R hR hwin h0reb K (m y) (G y) Rr hm1 hspan y hG c
+      t (by omega) IH) (fun hw => ?_)
+  have hwe : ∀ i, i < K y → WaitE win y (R (c + i)) ∧
+      (R (c + i)).X.rel y + lat y (c + i) ≤ (R (c + i)).X.x.e.now := by
+    intro i hi
+    obtain ⟨⟨ha, hr, hd⟩, hl⟩ := hw i hi
+    exact ⟨⟨hr, hd, by simp [EngBA.hit, ha]⟩, hl⟩
+  have h1 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e)
+    (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y) R c (K y)
+    (fun s hs hq => by
+      have ht := (unarmed_ends win (R (c + s)) y (hw s hs).1.1).1
+      show (noDecB (winA win (R (c + s)).armed) (R (c + s)).X.x.e
+        && !(R (c + s)).tmo win y) = true
+      rw [ht]
+      simpa using hq)
+  have h2 := cntA_le_of_lt (fun A => noDecB (winA win A.armed) A.X.x.e && !A.tmo win y)
+    (pickOU win y) R c (K y)
+    (fun s hs hq => noDec_pickOUL win y (R (c + s)) (hwe s hs).1
+      (fun hst => hwsL (c + s) (by omega) hst (hwe s hs).1
+        (hheadL (c + s) (by omega) hst (hwe s hs).1 (Or.inr (hwe s hs).2))) hb hq)
+  have h3 := hDt c hct
+  omega
+
 theorem wb_stepAU_i (h0 : (R 0).X.x.e.st = .idle)
     (h0rel : ∀ l, (R 0).X.x.e.now ≤ (R 0).X.rel l) (h0a : ∀ l, (R 0).armed l = false)
     (h0reb : ∀ l, (R 0).X.reb l = true → (R 0).X.x.e.ts l < (R 0).X.x.e.now)
@@ -1553,6 +1646,9 @@ end
 #print axioms noDec_pickOUL
 #print axioms namesReady_at
 #print axioms wb_stepAU_iL
+#print axioms dec_within_KAL_i
+#print axioms wb_within_KAL_i
+#print axioms wb_progress_iL
 #print axioms wb_stepAU_i
 #print axioms pick_boundAU_iL
 #print axioms wb_stepAR_nk_iL
