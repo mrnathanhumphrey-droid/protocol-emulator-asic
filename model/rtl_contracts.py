@@ -34,7 +34,13 @@ RTL_CONTRACTS = {
                 "the latched slot, a second into capSlot (head, spare, buffer), filed in capture "
                 "order (HeadFirst); the replay compares the RTL's run against stepB",
         "lean": "BufEng.stepB / WfB (wfB_run)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_BUFENG_RR_REVERSE (the refill round robin's idle step walks the
+        # lanes downward), a scratch copy of pe_engine; the K6 model replay (replay_k6) of its
+        # tb_arm2 traces diverges -- test/run_contracts.py. The replay includes plain-ARM images
+        # (parkpp, plain1, plain2: a plain edge keeps its spare, the RTL flushing only at a
+        # FALLTHROUGH end), with the model-side must-fire M_RK6_PLAIN_FLUSH (step_b
+        # PLAIN_FLUSH_MUT: the spare dropped at a plain edge) red on them
+        "must_fire": {"status": PRESENT, "name": "S_BUFENG_RR_REVERSE"}},
     # K1-K6: must-fires PRESENT with the slot buffer's piece 3 (Wilson 11-22; entries updated by
     # agent 1 with the RTL, the DRIVE_SAMPLE precedent -- agent 2's file, theirs to reword).
     # ⭐ THE EDGE TAG IS THE RTL FORM OF hidxA's KEPT INDEX (the ARM's index + 1): one bit per
@@ -116,7 +122,11 @@ RTL_CONTRACTS = {
                 "replay compares fetch indices (Wilson 11-19)",
         "lean": "BufEng fetch indices (issue_index, order_kept); on the flushed run "
                 "OrderK.ordBK_run",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_K7_OWN_PTR (the slot requester's successor read from l_pc + 1 word,
+        # its own pointer, not the shared l_fpc), a scratch copy of pe_engine; the engine's
+        # SLOTORD assert reports the refetched word -- test/run_contracts.py (window: second
+        # fetches on run_slotbuf's fcfs / usb / mask)
+        "must_fire": {"status": PRESENT, "name": "S_K7_OWN_PTR"}},
     "issue_at_capture": {
         "what": "an ARM's slot request is raised in the CAP cycle of the ARM's own fetch, held as "
                 "a flag, cycle by cycle, and issued by the next scan (Wilson 11-20 ruling: the "
@@ -128,21 +138,28 @@ RTL_CONTRACTS = {
                       "plus REQ / WAIT",
         "lean": "Slot.RaiseAtCapture / p1b_capture (from pst = .cap); "
                 "SlotReadyB.slot_issue_cap_T / slot_issue_within_T (sreq requests y)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_SLOT_RAISE_LATE, the engine's SLOTRAISE assert, killed by
+        # test/run_slotbuf.py on slotbuf_fcfs
+        "must_fire": {"status": PRESENT, "name": "M_SLOT_RAISE_LATE"}},
     "slot_fcfs_capture": {
         "what": "the slot serves requesters first come, first served by capture: only lanes "
                 "captured earlier are ahead of y",
         "lean": "ContendB.slot_wait_fcfs_two (hold: w = y or old w)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_SLOT_LIFO, SLOTFCFS, killed by test/run_slotbuf.py (slotbuf_usb)
+        "must_fire": {"status": PRESENT, "name": "M_SLOT_LIFO"}},
     "slot_below_usb_rx": {
         "what": "the slot's priority is below USB receive only; nothing else preempts it",
         "lean": "Slot.slot_wait_bound / SlotForB (usb charged separately)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_SLOT_OVER_USB (the slot ahead of USB receive), SLOTUSB; the
+        # other half, M_SLOT_BELOW_BR1 (another lane's branch 1 ahead of the slot), SLOTUSB too --
+        # both killed by test/run_slotbuf.py
+        "must_fire": {"status": PRESENT, "name": "M_SLOT_OVER_USB"}},
     "no_fetch_past_branch": {
         "what": "no slot fetch while the lane holds a no-prefetch (branch) word: the requester "
                 "is BufEng.SReqB (Wilson 11-19)",
         "lean": "BufEng.SReqB (hq2 / hold2 dischargeable only for a non-npf PC+1)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_SLOT_PAST_NPF, SLOTNPF, killed by test/run_slotbuf.py (slotbuf_npf)
+        "must_fire": {"status": PRESENT, "name": "M_SLOT_PAST_NPF"}},
     # K12 (Wilson 11-22; entry added by agent 1 with the RTL, the DRIVE_SAMPLE precedent --
     # agent 2's file, theirs to reword)
     "K12": {
@@ -163,8 +180,19 @@ RTL_CONTRACTS = {
     "disp_released_only": {
         "what": "the dispatcher picks only a live lane whose release time has passed "
                 "(ts <= now)",
-        "lean": "hwin (SlotReadyB.ready_pc2_arm_T, disp_pick_T)",
-        "must_fire": {"status": OWED, "name": None}},
+        "lean": "hwin (SlotReadyB.ready_pc2_arm_T, disp_pick_T); its live half is also premise "
+                "hwinH of K6HaltHeadP.closeA_joint_rel_t_PSH (`(P n).halt l -> win (P n) != some "
+                "l`: the scheduler never names a halted lane -- every lane the header loads is "
+                "live, pe_engine.v l.4420, so a lane not live is halted; the release rel_q takes "
+                "live_n, l.6269-6274, ready_hd l.2021)",
+        # PRESENT (12-24) from the TEST side: test/contract_mon.v DISPREL checks every decision
+        # (winner live, now - ts not negative, from l_live / l_timestamp, not rel_q); its `ifdef`
+        # M_CMON_DISP_UNREL forces `ready` to offer unreleased lanes -- test/run_contracts.py.
+        # hwinH (12-25) maps HERE, not to a new contract: DISPREL's `!live[win]` half, on every
+        # ck_dec & dec_v cycle (timeout picks included); its own plant S_HALT_NAMED (rel_q without
+        # the live term: a halted, head-valid lane named) is red on arm2 plain1_t2 (DISPREL);
+        # window: 211 decision cycles with a halted lane on the sweep (CMON dech)
+        "must_fire": {"status": PRESENT, "name": "M_CMON_DISP_UNREL"}},
     # step 2f (12-15): the untimed arm. Measurement evidence (lostcyc, 12-15, test side, src/
     # untouched): over the clean benches a waiting lane lost a decision cycle to another lane's
     # arming ONLY when that arming was timed (an FT ARM, or a plain ARM with a delay); plain
@@ -212,14 +240,17 @@ RTL_CONTRACTS = {
                 "Must-fire (agent 1): a simulation assertion firing on any lane flushed twice "
                 "within the window, plus a planted case it catches",
         "lean": "ComposeB (flush_spacing behind hedge); proof (b) from FALLTHROUGH arming owed",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_FT_REFLUSH, the engine's K8 assert, killed by
+        # test/run_arm2.py A4-K8
+        "must_fire": {"status": PRESENT, "name": "M_FT_REFLUSH"}},
     "post_at_wb": {
         "what": "an event-flag POST counts only at a lane's writeback, so (one writeback per "
                 "cycle) at most one POST per cycle (Wilson 11-19 flag ruling). RTL side: agent "
                 "1's 93ddd43, sim assertion FLAG1, planted M_FLAG_POST2 -- present once "
                 "registered in gate_mutant_kills on the merged tree",
         "lean": "Count.wb_unique",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): registered in gate_mutant_kills (KILLERS, test/run_flags.py)
+        "must_fire": {"status": PRESENT, "name": "M_FLAG_POST2"}},
     "K9": {
         "what": "ScanOk (Wilson 11-20 ruling 2: the RTL text is the Lean premise transcribed). "
                 "LEAN (FlushHeld.ScanOk, verbatim): `def ScanOk (A : EngBA) : Prop := "
@@ -233,7 +264,9 @@ RTL_CONTRACTS = {
                 "caught",
         "lean": "FlushHeld.ScanOk; premise of ComposeB.flushOk_runBA / flush_spacing_runBA, "
                 "OrderH.ready_ft_edge_head",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_FT_SCAN_RACE, the engine's K9 assert, killed by
+        # test/run_ftflush.py (timeout side: M_FT_USB_NORAISE, K9TMO)
+        "must_fire": {"status": PRESENT, "name": "M_FT_SCAN_RACE"}},
     "K10": {
         "what": "edge timing (Wilson 11-20 ruling 3): a lane's edge detector fires only when its "
                 "armed flag was set in an earlier cycle, so the earliest edge a lane can act on "
@@ -243,7 +276,9 @@ RTL_CONTRACTS = {
                 "cycle itself, caught",
         "lean": "hedge (ComposeB.flushOk_runBA / flush_spacing_runBA / armInvB_runBA, "
                 "OrderH.ready_ft_edge_head)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_K10_EARLY, the engine's K10 assert, killed by
+        # test/run_ftflush.py
+        "must_fire": {"status": PRESENT, "name": "M_K10_EARLY"}},
     "K11": {
         "what": "the scheduler never chooses an armed lane before its deadline (Wilson 11-22 "
                 "ruling (b), rewording 11-21's 'while an unarmed lane is ready'). RTL: the "
@@ -260,7 +295,9 @@ RTL_CONTRACTS = {
         "lean": "SchedK11.K11At, DERIVED (11-22): ArmRel.K11At_runBA from the armed-release "
                 "invariant and disp_released_only; premise of SchedK11.winA_eq_of_K11 / "
                 "winS_eq_of_K11",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_K11_EARLY (a timed armed lane released at once), the
+        # engine's K11 assert, killed by test/run_ftflush.py
+        "must_fire": {"status": PRESENT, "name": "M_K11_EARLY"}},
     # Nate 11-24 route 1 (rule 1 in the RTL-side engine): the edge tag the model reads
     "pedge": {
         "what": "the RTL's pedge marks the in-flight fetch of an FT ARM's edge word (cix = pedge "
@@ -270,7 +307,10 @@ RTL_CONTRACTS = {
                 "pedge cycle by cycle. Must-fire (agent 1): a planted edge-word fetch issued "
                 "untagged, caught",
         "lean": "premise htag of ArmA.lemma_a_tag (with TagInv at the start, hT0)",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_PEDGE_UNTAGGED (the slot requester's edge-word fetch issued
+        # untagged), a scratch copy of pe_engine; test/contract_mon.v PEDGE (the ARM's address
+        # + 2 words, tracked from its capture) reports it -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_PEDGE_UNTAGGED"}},
     # Wilson 11-21 (closure ruling, ask 1): the two scheduler premises wb_closeBK_K11 rests on
     "sched_bprime": {
         "what": "(b') the dispatcher's winner always has a valid head -- the (b') readiness fix in "
@@ -279,7 +319,9 @@ RTL_CONTRACTS = {
         "lean": "BPrime.BPrimeWin; premise hb of CloseBK.noDec_zero_K11 / wb_closeBK_K11 "
                 "(through the mask: SchedK11.winA_bprime); with no K11 (12-15, step 2e), of "
                 "K6Usb.noDec_pickOU (K6Nk's _nk closures) and CloseBKNk.noDec_maskPickS",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_GLOBAL_STALL (readiness without the head-valid term), the
+        # engine's BPRIME assert on test/run_slotbuf.py; also killed by test/run_mutants.py
+        "must_fire": {"status": PRESENT, "name": "M_GLOBAL_STALL"}},
     # Wilson 11-29 (S3 lift, item 3): agent 1's case C reading, as an RTL contract
     "pc1_first": {
         "what": "after an FT ARM's no-swap writeback (ft_k6), the lane's next fetch issued is "
@@ -290,7 +332,11 @@ RTL_CONTRACTS = {
                 "probe (Wilson 11-25: at each no-swap writeback, was PC+1's request pending; "
                 "PC+1's capture against the 23 + B bound) cross-checks the bound",
         "lean": "premise hpet of K6Ready.pc1_headT6 / pc1_readyT6",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_PC1_TAGGED (the round robin's fill of an empty head owing its
+        # timeout word issues tagged), a scratch copy of pe_engine; test/contract_mon.v PC1FIRST
+        # (a tagged issue after a no-swap writeback, before the head is valid) reports it --
+        # test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_PC1_TAGGED"}},
     "sched_names_ready": {
         "what": "in an idle cycle with some lane ready AND head-valid, the dispatcher names a "
                 "lane (12-15: the restricted form, SchedSat.NamesReadyValid -- the unrestricted "
@@ -300,7 +346,9 @@ RTL_CONTRACTS = {
         "lean": "premise hws (NamesReadyValid) of CloseBK.noDec_zero_K11 / wb_closeBK_K11 and "
                 "K6Close.noDec_pickO / wb_closeA; with no K11 (12-15, step 2e), of "
                 "K6Usb.noDec_pickOU (K6Nk's _nk closures) and CloseBKNk.noDec_maskPickS",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24, named): M_SCHED_SKIP, the engine's NAMES assert (ck_rdy: released,
+        # head valid, flag), killed by test/run_ftflush.py
+        "must_fire": {"status": PRESENT, "name": "M_SCHED_SKIP"}},
     # 12-15 (agent 1, Lean audit): what the restricted hws leaves to the refill
     "head_at_release": {
         "what": "in an idle cycle where a live lane waits released and undecided, its head is "
@@ -322,7 +370,11 @@ RTL_CONTRACTS = {
                 "the stretch certificate in release terms (head_cert_rel: lane_cert's Rr / Z / "
                 "lat literal), evaluated per image by gate_lane_cert check 13r. Each again with "
                 "no K11 (12-15, step 2e): K6Nk's _nk counterparts, CloseBKNk's on runBK",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_HEAD_LATE_REFILL (the refill lands only after the release: no
+        # spare prefetch, an empty head fetched only once released), a scratch copy of pe_engine; test/contract_mon.v HEADREL (a released,
+        # undecided lateness-0 lane with an empty head, the lanes from lane_cert on the corpus
+        # images) reports it -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_HEAD_LATE_REFILL"}},
     # 12-15 (step 2c task 2): the USB lane's priority, in K6's terms
     "usb_priority_k6": {
         "what": "in an idle cycle where the USB (priority) lane is released (release <= now) with "
@@ -352,7 +404,11 @@ RTL_CONTRACTS = {
         "lean": "premise hedf (K6Edf.EdfLe) of K6Edf.closeA_joint_rel_edf / wb_closeA_D_rel_edf / "
                 "head_rel_K6_edf and DStarK6.dstar_k6 / dstar20_k6; satisfiable with (b') / "
                 "names-ready / hwin by DStarK6.edf_sched_sat",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_EDF_LATER (the argmin tree's lane 1 / lane 0 compare inverted, a
+        # later-deadline pick), a scratch copy of pe_engine; test/contract_mon.v EDFORDER (the
+        # serial argmin over `ready` of l_timestamp + l_d - now, recomputed, ties to the lowest
+        # index) reports it; S_EDF_TIE_FLIP (every compare <=) too -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_EDF_LATER"}},
     # a2/dstar (12-24, Wourt ask 1): PROPOSAL -- the owed-word counter the slot count rests on
     "slot_owe": {
         "what": "PROPOSED. The requester names lane u only while sq_n[u] != 0 (pe_engine.v 3592, "
@@ -364,7 +420,116 @@ RTL_CONTRACTS = {
                 "Must-fire (owed): a planted refill of sq_n other than at an ARM capture, caught",
         "lean": "premise hstep of K6SlotCount.pot_count / slot_issues_le (the potential's step), "
                 "feeding K6SlotCharge.hB_of_counts's hNS through slotCnt_le_sum",
-        "must_fire": {"status": OWED, "name": None}},
+        # PRESENT (12-24): S_SLOT_OWE_NODEC (a capture no longer takes an owed word off sq_n), a
+        # scratch copy of pe_engine; test/contract_mon.v SLOTOWE (a shadow sq_n from the capture /
+        # timeout / flush / reset events) and SLOTCNT (slot issues <= 2 x ARM captures) report it
+        # -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_SLOT_OWE_NODEC"}},
+    # 12-24 (Nate: "we can name it"): slot traffic iff ARM, in its TRUE form
+    "slot_traffic_iff_arm": {
+        "what": "ONLY IF: only an ARM's capture raises a lane's slot request (sq_n set to 2) -- "
+                "slot_owe and issue_at_capture, not re-checked here. IF, the true form (a plain "
+                "iff is false): on a slot-buffer build (EN_SLOTBUF = 1, pe_engine.v l.529), every "
+                "capture (P_CAP, not killed, l.4557-4560) of a word whose opcode is OP_ARM (plain "
+                "or FALLTHROUGH) made while NEITHER ft_ne NOR ft_nt (l.3560) is pending for that "
+                "lane raises the lane's slot request on that capture: cap_raise = cap_arm | "
+                "cap_armft (l.3668, cap_isarm l.3659) is 1 and sq_n[lane] <= 2 (l.4603). "
+                "EXCLUDED, by design, no raise: (1) an EN_SLOTBUF = 0 build raises nothing; (2) an "
+                "ARM captured while ft_ne is pending (an FT ARM's edge word, PC+2, still owed); "
+                "(3) one captured while ft_nt is pending (its timeout word, PC+1, still owed). So "
+                "an ARM at an FT ARM's PC+1 / PC+2 gets no slot request and its next words come "
+                "by the round robin: the root of the empty-head plain-edge patterns B and C "
+                "(hK1). A same-clock timeout pick or edge flush of the lane clears the raise "
+                "(the RTL's write order). Must-fire: a planted in-scope ARM capture that raises "
+                "nothing, caught",
+        "lean": "no premise yet: the slot request's raise condition, for the hK1 work "
+                "(K6HeadP.hK1, the plain-edge head) -- the excluded cases (2) / (3) are where a "
+                "plain ARM's head can be empty at its edge",
+        # PRESENT (12-24): S_ARM_NORAISE (cap_raise = cap_armft only: a plain ARM raises
+        # nothing), a scratch copy of pe_engine; test/contract_mon.v ARMRAISE (the captured
+        # word's opcode, ft_ne / ft_nt and EN_SLOTBUF, against cap_raise and sq_n the next cycle;
+        # excluded captures counted apart) reports it -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_ARM_NORAISE"}},
+    # 12-25 (R3 (g), K6PlainEmptyP.RefillWinP): the refill window after an empty-head plain edge,
+    # asked at a = f + 1 over j < 23 + B. Fields (i), (ii), (iv) are contracts here. Field (iii)
+    # (a tagged capture of y meets an empty spare) is NOT a premise any more: restated 12-25 to
+    # head-empty, unkilled captures, it is a theorem (K6StretchP.plain_capP, K6PlainEmptyP.
+    # hwinE_of3P), and the closures ask RefillWin3P. (The whole-window form broke on the clean RTL
+    # on arm2 plain1_t2 at j = 35, B >= 13, after the head had refilled.) contract_mon RWCAP
+    # still judges the restated form on the sweep
+    "refill_buf_untagged": {
+        "what": "the cycle after a plain ARM edge (arm_hit with l_armft clear, pe_engine.v l.1771 / "
+                "l.6087), the lane's buffered word, if any (l_bufv, l.3555), carries no edge tag "
+                "(tg_b, l.3559 / l.4573). Judged at f + 1 of EVERY plain edge (the Lean asks only "
+                "the empty-head ones). Measured 12-25: no plain edge on the sweep has a buffered "
+                "word at f + 1 (the ARM's retirement drains the buffer first), so the plant must "
+                "both tag and hold one. Must-fire: a tagged buffered word held at f + 1, caught",
+        "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (i) of "
+                "K6PlainEmptyP.RefillWin3P: (P a).A.X.x.buf y -> (P a).A.X.bedge y = false",
+        # PRESENT (12-25): S_RW_BUFTAG (tg_b <= 1 on every buffered capture, and no buffer ->
+        # spare load), a scratch copy of pe_engine; test/contract_mon.v RWBUF -- run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_RW_BUFTAG"}},
+    "refill_issue_untagged": {
+        "what": "inside the refill window after a plain ARM edge whose head is empty at f + 1 (the "
+                "window closes at the lane's next edge, timeout pick, edge flush, FT arming or "
+                "halt), every fetch issued for the lane (P_SCAN -> P_REQ with pl = y, "
+                "pe_engine.v l.4502-4533) from a scan cycle where its head is empty is untagged "
+                "(pedge, l.3561; set only by the slot requester's ft_ne edge-word fetch, l.4526, "
+                "and the round robin's, l.4531). Judged on j < 23 + B (B the certified B, else "
+                "12). Must-fire: a tagged refill issue, caught",
+        "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (ii) of "
+                "K6PlainEmptyP.RefillWinP (pett at an issue for y while headValid y = false)",
+        # PRESENT (12-25): S_RW_ISSTAG (branch 1's head fill issues tagged), a scratch copy of
+        # pe_engine; test/contract_mon.v RWISS -- run_contracts.py (window: arm2 plain1_t2)
+        "must_fire": {"status": PRESENT, "name": "S_RW_ISSTAG"}},
+    "refill_charge_le_b": {
+        "what": "over the refill window's 23 + B cycles the lane's charge is <= B, the charge "
+                "being L_REFILL = 4 for each scan cycle whose port goes to another lane by "
+                "branch 1 or the slot requester (pbr1, pe_engine.v l.4502-4526; the round robin "
+                "charges nothing), B the image's CERTIFIED budget (branch_budget's window "
+                "scheme). NOT MONITORABLE GENERICALLY: B is a per-image certificate; the runner "
+                "passes it (+RWB) where the image is certified and only then is it asserted. On "
+                "the 12-25 sweep the only windows open on arm2 plain1_t2, which has no "
+                "certificate: there the charge is reported (0) with B* (the least B the window "
+                "would need: 0). Must-fire: a window charged past B, caught at B = 0",
+        "lean": "premise hwinE of K6HaltHeadP.closeA_joint_rel_t_PSH, field (iv) of "
+                "K6PlainEmptyP.RefillWinP: chargeSumP y a (23 + B) <= B",
+        # PRESENT (12-25): S_RW_SQANY (lanes holding a branch / chaining head request slot words
+        # without end), a scratch copy of pe_engine; test/contract_mon.v RWCHG at +RWB=0 (charge
+        # 24 over 23 cycles) -- run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_RW_SQANY"}},
+    # 12-25 (R4 head side): the halt premises of K6HaltHeadP.closeA_joint_rel_t_PSH (hwinH is
+    # disp_released_only's live half, above)
+    "slot_req_live": {
+        "what": "the slot requester never names a halted lane: whenever the FCFS requester holds "
+                "a request (sq_v, pe_engine.v l.3617-3636), its lane sq_w is live -- sq_ok gates "
+                "l_live (l.3592). Measured 12-25: no halted lane ever owes slot words with its "
+                "head valid and no buffered word (CMON sqho 0), so the plant both drops the gate "
+                "and leaves owed words at a halt. Must-fire: a halted lane named, caught",
+        "lean": "premise hsqH of K6HaltHeadP.closeA_joint_rel_t_PSH: sreq (P n).A.X.base = some "
+                "w -> (P n).halt w = false",
+        # PRESENT (12-25): S_SQ_HALTED, a scratch copy of pe_engine; test/contract_mon.v SQLIVE
+        "must_fire": {"status": PRESENT, "name": "S_SQ_HALTED"}},
+    "no_watchdog_fire": {
+        "what": "on the certified scope the clock-stretch watchdog never fires: it halts only a "
+                "lane under l_ckpark whose count reaches CK_STRETCH_TO (pe_engine.v l.6041-6051), "
+                "raising clk_stretch_err (l.1358). Checked as: clk_stretch_err never rises and no "
+                "lane leaves live while parked. Measured 12-25: lanes park (parkft / parkqual, "
+                "corpus_all5 / i2c) and the watchdog count never leaves 0. Must-fire: a watchdog "
+                "fire, caught",
+        "lean": "premise hwd0 of K6HaltHeadP.closeA_joint_rel_t_PSH: wdt (P n).A.X.x.e.now l = "
+                "false",
+        # PRESENT (12-25): S_WDOG_SHORT (the bound cut to zero ticks), a scratch copy of
+        # pe_engine; test/contract_mon.v WDOG (arm2 parkft)
+        "must_fire": {"status": PRESENT, "name": "S_WDOG_SHORT"}},
+    "start_all_live": {
+        "what": "no lane is halted at cycle 0: the header load sets every lane live "
+                "(pe_engine.v l.4420), so at the run's first cycle (ck_live & hdr_done rising) "
+                "every lane is live. Must-fire: a lane left not live by the load, caught",
+        "lean": "premise h0h of K6HaltHeadP.closeA_joint_rel_t_PSH: (P 0).halt l = false",
+        # PRESENT (12-25): S_H0_HALT (the load leaves the last lane not live), a scratch copy of
+        # pe_engine; test/contract_mon.v H0LIVE (pair fcfs)
+        "must_fire": {"status": PRESENT, "name": "S_H0_HALT"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL

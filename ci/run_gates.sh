@@ -629,6 +629,11 @@ GATES=(
   # head-valid names it -- a test-side monitor (test/usbpri_mon.v) on every USB bench, with the
   # non-vacuity counts; must-fire M_USB_PRI_PASSOVER (a scheduler passing the lane over).
   test/run_usbpri.py
+  # the RTL contracts' must-fires (12-24, model/rtl_contracts.py): K7, disp_released_only,
+  # pedge, pc1_first, bufeng_cycle, head_at_release, edf_order, slot_owe, slot_traffic_iff_arm, refill_buf_untagged,
+  # refill_issue_untagged, refill_charge_le_b, slot_req_live, no_watchdog_fire, start_all_live -- a test-side monitor (test/contract_mon.v),
+  # the K6 replay, and a planted fault for each (scratch copies of pe_engine; src/ untouched).
+  test/run_contracts.py
   # ⭐⭐ SP2 -- the pe_asm protocol front-end (model/pe_proto.py): every
   # shipped FRAM program re-expressed as a TRANSACTION (START / rSTART / STOP
   # and CS framing generated from context), byte-identical to the verified
@@ -878,7 +883,7 @@ can_run() {
       { command -v "$VL" >/dev/null 2>&1 || [ -n "${PE_VERILATOR:-}" ] \
         || command -v wsl.exe >/dev/null 2>&1; } \
         || { echo "no verilator and no wsl.exe to reach one"; return 1; } ;;
-    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|model/gate_replay_k6.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/run_usbpri.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py|test/run_jtag.py|test/run_ps2.py|test/run_mdio.py|test/run_spiflash.py|test/run_spimodes.py|test/run_i2cread.py|test/run_irig.py|test/run_dmx.py|test/run_i2s.py|test/run_nec.py|test/run_manch.py|test/run_10baset.py|test/run_smbus.py)
+    model/gate_one_encoder.py|model/gate_v2_equiv.py|test/run_pit_capture.py|test/run_pit_s0.py|test/gate_store_latch.py|test/run_branch_check.py|test/run_arm2.py|test/gate_batch_equiv.py|test/run_pair.py|test/run_symgen.py|test/run_flags.py|test/run_slotbuf.py|test/run_ftflush.py|model/gate_replay_k6.py|test/run_drive_sample.py|test/run_usbrx.py|model/gate_usb_sweep.py|test/run_usbcrc.py|test/run_usbbuf.py|test/run_usbaddr.py|test/run_usbrst.py|test/run_usbpri.py|test/run_contracts.py|test/gl_harness_check.py|test/gate_tb_elaborates.py|test/run_mutants.py|model/gate_sda_hold.py|test/run_w_sweep.py|test/run_cktx.py|test/run_spidelay.py|test/run_spim_witness.py|test/run_spitgt.py|test/run_rxbw.py|test/run_swd.py|test/run_jtag.py|test/run_ps2.py|test/run_mdio.py|test/run_spiflash.py|test/run_spimodes.py|test/run_i2cread.py|test/run_irig.py|test/run_dmx.py|test/run_i2s.py|test/run_nec.py|test/run_manch.py|test/run_10baset.py|test/run_smbus.py)
       command -v "$IV" >/dev/null 2>&1 || { echo "iverilog not found (PE_IVERILOG unset and not on PATH)"; return 1; } ;;
     model/gate_reset_audit.py|model/gate_share_coupling.py)
       [ -n "${PE_NETLIST_JSON:-}" ] && [ -f "${PE_NETLIST_JSON:-}" ] \
