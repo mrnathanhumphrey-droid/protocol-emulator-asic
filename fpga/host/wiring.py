@@ -847,6 +847,125 @@ SHEETS["b3b"] = dict(
 SHEETS["spitgt_m2"] = _spitgt_cpol1("spitgt_m2", 2)
 SHEETS["spitgt_m3"] = _spitgt_cpol1("spitgt_m3", 3)
 
+
+# (12-25) B31 SWD / B32 JTAG: THE CHIP AS THE DEBUG HOST, the Pico 2 emulating the target (bench_progs.SwdDpidr /
+# JtagIdcode; fpga/bench/pico/swd_target.py / jtag_tap.py). Both use B12's (spitgt's) rows and 330 ohm lines --
+# a subset of them, so a B12 layout is mostly kept; each sheet is still wired and checked from a clear board.
+def _tap_steps(prog, script, pico_print, run_note, end_note):
+    cap = "fpga/bench/switchboard/captures/%s_<date>_hwsb5_ok.dsl" % prog
+    rec = "fpga/bench/switchboard/records/%s_<date>_hwsb5_ok.json" % prog
+    return dict(
+        steps=[CP(script),
+               "start the Pico FIRST: " + EXEC("import %s; %s.main('ok', 30)" % (script, script)) + " -- it prints `%s`; "
+               "it listens for 30 s" % pico_print,
+               "DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**",
+               SECOND + RUN(prog, "_hwsb5_ok", port="COM9") + " -- within the 30 s; %s" % run_note,
+               "after the 30 s the Pico prints %s; save its output beside the record as <record>_pico.log" % end_note,
+               "DSView: **save** the capture as `%s` (the .dsl only)" % cap],
+        capture_line="- **Capture judge**: `python fpga/host/capture_judge.py %s fpga/bench/switchboard/progs/%s/config.json "
+                     "--record %s` -- it must print `CAPTURE-JUDGE %s: ... PASS`." % (cap, prog, rec, prog))
+
+
+_SWD_FAULTS = [
+    dict(name="badpar", tag="_hwsb5_badpar", port="COM9", pico="import swd_target; swd_target.main('badpar', 30)",
+         expect="every read ACK OK and DPIDR 2BA01477 with the parity bit WRONG: PASS under --fault badpar (the part "
+                "judge wants exactly that; the same run with no --fault is RED on parity)"),
+    dict(name="wrongid", tag="_hwsb5_wrongid", port="COM9", pico="import swd_target; swd_target.main('wrongid', 30)",
+         expect="every read DPIDR 0BC12477: PASS under --fault wrongid"),
+    dict(name="jtagmode", tag="_hwsb5_jtagmode", port="COM9", pico="import swd_target; swd_target.main('jtagmode', 30)",
+         expect="the Pico never takes the JTAG-to-SWD switch: no answer, every read's 40 samples 1 (ACK 111): PASS under "
+                "--fault jtagmode; the Pico prints `switch seen 0 time(s), 0 request(s) answered`")]
+
+SHEETS["swd"] = dict(
+    test="B31 SWD: the chip as the debug host reads DPIDR; the Pico 2 is a single-drop SW-DP (12-25)",
+    part="the Pico 2 (fpga/bench/pico/swd_target.py: PIO, an emulated ARM SW-DP answering DPIDR 2BA01477), its RIGHT-side "
+         "pins GP19 (SWDIO) and GP20 (SWCLK), one 330 ohm in each of the two lines. A real Pico's own debug port will "
+         "NOT answer: RP2040 / RP2350 are multi-drop SW-DPs (dormant wake-up + TARGETSEL first)",
+    grab=[("the Pico 2 on the breadboard", "pin 1 (GP0) at row 2 column c, as every sheet", "the SW-DP: swd_target.py"),
+          ("**3** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
+           "J11 pin 1 (GND) to the Pico GND row; sniffer CMD and DAT2 to their rows"),
+          ("**2** M-M jumpers", "male both ends", "Pico GP19 / GP20 rows to rows 29 / 44"),
+          ("**2** x 330 ohm resistor", "read by the meter: **330 ohm**", "one in each line (rows 29-32, 44-47)"),
+          ("DSLogic, probe leads **0-1** + its GND lead", "the logic analyser on USB, DSView open",
+           "the capture judge decodes SWD off the pins")],
+    change=("from a clear board. These are TWO of B12's (spitgt's) five lines, in B12's rows: if B12 is still wired, "
+            "keep GP19 -- rows 29 / 32 -- sniffer CMD and GP20 -- rows 44 / 47 -- sniffer DAT2, and take out the other "
+            "three (rows 24 / 27, 34 / 37, 39 / 42 and their jumpers)"),
+    setups=[dict(
+        rows=[(29, "jumper from Pico GP19 (SWDIO) + 330 ohm"), (32, "330 ohm + the sniffer CMD's jumper (SWDIO)"),
+              (44, "jumper from Pico GP20 (SWCLK) + 330 ohm"), (47, "330 ohm + the sniffer DAT2's jumper (SWCLK)")],
+        wires=[("J1", P(23), "Pico GND (pin 23)"), (3, 32, "SWDIO <-> 330 <-> Pico GP19"),
+               (6, 47, "SWCLK -> 330 -> Pico GP20")],
+        extra=[("jumper", P(25), 29, "GP19 SWDIO"), ("330 ohm", 29, 32, ""),
+               ("jumper", P(26), 44, "GP20 SWCLK"), ("330 ohm", 44, 47, "")],
+        probes=[(0, 32), (1, 47), ("GND", P(23))],
+        fmt="from_to", dsview="see the DSLogic block",
+        dslogic=["Rate **100 MHz**, depth **2M samples** (20 ms; the run is about 3.2 ms: 8 loops)",
+                 "Trigger: **probe 1 (SWCLK) RISING**, pre-trigger 10 %; arm it BEFORE the run"],
+        faults=_SWD_FAULTS,
+        **_tap_steps("swd", "swd_target", "SWD-TARGET mode ok: DPIDR 0x2BA01477 parity 0, SWDIO GP19 / SWCLK GP20 ...",
+                     "the PC gets 40 bytes (8 reads of 5) and it ends `BENCH-RUN: PASS` (part judge swd_dpidr: every "
+                     "read ACK OK, DPIDR 2BA01477, parity right)",
+                     "`switch seen 1 time(s), 8 request(s) answered with DPIDR 0x2BA01477 parity 0` (one switch: the "
+                     "target stays in SWD mode; one more per extra run)"))],
+    power="the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1",
+    pullups="AB21's on-board 4.7k (R80) is SWDIO's pull-up (the turnaround reads 1): add NONE; the Pico's two pads "
+            "have no pull (swd_target.py)",
+    checks=["S1", "every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there",
+            "GP19 and GP20 next to each other (pins 25 and 26): the PIO needs SWCLK = SWDIO + 1"],
+    notes="the program is test/run_swd.py's, byte for byte, 8 loops (SWCLK 488-645 kHz at 60 MHz: the Pico's PIO "
+          "follows it with > 10x margin). The table: SWCLK uo_out[1] -> AB22 PP, SWDIO uio[2] <-> AB21 OD. Simulated "
+          "(pending): fpga/sim/run_bench_core.py --arm swd + must-fires swd_badpar, swd_noswitch.")
+
+SHEETS["jtag"] = dict(
+    test="B32 JTAG: the chip as the TAP master reads IDCODE; the Pico 2 is the TAP (12-25)",
+    part="the Pico 2 (fpga/bench/pico/jtag_tap.py: PIO, an emulated IEEE 1149.1 TAP, IDCODE 4BA00477 after "
+         "Test-Logic-Reset), its RIGHT-side pins GP18 (TCK), GP17 (TMS), GP16 (TDO), one 330 ohm in each; TDI to "
+         "the DSLogic only",
+    grab=[("the Pico 2 on the breadboard", "pin 1 (GP0) at row 2 column c, as every sheet", "the TAP: jtag_tap.py"),
+          ("**5** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
+           "J11 pin 1 (GND) to the Pico GND row; sniffer CLK, DAT0, DAT1, DAT2 to their rows"),
+          ("**3** M-M jumpers", "male both ends", "Pico GP18 / GP17 / GP16 rows to rows 24 / 34 / 39"),
+          ("**3** x 330 ohm resistor", "read by the meter: **330 ohm**", "one in each Pico line"),
+          ("DSLogic, probe leads **0-3** + its GND lead", "the logic analyser on USB, DSView open",
+           "the capture judge walks the TAP off the pins")],
+    change=("from a clear board. B12's (spitgt's) rows: its GP18 line (rows 24 / 27, sniffer CLK) is TCK, its GP17 "
+            "line (rows 34 / 37, sniffer DAT0) is TMS, its GP16 line (rows 39 / 42, sniffer DAT1) is TDO; its DAT2 "
+            "jumper stays in row 47 with NOTHING else there (TDI, the DSLogic only); B12's GP19 line (rows 29 / 32, "
+            "sniffer CMD) and GP20's jumper + 330 (row 44) come out"),
+    setups=[dict(
+        rows=[(24, "jumper from Pico GP18 (TCK) + 330 ohm"), (27, "330 ohm + the sniffer CLK's jumper (TCK)"),
+              (34, "jumper from Pico GP17 (TMS) + 330 ohm"), (37, "330 ohm + the sniffer DAT0's jumper (TMS)"),
+              (39, "jumper from Pico GP16 (TDO) + 330 ohm"), (42, "330 ohm + the sniffer DAT1's jumper (TDO)"),
+              (47, "the sniffer DAT2's jumper (TDI; the DSLogic only)")],
+        wires=[("J1", P(23), "Pico GND (pin 23)"), (2, 27, "TCK -> 330 -> Pico GP18"),
+               (4, 37, "TMS -> 330 -> Pico GP17"), (5, 42, "TDO <- 330 <- Pico GP16"), (6, 47, "TDI -> the DSLogic only")],
+        extra=[("jumper", P(24), 24, "GP18 TCK"), ("330 ohm", 24, 27, ""),
+               ("jumper", P(22), 34, "GP17 TMS"), ("330 ohm", 34, 37, ""),
+               ("jumper", P(21), 39, "GP16 TDO"), ("330 ohm", 39, 42, "")],
+        probes=[(0, 27), (1, 37), (2, 42), (3, 47), ("GND", P(23))],
+        fmt="from_to", dsview="see the DSLogic block",
+        dslogic=["Rate **100 MHz**, depth **1M samples** (10 ms; the run is about 1-2 ms: 8 loops)",
+                 "Trigger: **probe 0 (TCK) RISING**, pre-trigger 10 %; arm it BEFORE the run"],
+        faults=[dict(name="bypass", tag="_hwsb5_bypass", port="COM9", pico="import jtag_tap; jtag_tap.main('bypass', 30)",
+                     expect="every read FFFFFFFE (BYPASS: 0, then TDI's 1s): PASS under --fault bypass; RED without it"),
+                dict(name="wrongid", tag="_hwsb5_wrongid", port="COM9",
+                     pico="import jtag_tap; jtag_tap.main('wrongid', 30)",
+                     expect="every read 6BA00477: PASS under --fault wrongid")],
+        **_tap_steps("jtag", "jtag_tap", "JTAG-TAP mode ok: DR 0x4BA00477 after Capture-DR, TCK GP18 / TMS GP17 / TDO GP16 ...",
+                     "the PC gets 40 bytes (8 reads of 5) and it ends `BENCH-RUN: PASS` (part judge jtag_idcode: every "
+                     "read 4BA00477)",
+                     "`8 Shift-DR scan(s) answered with 0x4BA00477`"))],
+    power="the Pico from USB; Pico GND (pin 23, RIGHT row 19) <- J11 pin 1",
+    pullups="none to add: the chip drives TCK / TMS / TDI push-pull; TDO released reads AA18's pad pull-down (the chip "
+            "samples it only in Shift-DR, where the Pico drives it)",
+    checks=["S1", "every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there",
+            "row 47 holds ONE jumper (TDI) and the probe: nothing else"],
+    notes="the program is test/run_jtag.py's, byte for byte, 8 loops (TCK 1 MHz inside each word at 60 MHz: the Pico's "
+          "PIO follows it with > 10x margin). The table: TCK uo_out[1] -> AA20, TMS uo_out[2] -> AB18, TDI uo_out[3] -> "
+          "AB22 (PP), TDO uio[0] <- AA18 (IN); AB21 OFF. Simulated (pending): fpga/sim/run_bench_core.py --arm jtag + "
+          "must-fires jtag_bypass, jtag_short.")
+
 # (12-22) SPI MASTER MODE 3 on the W25Q128JV: B1's / B1b's part, rows and wires UNCHANGED; the programs park
 # SCK HIGH before every CS fall. The part reads mode 0 too, so the DSLogic capture is what proves mode 3:
 # bench.py writes PENDING-CAPTURE, and only capture_judge (SCK = 1 at every CS fall) turns it into PASS.
@@ -1817,7 +1936,7 @@ def sheet(prog):
             opts += (" --peer %s" % f["peer"]) if f.get("peer") else ""     # (12-17) the Pico's asked settings
             out.append("- **Fault run `%s`**: the Pico: %s; then %s%s. Expect: %s."
                        % (f["name"] or f["tag"].lstrip("_"), EXEC(f["pico"]), SECOND,
-                          RUN(sprog, f["tag"], opts, port=s.get("port", "COM6")),     # (12-25) the setup's port
+                          RUN(sprog, f["tag"], opts, port=f.get("port", s.get("port", "COM6"))),   # (12-25) a fault's own port, else the setup's
                           f["expect"]))
         if s.get("dsview"):
             out.append(s.get("capture_line") or "- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> "

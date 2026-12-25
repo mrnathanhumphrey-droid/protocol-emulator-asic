@@ -414,6 +414,9 @@ PART = {
     "ps2": dict(part_judge="ps2_rx"),
     # (12-25) UART receive at 230,400 (bench_progs.UartRx230): uart_rx's rule at its baud / gap
     "uartrx230": dict(part_judge="uart_rx230"),
+    # (12-25) B31 SWD / B32 JTAG, the chip as the debug host: the emulated DP's / TAP's fixed answer, every read
+    "swd": dict(part_judge="swd_dpidr"),
+    "jtag": dict(part_judge="jtag_idcode"),
 }
 
 #: (12-22) THE CAPTURE DECIDES: programs whose chip record cannot show what the run is for. The
@@ -466,6 +469,9 @@ PENDING = "PENDING-CAPTURE"
 #:                     report) and fast / slow (+-1.5 % bit rate, every frame good and ACKed)
 #:   ps2 (12-25)       badstop  sequence frame 1 (F0) sent with stop 0 too (ps2_device.py mode='badstop')
 #:                     -> part_judges.ps2_rx: exactly those frames' stop 0
+#:   swd (12-25)       badpar (the emulated DP's parity bit wrong), wrongid (DPIDR 0BC12477), jtagmode (the
+#:                     Pico never takes the JTAG-to-SWD switch: no answer, ACK 111) -> part_judges.swd_dpidr
+#:   jtag (12-25)      bypass (the TAP's reset instruction BYPASS: reads FFFFFFFE), wrongid (IDCODE 6BA00477)
 FAULTS = {
     "uartrx": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
     "uartrec": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
@@ -473,6 +479,9 @@ FAULTS = {
     "nec_rx": {"badrepeat": {"nec_badrepeat": True}},
     "can_frames": {m: {"can_fault": m} for m in ("badcrc", "stuff", "fast", "slow")},
     "ps2": {"badstop": {"ps2_badstop": True}},
+    # (12-25) the Pico's swd_target.py / jtag_tap.py modes of the same name (part_judges.swd_dpidr / jtag_idcode)
+    "swd": {"badpar": {"swd_badpar": True}, "wrongid": {"swd_wrongid": True}, "jtagmode": {"swd_silent": True}},
+    "jtag": {"bypass": {"jtag_bypass": True}, "wrongid": {"jtag_wrongid": True}},
 }
 #: every flag a fault sets: it may come ONLY from --fault, never sit in a config itself
 FAULT_FLAGS = sorted({k for f in FAULTS.values() for fl in f.values() for k in fl})
@@ -504,6 +513,15 @@ SETUP = {
            "NAK and the host reports a descriptor-request failure. Attach + SETUP is what this run "
            "can show, not a full enumeration (that needs a feed during the run: a glue change)."
            % int(LOOP_DEFAULT_S),
+    "swd": "(12-25) B31: THE PICO 2 AS A SINGLE-DROP SW-DP (fpga/bench/pico/swd_target.py: two PIO state machines "
+           "on SWCLK's rises -- one takes the JTAG-to-SWD switch, one answers the request A5h with ACK OK, DPIDR "
+           "2BA01477 and its parity). Start it FIRST (swd_target.main(mode, seconds)), then run within that time; "
+           "no --fault for mode 'ok', else --fault <mode>. A real RP2040 / RP2350 does NOT answer this program "
+           "(multi-drop SW-DPs: they need a dormant wake-up and a TARGETSEL the program does not send).",
+    "jtag": "(12-25) B32: THE PICO 2 AS A TAP (fpga/bench/pico/jtag_tap.py: one PIO state machine on TCK's edges, "
+            "Test-Logic-Reset selects IDCODE 4BA00477, TDO driven in Shift-DR only). Start it FIRST "
+            "(jtag_tap.main(mode, seconds)), then run within that time; no --fault for mode 'ok', else --fault "
+            "<mode>.",
     "usb_desc8": "HW-3 M1 (12-22), LOOPED: usb's wiring, image and table (the B17 sheet, unchanged). Every "
                  "3.33 ms the feed sends tag 2 0x01 (lowers a bus reset's fence) and reloads the response "
                  "buffer with DATA1 12 01 10 01 00 00 00 08 + CRC16 11 77 (the first 8 bytes of the device "

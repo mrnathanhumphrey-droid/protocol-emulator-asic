@@ -91,6 +91,15 @@ ARMS
   24 frames; the fast set, as the uartrx arms):
   uartrx230_0 / _p3 / _m3 / _badstop   part_judges.uart_rx230 (>= 20 frames; the badstop arm its framing error).
   uartrx230_p7 MUST-FIRE (an arm): the sender +7 % fast -> uart_rx230 red.
+  SWD / JTAG, THE CHIP AS THE DEBUG HOST (12-25, bench_progs.SwdDpidr / JtagIdcode; the bench's peer is the Pico):
+  swd          run_swd's image, SWCLK -> AB22 (PP), SWDIO <-> AB21 (OD, its 4.7k); tb_t0's SW-DP (PEER 1) on those
+               pins; 8 reads. run_swd.host_judge + peer_judge (the switch seen, 8 answered, >= 1 refused: the
+               non-vacuity) + sigrok swd + part_judges.swd_dpidr + capture_judge.j_swd on the dump + PC == tb_t0.
+  jtag         run_jtag's image, TCK -> AA20, TMS -> AB18, TDI -> AB22 (PP), TDO <- AA18 (IN); tb_t0's TAP (PEER
+               2); 8 reads. run_jtag.host_judge + JTAGCAP + sigrok jtag + part_judges.jtag_idcode +
+               capture_judge.j_jtag on the dump + PC == tb_t0.
+  swd_badpar / swd_noswitch / jtag_bypass / jtag_short  MUST-FIRES (arms; TAP_MF): the peer's wrong parity, no
+               E79Eh (ACK 111), the TAP's BYPASS (FFFFFFFE), the walk one clock short -> each red on its reason.
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -144,6 +153,8 @@ import run_i2s as I2S                    # noqa: E402
 import run_mdio as MD                    # noqa: E402
 import run_i2cread as IC                 # noqa: E402
 import run_onewire as RO                 # noqa: E402
+import run_swd as SW                     # noqa: E402  (12-25) B31's program and its judges
+import run_jtag as JT                    # noqa: E402  (12-25) B32's
 import bench_progs as BP                 # noqa: E402
 sys.path.insert(0, os.path.join(ROOT, "fpga", "host"))
 import part_judges as PJ                 # noqa: E402
@@ -1462,6 +1473,116 @@ def usb_judge(res, d, dump, tmp):
 #: usb_desc8: the looped buffer load is refused while READY and lands in 2-deep queues before the USB
 #: lane is live -> sticky TX-full by design (fpga/host/bench.py STATUS_ALLOWED, the bench's twin)
 ARM_FAILS_OK = {"usb_desc8": ("TXFULL",)}
+
+
+# ---- (12-25) B31 SWD / B32 JTAG: the chip as the debug host (bench_progs.SwdDpidr / JtagIdcode) ----
+def tap_wire(fn, d, dump):
+    """the bench dump -> capture_judge's own edge judge (j_swd / j_jtag) on the board pins' edges, with the
+    arm's table (as b3b_wire): the capture judge is proved on the simulation before a capture reaches it"""
+    import numpy as np
+    import capture_judge as CJ
+    ed = {b: (np.array(ts, np.int64), l0) for b, (ts, l0) in BP.spitgt_dump_edges(dump, {b: b for b in range(8)}).items()}
+    n = os.path.getsize(dump)
+    cfg = dict(table=[[CJ.MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in d["table"]])
+    return getattr(CJ, fn)(CJ.CHIP_HZ, ed, 0, n - 1, n, cfg)
+
+
+def swd_parts(res, d, dump, tmp):
+    """(12-25) everything the swd arm and its must-fires read: run_swd's host judge (trn, ACK, DPIDR, parity,
+    released: every read), its peer judge, sigrok swd (SWCLK bit 0 <- board 6, SWDIO bit 1 <- board 3), the part
+    judge, the capture judge on the dump"""
+    S = BP.SwdDpidr
+    r = {"rx": [(0, x, 0) for x in res["pcrx"]], "out": res["out"]}
+    hp, reads = SW.host_judge(r)
+    sw, ok, bad, resp = SW.peer_judge(r)
+    print("    peer: switch seen %d, valid A5 requests %d, refused %d, answered %d" % (sw, ok, bad, resp))
+    for n, x in enumerate(reads[:3]):
+        print("    read %d: trn %d ACK %s DPIDR 0x%08X parity %d"
+              % (n, x[0], x[1:4], sum(b << i for i, b in enumerate(x[4:36])), x[36]))
+    j = remap(dump, os.path.join(tmp, "swd_judge.bin"), {0: S.BOARD_SWCLK, 1: S.BOARD_SWDIO})
+    sp, lines = SW.sigrok_judge(j)
+    print("    sigrok swd: %s" % " | ".join([l.split(":", 1)[1].strip() for l in lines if l.startswith("swd-1:")][:6]))
+    pp, pdet = PJ.judge("swd_dpidr", bytes(res["pcrx"]), dict(swd_reads=S.NREADS))
+    print("    part judge swd_dpidr: %s %s" % (pdet, pp or "ok"))
+    wp, wd = tap_wire("j_swd", d, dump)
+    print("    wire (capture_judge.j_swd): %s %s" % (wd, wp or "ok"))
+    return dict(host=hp, reads=reads, peer=(sw, ok, bad, resp), sigrok=sp, part=pp, wire=wp)
+
+
+def swd_judge(res, d, dump, tmp):
+    """(12-25) B28 on PEER 1: every judge green, exactly NREADS reads, the peer saw the switch and answered
+    every read and refused >= 1 request (the later loops' E79Eh: run_swd's non-vacuity), PC == tb_t0"""
+    S = BP.SwdDpidr
+    x = swd_parts(res, d, dump, tmp)
+    sw, ok, bad, resp = x["peer"]
+    p = list(x["host"])
+    if len(x["reads"]) != S.NREADS:
+        p.append("%d complete reads, want %d" % (len(x["reads"]), S.NREADS))
+    if sw < 1 or ok < S.NREADS or resp < S.NREADS:
+        p.append("the peer: switch %d, valid requests %d, answered %d (want >= 1, %d, %d)" % (sw, ok, resp, S.NREADS, S.NREADS))
+    if bad < 1:
+        p.append("non-vacuity: the peer never refused a request (the later loops' E79Eh must be)")
+    return p + x["sigrok"] + x["part"] + ["wire: " + y for y in x["wire"]] + \
+        pc_vs_direct(res, d["direct_rx"], 5 * S.NREADS)
+
+
+def jtag_parts(res, d, dump, tmp):
+    """(12-25) run_jtag's host judge (both loops' rule, here every read), the TAP's captures, sigrok jtag (TCK
+    bit 0 <- board 2, TMS bit 1 <- board 4, TDI bit 2 <- board 6, TDO bit 3 <- board 5), the part judge, the
+    capture judge on the dump"""
+    J = BP.JtagIdcode
+    r = {"rx": [(0, x, 0) for x in res["pcrx"]], "out": res["out"]}
+    ids = JT.ids(r)
+    hp = JT.host_judge(r)
+    hp += ["read %d: 0x%08X, want 0x%08X" % (n, v, JT.IDCODE) for n, v in enumerate(ids) if n >= 2 and v != JT.IDCODE]
+    caps = re.findall(r"^JTAGCAP \d+ (\d)$", res["out"], re.M)
+    print("    TAP: Capture-DR %d time(s), IDCODE selected in %d" % (len(caps), caps.count("1")))
+    print("    chip: %s" % ", ".join("0x%08X" % v for v in ids[:4]))
+    j = remap(dump, os.path.join(tmp, "jtag_judge.bin"), {0: J.BOARD_TCK, 1: J.BOARD_TMS, 2: J.BOARD_TDI, 3: J.BOARD_TDO})
+    sp, lines = JT.sigrok_judge(j)
+    print("    sigrok jtag: %s" % " | ".join([l for l in lines if "0x" in l.lower()][:2]))
+    pp, pdet = PJ.judge("jtag_idcode", bytes(res["pcrx"]), dict(jtag_reads=J.NREADS))
+    print("    part judge jtag_idcode: %s %s" % (pdet, pp or "ok"))
+    wp, wd = tap_wire("j_jtag", d, dump)
+    print("    wire (capture_judge.j_jtag): %s %s" % (wd, wp or "ok"))
+    return dict(host=hp, ids=ids, caps=caps, sigrok=sp, part=pp, wire=wp)
+
+
+def jtag_judge(res, d, dump, tmp):
+    """(12-25) B29 on PEER 2: every judge green, NREADS reads, the TAP captured IDCODE NREADS times, PC == tb_t0"""
+    J = BP.JtagIdcode
+    x = jtag_parts(res, d, dump, tmp)
+    p = list(x["host"])
+    if len(x["ids"]) != J.NREADS:
+        p.append("%d complete IDCODE reads, want %d" % (len(x["ids"]), J.NREADS))
+    if x["caps"].count("1") < J.NREADS:
+        p.append("the TAP captured IDCODE %d time(s), want >= %d" % (x["caps"].count("1"), J.NREADS))
+    return p + x["sigrok"] + x["part"] + ["wire: " + y for y in x["wire"]] + \
+        pc_vs_direct(res, d["direct_rx"], 5 * J.NREADS)
+
+
+#: (12-25) the SWD / JTAG MUST-FIRES (arms): arm -> (the program it runs, extra tb_bench_core plusargs, the reason
+#: it must be red for: a word every red judge's line must hold). Red for its reason in the host judge AND the part
+#: judge AND the capture judge (the bench's own verdict still clean) = the arm passes
+TAP_MF = {"swd_badpar": ("swd", ["+BADPAR=1"], "parity"),
+          "swd_noswitch": ("swd_noswitch", [], "ACK"),
+          "jtag_bypass": ("jtag", ["+BYPASS=1"], "0x"),
+          "jtag_short": ("jtag_short", [], "0x")}
+
+
+def tap_mf_for(name):
+    _src, _plus, why = TAP_MF[name]
+
+    def judge(res, d, dump, tmp):
+        x = (swd_parts if name.startswith("swd") else jtag_parts)(res, d, dump, tmp)
+        p = []
+        for k in ("host", "part", "wire"):
+            hit = [y for y in x[k] if why in y]
+            print("    must be red on %r in the %s judge: %s" % (why, k, hit[:1] or "*** GREEN"))
+            if not hit:
+                p.append("must-fire %s survived the %s judge (want red on %r): %s" % (name, k, why, x[k][:2]))
+        return p
+    return judge
 BENCH_PROGS = os.path.join(ROOT, "fpga", "bench", "switchboard", "progs")
 
 
@@ -1947,6 +2068,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              "spitgt_m1_1m": spitgt_judge_for(BP.SpiTargetM1_1M),
              "spitgt_m2": spitgt_mode_for(BP.SpiTargetM2), "spitgt_m3": spitgt_mode_for(BP.SpiTargetM3),
              "b3b": b3b_judge, **{n: b3b_mf_for(n) for n in B3B_MF},
+             "swd": swd_judge, "jtag": jtag_judge, **{n: tap_mf_for(n) for n in TAP_MF},
              **{n: spitgt_mf_for(n) for n in SPITGT_MF},
              "usb": usb_judge, "usb_desc8": usb_desc8_judge, **{n: pace_judge_for(n) for n in PACE_ARMS},
              **{n: pitw_judge_for(n) for n in PW.TESTS if n in PW.SIM_ARMS},
@@ -1957,7 +2079,8 @@ ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "m3_nopark": "sp
             **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
             **{n: v[0] for n, v in PS2_ARMS.items()}, **{n: v[0] for n, v in PS2_MF.items()},
             **{n: "uartrx230_sim" for n in UART230_ARMS}, "uartrx230_p7": "uartrx230_sim",
-            **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
+            **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF,
+            **{n: v[0] for n, v in TAP_MF.items() if v[0] != n}}
 #: (12-22) arms on another bench (no switchboard): name -> fn(tmp) -> problems
 HOST_ARMS = {"usb_desc8_host": usb_desc8_host}
 ALL_ARMS = ["spiflash", "10baset"] + list(DUMP_ARMS) + list(HOST_ARMS)
@@ -2055,7 +2178,7 @@ def main():
         if prog in HOST_ARMS:
             continue                                # its own bench (usb_desc8_host: tb_usbdev)
         src = ARM_PROG.get(prog, prog)
-        if src in derived and src in ("i2cfram", "ina233", "b3b"):
+        if src in derived and src in ("i2cfram", "ina233", "b3b", "swd", "jtag"):
             d = copy.deepcopy(derived[src])         # the PACE arms share their program's recording
         else:
             d = BF.derive(src, tmp, vlog)
@@ -2151,6 +2274,10 @@ def main():
             d["bench_plus"] = [x for x in d["bench_plus"] if not x.startswith("+SPIMODE=")] \
                 + ["+SPIMODE=%d" % SPITGT_MF[prog][2]]
             print("    %-11s must-fire: %s's image, the master in mode %d" % ("", SPITGT_MF[prog][0], SPITGT_MF[prog][2]))
+        if prog in TAP_MF and TAP_MF[prog][1]:
+            # (12-25) a SWD / JTAG must-fire on its program's recording: the peer's fault plusarg
+            d["bench_plus"] = list(d["bench_plus"]) + TAP_MF[prog][1]
+            print("    %-11s must-fire: %s with %s" % ("", TAP_MF[prog][0], " ".join(TAP_MF[prog][1])))
         if prog in DUMP_WHOLE:
             d["ncyc"] = DUMP_WHOLE[prog]
             print("    %-11s the dump spans every phase: RUNCYC %d" % ("", d["ncyc"]))

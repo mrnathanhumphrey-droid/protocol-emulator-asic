@@ -78,6 +78,15 @@
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
+ *   +PEER=1               (12-25) THE SWD TARGET (tb_t0 PEER 1, an ADIv5 SW-DP, adapted to BOARD pins:
+ *                         bench_progs.SwdDpidr; the bench's is the Pico's swd_target.py): SWCLK = board 6
+ *                         (AB22), SWDIO = board 3 (AB21, its 4.7k pull-up: the turnaround reads 1). +ID=<hex>
+ *                         (default 2BA01477), +BADPAR=1, +TDLY=<n>, as tb_t0. Prints SWDLR / SWDSW / SWDREQ /
+ *                         SWDRESP lines, as tb_t0 (test/run_swd.py's peer_judge reads them).
+ *   +PEER=2               (12-25) THE JTAG TAP (tb_t0 PEER 2, IEEE 1149.1, adapted to BOARD pins:
+ *                         bench_progs.JtagIdcode; the bench's is the Pico's jtag_tap.py): TCK = board 2 (AA20),
+ *                         TMS = board 4 (AB18), TDI = board 6 (AB22), TDO driven on board 5 (AA18) in Shift-DR /
+ *                         Shift-IR only. +ID=<hex> (default 4BA00477), +BYPASS=1, as tb_t0. JTAGCAP lines.
  *   +PEER=23              (12-14) A PULSE SOURCE -- the Pico 2's PIO in fpga/bench/pico/pulse_sweep.py --
  *                         on board pin +PWPIN (default 0), from simulation time 0 (the Pico runs on
  *                         its own, not from the release): +PWSEG=<file> holds +PWN lines "<level>
@@ -1102,6 +1111,169 @@ module tb_bench_core;
     end
   endtask
 
+  // ---- PEER 1 (12-25): the SWD target (tb_t0's swd_step, test/tb_t0.v:139-226, on BOARD pins: SWCLK 6,
+  // SWDIO 3) -- its pins renamed: uo_out[1] -> line[S_CLK], uio_in[2] -> line[S_DIO], uio_oe_tb[2] /
+  // uio_drv[2] -> peer_oe / peer_v[S_DIO]. Nothing else changed: line reset (>= 50 ones), E79Eh after one,
+  // a second line reset, a request; a DP read of address 0 answered ACK OK + DPIDR + parity, each bit
+  // changed AT the SWCLK rise (+TDLY cycles later), SWDIO released after; anything else locks it out
+  // until the next line reset. AB21's 4.7k pull-up (PULL bit 3) is the released level.
+  localparam integer S_CLK = 6, S_DIO = 3;
+  reg        sw_prev, sw_mode, sw_ready, sw_seen0, sw_badpar;
+  integer    sw_ones, sw_cap, sw_reqn, sw_resp, sw_tdly, sw_pend_at, sw_fv;
+  reg [15:0] sw_sh;
+  reg [7:0]  sw_req;
+  reg [31:0] sw_id;
+  reg        sw_pend_oe, sw_pend_v, sw_b;
+  integer    sw_ow;
+  task swd_drive;               // schedule the target's SWDIO, TDLY cycles from now
+    input oe, v;
+    begin
+      sw_pend_oe = oe; sw_pend_v = v; sw_pend_at = cyc + sw_tdly;
+    end
+  endtask
+  task swd_step;
+    reg rise;
+    begin
+      if (sw_pend_at >= 0 && cyc >= sw_pend_at) begin
+        peer_oe[S_DIO] = sw_pend_oe; peer_v[S_DIO] = sw_pend_v; sw_pend_at = -1;
+      end
+      rise = line[S_CLK] & ~sw_prev;
+      sw_prev = line[S_CLK];
+      if (rise) begin
+        if (sw_resp >= 0) begin
+          sw_resp = sw_resp + 1;
+          if (sw_resp == 1)       swd_drive(1'b1, 1'b1);           // ACK[0] (OK = 001)
+          else if (sw_resp <= 3)  swd_drive(1'b1, 1'b0);           // ACK[1], ACK[2]
+          else if (sw_resp <= 35) swd_drive(1'b1, sw_id[sw_resp - 4]);
+          else if (sw_resp == 36) swd_drive(1'b1, (^sw_id) ^ sw_badpar);
+          else begin
+            swd_drive(1'b0, 1'b1);                                  // turnaround: release
+            sw_resp = -1;
+          end
+        end else begin
+          sw_b = line[S_DIO];
+          sw_ow = sw_ones;
+          sw_ones = sw_b ? sw_ones + 1 : 0;
+          if (sw_cap > 0) begin
+            sw_sh = {sw_b, sw_sh[15:1]};
+            sw_cap = sw_cap + 1;
+            if (sw_cap == 17) begin
+              if (sw_sh == 16'hE79E) begin
+                sw_mode = 1'b1;
+                $display("SWDSW %0d", cyc);
+              end
+              sw_cap = 0;
+            end
+          end else if (sw_ow >= 50 && !sw_b) begin
+            sw_sh = {sw_b, sw_sh[15:1]};
+            sw_cap = 2;
+          end
+          if (sw_ones == 50) begin
+            $display("SWDLR %0d", cyc);
+            sw_reqn = -1; sw_seen0 = 1'b0;
+            if (sw_mode) sw_ready = 1'b1;
+          end
+          if (sw_ready && sw_ones < 50) begin
+            if (sw_reqn < 0) begin
+              if (!sw_b) sw_seen0 = 1'b1;
+              else if (sw_seen0) begin
+                sw_req = 8'h01; sw_reqn = 1;
+              end
+            end else begin
+              sw_req[sw_reqn] = sw_b;
+              sw_reqn = sw_reqn + 1;
+              if (sw_reqn == 8) begin
+                sw_reqn = -1; sw_seen0 = 1'b0;
+                if (sw_req[0] && !sw_req[6] && sw_req[7]
+                    && (sw_req[5] == (sw_req[1] ^ sw_req[2] ^ sw_req[3] ^ sw_req[4]))) begin
+                  $display("SWDREQ %0d %02x 1", cyc, sw_req);
+                  if (sw_req[2] && !sw_req[1] && !sw_req[3] && !sw_req[4]) begin
+                    sw_resp = 0;
+                    $display("SWDRESP %0d", cyc);
+                  end else
+                    sw_ready = 1'b0;
+                end else begin
+                  $display("SWDREQ %0d %02x 0", cyc, sw_req);
+                  sw_ready = 1'b0;                 // protocol error: lock out
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  endtask
+
+  // ---- PEER 2 (12-25): the JTAG TAP (tb_t0's jtag_step, test/tb_t0.v:228-294, on BOARD pins: TCK 2,
+  // TMS 4, TDI 6, TDO 5) -- its pins renamed: uo_out[1] / [2] / [3] -> line[J_TCK] / [J_TMS] / [J_TDI],
+  // uio_oe_tb[0] / uio_drv[0] -> peer_oe / peer_v[J_TDO]. Nothing else changed: the 16-state controller,
+  // TMS / TDI sampled on TCK rising, TDO changed on TCK falling, driven only in Shift-DR / Shift-IR;
+  // Test-Logic-Reset selects IDCODE (+BYPASS=1: BYPASS, a 1-bit register capturing 0).
+  localparam integer J_TCK = 2, J_TMS = 4, J_TDI = 6, J_TDO = 5;
+  localparam [3:0] J_TLR = 0, J_RTI = 1, J_SDR = 2, J_CDR = 3, J_SHDR = 4, J_E1DR = 5,
+                   J_PDR = 6, J_E2DR = 7, J_UDR = 8, J_SIR = 9, J_CIR = 10, J_SHIR = 11,
+                   J_E1IR = 12, J_PIR = 13, J_E2IR = 14, J_UIR = 15;
+  reg [3:0]  jt_st;
+  reg        jt_prev, jt_tms, jt_tdi;
+  reg [31:0] jt_dr, jt_id;
+  reg [3:0]  jt_ir, jt_irsh;
+  integer    jt_bypass;
+  function [3:0] jt_next;
+    input [3:0] s;
+    input tms;
+    case (s)
+      J_TLR:  jt_next = tms ? J_TLR  : J_RTI;
+      J_RTI:  jt_next = tms ? J_SDR  : J_RTI;
+      J_SDR:  jt_next = tms ? J_SIR  : J_CDR;
+      J_CDR:  jt_next = tms ? J_E1DR : J_SHDR;
+      J_SHDR: jt_next = tms ? J_E1DR : J_SHDR;
+      J_E1DR: jt_next = tms ? J_UDR  : J_PDR;
+      J_PDR:  jt_next = tms ? J_E2DR : J_PDR;
+      J_E2DR: jt_next = tms ? J_UDR  : J_SHDR;
+      J_UDR:  jt_next = tms ? J_SDR  : J_RTI;
+      J_SIR:  jt_next = tms ? J_TLR  : J_CIR;
+      J_CIR:  jt_next = tms ? J_E1IR : J_SHIR;
+      J_SHIR: jt_next = tms ? J_E1IR : J_SHIR;
+      J_E1IR: jt_next = tms ? J_UIR  : J_PIR;
+      J_PIR:  jt_next = tms ? J_E2IR : J_PIR;
+      J_E2IR: jt_next = tms ? J_UIR  : J_SHIR;
+      default: jt_next = tms ? J_SDR : J_RTI;     // J_UIR
+    endcase
+  endfunction
+  localparam [3:0] IR_IDCODE = 4'b1110, IR_BYPASS = 4'b1111;
+  task jtag_step;
+    reg rise, fall;
+    begin
+      rise = line[J_TCK] & ~jt_prev;
+      fall = ~line[J_TCK] & jt_prev;
+      jt_prev = line[J_TCK];
+      if (rise) begin
+        jt_tms = line[J_TMS]; jt_tdi = line[J_TDI];
+        case (jt_st)
+          J_CDR: begin
+            jt_dr = (jt_ir == IR_IDCODE) ? jt_id : 32'h0;
+            $display("JTAGCAP %0d %0d", cyc, jt_ir == IR_IDCODE);
+          end
+          J_SHDR: jt_dr = (jt_ir == IR_IDCODE) ? {jt_tdi, jt_dr[31:1]} : {31'h0, jt_tdi};
+          J_CIR:  jt_irsh = 4'b0001;
+          J_SHIR: jt_irsh = {jt_tdi, jt_irsh[3:1]};
+          J_UIR:  jt_ir = jt_irsh;
+          default: ;
+        endcase
+        jt_st = jt_next(jt_st, jt_tms);
+        if (jt_st == J_TLR) jt_ir = jt_bypass ? IR_BYPASS : IR_IDCODE;
+      end
+      if (fall) begin
+        if (jt_st == J_SHDR) begin
+          peer_oe[J_TDO] = 1'b1; peer_v[J_TDO] = jt_dr[0];
+        end else if (jt_st == J_SHIR) begin
+          peer_oe[J_TDO] = 1'b1; peer_v[J_TDO] = jt_irsh[0];
+        end else
+          peer_oe[J_TDO] = 1'b0;
+      end
+    end
+  endtask
+
   // ---- PEER 6: the I2C target (tb_t0's, open-drain on BOARD pins: SCL 0, SDA 1) ----
   // tb_t0's i2c_step with its pins renamed: uio_in[1] / [2] -> line[I_SCL] / [I_SDA],
   // uio_oe_tb / uio_drv -> peer_oe / peer_v (it only ever drives 0). Nothing else changed.
@@ -1372,6 +1544,11 @@ module tb_bench_core;
       ic_scl_p = 1'b1; ic_sda_p = 1'b1; ic_st = 0; ic_n = 0; ic_hold = 0; ic_ptr = 0;
       fr_scl_p = 1'b1; fr_sda_p = 1'b1; fr_st = 0; fr_n = 0; fr_nab = 0; fr_addr = 15'd0;
       in_scl_p = 1'b1; in_sda_p = 1'b1; in_st = 0; in_n = 0; in_k = 0; in_cal = 16'h0001; in_crc = 8'h00;
+      // (12-25) PEER 1 / PEER 2: tb_t0's own start state (test/tb_t0.v:636-639), on the board pins
+      sw_prev = line[S_CLK]; sw_mode = 1'b0; sw_ready = 1'b0; sw_seen0 = 1'b0;
+      sw_ones = 0; sw_cap = 0; sw_reqn = -1; sw_resp = -1; sw_pend_at = -1; sw_sh = 16'h0;
+      jt_prev = line[J_TCK]; jt_st = J_TLR; jt_ir = jt_bypass ? IR_BYPASS : IR_IDCODE;
+      jt_dr = 32'h0; jt_irsh = 4'h0;
     end
     if (sp_on) begin
       cyc = cyc + 1;
@@ -1395,6 +1572,8 @@ module tb_bench_core;
       else if (peer == 14) w25_step;
       else if (peer == 13) rsfram_step;
       else if (peer == 25) pps_step;
+      else if (peer == 1) swd_step;                  // (12-25) the SW-DP
+      else if (peer == 2) jtag_step;                 // (12-25) the TAP
     end
   end
 
@@ -1424,6 +1603,13 @@ module tb_bench_core;
     if (!$value$plusargs("RBK=%d", rbkf)) rbkf = 0;
     if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
     if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
+    // (12-25) PEER 1 / 2: tb_t0's plusargs (test/tb_t0.v:581-586), the same names and defaults
+    if (!$value$plusargs("TDLY=%d", sw_tdly)) sw_tdly = 0;
+    if (!$value$plusargs("BADPAR=%d", sw_fv)) sw_fv = 0;
+    sw_badpar = sw_fv[0];
+    if (!$value$plusargs("ID=%h", sw_id)) sw_id = (peer == 2) ? 32'h4BA00477 : 32'h2BA01477;
+    jt_id = sw_id;
+    if (!$value$plusargs("BYPASS=%d", jt_bypass)) jt_bypass = 0;
     if (!$value$plusargs("I2CA=%h", ic_a7)) ic_a7 = 'h50;
     if (!$value$plusargs("STRETCH=%d", ic_str)) ic_str = 0;
     if (!$value$plusargs("PULLUP=%h", pullup_x)) pullup_x = 8'h00;

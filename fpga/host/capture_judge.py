@@ -864,6 +864,176 @@ B3B_UART_RR, B3B_MASTER_D, B3B_MASTER_JIT = 14, 30, 2
 B3B_MIN_UART_TX = 40
 
 
+# ------------------------------------------------------------------ (12-25) B31 SWD / B32 JTAG, decoded off the pins
+#: the program's clocks (bench_progs.SwdDpidr.swclk / JtagIdcode.tck at 60 MHz): SWCLK's MEDIAN period 1.55 us (124 of
+#: a loop's 188 clocks are plain ones, 2D + W), TCK's 1.0 us (2D inside every self-clocked word). A capture whose
+#: median period is outside TAP_PERIOD_BAND x that is not the program's clock (another image, a wrong rate): red.
+#: The median, not the minimum: a word boundary may be shorter, and is not what the check is about. The band
+#: leaves a 10 MHz capture's +-100 ns quantum inside.
+SWD_PERIOD_NS, JTAG_PERIOD_NS, TAP_PERIOD_BAND = 1550.0, 1000.0, (0.8, 1.25)
+SWD_E79E = [(0xE79E >> i) & 1 for i in range(16)]       # the JTAG-to-SWD sequence, LSB first
+SWD_REQ_A5 = [(0xA5 >> i) & 1 for i in range(8)]        # start 1, DP, read, A[2:3] 00, parity 1, stop 0, park 1
+SWD_LR_ONES = 50                                        # ADIv5 line reset: >= 50 cycles of SWDIO high
+
+
+def _tap_flags(cfg):
+    """the run's fault flags: the config's own, else the record's (bench.py run --fault: rec fault_flags)"""
+    f = dict(cfg)
+    f.update((cfg.get("_record") or {}).get("fault_flags") or {})
+    return f
+
+
+def _clock_stats(sr, rises, falls):
+    """(median period, min period, min high, min low) in ns over a burst's clock edges (None where there is none)"""
+    per = np.diff(rises) if len(rises) > 1 else np.zeros(0, np.int64)
+    j = np.searchsorted(falls, rises, side="right")
+    hi = falls[j[j < len(falls)]] - rises[j < len(falls)]
+    j = np.searchsorted(rises, falls, side="right")
+    lo = rises[j[j < len(rises)]] - falls[j < len(rises)]
+    ns = lambda a: None if len(a) == 0 else round(float(a.min()) / sr * 1e9, 1)
+    med = None if len(per) == 0 else round(float(np.median(per)) / sr * 1e9, 1)
+    return med, ns(per), ns(hi), ns(lo)
+
+
+def _clock_problem(name, med, nominal):
+    lo, hi = TAP_PERIOD_BAND
+    if med is None or not lo * nominal <= med <= hi * nominal:
+        return ["%s's median period %s ns, want the program's %g ns (%g-%g x)" % (name, med, nominal, lo, hi)]
+    return []
+
+
+def j_swd(sr, ed, a0, b0, n, cfg):
+    """(12-25) B31 SWD (bench_progs.SwdDpidr; the Pico's swd_target.py), ONE burst = the run. ed keyed by BOARD
+    pin (SWCLK = the table's PP chip pin 9, SWDIO = its OD chip pin 2: AB22 / AB21). SWDIO is read at every SWCLK
+    FALL: the host (the chip) changes it D after a fall, the target AT a rise, so a fall sees each host bit of the
+    cycle before and each target bit the chip samples in that cycle (the chip samples D after the fall) -- one
+    stream s, no edge near a sample. In s: a LINE RESET = >= 50 ones; the JTAG-TO-SWD sequence = E79Eh's 16 bits
+    right after one; a READ = after a line reset, >= 1 idle 0, the request A5h's 8 bits at s[q..q+7], and the
+    chip's 40 samples s[q+7 .. q+46] (trn = the park slot, ACK, 32 data, parity, 3 released). Judged:
+      SWITCH  a JTAG-to-SWD sequence before the first read
+      READS   the 40-sample reads through part_judges.swd_dpidr -- THE PC SIDE'S RULE on the wire's view (trn 1,
+              ACK OK, DPIDR, parity, released; the run's --fault flags as there), cfg swd_reads (8) of them
+      CLOCK   SWCLK's median period within TAP_PERIOD_BAND x 1.55 us (recorded: median / min period, min high / low)"""
+    import part_judges as PJ
+    pins = dict(SWCLK=_pin(cfg, 9, ("PP",)), SWDIO=_pin(cfg, 2, ("OD",)))
+    miss = _need(ed, pins)
+    if miss:
+        return miss, {}
+    inb = lambda x: x[(x >= a0) & (x <= b0)]
+    ec, lc = ed[pins["SWCLK"]]
+    dc = _dirs(ec, lc)
+    rises, falls = inb(ec[dc == 1]), inb(ec[dc == 0])
+    s = [int(x) for x in level(*ed[pins["SWDIO"]], falls)]
+    lr, k = [], 0                                       # lr: the index of the first 0 after each line reset
+    while k < len(s):
+        if s[k]:
+            j = k
+            while j < len(s) and s[j]:
+                j += 1
+            if j - k >= SWD_LR_ONES:
+                lr.append(j)
+            k = j
+        else:
+            k += 1
+    switches = [j for j in lr if s[j:j + 16] == SWD_E79E]
+    reads, at = [], []
+    for j in lr:
+        q = j
+        while q < len(s) and s[q] == 0:
+            q += 1
+        if q > j and s[q:q + 8] == SWD_REQ_A5 and q + 47 <= len(s):
+            reads.append(s[q + 7:q + 47])
+            at.append(q)
+    f = _tap_flags(cfg)
+    bits = sum(reads, [])
+    pc = bytes(sum(bits[i + b] << b for b in range(8)) for i in range(0, len(bits), 8))
+    p, pdet = PJ.swd_dpidr(pc, f)
+    if not switches:
+        p.append("no JTAG-to-SWD sequence (E79Eh after a line reset) on the wire")
+    elif at and switches[0] > at[0]:
+        p.append("the first read (fall %d) comes before the first JTAG-to-SWD sequence (fall %d)" % (at[0], switches[0]))
+    med, per, hi, lo = _clock_stats(sr, rises, falls)
+    p += _clock_problem("SWCLK", med, SWD_PERIOD_NS)
+    det = dict(swclk_falls=len(falls), line_resets=len(lr), switches=len(switches), reads=len(reads),
+               swclk_median_period_ns=med, swclk_min_period_ns=per, swclk_min_high_ns=hi, swclk_min_low_ns=lo,
+               part=pdet)
+    return p, det
+
+
+#: the IEEE 1149.1 TAP controller: state -> (next on TMS 0, next on TMS 1)
+TAP_NEXT = {"TLR": ("RTI", "TLR"), "RTI": ("RTI", "SDR"), "SDR": ("CDR", "SIR"), "CDR": ("SHDR", "E1DR"),
+            "SHDR": ("SHDR", "E1DR"), "E1DR": ("PDR", "UDR"), "PDR": ("PDR", "E2DR"), "E2DR": ("SHDR", "UDR"),
+            "UDR": ("RTI", "SDR"), "SIR": ("CIR", "TLR"), "CIR": ("SHIR", "E1IR"), "SHIR": ("SHIR", "E1IR"),
+            "E1IR": ("PIR", "UIR"), "PIR": ("PIR", "E2IR"), "E2IR": ("SHIR", "UIR"), "UIR": ("RTI", "SDR")}
+
+
+def j_jtag(sr, ed, a0, b0, n, cfg):
+    """(12-25) B32 JTAG (bench_progs.JtagIdcode; the Pico's jtag_tap.py), ONE burst = the run. ed keyed by BOARD pin
+    (TCK / TMS / TDI = the table's PP chip pins 9 / 10 / 11, TDO = its IN chip pin 0). TMS, TDI and TDO are read at
+    every TCK RISE (TMS / TDI change with TCK low, TDO at the fall: each steady half a period at the rise) and the
+    16-state controller walked from the first 5 TMS ones (Test-Logic-Reset from any state). A DR SCAN = the TDO
+    bits of every rise IN Shift-DR from Capture-DR to Update-DR (Pause / Exit2 continue it). Judged:
+      SCANS   cfg jtag_reads (8) DR scans, each 32 bits == JTAG_IDCODE (the run's --fault flags: BYPASS's
+              FFFFFFFE / the wrong IDCODE, part_judges.jtag_idcode's values), no IR scan (Capture-IR) at all, and
+              every scan after a Test-Logic-Reset (the IDCODE instruction selected)
+      CLOCK   TCK's median period within TAP_PERIOD_BAND x 1.0 us (recorded: median / min period, min high / low)"""
+    import part_judges as PJ
+    pins = dict(TCK=_pin(cfg, 9, ("PP",)), TMS=_pin(cfg, 10, ("PP",)), TDI=_pin(cfg, 11, ("PP",)),
+                TDO=_pin(cfg, 0, ("IN",)))
+    miss = _need(ed, pins)
+    if miss:
+        return miss, {}
+    inb = lambda x: x[(x >= a0) & (x <= b0)]
+    ek, lk = ed[pins["TCK"]]
+    dk = _dirs(ek, lk)
+    rises, falls = inb(ek[dk == 1]), inb(ek[dk == 0])
+    tms = [int(x) for x in level(*ed[pins["TMS"]], rises)]
+    tdo = [int(x) for x in level(*ed[pins["TDO"]], rises)]
+    f = _tap_flags(cfg)
+    want = (PJ.JTAG_BYPASS_READ if f.get("jtag_bypass") else PJ.JTAG_WRONG_IDCODE if f.get("jtag_wrongid")
+            else PJ.JTAG_IDCODE)
+    nwant = int(f.get("jtag_reads", PJ.JTAG_READS))
+    st, ones, scans, cur, ircap, resets, after_reset = None, 0, [], None, 0, 0, False
+    for t, d in zip(tms, tdo):
+        if st is None:
+            ones = ones + 1 if t else 0
+            if ones >= 5:
+                st, resets, after_reset = "TLR", resets + 1, True
+            continue
+        if st == "SHDR":
+            cur.append(d)
+        nst = TAP_NEXT[st][t]
+        if st == "CDR":
+            cur = []
+        if st == "CIR":
+            ircap += 1
+            after_reset = False                       # an IR scan: the instruction is no longer IDCODE's
+        if nst == "UDR" and cur is not None:
+            scans.append((cur, after_reset))
+            cur = None
+        if nst == "TLR" and st != "TLR":
+            resets, after_reset = resets + 1, True
+        st = nst
+    p = []
+    if len(scans) != nwant:
+        p.append("%d DR scans on the wire, want %d" % (len(scans), nwant))
+    vals = []
+    for k, (b, ok) in enumerate(scans):
+        v = sum(x << i for i, x in enumerate(b))
+        vals.append("%d:%08X" % (len(b), v))
+        if len(b) != 32 or v != want:
+            p.append("scan %d: %d bits 0x%08X, want 32 bits 0x%08X" % (k, len(b), v, want))
+        if not ok:
+            p.append("scan %d: not after a Test-Logic-Reset (an IR scan came between)" % k)
+    if ircap:
+        p.append("%d IR scan(s) (Capture-IR) on the wire, want none (the program never scans IR)" % ircap)
+    med, per, hi, lo = _clock_stats(sr, rises, falls)
+    p += _clock_problem("TCK", med, JTAG_PERIOD_NS)
+    return p, dict(tck_rises=len(rises), resets=resets, ir_scans=ircap, dr_scans=len(scans), scans=vals[:nwant + 2],
+                   want="0x%08X" % want, tck_median_period_ns=med, tck_min_period_ns=per, tck_min_high_ns=hi,
+                   tck_min_low_ns=lo)
+
+
 def j_b3b(sr, ed, a0, b0, n, cfg):
     """(12-23) B3b (bench_progs.B3bBench), ONE burst = the run. ed keyed by BOARD pin (the capture's probes
     through PROBE_MAPS["b3b"], or the switchboard simulation's dump, CHIP_HZ samples a second):
@@ -1609,6 +1779,7 @@ EDGE_SPECS = {
     "ps2": (0.05, j_ps2),                      # (12-25) B30: the Pico idles 400 us between frames, never 50 ms
     "spitgt": (0.05, j_spitgt), "spitgt_1m": (0.05, j_spitgt), "spitgt_m1": (0.05, j_spitgt), "spitgt_m1_1m": (0.05, j_spitgt), "spitgt_m2": (0.05, j_spitgt), "spitgt_m3": (0.05, j_spitgt), "b3b": (0.05, j_b3b),
     "rs485": (0.05, j_rs485),
+    "swd": (0.05, j_swd), "jtag": (0.05, j_jtag),       # (12-25) B31 / B32: one burst a run (~3 ms / ~1 ms)
     "nec_rx": (1.0, j_nec_rx),
     "servo": (0.5, j_servo),
     "loop_ws2812": (2.0, j_loop_ws2812),
@@ -3073,6 +3244,111 @@ def _b3b_capture(path, fault=None, sr=100e6):
     return write_dsl(path, sr, [(ch[k], l0[k]) for k in order], n)
 
 
+def _ev_edges(ev):
+    """[(sample, level)] (the first = the start level; later events at the same sample in list order) -> (edges, l0)"""
+    ev = sorted(ev, key=lambda x: x[0])
+    cur, out = ev[0][1], []
+    for t, v in ev[1:]:
+        if v != cur:
+            out.append(t)
+            cur = v
+    return np.array(out, np.int64), ev[0][1]
+
+
+def _swd_wave(loops=8, mode="ok", switch=True, half=78):
+    """(12-25) a synthetic B28 run, board-pin edges at 100 MHz (half = SWCLK's half period, samples: 78 = the
+    program's 1.56 us clock): per loop
+    run_swd's host bits (line reset, E79Eh, line reset, 4 idle, A5h) set half / 2 after each fall, 40 read clocks
+    with the host released and the target (mode ok / badpar / wrongid; jtagmode or no switch: none) driving ACK,
+    DPIDR, parity 3 samples after each rise and releasing at the next, 8 idle clocks"""
+    import bench_progs as BP
+    S = BP.SwdDpidr
+    clk, dio, t = [(0, 0)], [(0, 1)], 1000
+    dpidr = S.WRONG_DPIDR if mode == "wrongid" else S.DPIDR
+    par = (bin(dpidr).count("1") & 1) ^ (1 if mode == "badpar" else 0)
+    resp = [] if (mode == "jtagmode" or not switch) else [1, 0, 0] + [(dpidr >> i) & 1 for i in range(32)] + [par]
+    for _l in range(loops):
+        for h in [1] * 56 + (SWD_E79E if switch else []) + [1] * 56 + [0] * 4 + SWD_REQ_A5:
+            clk += [(t, 0), (t + half, 1)]
+            dio.append((t + half // 2, h))
+            t += 2 * half
+        dio.append((t + half // 2, 1))                  # the read: the host releases (park was 1 already)
+        for c in range(40):
+            clk += [(t, 0), (t + half, 1)]
+            if c < len(resp):
+                dio.append((t + half + 3, resp[c]))
+            elif resp and c == len(resp):
+                dio.append((t + half + 3, 1))           # the target releases (AB21's pull-up)
+            t += 2 * half
+        for _i in range(8):
+            clk += [(t, 0), (t + half, 1)]
+            dio.append((t + half // 2, 0))
+            t += 2 * half
+        t += 4 * half                                   # REARM
+    clk.append((t, 0))
+    return {S.BOARD_SWCLK: _ev_edges(clk), S.BOARD_SWDIO: _ev_edges(dio)}, t + 100
+
+
+def _jtag_wave(loops=8, mode="ok", short=False, half=50):
+    """(12-25) a synthetic B32 run at 100 MHz: run_jtag's TMS walk per loop (5F, 00's one bit unless `short`, 31
+    zeros, the 32nd rise with TMS 1, 1, 0) set at each fall, TDI 1, and an IEEE 1149.1 TAP (TAP_NEXT) answering:
+    Capture-DR loads IDCODE (mode ok), the wrong one (wrongid) or BYPASS's 0 (bypass); TDO driven 3 samples after
+    each fall in Shift-DR, else released (0: the pad's pull-down)"""
+    import bench_progs as BP
+    import part_judges as PJ
+    J = BP.JtagIdcode
+    tck, tms, tdi, tdo, t = [(0, 0)], [(0, 0)], [(0, 1)], [(0, 0)], 1000
+    val = PJ.JTAG_WRONG_IDCODE if mode == "wrongid" else PJ.JTAG_IDCODE
+    seq = [1, 1, 1, 1, 1, 0, 1, 0] + ([] if short else [0]) + [0] * 31 + [1] + [1, 0]
+    st, dr = "TLR", 0
+    for _l in range(loops):
+        for b in seq:
+            tck += [(t, 0), (t + half, 1)]
+            tms.append((t, b))
+            tdo.append((t + 3, (dr & 1) if st == "SHDR" else 0))
+            if st == "CDR":
+                dr = 0 if mode == "bypass" else val
+            elif st == "SHDR":
+                dr = 1 if mode == "bypass" else (dr >> 1) | (1 << 31)
+            st = TAP_NEXT[st][b]
+            t += 2 * half
+        t += 4 * half
+    tck.append((t, 0))
+    return {J.BOARD_TCK: _ev_edges(tck), J.BOARD_TMS: _ev_edges(tms), J.BOARD_TDI: _ev_edges(tdi),
+            J.BOARD_TDO: _ev_edges(tdo)}, t + 100
+
+
+def _selftest_tap():
+    """(12-25) j_swd / j_jtag on synthetic runs: the clean run PASSES with 8 reads; each fault RED on its reason
+    and PASSES under its own --fault flag; no switch, a run short of reads, a clock too fast, the walk one clock
+    short: RED"""
+    import bench_progs as BP
+    sr = 100e6
+    for S, fn, wave, cases in (
+            (BP.SwdDpidr, j_swd, _swd_wave,
+             [(dict(), {}, None), (dict(mode="badpar"), {}, "parity"), (dict(mode="badpar"), {"swd_badpar": True}, None),
+              (dict(mode="wrongid"), {}, "DPIDR"), (dict(mode="wrongid"), {"swd_wrongid": True}, None),
+              (dict(mode="jtagmode"), {}, "ACK"), (dict(mode="jtagmode"), {"swd_silent": True}, None),
+              (dict(), {"swd_badpar": True}, "parity"), (dict(switch=False), {}, "JTAG-to-SWD"),
+              (dict(loops=7), {}, "reads"), (dict(half=30), {}, "median period")]),
+            (BP.JtagIdcode, j_jtag, _jtag_wave,
+             [(dict(), {}, None), (dict(mode="bypass"), {}, "0x"), (dict(mode="bypass"), {"jtag_bypass": True}, None),
+              (dict(mode="wrongid"), {}, "0x"), (dict(mode="wrongid"), {"jtag_wrongid": True}, None),
+              (dict(), {"jtag_wrongid": True}, "0x"), (dict(short=True), {}, "31 bits"),
+              (dict(loops=7), {}, "DR scans"), (dict(half=30), {}, "median period")])):
+        base = dict(table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in S.table()])
+        for kw, flags, red in cases:
+            ed, n = wave(**kw)
+            p, d = fn(sr, ed, 0, n, n, dict(base, **flags))
+            if red is None:
+                assert not p, (fn.__name__, kw, flags, p, d)
+            else:
+                assert any(red in x for x in p), (fn.__name__, kw, flags, "want red on %r" % red, p, d)
+        p, d = fn(sr, wave()[0], 0, wave()[1], wave()[1], dict(base, _record=dict(fault_flags={})))
+        assert not p, ("a clean record", p)
+    print("  SWD / JTAG edge judges: clean runs PASS (8 reads each), every fault RED on its reason: ok")
+
+
 def _selftest_b3b(tmp):
     """(12-23) b3b's capture judge: a synthetic run PASSES (as PROBE_MAPS["b3b"] maps the probes), and each
     fault goes RED on its own lane: a MISO bit (TARGET), a UART-tx byte (UART TX), lane 1's SCLK at d 20
@@ -3415,6 +3691,7 @@ def selftest():
         _selftest_edges(tmp)
         _selftest_m3(tmp)
         _selftest_b3b(tmp)
+        _selftest_tap()
         _selftest_loop(tmp)
         _selftest_witness()
         _selftest_record(tmp)
