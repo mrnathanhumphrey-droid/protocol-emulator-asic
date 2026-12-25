@@ -990,6 +990,181 @@ def write_record(path, rec):
         fh.write("\n")
 
 
+# ------------------------------------------------------------------ (12-25) the LIVE run
+LIVE_FLAG = 0x02                 # 'G' bit 1 (pe_bench_core.v): pushes from the PC, the stream escaped
+PQ_N = 16                        # pushes per 'P' (the glue's staging buffer)
+ESC = 0xFE
+
+
+def frame_g_live():
+    return b"G" + bytes([LIVE_FLAG])
+
+
+def frame_p(pushes, bad=False):
+    """pushes [(byte, tag)] (at most PQ_N) -> 'P' n (tag byte) x n ck"""
+    assert 1 <= len(pushes) <= PQ_N, len(pushes)
+    body = bytes([len(pushes)]) + b"".join(bytes([tag & 3, b & 0xFF]) for b, tag in pushes)
+    return b"P" + body + bytes([(ck(body) + (1 if bad else 0)) & 0xFF])
+
+
+class LiveStream:
+    """the LIVE run's PC stream (pe_bench_core.v): raw chip bytes, FE FE = a literal FE, FE 01 = a
+    bus-reset notice, FE 'K' / FE 'E' = a 'P' reply. feed(bytes) -> [(kind, value)] with kind
+    'byte' / 'reset' / 'reply' / 'bad'"""
+
+    def __init__(self):
+        self.esc = False
+
+    def feed(self, data):
+        out = []
+        for b in data:
+            if self.esc:
+                self.esc = False
+                out.append(("byte", ESC) if b == ESC else ("reset", None) if b == 0x01 else
+                           ("reply", chr(b)) if b in (0x4B, 0x45) else ("bad", b))
+            elif b == ESC:
+                self.esc = True
+            else:
+                out.append(("byte", b))
+        return out
+
+
+def cmd_live(a):
+    """B17 end to end: the chip enumerated by the PC it is plugged into, as a HID keyboard, with
+    fpga/host/usb_responder.py playing the RP2040 (HOST_FIRMWARE FW-4..FW-7) through the glue's LIVE
+    run. The device image and the B17 routing are progs/usb's; its looped feed is NOT sent (a LIVE run
+    takes an empty feed). Ends when the text has been typed and every key report taken (+ 1 s), or
+    after --seconds."""
+    if not a.dry_run and not (a.record and a.prog_log):
+        print("*** live: --record and --prog-log are required (only --dry-run runs without them)")
+        return 2
+    import usb_responder as UR
+    if a.text is None:
+        a.text = UR.JS_NOTE
+    cfg, img, _feed, table = load_config(a.config)
+    print("LIVE %s on %s%s: typing %r" % (cfg.get("program", a.config), a.port,
+                                          " (dry run)" if a.dry_run else "", a.text))
+    print("  table: %s" % table_str(table))
+    prov = provenance()
+    probs = []
+    plog, pp = (None, []) if a.dry_run else prog_log_check(a.prog_log, a.bit)
+    probs += pp
+    if any(l[3:].startswith("src") for l in prov["uncommitted"]):
+        probs.append("src/ has uncommitted changes: the record's src tree is not what is on disk")
+    rec = dict(program=cfg.get("program"), mode="live", config=rel(a.config),
+               config_sha256=sha256_text(a.config), when=time.strftime("%Y-%m-%dT%H:%M:%S"),
+               port=a.port, provenance=prov, bitstream=rel(a.bit), bitstream_sha256=sha256(a.bit),
+               bitstream_bytes=os.path.getsize(a.bit) if os.path.isfile(a.bit) else None,
+               program_log=plog, image_sha256=hashlib.sha256(img).hexdigest(),
+               table=[b for b in table], table_str=table_str(table), text=a.text,
+               responder=rel(os.path.join(HERE, "usb_responder.py")),
+               responder_sha256=sha256_text(os.path.join(HERE, "usb_responder.py")),
+               capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
+                                          "(DSView saves the .dsl after the run)")
+    resp = UR.Responder(text=a.text, type_after_polls=a.polls)
+    st = LiveStream()
+    raw, events, sent_p, refused_p = bytearray(), [], 0, 0
+    L = Link(a.port, a.dry_run)
+    t_end = None
+    try:
+        if probs and not a.dry_run:
+            raise RuntimeError("provenance")
+        probs += load_route_feed(L, img, table, b"")
+        r, ok = L.cmd("F", frame_f(b""))               # an EMPTY feed: 'G' LIVE refuses any other
+        if not ok:
+            probs.append("F (empty) answered %r" % r)
+        rb0 = L.readback()
+        probs += ["before G: " + x for x in check_readback(rb0, img, table, b"", False)]
+        if probs and not a.dry_run:
+            raise RuntimeError("setup failed")
+        r, ok = L.cmd("G", frame_g_live())
+        if not ok:
+            probs.append("G LIVE answered %r" % r)
+            raise RuntimeError("G refused")
+        if a.dry_run:
+            L.send("P", frame_p(UR.V.ctl(UR.I.CTL_RST_ACK)))
+            raise RuntimeError("dry run")
+        queue, waiting = [], None                       # P frames to send; the one awaiting its reply
+        t0 = time.time()
+        while time.time() - t0 < a.seconds:
+            data = L.s.read(256)
+            if data:
+                raw += data
+            pushes = []
+            for kind, v in st.feed(data):
+                if kind == "byte":
+                    pushes += resp.feed(v)
+                elif kind == "reset":
+                    events.append(("reset", round(time.time() - t0, 4)))
+                    pushes += resp.on_reset()
+                elif kind == "reply":
+                    if waiting is None:
+                        events.append(("reply_unexpected", v))
+                    elif v == "K":
+                        waiting = None
+                    else:                               # refused: send the same frame again
+                        refused_p += 1
+                        queue.insert(0, waiting)
+                        waiting = None
+                else:
+                    events.append(("bad_escape", v))
+            for k in range(0, len(pushes), PQ_N):
+                queue.append(frame_p(pushes[k:k + PQ_N]))
+            if waiting is None and queue:
+                waiting = queue.pop(0)
+                L.s.write(waiting)
+                L.s.flush()
+                sent_p += 1
+            done = (resp.typed and not resp.ep1 and resp.loaded is None and not queue and waiting is None)
+            if done and t_end is None:
+                t_end = time.time() + 1.0
+            if t_end is not None and time.time() > t_end:
+                break
+        L.brk()                                         # stops the chip, pads OFF
+        rec["ran_s"] = round(time.time() - t0, 2)
+        rb = L.readback()
+        if rb is not None:
+            probs += check_readback(rb, img, table, b"", True)
+        rec["readback"] = rb
+    except RuntimeError:
+        pass
+    finally:
+        L.close()
+    log = resp.log
+    addr = [e for e in log if e[0] == "address"]
+    acked1 = [e for e in log if e[0] == "acked" and e[1] == 1]
+    want_reports = 2 * len(a.text)
+    if not a.dry_run:
+        if not addr or addr[-1][1] == 0:
+            probs.append("the host never moved the device to a new address (no SET_ADDRESS committed)")
+        if not resp.configured:
+            probs.append("the host never configured the device (no SET_CONFIGURATION)")
+        if len(acked1) < want_reports:
+            probs.append("the host took %d of %d key reports" % (len(acked1), want_reports))
+    rec.update(pc_bytes=bytes(raw).hex(), events=events, p_sent=sent_p, p_refused=refused_p,
+               responder_log=[list(x) for x in log], address=resp.addr, configured=resp.configured,
+               reports_taken=len(acked1), resets=resp.resets, problems=probs,
+               verdict="DRY-RUN" if a.dry_run else ("PASS" if not probs else "FAIL"),
+               frames=L.log if a.dry_run else None,
+               operator_check="Device Manager shows a new HID Keyboard Device while the run is on, and "
+                              "the text %r appears in the focused window (Notepad); state both in the "
+                              "commit that adds this record" % a.text)
+    if rec["verdict"] == "PASS":
+        rec.update(chip_verdict="PASS", verdict=PENDING,
+                   capture_required="the enumeration decoded off the pins (fpga/host/capture_judge.py "
+                                    "on the DSLogic capture of D+ / D-)")
+        print("  chip PASS; %s: %s" % (PENDING, rec["capture_required"]))
+    print("  resets %d, address %s, configured %s, key reports taken %d / %d, P sent %d (refused %d)"
+          % (resp.resets, resp.addr, resp.configured, len(acked1), want_reports, sent_p, refused_p))
+    for x in probs:
+        print("  *** " + x)
+    print("BENCH-LIVE: %s" % rec["verdict"])
+    if a.record and not a.dry_run:
+        write_record(a.record, rec)
+        print("  record: %s" % rel(a.record))
+    return 0 if rec["verdict"] in ("PASS", "DRY-RUN", PENDING) else 1
+
+
 # ------------------------------------------------------------------ refusals
 def cmd_refusals(a):
     cfg, img, feed, table = load_config(a.config)
@@ -1255,6 +1430,16 @@ def selftest():
         raise AssertionError("a config excused a status bit by itself")
     except ValueError:
         pass
+    # (12-25) the LIVE run's framing: 'P' and the escaped stream (pe_bench_core.v)
+    fp = frame_p([(0x01, 2), (0x60, 3)])
+    assert fp[:2] == b"P\x02" and fp[2:6] == bytes([2, 0x01, 3, 0x60]) and ck(fp[1:]) == 0, fp.hex()
+    assert ck(frame_p([(0x01, 2)], bad=True)[1:]) != 0
+    ev = LiveStream().feed(bytes([0x80, 0xFE, 0xFE, 0x2D, 0xFE, 0x01, 0xFE, 0x4B, 0xFE, 0x45, 0xFE, 0x07]))
+    assert ev == [("byte", 0x80), ("byte", 0xFE), ("byte", 0x2D), ("reset", None), ("reply", "K"),
+                  ("reply", "E"), ("bad", 0x07)], ev
+    ls = LiveStream()
+    assert ls.feed(b"\xFE") == [] and ls.feed(b"\x01") == [("reset", None)]     # split across reads
+    assert frame_g_live() == b"G\x02"
     print("BENCH-HOST selftest: ok")
     return 0
 
@@ -1288,10 +1473,23 @@ def main():
     q = sub.add_parser("readback")
     q.add_argument("port")
     q.add_argument("--dry-run", action="store_true")
+    lv = sub.add_parser("live", help="(12-25) B17 end to end: USB enumeration with the PC responder")
+    lv.add_argument("port")
+    lv.add_argument("config", nargs="?",
+                    default=os.path.join(PROGS_DIR, "usb", "config.json"))
+    lv.add_argument("--text", default=None,
+                    help="the text typed (default: usb_responder.JS_NOTE, the note to Jane Street)")
+    lv.add_argument("--polls", type=int, default=50,
+                    help="EP1 polls (10 ms each) after SET_CONFIGURATION before typing")
+    lv.add_argument("--seconds", type=float, default=30.0)
+    lv.add_argument("--bit", default=DEFAULT_BIT)
+    lv.add_argument("--record")
+    lv.add_argument("--prog-log")
+    lv.add_argument("--dry-run", action="store_true")
     sub.add_parser("selftest")
     a = ap.parse_args()
     return {"export": cmd_export, "run": cmd_run, "refusals": cmd_refusals,
-            "readback": cmd_readback, "selftest": lambda _a: selftest()}[a.cmd](a)
+            "readback": cmd_readback, "live": cmd_live, "selftest": lambda _a: selftest()}[a.cmd](a)
 
 
 if __name__ == "__main__":

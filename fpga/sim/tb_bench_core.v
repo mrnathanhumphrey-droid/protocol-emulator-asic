@@ -101,6 +101,14 @@
  *                         HELD (the host's wait), then 'F' with this feed, 'G', the same checks.
  *                         Its PC bytes follow a `PCRX-PHASE 2` line.
  *   +NORUN=1              the refusal block only (no load, no run)
+ *   +LIVE=1               (12-25) THE LIVE RUN (USB enumeration's glue path): after the load and the
+ *                         table, 'F' with no entries, 'G' 03 (LIVE + loop: refused), 'G' 02 (LIVE: a plain
+ *                         'K'); then a bus reset on the pads (D+ = board 0, D- = board 1, both driven low
+ *                         +LIVERST cycles, default 3000; +PULLUP=02 idles D- high), which must reach the PC
+ *                         as FE 01; 'P' 1 (02 01) -- the reset acknowledgement -- must be answered FE 'K'
+ *                         and drop the chip's fence; 'P' with +LIVELOAD=<hex bytes> (tag 3, a buffer load)
+ *                         FE 'K' and READY set; a 'P' with a bad checksum FE 'E' and nothing pushed; then a
+ *                         BREAK. Prints LIVE <step> lines; a failure is *** BENCH-FAIL LIVE<x>.
  *   +RELOADCHK=1          after the run, a second load: the table must be cleared
  *
  * THE MONITOR (every cycle, from reset): the bench's OWN expectation of each pad, from the table it
@@ -213,6 +221,8 @@ module tb_bench_core;
   integer    feedn2, phasewait, ph, feedn3, phasewait3, nph, has_img2, has_img3, fn_ph;
   reg [8*256-1:0] feedfile2, feedfile3, imgfile2, imgfile3;
   integer    fd, nd, t;
+  integer    livef, liverst, ln_n, np0, lpos;
+  reg [127:0] liveload;
   reg [8*256-1:0] imgfile, feedfile, dumpfile;
   reg  [7:0] b, sum, rep, img_ck, st;
   reg  [63:0] tbl_run;
@@ -304,6 +314,31 @@ module tb_bench_core;
   endtask
   task cmd_g(input [7:0] flags, output [7:0] r);
     begin base = ngot; send("G"); send(flags); reply(r); end
+  endtask
+  // (12-25) LIVE: 'P' n (tag byte) x n ck; bad = a wrong checksum
+  reg [7:0] lp_tag [0:15];
+  reg [7:0] lp_byte [0:15];
+  task cmd_p(input integer n, input integer bad);
+    begin
+      send("P"); send(n[7:0]); sum = n[7:0];
+      for (i = 0; i < n; i = i + 1) begin
+        send(lp_tag[i]); send(lp_byte[i]); sum = sum + lp_tag[i] + lp_byte[i];
+      end
+      send(8'h00 - sum + (bad ? 8'h01 : 8'h00));
+    end
+  endtask
+  // (12-25) LIVE: wait for the escape FE <code> at or after got[from]; -> its index, or -1
+  integer esc_at;
+  task wait_esc(input integer from, input [7:0] code, input integer limit);
+    integer w, j;
+    begin
+      esc_at = -1; w = 0;
+      while (esc_at < 0 && w < limit) begin
+        for (j = from; j + 1 < ngot; j = j + 1)
+          if (esc_at < 0 && got[j] == 8'hFE && got[j + 1] == code) esc_at = j;
+        if (esc_at < 0) begin @(negedge clk); w = w + 1; end
+      end
+    end
   endtask
   // '?' -> rb[0..14]; a bad frame is a failure of its own
   task cmd_q;
@@ -1307,6 +1342,10 @@ module tb_bench_core;
     if (!$value$plusargs("PEER=%d", peer)) peer = 0;
     if (!$value$plusargs("RUNCYC=%d", runcyc)) runcyc = 0;
     if (!$value$plusargs("NORUN=%d", norun)) norun = 0;
+    if (!$value$plusargs("LIVE=%d", livef)) livef = 0;
+    if (!$value$plusargs("LIVERST=%d", liverst)) liverst = 3000;
+    if (!$value$plusargs("LIVELOAD=%h", liveload)) liveload = 128'd0;
+    if (!$value$plusargs("LIVELOADN=%d", ln_n)) ln_n = 0;
     if (!$value$plusargs("RELOADCHK=%d", reload)) reload = 0;
     if (!$value$plusargs("LOOP=%d", loopf)) loopf = 0;
     if (!$value$plusargs("RBK=%d", rbkf)) rbkf = 0;
@@ -1447,6 +1486,59 @@ module tb_bench_core;
       cmd_q;
       if (rb[11] != img_ck || !rb[13][4] || rb[13][3])
         fail("RB1", "after the load: image checksum / img_ok / table_ok not as sent");
+      // ---- (12-25) THE LIVE RUN ----
+      if (livef) begin
+        cmd_r(tbl_run, 0, rep); expect_rep(rep, "K", "LIVE-R", "R: the program's table");
+        if (rep == "K") begin
+          for (i = 0; i < 8; i = i + 1) tb_tbl[i] = tbl_run[8*i +: 8];
+          tb_tbl_ok = 1'b1;
+        end
+        cmd_f(0, 0, 0, rep); expect_rep(rep, "K", "LIVE-F", "F with no entries");
+        cmd_g(8'h03, rep); expect_rep(rep, "E", "LIVE-GLOOP", "G LIVE + loop");
+        cmd_g(8'h02, rep); expect_rep(rep, "K", "LIVE-G", "G LIVE: a plain K");
+        gbase = ngot;
+        repeat (PE_STORE_BYTES * 7 + 20000) @(negedge clk);       // the load, then the program idles
+        // a bus reset: SE0 on the pads
+        peer_v[0] = 1'b0; peer_v[1] = 1'b0; peer_oe[0] = 1'b1; peer_oe[1] = 1'b1;
+        repeat (liverst) @(negedge clk);
+        peer_oe[0] = 1'b0; peer_oe[1] = 1'b0;
+        wait_esc(gbase, 8'h01, 200 * 10 * DIV);
+        if (esc_at < 0) fail("LIVENOTE", "the bus reset never reached the PC as FE 01");
+        else $display("LIVE notice FE 01 at PC byte %0d", esc_at - gbase);
+        if (dut.chip.usb_fence !== 1'b1) fail("LIVERST", "the chip's fence is not up after the bus reset");
+        // 'P' 1 (02 01): the reset acknowledgement
+        lpos = ngot; np0 = dut.npush;
+        lp_tag[0] = 8'h02; lp_byte[0] = 8'h01; cmd_p(1, 0);
+        wait_esc(lpos, "K", 60 * 10 * DIV);
+        if (esc_at < 0) fail("LIVEPK1", "'P' (the reset ack) not answered FE K");
+        repeat (200) @(negedge clk);
+        if (dut.npush != np0 + 1) fail("LIVEPN1", "'P' 1: not exactly one push");
+        if (dut.chip.usb_fence !== 1'b0) fail("LIVEFENCE", "the reset ack did not drop the fence (tag or byte lost)");
+        else $display("LIVE reset ack pushed, fence down");
+        // 'P' with the buffer load (tag 3): +LIVELOAD=<hex> (first byte most significant), +LIVELOADN=n
+        for (i = 0; i < ln_n; i = i + 1) begin
+          lp_tag[i] = 8'h03; lp_byte[i] = liveload[8*(ln_n - 1 - i) +: 8];
+        end
+        lpos = ngot; np0 = dut.npush;
+        cmd_p(ln_n, 0);
+        wait_esc(lpos, "K", 60 * 10 * DIV);
+        if (esc_at < 0) fail("LIVEPK2", "'P' (the buffer load) not answered FE K");
+        repeat (16 * ln_n + 200) @(negedge clk);
+        if (dut.npush != np0 + ln_n) fail("LIVEPN2", "'P' load: not exactly n pushes");
+        if (dut.chip.ub_ready !== 1'b1) fail("LIVEREADY", "the buffer load did not set READY");
+        else $display("LIVE buffer load of %0d bytes pushed, READY set", ln_n);
+        // a bad checksum: FE E, nothing pushed
+        lpos = ngot; np0 = dut.npush;
+        lp_tag[0] = 8'h02; lp_byte[0] = 8'h01; cmd_p(1, 1);
+        wait_esc(lpos, "E", 60 * 10 * DIV);
+        if (esc_at < 0) fail("LIVEPE", "a bad-checksum 'P' not answered FE E");
+        repeat (200) @(negedge clk);
+        if (dut.npush != np0) fail("LIVEPNE", "a refused 'P' pushed something");
+        else $display("LIVE bad-checksum P refused (FE E), nothing pushed");
+        brk;
+        if (dut.live !== 1'b0 || dut.lmode !== 1'b0) fail("LIVEBRK", "the BREAK did not end the LIVE run");
+        for (i = gbase; i < ngot; i = i + 1) $display("PCRX %02x", got[i]);
+      end else begin
       // ---- 3. the table and the feed ----
       cmd_r(tbl_run, 0, rep); expect_rep(rep, "K", "ROUTE-R", "R: the program's table");
       if (rep == "K") begin
@@ -1531,6 +1623,7 @@ module tb_bench_core;
           fail("RELOAD", "a new load did not clear the table");
         else $display("  a new load cleared the table");
       end
+      end   // (12-25) the LIVE run / the normal run
     end
     if (fd != 0) $fclose(fd);
     if (ow_on) begin

@@ -244,6 +244,23 @@ SCRATCH_GENERATORS: dict = {
                " packets bit for bit and its address/READY changes against"
                " usbdev's golden on tb_usbdev, not by the A2 gap",
         "v3": {"no_v3_layer": "test/tb_usbdev.v"}},
+    # 12-25: the switchboard's LIVE run (fpga/sim/run_bench_live.py): the same device image
+    "run_bench_live": {
+        "script": "fpga/sim/run_bench_live.py", "pattern": ("benchlive_*.hex",),
+        "clocked": True,
+        "why": "the USB device program behind the bench glue's LIVE run ('P' pushes, the escaped"
+               " stream), judged by tb_bench_core's LIVE steps (the notice, the fence, READY), not"
+               " by the A2 gap",
+        "v3": {"no_v3_layer": "fpga/sim/tb_bench_core.v"}},
+    # 12-25: USB enumeration end to end (Windows-shaped host, the host-MCU responder of
+    # fpga/host/usb_responder.py): the same device image, written under its own name
+    "run_usbenum": {
+        "script": "test/run_usbenum.py", "pattern": ("usbenum_dev.hex",),
+        "clocked": True,
+        "why": "the USB device program enumerated as a HID keyboard and typing, judged by every"
+               " device packet bit for bit against the chip model's prediction and by the host's"
+               " view (descriptors, address, toggles, key reports) and sigrok, not by the A2 gap",
+        "v3": {"no_v3_layer": "test/tb_usbdev.v"}},
     "run_usbrst": {
         "script": "test/run_usbrst.py", "pattern": ("usbrst_*.hex", "usbdev_dev.hex"),
         "clocked": True,
