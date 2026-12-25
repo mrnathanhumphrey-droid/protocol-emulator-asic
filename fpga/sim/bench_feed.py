@@ -327,6 +327,12 @@ def _programs():
                          t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.DShot600.feed()),
                          table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
                          loop=dict(n=2, period=BP.DShot600.PERIOD, lag=0)),
+        # (12-25) MANCHESTER TX, IEEE 802.3 (bench_progs.Manch10 / Manch1): run_manch's image unchanged, A =
+        # uo_out[1] (9) -> J11 A20 (1), B = uo_out[2] (10) -> AA20 (2), both PP (10BASE-T's pins); LOOPED: 8
+        # bytes a frame, recorded over FRAMES_REC frames on tb_t0 (PEER 8: no peer, the pops are the chip's
+        # own), the loop point and the period MEASURED. manch_thomas / manch_skew: the must-fires' images
+        **{n: manch_entry(M) for n, M in (("manch10", BP.Manch10), ("manch1", BP.Manch1),
+                                          ("manch_thomas", BP.ManchThomas), ("manch_skew", BP.ManchSkew))},
         # (12-19) B27 DMX512 to a real PAR light, LOOPED (bench_progs.DmxLight): run_dmx's image,
         # uo_out[1] (9) -> J11 A20 (1) PP into the MAX3485's DI; one 513-slot frame (a 171-byte
         # pattern x 3) recorded over 3 frames, the loop point and the period MEASURED (period None)
@@ -486,6 +492,15 @@ def ws2812_entry(W):
                                      "+FEEDHEX=%s" % _hexfeed(tmp, "ws_%s_feed.hex" % W.NAME.split(".")[0],
                                                               W.feed())],
                 table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[])
+
+
+def manch_entry(M):
+    """(12-25) a Manchester program's entry (bench_progs.Manch10 or a subclass): run_manch.image(H, VARIANT),
+    the 8-byte frame (run_manch.FEED) cycled by tb_t0's host_feed.vh, LOOPED with the body lagged M.LAG"""
+    return dict(gen=M.GEN, name=M.NAME, image=M.image, ncyc=M.FRAMES_REC * M.frame_cycles(),
+                t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(M.feed()),
+                table=[0, tbyte(PP, 9), tbyte(PP, 10), 0, 0, 0, 0, 0], bench_plus=[],
+                loop=dict(n=len(M.feed()), period=None, lag=M.LAG))
 
 
 def dmx_entry(L, name):

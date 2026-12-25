@@ -2543,4 +2543,200 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ Manchester TX (IEEE 802.3), 12-25
+class Manch10:
+    """(12-25) MANCHESTER TRANSMIT, IEEE 802.3 convention, at 10 Mb/s: test/run_manch.py's image
+    UNCHANGED (`image(h, variant)`, h = 3 cycles a half-bit at 60 MHz; Track 0 tier 3, GATE manch
+    passed there by its own edge decoder + sigrok `ook`). The symbol generator's Manchester path:
+    SYMDEF K = 2 slots of h cycles, A = [~D, D] (a 1 is low-then-high at mid-bit, 802.3), B = [D, ~D]
+    = A's complement (the differential pair); one SER per byte (LSB first), then a 2,000-cycle gap
+    (the generator runs out: both pins idle low) and a REARM: the frame again. The host feeds
+    55 55 55 55 D5 DE AD BE (preamble, SFD, payload) per frame (run_manch.FEED), LOOPED by the glue
+    (the loop point and the period MEASURED on the recording: bench_feed.loop_schedule, period None).
+    PINS (10BASE-T's, fpga/sim/bench_feed.py "10baset"): A = uo_out[1] (9) -> J11 A20 (board 1), PP;
+    B = uo_out[2] (10) -> AA20 (board 2), PP. NO PEER: the chip drives two pins.
+    Judges: the sim arm -- run_manch.decoder_judge on the routed pins (A's edge intervals classed
+    h / 2h, B == ~A, >= 2 frames == D5 DE AD BE) and THIS class's edge decoder (`decode_edges`, the
+    capture's judge, capture_judge.j_manch) on the same dump. The bench -- capture_judge.j_manch on
+    the DSLogic capture (raw edges, no re-sampling): every whole frame == D5 DE AD BE, B the
+    complement of A, the half-bit = h cycles +- 5 %, the frames periodic. The 10 Mb/s arm: a 50 ns
+    half-bit is 12.5 samples at 250 MHz, the rate B8 10BASE-T (the same 3-cycle half-bit, the same
+    pins) passed on (records/eth1_2026-12-10.json), so BOTH rates are bench programs."""
+    GEN = "run_manch"
+    NAME = "manch_h3_bench.hex"
+    H = 3
+    VARIANT = "ok"
+    #: frames recorded on tb_t0 (loop_schedule needs >= L + 2 x 8 pushes: 3 frames; 6 for margin)
+    FRAMES_REC = 6
+    #: the loop body's lag (bench_feed.loop_schedule): host_feed.vh tops a queue up a cycle or two after
+    #: each pop; the glue's replay is exact, so the body lands LAG later. A byte lasts 16 h cycles and the
+    #: queue is 2 deep: the push has 32 h - 14 cycles before the byte is wanted (h = 3: 82)
+    LAG = 16
+    #: a frame's 8 bytes at 16 h cycles each: the whole frame's span on the pins (the capture's frame)
+    @classmethod
+    def frame_data_cycles(cls):
+        return 16 * cls.H * 8
+
+    @classmethod
+    def frame_cycles(cls):
+        """run_manch's own frame estimate (its sim length: 16 h x 8 + GAP + 300)"""
+        import run_manch as M
+        return 16 * cls.H * len(M.FEED) + M.GAP + 300
+
+    @classmethod
+    def feed(cls):
+        import run_manch as M
+        return list(M.FEED)
+
+    @classmethod
+    def want(cls):
+        """the bytes a frame decodes to from its SFD on (the decoder aligns on D5)"""
+        import run_manch as M
+        return list(M.FEED[4:])
+
+    @classmethod
+    def image(cls):
+        import run_manch as M
+        return M.image(cls.H, cls.VARIANT)
+
+    @classmethod
+    def decode_edges(cls, ea, la, eb, lb, a0, b0, n, sr, chip_hz=60e6):
+        """THE CAPTURE'S MANCHESTER DECODER (capture_judge.j_manch; run_bench_core's arm runs it on the
+        sim dump too). Raw edge sample indices of A (`ea`, first level `la`) and B, the burst [a0, b0],
+        the capture's samples `n`, at `sr` Hz. A's intervals are classed against the NOMINAL half-bit
+        hs = H cycles in samples: short |g - hs| <= hs/4 + 1, long |g - 2 hs| <= hs/4 + 1, an interval
+        > 3 hs ends a frame (the generator's gap); the classic recovery as run_manch.decode (sync on
+        the first long: a mid-bit edge, the bit = the level after it, 802.3; a long = the bit changes,
+        two shorts = the same bit; a short into the gap = the frame's end). Each frame's bits aligned on
+        the SFD D5 (LSB first 1 0 1 0 1 0 1 1) -> bytes. B: at the middle of every in-frame A interval
+        B == 1 - A, and every in-frame A edge has a B edge within hs/4 + 1 samples.
+        -> (problems, details)"""
+        import bisect
+        hs = cls.H * sr / chip_hz
+        tol = hs / 4 + 1
+        ea_all = [int(x) for x in ea]
+        k0 = bisect.bisect_left(ea_all, a0)
+        e = [x for x in ea_all[k0:] if x <= b0]
+        lv = lambda k: (la + 1 + k0 + k) & 1             # A's level after the burst's edge k
+        frames, cur, p = [], None, []                    # frames: [(first edge, bits)]
+        short_g, long_g, in_frame = [], [], []           # in_frame: (edge, next edge, A's level between)
+        i = 0
+        while i < len(e) - 1:
+            g = e[i + 1] - e[i]
+            if g > 3 * hs:                               # the gap: the frame ended
+                if cur:
+                    frames.append(cur)
+                cur = None
+                i += 1
+                continue
+            if cur is None:
+                if abs(g - 2 * hs) <= tol:               # sync: a long ends at a mid-bit edge
+                    cur = (e[i + 1], [lv(i + 1)])
+                    in_frame.append((e[i], e[i + 1], lv(i)))
+                    long_g.append(g)
+                i += 1
+                continue
+            if abs(g - 2 * hs) <= tol:                   # long: the bit changes
+                cur[1].append(lv(i + 1))
+                in_frame.append((e[i], e[i + 1], lv(i)))
+                long_g.append(g)
+                i += 1
+            elif abs(g - hs) <= tol and i + 2 < len(e) and abs(e[i + 2] - e[i + 1] - hs) <= tol:
+                cur[1].append(lv(i + 2))                 # two shorts: the same bit
+                in_frame += [(e[i], e[i + 1], lv(i)), (e[i + 1], e[i + 2], lv(i + 1))]
+                short_g += [g, e[i + 2] - e[i + 1]]
+                i += 2
+            elif abs(g - hs) <= tol and (i + 2 >= len(e) or e[i + 2] - e[i + 1] > 3 * hs):
+                in_frame.append((e[i], e[i + 1], lv(i)))  # the last bit's return to idle at its end
+                short_g.append(g)
+                i += 1
+            else:
+                p.append("an A interval of %d samples (%.0f ns) fits neither h nor 2h (h = %.2f samples)"
+                         % (g, g / sr * 1e9, hs))
+                frames.append(cur)                       # judged as it stands: a bad frame
+                cur = None
+                i += 1
+        if cur:
+            frames.append(cur)
+        sfd = [1, 0, 1, 0, 1, 0, 1, 1]
+        want = cls.want()
+        out = []
+        for _s, bits in frames:
+            k = next((j for j in range(len(bits) - 7) if bits[j:j + 8] == sfd), None)
+            out.append(None if k is None else
+                       [sum(bits[k + j + t] << t for t in range(8)) for j in range(0, len(bits) - k - 7, 8)])
+        starts = [s for s, _b in frames]
+        # a frame cut by the capture's opening (the first, within one frame period of sample 0) or by its end
+        # (the last, within 1.5 frame spans of the last sample) is not judged
+        fspan = cls.frame_data_cycles() * sr / chip_hz
+        cut_head = bool(out) and starts[0] < cls.frame_cycles() * sr / chip_hz and out[0] != want
+        cut_tail = bool(out) and (n - starts[-1]) < 1.5 * fspan and out[-1] != want
+        judged = list(range(len(out)))
+        if cut_tail:
+            judged = judged[:-1]
+        if cut_head:
+            judged = judged[1:]
+        bad = [k for k in judged if out[k] != want]
+        good = [k for k in judged if out[k] == want]
+        if bad:
+            k = bad[0]
+            p.append("%d of %d frames wrong; frame %d decoded %s, want %s"
+                     % (len(bad), len(judged), k, None if out[k] is None else " ".join("%02X" % x for x in out[k]),
+                        " ".join("%02X" % x for x in want)))
+        # B: the complement of A inside every frame interval, and its edges with A's
+        ebl = [int(x) for x in eb]
+        nb_bad, skew = 0, 0.0
+        for s, t, la_ in in_frame:
+            if ((lb + bisect.bisect_right(ebl, (s + t) / 2.0)) & 1) != 1 - la_:
+                nb_bad += 1
+            j = bisect.bisect_left(ebl, s)
+            near = [abs(ebl[q] - s) for q in (j - 1, j) if 0 <= q < len(ebl)]
+            skew = max(skew, min(near) if near else float(n))
+        if nb_bad:
+            p.append("B is not A's complement in %d of %d frame intervals" % (nb_bad, len(in_frame)))
+        if in_frame and skew > tol:
+            p.append("a B edge %.0f ns from its A edge (> h/4 + 1 sample = %.0f ns)" % (skew / sr * 1e9, tol / sr * 1e9))
+        hb = None
+        if short_g or long_g:
+            hb = (sum(short_g) + sum(long_g)) / float(len(short_g) + 2 * len(long_g))
+            if abs(hb / hs - 1) > 0.05:
+                p.append("the half-bit is %.2f ns, want %.2f (h = %d cycles) +- 5 %%"
+                         % (hb / sr * 1e9, hs / sr * 1e9, cls.H))
+        gs = [starts[k + 1] - starts[k] for k in good if k + 1 in good]
+        if gs and max(gs) - min(gs) > 2 + 2 * sr / chip_hz:
+            p.append("frame periods %d..%d samples: not periodic (want within 2 samples + 2 cycles)" % (min(gs), max(gs)))
+        if len(good) < 2:
+            p.append("%d good frames, want >= 2" % len(good))
+        det = dict(frames=len(out), judged=len(judged), good=len(good), cut_head=bool(cut_head),
+                   cut_tail=bool(cut_tail), b_mismatch=nb_bad, b_skew_ns_max=round(skew / sr * 1e9, 1),
+                   half_bit_ns=round(hb / sr * 1e9, 2) if hb else None,
+                   frame_period_cycles=round(sorted(gs)[len(gs) // 2] / sr * chip_hz, 1) if gs else None,
+                   first=" ".join("%02X" % x for x in out[good[0]]) if good else None)
+        return p, det
+
+
+class Manch1(Manch10):
+    """(12-25) THE SAME, at 1 Mb/s: run_manch.image(30) (h = 30 cycles, 500 ns a half-bit), the same
+    pins, feed and judges (+ sigrok `ook`, run_manch.sigrok_judge, in the sim arm)."""
+    NAME = "manch_h30_bench.hex"
+    H = 30
+    LAG = 100
+
+
+class ManchThomas(Manch10):
+    """(12-25) MUST-FIRE (sim only): run_manch's `thomas` variant (the G. E. Thomas convention, A = [D, ~D])
+    at 10 Mb/s: every byte decodes inverted, no SFD -- both judges must be red"""
+    NAME = "manch_thomas_bench.hex"
+    VARIANT = "thomas"
+
+
+class ManchSkew(Manch1):
+    """(12-25) MUST-FIRE (sim only): run_manch's `skew` variant at 1 Mb/s (slots [20, 40]: the half-bits 1:2,
+    the bit time unchanged): the interval classes break -- both judges must be red"""
+    NAME = "manch_skew_bench.hex"
+    VARIANT = "skew"
+
+
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720,
+            # (12-25) Manchester TX (capture_judge.j_manch picks H by the program)
+            "manch10": Manch10, "manch1": Manch1, "manch_thomas": ManchThomas, "manch_skew": ManchSkew}

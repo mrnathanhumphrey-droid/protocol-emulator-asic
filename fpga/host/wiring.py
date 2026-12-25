@@ -1414,6 +1414,67 @@ SHEETS["loop_ws2812"] = dict(
           "order is a FAIL on camera, whatever the record says. Agent 2 reads the colours from the "
           "footage / a phone photo.")
 
+# (12-25) B28 MANCHESTER TX (bench_progs.Manch10 / Manch1): NO part -- the chip's two pins straight to the
+# DSLogic; the 10BASE-T pins (J11 A20 = A, sniffer CLK = B), no resistors (nothing is driven but the probes)
+_MANCH_GRAB = [
+    ("**3** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
+     "J11 pin 1 (GND), J11 pin 4 (A20 = line A) and the sniffer CLK (AA20 = line B) to their rows"),
+    ("DSLogic, probe leads **0** and **1** + its GND lead", "the logic analyser on USB, DSView open",
+     "THE JUDGE: the frames are decoded off these two probes (there is no part on the line)"),
+]
+
+
+def _manch_setup(prog, rate, depth):
+    cap = "fpga/bench/switchboard/captures/%s_<date>_hwsb5.dsl" % prog
+    rec = "fpga/bench/switchboard/records/%s_<date>_hwsb5.json" % prog
+    return dict(
+        fmt="from_to",
+        rows=[(26, "line A: J11 A20's jumper + DSLogic probe 0"),
+              (32, "line B: the sniffer CLK's jumper + DSLogic probe 1"),
+              (38, "GND: J11 pin 1's jumper + the DSLogic's GND lead")],
+        wires=[("J1", 38, "GND (the DSLogic's only)"), (1, 26, "line A (nothing but probe 0)"),
+               (2, 32, "line B (nothing but probe 1)")],
+        extra=[],
+        probes=[(0, 26), (1, 32), ("GND", 38)],
+        dslogic=["Rate **%s**, depth **%s**" % (rate, depth),
+                 "Trigger: **probe 0 RISING**, pre-trigger 10 %; arm it BEFORE the run (the loop runs 10 s: any "
+                 "window of it holds dozens of frames)"],
+        dsview="see the DSLogic block",
+        steps=["DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**",
+               RUN(prog, "_hwsb5", opts=" --seconds 10", port="COM9") + " -- a LOOP config, 10 s; it ends "
+               "`BENCH-RUN: PENDING-CAPTURE` (the chip side passed; PASS needs the capture)",
+               "DSView: **save** the capture as `%s` (the .dsl only)" % cap],
+        capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py "
+                     "%s fpga/bench/switchboard/progs/%s/config.json --record %s` -- it must print "
+                     "`CAPTURE-JUDGE %s: ... PASS` (every whole frame D5 DE AD BE, B = NOT A) and the record's verdict "
+                     "becomes PASS (or FAIL)." % (cap, prog, rec, prog))
+
+
+SHEETS["manch10"] = dict(
+    test="B28 Manchester (IEEE 802.3) TX at 10 Mb/s: the symbol generator's Manchester path, A / B differential, "
+         "LOOPED (new, 12-25)",
+    part="NO part: the chip's line A (J11 A20) and line B (the sniffer CLK, AA20) straight to the DSLogic",
+    grab=_MANCH_GRAB,
+    change="a CLEAR board (§8), then the 3 jumpers below. The same two board pins as B8 10BASE-T (J11 A20, the "
+           "sniffer CLK) -- WITHOUT the 220 ohm resistors and the MagJack: nothing on the lines but the probes.",
+    setups=[_manch_setup("manch10", "250 MHz", "1M samples (4 ms; about 90 frames)")],
+    power="none (the DSLogic on USB only)",
+    pullups="none",
+    checks=["S4: J11 pin 1 (GND) at the board EDGE, pin 4 (A20) the inner one -- the GND jumper on pin 1"],
+    notes="test/run_manch.py's image UNCHANGED at h = 3 cycles a half-bit (50 ns: 10 Mb/s, 10BASE-T's rate; "
+          "12.5 samples at 250 MHz, as B8): the frame 55 55 55 55 D5 DE AD BE, LSB first, 802.3 (a 1 = low then "
+          "high at mid-bit), B = NOT A every cycle, a 2,000-cycle gap (both low) between frames. Capture judge: "
+          "capture_judge `manch10` (bench_progs.Manch10.decode_edges).")
+
+SHEETS["manch1"] = dict(
+    SHEETS["manch10"],
+    test="B28b Manchester (IEEE 802.3) TX at 1 Mb/s, LOOPED (new, 12-25)",
+    change="**NONE** from B28 `manch10` (same 3 jumpers, same probes). Only the program differs: h = 30 cycles "
+           "a half-bit (500 ns).",
+    setups=[_manch_setup("manch1", "100 MHz", "1M samples (10 ms; about 100 frames)")],
+    notes="test/run_manch.py's image UNCHANGED at h = 30 (1 Mb/s): the same frame, pins and judge (capture_judge "
+          "`manch1`); its sim arm also passes sigrok's `ook` decoder.")
+
 
 # ------------------------------------------------------------------------------------------------
 def load(prog):

@@ -437,6 +437,10 @@ CAPTURE_REQUIRED = {
                     "the DSLogic capture decides PASS",
     "b3b": "the SPI target's MISO, the SPI master's frames and the UART tx bytes are judged only off the pins (the "
            "PC gets lane 4's bytes and the FF fill); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+    # (12-25) Manchester TX: no part, no PC bytes -- the line code exists only on the pins
+    **{p: "the Manchester frames (802.3 convention, B = NOT A, D5 DE AD BE from the SFD) exist only on the pins: no "
+          "part on the line and the PC gets nothing; fpga/host/capture_judge.py on the DSLogic capture decides PASS"
+       for p in ("manch10", "manch1")},
 }
 PENDING = "PENDING-CAPTURE"
 

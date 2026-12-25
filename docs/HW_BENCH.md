@@ -191,6 +191,7 @@ hardware.
 | 13 | ESC (DShot / servo PWM) | new | to build | salvaged ESCs (props off) | salvaging |
 | 14 | Window bench peer | HW-7 | exist | Pico | on hand |
 | 15 | Everything again on the locked RTL (12-18): the results of record | all | | | after lock |
+| 16 | Manchester (IEEE 802.3) TX, A / B differential, 10 Mb/s and 1 Mb/s, looped (B28 `manch10` / B28b `manch1`, 12-25) | new | `test/run_manch.py`'s image unchanged (`fpga/sim/bench_progs.Manch10` / `Manch1`) | none: the DSLogic on J11 A20 + sniffer CLK | **built, sim pending**: arms `manch10`, `manch1` + must-fires `manch_thomas`, `manch_skew` (`fpga/sim/run_bench_core.py`); export, then the §9 sheet (`fpga/host/wiring.py`); judge = `capture_judge.py` `manch10` / `manch1` |
 
 ## 7. Open items
 

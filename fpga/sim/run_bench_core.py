@@ -64,6 +64,12 @@ ARMS
   b3b_early / b3b_mode3  MUST-FIRES (arms): pushes before the room -> TX-full; the Pico in mode 3 -> MISO.
   m2_img0 / m3_img1  MUST-FIRES (arms): the wrong-CPOL image (spitgt's mode 0 / spitgt_m1's mode 1) under
                the mode-2 / mode-3 master, judged as m2 / m3 -> MARGIN red.
+  MANCHESTER TX, IEEE 802.3 (12-25, bench_progs.Manch10 / Manch1; SLOW set): run_manch's image unchanged, A ->
+               J11 A20, B -> AA20 (PP), LOOPED (8 bytes a frame, period measured), no peer.
+  manch10 / manch1  h = 3 / 30: run_manch.decoder_judge (>= 2 frames == D5 DE AD BE, B == ~A) + (h = 30)
+               sigrok `ook` + capture_judge.j_manch (the bench's capture judge) on the same dump.
+  manch_thomas / manch_skew  MUST-FIRES (arms): run_manch's `thomas` (h = 3) / `skew` (h = 30) images -> BOTH
+               decoders red (the arm passes only then).
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -985,6 +991,52 @@ def dshot_judge(res, d, dump, tmp):
     return p
 
 
+#: (12-25) the Manchester arms: arm -> its bench_progs class (manch_thomas / manch_skew: MUST-FIRES)
+MANCH_ARMS = {"manch10": BP.Manch10, "manch1": BP.Manch1, "manch_thomas": BP.ManchThomas,
+              "manch_skew": BP.ManchSkew}
+MANCH_MF = ("manch_thomas", "manch_skew")
+
+
+def manch_wire(dump, name):
+    """the bench dump -> capture_judge.j_manch (the capture's own judge) on board pins 1 (A) and 2 (B)"""
+    import numpy as np
+    import capture_judge as CJ
+    ed = {b: (np.array(ts, np.int64), l0) for b, (ts, l0) in BP.spitgt_dump_edges(dump, {1: 1, 2: 2}).items()}
+    n = os.path.getsize(dump)
+    cfg = dict(program=name, table=[["OFF", 0], ["PP", 9], ["PP", 10]] + [["OFF", 0]] * 5)
+    return CJ.j_manch(CJ.CHIP_HZ, ed, 0, n - 1, n, cfg)
+
+
+def manch_judge_for(name):
+    M = MANCH_ARMS[name]
+    must_fire = name in MANCH_MF
+
+    def judge(res, d, dump, tmp):
+        """(12-25) MANCHESTER TX looped, on the routed pins (A = J11 A20 = bit 1, B = AA20 = bit 2: run_manch's
+        own dump layout): run_manch.decoder_judge (>= 2 frames == D5 DE AD BE, B == ~A), at 1 Mb/s also
+        run_manch.sigrok_judge (`ook`, invert=yes), and capture_judge.j_manch (the bench's capture judge) on
+        the same dump. A MUST-FIRE (manch_thomas / manch_skew) passes only if BOTH decoders are red."""
+        import run_manch as RM
+        j = remap(dump, os.path.join(tmp, "%s.bin" % name), {1: 1, 2: 2})
+        p = RM.decoder_judge(j, M.H)
+        frames, _bp, _err = RM.decode(j, M.H)
+        print("    run_manch decoder (h = %d): %s" % (M.H, [None if f is None else " ".join("%02X" % x for x in f)
+                                                         for f in (frames or [])[:4]]))
+        if M.H == 30 and not must_fire:
+            sp, lines = RM.sigrok_judge(j)
+            print("    sigrok ook (invert=yes): %s" % "; ".join(lines[:1]))
+            p += sp
+        wp, wd = manch_wire(dump, name)
+        print("    wire (capture_judge.j_manch): %s %s" % (wd, wp or "ok"))
+        if must_fire:
+            print("    must-fire: run_manch %s, capture decoder %s" % ("RED" if p else "green", "RED" if wp else "green"))
+            if p and wp:
+                return []
+            return ["MUST-FIRE SURVIVED: %s passed" % ("run_manch's decoder" if not p else "the capture decoder")]
+        return p + ["wire: " + x for x in wp]
+    return judge
+
+
 def servo_judge(res, d, dump, tmp):
     """ESC / servo PWM looped: every high pulse PULSE_US (60,000 cycles) +- 2, rising edges 20 ms
     (1,200,000 cycles) +- 2 apart, >= 2 pulses"""
@@ -1669,6 +1721,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
+             **{n: manch_judge_for(n) for n in MANCH_ARMS},
              **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()},
              **{n: av_judge_for(L, n) for n, L in BP.AV_SET.items()},
              "av_loose": av_judge_for(BP.AvDemo, "av_loose", must_fire=True), "servo": servo_judge,
@@ -1705,7 +1758,10 @@ SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds1
              # (12-23) B3b on the bench: a recording pass + ~7 ms runs
              "b3b", *B3B_MF,
              # (12-22) HW-3 M1: 3 loop passes of 200,000 cycles through the glue; the chip-side proof
-             "usb_desc8", "usb_desc8_host"]
+             "usb_desc8", "usb_desc8_host",
+             # (12-25) Manchester TX (10 / 1 Mb/s) + its two must-fires: short arms, kept out of FAST so
+             # the fast gate's set is unchanged
+             *MANCH_ARMS]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 
