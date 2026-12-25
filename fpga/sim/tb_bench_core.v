@@ -223,6 +223,8 @@ module tb_bench_core;
   integer    fd, nd, t;
   integer    livef, liverst, ln_n, np0, lpos;
   reg [127:0] liveload;
+  reg [8*256-1:0] lpkt;
+  integer    lpf, lpo, lpm, lpp, lt0;
   reg [8*256-1:0] imgfile, feedfile, dumpfile;
   reg  [7:0] b, sum, rep, img_ck, st;
   reg  [63:0] tbl_run;
@@ -1346,6 +1348,8 @@ module tb_bench_core;
     if (!$value$plusargs("LIVERST=%d", liverst)) liverst = 3000;
     if (!$value$plusargs("LIVELOAD=%h", liveload)) liveload = 128'd0;
     if (!$value$plusargs("LIVELOADN=%d", ln_n)) ln_n = 0;
+    lpf = 0;
+    if ($value$plusargs("LIVEPKT=%s", lpkt)) lpf = $fopen(lpkt, "r");
     if (!$value$plusargs("RELOADCHK=%d", reload)) reload = 0;
     if (!$value$plusargs("LOOP=%d", loopf)) loopf = 0;
     if (!$value$plusargs("RBK=%d", rbkf)) rbkf = 0;
@@ -1498,6 +1502,22 @@ module tb_bench_core;
         cmd_g(8'h02, rep); expect_rep(rep, "K", "LIVE-G", "G LIVE: a plain K");
         gbase = ngot;
         repeat (PE_STORE_BYTES * 7 + 20000) @(negedge clk);       // the load, then the program idles
+        // ONE USB PACKET FIRST (+LIVEPKT=<file>: "<offset> <dm> <dp>" lines, test/usbdev.pkt's host
+        // packet; 2 releases both): the lane goes live at its first receive (pe_engine.v usb_on), and only
+        // a live lane's bus-reset counter runs (usb_rst_en = usb_sv & usb_on)
+        if (lpf != 0) begin
+          lt0 = 0;
+          while ($fscanf(lpf, "%d %d %d\n", lpo, lpm, lpp) == 3) begin
+            repeat (lpo - lt0) @(negedge clk);
+            lt0 = lpo;
+            if (lpm == 2) begin peer_oe[0] = 1'b0; peer_oe[1] = 1'b0; end
+            else begin peer_v[1] = lpm[0]; peer_v[0] = lpp[0]; peer_oe[0] = 1'b1; peer_oe[1] = 1'b1; end
+          end
+          $fclose(lpf);
+          peer_oe[0] = 1'b0; peer_oe[1] = 1'b0;
+          repeat (20000) @(negedge clk);                           // the device's NAK, then idle
+          $display("LIVE packet sent, the lane live %0d", dut.chip.u_eng.usb_on);
+        end
         // a bus reset: SE0 on the pads
         peer_v[0] = 1'b0; peer_v[1] = 1'b0; peer_oe[0] = 1'b1; peer_oe[1] = 1'b1;
         repeat (liverst) @(negedge clk);

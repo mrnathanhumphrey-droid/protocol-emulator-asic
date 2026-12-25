@@ -66,6 +66,10 @@ class ChipModel:
 
     def __init__(self):
         self.addr, self.pend, self.fence = 0, None, False
+        # the USB lane is live from its first receive (pe_engine.v l.5307 usb_on); the bus-reset
+        # counter is gated by it (l.2647 usb_rst_en = usb_sv & usb_on): a reset before the first
+        # packet does nothing and sends no notice
+        self.on = False
         self.ready, self.ep, self.buf, self.need = False, 0, [], None
         self.refused = 0
 
@@ -74,6 +78,7 @@ class ChipModel:
 
     def token(self, addr):
         """a CRC5-valid token: trigger 2 commits a pending address it names (and drops READY)"""
+        self.on = True
         if self.pend is not None and addr == self.pend:
             self.addr, self.pend = self.pend, None
             self.ready, self.buf, self.need = False, [], None
@@ -173,10 +178,16 @@ def run_model(resp, max_in=8):
         data_in = setup[0] & 0x80
         got, want = [], V.PID_DATA1
         if data_in:
+            naks = 0
             while True:
                 pk, done = in_tx(0, want)
                 if pk is None:
+                    naks += 1
+                    if naks > max_in:                   # the device never answers: a stuck host
+                        host["stuck"].append(name)
+                        return False
                     continue
+                naks = 0
                 pid, pay = pk
                 if pid != want:
                     host["toggle_errors"].append((name, len(got), pid))
@@ -196,13 +207,19 @@ def run_model(resp, max_in=8):
             apply(s)
             host["got"][name] = bytes(got)
         else:
+            naks = 0
             while True:
                 pk, done = in_tx(0, V.PID_DATA1)
                 if pk is not None:
                     break
+                naks += 1
+                if naks > max_in:
+                    host["stuck"].append(name)
+                    return False
             host["got"][name] = pk
             if name == "setaddr" and pk == (V.PID_DATA1, []):
                 addr = NEW_ADDR
+        return True
 
     def in_tx(ep, want):
         """one IN: -> ((pid, payload) or None if NAKed, done)"""
@@ -227,17 +244,18 @@ def run_model(resp, max_in=8):
 
     for step in windows_requests():
         if step[0] == "reset":
-            chip.reset()
             addr = 0
-            pushes = resp.on_reset()
+            if chip.on:                                 # the notice exists only once the lane is live
+                chip.reset()
+                pushes = resp.on_reset()
+            else:
+                pushes = []
             s = {"host": [("A", None, V.se0(RST_SE0))], "pushes": pushes, "expect": []}
             slots.append(s)
             apply(s)
         elif step[0] == "ctl":
-            n0 = len(slots)
-            control(step[1], step[2])
-            if len(slots) - n0 > 4 * max_in + 4:
-                host["stuck"].append(step[2])
+            if not control(step[1], step[2]):
+                break                                   # the enumeration stopped (stuck)
         elif step[0] == "poll":
             want, tries = V.PID_DATA0, 0
             while len(host["reports"]) < step[1] and tries < 8 * step[1] + 8:
@@ -312,7 +330,7 @@ def schedule(slots):
     return host, loads, 2000 + len(slots) * SLOT + 4000
 
 
-def rtl_problems(slots, res):
+def rtl_problems(slots, res, refused=0):
     p = []
     want = [l for s in slots for l in s["expect"]]
     got = V.device_packets(res["tx"])
@@ -327,9 +345,12 @@ def rtl_problems(slots, res):
         if g[1][:len(wb)] != wb:
             p.append("rtl: device packet %d at cycle %d differs from the model" % (k, g[0]))
             break
-    if res["tf"]:
-        p.append("rtl: TX-full refusals at %s" % res["tf"][:4])
-    if NEW_ADDR not in res["ad"]:
+    # the RTL refuses a push (TX-full) exactly when the model does (the fence up, or READY set)
+    if res["tf"] and not refused:
+        p.append("rtl: TX-full refusals at %s, the model refuses none" % res["tf"][:4])
+    if refused and not res["tf"]:
+        p.append("rtl: no TX-full refusal, the model refuses %d pushes" % refused)
+    if not refused and NEW_ADDR not in res["ad"]:
         p.append("rtl: the address never became %d (AD %s)" % (NEW_ADDR, res["ad"]))
     return p
 
@@ -342,7 +363,7 @@ def run_case(name, resp, tmp, vvp, img, rtl=True):
         h, ld, ncyc = schedule(slots)
         hf, lf = V.write_scripts(tmp, name, h, ld)
         res = V.sim(vvp, img, hf, lf, ncyc)
-        rp = rtl_problems(slots, res)
+        rp = rtl_problems(slots, res, host["refused"])
     return slots, host, hp, rp, res
 
 
