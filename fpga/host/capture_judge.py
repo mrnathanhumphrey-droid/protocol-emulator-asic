@@ -8,7 +8,7 @@ A DSLogic capture (DSView's .dsl) of a bench run -> the probes mapped to the pro
       generalises fpga/host/eth_capture_judge.py and must re-judge the stored eth1 capture
       identically (`selftest`). For short bursts only: a burst costs ~10 bytes a chip cycle.
   EDGE JUDGES (EDGE_SPECS: uartrx, uartrec, spitgt (+ _1m, _m1, (12-23) _m2, _m3: + the MODE, (12-24) _m1_1m), rs485, nec_rx, servo; (12-22) uart_hello,
-      dmx + B27's colour set): straight from the raw edge times at the analyser's own rate -- no
+      dmx + B27's colour set; (12-25) manch10 / manch1, irig): straight from the raw edge times at the analyser's own rate -- no
       re-sampling, so a long window costs nothing.
   AV STEPS (12-22: am01..am10, a2/av-demo's A-minor sequence): the I2S tone STREAMED word by word
       (read_dsl_i2s) and the DMX light, against the step's row of the sequence manifest (judge_av).
@@ -1207,6 +1207,48 @@ def j_servo(sr, ed, a0, b0, n, cfg):
                    period_us_mean=round(float(per.mean()) / sr * 1e6, 2) if len(per) else None, quantum_ns=_ns(1, sr))
 
 
+def j_manch(sr, ed, a0, b0, n, cfg):
+    """(12-25) MANCHESTER TX, IEEE 802.3 (bench_progs.Manch10 / Manch1, the class by the config's program):
+    A (chip pin 9) and B (chip pin 10) off the raw edges -- bench_progs.Manch10.decode_edges: A's intervals
+    classed against the nominal half-bit (h cycles, +- h/4 + 1 sample), every whole frame == D5 DE AD BE
+    (from the SFD), B the complement of A in every frame interval with its edges within h/4 + 1 sample,
+    the half-bit within 5 %, the frames periodic, >= 2 good frames. A frame cut by the capture's opening
+    or end is not judged (counted: cut_head / cut_tail). run_bench_core's manch arms run it on the sim dump."""
+    import bench_progs as BP
+    M = BP.PROGRAMS.get(cfg.get("program"), BP.Manch10)
+    pa, pb = _pin(cfg, 9, ("PP",)), _pin(cfg, 10, ("PP",))
+    miss = [x for x, pn in (("A", pa), ("B", pb)) if pn not in ed]
+    if miss:
+        return ["Manchester %s (board pins %s / %s) not in the probe map" % ("/".join(miss), pa, pb)], {}
+    (ea, la), (eb, lb) = ed[pa], ed[pb]
+    p, det = M.decode_edges(ea, la, eb, lb, a0, b0, n, sr, CHIP_HZ)
+    det["quantum_ns"] = _ns(1, sr)
+    return p, det
+
+
+def j_irig(sr, ed, a0, b0, n, cfg):
+    """(12-25) IRIG-B (B00x) + 1PPS LOCKED TO THE PICO'S PPS (bench_progs.IrigB, the class by the config's
+    program): the reference (chip pin 3, IN), IRIG-B (9), 1PPS (10) and the unit marker (8, optional) off the
+    raw edges -- bench_progs.IrigB.decode_edges: the lock latency (the reference's rise -> the first IRIG
+    rise, <= LAT_MAX + 2 cycles + 1 sample), every IRIG pulse 2 / 5 / 8 units within 1 sample + 2 cycles +
+    the board clock's ppm (model/clock.SOURCE_PPM), the bit period 10 units, the SECONDS frames decoded ==
+    day 340 12:34:56, :57, :58 year 26 + SBS, SECONDS 1PPS pulses 100 units high 1,000 apart, each D_FIRST
+    (20) cycles after its frame's Pr rise; information: the Pico's period and the chip's 1PPS against it
+    (ppm). run_bench_core's irig arms run it on the sim dump."""
+    import bench_progs as BP
+    import clock
+    C = BP.PROGRAMS.get(cfg.get("program"), BP.IrigB)
+    pins = dict(ref=_pin(cfg, C.REF, ("IN",)), irig=_pin(cfg, C.IRIG, ("PP",)), pps=_pin(cfg, C.PPS, ("PP",)),
+                mark=_pin(cfg, C.MARK, ("PP",)))
+    miss = [k for k in ("ref", "irig", "pps") if pins[k] not in ed]
+    if miss:
+        return ["IRIG-B lines %s (board pins %s) not in the probe map" % (miss, [pins[k] for k in miss])], {}
+    p, det = C.decode_edges(ed[pins["ref"]], ed[pins["irig"]], ed[pins["pps"]],
+                            ed.get(pins["mark"]) if pins["mark"] is not None else None, a0, b0, n, sr, CHIP_HZ,
+                            clock.SOURCE_PPM["fpga"])
+    return p, det
+
+
 # ------------------------------------------------------------------ (12-22) the video programs
 # uart_hello, dmx / dmx_<colour> (B27's colour set) and the A-minor AV steps (am01..am10, a2/av-demo):
 # each judged off the wire against the program's OWN design (bench_progs' class, or for the AV steps
@@ -1449,6 +1491,10 @@ EDGE_SPECS = {
     "servo": (0.5, j_servo),
     "loop_ws2812": (2.0, j_loop_ws2812),
     "uart_hello": (0.2, j_uart_hello),
+    # (12-25) Manchester TX: one burst a run (the frames ~33 us apart never leave a 50 ms gap)
+    "manch10": (0.05, j_manch), "manch1": (0.05, j_manch),
+    # (12-25) IRIG-B: one burst a capture (the Pico's PPS never leaves 2 s quiet while it runs)
+    "irig": (2.0, j_irig),
     # (12-22) B27's colour set: bench_progs.DmxLight + DMX_SET (the selftest holds the names to DMX_SET's keys)
     **{k: (0.2, j_dmx) for k in ("dmx", "dmx_green", "dmx_blue", "dmx_white", "dmx_purple", "dmx_amber",
                                  "dmx_strobe", "dmx_audio")},

@@ -437,6 +437,13 @@ CAPTURE_REQUIRED = {
                     "the DSLogic capture decides PASS",
     "b3b": "the SPI target's MISO, the SPI master's frames and the UART tx bytes are judged only off the pins (the "
            "PC gets lane 4's bytes and the FF fill); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+    # (12-25) Manchester TX: no part, no PC bytes -- the line code exists only on the pins
+    **{p: "the Manchester frames (802.3 convention, B = NOT A, D5 DE AD BE from the SFD) exist only on the pins: no "
+          "part on the line and the PC gets nothing; fpga/host/capture_judge.py on the DSLogic capture decides PASS"
+       for p in ("manch10", "manch1")},
+    # (12-25) IRIG-B + 1PPS: no part, no PC bytes -- the frames, the 1PPS and the lock exist only on the pins
+    "irig": "the IRIG-B frames, the 1PPS and the lock to the Pico's PPS exist only on the pins (the PC gets nothing "
+            "but the trailer); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
 }
 PENDING = "PENDING-CAPTURE"
 
@@ -636,6 +643,8 @@ def cmd_export(a):
         cfg["setup"] = SETUP[a.prog]
     if a.prog in CAPTURE_REQUIRED:                     # (12-22) the capture decides PASS
         cfg["capture_required"] = CAPTURE_REQUIRED[a.prog]
+    if d.get("run_s_max"):                             # (12-25) a long once-run: run waits this long for 'S'
+        cfg["run_s_max"] = d["run_s_max"]
     if a.prog in STATUS_ALLOWED:                       # (12-22) the status bits this config expects
         cfg["status_allowed"] = STATUS_ALLOWED[a.prog]
     with open(os.path.join(out, "config.json"), "w", encoding="utf-8", newline="\n") as fh:
@@ -690,9 +699,12 @@ class Link:
             got += self.s.read(n - len(got))
         return got
 
-    def drain(self, idle=DRAIN_IDLE_S, total=RUN_TIMEOUT_S, hold=False):
+    def drain(self, idle=DRAIN_IDLE_S, total=RUN_TIMEOUT_S, hold=False, first_s=2.0):
         """hold=True (a LOOP run): read for the whole `total`, never stop early -- a loop program
-        that sends the PC nothing (the I2S tone, WS2812, ...) must still run its full --seconds."""
+        that sends the PC nothing (the I2S tone, WS2812, ...) must still run its full --seconds.
+        first_s (12-25): how long to wait for the FIRST byte (default 2 s, as before); a once-run that is
+        long and silent until its 'S' trailer (IRIG-B: up to 1 s for the reference + ~3 s) passes its
+        config's run_s_max + 1 (cmd_run)."""
         if self.dry:
             return b""
         got, t0, last = b"", time.time(), time.time()
@@ -705,7 +717,7 @@ class Link:
                 continue
             elif got and time.time() - last > idle:
                 break
-            elif not got and time.time() - t0 > 2.0:
+            elif not got and time.time() - t0 > first_s:
                 break
         return got
 
@@ -898,7 +910,8 @@ def cmd_run(a):
                 L.brk()                                     # stops the chip, pads OFF
                 pc, st = out, None
             else:
-                out = L.drain()
+                ws = float(cfg.get("run_s_max") or 0)         # (12-25) a long silent once-run (irig)
+                out = L.drain(total=max(RUN_TIMEOUT_S, ws + 2.0), first_s=max(2.0, ws + 1.0)) if ws else L.drain()
                 if not a.dry_run and (len(out) < 2 or out[-2:-1] != b"S"):
                     probs.append(tag + "no 'S' + status trailer at the run's end (got %d bytes)"
                                  % len(out))

@@ -2543,4 +2543,564 @@ def _window_selftest():
     return p
 
 
-PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720}
+# ================================================================ Manchester TX (IEEE 802.3), 12-25
+class Manch10:
+    """(12-25) MANCHESTER TRANSMIT, IEEE 802.3 convention, at 10 Mb/s: test/run_manch.py's image
+    UNCHANGED (`image(h, variant)`, h = 3 cycles a half-bit at 60 MHz; Track 0 tier 3, GATE manch
+    passed there by its own edge decoder + sigrok `ook`). The symbol generator's Manchester path:
+    SYMDEF K = 2 slots of h cycles, A = [~D, D] (a 1 is low-then-high at mid-bit, 802.3), B = [D, ~D]
+    = A's complement (the differential pair); one SER per byte (LSB first), then a 2,000-cycle gap
+    (the generator runs out: both pins idle low) and a REARM: the frame again. The host feeds
+    55 55 55 55 D5 DE AD BE (preamble, SFD, payload) per frame (run_manch.FEED), LOOPED by the glue
+    (the loop point and the period MEASURED on the recording: bench_feed.loop_schedule, period None).
+    PINS (10BASE-T's, fpga/sim/bench_feed.py "10baset"): A = uo_out[1] (9) -> J11 A20 (board 1), PP;
+    B = uo_out[2] (10) -> AA20 (board 2), PP. NO PEER: the chip drives two pins.
+    Judges: the sim arm -- run_manch.decoder_judge on the routed pins (A's edge intervals classed
+    h / 2h, B == ~A, >= 2 frames == D5 DE AD BE) and THIS class's edge decoder (`decode_edges`, the
+    capture's judge, capture_judge.j_manch) on the same dump. The bench -- capture_judge.j_manch on
+    the DSLogic capture (raw edges, no re-sampling): every whole frame == D5 DE AD BE, B the
+    complement of A, the half-bit = h cycles +- 5 %, the frames periodic. The 10 Mb/s arm: a 50 ns
+    half-bit is 12.5 samples at 250 MHz, the rate B8 10BASE-T (the same 3-cycle half-bit, the same
+    pins) passed on (records/eth1_2026-12-10.json), so BOTH rates are bench programs."""
+    GEN = "run_manch"
+    NAME = "manch_h3_bench.hex"
+    H = 3
+    VARIANT = "ok"
+    #: frames recorded on tb_t0 (loop_schedule needs >= L + 2 x 8 pushes: 3 frames; 6 for margin)
+    FRAMES_REC = 6
+    #: the loop body's lag (bench_feed.loop_schedule): host_feed.vh tops a queue up a cycle or two after
+    #: each pop; the glue's replay is exact, so the body lands LAG later. A byte lasts 16 h cycles and the
+    #: queue is 2 deep: the push has 32 h - 14 cycles before the byte is wanted (h = 3: 82)
+    LAG = 16
+    #: a frame's 8 bytes at 16 h cycles each: the whole frame's span on the pins (the capture's frame)
+    @classmethod
+    def frame_data_cycles(cls):
+        return 16 * cls.H * 8
+
+    @classmethod
+    def frame_cycles(cls):
+        """run_manch's own frame estimate (its sim length: 16 h x 8 + GAP + 300)"""
+        import run_manch as M
+        return 16 * cls.H * len(M.FEED) + M.GAP + 300
+
+    @classmethod
+    def feed(cls):
+        import run_manch as M
+        return list(M.FEED)
+
+    @classmethod
+    def want(cls):
+        """the bytes a frame decodes to from its SFD on (the decoder aligns on D5)"""
+        import run_manch as M
+        return list(M.FEED[4:])
+
+    @classmethod
+    def image(cls):
+        import run_manch as M
+        return M.image(cls.H, cls.VARIANT)
+
+    @classmethod
+    def decode_edges(cls, ea, la, eb, lb, a0, b0, n, sr, chip_hz=60e6):
+        """THE CAPTURE'S MANCHESTER DECODER (capture_judge.j_manch; run_bench_core's arm runs it on the
+        sim dump too). Raw edge sample indices of A (`ea`, first level `la`) and B, the burst [a0, b0],
+        the capture's samples `n`, at `sr` Hz. A's intervals are classed against the NOMINAL half-bit
+        hs = H cycles in samples: short |g - hs| <= hs/4 + 1, long |g - 2 hs| <= hs/4 + 1, an interval
+        > 3 hs ends a frame (the generator's gap); the classic recovery as run_manch.decode (sync on
+        the first long: a mid-bit edge, the bit = the level after it, 802.3; a long = the bit changes,
+        two shorts = the same bit; a short into the gap = the frame's end). Each frame's bits aligned on
+        the SFD D5 (LSB first 1 0 1 0 1 0 1 1) -> bytes. B: at the middle of every in-frame A interval
+        B == 1 - A, and every in-frame A edge has a B edge within hs/4 + 1 samples.
+        -> (problems, details)"""
+        import bisect
+        hs = cls.H * sr / chip_hz
+        tol = hs / 4 + 1
+        ea_all = [int(x) for x in ea]
+        k0 = bisect.bisect_left(ea_all, a0)
+        e = [x for x in ea_all[k0:] if x <= b0]
+        lv = lambda k: (la + 1 + k0 + k) & 1             # A's level after the burst's edge k
+        frames, cur, p = [], None, []                    # frames: [(first edge, bits)]
+        short_g, long_g, in_frame = [], [], []           # in_frame: (edge, next edge, A's level between)
+        i = 0
+        while i < len(e) - 1:
+            g = e[i + 1] - e[i]
+            if g > 3 * hs:                               # the gap: the frame ended
+                if cur:
+                    frames.append(cur)
+                cur = None
+                i += 1
+                continue
+            if cur is None:
+                if abs(g - 2 * hs) <= tol:               # sync: a long ends at a mid-bit edge
+                    cur = (e[i + 1], [lv(i + 1)])
+                    in_frame.append((e[i], e[i + 1], lv(i)))
+                    long_g.append(g)
+                i += 1
+                continue
+            if abs(g - 2 * hs) <= tol:                   # long: the bit changes
+                cur[1].append(lv(i + 1))
+                in_frame.append((e[i], e[i + 1], lv(i)))
+                long_g.append(g)
+                i += 1
+            elif abs(g - hs) <= tol and i + 2 < len(e) and abs(e[i + 2] - e[i + 1] - hs) <= tol:
+                cur[1].append(lv(i + 2))                 # two shorts: the same bit
+                in_frame += [(e[i], e[i + 1], lv(i)), (e[i + 1], e[i + 2], lv(i + 1))]
+                short_g += [g, e[i + 2] - e[i + 1]]
+                i += 2
+            elif abs(g - hs) <= tol and (i + 2 >= len(e) or e[i + 2] - e[i + 1] > 3 * hs):
+                in_frame.append((e[i], e[i + 1], lv(i)))  # the last bit's return to idle at its end
+                short_g.append(g)
+                i += 1
+            else:
+                p.append("an A interval of %d samples (%.0f ns) fits neither h nor 2h (h = %.2f samples)"
+                         % (g, g / sr * 1e9, hs))
+                frames.append(cur)                       # judged as it stands: a bad frame
+                cur = None
+                i += 1
+        if cur:
+            frames.append(cur)
+        sfd = [1, 0, 1, 0, 1, 0, 1, 1]
+        want = cls.want()
+        out = []
+        for _s, bits in frames:
+            k = next((j for j in range(len(bits) - 7) if bits[j:j + 8] == sfd), None)
+            out.append(None if k is None else
+                       [sum(bits[k + j + t] << t for t in range(8)) for j in range(0, len(bits) - k - 7, 8)])
+        starts = [s for s, _b in frames]
+        # a frame cut by the capture's opening (the first, within one frame period of sample 0) or by its end
+        # (the last, within 1.5 frame spans of the last sample) is not judged
+        fspan = cls.frame_data_cycles() * sr / chip_hz
+        cut_head = bool(out) and starts[0] < cls.frame_cycles() * sr / chip_hz and out[0] != want
+        cut_tail = bool(out) and (n - starts[-1]) < 1.5 * fspan and out[-1] != want
+        judged = list(range(len(out)))
+        if cut_tail:
+            judged = judged[:-1]
+        if cut_head:
+            judged = judged[1:]
+        bad = [k for k in judged if out[k] != want]
+        good = [k for k in judged if out[k] == want]
+        if bad:
+            k = bad[0]
+            p.append("%d of %d frames wrong; frame %d decoded %s, want %s"
+                     % (len(bad), len(judged), k, None if out[k] is None else " ".join("%02X" % x for x in out[k]),
+                        " ".join("%02X" % x for x in want)))
+        # B: the complement of A inside every frame interval, and its edges with A's
+        ebl = [int(x) for x in eb]
+        nb_bad, skew = 0, 0.0
+        for s, t, la_ in in_frame:
+            if ((lb + bisect.bisect_right(ebl, (s + t) / 2.0)) & 1) != 1 - la_:
+                nb_bad += 1
+            j = bisect.bisect_left(ebl, s)
+            near = [abs(ebl[q] - s) for q in (j - 1, j) if 0 <= q < len(ebl)]
+            skew = max(skew, min(near) if near else float(n))
+        if nb_bad:
+            p.append("B is not A's complement in %d of %d frame intervals" % (nb_bad, len(in_frame)))
+        if in_frame and skew > tol:
+            p.append("a B edge %.0f ns from its A edge (> h/4 + 1 sample = %.0f ns)" % (skew / sr * 1e9, tol / sr * 1e9))
+        hb = None
+        if short_g or long_g:
+            hb = (sum(short_g) + sum(long_g)) / float(len(short_g) + 2 * len(long_g))
+            if abs(hb / hs - 1) > 0.05:
+                p.append("the half-bit is %.2f ns, want %.2f (h = %d cycles) +- 5 %%"
+                         % (hb / sr * 1e9, hs / sr * 1e9, cls.H))
+        gs = [starts[k + 1] - starts[k] for k in good if k + 1 in good]
+        if gs and max(gs) - min(gs) > 2 + 2 * sr / chip_hz:
+            p.append("frame periods %d..%d samples: not periodic (want within 2 samples + 2 cycles)" % (min(gs), max(gs)))
+        if len(good) < 2:
+            p.append("%d good frames, want >= 2" % len(good))
+        det = dict(frames=len(out), judged=len(judged), good=len(good), cut_head=bool(cut_head),
+                   cut_tail=bool(cut_tail), b_mismatch=nb_bad, b_skew_ns_max=round(skew / sr * 1e9, 1),
+                   half_bit_ns=round(hb / sr * 1e9, 2) if hb else None,
+                   frame_period_cycles=round(sorted(gs)[len(gs) // 2] / sr * chip_hz, 1) if gs else None,
+                   first=" ".join("%02X" % x for x in out[good[0]]) if good else None)
+        return p, det
+
+
+class Manch1(Manch10):
+    """(12-25) THE SAME, at 1 Mb/s: run_manch.image(30) (h = 30 cycles, 500 ns a half-bit), the same
+    pins, feed and judges (+ sigrok `ook`, run_manch.sigrok_judge, in the sim arm)."""
+    NAME = "manch_h30_bench.hex"
+    H = 30
+    LAG = 100
+
+
+class ManchThomas(Manch10):
+    """(12-25) MUST-FIRE (sim only): run_manch's `thomas` variant (the G. E. Thomas convention, A = [D, ~D])
+    at 10 Mb/s: every byte decodes inverted, no SFD -- both judges must be red"""
+    NAME = "manch_thomas_bench.hex"
+    VARIANT = "thomas"
+
+
+class ManchSkew(Manch1):
+    """(12-25) MUST-FIRE (sim only): run_manch's `skew` variant at 1 Mb/s (slots [20, 40]: the half-bits 1:2,
+    the bit time unchanged): the interval classes break -- both judges must be red"""
+    NAME = "manch_skew_bench.hex"
+    VARIANT = "skew"
+
+
+# ================================================================ IRIG-B (B00x) + 1PPS, locked to a PPS (12-25)
+def _edge_pulses(e, l0, a0, b0):
+    """[(rise, high width)] of one line's raw edges inside [a0, b0]: whole pulses only (a rise, then its fall)"""
+    out, r = [], None
+    for k, x in enumerate(e):
+        x = int(x)
+        if x < a0 or x > b0:
+            continue
+        up = (l0 + 1 + k) & 1
+        if up:
+            r = x
+        elif r is not None:
+            out.append((r, x - r))
+            r = None
+    return out
+
+
+def _edge_dirs(e, l0, a0, b0, rising):
+    return [int(x) for k, x in enumerate(e) if a0 <= int(x) <= b0 and ((l0 + 1 + k) & 1) == (1 if rising else 0)]
+
+
+class IrigB:
+    """(12-25) IRIG-B (IRIG Standard 200, B00x: DC level shift, no carrier) + 1PPS, generated by the chip,
+    locked ONCE to a reference PPS rising edge, timed by the chip's own clock -- test/run_irig.py's engine
+    and frame (its builder `frame`, `units`, the host's two bits a 1 ms unit, the rotation that leads every
+    second with its P0; run_irig.decode is the frame reader), ADAPTED TO THE SWITCHBOARD in one way:
+    a UNIT MARKER. WHY: the glue's feed offsets are 24 bits (2^24 cycles = 279.6 ms, pe_bench_core.v
+    'F'), so a 1-second frame can be neither one time-paced once-run nor a LOOP (the loop replays the same
+    bytes each period: a valid frame is not periodic under 1 s); and the lock comes whenever the
+    reference's edge does (the Pico runs free, as a GPS), so a time-paced push cannot know when the pops
+    start. So the feed is EDGE-PACED (pe_bench_core.v PACE) on a pin that falls once a unit: lane 0's two
+    no-op LEVELs of run_irig's unit (PIN_NONE) here drive uo_out[0] -- LOW right after the SHIFTs, HIGH
+    at the unit's end -- the SAME words and delays (the unit's timing is run_irig's, cycle for cycle, at
+    U = 60,000; at a short U a three-word split, same sum). Every push after the 2-byte prefill is keyed
+    to a marker fall (the glue counts them, 12-bit: <= 4,094 units = 4.09 s), so the run is as long as
+    the frames need, whatever the reference's phase.
+    THE ENGINE (lane 0, LSB first): LEVEL IRIG 0, LEVEL PPS 0, LEVEL MARK 1, ARM reference rising (no
+    timeout: the one-time lock); u: SHIFT IRIG <- host bit (D_FIRST = 20), SHIFT PPS <- host bit, LEVEL
+    MARK 0 (x n in a LOOP at U = 60,000), LEVEL MARK 1, BRANCH_BIT uo_out[3] == 0 -> u (always taken).
+    One unit = U cycles exactly (unit_cycles, checked). IRIG-B: a bit = 10 units, high 2 = '0', 5 = '1',
+    8 = 'P'; 1PPS high 100 units every 1,000; the 1PPS rise follows the IRIG rise by D_FIRST cycles.
+    THE STREAM (`stream`): symbols 98, 99 (= '0', P0) of the first second, then SECONDS whole frames
+    (TIME, TIME + 1 s, ...), then PAD units of zeros (the run ends inside them: the last byte is queued
+    before the lane could underrun). 4 units a byte (two bits each): (20 + 1000 x SECONDS + 8) / 4 bytes.
+    THE FEED (`schedule`): bytes 0, 1 time-paced at 3 / 17 (N = 0: before the lock, the queue's prefill);
+    byte m >= 2 at marker fall N = 4m - 5 (unit 4m - 6, two units after byte m - 2 is popped, two before
+    byte m is wanted) + DPUSH cycles; the mark at unit (units - END_BACK)'s fall + DMARK. One entry a
+    byte: 757 + the mark at SECONDS = 3 (FEED_N = 1024).
+    PINS: reference PPS -> J11 B20 (board 0) -> uio[3], IN; IRIG-B uo_out[1] -> J11 A20 (1), 1PPS
+    uo_out[2] -> AA20 (2), the unit marker uo_out[0] -> AB18 (4, THE PACING PIN: table bit 7), all PP.
+    THE PEER: the Pico 2's fpga/bench/pico/pps_source.py on GP15 (free-running, 1 s, high 100 ms); in
+    simulation tb_bench_core's PEER 25 (one rise at +XPPS after the release, +PPSN / +PPSPER more).
+    THE BENCH RUN (this class: U = 60,000, SECONDS = 3, a once-run of ~3.03 s after the lock): three
+    consecutive IRIG-B frames (day 340 12:34:56, :57, :58, year 26, SBS) decoded off the capture, three
+    1PPS pulses 100 ms high exactly 60,000,000 board cycles apart, each 20 cycles after its frame's Pr
+    edge; the lock: the first IRIG edge <= LAT_MAX cycles after the Pico's edge (+ the probe quantum);
+    and, information, the chip's 1PPS drift against the Pico's later edges (board vs Pico crystal, ppm).
+    Judge: capture_judge.j_irig -> `decode_edges` (this class). Sim arms: IrigBSim (U = 300, one frame,
+    run_irig.frame_judge + sigrok pwm + decode_edges), IrigBReal (U = 60,000, the first units: the real
+    1 ms unit and the lock), must-fires IrigBShort (every unit 10 cycles short) / IrigBBad (the minutes'
+    BCD wrong in the feed)."""
+    GEN = "run_bench_core"
+    NAME = "bench_irig.hex"
+    IRIG, PPS, MARK, JUMP, REF = I.UO1, I.UO2, I.UO0, I.UO3, 3
+    U = 60000
+    SECONDS = 3
+    D_FIRST = 20
+    LEAD, PAD, END_BACK = 20, 8, 6
+    DPUSH, DMARK = 100, 100
+    LAT_MAX = 24                         # run_irig.LAT_MAX: reference edge -> first IRIG edge, cycles
+    JITTER = 6                           # run_irig.JITTER
+    BASE = 4                             # the unit's first word (after LEVEL x 3 + the ARM)
+    BOARD_REF, BOARD_IRIG, BOARD_PPS, BOARD_MARK = 0, 1, 2, 4
+    SHORT = False                        # the must-fire: every unit 10 cycles short
+    BAD = False                          # the must-fire: the first frame's minutes units bit flipped
+    TRUNC = None                         # IrigBReal: only the stream's first TRUNC units (then PAD)
+    XPPS = 2000                          # the sim's reference edge, cycles after the release
+    PUSH_CYC = 14
+
+    @classmethod
+    def unit_words(cls, u):
+        """the unit's words: [SHIFT IRIG, SHIFT PPS, LEVEL MARK 0 (+ LOOP), LEVEL MARK 1, BRANCH -> BASE],
+        delays summing to exactly u. At u = 60,000 these are run_irig.unit_words(u)'s words with the two
+        PIN_NONE LEVELs on MARK (SHIFT PPS 1023, LEVEL 1000 x 47 in a LOOP of W 250, LEVEL 174, BRANCH 33)"""
+        W = I.BR_W_MIN
+        rest = u - cls.D_FIRST - W
+        w = [I.act(I.OP_SHIFT, cls.IRIG, 0, cls.D_FIRST, count=7)]
+        if rest > 3 * 1023:
+            dp = 1023
+            rem = rest - dp
+            n = -(-(rem - 1023) // 1250)                 # LOOP turns of 1000 + W 250: the tail <= 1023
+            tail = rem - n * 1250
+            if not (1 <= n <= 255 and 20 <= tail <= 1023):
+                raise ValueError("unit %d: LOOP %d, tail %d" % (u, n, tail))
+            w += [I.act(I.OP_SHIFT, cls.PPS, 0, dp, count=7), I.act(I.OP_LEVEL, cls.MARK, 0, 1000),
+                  I.act_loop(n, cls.BASE + 2, 250), I.act(I.OP_LEVEL, cls.MARK, 1, tail)]
+        else:
+            d0 = d1 = rest // 3
+            dp = rest - d0 - d1
+            if not (20 <= min(dp, d0, d1) and max(dp, d0, d1) <= 1023):
+                raise ValueError("unit %d: split %d / %d / %d" % (u, dp, d0, d1))
+            w += [I.act(I.OP_SHIFT, cls.PPS, 0, dp, count=7), I.act(I.OP_LEVEL, cls.MARK, 0, d0),
+                  I.act(I.OP_LEVEL, cls.MARK, 1, d1)]
+        return w + [I.act_branch_bit(cls.JUMP, 0, cls.BASE, W)]
+
+    @staticmethod
+    def words_cycles(words):
+        """the sum of the words' delays (run_irig.unit_cycles' arithmetic, any word list: a LOOP repeats the
+        word before it)"""
+        tot, prev_d = 0, 0
+        for wd in words:
+            x = I._unpack(I.ACT_FIELDS, wd, I.ACT_BYTES)
+            if x["op"] == I.OP_LOOP:
+                n = I.loop_count(x)
+                tot += (n - 1) * (prev_d + I.branch_wait(x)) + I.branch_wait(x)
+            else:
+                prev_d = I.dispatch_delay(x, {"t": 0})
+                tot += prev_d
+        return tot
+
+    @classmethod
+    def mark_fall_at(cls):
+        """the marker's fall, cycles after the unit's SHIFT IRIG (the SHIFT PPS's delay after D_FIRST)"""
+        x = I._unpack(I.ACT_FIELDS, cls.unit_words(cls.U)[1], I.ACT_BYTES)
+        return cls.D_FIRST + x["delay"]
+
+    @classmethod
+    def program(cls):
+        w = cls.unit_words(cls.U)
+        if cls.SHORT:                                    # run_irig's shortunit: the SHIFT PPS 10 cycles short
+            x = I._unpack(I.ACT_FIELDS, w[1], I.ACT_BYTES)
+            w[1] = I.act(I.OP_SHIFT, cls.PPS, 0, x["delay"] - 10, count=7)
+        # uo_out idles HIGH after the load: IRIG and 1PPS low first, the marker HIGH (its first fall is then
+        # unit 0's, whatever the idle), then the lock
+        return [I.act(I.OP_LEVEL, cls.IRIG, 0, 40), I.act(I.OP_LEVEL, cls.PPS, 0, 40),
+                I.act(I.OP_LEVEL, cls.MARK, 1, 40), I.act_arm(cls.REF, 1, 0)] + w
+
+    @classmethod
+    def image(cls):
+        lane0 = (cls.IRIG, I.PIN_NONE, 1, 40, 0, 80, 120, I.ORDER_LSB)
+        return T.image(cls.program(), lane0, used={cls.REF})
+
+    @classmethod
+    def table(cls):
+        """the routing table bytes {mode, pin} (bench_feed.tbyte's): IN 3, PP 9, PP 10, -, PP 8; the pacing
+        bit (7) on board pin 4 is bench_feed.pace_table's"""
+        t = [0] * 8
+        t[cls.BOARD_REF] = (1 << 4) | cls.REF
+        t[cls.BOARD_IRIG] = (2 << 4) | cls.IRIG
+        t[cls.BOARD_PPS] = (2 << 4) | cls.PPS
+        t[cls.BOARD_MARK] = (2 << 4) | cls.MARK
+        return t
+
+    @classmethod
+    def times(cls):
+        """the SECONDS frames' times: run_irig.TIME, then + 1 s each (carried into min / hour / day)"""
+        import run_irig as R
+        out, t = [], dict(R.TIME)
+        for _k in range(cls.SECONDS):
+            out.append(dict(t))
+            t["sec"] += 1
+            if t["sec"] == 60:
+                t["sec"], t["min"] = 0, t["min"] + 1
+                if t["min"] == 60:
+                    t["min"], t["hour"] = 0, t["hour"] + 1
+                    if t["hour"] == 24:
+                        t["hour"], t["day"] = 0, t["day"] + 1
+        return out
+
+    @classmethod
+    def want(cls):
+        """run_irig.decode's dict per frame (+ the SBS)"""
+        return [dict(t, sbs=t["hour"] * 3600 + t["min"] * 60 + t["sec"]) for t in cls.times()]
+
+    @classmethod
+    def stream(cls):
+        """(IRIG units, 1PPS units): the lead (symbols 98, 99 of the first second), SECONDS frames, PAD zeros"""
+        import run_irig as R
+        frames = [R.frame(t) for t in cls.times()]
+        if cls.BAD:
+            frames[0][10] = "1" if frames[0][10] == "0" else "0"        # run_irig's badframe: the minutes' units
+        irig = R.units(frames[0][98]) + R.units(frames[0][99]) + sum((R.units(x) for f in frames for x in f), [])
+        pps = [0] * cls.LEAD + ([1] * 100 + [0] * 900) * cls.SECONDS
+        if cls.TRUNC is not None:
+            irig, pps = irig[:cls.TRUNC], pps[:cls.TRUNC]
+        irig, pps = irig + [0] * cls.PAD, pps + [0] * cls.PAD
+        assert len(irig) == len(pps) and len(irig) % 4 == 0, (len(irig), len(pps))
+        return irig, pps
+
+    @classmethod
+    def feed_bytes(cls):
+        """two bits a unit (IRIG, 1PPS), LSB first, 4 units a byte (run_irig.feed_bytes' packing)"""
+        irig, pps = cls.stream()
+        bits = []
+        for a, b in zip(irig, pps):
+            bits += [a, b]
+        return [sum(bits[i + j] << j for j in range(8)) for i in range(0, len(bits), 8)]
+
+    @classmethod
+    def units(cls):
+        return len(cls.stream()[0])
+
+    @classmethod
+    def schedule(cls):
+        """THE EDGE-PACED FEED (bench_feed's 'F' entries: (offset, tag, byte, mark); offset = {N[23:12],
+        d[11:0]}, N = the marker's falls since the release, d = cycles after the N-th). -> (entries, problems)"""
+        b = cls.feed_bytes()
+        nu = 4 * len(b)
+        ents = [(3, 0, b[0], 0), (3 + cls.PUSH_CYC, 0, b[1], 0)]
+        for m in range(2, len(b)):
+            ents.append((((4 * m - 5) << 12) | cls.DPUSH, 0, b[m], 0))
+        ents.append((((nu - cls.END_BACK + 1) << 12) | cls.DMARK, 0, 0, 1))
+        p = []
+        nmax = max(e[0] >> 12 for e in ents)
+        if nmax > (1 << 12) - 2:
+            p.append("marker fall %d past the glue's 12-bit count (4,094)" % nmax)
+        if not 2 <= cls.DPUSH < cls.U - cls.mark_fall_at() - cls.PUSH_CYC:
+            p.append("DPUSH %d does not land the push inside its unit (fall at %d of %d)"
+                     % (cls.DPUSH, cls.mark_fall_at(), cls.U))
+        return ents, p
+
+    @classmethod
+    def ncyc(cls):
+        """the simulated run's dump: the reference edge, the units to the mark's, the hold, a margin"""
+        return cls.XPPS + (cls.units() - cls.END_BACK + 2) * cls.U + 1000
+
+    @classmethod
+    def run_s_max(cls):
+        """the bench once-run's longest wall time: <= 1 s for the Pico's first edge, the units, a margin
+        (bench.py run waits this long for the 'S' trailer: the PC gets nothing before it)"""
+        return round(1.0 + cls.units() * cls.U / 60e6 + 0.5, 2)
+
+    @classmethod
+    def decode_edges(cls, ref, irig, pps, mark, a0, b0, n, sr, chip_hz=60e6, ppm=100):
+        """THE CAPTURE'S IRIG-B JUDGE (capture_judge.j_irig; run_bench_core's irig arms run it on the sim dump
+        too). Each line (edges, first level) in samples at sr; `mark` may be None (not probed).
+          LOCK   the first IRIG pulse >= 1.5 units wide is the stream's first symbol (98, a '0'); every IRIG /
+                 1PPS pulse before it is the run's start-up (uo_out idles high after the load: dropped,
+                 counted). The reference's last rise before it: the lock latency, 0 < lat <= LAT_MAX + 2
+                 cycles + 1 sample.
+          IRIG   every pulse a whole number of units (2 / 5 / 8 -> '0' / '1' / 'P') within 1 sample + 2 cycles +
+                 `ppm` (the board's clock, clock.SOURCE_PPM) of it; every rise 10 units after the last; the
+                 frames (run_irig.decode at every P0 + Pr) == TIME, TIME + 1 s, ... (SECONDS of them).
+          1PPS   SECONDS whole pulses, each 100 units high, 1,000 units apart; each rise D_FIRST cycles after
+                 its frame's Pr rise (+- 1 sample + 2 cycles).
+          MARK   (if probed) every fall but the last (the run's end) one unit after the one before.
+        Information: the reference's period (the Pico), the chip's 1PPS against it (ppm). -> (problems, det)"""
+        import run_irig as R
+        us = cls.U * sr / chip_hz
+        cyc = lambda x: x / sr * chip_hz
+        tol = lambda x: 1 + 2 * sr / chip_hz + ppm * 1e-6 * x
+        p = []
+        pi = _edge_pulses(irig[0], irig[1], a0, b0)
+        first = next((k for k, (_r, w) in enumerate(pi) if w >= 1.5 * us), None)
+        if first is None:
+            return ["no IRIG pulse >= 1.5 units: the chip never locked (or IRIG is not on its probe)"], \
+                dict(irig_pulses=len(pi))
+        t_lock = pi[first][0]
+        startup = first
+        pi = pi[first:]
+        pp_all = _edge_pulses(pps[0], pps[1], a0, b0)
+        pp = [x for x in pp_all if x[0] >= t_lock]
+        sym = []
+        for r, w in pi:
+            k = int(round(w / us))
+            s = {2: "0", 5: "1", 8: "P"}.get(k, "?")
+            if (s == "?" or abs(w - k * us) > tol(w)) and len(p) < 4:
+                p.append("an IRIG pulse of %.1f cycles at %.3f ms: not 2 / 5 / 8 units of %d (+- %.1f)"
+                         % (cyc(w), r / sr * 1e3, cls.U, cyc(tol(w))))
+            sym.append(s)
+        rises = [r for r, _w in pi]
+        gaps = [y - x for x, y in zip(rises, rises[1:])]
+        badg = [g for g in gaps if abs(g - 10 * us) > tol(10 * us)]
+        if badg:
+            p.append("%d IRIG bit periods off 10 units (first %.1f cycles, want %d)" % (len(badg), cyc(badg[0]), 10 * cls.U))
+        got, pr_at, k = [], [], 1
+        while k < len(sym):
+            if sym[k] == "P" and sym[k - 1] == "P" and len(sym) - k >= 100:
+                dct, err = R.decode(sym[k - 1:k + 100])
+                got.append(dct if not err else err)
+                pr_at.append(rises[k])
+                k += 100
+            else:
+                k += 1
+        want = cls.want()
+        if got != want:
+            p.append("IRIG-B frames decode %s, want %s" % (got, want))
+        # 1PPS
+        whole = [(r, w) for r, w in pp]
+        bad_w = [w for _r, w in whole if abs(w - 100 * us) > tol(100 * us)]
+        if len(whole) < cls.SECONDS:
+            p.append("%d whole 1PPS pulses after the lock, want %d" % (len(whole), cls.SECONDS))
+        if bad_w:
+            p.append("1PPS high %.1f cycles, want %d (100 units)" % (cyc(bad_w[0]), 100 * cls.U))
+        prs = [r for r, _w in whole]
+        pg = [y - x for x, y in zip(prs, prs[1:])]
+        if any(abs(g - 1000 * us) > tol(1000 * us) for g in pg):
+            p.append("1PPS periods %s cycles, want %d" % ([round(cyc(g)) for g in pg], 1000 * cls.U))
+        offs = [cyc(x - y) for x, y in zip(prs, pr_at)]
+        if not offs or any(abs(o - cls.D_FIRST) > 2 + chip_hz / sr for o in offs):
+            p.append("1PPS rise - its frame's Pr rise = %s cycles, want %d (+- 2 + 1 sample)"
+                     % ([round(o, 1) for o in offs], cls.D_FIRST))
+        # the lock
+        rr = _edge_dirs(ref[0], ref[1], a0, b0, True)
+        before = [x for x in rr if x <= t_lock]
+        lat = cyc(t_lock - before[-1]) if before else None
+        if lat is None or not 0 < lat <= cls.LAT_MAX + 2 + chip_hz / sr:
+            p.append("lock latency %s cycles (the reference's rise -> the first IRIG rise), want 1..%d + 2 + 1 sample"
+                     % (None if lat is None else round(lat, 1), cls.LAT_MAX))
+        det = dict(frames=["%03d %02d:%02d:%02d" % (g["day"], g["hour"], g["min"], g["sec"]) if isinstance(g, dict)
+                           else g for g in got],
+                   symbols=len(sym), startup_pulses=startup, lock_latency_cycles=None if lat is None else round(lat, 1),
+                   pps_pulses=len(whole), pps_minus_pr_cycles=[round(o, 1) for o in offs],
+                   quantum_ns=round(1e9 / sr, 2))
+        if pg:
+            det["pps_period_cycles"] = round(cyc(sum(pg) / len(pg)), 1)
+        rg = [y - x for x, y in zip(rr, rr[1:]) if x >= t_lock - 2 * sr]
+        if rg and pg:
+            rp = sum(rg) / len(rg)
+            det.update(ref_period_s=round(rp / sr, 7),
+                       chip_pps_vs_ref_ppm=round((sum(pg) / len(pg) / rp - 1) * 1e6, 2))
+        if mark is not None:
+            mf = [x for x in _edge_dirs(mark[0], mark[1], a0, b0, False) if x >= t_lock]
+            mg = [y - x for x, y in zip(mf, mf[1:])][:-1]
+            badm = [g for g in mg if abs(g - us) > tol(us)]
+            det["marker_falls"] = len(mf)
+            if badm:
+                p.append("%d marker periods off one unit (first %.1f cycles, want %d)" % (len(badm), cyc(badm[0]), cls.U))
+        return p, det
+
+
+class IrigBSim(IrigB):
+    """(12-25) the sim arm's program: IrigB at U = 300 (run_irig's U_SHORT), ONE frame (lead + 1,000 units +
+    PAD), the same engine words (the 3-word split), the same schedule shape (keyed to the marker's falls,
+    not to U)"""
+    NAME = "bench_irig_sim.hex"
+    U = 300
+    SECONDS = 1
+
+
+class IrigBShort(IrigBSim):
+    """(12-25) MUST-FIRE: every unit 10 cycles short (run_irig's shortunit, at U = 300): the pulses and the
+    bit periods are off their units -- both frame judges red"""
+    NAME = "bench_irig_short.hex"
+    SHORT = True
+
+
+class IrigBBad(IrigBSim):
+    """(12-25) MUST-FIRE: the frame's minutes units bit flipped in the feed (run_irig's badframe): the decoders
+    read 12:35:56 -- both red"""
+    NAME = "bench_irig_bad.hex"
+    BAD = True
+
+
+class IrigBReal(IrigB):
+    """(12-25) the REAL-RATE sim arm: IrigB's own image (U = 60,000), the stream's first TRUNC = 8 units
+    (symbol 98: IRIG high 2 units) + PAD: the 1 ms unit exact in cycles (the marker's falls 60,000 apart,
+    the first IRIG pulse 120,000), the lock latency. ~11 units = 0.66 M cycles"""
+    NAME = "bench_irig_real.hex"
+    TRUNC = 8
+
+
+PROGRAMS = {"window": WindowPeer, "uartrec": UartRec, "usb": UsbPins, "spitgt": SpiTarget, "spitgt_1m": SpiTarget1M, "spitgt_m1": SpiTargetM1, "spitgt_m1_1m": SpiTargetM1_1M, "spitgt_m2": SpiTargetM2, "spitgt_m3": SpiTargetM3, "b3b": B3bBench, "dshot600": DShot600, "servo": ServoPwm, "ws2812": Ws2812, "ws2812_sk": Ws2812Sk6812, "ws2812_dark": Ws2812Dark, "clockout": ClockOut, "ina233": Ina233, "rs485": Rs485, "can_ack": CanAck, "uartrx": UartRx, "nec_carrier_full": NecCarrierFull, "nec_rx": NecReceive, "i2s_tone": I2STone, "w25q": W25QData, "w25q_m3": W25QDataM3, "spiflash_m3": SpiFlashM3, "spifram": SpiFramRS64V, "i2cfram": I2CFram, "ds18b20": OneWireDS18B20, "lan8720": MdioLAN8720,
+            # (12-25) Manchester TX (capture_judge.j_manch picks H by the program)
+            "manch10": Manch10, "manch1": Manch1, "manch_thomas": ManchThomas, "manch_skew": ManchSkew,
+            # (12-25) IRIG-B + 1PPS (capture_judge.j_irig picks U / SECONDS by the program)
+            "irig": IrigB, "irig_sim": IrigBSim, "irig_real": IrigBReal, "irig_short": IrigBShort, "irig_bad": IrigBBad}

@@ -327,6 +327,27 @@ def _programs():
                          t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(BP.DShot600.feed()),
                          table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[],
                          loop=dict(n=2, period=BP.DShot600.PERIOD, lag=0)),
+        # (12-25) MANCHESTER TX, IEEE 802.3 (bench_progs.Manch10 / Manch1): run_manch's image unchanged, A =
+        # uo_out[1] (9) -> J11 A20 (1), B = uo_out[2] (10) -> AA20 (2), both PP (10BASE-T's pins); LOOPED: 8
+        # bytes a frame, recorded over FRAMES_REC frames on tb_t0 (PEER 8: no peer, the pops are the chip's
+        # own), the loop point and the period MEASURED. manch_thomas / manch_skew: the must-fires' images
+        **{n: manch_entry(M) for n, M in (("manch10", BP.Manch10), ("manch1", BP.Manch1),
+                                          ("manch_thomas", BP.ManchThomas), ("manch_skew", BP.ManchSkew))},
+        # (12-25) IRIG-B + 1PPS LOCKED TO A REFERENCE PPS (bench_progs.IrigB): an ANALYTIC, EDGE-PACED schedule
+        # (`paced`: computed, not recorded -- the lock comes whenever the reference does, so the pushes are
+        # keyed to the chip's own unit marker's falls on board pin 4, table bit 7). Ref PPS -> J11 B20 (0) ->
+        # uio[3] IN; IRIG uo_out[1] -> J11 A20 (1), 1PPS uo_out[2] -> AA20 (2), marker uo_out[0] -> AB18 (4), PP.
+        # "irig" = the bench's (U = 60,000, 3 frames: not simulable, 181 M cycles); the arms run irig_sim
+        # (U = 300, one frame), irig_real (U = 60,000, the first 8 units) and the must-fires irig_short /
+        # irig_bad, all on PEER 25 (the reference PPS: +XPPS after the release; irig_sim adds a second edge
+        # mid-frame that the one-time lock must ignore)
+        **{n: irig_entry(C, plus) for n, C, plus in (
+            ("irig", BP.IrigB, ["+PEER=25", "+XPPS=%d" % BP.IrigB.XPPS]),
+            ("irig_sim", BP.IrigBSim, ["+PEER=25", "+XPPS=%d" % BP.IrigB.XPPS, "+PPSN=2",
+                                        "+PPSPER=%d" % (500 * BP.IrigBSim.U)]),
+            ("irig_real", BP.IrigBReal, ["+PEER=25", "+XPPS=%d" % BP.IrigB.XPPS]),
+            ("irig_short", BP.IrigBShort, ["+PEER=25", "+XPPS=%d" % BP.IrigB.XPPS]),
+            ("irig_bad", BP.IrigBBad, ["+PEER=25", "+XPPS=%d" % BP.IrigB.XPPS]))},
         # (12-19) B27 DMX512 to a real PAR light, LOOPED (bench_progs.DmxLight): run_dmx's image,
         # uo_out[1] (9) -> J11 A20 (1) PP into the MAX3485's DI; one 513-slot frame (a 171-byte
         # pattern x 3) recorded over 3 frames, the loop point and the period MEASURED (period None)
@@ -486,6 +507,24 @@ def ws2812_entry(W):
                                      "+FEEDHEX=%s" % _hexfeed(tmp, "ws_%s_feed.hex" % W.NAME.split(".")[0],
                                                               W.feed())],
                 table=[0, tbyte(PP, 9), 0, 0, 0, 0, 0, 0], bench_plus=[])
+
+
+def manch_entry(M):
+    """(12-25) a Manchester program's entry (bench_progs.Manch10 or a subclass): run_manch.image(H, VARIANT),
+    the 8-byte frame (run_manch.FEED) cycled by tb_t0's host_feed.vh, LOOPED with the body lagged M.LAG"""
+    return dict(gen=M.GEN, name=M.NAME, image=M.image, ncyc=M.FRAMES_REC * M.frame_cycles(),
+                t0_plus=lambda tmp: ["+PEER=8"] + T.feed_args(M.feed()),
+                table=[0, tbyte(PP, 9), tbyte(PP, 10), 0, 0, 0, 0, 0], bench_plus=[],
+                loop=dict(n=len(M.feed()), period=None, lag=M.LAG))
+
+
+def irig_entry(C, plus):
+    """(12-25) an IRIG-B program's entry (bench_progs.IrigB or a subclass): its image, its analytic edge-paced
+    schedule (C.schedule: offsets {N, d} on the marker's falls), the table (C.table) + the pacing bit on board
+    pin 4 (derive's `paced` branch), the dump's length C.ncyc(), the bench once-run's wall-time bound"""
+    return dict(gen=C.GEN, name=C.NAME, image=C.image, paced=C.schedule, ncyc=C.ncyc(), table=C.table(),
+                pace=dict(board_pin=C.BOARD_MARK, chip_pin=C.MARK), bench_plus=list(plus),
+                run_s_max=C.run_s_max())
 
 
 def dmx_entry(L, name):
@@ -1017,6 +1056,13 @@ def derive(prog, tmp, vvp=None):
                  raw_pushes=phs[0]["raw_pushes"], data_slots=[], data_pos=None,
                  phases=phs, wait_s=P["wait_s"], rxmap=phs[0]["rxmap"])
         return d
+    if "paced" in P:                     # (12-25) an ANALYTIC EDGE-PACED schedule (IRIG-B: offsets {N, d})
+        img = T.write(P["gen"], tmp, P["name"], P["image"]())
+        entries, pp = P["paced"]()
+        return dict(img=img, entries=entries, problems=problems(entries) + pp, ncyc=P["ncyc"],
+                    table=pace_table(P["table"], P["pace"]), bench_plus=P["bench_plus"], direct_rx=[],
+                    direct_out="", vvp=vvp, lag=0, raw_pushes=[], data_slots=[], data_pos=None,
+                    loop_point=None, pace=dict(P["pace"]), run_s_max=P.get("run_s_max"))
     if "analytic" in P:                  # a schedule computed, not recorded (a peer-paced program)
         img = T.write(P["gen"], tmp, P["name"], P["image"]())
         pushes, end = P["analytic"]()

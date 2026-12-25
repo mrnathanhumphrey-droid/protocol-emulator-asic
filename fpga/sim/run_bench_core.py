@@ -64,6 +64,21 @@ ARMS
   b3b_early / b3b_mode3  MUST-FIRES (arms): pushes before the room -> TX-full; the Pico in mode 3 -> MISO.
   m2_img0 / m3_img1  MUST-FIRES (arms): the wrong-CPOL image (spitgt's mode 0 / spitgt_m1's mode 1) under
                the mode-2 / mode-3 master, judged as m2 / m3 -> MARGIN red.
+  MANCHESTER TX, IEEE 802.3 (12-25, bench_progs.Manch10 / Manch1; SLOW set): run_manch's image unchanged, A ->
+               J11 A20, B -> AA20 (PP), LOOPED (8 bytes a frame, period measured), no peer.
+  manch10 / manch1  h = 3 / 30: run_manch.decoder_judge (>= 2 frames == D5 DE AD BE, B == ~A) + (h = 30)
+               sigrok `ook` + capture_judge.j_manch (the bench's capture judge) on the same dump.
+  manch_thomas / manch_skew  MUST-FIRES (arms): run_manch's `thomas` (h = 3) / `skew` (h = 30) images -> BOTH
+               decoders red (the arm passes only then).
+  IRIG-B (B00x) + 1PPS LOCKED ONCE TO A REFERENCE PPS (12-25, bench_progs.IrigB*; SLOW set): an analytic
+               EDGE-PACED feed keyed to the chip's own unit marker (uo_out[0] -> AB18, table bit 7); ref PPS =
+               PEER 25 on J11 B20 -> uio[3]; IRIG -> J11 A20, 1PPS -> AA20.
+  irig_sim     U = 300, one frame (+ a second reference edge mid-frame: the lock is one-time):
+               run_irig.frame_judge + sigrok pwm + capture_judge.j_irig (lock latency, 1PPS - Pr = 20 cycles).
+  irig_real    the bench image (U = 60,000), its first 8 units: IRIG 120,000 cycles, the marker 60,000 a fall,
+               the lock latency.
+  irig_short / irig_bad  MUST-FIRES (arms): every unit 10 cycles short / the minutes' BCD wrong in the feed ->
+               frame_judge AND the capture judge red.
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -985,6 +1000,142 @@ def dshot_judge(res, d, dump, tmp):
     return p
 
 
+#: (12-25) the Manchester arms: arm -> its bench_progs class (manch_thomas / manch_skew: MUST-FIRES)
+MANCH_ARMS = {"manch10": BP.Manch10, "manch1": BP.Manch1, "manch_thomas": BP.ManchThomas,
+              "manch_skew": BP.ManchSkew}
+MANCH_MF = ("manch_thomas", "manch_skew")
+
+
+def manch_wire(dump, name):
+    """the bench dump -> capture_judge.j_manch (the capture's own judge) on board pins 1 (A) and 2 (B)"""
+    import numpy as np
+    import capture_judge as CJ
+    ed = {b: (np.array(ts, np.int64), l0) for b, (ts, l0) in BP.spitgt_dump_edges(dump, {1: 1, 2: 2}).items()}
+    n = os.path.getsize(dump)
+    cfg = dict(program=name, table=[["OFF", 0], ["PP", 9], ["PP", 10]] + [["OFF", 0]] * 5)
+    return CJ.j_manch(CJ.CHIP_HZ, ed, 0, n - 1, n, cfg)
+
+
+def manch_judge_for(name):
+    M = MANCH_ARMS[name]
+    must_fire = name in MANCH_MF
+
+    def judge(res, d, dump, tmp):
+        """(12-25) MANCHESTER TX looped, on the routed pins (A = J11 A20 = bit 1, B = AA20 = bit 2: run_manch's
+        own dump layout): run_manch.decoder_judge (>= 2 frames == D5 DE AD BE, B == ~A), at 1 Mb/s also
+        run_manch.sigrok_judge (`ook`, invert=yes), and capture_judge.j_manch (the bench's capture judge) on
+        the same dump. A MUST-FIRE (manch_thomas / manch_skew) passes only if BOTH decoders are red."""
+        import run_manch as RM
+        j = remap(dump, os.path.join(tmp, "%s.bin" % name), {1: 1, 2: 2})
+        p = RM.decoder_judge(j, M.H)
+        frames, _bp, _err = RM.decode(j, M.H)
+        print("    run_manch decoder (h = %d): %s" % (M.H, [None if f is None else " ".join("%02X" % x for x in f)
+                                                         for f in (frames or [])[:4]]))
+        if M.H == 30 and not must_fire:
+            sp, lines = RM.sigrok_judge(j)
+            print("    sigrok ook (invert=yes): %s" % "; ".join(lines[:1]))
+            p += sp
+        wp, wd = manch_wire(dump, name)
+        print("    wire (capture_judge.j_manch): %s %s" % (wd, wp or "ok"))
+        if must_fire:
+            print("    must-fire: run_manch %s, capture decoder %s" % ("RED" if p else "green", "RED" if wp else "green"))
+            if p and wp:
+                return []
+            return ["MUST-FIRE SURVIVED: %s passed" % ("run_manch's decoder" if not p else "the capture decoder")]
+        return p + ["wire: " + x for x in wp]
+    return judge
+
+
+#: (12-25) the IRIG-B arms (bench_progs.IrigB*; the bench's own "irig" -- U = 60,000, 3 frames, 181 M cycles --
+#: is exported, not simulated: irig_real runs its image's real 1 ms unit, irig_sim its schedule's shape)
+IRIG_ARMS = {"irig_sim": BP.IrigBSim, "irig_real": BP.IrigBReal, "irig_short": BP.IrigBShort,
+             "irig_bad": BP.IrigBBad}
+IRIG_MF = ("irig_short", "irig_bad")
+IRIG_PINS = {0: 0, 1: 1, 2: 2, 4: 4}                 # ref, IRIG, 1PPS, the marker (board pins)
+
+
+def irig_cfg(name):
+    """the arm's config in bench.py's export form (capture_judge's _pin reads the table)"""
+    tb = BP.IrigB.table()
+    return dict(program=name, table=[[("OFF", "IN", "PP", "OD")[(b >> 4) & 3], b & 0xF] for b in tb])
+
+
+def irig_wire(dump, name):
+    """the bench dump -> capture_judge.j_irig (the capture's own judge) on board pins 0, 1, 2, 4"""
+    import numpy as np
+    import capture_judge as CJ
+    ed = {b: (np.array(ts, np.int64), l0) for b, (ts, l0) in BP.spitgt_dump_edges(dump, IRIG_PINS).items()}
+    n = os.path.getsize(dump)
+    return CJ.j_irig(CJ.CHIP_HZ, ed, 0, n - 1, n, irig_cfg(name))
+
+
+def irig_real_judge(res, d, dump, tmp):
+    """(12-25) THE REAL 1 ms UNIT (bench_progs.IrigBReal: IrigB's image, U = 60,000, the stream's first 8 units):
+    the first IRIG pulse (symbol 98, a '0') exactly 2 U = 120,000 cycles +- JITTER; the marker's falls after the
+    lock exactly U apart (+- JITTER; the last, the run's end, not judged), >= 8; the lock latency 1..LAT_MAX + 2
+    cycles (the reference's rise -> the first IRIG rise, both on board pins); no 1PPS pulse (8 units of zeros)"""
+    C = BP.IrigBReal
+    ed = BP.spitgt_dump_edges(dump, IRIG_PINS)
+    n = os.path.getsize(dump)
+    pi = BP._edge_pulses(ed[1][0], ed[1][1], 0, n)
+    p = []
+    if not pi or abs(pi[0][1] - 2 * C.U) > C.JITTER:
+        p.append("IRIG pulses %s, want the first %d +- %d cycles" % (pi[:2], 2 * C.U, C.JITTER))
+    t0 = pi[0][0] if pi else 0
+    mf = [x for x in BP._edge_dirs(ed[4][0], ed[4][1], 0, n, False) if x >= t0]
+    mg = [y - x for x, y in zip(mf, mf[1:])][:-1]
+    if len(mg) < 7 or any(abs(g - C.U) > C.JITTER for g in mg):
+        p.append("marker periods %s, want >= 7 of exactly %d +- %d" % (sorted(set(mg)), C.U, C.JITTER))
+    rr = [x for x in BP._edge_dirs(ed[0][0], ed[0][1], 0, n, True) if x <= t0]
+    lat = (t0 - rr[-1]) if (rr and pi) else None
+    if lat is None or not 0 < lat <= C.LAT_MAX + 2:
+        p.append("lock latency %s cycles, want 1..%d" % (lat, C.LAT_MAX + 2))
+    pp = [x for x in BP._edge_pulses(ed[2][0], ed[2][1], 0, n) if x[0] >= t0]
+    if pp:
+        p.append("a 1PPS pulse %s in the first 8 units (want none)" % (pp[:1],))
+    print("    IRIG real unit: first pulse %s, marker periods %s (%d falls), lock latency %s cycles"
+          % (pi[:1], sorted(set(mg)), len(mf), lat))
+    return p
+
+
+def irig_judge_for(name):
+    C = IRIG_ARMS[name]
+    must_fire = name in IRIG_MF
+
+    def judge(res, d, dump, tmp):
+        """(12-25) IRIG-B + 1PPS on the routed pins, remapped to run_irig's PEER 7 layout (bit 0 IRIG = J11 A20,
+        bit 1 1PPS = AA20, bit 2 the reference = J11 B20): run_irig.frame_judge (one frame == day 340
+        12:34:56 year 26 SBS 45,296, every pulse a whole unit, the bit period 10 units, 1PPS 100 units high),
+        sigrok `pwm` (run_irig.pwm_judge: 20 / 50 / 80 % duty), and capture_judge.j_irig (the bench's capture
+        judge: + the lock latency, the 1PPS 20 cycles after the Pr edge, the marker one unit a fall) on the same
+        dump. irig_real: irig_real_judge. A MUST-FIRE (irig_short / irig_bad) passes only if frame_judge AND
+        the capture judge are both red."""
+        import run_irig as R
+        if name == "irig_real":
+            return irig_real_judge(res, d, dump, tmp)
+        xp = re.search(r"^XPPS (\d+)$", res["out"], re.M)
+        print("    reference PPS (PEER 25) rises at %s" % (", ".join(re.findall(r"^XPPS (\d+)$", res["out"], re.M)) or "-"))
+        j = remap(dump, os.path.join(tmp, "%s.bin" % name), {0: 1, 1: 2, 2: 0})
+        fp, got, _sym = R.frame_judge(j, C.U)
+        print("    run_irig frame_judge: decoded %s %s" % (got, fp[:2] or "ok"))
+        p = list(fp)
+        if not must_fire:
+            sp, duty = R.pwm_judge(j)
+            print("    sigrok pwm duty counts: %s" % duty)
+            p += sp
+        wp, wd = irig_wire(dump, name)
+        print("    wire (capture_judge.j_irig): %s %s" % (wd, wp or "ok"))
+        if must_fire:
+            print("    must-fire: frame_judge %s, capture judge %s" % ("RED" if fp else "green", "RED" if wp else "green"))
+            if fp and wp:
+                return []
+            return ["MUST-FIRE SURVIVED: %s passed" % ("run_irig.frame_judge" if not fp else "the capture judge")]
+        if not xp:
+            p.append("no XPPS line: PEER 25 never raised the reference")
+        return p + ["wire: " + x for x in wp]
+    return judge
+
+
 def servo_judge(res, d, dump, tmp):
     """ESC / servo PWM looped: every high pulse PULSE_US (60,000 cycles) +- 2, rising edges 20 ms
     (1,200,000 cycles) +- 2 apart, >= 2 pulses"""
@@ -1669,6 +1820,8 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
              "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
+             **{n: manch_judge_for(n) for n in MANCH_ARMS},
+             **{n: irig_judge_for(n) for n in IRIG_ARMS},
              **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()},
              **{n: av_judge_for(L, n) for n, L in BP.AV_SET.items()},
              "av_loose": av_judge_for(BP.AvDemo, "av_loose", must_fire=True), "servo": servo_judge,
@@ -1705,7 +1858,12 @@ SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds1
              # (12-23) B3b on the bench: a recording pass + ~7 ms runs
              "b3b", *B3B_MF,
              # (12-22) HW-3 M1: 3 loop passes of 200,000 cycles through the glue; the chip-side proof
-             "usb_desc8", "usb_desc8_host"]
+             "usb_desc8", "usb_desc8_host",
+             # (12-25) Manchester TX (10 / 1 Mb/s) + its two must-fires: short arms, kept out of FAST so
+             # the fast gate's set is unchanged
+             *MANCH_ARMS,
+             # (12-25) IRIG-B: one frame at U = 300 (~0.31 M cycles), the real unit (~0.72 M), 2 must-fires
+             *IRIG_ARMS]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]
 
 

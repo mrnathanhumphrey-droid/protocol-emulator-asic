@@ -1414,6 +1414,127 @@ SHEETS["loop_ws2812"] = dict(
           "order is a FAIL on camera, whatever the record says. Agent 2 reads the colours from the "
           "footage / a phone photo.")
 
+# (12-25) B28 MANCHESTER TX (bench_progs.Manch10 / Manch1): NO part -- the chip's two pins straight to the
+# DSLogic; the 10BASE-T pins (J11 A20 = A, sniffer CLK = B), no resistors (nothing is driven but the probes)
+_MANCH_GRAB = [
+    ("**3** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
+     "J11 pin 1 (GND), J11 pin 4 (A20 = line A) and the sniffer CLK (AA20 = line B) to their rows"),
+    ("DSLogic, probe leads **0** and **1** + its GND lead", "the logic analyser on USB, DSView open",
+     "THE JUDGE: the frames are decoded off these two probes (there is no part on the line)"),
+]
+
+
+def _manch_setup(prog, rate, depth):
+    cap = "fpga/bench/switchboard/captures/%s_<date>_hwsb5.dsl" % prog
+    rec = "fpga/bench/switchboard/records/%s_<date>_hwsb5.json" % prog
+    return dict(
+        fmt="from_to",
+        rows=[(26, "line A: J11 A20's jumper + DSLogic probe 0"),
+              (32, "line B: the sniffer CLK's jumper + DSLogic probe 1"),
+              (38, "GND: J11 pin 1's jumper + the DSLogic's GND lead")],
+        wires=[("J1", 38, "GND (the DSLogic's only)"), (1, 26, "line A (nothing but probe 0)"),
+               (2, 32, "line B (nothing but probe 1)")],
+        extra=[],
+        probes=[(0, 26), (1, 32), ("GND", 38)],
+        dslogic=["Rate **%s**, depth **%s**" % (rate, depth),
+                 "Trigger: **probe 0 RISING**, pre-trigger 10 %; arm it BEFORE the run (the loop runs 10 s: any "
+                 "window of it holds dozens of frames)"],
+        dsview="see the DSLogic block",
+        steps=["DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**",
+               RUN(prog, "_hwsb5", opts=" --seconds 10", port="COM9") + " -- a LOOP config, 10 s; it ends "
+               "`BENCH-RUN: PENDING-CAPTURE` (the chip side passed; PASS needs the capture)",
+               "DSView: **save** the capture as `%s` (the .dsl only)" % cap],
+        capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py "
+                     "%s fpga/bench/switchboard/progs/%s/config.json --record %s` -- it must print "
+                     "`CAPTURE-JUDGE %s: ... PASS` (every whole frame D5 DE AD BE, B = NOT A) and the record's verdict "
+                     "becomes PASS (or FAIL)." % (cap, prog, rec, prog))
+
+
+SHEETS["manch10"] = dict(
+    test="B28 Manchester (IEEE 802.3) TX at 10 Mb/s: the symbol generator's Manchester path, A / B differential, "
+         "LOOPED (new, 12-25)",
+    part="NO part: the chip's line A (J11 A20) and line B (the sniffer CLK, AA20) straight to the DSLogic",
+    grab=_MANCH_GRAB,
+    change="a CLEAR board (§8), then the 3 jumpers below. The same two board pins as B8 10BASE-T (J11 A20, the "
+           "sniffer CLK) -- WITHOUT the 220 ohm resistors and the MagJack: nothing on the lines but the probes.",
+    setups=[_manch_setup("manch10", "250 MHz", "1M samples (4 ms; about 90 frames)")],
+    power="none (the DSLogic on USB only)",
+    pullups="none",
+    checks=["S4: J11 pin 1 (GND) at the board EDGE, pin 4 (A20) the inner one -- the GND jumper on pin 1"],
+    notes="test/run_manch.py's image UNCHANGED at h = 3 cycles a half-bit (50 ns: 10 Mb/s, 10BASE-T's rate; "
+          "12.5 samples at 250 MHz, as B8): the frame 55 55 55 55 D5 DE AD BE, LSB first, 802.3 (a 1 = low then "
+          "high at mid-bit), B = NOT A every cycle, a 2,000-cycle gap (both low) between frames. Capture judge: "
+          "capture_judge `manch10` (bench_progs.Manch10.decode_edges).")
+
+SHEETS["manch1"] = dict(
+    SHEETS["manch10"],
+    test="B28b Manchester (IEEE 802.3) TX at 1 Mb/s, LOOPED (new, 12-25)",
+    change="**NONE** from B28 `manch10` (same 3 jumpers, same probes). Only the program differs: h = 30 cycles "
+           "a half-bit (500 ns).",
+    setups=[_manch_setup("manch1", "100 MHz", "1M samples (10 ms; about 100 frames)")],
+    notes="test/run_manch.py's image UNCHANGED at h = 30 (1 Mb/s): the same frame, pins and judge (capture_judge "
+          "`manch1`); its sim arm also passes sigrok's `ook` decoder.")
+
+# (12-25) B29 IRIG-B + 1PPS LOCKED TO THE PICO'S PPS (bench_progs.IrigB): the Pico 2 = the reference PPS on GP15
+# (LEFT row 21, as pulse_sweep.py) through 330 ohm into J11 B20; the chip's three outputs to the DSLogic only
+_IRIG_CAP = "fpga/bench/switchboard/captures/irig_<date>_hwsb5.dsl"
+_IRIG_REC = "fpga/bench/switchboard/records/irig_<date>_hwsb5.json"
+SHEETS["irig"] = dict(
+    test="B29 IRIG-B (B00x, DC level shift) + 1PPS from the chip, locked ONCE to the Pico's PPS (new, 12-25)",
+    part="the Pico 2 (fpga/bench/pico/pps_source.py: a free-running 1 PPS, 100 ms high, on GP15 = Pico pin 20, "
+         "LEFT side) as the reference -- a GPS receiver's PPS stood in for; one 330 ohm; the chip's IRIG-B, 1PPS "
+         "and unit-marker lines to the DSLogic only",
+    grab=[("Pico 2 on the breadboard (rows 2-21, pin 1 in row 2) + its USB lead", "the reference PPS (COM4)",
+           "pps_source.py drives GP15 (pin 20, LEFT row 21)"),
+          ("**1** x 330 ohm resistor", "read by the meter: **330 ohm**", "the reference's series resistor, LEFT row 21 "
+           "(Pico GP15) to row 25"),
+          ("**5** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
+           "J11 pin 1 (GND), J11 pin 3 (B20), J11 pin 4 (A20), the sniffer CLK (AA20), the sniffer DAT0 (AB18)"),
+          ("DSLogic, probe leads **0-3** + its GND lead", "the logic analyser on USB, DSView open",
+           "THE JUDGE: the frames, the 1PPS and the lock are decoded off these four probes")],
+    change="a CLEAR board (§8), then the table below. Nothing but the probes on J11 A20, the sniffer CLK and the "
+           "sniffer DAT0 (the chip drives them; DAT0 is the glue's pacing pin: no load on it).",
+    setups=[dict(
+        fmt="from_to",
+        rows=[(25, "the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's "
+                   "jumper + DSLogic probe 0"),
+              (30, "IRIG-B out: J11 A20's jumper + DSLogic probe 1"),
+              (33, "1PPS out: the sniffer CLK's jumper + DSLogic probe 2"),
+              (36, "the unit marker (1 ms, the feed's pacing pin): the sniffer DAT0's jumper + DSLogic probe 3")],
+        wires=[("J1", P(18), "Pico GND (pin 18)"), (0, 25, "the reference PPS in (330 ohm -> Pico GP15)"),
+               (1, 30, "IRIG-B (nothing but probe 1)"), (2, 33, "1PPS (nothing but probe 2)"),
+               (4, 36, "the unit marker (nothing but probe 3)")],
+        extra=[("330 ohm", P(20), 25, "the reference's series resistor (GP15)")],
+        probes=[(0, 25), (1, 30), (2, 33), (3, 36), ("GND", P(18))],
+        dslogic=["Rate **10 MHz**, depth **50M samples** (5 s; the run is <= 1 s waiting for the Pico's edge + "
+                 "about 3.03 s of frames), probes 0-3",
+                 "Trigger: **probe 1 (IRIG-B) RISING**, pre-trigger 10 %; arm it BEFORE the run (the chip's start-up "
+                 "pulse at the release triggers it)"],
+        dsview="see the DSLogic block",
+        steps=[CP("pps_source"),
+               "start the Pico FIRST: " + EXEC("import pps_source; pps_source.main(60)")
+               + " -- a rising edge every 1 s for 60 s",
+               "DSView: the settings above, then **Start**; wait until it shows **waiting for trigger**",
+               SECOND + RUN("irig", "_hwsb5", port="COM9") + " -- a ONCE-run of about 4 s (the chip waits at its "
+               "lock for the Pico's next edge, then sends 3 seconds of frames); it ends `BENCH-RUN: PENDING-CAPTURE` "
+               "(the chip side passed; PASS needs the capture). No 'S' trailer = the Pico was not running: start it, "
+               "run again",
+               "DSView: **save** the capture as `%s` (the .dsl only)" % _IRIG_CAP],
+        capture_line="- **Capture judge -- MANDATORY (the record's PASS)**: `python fpga/host/capture_judge.py "
+                     "%s fpga/bench/switchboard/progs/irig/config.json --record %s` -- it must print "
+                     "`CAPTURE-JUDGE irig: ... PASS` (3 frames 340 12:34:56 / :57 / :58, 3 PPS pulses, the lock "
+                     "latency) and the record's verdict becomes PASS (or FAIL)." % (_IRIG_CAP, _IRIG_REC))],
+    power="the Pico from USB; Pico GND (pin 18, LEFT row 19) <- J11 pin 1",
+    pullups="none (the pads' pull-down holds the reference LOW until the Pico drives it, as a PPS idles)",
+    checks=["S1: the Pico's 3V3 (pin 36, RIGHT row 6) in no row",
+            "the 330 ohm's Pico leg in LEFT row 21 (GP15), not RIGHT row 21 (GP16)"],
+    notes="bench_progs.IrigB: run_irig's engine and frame (IRIG Standard 200, B00x: a bit = 10 ms, high 2 / 5 / 8 ms "
+          "= 0 / 1 / P; the 1PPS 100 ms high, 20 cycles after each frame's Pr edge), the unit 60,000 cycles exactly, "
+          "locked ONCE (later Pico edges are ignored: the capture judge reports the chip's 1PPS drift against them, "
+          "board vs Pico crystal, ppm). The feed is EDGE-PACED on the chip's own 1 ms marker (sniffer DAT0): the "
+          "glue's 24-bit offsets (279.6 ms) cannot hold 3 s time-paced, and the lock comes whenever the Pico's "
+          "edge does. 757 feed entries + the mark.")
+
 
 # ------------------------------------------------------------------------------------------------
 def load(prog):
