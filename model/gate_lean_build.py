@@ -580,7 +580,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # DStarB0Prem: DStarB0's hbr1 (batch pick rule) and hsq0 (owed-word accounting)
        "winq_runBT6", "hbr1_of_pick", "hsq0_of_owe",
        # K6TrajP (re-host R3, steps a-b): the RTL-side step / stretch as a trajectory for a quiet lane
-       "agree_stepBPR6W", "trajY_runBPR6W")
+       "agree_stepBPR6W", "trajY_runBPR6W",
+       # GapRunT1 (re-host R3 c): GapRunT from a start of any nonzero word count (plain edge keeps 1-3)
+       "pending_bound_gapT1", "head_late_gapT1", "head_of_cert1",
+       # K6PlainP (re-host R3 c): the restart at a plain ARM's edge on the RTL-side run + start terms
+       "stP_sel", "stP_actv", "head_stayP", "held_pos_of_head", "head_plain_edge1", "runP_ts_plain",
+       "head_after_plain_edgeP", "plain_start_terms", "head_after_plain_edge_certR")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
