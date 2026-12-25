@@ -487,6 +487,10 @@ CONFIG = {
     # program. It is swept because its lane 1 is the only push-pull clocked
     # receive on a `uio` clock -- the K = 1 arm of silicon fix #3b's capture
     # slot, which no other swept image reaches (the coverage gate found it).
+    # ⛔ 12-24 (Nate, a2/dstar): probe_cov_pindiv.hex is UNCERTIFIED under the slot charge
+    # (model/branch_budget.json: lane 0 no lateness certificate at B = 16, slot charge 16;
+    # K6SlotCount.slot_issues_le with Phi). The arm still runs with its pyRTA A2 gap bound
+    # (test/clocked_a2_bounds.json, unchanged: a different claim); no branch-1 J is quoted for it.
     "tb_cktx": {
         "srcs": [],
         # ⭐ RULING CE1 / CE2: `cemodes` runs both new lane mode bits, so the

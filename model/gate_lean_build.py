@@ -537,7 +537,94 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # untimed_not_pri)
        "endsT_notmo_false", "hut_of_edgeFirst", "untimed_unnamed", "untimed_not_pri",
        "pickZ_endsT", "pickZ_spaceA_t", "disarmAU_t", "closeA_joint_rel_t", "wb_closeA_D_rel_t",
-       "head_rel_K6_t", "closeA_joint_usb_t", "wb_closeA_D_usb_t", "head_usb_K6_t")
+       "head_rel_K6_t", "closeA_joint_usb_t", "wb_closeA_D_usb_t", "head_usb_K6_t",
+       # a2/dstar (12-24): K6Edf (the decision count by EDF) and DStarK6 (D* on v2)
+       "dec_span_edf", "decOther_edf", "hMw_edf", "hMp_edf", "wb_bound_relALw",
+       "wb_bound_tmoALw", "wb_stepAUw", "pick_boundAUw", "closeA_joint_rel_w",
+       "closeA_joint_rel_edf", "wb_closeA_D_rel_edf", "head_rel_K6_edf",
+       "certCR_on_time", "certCR_two_part", "two_part_at_dstar", "two_part_tight",
+       "edf_sched_sat", "dstar_k6", "dstar20_k6",
+       # DStarB0: the budget B = 0 proved on a plain program
+       "chargeB_zero", "chargeSumT_zero", "head_wait_certR1", "closeA_joint_rel_wN",
+       "nocharge_plain", "dstar_k6_b0",
+       # K6SlotCharge (ruling (b)): the slot term of any lane's budget, the USB lane's included
+       "charge_le_br1", "chargeB_le_split", "chargeSumT_le_counts", "hB_of_counts",
+       "slotCnt_none", "hB_of_counts_sat",
+       # K6SlotCount (Wourt ask 1): the slot count per window by the RTL's owed-word counter
+       "pot_count", "slot_issues_le", "pot_count_sat", "slotIss_le", "slotCnt_le_sum",
+       # DStarB0Rtl: DStarB0 on the RTL-side run (unarmed, unhalted, no park, no watchdog)
+       "FTWin_of_unarmed", "runBPR6_eq_unarmed", "head_rtl_of_k6",
+       # K6RunP (re-host stage R0): the RTL-side run's dispatch view
+       "tsNext_haltP", "unarmedP", "isRun_runBPR6", "stepBPR6_disp", "stepBPR6_now",
+       "stepBPR6_ts_reb", "runP_st", "runP_now", "runP_rel_step", "runP_rel_mono2",
+       "runP_dec_wb", "runP_wb_prev", "runP_wb_dec", "runP_armed_succ",
+       # K6InvP (re-host stage R1): Wf6 / Ord6 across a plain edge and a plain timeout
+       "wf6_keepTsP", "wf6_rebase", "ord6_keepTsP", "ord6_rebase", "wf6_stepP", "ord6_stepP",
+       # K6WinP (re-host stage R2a): Lemma A and the window bound on the RTL-side run
+       "viewA_X", "decA_viewA", "runP_wb_back2", "runP_lemA", "wb_bound_relP",
+       # K6ArmP (re-host stage R2b): the armed-lane facts on the RTL-side run
+       "one_le_rOff", "pe6_hit", "tmoP_nohit", "noendP", "parks_false_of_st", "mask_false",
+       "stepBPR6_ts_gen", "stepBPR6_reb_gen", "runP_armed_succ_false", "runP_ends_false",
+       "runP_armE_succ", "runP_halt_ph", "runP_halt_mono", "runP_reb_lt", "runP_rel_hit",
+       "runP_rel_hit_ge", "runP_rel_tmo", "runP_rel_step_q", "runP_rel_le_dec", "runP_dec_sep",
+       "cntA_wb_shiftP", "runP_armed_wb", "runP_notmid", "runP_ts_armed", "armed_originP",
+       # K6RunI (re-host R2c-R2f): the run interface RunI; K6's timing layer ported over it
+       "runI_of_K6", "isRunA_shift_i", "runA_reb_lt_i", "runI_rel_wb", "runI_ts_reb_q",
+       "runA_rel_hit_i", "runA_rel_step_q_i", "wb_bound_relAL_i", "wb_bound_tmoAL_i",
+       "dec_spanAR_i", "decOther_spanAR_i", "wb_stepAU_i", "pick_boundAU_i", "wb_stepAR_nk_i",
+       "pick_boundAR_nk_i", "pickZ_spaceA_t_i", "disarmAU_t_i",
+       # K6RunIP: the RTL-side run is a RunI run (no halt, no park, no-timeout rule)
+       "tmoP_eq", "endsP_eq", "maskP_eq", "runI_of_P",
+       # K6CloseP (re-host R5, timing part): closeA_joint_rel_t over RunI and on the RTL run
+       "hhead_K6", "closeA_joint_rel_t_i", "closeA_joint_rel_t_P",
+       # DStarB0Prem: DStarB0's hbr1 (batch pick rule) and hsq0 (owed-word accounting)
+       "winq_runBT6", "hbr1_of_pick", "hsq0_of_owe",
+       # K6TrajP (re-host R3, steps a-b): the RTL-side step / stretch as a trajectory for a quiet lane
+       "agree_stepBPR6W", "trajY_runBPR6W",
+       # GapRunT1 (re-host R3 c): GapRunT from a start of any nonzero word count (plain edge keeps 1-3)
+       "pending_bound_gapT1", "head_late_gapT1", "head_of_cert1",
+       # K6PlainP (re-host R3 c): the restart at a plain ARM's edge on the RTL-side run + start terms
+       "stP_sel", "stP_actv", "head_stayP", "held_pos_of_head", "head_plain_edge1", "runP_ts_plain",
+       "head_after_plain_edgeP", "plain_start_terms", "head_after_plain_edge_certR",
+       # K6HeadP (re-host R3 d): hhead's unarmed half on the RTL run by y's last event; closure w/o hhead
+       "endsP_armed", "hitP_of_ends", "flP_of_ends", "head_flushP1", "head_restartP", "armedP_keep",
+       "armedP_arm", "head_flushP123", "head_stretch_certR", "hhead_P", "closeA_joint_rel_t_PH",
+       # K6ArmHeadP (re-host R3 d): hhead's armed half on the RTL run from hNS (head valid in the window)
+       "head_armed_heldP", "head_armed_waitP", "hArm_of_NS",
+       # K6HaltP (re-host R4, timing part): RunI and the closure with lanes halting (hnh dropped)
+       "winA_mask_eq", "runI_of_PH", "closeA_joint_rel_t_PR4",
+       # K6StretchP (re-host R3 e): StretchR at the three restart points on the RTL run, from TagProvP
+       "stP_eqK", "sedge_actvP", "flight_stepP", "pkill_srcP", "head_flightP", "nef_flushP",
+       "nef_stepP", "flush_tagP", "capW_runP", "cap_after_flush1P", "cap_after_flush2P", "kill_provP",
+       "stretchR_run", "nef_runP", "stretchR_firstP", "stretchR_flushP", "stretchR_plainP_ns",
+       "stretchR_plainP",
+       # K6NoSwapP (re-host R3 f): hNS on the RTL run (S3b refill), hArm, the closure with both discharged
+       "stP_head", "stP_portOf", "stP_clean", "chargeSumP_add", "good_hitR", "buf_loadR", "buf_badR",
+       "cleanR", "scan_after_capR", "port_waitP", "pc1_wait_boundP", "pc1_headP", "hNS_of_winP",
+       "hArm_of_winP", "closeA_joint_rel_t_PS",
+       # K6PlainEmptyP (re-host R3 g): hK1 dropped -- a plain edge with an empty head (refill window)
+       "before_first_false", "first_le_fill", "runP_ts_step_q", "noWB_plain_empty", "stretchR_shift",
+       "plain_refillP", "plain_empty_noneP", "plain_restart_atP", "head_plain_emptyP",
+       "plain_start_terms_at", "hhead_PE", "closeA_joint_rel_t_PSE",
+       # K6HaltHeadP (re-host R4, head side): hnh dropped -- the trajectory read through a halt mask
+       "maskB_wfY", "sreqG_ok", "portNextB_maskB", "agreeY_trans", "agreeY_maskB", "agree_stepBPR6H",
+       "stP_winq", "halt_succP", "not_halted_before", "halted_noWB", "armed_not_halted",
+       "winq_not_halted", "br1_haltP", "chargeSumT_congr", "cntT_congr", "certT_congr", "sreqR_maskB",
+       "trajY_runBPR6M", "head_restartPM", "head_stretch_certRM", "plain_restart_atPM",
+       "head_plain_emptyPM", "head_haltedP", "hhead_PEH", "closeA_joint_rel_t_PSH",
+       # K6RunI (12-24 FLAG_WAIT): the scheduler premise in prefix / local form
+       "noDec_pickOUL", "namesReady_at", "wb_stepAU_iL", "pick_boundAU_iL", "wb_stepAR_nk_iL",
+       "pick_boundAR_nk_iL",
+       # K6FlagP (12-24, Wourt R14 Q11): the flag gate (fl_ok) and FLAG_WAIT's prefix lemma
+       "fcnt_ge", "flOk_noWait", "flagWait_open_of_acks", "flagWait_open_of_FlagAcks",
+       "closeA_joint_rel_t_iL", "hwsP_of_global", "hwsP_of_flags", "flags_trivial",
+       "closeA_joint_rel_t_PR4F", "closeA_joint_rel_t_PSHF",
+       # 12-25: RefillWinP (iii) a theorem (K6StretchP.plain_capP; the closures ask RefillWin3P,
+       # K6PlainEmptyP.hwinE_of3P builds RefillWinP); the progress lemma (K6RunI); FLAG_WAIT's acks
+       # derived by progress (K6FlagProgP: hacks -> hoblig)
+       "plain_capP", "hwinE_of3P", "dec_within_KAL_i", "wb_within_KAL_i", "wb_progress_iL",
+       "acks_of_obligs", "closeA_joint_rel_t_iLF", "hwsR_of_obligs", "closeA_joint_rel_t_PR4FO",
+       "closeA_joint_rel_t_PSHFO")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
@@ -1114,6 +1201,74 @@ for _t, _orig in T_OF.items():
         PREMISES[_orig],
         applies=dict(PREMISES[_orig]["applies"], disarm_s=("hspanD", "hGD", "hSD")),
         contract=dict(PREMISES[_orig]["contract"], untimed_unreleased=("hut",)))
+#: a2/dstar (12-24): the _t closures with the decision count by EDF (K6Edf) -> the _t closures.
+#: Each asks its original's premises with span_min less hm1 and span_fixpoint replaced by
+#: span_edf (hGe: ds y + Rr z + 2 <= ds z + G y z, window-independent; hK: 3 M + S + 3 <= K), and
+#: the contract edf_order (hedf: the RTL's EDF with ties). dstar_k6 is head_rel_K6_edf at lat = 0
+#: (no hlat; the certificate on time, hC0 / hCf); dstar20_k6 is dstar_k6 at the D* = 20 numbers,
+#: its scope dstar20_scope (hdly: every delay >= 20; hnoend / hnotmo: no edge, no timeout)
+EDF_OF = {"wb_closeA_D_rel_edf": "wb_closeA_D_rel_t", "head_rel_K6_edf": "head_rel_K6_t"}
+for _e, _orig in EDF_OF.items():
+    _ap = dict(PREMISES[_orig]["applies"])
+    assert _ap.pop("span_min") == ("hm1", "hspan") and _ap.pop("span_fixpoint") == ("hG", "hK"), _orig
+    PREMISES[_e] = dict(
+        PREMISES[_orig],
+        applies=dict(_ap, span_min=("hm1", "hspan"), span_edf=("hGe", "hK")),
+        contract=dict(PREMISES[_orig]["contract"], edf_order=("hedf",)))
+PREMISES["dstar_k6"] = dict(
+    PREMISES["head_rel_K6_edf"],
+    applies=dict(PREMISES["head_rel_K6_edf"]["applies"], head_cert_rel=("hC0", "hCf")),
+    anon=3)
+PREMISES["dstar20_k6"] = dict(
+    PREMISES["dstar_k6"],
+    applies={"span_min": ("hspan",), "head_cert_rel": ("hC0", "hCf"), "rr_room": ("hwinA",),
+             "dstar20_scope": ("hdly", "hnoend", "hnotmo")},
+    contract={c: b for c, b in PREMISES["dstar_k6"]["contract"].items()
+              if c != "untimed_unreleased"})
+#: DStarB0 (a2/dstar): B = 0 proved on a plain program (nocharge_plain), and dstar_k6 with it
+#: (dstar_k6_b0): dstar_k6's premises with hC0 / hCf replaced by the certificate's arithmetic
+#: given the zero budget (hCert) and the plain scope (plain_scope: no arming, no edge, no rebase,
+#: no slot request; branch 1's target released with an empty head the cycle before -- pf_q)
+for _b, _anon in (("nocharge_plain", 0), ("dstar_k6_b0", 3)):
+    PREMISES[_b] = dict(
+        PREMISES["dstar_k6"],
+        applies=dict(PREMISES["dstar_k6"]["applies"], head_cert_rel=("hCert",),
+                     plain_scope=("hunA", "hnoend", "hreb0", "hsq0", "h0b1", "hbr1")),
+        anon=_anon)
+#: K6HaltHeadP.closeA_joint_rel_t_PSH (12-25): the closure on the RTL-faithful run (runBPR6), lanes
+#: halting. applies: wb_closeA_D_rel_t's classes (hwinP -- the NoSwapWinP window -- in rr_room's
+#: place of hwinA), plus plain_restart_cert (hCp / hCe: the stretch certificate from a plain
+#: edge, held at f + 1 or after the empty head's refill -- their start terms gate_lane_cert check
+#: 20p), empty_edge_floor (hLe: check 13p) and nopark_scope (hpk: no lane ever parks -- PSH's
+#: scope; check 20p counts the certified images in it). contract: the K6 run contracts (hW),
+#: the scheduler's, the tag's provenance (hT, TagRun), the FT ARM facts (hftA / hftFT), untimed
+#: arms (hut / hnt), and the RTL-run closure's own: the halt premises (hwinH / hsqH / hwd0 /
+#: h0h), the refill window (hwinE) and the spare's tag at an empty-head plain edge (hnsE)
+_PSH_APPLIES = {"nonarm_gap": ("hgap",), "span_min": ("hm1", "hspan"),
+                "span_fixpoint": ("hG", "hK"), "disarm_s": ("hspanD", "hGD", "hSD"),
+                "head_cert_rel": ("hlat", "hC0", "hCf"), "rr_base": ("hRr", "hRrT"),
+                "rr_room": ("hwinP",), "plain_restart_cert": ("hCp", "hCe"),
+                "empty_edge_floor": ("hLe",), "nopark_scope": ("hpk",)}
+_PSH_CONTRACT = dict(_wf6_contract("hW"),
+                     disp_released_only=("hwin",), sched_bprime=("hb",), sched_names_ready=("hws",),
+                     slot_requester=("hW", "hok"), edge_tag=("hW", "hT", "hedge", "hwinP"),
+                     ft_arming=("hW", "hftA", "hftFT"), fetch_order=("hedge",),
+                     k6_timeout_keep=("hW", "hedge"), k6_pc1_first=("hwinP",),
+                     untimed_unreleased=("hut", "hnt"), sched_live=("hwinH",),
+                     requester_live=("hsqH",), no_watchdog=("hwd0",), start_live=("h0h",),
+                     refill_window=("hwinE",), refill_spare=("hnsE",))
+_PSH_SHAPE = ("h0", "h0rel", "h0a", "h0reb", "h0p", "hk0", "hn0", "hH0")
+PREMISES["closeA_joint_rel_t_PSH"] = {"applies": _PSH_APPLIES, "contract": _PSH_CONTRACT,
+                                      "shape": _PSH_SHAPE, "anon": 0}
+#: K6FlagProgP.closeA_joint_rel_t_PSHFO (12-25): PSH with FLAG_WAIT -- hws replaced by hwsF (names
+#: ready through the flag gate: flag_names_ready) and the acks derived from hoblig
+#: (flag_obligations: each SET lane's next writeback is the POST, a program-order fact the
+#: compiler discharges -- Wourt's side, placed, not evaluated here)
+PREMISES["closeA_joint_rel_t_PSHFO"] = {
+    "applies": dict(_PSH_APPLIES, flag_obligations=("hoblig",)),
+    "contract": dict({c: b for c, b in _PSH_CONTRACT.items() if c != "sched_names_ready"},
+                     flag_names_ready=("hwsF",)),
+    "shape": _PSH_SHAPE, "anon": 0}
 #: the M_LEAN_EDGE_BUFFERED plant (Wilson 11-22): BufEng's buffered word never loads and the buffer
 #: never clears -- the edge word stays in the buffer. (file, [(text, replacement)])
 EDGEBUF_PLANT = ("BufEng.lean", [

@@ -253,6 +253,9 @@ RESOURCE_NOT_USED = {
                           "their images, scenarios and host scripts only; never calls "
                           "usbdev.sigrok_usb or run_usbaddr.sigrok_cross -- its benches run on "
                           "Windows iverilog",
+    # 12-24 (the RTL contracts' must-fires): imports read, call sites checked
+    "test/run_contracts.py": "imports gate_corpus_trace only for feed_args(), the host-feed "
+                             "plusargs; its benches run on Windows iverilog",
 }
 
 #: what counts as a use, on comment-stripped code: a WSL call or a `wsl` /

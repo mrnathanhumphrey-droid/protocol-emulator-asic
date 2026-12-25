@@ -28,6 +28,13 @@ no `sorry`, no `axiom`, no `native_decide`, no Mathlib.
 | `global_names_ready_unsat`, `k11_prio_unsat` | Two premise pairs that cannot hold together, proved so, so no theorem can rest on them unnoticed (see below). | `SchedSat.lean`, `K6Usb.lean` |
 | `stall_free_bprime` | The shipped dispatcher never spends a cycle on a lane whose next word is missing. | `BPrime.lean` |
 | `lemmaA_b` | A lane waiting `t` cycles, ready and with its word loaded, sees at least `(t − 2) / 3` other actions: the counting step behind every response bound. | `BPrime.lean` |
+| `dstar_k6` | D* on the shipped dispatcher, the two-part rule: on K6's armed run, every live lane whose certificate is on time (lateness 0, chain value `Rr`) has its head valid whenever it waits released (J = 1). The response bound is proved in the same induction. | `DStarK6.lean` |
+| `dstar20_k6` | D* = 20: with equal relative deadlines, every delay at least 20 and no arming, the numbers `K = 15`, `Rr = 14`, one decision per other lane per window, and an on-time certificate give J = 1. | `DStarK6.lean` |
+| `certCR_two_part` | The on-time certificate from the closed-form rule `d ≥ D* + B` and `2d ≥ Rr + 26 + B` (constant `Rr`, no rebase, retirements and gaps at least `d`); `B` is the per-victim port charge, other lanes' slot fetches and branch-1 refills included. | `DStarK6.lean` |
+| `closeA_joint_rel_edf`, `wb_closeA_D_rel_edf`, `head_rel_K6_edf` | `closeA_joint_rel_t` with the decision count by EDF: lane `z` is charged to `y`'s window only for jobs whose deadline beats `y`'s, under `ds y + Rr z + 2 ≤ ds z + G y z`, which does not grow with the window. | `K6Edf.lean` |
+| `hB_of_counts` | The slot term of any lane's port budget, the USB lane's included: a certificate's `hB` holds when every window of at most `23 + B` cycles has at most `NS` slot fetches and `NB` branch-1 refills for other lanes and `L_REFILL · (NS + NB) ≤ B`. | `K6SlotCharge.lean` |
+| `nocharge_plain`, `dstar_k6_b0` | On a plain program (no arming, no edge, no slot request) the budget is 0, proved by a joint induction over time rather than assumed; `dstar_k6` follows with `B = 0`. | `DStarB0.lean` |
+| `edf_sched_sat` | One concrete EDF scheduler meets (b′), names-ready, `hwin` and the EDF contract at once, for any program and any deadlines. | `DStarK6.lean` |
 
 The closures of record are built on `K6Nk.lean` (the K11-free closures, suffix
 `_nk`), `K6Usb.lean` (the USB lane), `K6Rel.lean` (the certificate's own
@@ -36,6 +43,21 @@ terms), `K6Prio.lean` (the USB lane's bound), `K6Late.lean` (late words) and
 (`wb_closeA_D`, `wb_closeA_D_head`, `wb_closeA_D_rel`, `wb_closeBK_span_K11`
 and others) stay in the build because published records cite them. They are
 superseded by the `_t` closures.
+
+**D* on v2 (a2/dstar).** The span rule of the closures of record charges lane
+`z` to `y`'s window whenever `K y + Rr z ≤ G y z`; at a spacing of 20 that
+needs `d ≥ 29` with one decision per window, or `d ≥ 26` with two, so the
+closure of record cannot certify a program at D* = 20. `K6Edf.lean` counts by
+the RTL's EDF instead (contract `edf_order`, its must-fire present): a decision made while `y`
+is ready with a valid head has a deadline no later than `y`'s, so `z` is
+charged only for jobs inside a window-independent interval. `DStarK6.lean`
+then states D* on the run of record. What it does not discharge: the
+certificate's run-side fields (`hB`, the spacing facts of `certCR_two_part`)
+and the run invariants the closures of record also take. With different
+relative deadlines the EDF rule needs `ds y + Rr z + 2 ≤ ds z + G y z` for
+each pair: a lane whose deadline is much longer than another's can be charged
+twice per window, its `Rr` grows past 14, and at `d = 20` the latency half
+`2d ≥ Rr + 26 + B` then fails (`two_part_tight`).
 
 `dstar` and `dstar39` (`DStar.lean`, `DStar39.lean`) are refill-spacing
 results on the earlier dispatcher model: `dstar` gives D* = 20 with the
@@ -87,21 +109,58 @@ The closures of record rest on these 16 contracts:
 | `usb_priority_k6` (USB closures) | An idle cycle with the USB lane released and its word loaded chooses the USB lane. | present: `M_USB_PRI_PASSOVER`, caught by a test-side monitor |
 | `K6` | A FALLTHROUGH ARM's writeback puts PC+1 in the head and holds the edge word as the spare. | present: `M_FT_TMO_KEEP` |
 | `K1` | At a FALLTHROUGH edge the edge word is kept. | present: `M_FT_DROP_EDGE` |
-| `disp_released_only` | The dispatcher chooses only a live lane whose release has passed. | owed |
-| `sched_bprime` | The chosen lane's next word is always loaded. | owed |
-| `sched_names_ready` | An idle cycle with a ready lane whose word is loaded chooses a lane. | owed |
-| `K11` | An armed lane is never chosen before its deadline. | owed (the engine's K11 simulation assertion watches it) |
-| `K7` | One fetch pointer per lane, shared by slot fetches and refills. | owed |
-| `K9` | The fetch scan never selects a lane whose slots are being flushed. | owed |
-| `pedge` | Every fetch of an edge word is tagged as one. | owed |
-| `pc1_first` | After a FALLTHROUGH ARM's writeback, PC+1 is fetched before the edge word. | owed |
-| `issue_at_capture` | An ARM's slot request is raised in its own fetch's capture cycle. | owed |
-| `slot_fcfs_capture` | The slot serves requesters first come, first served. | owed |
-| `slot_below_usb_rx` | Only USB receive outranks the slot. | owed |
-| `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | owed |
+| `disp_released_only` | The dispatcher chooses only a live lane whose release has passed. | present: `M_CMON_DISP_UNREL`, caught by a test-side monitor |
+| `sched_bprime` | The chosen lane's next word is always loaded. | present: `M_GLOBAL_STALL`, caught by the engine's BPRIME assertion |
+| `sched_names_ready` | An idle cycle with a ready lane whose word is loaded chooses a lane. | present: `M_SCHED_SKIP`, caught by the engine's NAMES assertion |
+| `K11` | An armed lane is never chosen before its deadline. | present: `M_K11_EARLY`, caught by the engine's K11 assertion |
+| `K7` | One fetch pointer per lane, shared by slot fetches and refills. | present: `S_K7_OWN_PTR` (a scratch copy of the engine), caught by the engine's SLOTORD assertion |
+| `K9` | The fetch scan never selects a lane whose slots are being flushed. | present: `M_FT_SCAN_RACE`, caught by the engine's K9 assertion |
+| `pedge` | Every fetch of an edge word is tagged as one. | present: `S_PEDGE_UNTAGGED`, caught by a test-side monitor |
+| `pc1_first` | After a FALLTHROUGH ARM's writeback, PC+1 is fetched before the edge word. | present: `S_PC1_TAGGED`, caught by a test-side monitor |
+| `issue_at_capture` | An ARM's slot request is raised in its own fetch's capture cycle. | present: `M_SLOT_RAISE_LATE`, caught by the engine's SLOTRAISE assertion |
+| `slot_fcfs_capture` | The slot serves requesters first come, first served. | present: `M_SLOT_LIFO`, caught by the engine's SLOTFCFS assertion |
+| `slot_below_usb_rx` | Only USB receive outranks the slot. | present: `M_SLOT_OVER_USB` (and `M_SLOT_BELOW_BR1`), caught by the engine's SLOTUSB assertion |
+| `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | present: `M_SLOT_PAST_NPF`, caught by the engine's SLOTNPF assertion |
 
-Across all 29 contracts in the file, the last `gate_lane_cert` run reports 12
-must-fires present and 17 owed.
+Across all 38 contracts in the file, every must-fire is present. The fifteen
+contracts that had no RTL-side check of their own (`K7`, `disp_released_only`,
+`pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`, the D* work's
+`edf_order` and `slot_owe`, `slot_traffic_iff_arm`, and the premises of the
+halt-aware closure `closeA_joint_rel_t_PSH`: `refill_buf_untagged`,
+`refill_issue_untagged`, `refill_charge_le_b`, `slot_req_live`,
+`no_watchdog_fire` and `start_all_live`) are checked by
+`test/run_contracts.py`: a monitor beside the bench (`test/contract_mon.v`) or
+the K6 model replay, each with a planted fault built into a scratch copy of the
+engine (or, for `disp_released_only`, forced from the monitor), with no change
+to `src/`.
+
+`slot_traffic_iff_arm` is stated in its true form, not as a plain iff: on a
+slot-buffer build, every ARM captured while no FALLTHROUGH word (edge or
+timeout) is still owed for that lane raises a slot request on that capture.
+The excluded cases are part of the contract: a build without the slot buffer
+raises nothing, and an ARM captured while an FT ARM's edge or timeout word is
+still owed gets no slot request. That second exclusion is where a plain ARM's
+head can be empty at its edge (the hK1 work). The "only if" half (only an ARM
+capture raises) is `slot_owe` and `issue_at_capture`.
+
+The premises of `closeA_joint_rel_t_PSH` (K6HaltHeadP) map to the RTL as follows.
+`hwinH` (the scheduler never names a halted lane) is the live half of
+`disp_released_only`, with its own planted fault. `hsqH`, `hwd0` and `h0h` are
+`slot_req_live`, `no_watchdog_fire` and `start_all_live`. Three of the four
+fields of `RefillWinP` (the refill window after a plain edge whose head is
+empty) are `refill_buf_untagged`, `refill_issue_untagged` and
+`refill_charge_le_b`. The charge bound needs the image's certified budget B,
+so it is judged only where the image has one. No window on the test sweep
+opens on a certified image, so on the sweep that field is reported, not judged.
+The fourth field (a tagged capture of the lane meets an empty spare) is no
+longer a premise. As first written it covered the whole window, and the RTL
+breaks it on one test image once the window is 36 cycles or longer (B of 13 or
+more), after the head has already refilled. Asked only while the head is empty,
+and only of captures that are not killed (the only ones the refill argument
+reads), it is a theorem: after a plain edge, a tagged capture of the lane that
+is not killed finds the lane's head valid (`plain_capP`). The closures now ask
+only the other three fields (`RefillWin3P`), and `hwinE_of3P` supplies the
+fourth. The test-side monitor still checks the restated form on the sweep.
 
 `usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
 bench reads the engine directly, with no change to `src/`. Over 71 runs it saw
@@ -150,8 +209,6 @@ published number changed.
   placed in check 13r, not evaluated.
 - Programs that use prefetch slot 2 are not covered by this closure: check 13r
   runs with the slot off.
-- 17 RTL contracts have their must-fire owed (12 of them used by the closures
-  of record, listed above).
 - The LN1 replay of the Lean step against RTL traces is to be re-run on the v2
   RTL. It runs on request, not on every push. After that, `Spacing.lean` is
   retired.

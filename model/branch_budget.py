@@ -41,6 +41,16 @@ LIMIT = 400          # B or a response this large: no fixpoint
 #: 23 + B window, summed over lanes) -- the term both schemes read. [assumed: the bound's Lean
 #: brick is owed; this is the certificate side, labelled]
 SLOT = None
+#: a2/dstar (Nate's ruling (b), 12-24): the slot's port CHARGE, independent of SLOT's readiness
+#: credit. True = the record: every ARM capture's slot fetches are charged to the other lanes
+#: (and to the USB lane, K6SlotCharge.hB_of_counts). False = the must-fire M_LC_SLOT_CHARGE_OFF
+#: (the slot-less B, short on every image with an ARM beside another lane).
+CHARGE_SLOT = True
+#: counterfactual switch (a2/dstar dry run only, never the record): count each CHARGING lane's
+#: slot fetches in its own window 23 + BV[z] + SB[z] -- the pre-12-24 formula -- instead of the
+#: victim's 23 + B. hB (and K6SlotCharge.hB_of_counts's hNS) bound fetches inside the VICTIM's
+#: window, so this can undercount wherever the charger's window is the shorter one.
+SLOT_CHARGER_WINDOW = False
 #: fetches charged per ARM: None = proof_constants.slot_fetches_per_arm (Buf.lean, always two,
 #: Wilson 11-16); an int overrides it for a counterfactual
 SLOT_PER_ARM = None
@@ -628,6 +638,22 @@ def arm_window_count(g, gaps, lat, W, I):
                     stack.append((nx, d2, n + (1 if nx in arms else 0)))
     return best
 
+#: must-fire switch (gate_lane_cert M_LC_SLOT_PHI_OFF): drop the owed-count term Phi_z(start)
+PHI_MUT = False
+
+
+def slot_fetch_bound(fpa, g, gaps, lat, W, I, force_phi=False):
+    """a2/dstar (Nate 12-24, ruling 2): lane z's slot fetches in a W-cycle window, as
+    K6SlotCount.slot_issues_le / pot_count bound them: <= Phi_z(window start) + 2 x z's ARM
+    captures in the window (fpa = proof_constants.slot_fetches_per_arm = 2 per capture,
+    arm_window_count the captures). Phi_z(start), the owed words not yet in flight, is <= 2
+    (sq_n is set to 2 by an ARM capture, contract slot_owe) and is 0 on a lane with no ARM
+    (pot_count_sat: no capture ever raises it). Summed over the charging lanes per
+    K6SlotCount.slotCnt_le_sum, in the VICTIM's window. M_LC_SLOT_PHI_OFF: PHI_MUT drops Phi (force_phi: the gate's recount keeps it)."""
+    has_arm = any(g[w][0]["op"] == I.OP_ARM for w in g)
+    phi = 0 if ((PHI_MUT and not force_phi) or not has_arm) else fpa
+    return fpa * arm_window_count(g, gaps, lat, W, I) + phi
+
 #: must-fire switch (gate_lane_cert M_LC_NOPIN_ALL): count every word as touching a pin
 NOPIN_MUT = False
 #: must-fire switches (gate_lane_cert): M_LC_ARMGATE_OFF -- no generic-lane ARM gated;
@@ -1074,27 +1100,40 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             labels.append(SPARE_LABEL)
         cw, pre, rf, rentry, ready = _slot_sets(graphs, I, k, ready)
     usb_n, usb_rmax = 0, None
-    if usb:
+
+    def _usb_load(Bu):
+        """the USB lane's figures (lane_cert.full_report) at its own port budget Bu (a2/dstar,
+        ruling (b): the other lanes' slot fetches); a refusal dict, or the figures"""
         with contextlib.redirect_stdout(io.StringIO()):
-            ufails = LC.full_report(img, "image")
+            ufails = LC.full_report(img, "image", B_usb=Bu)
         last = LC.full_report.last
         # the USB lane's own report lists its failures (an arm_sop armed after the host's
         # earliest SOP, a late first sample, the turnaround, ...): any one of them means its
         # certificate's premises fail, so the image is not certified (found 11-15: usbbuf_usb and
         # usbrx_main armed their SOP ARM at EOP + 417 / 311 against TIPD 78 and stayed certified)
         if ufails and not USBFAIL_MUT:
-            return {"B": None, "reason": "USB lane: lane_cert report fails: %s"
-                    % "; ".join(sorted({"%s (%s)" % (w, sch) for sch, w in ufails}))[:200],
+            return {"B": None, "reason": "USB lane: lane_cert report fails%s: %s"
+                    % (" at its slot budget %d" % Bu if Bu else "",
+                       "; ".join(sorted({"%s (%s)" % (w, sch) for sch, w in ufails}))[:200]),
                     "lanes": {}}
         if last.get("br1_B") is None:
             return {"B": None, "reason": "USB lane: no certificate", "lanes": {}}
-        usb_n, usb_rmax = last["usb_refills"], last["usb_maxRr"]
-        usb_R = last["usb_R"]
-        ug, ugaps, ulat = last["usb_graph"]
+        ug_, ugaps_, ulat_ = last["usb_graph"]
+        return {"usb_n": last["usb_refills"], "usb_rmax": last["usb_maxRr"], "usb_R": last["usb_R"],
+                "ug": ug_, "ugaps": ugaps_, "ulat": ulat_,
+                "usb_late": max(ulat_.values()) if ulat_ else 0,
+                "usb_rx_late": last.get("usb_rx_late", 0),
+                "usb_arm_margin": min(last.get("arm_margins") or [0])}
+
+    Bu = 0      # the USB lane's own port budget (CHARGE_SLOT: the other lanes' slot fetches)
+    if usb:
+        U = _usb_load(Bu)
+        if "B" in U:
+            return U
+        usb_n, usb_rmax, usb_R = U["usb_n"], U["usb_rmax"], U["usb_R"]
+        ug, ugaps, ulat = U["ug"], U["ugaps"], U["ulat"]
         graphs[I.USB_LANE] = (ug, None, ugaps)
-        usb_late = max(ulat.values()) if ulat else 0
-        usb_rx_late = last.get("usb_rx_late", 0)
-        usb_arm_margin = min(last.get("arm_margins") or [0])
+        usb_late, usb_rx_late, usb_arm_margin = U["usb_late"], U["usb_rx_late"], U["usb_arm_margin"]
     generic = [l for l in lanes if not (usb and l == I.USB_LANE)]
     # ⭐ PER-VICTIM BRANCH-1 BUDGET (POS-1 item 2, 12-10). hB, the premise every lane's lateness
     # bound takes (GapRun / K6Wait.chargeSumT6), caps chargeSum y: the branch-1 refills granted to
@@ -1177,23 +1216,66 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
             return {"B": None, "reason": "a non-USB lane is late beside the USB receive (its refills "
                     "would charge the USB lane: not covered)", "lanes": {}}
         SBn = {l: 0 for l in generic}
-        if SLOT:
+        Bun = Bu
+        # ⭐ a2/dstar (Nate's ruling (b), 12-24): the slot's CHARGE is on whatever SLOT says (the
+        # RTL always runs the slot, EN_SLOTBUF = 1, and every ARM capture raises a request for
+        # its next words); SLOT now gates only the readiness CREDIT. M_LC_SLOT_CHARGE_OFF:
+        # CHARGE_SLOT = False restores the slot-less B (gate_lane_cert check 13s must go red).
+        if SLOT or CHARGE_SLOT:
             fpa = SLOT_PER_ARM if SLOT_PER_ARM is not None else k["slot_fetches_per_arm"]
-            per = {l: fpa * arm_window_count(graphs[l][0], graphs[l][2], lat[l],
+            per = {l: slot_fetch_bound(fpa, graphs[l][0], graphs[l][2], lat[l],
                                                       23 + BV[l] + SB[l], I) for l in generic}
-            if usb and any(per.values()):
+            if usb and any(per.values()) and not CHARGE_SLOT:
                 return {"B": None, "reason": "guaranteed slot: a non-USB lane's ARM fetches "
                         "beside the USB receive (they would charge the USB lane: not covered)",
                         "lanes": {}}
+            if usb and CHARGE_SLOT:
+                # the USB lane is charged the other lanes' slot fetches in ITS window 23 + Bu
+                # (K6SlotCharge.hB_of_counts: L_REFILL per fetch; its branch 1 goes first,
+                # sq_yield, so only its round-robin refills wait behind the slot)
+                Bun = k["slot_charge"] * sum(
+                    slot_fetch_bound(fpa, graphs[l][0], graphs[l][2], lat[l],
+                                           (23 + BV[l] + SB[l]) if SLOT_CHARGER_WINDOW
+                                           else 23 + Bu, I)
+                    for l in generic)
             if usb:
                 # the USB lane's ARMs fetch through the slot too (their cost is charged; no
                 # readiness is claimed for them: the USB lane's figures are full_report's)
-                per[I.USB_LANE] = fpa * arm_window_count(ug, ugaps, ulat, 23 + B, I)
-            # Slot.chargeS_le: SLOT_CHARGE per fetch for another lane (proof_constants)
-            SBn = {l: k["slot_charge"] * sum(n for z, n in per.items() if z != l or SLOT_SELF)
-                   for l in generic}
+                per[I.USB_LANE] = slot_fetch_bound(fpa, ug, ugaps, ulat, 23 + B, I)
+            # Slot.chargeS_le: SLOT_CHARGE per fetch for another lane (proof_constants).
+            # a2/dstar (12-24): counted in the VICTIM's window 23 + BV[y] + SB[y] -- the window
+            # its hB is over (K6SlotCharge.hB_of_counts) -- not each charger's own window
+            def _per_at(W):
+                pw = {l: slot_fetch_bound(fpa, graphs[l][0], graphs[l][2], lat[l], W, I)
+                      for l in generic}
+                if usb:
+                    pw[I.USB_LANE] = slot_fetch_bound(fpa, ug, ugaps, ulat, W, I)
+                return pw
+            if SLOT_CHARGER_WINDOW:
+                SBn = {y: k["slot_charge"] * sum(n for z, n in per.items() if z != y or SLOT_SELF)
+                       for y in generic}
+            else:
+                SBn = {y: k["slot_charge"] * sum(n for z, n in _per_at(23 + BV[y] + SB[y]).items()
+                                                 if z != y or SLOT_SELF)
+                       for y in generic}
         BVn = {y: k["l_refill"] * (late_v[y] + usb_n) for y in generic}
         Bn = max(BVn.values()) if BVn else k["l_refill"] * usb_n
+        if usb and Bun != Bu:
+            # the USB lane's figures at its new slot budget; the fixpoint goes round again
+            if Bun > LIMIT:
+                return {"B": None, "reason": "USB lane: no finite slot budget (%d)" % Bun,
+                        "lanes": {}}
+            Bu = Bun
+            U = _usb_load(Bu)
+            if "B" in U:
+                return U
+            usb_n, usb_rmax, usb_R = U["usb_n"], U["usb_rmax"], U["usb_R"]
+            ug, ugaps, ulat = U["ug"], U["ugaps"], U["ulat"]
+            graphs[I.USB_LANE] = (ug, None, ugaps)
+            usb_late, usb_rx_late = U["usb_late"], U["usb_rx_late"]
+            usb_arm_margin = U["usb_arm_margin"]
+            B, BV, R, SB = Bn, BVn, Rn, SBn
+            continue
         if Bn == B and BVn == BV and Rn == R and SBn == SB:
             out = {}
             for l in generic:
@@ -1207,8 +1289,10 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                           "max_late_pin": max([v for w, v in lat[l].items()
                                                if not no_pin(graphs[l][0][w][0], I)
                                                and w not in gated] or [0])}
-                if SLOT:
+                if SLOT or CHARGE_SLOT:
                     out[l]["slot_B"] = SB[l]
+                # the lane's whole port budget, the B its certificate ran at (check 13s)
+                out[l]["B_lane"] = BV[l] + SB[l]
                 if ag:
                     out[l]["arm_margin"] = min(ag.values())
                 # per word (the poset compiler's arming check reads it; not in the record)
@@ -1238,7 +1322,8 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 # R: the USB lane's certified response past its lateness (Wilson 11-15, R_usb;
                 # lane_cert: max over words of Rr - L, Rr from PrioResp.prio_resp)
                 out[I.USB_LANE] = {"R": usb_R, "late_words": None, "max_late": usb_late,
-                                   "max_late_rx": usb_rx_late, "arm_margin": usb_arm_margin}
+                                   "max_late_rx": usb_rx_late, "arm_margin": usb_arm_margin,
+                                   "slot_B": Bu, "B_lane": Bu}
             # (c) hsurv with the certified lateness (Wilson 11-24, ft_premise_rows): the timeout's
             # room for PC+1 on every FT ARM, the USB lane's included
             lat_all = {l: lat[l] for l in generic}

@@ -357,8 +357,10 @@ SITES = [
          "check 22e's owed set: EDF writebacks short of gap >= Rr + 2, (image, lane base word, word)",
          "model/gate_lane_cert.py", "n/a -- check 22e recomputes every EDF writeback gap every run",
          "⛔ OWED, NOT AN EXEMPTION (Nate 12-20, ruling 2a): uart_tx_real's UART-rx lane, its two "
-         "ARM-successor words; the window route holds on every word; revisit. Exact both ways -- "
-         "an unlisted short is red, and an owed word no longer short is red"),
+         "ARM-successor words; the window route holds on every word; revisit. EMPTY since 12-24 "
+         "(Nate, option 2): uart_tx_real_image.hex is uncertified under the slot charge, so its "
+         "words are no longer evaluated -- the claim is withdrawn, not the debt paid. Exact both "
+         "ways -- an unlisted short is red, and an owed word no longer short is red"),
     Site("model/premises.py", "SPI_WITNESSES", LIVE,
          "the SPI master premises' hardware witnesses, one per mode (PICO_SPI_SCK / "
          "PICO_SPI_TCSS, mode 0, 12-20; PICO_SPI_SCK_M1 / PICO_SPI_TCSS_M1, mode 1, 12-23): "
@@ -714,6 +716,10 @@ SPEC_SYMBOLS = {
     # sub-D* control arm -- inputs, not results; an unregistered one is V3-red
     ("model/v3_table.py", "DSTAR_D"),
     ("model/v3_table.py", "DSTAR_ARM_C"),
+    # a2/dstar (12-24): the fixed sweep's tight-point deadlines and sub-D* controls -- builder
+    # arguments, inputs, not results
+    ("model/v3_table.py", "DSTAR_TIGHT_DL"),
+    ("model/v3_table.py", "DSTAR_CTRL_D"),
     ("model/v3_table.py", "ALLOW"),
     ("model/v3_table.py", "FIELD"),
     # ⭐ SP2/P1's TEXT ANCHORS into src/pe_engine.v: Verilog substrings whose
@@ -1149,7 +1155,9 @@ SPEC_SYMBOLS = {
     ("model/gate_bench_race.py", "ALLOW"),
     # the D* theorem's check: which programs to BUILD, not readings from them
     ("test/run_dstar_check.py", "D_POINTS"),
-    ("test/run_dstar_check.py", "CONTROL"),
+    ("test/run_dstar_check.py", "TIGHT"),
+    ("test/run_dstar_check.py", "CONTROLS"),
+    ("test/run_dstar_check.py", "INFO"),
     # ⚠ A DELIBERATELY WRONG FIXTURE: a stale lane table kept to price a gate.
     ("model/a2/_price_stale_lane_table.py", "STALE"),
     # this audit's own table

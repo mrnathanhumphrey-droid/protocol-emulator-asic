@@ -351,6 +351,213 @@ REBASE = 1
 #: must-fire switch (gate_lane_cert M_LC_CLOSE_REBASE_OFF): False = an edge-entered branch /
 #: self-timed word keeps its full price on its first writeback (the pre-12-15 optimism)
 EDGE_REBASE = True
+#: the empty-head plain-edge floor (a2/dstar R3 (g), 12-24): K6PlainEmptyP.closeA_joint_rel_t_PSE
+#: (and head_plain_emptyP / hhead_PE) takes premise `hLe : 24 + Bc <= (P f).rOff y + lat y (f + 1)`
+#: at every plain ARM edge f whose head is EMPTY at f + 1: the word after the ARM must be late
+#: enough to cover the refill window 23 + B from the edge (pc1_headP) -- the lane is released at
+#: now f + rOff, and nothing is in its head until the refill lands. The head can be empty there
+#: on two routes (pe_engine.v: cap_isarm l.3660 raises no slot request while an FT ARM's PC+1 /
+#: PC+2 are owed; the FT timeout l.4705 and the FT edge flush l.6133 set sq_n <= 0):
+#:   route B: an FT ARM WITH a timeout (delay != 0) falls through to a plain ARM at its PC+1;
+#:   route C: a plain ARM is an FT ARM's PC+2, kept at the edge flush, captured without a raise.
+#: (route A, the post-ARM word captured on the edge clock, needs no floor; statically we cannot
+#: tell A from B / C, so every B / C successor carries it.) rOff >= 1 always (K6ArmP.one_le_rOff:
+#: `off`, or 1 at offset 0); the floor takes rOff = 1, the largest it can be: 23 + B.
+EMPTY_EDGE_LATE = 24
+EMPTY_EDGE_ROFF_MIN = 1
+#: must-fire switch (gate_lane_cert M_LC_EMPTY_FLOOR_OFF): False = the floor off (a plain edge
+#: priced as "no restart, spare kept", the pre-R3 (g) optimism) -> check 13p red
+EMPTY_FLOOR = True
+
+
+def empty_head_succ(g, I=None):
+    """{c: {(route, plain ARM p, FT ARM a)}} for every word c that is the successor of a plain ARM
+    p reachable with an EMPTY head at its edge (routes B and C above; hk1scan/scan.py's
+    patterns, read on the lane's reachable words `g`)."""
+    I = I or _isa()
+    out = {}
+    for a in g:
+        x = g[a][0]
+        if not PC.arm_is_ft(x, I):
+            continue
+        for route, p in (("B", a + 1), ("C", a + 2)):
+            if route == "B" and x["delay"] == 0:
+                continue                      # no timeout: PC+1 is never taken
+            if p not in g[a][1] or p not in g:
+                continue
+            y = g[p][0]
+            if y["op"] != I.OP_ARM or PC.arm_is_ft(y, I):
+                continue
+            for c in g[p][1]:
+                out.setdefault(c, set()).add((route, p, a))
+    return out
+
+
+def empty_edge_floor(B):
+    """the hLe floor on the word after an empty-head plain ARM edge: 24 + B - rOff, rOff = 1"""
+    return EMPTY_EDGE_LATE + B - EMPTY_EDGE_ROFF_MIN
+
+
+#: K6PlainP.plain_start_terms (the held case of K6PlainEmptyP.plain_start_terms_at): after a plain
+#: ARM edge at f (EngBP.pe = hit && !ft: every non-FALLTHROUGH ARM, SE0 / LEVEL2 included) the lane
+#: restarts at f + 1 holding the edge word w0, its first retirement; the stretch's start terms read
+#:   Z[w0]  >= DSTAR + B - 2 - off - rb                 (DSTAR + B <= off + rb w0 + Z w0 + 2)
+#:   lat[c] >= HEAD_SLACK + B - 2 - off - gp[w0]       (each successor c of w0; L w0 pairs with
+#:                                                      gp w0, stored at c as check 20's hHS0)
+#: off = the ARM's ck_rebase offset (pe_engine.v ck_rebase: l_t >> 1 on a HALF ARM; a park ARM's
+#: hdly >= 0 is taken as 0, the larger floor), rb = 1 iff off == 0 (w0 is the first retirement).
+#: The floors are static. must-fire switch (gate_lane_cert M_LC_PLAIN_RESTART_OFF): False = off
+#: (the pre-12-25 certificate: usbdev's QUAL ARMs short by 9 on Z, 5 on L).
+PLAIN_RESTART_FLOOR = True
+#: K6PlainEmptyP.plain_start_terms_at (the EMPTY-head restart, inside hCe): at a plain ARM p
+#: reachable with an empty head (empty_head_succ: routes B / C) the lane restarts at the first
+#: valid cycle s, d = s - (f + 1) <= 23 + B (pc1_headP), and its start terms carry d:
+#:   Z[w0]  >= DSTAR + B - 2 + d - off - rb,   lat[c] >= HEAD_SLACK + B - 2 + d - off - gp[w0]
+#: charged at d = 23 + B (EMPTY_EDGE_LATE - 1 + B). 12-25: usbdev's route C ARM w104 (FT ARM
+#: w102's PC+2) was short by 15 on Z and 10 on L without it; with it nothing in the record moves.
+#: must-fire switch (gate_lane_cert M_LC_EMPTY_DTERM_OFF): False = the d-terms not floored
+EMPTY_DTERM_FLOOR = True
+
+
+def plain_restart_floors(g, gaps, k, B, I=None):
+    """({w0: Z floor}, {c: {w0: lat floor}}) from K6PlainP.plain_start_terms at every plain ARM
+    edge (PLAIN_RESTART_FLOOR above); the lat floor at c is keyed by the edge word w0 it enters
+    from, so a ready_entry skip of w0 drops it."""
+    I = I or _isa()
+    D, HS = k["dstar"], k["head_slack"]
+    zf, lf = {}, {}
+    for a in g:
+        x = g[a][0]
+        if x["op"] != I.OP_ARM or x["mod"] & I.ARM_MOD_FT:
+            continue
+        # a planted probe word may carry no count field: not HALF (off 0, the larger floor)
+        off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+        rb = 1 if off == 0 else 0
+        for w0 in g[a][1]:
+            if w0 not in g:
+                continue
+            zf[w0] = max(zf.get(w0, 0), D + B - 2 - off - rb)
+            v = HS + B - 2 - off - gaps[w0][-1]
+            for c in g[w0][1]:
+                if c in g:
+                    d = lf.setdefault(c, {})
+                    d[w0] = max(d.get(w0, 0), v)
+    if EMPTY_DTERM_FLOOR:
+        for w0, z, v in empty_restart_terms(g, gaps, k, B, I):
+            zf[w0] = max(zf.get(w0, 0), z)
+            for c in g[w0][1]:
+                if c in g:
+                    d = lf.setdefault(c, {})
+                    d[w0] = max(d.get(w0, 0), v)
+    return zf, lf
+
+
+def empty_restart_terms(g, gaps, k, B, I=None):
+    """[(w0, Z floor, lat floor at each successor of w0)] from K6PlainEmptyP.plain_start_terms_at
+    at d = 23 + B, for every edge word w0 of a plain ARM reachable with an empty head
+    (empty_head_succ; EMPTY_DTERM_FLOOR above)."""
+    I = I or _isa()
+    D, HS = k["dstar"], k["head_slack"]
+    dmax = EMPTY_EDGE_LATE - 1 + B
+    out = []
+    for w0, v in empty_head_succ(g, I).items():
+        for _route, p, _fa in v:
+            x = g[p][0]
+            off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+            rb = 1 if off == 0 else 0
+            out.append((w0, D + B - 2 + dmax - off - rb, HS + B - 2 + dmax - off - gaps[w0][-1]))
+    return out
+
+
+def empty_restart_margins(g, gaps, k, B, cert, I=None):
+    """[(plain ARM p, route, FT ARM, w0, margin Z, margin L or None)] for the empty-head restart's
+    d-terms at d = 23 + B (empty_restart_terms) on a certificate; gate_lane_cert check 20p
+    asserts both >= 0 on every certified image."""
+    I = I or _isa()
+    lat, Z, _Rr = cert
+    D, HS = k["dstar"], k["head_slack"]
+    dmax = EMPTY_EDGE_LATE - 1 + B
+    out = []
+    for w0, v in sorted(empty_head_succ(g, I).items()):
+        for route, p, fa in sorted(v):
+            x = g[p][0]
+            off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+            rb = 1 if off == 0 else 0
+            cs = [c for c in g[w0][1] if c in g]
+            ml = min(off + gaps[w0][-1] + lat[c] + 2 - (HS + B + dmax) for c in cs) if cs else None
+            out.append((p, route, fa, w0, off + rb + Z[w0] + 2 - (D + B + dmax), ml))
+    return out
+
+
+def plain_restart_margins(g, gaps, k, B, cert, ready_entry=None, I=None):
+    """K6PlainP.plain_start_terms on a certificate: [(ARM a, edge word w0, SE0?, margin Z, margin
+    L or None)] for every plain (non-FALLTHROUGH) ARM edge of `g`, with
+      margin Z = off + rb + Z[w0] + 2 - (DSTAR + B)
+      margin L = min over successors c of w0 (not ready-entered from w0) of
+                 off + gp[w0] + lat[c] + 2 - (HEAD_SLACK + B).
+    `cert` = certificate(...)'s (lat, Z, Rr). Nothing here certifies: gate_lane_cert check 20p
+    asserts every margin >= 0 on every certified image (the floor makes it so; the check is the
+    floor's witness)."""
+    I = I or _isa()
+    lat, Z, _Rr = cert
+    skip = ready_entry or {}
+    D, HS = k["dstar"], k["head_slack"]
+    out = []
+    for a in sorted(g):
+        x = g[a][0]
+        if x["op"] != I.OP_ARM or x["mod"] & I.ARM_MOD_FT:
+            continue
+        # a planted probe word may carry no count field: not HALF (off 0, the larger floor)
+        off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+        rb = 1 if off == 0 else 0
+        for w0 in sorted(g[a][1]):
+            if w0 not in g:
+                continue
+            cs = [c for c in g[w0][1] if c in g and w0 not in skip.get(c, ())]
+            ml = min(off + gaps[w0][-1] + lat[c] + 2 - (HS + B) for c in cs) if cs else None
+            out.append((a, w0, bool(x["mod"] & I.ARM_MOD_LEVEL2),
+                        off + rb + Z[w0] + 2 - (D + B), ml))
+    return out
+
+
+#: must-fire switch (gate_lane_cert M_LC_PARK_HDLY_OFF): True = a park's rebase offset taken as 0
+#: (the rise priced as a plain ARM's) -> check 20p's park rows short
+PARK_HDLY_MUT = False
+
+
+def park_restart_margins(img, g, gaps, k, B, cert, I=None):
+    """K6PlainP.plain_start_terms at a CLOCKED PARK's rise (EngBP.pe: a park arms the lane,
+    K6HaltHeadP `armed := arms || parks`). A park needs (pe_engine.v): a real clock pin (clkpin <
+    N_PINS), a self-clocked SHIFT / SHIFTIN (level 1, not MOD_SELF_TIMED), its HIGH phase, an
+    open-drain lane (mode 0). At the rise off = hdly = the word's delay, or delay >> 1 on a
+    FLAG_HALF_HIGH lane (ck_hdly), rb = 1 iff hdly == 0; the lane restarts mid-word and its first
+    retirement is the word's own (the held writebacks before it only add release distance).
+    [(clocked word w, hdly, margin Z, margin L or None)] with
+      margin Z = hdly + rb + Z[w] + 2 - (DSTAR + B)
+      margin L = min over successors c of w of hdly + gp[w] + lat[c] + 2 - (HEAD_SLACK + B).
+    [] for a lane that cannot park."""
+    I = I or _isa()
+    if not g:
+        return []
+    lane = next(iter(g.values()))[0].get("lane")
+    h = I.read_header(img, lane)
+    if h["mode"] != 0 or not h["clkpin"] < I.N_PINS:
+        return []
+    lat, Z, _Rr = cert
+    half = bool(h["flags"] & I.FLAG_HALF_HIGH)
+    D, HS = k["dstar"], k["head_slack"]
+    out = []
+    for w in sorted(g):
+        x = g[w][0]
+        if not (x["op"] in (I.OP_SHIFT, I.OP_SHIFTIN) and x["level"] == 1
+                and not x["mod"] & I.MOD_SELF_TIMED):
+            continue
+        hd = 0 if PARK_HDLY_MUT else ((x["delay"] >> 1) if half else x["delay"])
+        rb = 1 if hd == 0 else 0
+        cs = [c for c in g[w][1] if c in g]
+        ml = min(hd + gaps[w][-1] + lat[c] + 2 - (HS + B) for c in cs) if cs else None
+        out.append((w, hd, hd + rb + Z[w] + 2 - (D + B), ml))
+    return out
 
 
 def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
@@ -374,6 +581,14 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
     ready_entry = ready_entry or {}
     I = _isa()
     D, HS = k["dstar"], k["head_slack"]
+    # K6PlainEmptyP hLe (EMPTY_FLOOR above): {c: plain ARMs p entering c with an empty head}. The
+    # floor is p's entry's: ready_entry's skipped predecessors do not drop it unless p is one,
+    # and a `ready` word keeps it (the route-B/C capture raises no slot request, so nothing
+    # prefetched c)
+    efl = {c: {p for _r, p, _a in v} for c, v in empty_head_succ(g, I).items()} \
+        if EMPTY_FLOOR else {}
+    # K6PlainP.plain_start_terms (PLAIN_RESTART_FLOOR above): the restart after a plain ARM edge
+    zpf, lpf = plain_restart_floors(g, gaps, k, B, I) if PLAIN_RESTART_FLOOR else ({}, {})
     npf = {w: g[w][0]["op"] in I.BRANCH_OPS for w in g}
     gp = {w: gaps[w][-1] for w in g}
     # the release distance between consecutive retirements a -> b: a's retiring gap plus b's
@@ -398,7 +613,7 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
             z = Rr[w] + (D + B if npf[w] else 0)
             for p in preds[w]:
                 z = max(z, zr(Z, p, w) + D + B)
-            Zn[w] = z
+            Zn[w] = max(z, zpf.get(w, 0))
         ln = {}
         for c in g:
             skip = ready_entry.get(c, ())
@@ -411,6 +626,11 @@ def certificate(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbas
                 for a in preds[b]:
                     v = max(v, zr(Zn, a, b) + HS + B - gp[b])
             ln[c] = 0 if c in ready else v
+            if any(p not in skip for p in efl.get(c, ())):
+                ln[c] = max(ln[c], empty_edge_floor(B))
+            for w0, v in lpf.get(c, {}).items():
+                if w0 not in skip:
+                    ln[c] = max(ln[c], v)
         if ln == lat and Zn == Z:
             return lat, Z, Rr
         if max(ln.values()) > 10 ** 4:
@@ -624,11 +844,14 @@ def chains_into(g, preds, s, I, prem, depth=24, half_t=0):
     return out
 
 
-def full_report(img, name="image", decl=None):
+def full_report(img, name="image", decl=None, B_usb=0):
     """Prints the report; returns the failures. `full_report.last` keeps the certified numbers
     a generator reads (gen_cert_constants.py): usb_other_R, the response bound the other lanes
-    get with this USB program co-resident (RespSpan.wb_close_span, b')."""
-    full_report.last = {}
+    get with this USB program co-resident (RespSpan.wb_close_span, b').
+    `B_usb` (a2/dstar, Nate's ruling (b), 12-24): the USB lane's own port budget -- the other
+    lanes' ARM slot fetches, L_REFILL each per 23 + B window (K6SlotCharge.hB_of_counts), which
+    branch_budget charges it under CHARGE_SLOT. 0 (the default) is the slot-less figure."""
+    full_report.last = {"usb_B": B_usb}
     I = _isa()
     k = PC.load()
     prem = premises(k)
@@ -644,7 +867,8 @@ def full_report(img, name="image", decl=None):
     # by the ready-by-edge bound (test/usbdev.py hs_edge_bound; measured by run_usbaddr /
     # run_usbrst, the engine's FTUSB check) -- so PC+2 is not refilled from empty: floor 0
     lifted = I.pos4_lifted(img) if hasattr(I, "pos4_lifted") else set()
-    floor = {c2: (0 if a in lifted else ft_flush_late(0)) for a, (_c1, c2) in fts.items() if c2 in g}
+    floor = {c2: (0 if a in lifted else ft_flush_late(B_usb)) for a, (_c1, c2) in fts.items()
+             if c2 in g}
     xr = {c1: 1 for c1, _c2 in fts.values() if c1 in g}
     certs = {}
     half_t = max(I.read_header(img, u)["t"] // 2, 1) - 1    # HALF's extra (see build)
@@ -687,7 +911,7 @@ def full_report(img, name="image", decl=None):
              prem["deadline_sop"], prem["trspipd1"], prem["rean_floor"], SYNC_MIN, SYNC_MAX))
     fails = []
     for sched, tail in (("b'", 2), ("shipped", 0)):
-        cert = certificate(g, preds, gaps, k, 0, tail, floor=floor, xr=xr)
+        cert = certificate(g, preds, gaps, k, B_usb, tail, floor=floor, xr=xr)
         certs[sched] = cert
         print("== scheduler %s" % sched)
         if cert is None:

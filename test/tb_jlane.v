@@ -186,6 +186,43 @@ module tb_jlane;
   // (b') 11-14: `ready` now includes the head term; this meant RELEASED and gated (`rdy_rel`)
   wire       rdy      = dut.u_eng.rdy_rel[lane];
 
+  // ⭐ a2/dstar (12-24): one place that closes a COMPLETE interval -- called at the dispatch
+  // that serves it, INCLUDING the dispatch on the very cycle the release edge opens it.
+  task close_iv;
+    begin
+      // ⭐ COMPLETE interval. Only intervals that OPENED inside the
+      // asserted window are counted, so nothing from the transient can
+      // set a maximum -- the error that made 500 and 1000 both read 7.
+      if (warm_from > 0 && iv_start > warm_from) begin
+        n_iv = n_iv + 1;
+        if (iv_start < mid) n_iv_h1 = n_iv_h1 + 1;
+        else                n_iv_h2 = n_iv_h2 + 1;
+        if (iv_sum > J_PREREG) n_fire = n_fire + 1;
+        if (iv_sum > max_sum) begin
+          max_sum    = iv_sum;
+          max_sum_at = cyc;
+          dump_chain;
+        end
+        if (iv_run > max_run) max_run = iv_run;
+        if (iv_gap > max_gap) max_gap = iv_gap;
+        if (iv_dd > max_dd) max_dd = iv_dd;
+        if (iv_rq > max_rq) begin
+          max_rq    = iv_rq;
+          max_rq_at = cyc;
+        end
+        if ((iv_sum + iv_gap) > max_full) begin
+          max_full    = iv_sum + iv_gap;
+          max_full_at = cyc;
+        end
+        if ((cyc - iv_start) > max_wall) begin
+          max_wall    = cyc - iv_start;
+          max_wall_at = cyc;
+        end
+      end
+      in_iv = 1'b0;
+    end
+  endtask
+
   task dump_chain;
     begin
       $display("    --- witness chain, new max sum=%0d ending at cycle %0d",
@@ -358,36 +395,7 @@ module tb_jlane;
         end
 
         if (dispatch) begin
-          // ⭐ COMPLETE interval. Only intervals that OPENED inside the
-          // asserted window are counted, so nothing from the transient can
-          // set a maximum -- the error that made 500 and 1000 both read 7.
-          if (warm_from > 0 && iv_start > warm_from) begin
-            n_iv = n_iv + 1;
-            if (iv_start < mid) n_iv_h1 = n_iv_h1 + 1;
-            else                n_iv_h2 = n_iv_h2 + 1;
-            if (iv_sum > J_PREREG) n_fire = n_fire + 1;
-            if (iv_sum > max_sum) begin
-              max_sum    = iv_sum;
-              max_sum_at = cyc;
-              dump_chain;
-            end
-            if (iv_run > max_run) max_run = iv_run;
-            if (iv_gap > max_gap) max_gap = iv_gap;
-            if (iv_dd > max_dd) max_dd = iv_dd;
-            if (iv_rq > max_rq) begin
-              max_rq    = iv_rq;
-              max_rq_at = cyc;
-            end
-            if ((iv_sum + iv_gap) > max_full) begin
-              max_full    = iv_sum + iv_gap;
-              max_full_at = cyc;
-            end
-            if ((cyc - iv_start) > max_wall) begin
-              max_wall    = cyc - iv_start;
-              max_wall_at = cyc;
-            end
-          end
-          in_iv = 1'b0;
+          close_iv;
         end else if (!rdy) begin
           // ⛔ THE RELEASE WAS WITHDRAWN, NOT SERVED. `ready` drops without a
           // dispatch when the lane ARMS (an armed lane with no timeout is not
@@ -403,6 +411,11 @@ module tb_jlane;
         in_iv = 1'b1; iv_start = cyc; iv_sum = 0; iv_run = 0; cur_run = 0;
         iv_gap = 0; iv_exec = 0; iv_rq = 0; iv_dd = 0;
         if (blocked) begin iv_sum = 1; iv_run = 1; cur_run = 1; end
+        // ⛔ a2/dstar (12-24) ROOT CAUSE of "iv 0, drop 8996" on the EDF-first lane of the u20
+        // cells: released and dispatched on the SAME cycle, the interval opened here was never
+        // checked for its dispatch; the next cycle `rdy` was low (served), so it was filed as
+        // WITHDRAWN. A zero-wait interval is a complete interval with sum 0: close it now.
+        if (dispatch) close_iv;
       end
 
       // a lane already ready at the first sampled cycle has no observable

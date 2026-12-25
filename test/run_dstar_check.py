@@ -1,34 +1,46 @@
-"""THE D* THEOREM'S CHECK -- per-lane refill queueing must be ZERO at d >= D*.
+"""THE D* THEOREM'S CHECK -- a lane spaced at d >= D* is never released with an empty head.
 
-⛔⛔ WHY THIS IS NOW THE LOAD-BEARING GATE. The one published timing claim is
-`d_min >= D* = k*L_REFILL = 20  ->  J = 1`, and R1 showed what it actually
-rests on: a term nobody was counting. A lane waiting for its action word can be
-made to wait while the single fetch port refills for a lane that OUTRANKS it --
-the engine idle, nothing executing, so pyRTA's recurrence charges nothing and
-the winner-blocked stall counter skips it because the winner is not the
-subject. Below D* that term measures 29 cycles.
+⛔⛔ WHY THIS IS THE LOAD-BEARING GATE. The one published timing claim is
+`d_min >= D* = k*L_REFILL = 20  ->  J = 1`. On v2 (the (b') dispatcher, `pe_engine.v`
+`ready_hd = rdy_rel & l_actv[hix]`) a lane whose next word is missing is simply not
+ready: it delays only itself. So J = 1 on v2 means exactly "the head is valid when the
+lane is released", and the quantity that falsifies it is the number of cycles a lane
+spends RELEASED WITH AN EMPTY HEAD (`pf_rdy[lane]`, tb_jlane's `blocked`).
 
-THE THEOREM (docs/J_LANE_PROOF.md, Theorem 3): in steady state, for
-`d_min >= D*`, that term is ZERO -- not bounded, zero.
+THE THEOREM: docs/J_LANE_PROOF.md, Theorem 3; on v2 in Lean `DStarK6.dstar_k6` (two-part
+rule `d >= D* + B`, `2d >= Rr + 26 + B`) and `DStarK6.dstar20_k6` (equal deadlines).
 
-THE FALSIFIER, pre-stated: any program with `d_min >= D*` and a nonzero
-per-lane refill wait.
+⛔⛔ a2/dstar (12-24): WHY THE OLD VERSION OF THIS GATE COULD NOT MEASURE ANYTHING ON v2.
+Its control read 0 and so did everything else; three causes, all fixed here.
+  1. THE QUANTITY. It judged `rq`: blocked AND the engine idle AND not the winner. Under
+     (b') a blocked lane is never the winner, and every blocked cycle in which another
+     lane executes is filed under `exec`. The J quantity is `sum` (blocked cycles per
+     release interval, max over intervals) and `blk` (blocked cycles in the window,
+     interval-free). Both were already on the JLANE line. `rq` is still printed.
+  2. THE CONTROL STIMULUS. Arm C (8, 100 x4) loads the port to 4/8 + 16/100 = 0.66 < 1,
+     and (b')'s prefetch serves the one fast lane's empty head first (`pf_q`), so 0 is
+     the right v2 answer there. "d_min < 20" is not "the port is overloaded". The
+     controls are now UNIFORM 19 and 18: port load 20/19, 20/18 > 1, so a refill backlog
+     -- and with it blocked cycles -- is forced by counting. Arm C stays, informational.
+  3. THE CONTROL MUTANT. M_PF_LIVE_WINNER under (b') serves `pf_w`, the same target
+     unregistered: late heads one cycle SOONER. It is not the pre-TF3 port any more,
+     and it no longer degrades anything. Not used.
+  And the sweep never ran its own tight point: `--five 20 21 22 23 24` loads the port to
+  0.876. Uniform d = 20 on all five lanes (load exactly 1) is now a cell, with two
+  EDF-order variants (every timestamp starts at 0, so the EDF order is the ISA's only
+  reordering knob short of a branch).
 
-⭐ RQ, NOT `gap`. `tb_jlane` splits an idle cycle in which the subject is not
-the winner into two classes, and only one of them is this term:
-    RQ  the winner's head is INVALID -- the port is refilling for a lane that
-        outranks me. THIS is the term, and the theorem says 0.
-    DD  the winner's head is VALID -- its dispatch-decision cycle. Ordinary
-        EDF ordering, and it is NOT zero above D*: it rises 1,1,2,3,3 across
-        the lanes in deadline order, exactly as EDF predicts.
-⛔ Conflating them would have falsified the published claim on the first spot
-check, which read `gap` = 1..3 at d = 20 with the stall at zero. The gate must
-assert the right quantity or it refutes a true claim.
+THE FALSIFIER, pre-stated: any cell at d >= D* with a lane whose max `sum` is non-zero.
+THE CONTROL, pre-stated: each uniform sub-D* cell has some lane with `blk` > 0.
 
-⚠ STEADY STATE ONLY, declared. The cold start is a separate regime -- a head
-IS invalid on a lane's first action, by construction -- and `tb_smoke` reports
-cold and steady separately for that reason. The warm-up here is what makes this
-a steady-state reading, and it is printed.
+⚠ CONTROLS ARE JUDGED ON THE WINDOW ONLY. An overloaded lane is backlogged: ready almost
+always, few release edges, not stationary. tb_jlane then prints its interval-count and
+stationarity preconditions as FAIL; for a control those two are expected and ignored --
+`blk` needs neither. Every other precondition still voids the cell. 200k cycles, not 1M:
+the backlog grows ~0.013 (19) / ~0.028 (18) refills per cycle, i.e. a lateness of about
+10k / 20k cycles by 200k, well inside the 16-bit timestamp's +-2^15; at 1M it would wrap.
+
+⚠ STEADY STATE ONLY, declared (warm-up printed). The cold start is a separate regime.
 """
 
 from __future__ import annotations
@@ -54,28 +66,25 @@ L_REFILL, N_LANES = 4, 5
 D_STAR = N_LANES * L_REFILL          # 20
 NCYC, WARMUP, MIN_WINDOW, MIN_IV = 200000, 20000, 100000, 100
 
-# ⭐ THE SAME SEVEN PORT-FEASIBLE POINTS `price_j_sweep.sh` MEASURES, so the
-# two checks are about the same programs. Each is built as
-# `--five d d+1 d+2 d+3 d+4`, that sweep's recipe, so d is the MINIMUM delay
-# and the arm is port-feasible iff d >= D*.
+# ⭐ THE SAME SEVEN POINTS `price_j_sweep.sh` MEASURES, each `--five d d+1 .. d+4`, so d is
+# the MINIMUM delay. Registered in model/v3_table.py (DSTAR_D, plus d = 20's tracked image).
 D_POINTS = [20, 21, 22, 25, 30, 40, 60]
-# ⛔ AND A CONTROL BELOW D*, because a gate that only ever looks above the
-# threshold cannot show the threshold is where anything happens. It MUST come
-# out non-zero; a zero here means the instrument is not measuring.
-#
-# ⚠ THE CONTROL IS ARM C, NOT A UNIFORM SUB-D* SWEEP, and the reason is a
-# measured one. Uniform sub-D* programs (d = 12..18) are NON-STATIONARY: T1
-# found lanes starving and trading places on a beat longer than a million
-# cycles, so those cells fail the stationarity precondition and read NO
-# READING -- which is the precondition working, not a result. Arm C
-# (8, 100, 100, 100, 100) is sub-D* AND stationary: T1 adjudicated all five of
-# its lanes, and its lane 4 is where RQ = 29 was measured.
-# ⭐ Using the arm that already produced the number keeps this gate's control
-# and R1's headline measurement on the SAME program, rather than on two
-# different sub-D* shapes that happen to share a label.
-CONTROL = ("arm C", [8, 100, 100, 100, 100])
+# ⭐ THE TIGHT POINT: uniform 20 x5, port load exactly 1. `None` = build_five's deadlines
+# (2d each, equal); a tuple = `--five-dl` with those EDF deadlines. Registered in
+# model/v3_table.py (DSTAR_TIGHT_DL).
+TIGHT = [("u20", None), ("u20 dl 40..44", (40, 41, 42, 43, 44)),
+         ("u20 dl 44..40", (44, 43, 42, 41, 40))]
+# ⛔ THE CONTROLS: uniform sub-D*, port load > 1. They MUST read blk > 0 on some lane.
+# Registered in model/v3_table.py (DSTAR_CTRL_D).
+CONTROLS = [19, 18]
+# informational: sub-D* and under-loaded; printed, no verdict (predicted 0 on v2)
+INFO = ("arm C", [8, 100, 100, 100, 100])
 
 SRCS = ["src/pe_engine.v", "src/pe_store.v", "src/project.v"]
+
+#: tb_jlane precondition lines a BACKLOGGED control lane fails by construction
+CTRL_EXPECTED_FAILS = ("complete intervals", "intervals 1st/2nd half",
+                       "last new max at cycle")
 
 
 def run(cmd, cwd=ROOT):
@@ -95,158 +104,146 @@ def build(defines=()):
     return out
 
 
+KEYS = ("lane", "sum", "run", "wall", "iv", "drop", "fire", "win", "agg",
+        "rdy", "blk", "free", "gap", "full", "rq", "dd")
+JLANE_RE = re.compile(r"JLANE " + " ".join(r"%s=(\d+)" % k for k in KEYS))
+
+
 def one(vvp, base, nbytes, lane, ncyc=NCYC, warmup=WARMUP):
-    r = run(sim_run.vvp([vvp, "+IMG=test/%s.hex" % base, "+NBYTES=%d" % nbytes,
+    r = run(sim_run.vvp([vvp, "+IMG=%s" % img_path(base).replace(os.sep, "/"),
+                         "+NBYTES=%d" % nbytes,
                          "+LANE=%d" % lane, "+NCYC=%d" % ncyc, "+WARMUP=%d" % warmup],
-                        images=["test/%s.hex" % base]))
+                        images=[img_path(base)]))
     txt = r.stdout + r.stderr
-    m = re.search(r"JLANE lane=(\d+) sum=(\d+) run=(\d+) wall=(\d+) iv=(\d+) "
-                  r"drop=(\d+) fire=(\d+) win=(\d+) agg=(\d+) rdy=(\d+) "
-                  r"blk=(\d+) free=(\d+) gap=(\d+) full=(\d+) rq=(\d+) "
-                  r"dd=(\d+)", txt)
+    m = JLANE_RE.search(txt)
     if not m:
-        return None, "no JLANE line"
-    k = ("lane", "sum", "run", "wall", "iv", "drop", "fire", "win", "agg",
-         "rdy", "blk", "free", "gap", "full", "rq", "dd")
-    d = {n: int(m.group(i + 1)) for i, n in enumerate(k)}
+        return None, ["no JLANE line"]
+    d = {n: int(m.group(i + 1)) for i, n in enumerate(KEYS)}
     fails = [l.strip() for l in txt.splitlines()
              if "*** FAIL" in l or "*** VOID" in l]
     return d, fails
 
 
-# ⛔⛔ THE CONTROLS NEED A LONGER RUN, AND THAT IS A MEASURED FACT, NOT A
-# CONVENIENCE. Sub-D* programs have a transient two orders of magnitude longer
-# than port-feasible ones -- T1 measured arm A lane 0 completing SIX release
-# intervals in the first 196k cycles and thousands in the next 272k, because
-# below D* lanes starve and trade places on a long beat. At 200k the controls
-# produced NO READING (too few intervals), which is the precondition working:
-# it refused to report a zero from a dead instrument. ⚠ A zero there would have
-# been read as "the instrument sees nothing below D* either", i.e. as evidence
-# AGAINST the very contrast the controls exist to show.
-# ⭐ Above D* nothing starves, so 200k converges; the asymmetry in run length
-# mirrors an asymmetry in the behaviour being measured.
-CTRL_NCYC, CTRL_WARMUP = 1000000, 200000
+def make_image(base, delays, dsched=None):
+    """Write the cell's image UNDER SCRATCH and record its provenance (sim_run.scratch_image,
+    generator run_dstar_check): a generated image in the committed tree is refused by sim_run
+    (a2/dstar 12-24: the sweep stopped at d = 21 on exactly that). Returns the byte count."""
+    import make_smoke_image as m
+    from pe_isa import write_image
+    os.makedirs(SCRATCH, exist_ok=True)
+    path = img_path(base)
+    img = (m.build_five(list(delays)) if dsched is None
+           else m.build_five_dl(list(delays), list(dsched)))
+    write_image(path, img)
+    sim_run.scratch_image("run_dstar_check", path)
+    with open(path, encoding="ascii") as fh:
+        return len([w for w in fh.read().split() if w])
 
 
-def sweep(vvp, sets, label, expect_zero, ncyc=NCYC, warmup=WARMUP):
-    """`sets` is [(name, [5 delays])]. `expect_zero` is the prediction."""
-    rc = 0
-    rows = []
-    print("  --- %s ---" % label)
-    print("    %-7s %-8s %-28s %s"
-          % ("program", "lanes", "RQ per lane", "verdict"))
-    for d, delays in sets:
-        base = "probe_ds%s" % str(d).replace(" ", "")
-        g = run([sys.executable, os.path.join(HERE, "make_smoke_image.py"),
-                 "--five"] + [str(x) for x in delays] + [base])
-        if g.returncode != 0:
-            print("    %-7s *** could not build the image" % d)
-            rc = 1
+def img_path(base):
+    return os.path.join(SCRATCH, base + ".hex")
+
+
+def cell(vvp, label, base, delays, dsched, mode):
+    """mode: 'zero' (every lane max sum = 0), 'ctrl' (some lane blk > 0), 'info'.
+    Returns (row, rc)."""
+    nbytes = make_image(base, delays, dsched)
+    if nbytes is None:
+        print("    %-16s *** could not build the image" % label)
+        return None, 1
+    rows, void = [], []
+    for lane in range(N_LANES):
+        p, fails = one(vvp, base, nbytes, lane)
+        if p is None:
+            void.append("lane %d: %s" % (lane, fails))
             continue
-        with open(os.path.join(HERE, base + ".hex"), encoding="ascii") as fh:
-            nbytes = len([w for w in fh.read().split() if w])
-        rqs, void = [], []
-        for lane in range(N_LANES):
-            p, fails = one(vvp, base, nbytes, lane, ncyc, warmup)
-            if p is None:
-                void.append("lane %d: %s" % (lane, fails))
-                continue
-            # ⛔ PRECONDITIONS, same as the per-lane sweep's: a reading from an
-            # empty window or a dead instrument is not a zero.
+        if mode == "ctrl":
+            fails = [f for f in fails if not any(k in f for k in CTRL_EXPECTED_FAILS)]
             if p["win"] < MIN_WINDOW:
                 void.append("lane %d window %d" % (lane, p["win"]))
-            elif p["iv"] < MIN_IV:
+                continue
+        else:
+            if p["win"] < MIN_WINDOW:
+                void.append("lane %d window %d" % (lane, p["win"]))
+                continue
+            if mode == "zero" and p["iv"] < MIN_IV:
                 void.append("lane %d only %d intervals" % (lane, p["iv"]))
-            elif fails:
-                void.append("lane %d: %s" % (lane, fails[0][:40]))
-            else:
-                rqs.append(p["rq"])
-        if void:
-            print("    %-7s %-8s %-28s *** NO READING: %s"
-                  % (d, "-", "-", "; ".join(void)[:40]))
-            rc = 1
+                continue
+        if fails and mode != "info":
+            void.append("lane %d: %s" % (lane, fails[0][:48]))
             continue
-        worst = max(rqs)
-        ok = (worst == 0) if expect_zero else (worst > 0)
-        print("    %-7s %-8d %-28s %s"
-              % (d, len(rqs), " ".join(str(x) for x in rqs),
-                 ("RQ = 0  ok" if expect_zero else "RQ > 0  ok") if ok
-                 else ("*** FALSIFIER FIRED: RQ = %d" % worst if expect_zero
-                       else "*** RQ = 0 -- the instrument sees nothing here")))
-        if not ok:
-            rc = 1
-        rows.append((d, rqs))
-    return rows, rc
+        rows.append(p)
+    if void:
+        print("    %-16s *** NO READING: %s" % (label, "; ".join(void)[:60]))
+        return None, (0 if mode == "info" else 1)
+    sums = [p["sum"] for p in rows]
+    blks = [p["blk"] for p in rows]
+    rqs = [p["rq"] for p in rows]
+    if mode == "zero":
+        ok = max(sums) == 0
+        verdict = "sum = 0  ok" if ok else "*** FALSIFIER FIRED: max sum = %d" % max(sums)
+    elif mode == "ctrl":
+        ok = max(blks) > 0
+        verdict = "blk > 0  ok" if ok else "*** blk = 0 -- the instrument sees nothing here"
+    else:
+        ok = True
+        verdict = "(informational; predicted 0)"
+    print("    %-16s sum %-18s blk %-30s rq %-14s %s"
+          % (label, " ".join(map(str, sums)), " ".join(map(str, blks)),
+             " ".join(map(str, rqs)), verdict))
+    return (label, sums, blks, rqs), (0 if ok else 1)
 
 
 def main() -> int:
     banner("iverilog", "vvp")   # ruling V2: the log names the binary that ran
     print()
     print("=" * 78)
-    print("THE D* THEOREM -- per-lane refill queueing is ZERO at d >= D* = %d"
+    print("THE D* THEOREM -- a lane at d >= D* = %d is never released with an empty head"
           % D_STAR)
     print("=" * 78)
-    print("  theorem  : docs/J_LANE_PROOF.md, Theorem 3")
-    print("  falsifier: ANY program with d_min >= D* and a nonzero per-lane")
-    print("             refill wait (RQ)")
-    print("  quantity : RQ -- idle cycles while the port refills for a lane")
-    print("             that outranks me. NOT `gap`, which also contains DD")
-    print("             (others' dispatch-decision cycles) and is nonzero")
-    print("             above D* by EDF ordering alone.")
-    print("  run      : %d cycles, %d warm-up above D*; %d / %d for the"
-          % (NCYC, WARMUP, CTRL_NCYC, CTRL_WARMUP))
-    print("             controls, whose transient is ~2 orders longer")
-    print("             (measured in T1) -> STEADY STATE only; the cold")
-    print("             start is a separate regime by construction.")
+    print("  theorem  : docs/J_LANE_PROOF.md Theorem 3; Lean DStarK6.dstar_k6 / dstar20_k6")
+    print("  falsifier: ANY cell at d >= D* with a lane whose max per-interval `sum`")
+    print("             (released-with-empty-head cycles) is non-zero")
+    print("  control  : uniform 19 / 18 (port load > 1): some lane has `blk` > 0")
+    print("  run      : %d cycles, %d warm-up, every cell -> STEADY STATE only" % (NCYC, WARMUP))
     print()
     vvp = build()
     if vvp is None:
         return 1
-
-    above, rc1 = sweep(vvp, [(d, [d + i for i in range(5)])
-                                 for d in D_POINTS],
-                       "PORT-FEASIBLE: the theorem predicts 0", True)
+    rc = 0
+    n_zero = n_ctrl = 0
+    print("  --- PORT-FEASIBLE (--five d..d+4): the theorem predicts sum = 0 ---")
+    for d in D_POINTS:
+        row, r = cell(vvp, "d=%d..%d" % (d, d + 4), "probe_ds%d" % d,
+                      [d + i for i in range(5)], None, "zero")
+        rc |= r
+        n_zero += 1 if row else 0
     print()
-    # ⛔⛔ THE CONTROL IS NOW A MUTANT (Wilson 11-13, W6). Since TF1-TF6 (3b37967,
-    # bisected: arm C lane 4 RQ 29 at 372ca6e, 0 from 3b37967) the clean engine reads
-    # RQ = 0 on arm C, and on every sub-D* shape tried since ((12,12,..), (14,14,..),
-    # (16,16,..), (8,8,..), (8,12,..)) -- the prefetch serves the REGISTERED winner
-    # first (TF3), which removed the refill contention arm C relied on. So the clean
-    # engine cannot show the instrument seeing a refill wait, and D* = 20 is
-    # CONSERVATIVE after TF3 (proven, not tight; the README says "proven").
-    # The control: arm C under M_PF_LIVE_WINNER (the prefetch serves the LIVE winner
-    # first, as before TF3) -- it MUST read RQ > 0, which shows the instrument can
-    # still see the term it reports as zero above D*. Measured 11-13: lane 4 RQ = 4.
-    vvp_ctl = build(("M_PF_LIVE_WINNER",))
-    if vvp_ctl is None:
-        return 1
-    below, rc2 = sweep(vvp_ctl, [CONTROL],
-                       "CONTROL below D*, under M_PF_LIVE_WINNER: this MUST be non-zero", False,
-                       CTRL_NCYC, CTRL_WARMUP)
-
-    rc = rc1 | rc2
+    print("  --- TIGHT (uniform 20 x5, port load 1): the theorem predicts sum = 0 ---")
+    for i, (label, dl) in enumerate(TIGHT):
+        row, r = cell(vvp, label, "probe_dsu20_%d" % i, [20] * 5, dl, "zero")
+        rc |= r
+        n_zero += 1 if row else 0
+    print()
+    print("  --- CONTROLS (uniform sub-D*, port load > 1): blk MUST be > 0 ---")
+    for d in CONTROLS:
+        row, r = cell(vvp, "u%d" % d, "probe_dsu%d" % d, [d] * 5, None, "ctrl")
+        rc |= r
+        n_ctrl += 1 if row else 0
+    print()
+    print("  --- INFORMATIONAL (sub-D*, under-loaded) ---")
+    cell(vvp, INFO[0], "probe_dsC", INFO[1], None, "info")
     print()
     print("-" * 78)
     if rc == 0:
-        n = sum(len(r) for _d, r in above)
-        print("  THEOREM 3 HOLDS on every point measured:")
-        print("    %d port-feasible cells (%d points x %d lanes): RQ = 0"
-              % (n, len(above), N_LANES))
-        print("    %d control cells below D* (arm C under M_PF_LIVE_WINNER): RQ > 0,"
-              % sum(len(r) for _d, r in below))
-        print("    so the instrument is demonstrably able to see the term it")
-        print("    reports as zero. On the clean engine arm C reads 0 since TF3:")
-        print("    D* = 20 is CONSERVATIVE after TF3 (proven, not tight).")
-        print("  ⇒ The published claim `d_min >= D* -> J = 1` rests on this,")
-        print("    and the term it needed to be zero IS zero -- measured per")
-        print("    lane, not inferred from an aggregate.")
-        print("  ⚠ A MEASUREMENT, NOT THE PROOF. The theorem is in")
-        print("    docs/J_LANE_PROOF.md with its premises anchored to the RTL")
-        print("    by `model/gate_j_proof_anchors.py`. This gate is its CHECK:")
-        print("    it can falsify the theorem and cannot establish it.")
+        print("  THEOREM 3 HOLDS on every cell measured: %d cells at d >= D*, max sum = 0 on"
+              % n_zero)
+        print("    every lane; %d sub-D* controls read blk > 0, so the instrument is shown"
+              % n_ctrl)
+        print("    to see the quantity it reports as zero above D*.")
+        print("  ⚠ A MEASUREMENT, NOT THE PROOF: it can falsify the theorem, not establish it.")
     else:
-        print("  *** THE CHECK DID NOT PASS. If the falsifier fired above D*,")
-        print("      the published claim is in question and that is the")
+        print("  *** THE CHECK DID NOT PASS. If the falsifier fired at d >= D*, that is the")
         print("      finding -- record it, do not re-scope the threshold.")
     print()
     print("=" * 78)

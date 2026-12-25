@@ -195,6 +195,9 @@ KILLERS = {
     # monitor test/usbpri_mon.v, which forces the engine's `ready` from outside (src/ untouched):
     # the scheduler passes over the released, head-valid USB lane; USBPRI reports it
     "M_USB_PRI_PASSOVER": "test/run_usbpri.py",
+    # disp_released_only (12-24, Lean premise hwin): a TEST-SIDE plant -- the `ifdef` is in the
+    # monitor test/contract_mon.v, which forces `ready` to offer unreleased lanes; DISPREL reports it
+    "M_CMON_DISP_UNREL": "test/run_contracts.py",
     "M_SLOT_PAST_NPF": "test/run_slotbuf.py", "M_SLOT_NOMASK": "test/run_slotbuf.py",
     "M_SG_NOSPARE": "test/run_symgen.py",        # the spare codes read as HOLD: nrzi, biphase
     "M_SG_LAT_LONG": "test/run_symgen.py",       # lat_* arms, first edge SG + LAT + 3 (RTL-10, timer T9)
@@ -399,6 +402,25 @@ SCRATCH = {
     # the USB sweep (Wilson 11-13 condition 4; a2 02bf147): the deadline margin at 1
     # -- gate usb_sweep's J <= 2 reds (CI, sim2)
     "M_USB_MARGIN1": "model/gate_usb_sweep.py",
+    # the RTL contracts' must-fires (12-24, model/rtl_contracts.py): scratch copies of pe_engine,
+    # each red on its own check in test/run_contracts.py (CI, shard trace)
+    "S_PEDGE_UNTAGGED": "test/run_contracts.py",       # pedge: contract_mon PEDGE
+    "S_PC1_TAGGED": "test/run_contracts.py",           # pc1_first: contract_mon PC1FIRST
+    "S_K7_OWN_PTR": "test/run_contracts.py",           # K7: pe_engine SLOTORD
+    "S_BUFENG_RR_REVERSE": "test/run_contracts.py",    # bufeng_cycle: the K6 replay diverges
+    "S_HEAD_LATE_REFILL": "test/run_contracts.py",     # head_at_release: contract_mon HEADREL
+    "S_EDF_TIE_FLIP": "test/run_contracts.py",         # edf_order (ties): contract_mon EDFORDER
+    "S_EDF_LATER": "test/run_contracts.py",            # edf_order (a later deadline): EDFORDER
+    "S_SLOT_OWE_NODEC": "test/run_contracts.py",       # slot_owe: contract_mon SLOTOWE / SLOTCNT
+    "S_ARM_NORAISE": "test/run_contracts.py",          # slot_traffic_iff_arm: contract_mon ARMRAISE
+    "S_RW_BUFTAG": "test/run_contracts.py",            # refill_buf_untagged: contract_mon RWBUF
+    "S_RW_ISSTAG": "test/run_contracts.py",            # refill_issue_untagged: contract_mon RWISS
+    "S_RW_SQANY": "test/run_contracts.py",             # refill_charge_le_b: contract_mon RWCHG
+    "S_HALT_NAMED": "test/run_contracts.py",           # disp_released_only (hwinH): DISPREL
+    "S_SQ_HALTED": "test/run_contracts.py",            # slot_req_live: contract_mon SQLIVE
+    "S_WDOG_SHORT": "test/run_contracts.py",           # no_watchdog_fire: contract_mon WDOG
+    "S_H0_HALT": "test/run_contracts.py",              # start_all_live: contract_mon H0LIVE
+    "S_RW_SPARETAG": "test/run_contracts.py",          # refill_spare_untagged: contract_mon RWSPARE
 }
 
 

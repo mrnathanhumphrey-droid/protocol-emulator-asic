@@ -143,6 +143,22 @@ def _gen_five(delays):
 #: RXBW_SWEEP_D precedent); each is `--five d d+1 .. d+4`, the runner's recipe.
 DSTAR_D = (21, 22, 25, 30, 40, 60)
 DSTAR_ARM_C = (8, 100, 100, 100, 100)
+#: a2/dstar (12-24): the fixed sweep's cells. TIGHT: uniform d = 20 on all five lanes (port load
+#: exactly 1), with build_five's equal deadlines and two EDF-order variants (the ISA's only
+#: reordering knob: every timestamp starts at 0). CONTROLS: uniform 19 and 18 (port load 20/19,
+#: 20/18 > 1: a refill backlog is forced by counting). Spelled out, as DSTAR_D.
+DSTAR_TIGHT_DL = ((40, 41, 42, 43, 44), (44, 43, 42, 41, 40))
+DSTAR_CTRL_D = (19, 18)
+
+
+def _gen_five_dl(delays, dsched):
+    """run_dstar_check's EDF-order variant (make_smoke_image --five-dl), the full store."""
+    def f():
+        import make_smoke_image
+        import pe_isa
+        return bytes(pe_isa.full_store(bytes(
+            make_smoke_image.build_five_dl(list(delays), list(dsched)))))
+    return f
 
 
 def _gen_store_falloff():
@@ -287,7 +303,20 @@ GENERATED = (
     ("run_dstar_check: --five d=60..64", _gen_five([60, 61, 62, 63, 64]), 0,
      "the D* sweep's port-feasible point d = 60"),
     ("run_dstar_check: arm C (8, 100 x4)", _gen_five([8, 100, 100, 100, 100]), 1,
-     "the D* control BELOW D* (lane 0 at d = 8): its RQ must be non-zero; "
+     "sub-D* but under-loaded (port load 0.66): kept as an informational cell, "
+     "predicted 0 on v2; a sub-D* probe, never a published program"),
+    # a2/dstar (12-24): the tight point and the forced-stall controls
+    ("run_dstar_check: uniform d=20 x5", _gen_five([20] * 5), 0,
+     "the D* sweep's tight point: port load exactly 1 (Theorem 3 predicts sum = 0)"),
+    ("run_dstar_check: uniform d=20 x5, deadlines 40..44", _gen_five_dl([20] * 5, DSTAR_TIGHT_DL[0]), 0,
+     "the tight point, EDF order rotated by staggered deadlines"),
+    ("run_dstar_check: uniform d=20 x5, deadlines 44..40", _gen_five_dl([20] * 5, DSTAR_TIGHT_DL[1]), 0,
+     "the tight point, EDF order reversed"),
+    ("run_dstar_check: uniform d=19 x5", _gen_five([19] * 5), 1,
+     "the D* control BELOW D*: port load 20/19 > 1, so blk must be non-zero; "
+     "a sub-D* probe, never a published program"),
+    ("run_dstar_check: uniform d=18 x5", _gen_five([18] * 5), 1,
+     "the D* control BELOW D*: port load 20/18 > 1, so blk must be non-zero; "
      "a sub-D* probe, never a published program"),
 )
 #: the rows above must cover exactly run_dstar_check's points (checked at import)
