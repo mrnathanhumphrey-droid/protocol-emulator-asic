@@ -181,6 +181,12 @@ every must-fire must turn its check red, or the gate is not testing what it says
            HEAD_SLACK + B (lane_cert.plain_restart_margins; PLAIN_RESTART_FLOOR puts them in the
            certificate). Non-vacuous: a USB-lane row, a generic row and an SE0 row
   M_LC_PLAIN_RESTART_OFF  lane_cert.PLAIN_RESTART_FLOOR = False -> check 20p red
+           Also the clocked park's rise (a plain edge: off = hdly; lane_cert.park_restart_margins;
+           non-vacuous: a park row), and the empty-head restart's d-terms at d = 23 + B
+           (K6PlainEmptyP.plain_start_terms_at; lane_cert.empty_restart_margins; non-vacuous: an
+           empty-head row -- usbdev's route C ARM w104)
+  M_LC_PARK_HDLY_OFF      lane_cert.PARK_HDLY_MUT (hdly taken as 0) -> check 20p's park rows red
+  M_LC_EMPTY_DTERM_OFF    lane_cert.EMPTY_DTERM_FLOOR = False -> check 20p's empty-head rows red
   M_LC_RB_BOUND_FAIL      a lifted word's route (b) bound raised past TIPD (check 20 red, for
                           that reason: the exemption cannot excuse a bad case)
   check 21 the run-level contract list (model/rtl_contracts.py, Wilson 11-19): every contract
@@ -1645,11 +1651,20 @@ def check_plain_restart(BB, LC, I):
     lane_cert.PLAIN_RESTART_FLOOR puts the terms in the certificate; this is its witness.
     Non-vacuous: at least one USB-lane row (rbase 2), one generic-lane row and one SE0 row.
     Must-fire M_LC_PLAIN_RESTART_OFF: lane_cert.PLAIN_RESTART_FLOOR = False (usbdev's QUAL ARMs
-    short: check 20p red)."""
+    short: check 20p red).
+    The CLOCKED PARK's rise is a plain edge too (K6HaltHeadP: `armed := arms || parks`):
+    lane_cert.park_restart_margins on every park-capable lane (open-drain, real clock pin,
+    self-clocked SHIFT / SHIFTIN), off = hdly; non-vacuous: at least one park row. Must-fire
+    M_LC_PARK_HDLY_OFF: lane_cert.PARK_HDLY_MUT (hdly taken as 0) -> the park rows short.
+    The EMPTY-HEAD restart (K6PlainEmptyP.plain_start_terms_at's d-terms, inside hCe) at every
+    plain ARM reachable with an empty head (lane_cert.empty_head_succ, routes B / C), charged at
+    d = 23 + B (lane_cert.empty_restart_margins; EMPTY_DTERM_FLOOR puts them in the certificate):
+    margins >= 0. Non-vacuous: at least one empty-head row (usbdev's route C ARM w104). Must-fire
+    M_LC_EMPTY_DTERM_OFF: lane_cert.EMPTY_DTERM_FLOOR = False -> those rows short."""
     import gen_branch_budget as GB
     orig = LC.certificate
     rows = []
-    CTX = [None]
+    CTX = [None, None]
 
     def spy(g, preds, gaps, k, B, tail, iters=200, floor=None, xr=None, rbase=2, ready=None,
             ready_entry=None):
@@ -1657,8 +1672,15 @@ def check_plain_restart(BB, LC, I):
                  ready=ready, ready_entry=ready_entry)
         if r is not None:
             for a, w0, se0, mz, ml in LC.plain_restart_margins(g, gaps, k, B, r, ready_entry, I):
-                rows.append({"ctx": CTX[0], "rbase": rbase, "a": a, "w0": w0, "se0": se0,
-                             "mz": mz, "ml": ml})
+                rows.append({"ctx": CTX[0], "rbase": rbase, "kind": "arm", "a": a, "w0": w0,
+                             "se0": se0, "mz": mz, "ml": ml})
+            for w, hd, mz, ml in LC.park_restart_margins(CTX[1], g, gaps, k, B, r, I):
+                rows.append({"ctx": CTX[0], "rbase": rbase, "kind": "park", "a": w, "w0": w,
+                             "se0": False, "hdly": hd, "mz": mz, "ml": ml})
+            for p, route, fa, w0, mz, ml in LC.empty_restart_margins(g, gaps, k, B, r, I):
+                rows.append({"ctx": CTX[0], "rbase": rbase, "kind": "empty", "a": p,
+                             "w0": w0, "se0": False, "route": route, "ft": fa, "mz": mz,
+                             "ml": ml})
         return r
     saved = BB.SLOT
     keep = []
@@ -1667,7 +1689,7 @@ def check_plain_restart(BB, LC, I):
         for s in (None, 2):
             BB.SLOT = s
             for n, img in GB.corpus():
-                CTX[0] = "%s (slot %s)" % (n, s)
+                CTX[:] = ["%s (slot %s)" % (n, s), img]
                 n0 = len(rows)
                 with contextlib.redirect_stdout(io.StringIO()):
                     # the record's entry point (measured master premise gaps included)
@@ -1680,10 +1702,18 @@ def check_plain_restart(BB, LC, I):
     # the last fixpoint per (image, lane certificate, ARM, edge word) is the certified one
     last = {}
     for r in keep:
-        last[(r["ctx"], r["rbase"], r["a"], r["w0"])] = r
-    rs = list(last.values())
-    bad = ["%s a %d -> w%d: margin Z %+d, L %s" % (r["ctx"], r["a"], r["w0"], r["mz"], r["ml"])
-           for r in rs if r["mz"] < 0 or (r["ml"] is not None and r["ml"] < 0)]
+        last[(r["ctx"], r["rbase"], r["kind"], r["a"], r["w0"])] = r
+    allr = list(last.values())
+    rs = [r for r in allr if r["kind"] == "arm"]
+    pk = [r for r in allr if r["kind"] == "park"]
+    em = [r for r in allr if r["kind"] == "empty"]
+    bad = ["%s %s w%d -> w%d: margin Z %+d, L %s" % (r["ctx"], r["kind"], r["a"], r["w0"],
+                                                     r["mz"], r["ml"])
+           for r in rs + pk + em if r["mz"] < 0 or (r["ml"] is not None and r["ml"] < 0)]
+    if not pk:
+        bad.append("vacuous: no park row on a certified image")
+    if not em:
+        bad.append("vacuous: no empty-head plain edge on a certified image")
     usb = [r for r in rs if r["rbase"] == 2]
     gen = [r for r in rs if r["rbase"] != 2]
     se0 = [r for r in rs if r["se0"]]
@@ -1692,9 +1722,15 @@ def check_plain_restart(BB, LC, I):
                    % (len(usb), len(gen), len(se0)))
     mz = min([r["mz"] for r in rs] or [None])
     ml = min([r["ml"] for r in rs if r["ml"] is not None] or [None])
+    pz = min([r["mz"] for r in pk] or [None])
+    pl = min([r["ml"] for r in pk if r["ml"] is not None] or [None])
+    ez = min([r["mz"] for r in em] or [None])
+    el = min([r["ml"] for r in em if r["ml"] is not None] or [None])
     return (not bad), ("%d plain ARM edge(s) on certified images (%d USB lane, %d generic, %d SE0): "
-                       "least margin Z %s, L %s%s"
-                       % (len(rs), len(usb), len(gen), len(se0), mz, ml,
+                       "least margin Z %s, L %s; %d clocked park rise(s): least margin Z %s, L %s; "
+                       "%d empty-head plain edge(s), d = 23 + B: least margin Z %s, L %s%s"
+                       % (len(rs), len(usb), len(gen), len(se0), mz, ml, len(pk), pz, pl, len(em),
+                          ez, el,
                           "" if not bad else "; SHORT: " + "; ".join(bad[:3])))
 
 
@@ -3192,6 +3228,20 @@ def main():
     kills.append(("M_LC_PLAIN_RESTART_OFF", not k20p and "SHORT" in m20p,
                   "lane_cert's plain-edge restart floor off: usbdev's QUAL ARMs short, check 20p "
                   "red"))
+    LC.PARK_HDLY_MUT = True
+    try:
+        k20k, m20k = check_plain_restart(BB, LC, I)
+    finally:
+        LC.PARK_HDLY_MUT = False
+    kills.append(("M_LC_PARK_HDLY_OFF", not k20k and " park w" in m20k,
+                  "a park's rebase offset taken as 0: its restart terms short, check 20p red"))
+    LC.EMPTY_DTERM_FLOOR = False
+    try:
+        k20e, m20e = check_plain_restart(BB, LC, I)
+    finally:
+        LC.EMPTY_DTERM_FLOOR = True
+    kills.append(("M_LC_EMPTY_DTERM_OFF", not k20e and " empty w" in m20e,
+                  "the empty-head d-terms not floored: usbdev's route C edge short, check 20p red"))
     # check 21: the run-level contract list (theorem -> premise -> RTL contract -> must-fire)
     ok21, msg21 = check_contracts()
     print("  check 21 %s  %s" % ("GREEN" if ok21 else "RED  ", msg21))

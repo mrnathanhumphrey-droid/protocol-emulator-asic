@@ -409,6 +409,14 @@ def empty_edge_floor(B):
 #: The floors are static. must-fire switch (gate_lane_cert M_LC_PLAIN_RESTART_OFF): False = off
 #: (the pre-12-25 certificate: usbdev's QUAL ARMs short by 9 on Z, 5 on L).
 PLAIN_RESTART_FLOOR = True
+#: K6PlainEmptyP.plain_start_terms_at (the EMPTY-head restart, inside hCe): at a plain ARM p
+#: reachable with an empty head (empty_head_succ: routes B / C) the lane restarts at the first
+#: valid cycle s, d = s - (f + 1) <= 23 + B (pc1_headP), and its start terms carry d:
+#:   Z[w0]  >= DSTAR + B - 2 + d - off - rb,   lat[c] >= HEAD_SLACK + B - 2 + d - off - gp[w0]
+#: charged at d = 23 + B (EMPTY_EDGE_LATE - 1 + B). 12-25: usbdev's route C ARM w104 (FT ARM
+#: w102's PC+2) was short by 15 on Z and 10 on L without it; with it nothing in the record moves.
+#: must-fire switch (gate_lane_cert M_LC_EMPTY_DTERM_OFF): False = the d-terms not floored
+EMPTY_DTERM_FLOOR = True
 
 
 def plain_restart_floors(g, gaps, k, B, I=None):
@@ -434,7 +442,51 @@ def plain_restart_floors(g, gaps, k, B, I=None):
                 if c in g:
                     d = lf.setdefault(c, {})
                     d[w0] = max(d.get(w0, 0), v)
+    if EMPTY_DTERM_FLOOR:
+        for w0, z, v in empty_restart_terms(g, gaps, k, B, I):
+            zf[w0] = max(zf.get(w0, 0), z)
+            for c in g[w0][1]:
+                if c in g:
+                    d = lf.setdefault(c, {})
+                    d[w0] = max(d.get(w0, 0), v)
     return zf, lf
+
+
+def empty_restart_terms(g, gaps, k, B, I=None):
+    """[(w0, Z floor, lat floor at each successor of w0)] from K6PlainEmptyP.plain_start_terms_at
+    at d = 23 + B, for every edge word w0 of a plain ARM reachable with an empty head
+    (empty_head_succ; EMPTY_DTERM_FLOOR above)."""
+    I = I or _isa()
+    D, HS = k["dstar"], k["head_slack"]
+    dmax = EMPTY_EDGE_LATE - 1 + B
+    out = []
+    for w0, v in empty_head_succ(g, I).items():
+        for _route, p, _fa in v:
+            x = g[p][0]
+            off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+            rb = 1 if off == 0 else 0
+            out.append((w0, D + B - 2 + dmax - off - rb, HS + B - 2 + dmax - off - gaps[w0][-1]))
+    return out
+
+
+def empty_restart_margins(g, gaps, k, B, cert, I=None):
+    """[(plain ARM p, route, FT ARM, w0, margin Z, margin L or None)] for the empty-head restart's
+    d-terms at d = 23 + B (empty_restart_terms) on a certificate; gate_lane_cert check 20p
+    asserts both >= 0 on every certified image."""
+    I = I or _isa()
+    lat, Z, _Rr = cert
+    D, HS = k["dstar"], k["head_slack"]
+    dmax = EMPTY_EDGE_LATE - 1 + B
+    out = []
+    for w0, v in sorted(empty_head_succ(g, I).items()):
+        for route, p, fa in sorted(v):
+            x = g[p][0]
+            off = (x.get("lane_t", 0) >> 1) if "count" in x and arm_half(x, I) else 0
+            rb = 1 if off == 0 else 0
+            cs = [c for c in g[w0][1] if c in g]
+            ml = min(off + gaps[w0][-1] + lat[c] + 2 - (HS + B + dmax) for c in cs) if cs else None
+            out.append((p, route, fa, w0, off + rb + Z[w0] + 2 - (D + B + dmax), ml))
+    return out
 
 
 def plain_restart_margins(g, gaps, k, B, cert, ready_entry=None, I=None):
@@ -465,6 +517,46 @@ def plain_restart_margins(g, gaps, k, B, cert, ready_entry=None, I=None):
             ml = min(off + gaps[w0][-1] + lat[c] + 2 - (HS + B) for c in cs) if cs else None
             out.append((a, w0, bool(x["mod"] & I.ARM_MOD_LEVEL2),
                         off + rb + Z[w0] + 2 - (D + B), ml))
+    return out
+
+
+#: must-fire switch (gate_lane_cert M_LC_PARK_HDLY_OFF): True = a park's rebase offset taken as 0
+#: (the rise priced as a plain ARM's) -> check 20p's park rows short
+PARK_HDLY_MUT = False
+
+
+def park_restart_margins(img, g, gaps, k, B, cert, I=None):
+    """K6PlainP.plain_start_terms at a CLOCKED PARK's rise (EngBP.pe: a park arms the lane,
+    K6HaltHeadP `armed := arms || parks`). A park needs (pe_engine.v): a real clock pin (clkpin <
+    N_PINS), a self-clocked SHIFT / SHIFTIN (level 1, not MOD_SELF_TIMED), its HIGH phase, an
+    open-drain lane (mode 0). At the rise off = hdly = the word's delay, or delay >> 1 on a
+    FLAG_HALF_HIGH lane (ck_hdly), rb = 1 iff hdly == 0; the lane restarts mid-word and its first
+    retirement is the word's own (the held writebacks before it only add release distance).
+    [(clocked word w, hdly, margin Z, margin L or None)] with
+      margin Z = hdly + rb + Z[w] + 2 - (DSTAR + B)
+      margin L = min over successors c of w of hdly + gp[w] + lat[c] + 2 - (HEAD_SLACK + B).
+    [] for a lane that cannot park."""
+    I = I or _isa()
+    if not g:
+        return []
+    lane = next(iter(g.values()))[0].get("lane")
+    h = I.read_header(img, lane)
+    if h["mode"] != 0 or not h["clkpin"] < I.N_PINS:
+        return []
+    lat, Z, _Rr = cert
+    half = bool(h["flags"] & I.FLAG_HALF_HIGH)
+    D, HS = k["dstar"], k["head_slack"]
+    out = []
+    for w in sorted(g):
+        x = g[w][0]
+        if not (x["op"] in (I.OP_SHIFT, I.OP_SHIFTIN) and x["level"] == 1
+                and not x["mod"] & I.MOD_SELF_TIMED):
+            continue
+        hd = 0 if PARK_HDLY_MUT else ((x["delay"] >> 1) if half else x["delay"])
+        rb = 1 if hd == 0 else 0
+        cs = [c for c in g[w][1] if c in g]
+        ml = min(hd + gaps[w][-1] + lat[c] + 2 - (HS + B) for c in cs) if cs else None
+        out.append((w, hd, hd + rb + Z[w] + 2 - (D + B), ml))
     return out
 
 
