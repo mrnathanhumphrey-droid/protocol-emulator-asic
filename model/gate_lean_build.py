@@ -618,7 +618,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6FlagP (12-24, Wourt R14 Q11): the flag gate (fl_ok) and FLAG_WAIT's prefix lemma
        "fcnt_ge", "flOk_noWait", "flagWait_open_of_acks", "flagWait_open_of_FlagAcks",
        "closeA_joint_rel_t_iL", "hwsP_of_global", "hwsP_of_flags", "flags_trivial",
-       "closeA_joint_rel_t_PR4F", "closeA_joint_rel_t_PSHF")
+       "closeA_joint_rel_t_PR4F", "closeA_joint_rel_t_PSHF",
+       # 12-25: RefillWinP (iii) a theorem (K6StretchP.plain_capP; the closures ask RefillWin3P,
+       # K6PlainEmptyP.hwinE_of3P builds RefillWinP); the progress lemma (K6RunI); FLAG_WAIT's acks
+       # derived by progress (K6FlagProgP: hacks -> hoblig)
+       "plain_capP", "hwinE_of3P", "dec_within_KAL_i", "wb_within_KAL_i", "wb_progress_iL",
+       "acks_of_obligs", "closeA_joint_rel_t_iLF", "hwsR_of_obligs", "closeA_joint_rel_t_PR4FO",
+       "closeA_joint_rel_t_PSHFO")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",
