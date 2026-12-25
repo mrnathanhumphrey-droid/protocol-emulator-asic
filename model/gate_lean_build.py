@@ -601,7 +601,11 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6NoSwapP (re-host R3 f): hNS on the RTL run (S3b refill), hArm, the closure with both discharged
        "stP_head", "stP_portOf", "stP_clean", "chargeSumP_add", "good_hitR", "buf_loadR", "buf_badR",
        "cleanR", "scan_after_capR", "port_waitP", "pc1_wait_boundP", "pc1_headP", "hNS_of_winP",
-       "hArm_of_winP", "closeA_joint_rel_t_PS")
+       "hArm_of_winP", "closeA_joint_rel_t_PS",
+       # K6PlainEmptyP (re-host R3 g): hK1 dropped -- a plain edge with an empty head (refill window)
+       "before_first_false", "first_le_fill", "runP_ts_step_q", "noWB_plain_empty", "stretchR_shift",
+       "plain_refillP", "plain_empty_noneP", "plain_restart_atP", "head_plain_emptyP",
+       "plain_start_terms_at", "hhead_PE", "closeA_joint_rel_t_PSE")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

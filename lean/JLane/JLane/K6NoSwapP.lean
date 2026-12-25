@@ -179,7 +179,7 @@ theorem pc1_wait_boundP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy 
 /-- **PC+1 in the head within `23 + B`** of the window's start on the RTL run (`pc1_headT6`). -/
 theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.live y = true) (a B : Nat)
     (hW : ∀ j, j ≤ 23 + B → Wf6 (𝓟 (a + j)).A.X)
-    (hfl : ∀ j, j ≤ 23 + B → (𝓟 (a + j)).fl win y = false)
+    (hfl : ∀ j, j < 23 + B → (𝓟 (a + j)).fl win y = false)
     (hh : (𝓟 a).A.X.x.e.headValid y = false)
     (hb0 : (𝓟 a).A.X.x.buf y = true → (𝓟 a).A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
@@ -378,7 +378,8 @@ theorem hArm_of_winP (hnh : ∀ n l, (𝓟 n).halt l = false) (h0 : (𝓟 0).A.X
 /-- **`closeA_joint_rel_t_PH` with the stretch conditions and the armed half discharged**: `hS0`
 / `hSf` / `hSp` by `stretchR_firstP` / `stretchR_flushP` / `stretchR_plainP_ns` (from `TagProvP`,
 `Wf6`, the start, `hftFT`, `hnsE`), `hArm` by `hArm_of_winP` (from the per-arming window `hwinP`).
-Still premised: `hK1` (head at a plain edge -- FALSE on the RTL per sim 12-24, Nate to rule),
+Still premised: `hK1` (head at a plain edge -- FALSE on the RTL per sim 12-24; superseded by
+`K6PlainEmptyP.closeA_joint_rel_t_PSE`, which drops it),
 `hedge`, `hH0`, `hftA`, the certificates `hC0` / `hCf` / `hCp`, `runI_of_P`'s `hnh` / `hpk` /
 `hnt`, and the closure's numeric premises. -/
 theorem closeA_joint_rel_t_PS (h0 : (𝓟 0).A.X.x.e.st = .idle)
