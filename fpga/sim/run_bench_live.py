@@ -45,12 +45,12 @@ GEN = "run_bench_live"
 TABLE = [0x23, 0x22, 0x00, 0x00, 0x2C, 0x00, 0x00, 0x00]
 MUSTFIRE = {5: ("M_BENCH_LIVE_NOTICE", "LIVENOTE"), 6: ("M_BENCH_LIVE_TAG", "LIVEFENCE")}
 CYCLES = 4 * 515 * 10 * RBC.SIM_UART_DIV + 512 * 7 + 400000
-STEPS = ("LIVE notice FE 01", "LIVE reset ack pushed, fence down",
+STEPS = ("LIVE packet sent, the lane live 1", "LIVE notice FE 01", "LIVE reset ack pushed, fence down",
          "LIVE buffer load of", "LIVE bad-checksum P refused")
 
 
-def plus(load):
-    return (["+LIVE=1", "+PULLUP=02", "+LIVERST=3000", "+FEEDN=0", "+RUNCYC=0",
+def plus(load, pktfile):
+    return (["+LIVE=1", "+LIVEPKT=%s" % pktfile, "+PULLUP=02", "+LIVERST=3000", "+FEEDN=0", "+RUNCYC=0",
              "+LIVELOAD=%s" % bytes(load).hex(), "+LIVELOADN=%d" % len(load)]
             + ["+T%d=%02x" % (i, b) for i, b in enumerate(TABLE)])
 
@@ -65,9 +65,14 @@ def main():
         import cert_stamp as CS
         CS.write(img, V.image(), require_cert=True)
         sim_run.scratch_image(GEN, img)
+        # one IN to address 0 first (the device NAKs it): the lane goes live, so the reset counts
+        tr, _eop = V.pkt(V.token(V.PID_IN, 0))
+        pktfile = os.path.join(tmp, "livepkt.txt")
+        with open(pktfile, "w") as fh:
+            fh.write("".join("%d %d %d\n" % x for x in tr))
         for mf in (0, 5, 6):
             vvp = RBC.build(tmp, mf)
-            res = RBC.sim(vvp, img, plus(load), CYCLES)
+            res = RBC.sim(vvp, img, plus(load, pktfile), CYCLES)
             if mf == 0:
                 p = RBC.bench_problems(res)
                 for st in STEPS:
