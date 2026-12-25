@@ -56,10 +56,10 @@ REGISTRY = {
     # its DSLogic capture pinned by SHA-256 below, the numbers in `SPI_WITNESSES` re-derived from
     # the capture by spi_premise.witness() in gate_spi_premise (LIVE). The bound a certificate
     # uses is ONE-SAMPLE-SAFE: the smallest measured interval less one analyser quantum (the
-    # true interval of an N-sample span exceeds (N - 1) quanta). ⛔ NOTHING ABOVE 500 kHz AND NO
-    # MODE BUT 0 IS MEASURED: the declared 1 MHz of sptgt_m0 / m1 (program_a2.T_EXT_HZ) is
-    # pending its own bench witness, and a mode-1 / 2 / 3 lane gets no premise
-    # (spi_premise.premise_gaps names it).
+    # true interval of an N-sample span exceeds (N - 1) quanta). ⛔ NOTHING ABOVE 500 kHz IS
+    # MEASURED: the declared 1 MHz of sptgt_m0 / m1 (program_a2.T_EXT_HZ) is pending its own
+    # bench witness. Each mode has its OWN premise pair and witness (mode 0 here; modes 1-3
+    # below, 12-23 / 12-24); a lane of a mode with none gets no premise (premise_gaps names it).
     "PICO_SPI_SCK": {
         "kind": "document",
         "what": "the bench SPI master (the Pico 2, spi_master.py main('ok'), mode 0) drives SCK at "
@@ -125,6 +125,66 @@ REGISTRY = {
         "owed": "hw: as PICO_SPI_SCK_M1 (t_CSS is set in PIO cycles: it scales with the SCK setting)",
         "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
     },
+    # ⭐ 12-24 (Nathan go, per-mode premises): MODES 2 AND 3 (CPOL 1: SCK idles high, so the
+    # master's first SCK edge after the CS fall is a FALL), each its OWN witness -- the HW-SB5
+    # 12-24 runs (chip PASS + capture PASS, bitstream 3ad4e4df; capture_judge: SCK = 1 at all
+    # six CS falls, mode 2 samples on the fall / mode 3 on the rise), the Pico 2 at 500 kHz.
+    # The same two quantities as modes 0 / 1, re-derived from each capture by
+    # spi_premise.witness() in gate_spi_premise.
+    "PICO_SPI_SCK_M2": {
+        "kind": "document",
+        "what": "the bench SPI master (the Pico 2, spi_master.py, MODE 2) drives SCK at its "
+                "500 kHz setting: two SCK edges of one polarity at least the witnessed period "
+                "apart, and every SCK high / low phase at least the witnessed half-period, each "
+                "less one analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_m2_2026-12-24_hwsb5_ok.dsl",
+        "sha256": "8ea6d9708898b879eac66ac9ca7543cd62202c1420dae78c3e31137128768eb6",
+        "record": "fpga/bench/switchboard/records/spitgt_m2_2026-12-24_hwsb5_ok.json",
+        "witness": "M2_HWSB5_1224",
+        "label": "measured (HW-SB5 mode-2 run, 2026-12-24: 500 kHz, mode 2 only)",
+        "owed": "hw: a 1 MHz mode-2 witness -- until then only 500 kHz mode 2 is measured",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
+    "PICO_SPI_TCSS_M2": {
+        "kind": "document",
+        "what": "the bench SPI master (as PICO_SPI_SCK_M2) puts its first SCK edge -- a fall, "
+                "mode 2 (CPOL 1) -- at least the witnessed t_CSS after the CS fall, less one "
+                "analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_m2_2026-12-24_hwsb5_ok.dsl",
+        "sha256": "8ea6d9708898b879eac66ac9ca7543cd62202c1420dae78c3e31137128768eb6",
+        "record": "fpga/bench/switchboard/records/spitgt_m2_2026-12-24_hwsb5_ok.json",
+        "witness": "M2_HWSB5_1224",
+        "label": "measured (HW-SB5 mode-2 run, 2026-12-24: 500 kHz, mode 2 only)",
+        "owed": "hw: as PICO_SPI_SCK_M2 (t_CSS is set in PIO cycles: it scales with the SCK setting)",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
+    "PICO_SPI_SCK_M3": {
+        "kind": "document",
+        "what": "the bench SPI master (the Pico 2, spi_master.py, MODE 3) drives SCK at its "
+                "500 kHz setting: two SCK edges of one polarity at least the witnessed period "
+                "apart, and every SCK high / low phase at least the witnessed half-period, each "
+                "less one analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_m3_2026-12-24_hwsb5_ok.dsl",
+        "sha256": "0bfb6bbee754367f022f23a1d183be36eb35f7efad113aff104545fb596fa1b1",
+        "record": "fpga/bench/switchboard/records/spitgt_m3_2026-12-24_hwsb5_ok.json",
+        "witness": "M3_HWSB5_1224",
+        "label": "measured (HW-SB5 mode-3 run, 2026-12-24: 500 kHz, mode 3 only)",
+        "owed": "hw: a 1 MHz mode-3 witness -- until then only 500 kHz mode 3 is measured",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
+    "PICO_SPI_TCSS_M3": {
+        "kind": "document",
+        "what": "the bench SPI master (as PICO_SPI_SCK_M3) puts its first SCK edge -- a fall, "
+                "mode 3 (CPOL 1) -- at least the witnessed t_CSS after the CS fall, less one "
+                "analyser quantum (one-sample-safe)",
+        "source": "fpga/bench/switchboard/captures/spitgt_m3_2026-12-24_hwsb5_ok.dsl",
+        "sha256": "0bfb6bbee754367f022f23a1d183be36eb35f7efad113aff104545fb596fa1b1",
+        "record": "fpga/bench/switchboard/records/spitgt_m3_2026-12-24_hwsb5_ok.json",
+        "witness": "M3_HWSB5_1224",
+        "label": "measured (HW-SB5 mode-3 run, 2026-12-24: 500 kHz, mode 3 only)",
+        "owed": "hw: as PICO_SPI_SCK_M3 (t_CSS is set in PIO cycles: it scales with the SCK setting)",
+        "part": "RP2350 (the Pico 2: spi_master.py, MicroPython 1.29)",
+    },
 }
 
 #: ⭐ THE HARDWARE WITNESSES a `measured` premise rests on (12-20). Numbers read off the pinned
@@ -157,6 +217,32 @@ SPI_WITNESSES = {
         "sck_high_min_ns": 1000,
         "sck_low_min_ns": 990,
         "tcss_min_ns": 4620,
+    },
+    # 12-24: the mode-2 witness (PICO_SPI_SCK_M2 / PICO_SPI_TCSS_M2), at a 100 MHz capture
+    "M2_HWSB5_1224": {
+        "probes": {"SCK": 0, "MOSI": 1, "CS": 2, "MISO": 3, "READY": 4},
+        "mode": 2,
+        "sck_hz": 500_000,
+        "first_edge": "fall",
+        "frames": 6,
+        "quantum_ns": 10,
+        "sck_period_min_ns": 1990,
+        "sck_high_min_ns": 1000,
+        "sck_low_min_ns": 990,
+        "tcss_min_ns": 4560,
+    },
+    # 12-24: the mode-3 witness (PICO_SPI_SCK_M3 / PICO_SPI_TCSS_M3), at a 100 MHz capture
+    "M3_HWSB5_1224": {
+        "probes": {"SCK": 0, "MOSI": 1, "CS": 2, "MISO": 3, "READY": 4},
+        "mode": 3,
+        "sck_hz": 500_000,
+        "first_edge": "fall",
+        "frames": 6,
+        "quantum_ns": 10,
+        "sck_period_min_ns": 1990,
+        "sck_high_min_ns": 1000,
+        "sck_low_min_ns": 990,
+        "tcss_min_ns": 4520,
     },
 }
 

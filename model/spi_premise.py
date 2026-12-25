@@ -44,8 +44,10 @@ for _p in (HERE, os.path.join(HERE, "a2"), os.path.join(ROOT, "test")):
 PIDS = ("PICO_SPI_SCK", "PICO_SPI_TCSS")
 #: ⭐ 12-23 (Nathan go): PER-MODE premises. Each SPI mode the master is witnessed in has its OWN
 #: pair, citing its own witness; a lane takes the pair of ITS mode (lane_shape) or none. Modes 2
-#: and 3 slot in here when their witnesses are committed.
-PIDS_BY_MODE = {0: PIDS, 1: ("PICO_SPI_SCK_M1", "PICO_SPI_TCSS_M1")}
+#: and 3 (12-24): their HW-SB5 12-24 witnesses, committed with the bitstream recorded.
+PIDS_BY_MODE = {0: PIDS, 1: ("PICO_SPI_SCK_M1", "PICO_SPI_TCSS_M1"),
+                2: ("PICO_SPI_SCK_M2", "PICO_SPI_TCSS_M2"),
+                3: ("PICO_SPI_SCK_M3", "PICO_SPI_TCSS_M3")}
 #: the master's FIRST SCK edge after the CS fall, by mode: CPOL 0 (modes 0, 1) idles low, so the
 #: first edge is a rise; CPOL 1 (modes 2, 3) idles high, so it is a fall. A witness whose first
 #: edge is not its mode's is refused (it would be a different master or a mislabelled run).
