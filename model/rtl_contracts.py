@@ -417,6 +417,31 @@ RTL_CONTRACTS = {
         # timeout / flush / reset events) and SLOTCNT (slot issues <= 2 x ARM captures) report it
         # -- test/run_contracts.py
         "must_fire": {"status": PRESENT, "name": "S_SLOT_OWE_NODEC"}},
+    # 12-24 (Nate: "we can name it"): slot traffic iff ARM, in its TRUE form
+    "slot_traffic_iff_arm": {
+        "what": "ONLY IF: only an ARM's capture raises a lane's slot request (sq_n set to 2) -- "
+                "slot_owe and issue_at_capture, not re-checked here. IF, the true form (a plain "
+                "iff is false): on a slot-buffer build (EN_SLOTBUF = 1, pe_engine.v l.529), every "
+                "capture (P_CAP, not killed, l.4557-4560) of a word whose opcode is OP_ARM (plain "
+                "or FALLTHROUGH) made while NEITHER ft_ne NOR ft_nt (l.3560) is pending for that "
+                "lane raises the lane's slot request on that capture: cap_raise = cap_arm | "
+                "cap_armft (l.3668, cap_isarm l.3659) is 1 and sq_n[lane] <= 2 (l.4603). "
+                "EXCLUDED, by design, no raise: (1) an EN_SLOTBUF = 0 build raises nothing; (2) an "
+                "ARM captured while ft_ne is pending (an FT ARM's edge word, PC+2, still owed); "
+                "(3) one captured while ft_nt is pending (its timeout word, PC+1, still owed). So "
+                "an ARM at an FT ARM's PC+1 / PC+2 gets no slot request and its next words come "
+                "by the round robin: the root of the empty-head plain-edge patterns B and C "
+                "(hK1). A same-clock timeout pick or edge flush of the lane clears the raise "
+                "(the RTL's write order). Must-fire: a planted in-scope ARM capture that raises "
+                "nothing, caught",
+        "lean": "no premise yet: the slot request's raise condition, for the hK1 work "
+                "(K6HeadP.hK1, the plain-edge head) -- the excluded cases (2) / (3) are where a "
+                "plain ARM's head can be empty at its edge",
+        # PRESENT (12-24): S_ARM_NORAISE (cap_raise = cap_armft only: a plain ARM raises
+        # nothing), a scratch copy of pe_engine; test/contract_mon.v ARMRAISE (the captured
+        # word's opcode, ft_ne / ft_nt and EN_SLOTBUF, against cap_raise and sq_n the next cycle;
+        # excluded captures counted apart) reports it -- test/run_contracts.py
+        "must_fire": {"status": PRESENT, "name": "S_ARM_NORAISE"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL

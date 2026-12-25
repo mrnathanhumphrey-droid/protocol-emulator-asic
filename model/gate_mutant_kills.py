@@ -412,6 +412,7 @@ SCRATCH = {
     "S_EDF_TIE_FLIP": "test/run_contracts.py",         # edf_order (ties): contract_mon EDFORDER
     "S_EDF_LATER": "test/run_contracts.py",            # edf_order (a later deadline): EDFORDER
     "S_SLOT_OWE_NODEC": "test/run_contracts.py",       # slot_owe: contract_mon SLOTOWE / SLOTCNT
+    "S_ARM_NORAISE": "test/run_contracts.py",          # slot_traffic_iff_arm: contract_mon ARMRAISE
 }
 
 

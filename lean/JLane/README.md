@@ -122,14 +122,23 @@ The closures of record rest on these 16 contracts:
 | `slot_below_usb_rx` | Only USB receive outranks the slot. | present: `M_SLOT_OVER_USB` (and `M_SLOT_BELOW_BR1`), caught by the engine's SLOTUSB assertion |
 | `no_fetch_past_branch` | No slot fetch while a lane holds a branch word. | present: `M_SLOT_PAST_NPF`, caught by the engine's SLOTNPF assertion |
 
-Across all 31 contracts in the file, every must-fire is present. The eight
+Across all 32 contracts in the file, every must-fire is present. The nine
 contracts that had no RTL-side check of their own (`K7`, `disp_released_only`,
-`pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`, and the D* work's
-`edf_order` and `slot_owe`) are checked by
+`pedge`, `pc1_first`, `bufeng_cycle`, `head_at_release`, the D* work's
+`edf_order` and `slot_owe`, and `slot_traffic_iff_arm`) are checked by
 `test/run_contracts.py`: a monitor beside the bench (`test/contract_mon.v`) or
 the K6 model replay, each with a planted fault built into a scratch copy of the
 engine (or, for `disp_released_only`, forced from the monitor), with no change
 to `src/`.
+
+`slot_traffic_iff_arm` is stated in its true form, not as a plain iff: on a
+slot-buffer build, every ARM captured while no FALLTHROUGH word (edge or
+timeout) is still owed for that lane raises a slot request on that capture.
+The excluded cases are part of the contract: a build without the slot buffer
+raises nothing, and an ARM captured while an FT ARM's edge or timeout word is
+still owed gets no slot request. That second exclusion is where a plain ARM's
+head can be empty at its edge (the hK1 work). The "only if" half (only an ARM
+capture raises) is `slot_owe` and `issue_at_capture`.
 
 `usb_priority_k6` is checked by `test/run_usbpri.py`: a monitor beside each USB
 bench reads the engine directly, with no change to `src/`. Over 71 runs it saw

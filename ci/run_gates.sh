@@ -630,7 +630,7 @@ GATES=(
   # non-vacuity counts; must-fire M_USB_PRI_PASSOVER (a scheduler passing the lane over).
   test/run_usbpri.py
   # the RTL contracts' must-fires (12-24, model/rtl_contracts.py): K7, disp_released_only,
-  # pedge, pc1_first, bufeng_cycle, head_at_release, edf_order, slot_owe -- a test-side monitor (test/contract_mon.v),
+  # pedge, pc1_first, bufeng_cycle, head_at_release, edf_order, slot_owe, slot_traffic_iff_arm -- a test-side monitor (test/contract_mon.v),
   # the K6 replay, and a planted fault for each (scratch copies of pe_engine; src/ untouched).
   test/run_contracts.py
   # ⭐⭐ SP2 -- the pe_asm protocol front-end (model/pe_proto.py): every

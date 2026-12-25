@@ -267,6 +267,13 @@ MUST_FIRE: dict = {
         'expect': '^\\s*\\*\\*\\* ASSERT contract_mon (?:SLOTOWE|SLOTCNT):',
         'why': "slot_owe's planted case (12-24, a2/dstar): a capture no longer takes an owed word off sq_n, so the lane keeps requesting slot words",
     },
+    'run_contracts:contracts_pair_S_ARM_NORAISE': {
+        'runner': 'test/run_contracts.py',
+        'build': 'contracts_pair_S_ARM_NORAISE.vvp',
+        'define': 'S_ARM_NORAISE',
+        'expect': '^\\s*\\*\\*\\* ASSERT contract_mon ARMRAISE:',
+        'why': "slot_traffic_iff_arm's planted case (12-24): a plain ARM's capture raises nothing (cap_raise = cap_armft), so an ARM captured with no FT word pending on a slot-buffer build gets no slot request",
+    },
     'run_slotbuf:p1_M_SLOT_FILE_NONE:b3b_a_image': {
         'runner': 'test/run_slotbuf.py',
         'build': 'p1_M_SLOT_FILE_NONE.vvp',

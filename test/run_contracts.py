@@ -1,4 +1,4 @@
-"""run_contracts -- planted-fault checks for eight RTL contracts (12-24; model/rtl_contracts.py).
+"""run_contracts -- planted-fault checks for nine RTL contracts (12-24; model/rtl_contracts.py).
 
 The six contracts in model/rtl_contracts.py that had no RTL-side check of their own: K7,
 disp_released_only, pedge, pc1_first (premises of the closures of record), bufeng_cycle and
@@ -23,6 +23,9 @@ copy of src/pe_engine.v built here (SCRATCH_MUTANTS; ruling AC2). src/ is never 
   slot_owe            contract_mon SLOTOWE (a shadow sq_n from     S_SLOT_OWE_NODEC    SLOTOWE
                       the capture / flush events) and SLOTCNT
                       (slot issues <= 2 x ARM captures)
+  slot_traffic_iff_arm contract_mon ARMRAISE (an ARM captured     S_ARM_NORAISE       ARMRAISE
+                      with no ft_ne / ft_nt pending, EN_SLOTBUF 1,
+                      raises: cap_raise and sq_n = 2 next cycle)
   head_at_release     contract_mon HEADREL on the corpus images,   S_HEAD_LATE_REFILL  HEADREL
                       the lanes lane_cert certifies with lateness 0
                       (the plant: no spare prefetch, an empty head refilled only once released)
@@ -37,6 +40,9 @@ image of its set (the CMON summary line's counts; the replay's rows):
             no-swap window. Every other FT image re-arms after priming: nsw > 0
   EDFORDER  every run's image: edfc > 0 (a decision with two ready lanes); over all: edft > 0
   SLOTOWE   every image: raise > 0 and siss > 0 (ARM captures and slot issues)
+  ARMRAISE  over all runs: arm > 0 (in-scope ARM captures), and the excluded captures counted
+            apart and reported -- xne (ft_ne pending), xnt (ft_nt only), xsb (EN_SLOTBUF = 0):
+            xne + xnt > 0 over all (the exclusion is exercised, not only stated)
   K7        run_slotbuf's fcfs / usb / mask (the images built for a second fetch): second > 0
   HEADREL   every corpus image the window scheme certifies with a lateness-0 lane: hwait > 0
   bufeng    the replayed runs: rows > 0 and no divergence; over the plain-ARM images at least
@@ -117,6 +123,9 @@ SCRATCH_MUTANTS = {
     "S_SLOT_OWE_NODEC": "slot_owe's plant: a capture no longer takes an owed word off sq_n, so a "
                         "lane keeps requesting slot words after its ARM's two; contract_mon "
                         "SLOTOWE / SLOTCNT must report it",
+    "S_ARM_NORAISE": "slot_traffic_iff_arm's plant: a PLAIN ARM's capture raises nothing "
+                     "(cap_raise = cap_armft only), so an in-scope ARM -- no FT word pending, "
+                     "EN_SLOTBUF 1 -- gets no slot request; contract_mon ARMRAISE must report it",
     "S_HEAD_LATE_REFILL": "head_at_release's plant: the refill lands only after the release -- "
                           "the round robin prefetches no spare and fetches an empty head only "
                           "once the lane is released (rel_q), so a released lateness-0 lane "
@@ -148,6 +157,8 @@ SUBS = {
                      "      l10 = edf_key_off[0] < edf_key_off[1];")],
     "S_SLOT_OWE_NODEC": [("            else if (sq_n[pl] != 2'd0) sq_n[pl] <= sq_n[pl] - 2'd1;",
                           "            else begin end")],
+    "S_ARM_NORAISE": [("  wire                  cap_raise = cap_arm | cap_armft;",
+                       "  wire                  cap_raise = cap_armft;")],
     "S_HEAD_LATE_REFILL": [
         ("      if (!hvalid)\n        want_fetch = 1'b1;",
          "      if (!hvalid)\n        want_fetch = rel_q[ln];"),
@@ -191,7 +202,8 @@ def build(out, top, bench, eng, defines=(), mon=True, extra=()):
            "-s", top]
     if mon:
         cmd += ["-s", "contract_mon", "-DCMON_ENG=%s.dut.u_eng" % top,
-                "-DCMON_AB=%d" % I.ACT_BYTES, "-DCMON_AW=%d" % I.AW]
+                "-DCMON_AB=%d" % I.ACT_BYTES, "-DCMON_AW=%d" % I.AW,
+                "-DCMON_OPARM=%d" % I.OP_ARM]
     cmd += list(extra) + ["-D%s" % d for d in defines] + list(bench) + ([MON] if mon else [])
     cmd += [eng] + RTL_REST
     r = run(cmd)
@@ -311,7 +323,7 @@ def main() -> int:
     banner("iverilog", "vvp")
     print()
     print("=" * 78)
-    print("CONTRACTS -- six RTL contracts' test-side checks and their planted faults")
+    print("CONTRACTS -- nine RTL contracts' test-side checks and their planted faults")
     print("=" * 78)
     only = set(a for a in sys.argv[1:] if not a.startswith("-"))
     probs = []
@@ -371,6 +383,14 @@ def main() -> int:
                 if t.get("raise", 0) <= 0 or t.get("siss", 0) <= 0:
                     probs.append("SLOTOWE / SLOTCNT vacuous on %s %s (raise %s, siss %s)"
                                  % (b_, n_, t.get("raise"), t.get("siss")))
+            arm = {k: sum(t.get(k, 0) for t in tot.values())
+                   for k in ("arm", "armfx", "xne", "xnt", "xsb")}
+            print("    ARMRAISE: in scope %(arm)d (effect excused by a same-cycle clear %(armfx)d); "
+                  "excluded: ft_ne pending %(xne)d, ft_nt only %(xnt)d, EN_SLOTBUF 0 %(xsb)d" % arm)
+            if arm["arm"] <= 0:
+                probs.append("ARMRAISE vacuous: no ARM captured with no FT word pending")
+            if arm["xne"] + arm["xnt"] <= 0:
+                probs.append("ARMRAISE's exclusion never exercised: no ARM captured under a pending FT")
             for k in K7_IMAGES:
                 if tot.get(("pair", k), {}).get("second", 0) <= 0:
                     probs.append("K7 vacuous on %s (no second fetch)" % k)
@@ -387,7 +407,8 @@ def main() -> int:
               ("S_K7_OWN_PTR", "pair", "SLOTORD", K7_IMAGES),
               ("S_EDF_TIE_FLIP", "pair", "EDFORDER", ("fcfs", "usb", "npf", "mask")),
               ("S_EDF_LATER", "pair", "EDFORDER", ("fcfs", "usb", "npf", "mask")),
-              ("S_SLOT_OWE_NODEC", "pair", "SLOTOWE", ("fcfs", "usb", "npf", "mask"))]
+              ("S_SLOT_OWE_NODEC", "pair", "SLOTOWE", ("fcfs", "usb", "npf", "mask")),
+              ("S_ARM_NORAISE", "pair", "ARMRAISE", ("fcfs", "usb", "npf", "mask"))]
     if not only or "plants" in only:
         print("\n  must-fires")
         for d, b, want, names in plants:

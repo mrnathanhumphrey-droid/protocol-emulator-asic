@@ -1,4 +1,4 @@
-// contract_mon.v -- EIGHT RTL CONTRACTS, WATCHED FROM THE TEST SIDE (12-24; model/rtl_contracts.py)
+// contract_mon.v -- NINE RTL CONTRACTS, WATCHED FROM THE TEST SIDE (12-24; model/rtl_contracts.py)
 //
 // A second top-level beside a bench (iverilog -s <tb> -s contract_mon), reading the engine
 // hierarchically through `CMON_ENG` (the runner passes -DCMON_ENG=<tb>.dut.u_eng), so no bench
@@ -24,6 +24,7 @@
 //             (a slot fetch issued with the spare full, `pb`), which read the shared pointer.
 //
 //   EDFORDER / SLOTOWE / SLOTCNT  edf_order and slot_owe (a2/dstar): see their block below.
+//   ARMRAISE  slot_traffic_iff_arm (its "if" half, the true form): see its block below.
 //
 // NON-VACUITY: one summary line at the end of every run,
 //   CMON dec=<n> cont=<n> ftarm=<n> eiss=<n> nsw=<n> nswiss=<n> slot=<n> second=<n> hwait=<n>
@@ -278,8 +279,59 @@ module contract_mon;
     hv_e  = hv;
   end
 
-  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d",
+  // ======================================================================== (12-24)
+  // ARMRAISE  slot_traffic_iff_arm, its "if" half in the TRUE form (the "only if" half -- only an
+  //           ARM capture sets sq_n -- is slot_owe's SLOTOWE and issue_at_capture's SLOTRAISE):
+  //           on a slot-buffer build (EN_SLOTBUF = 1), every capture (P_CAP, not killed) of a
+  //           word whose opcode is ARM, plain or FALLTHROUGH, made while NEITHER ft_ne NOR ft_nt
+  //           is pending for that lane, raises the lane's slot request on that capture: the
+  //           engine's cap_raise is 1 in that cycle AND sq_n[lane] reads 2 the next cycle
+  //           (excused, and counted, when the same clock's timeout pick of the lane or its edge
+  //           flush clears sq_n -- the RTL's write order, as SLOTOWE's shadow).
+  //           Judged from the captured word itself (s_wrdata's opcode field), the pending latches
+  //           and the parameter -- not from cap_isarm.
+  //           EXCLUDED, and counted apart (no raise, by design): an EN_SLOTBUF = 0 build (xsb);
+  //           an ARM captured while ft_ne is pending -- an FT ARM's edge word still owed (xne);
+  //           while ft_nt only -- its timeout word still owed (xnt). An ARM at an FT ARM's
+  //           PC+1 / PC+2 therefore gets no slot request: the root of the empty-head plain-edge
+  //           patterns B and C (hK1).
+  // counts: arm = in-scope ARM captures, armfx = of them effect excused, xne / xnt / xsb
+`ifndef CMON_OPARM
+`define CMON_OPARM 6
+`endif
+  integer n_arm = 0, n_armfx = 0, n_xne = 0, n_xnt = 0, n_xsb = 0, v_arm = 0;
+  reg          ar_p = 1'b0;        // an in-scope ARM captured last cycle, its effect owed now
+  reg [2:0]    ar_l = 3'd0;
+  reg [AW-1:0] ar_a = {AW{1'b0}};
+  wire [4:0]   cop  = `CMON_ENG.s_wrdata[8 * `CMON_AB - 1 -: 5];
+  always @(negedge `CMON_ENG.clk) begin
+    if (`CMON_ENG.rst_n !== 1'b1) ar_p = 1'b0;
+    else if (`CMON_ENG.ck_live === 1'b1) begin
+      if (ar_p && (`CMON_ENG.sq_n[ar_l] !== 2'd2)) begin
+        v_arm = v_arm + 1;
+        $display("*** ASSERT contract_mon ARMRAISE: lane %0d's ARM (%0d), captured with no FT word pending, left sq_n %0d (not 2), at %0t",
+                 ar_l, ar_a, `CMON_ENG.sq_n[ar_l], $time);
+      end
+      ar_p = 1'b0;
+      if (go && cap && (cop == `CMON_OPARM)) begin
+        if (`CMON_ENG.EN_SLOTBUF == 0) n_xsb = n_xsb + 1;
+        else if (`CMON_ENG.ft_ne[pl] === 1'b1) n_xne = n_xne + 1;
+        else if (`CMON_ENG.ft_nt[pl] === 1'b1) n_xnt = n_xnt + 1;
+        else begin
+          n_arm = n_arm + 1;
+          if (`CMON_ENG.cap_raise !== 1'b1) begin
+            v_arm = v_arm + 1;
+            $display("*** ASSERT contract_mon ARMRAISE: lane %0d's ARM (%0d) captured with no FT word pending raised no slot request, at %0t",
+                     pl, paddr, $time);
+          end else if ((tmo && win == pl) || (efl[pl] === 1'b1)) n_armfx = n_armfx + 1;
+          else begin ar_p = 1'b1; ar_l = pl; ar_a = paddr; end
+        end
+      end
+    end
+  end
+
+  final $display("CMON dec=%0d cont=%0d ftarm=%0d eiss=%0d nsw=%0d nswiss=%0d slot=%0d second=%0d hwait=%0d edfc=%0d edft=%0d raise=%0d siss=%0d owe=%0d arm=%0d armfx=%0d xne=%0d xnt=%0d xsb=%0d vdisp=%0d vpedge=%0d vpc1=%0d vhead=%0d vedf=%0d vowe=%0d vcnt=%0d varm=%0d",
                  n_dec, n_cont, n_ftarm, n_eiss, n_nsw, n_nswiss, n_slot, n_second, n_hwait,
-                 n_edfc, n_edft, n_raise, n_siss, n_owe, v_disp, v_pedge, v_pc1, v_head, v_edf,
-                 v_owe, v_cnt);
+                 n_edfc, n_edft, n_raise, n_siss, n_owe, n_arm, n_armfx, n_xne, n_xnt, n_xsb,
+                 v_disp, v_pedge, v_pc1, v_head, v_edf, v_owe, v_cnt, v_arm);
 endmodule
