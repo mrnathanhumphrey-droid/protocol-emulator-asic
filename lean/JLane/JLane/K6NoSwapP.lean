@@ -13,8 +13,9 @@ writeback `x` behind the armed cycle: swapped (head valid at `x + 1`) or S3b's n
   `Clean` predicate are `stepBK6`'s for the RTL's call;
 * run-indexed one-step lemmas (`good_hitR`, `buf_loadR`, `buf_badR`, `cleanR`, `scan_after_capR`,
   `phi_stepR`, `empty_stepR`) -- K6Ready's / K6Wait's, the flush set `B.fl`;
-* `chargeSumP` -- the charge to `y` over `n` RTL cycles from `a` (`chargeB` per cycle, as
-  `chargeSumT6`); `port_waitP`, `pc1_wait_boundP`, **`pc1_headP`** -- S3a / S3b on the RTL run;
+* `chargeSumP` -- the charge to `y` over `n` RTL cycles from `a` (`chargeB` per cycle on the RTL's
+  program `P.haltP halt`, as `chargeSumT6`; R4: no `hnh` here -- `port_waitP` / `pc1_headP` ask `y`
+  not halted on the window, `hNS_of_winP` / `hArm_of_winP` ask `hah`, armed lanes not halted); `port_waitP`, `pc1_wait_boundP`, **`pc1_headP`** -- S3a / S3b on the RTL run;
 * `NoSwapWinP` -- `NoSwapWin6` on the RTL run; **`hNS_of_winP`** -- `hNS` from each arming
   window: swapped (head valid at `x + 1`) or `NoSwapWinP` to the release (the release is flat
   while armed, `runP_rel_step_q`, so `t - (x + 1)` is past `23 + B`).
@@ -30,8 +31,6 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (isFT : EngB → Bool) (offW : EngB → Nat) (ntW : EngB → Bool)
   (isPark : EngB → Bool) (hdW : EngB → Nat)
   (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP)
-  (hnh : ∀ l, B.halt l = false)
-include hnh
 
 local notation "𝓢" => stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW
 
@@ -39,22 +38,22 @@ theorem stP_head (l : Lane) :
     (𝓢 wd ftw pet k B).A.X.x.e.headValid l =
       (stepBK6 P (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k
         B.A.X).x.e.headValid l := by
-  rw [stP_eqK P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B hnh]; rfl
+  rfl
 
 theorem stP_buf (l : Lane) :
     (𝓢 wd ftw pet k B).A.X.x.buf l =
       (stepBK6 P (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k B.A.X).x.buf l := by
-  rw [stP_eqK P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B hnh]; rfl
+  rfl
 
 theorem stP_portOf :
     portOf (𝓢 wd ftw pet k B).A.X.x.e =
-      portOf (stepBK6 P (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k B.A.X).x.e := by
-  rw [stP_eqK P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B hnh]; rfl
+      portOf (stepBK6 (P.haltP B.halt) (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k B.A.X).x.e := by
+  rfl
 
 theorem stP_clean (y : Lane) :
     Clean (𝓢 wd ftw pet k B).A.X y =
-      Clean (stepBK6 P (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k B.A.X) y := by
-  rw [stP_eqK P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B hnh]; rfl
+      Clean (stepBK6 (P.haltP B.halt) (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k B.A.X) y := by
+  rfl
 
 end
 
@@ -71,7 +70,7 @@ local notation "𝓟" j:max =>
 /-- **The charge to `y` over `n` RTL cycles from `a`.** -/
 def chargeSumP (y : Lane) : Nat → Nat → Nat
   | _, 0 => 0
-  | a, n + 1 => chargeB P usb sreq y (𝓟 a).A.X.base + chargeSumP y (a + 1) n
+  | a, n + 1 => chargeB (P.haltP (𝓟 a).halt) usb sreq y (𝓟 a).A.X.base + chargeSumP y (a + 1) n
 
 theorem chargeSumP_add (y : Lane) : ∀ (i a m : Nat),
     chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y a (i + m)
@@ -81,49 +80,52 @@ theorem chargeSumP_add (y : Lane) : ∀ (i a m : Nat),
   | 0, a, m => by simp [chargeSumP]
   | i + 1, a, m => by
     rw [show i + 1 + m = (i + m) + 1 by omega]
-    show chargeB P usb sreq y (𝓟 a).A.X.base + chargeSumP P win usb sreq isArm edge isFT offW ntW
+    show chargeB (P.haltP (𝓟 a).halt) usb sreq y (𝓟 a).A.X.base + chargeSumP P win usb sreq isArm edge isFT offW ntW
         isPark hdW wdt ftwt pett kt B0 y (a + 1) (i + m) =
-      (chargeB P usb sreq y (𝓟 a).A.X.base + chargeSumP P win usb sreq isArm edge isFT offW ntW
-        isPark hdW wdt ftwt pett kt B0 y (a + 1) i) + _
+      (chargeB (P.haltP (𝓟 a).halt) usb sreq y (𝓟 a).A.X.base + chargeSumP P win usb sreq isArm
+        edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (a + 1) i) + _
     rw [chargeSumP_add y i (a + 1) m, show a + 1 + i = a + (i + 1) by omega]
     omega
 
-theorem good_hitR (hnh : ∀ n l, (𝓟 n).halt l = false) (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane)
+theorem good_hitR (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane)
     (hh : (𝓟 n).A.X.x.e.headValid y = false) (hfl : (𝓟 n).fl win y = false)
     (hH : Hit y (𝓟 n).A.X.x.e) (hk : (𝓟 n).A.X.pkill = false) (hpe : (𝓟 n).A.X.pedge = false) :
     (𝓟 (n + 1)).A.X.x.e.headValid y = true := by
-  rw [runBPR6_succ, stP_head P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh n)]
+  rw [runBPR6_succ, stP_head P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
   exact good_hit6 P _ usb sreq _ _ _ _ _ _ hW y hh hfl hH hk hpe
 
-theorem buf_loadR (hnh : ∀ n l, (𝓟 n).halt l = false) (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane)
+theorem buf_loadR (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane)
     (hh : (𝓟 n).A.X.x.e.headValid y = false) (hbf : (𝓟 n).A.X.x.buf y = true)
     (hbe : (𝓟 n).A.X.bedge y = false) (hfl : (𝓟 n).fl win y = false) :
     (𝓟 (n + 1)).A.X.x.e.headValid y = true := by
-  rw [runBPR6_succ, stP_head P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh n)]
+  rw [runBPR6_succ, stP_head P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
   exact buf_load6 P _ usb sreq _ _ _ _ _ _ hW y hh hbf hbe hfl
 
-theorem buf_badR (hnh : ∀ n l, (𝓟 n).halt l = false) (n : Nat) (y : Lane) (hh : (𝓟 n).A.X.x.e.headValid y = false)
+theorem buf_badR (n : Nat) (y : Lane) (hh : (𝓟 n).A.X.x.e.headValid y = false)
     (hb : (𝓟 n).A.X.x.buf y = false) (hfl : (𝓟 n).fl win y = false)
     (hsp : (𝓟 n).A.X.pedge = true → Hit y (𝓟 n).A.X.x.e → (𝓟 n).A.X.x.e.spareValid y = false) :
     (𝓟 (n + 1)).A.X.x.buf y = false := by
-  rw [runBPR6_succ, stP_buf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh n)]
+  rw [runBPR6_succ, stP_buf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
   exact buf_bad6 P _ usb sreq _ _ _ _ _ _ y hh hb hfl hsp
 
-theorem cleanR (hnh : ∀ n l, (𝓟 n).halt l = false) (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane) (hfl : (𝓟 n).fl win y = false)
+theorem cleanR (n : Nat) (hW : Wf6 (𝓟 n).A.X) (y : Lane) (hfl : (𝓟 n).fl win y = false)
     (hC : Clean (𝓟 n).A.X y)
-    (hpet : (𝓟 n).A.X.x.e.pst = .scan → (portNextB P usb sreq (𝓟 n).A.X.base).pst ≠ .scan →
-      (portNextB P usb sreq (𝓟 n).A.X.base).pl = y → pett (𝓟 n).A.X.x.e.now = false) :
+    (hpet : (𝓟 n).A.X.x.e.pst = .scan →
+      (portNextB (P.haltP (𝓟 n).halt) usb sreq (𝓟 n).A.X.base).pst ≠ .scan →
+      (portNextB (P.haltP (𝓟 n).halt) usb sreq (𝓟 n).A.X.base).pl = y →
+      pett (𝓟 n).A.X.x.e.now = false) :
     Clean (𝓟 (n + 1)).A.X y := by
-  rw [runBPR6_succ, stP_clean P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh n)]
-  exact clean_step6 P _ usb sreq _ _ _ _ _ _ hW y hfl hC hpet
+  rw [runBPR6_succ, stP_clean P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
+  exact clean_step6 (P.haltP (𝓟 n).halt) _ usb sreq _ _ _ _ _ _ hW y hfl hC hpet
 
-theorem scan_after_capR (hnh : ∀ n l, (𝓟 n).halt l = false) (n : Nat) (hc : (𝓟 n).A.X.x.e.pst = .cap) :
+theorem scan_after_capR (n : Nat) (hc : (𝓟 n).A.X.x.e.pst = .cap) :
     (𝓟 (n + 1)).A.X.x.e.pst = .scan := by
-  rw [runBPR6_succ, stP_pst P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh n)]
-  exact cap_to_scan P usb sreq _ (by rw [base_e]; exact hc)
+  rw [runBPR6_succ, stP_pst P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
+  exact cap_to_scan _ usb sreq _ (by rw [base_e]; exact hc)
 
 /-- **The rank along the RTL run** while `y`'s head and buffer stay empty (`port_waitT6`). -/
-theorem port_waitP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.live y = true) : ∀ (n a : Nat),
+theorem port_waitP (y : Lane) (hy : P.live y = true) : ∀ (n a : Nat),
+    (∀ j, j < n → (𝓟 (a + j)).halt y = false) →
     (∀ j, j < n → Wf6 (𝓟 (a + j)).A.X) →
     (∀ j, j < n → (𝓟 (a + j)).fl win y = false) →
     (𝓟 a).A.X.x.e.headValid y = false → (𝓟 a).A.X.x.buf y = false →
@@ -131,61 +133,68 @@ theorem port_waitP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.l
     phi y (portOf (𝓟 (a + n)).A.X.x.e) + n
       ≤ phi y (portOf (𝓟 a).A.X.x.e)
         + chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y a n
-  | 0, a, _, _, _, _, _ => by simp [chargeSumP]
-  | n + 1, a, hW, hfl, hh, hb, hnH => by
+  | 0, a, _, _, _, _, _, _ => by simp [chargeSumP]
+  | n + 1, a, hyh, hW, hfl, hh, hb, hnH => by
     have hW0 : Wf6 (𝓟 a).A.X := hW 0 (Nat.succ_pos n)
     have hf0 : (𝓟 a).fl win y = false := hfl 0 (Nat.succ_pos n)
     have hn0 : ¬Hit y (𝓟 a).A.X.x.e := hnH 0 (Nat.succ_pos n)
     have hS := runBPR6_succ P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt a B0
-    have hstep := phi_step6 P (winA win (𝓟 a).mask) usb sreq (ftwt (𝓟 a).A.X.x.e.now)
-      ((𝓟 a).fl win) ((𝓟 a).tmo win) (pett (𝓟 a).A.X.x.e.now) (kt (𝓟 a).A.X.x.e.now) (𝓟 a).A.X y hy
-      (Engine.want_of_head _ _ hh) hb hn0
+    have hy' : (P.haltP (𝓟 a).halt).live y = true := by
+      show (P.live y && !(𝓟 a).halt y) = true
+      have h0h : (𝓟 a).halt y = false := hyh 0 (Nat.succ_pos n)
+      rw [hy, h0h]; rfl
+    have hstep := phi_step6 (P.haltP (𝓟 a).halt) (winA win (𝓟 a).mask) usb sreq
+      (ftwt (𝓟 a).A.X.x.e.now) ((𝓟 a).fl win) ((𝓟 a).tmo win) (pett (𝓟 a).A.X.x.e.now)
+      (kt (𝓟 a).A.X.x.e.now) (𝓟 a).A.X y hy' (Engine.want_of_head _ _ hh) hb hn0
     have he := empty_step6 P (winA win (𝓟 a).mask) usb sreq (ftwt (𝓟 a).A.X.x.e.now)
       ((𝓟 a).fl win) ((𝓟 a).tmo win) (pett (𝓟 a).A.X.x.e.now) (kt (𝓟 a).A.X.x.e.now) (𝓟 a).A.X hW0
       y hh hb hf0 hn0
-    have hp1 : portOf (𝓟 (a + 1)).A.X.x.e = portOf (stepBK6 P (winA win (𝓟 a).mask) usb sreq
+    have hp1 : portOf (𝓟 (a + 1)).A.X.x.e = portOf (stepBK6 (P.haltP (𝓟 a).halt) (winA win (𝓟 a).mask) usb sreq
         (ftwt (𝓟 a).A.X.x.e.now) ((𝓟 a).fl win) ((𝓟 a).tmo win) (pett (𝓟 a).A.X.x.e.now)
         (kt (𝓟 a).A.X.x.e.now) (𝓟 a).A.X).x.e := by
-      rw [hS]; exact stP_portOf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh a)
+      rw [hS]; exact stP_portOf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ 
     have hh1 : (𝓟 (a + 1)).A.X.x.e.headValid y = false := by
-      rw [hS, stP_head P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh a)]
+      rw [hS, stP_head P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
       exact he.1
     have hb1 : (𝓟 (a + 1)).A.X.x.buf y = false := by
-      rw [hS, stP_buf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ (hnh a)]
+      rw [hS, stP_buf P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ _ ]
       exact he.2
-    have ih := port_waitP hnh y hy n (a + 1)
+    have ih := port_waitP y hy n (a + 1)
+      (fun j hj => by rw [show a + 1 + j = a + (j + 1) by omega]; exact hyh (j + 1) (by omega))
       (fun j hj => by rw [show a + 1 + j = a + (j + 1) by omega]; exact hW (j + 1) (by omega))
       (fun j hj => by rw [show a + 1 + j = a + (j + 1) by omega]; exact hfl (j + 1) (by omega))
       hh1 hb1
       (fun i hi => by rw [show a + 1 + i = a + (i + 1) by omega]; exact hnH (i + 1) (by omega))
     rw [show a + 1 + n = a + (n + 1) by omega, hp1] at ih
-    show _ ≤ _ + (chargeB P usb sreq y (𝓟 a).A.X.base + chargeSumP P win usb sreq isArm edge isFT
+    show _ ≤ _ + (chargeB (P.haltP (𝓟 a).halt) usb sreq y (𝓟 a).A.X.base + chargeSumP P win usb sreq isArm edge isFT
       offW ntW isPark hdW wdt ftwt pett kt B0 y (a + 1) n)
     omega
 
 /-- **The wait bound** on the RTL run: no capture of `y` for `n` cycles forces
 `n ≤ 22 + the charges`. -/
-theorem pc1_wait_boundP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.live y = true) (n a : Nat)
+theorem pc1_wait_boundP (y : Lane) (hy : P.live y = true) (n a : Nat)
+    (hyh : ∀ j, j < n → (𝓟 (a + j)).halt y = false)
     (hW : ∀ j, j < n → Wf6 (𝓟 (a + j)).A.X)
     (hfl : ∀ j, j < n → (𝓟 (a + j)).fl win y = false)
     (hh : (𝓟 a).A.X.x.e.headValid y = false) (hb : (𝓟 a).A.X.x.buf y = false)
     (hnH : ∀ i, i < n → ¬Hit y (𝓟 (a + i)).A.X.x.e) :
     n ≤ 22 + chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y a n := by
-  have h := port_waitP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh y hy
-    n a hW hfl hh hb hnH
+  have h := port_waitP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y hy
+    n a hyh hW hfl hh hb hnH
   have h2 := phi_le y (portOf (𝓟 a).A.X.x.e)
   omega
 
 /-- **PC+1 in the head within `23 + B`** of the window's start on the RTL run (`pc1_headT6`). -/
-theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.live y = true) (a B : Nat)
+theorem pc1_headP (y : Lane) (hy : P.live y = true) (a B : Nat)
+    (hyh : ∀ j, j < 23 + B → (𝓟 (a + j)).halt y = false)
     (hW : ∀ j, j ≤ 23 + B → Wf6 (𝓟 (a + j)).A.X)
     (hfl : ∀ j, j < 23 + B → (𝓟 (a + j)).fl win y = false)
     (hh : (𝓟 a).A.X.x.e.headValid y = false)
     (hb0 : (𝓟 a).A.X.x.buf y = true → (𝓟 a).A.X.bedge y = false)
     (hpet : ∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
       (𝓟 (a + j)).A.X.x.e.pst = .scan →
-      (portNextB P usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
-      (portNextB P usb sreq (𝓟 (a + j)).A.X.base).pl = y →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pl = y →
       pett (𝓟 (a + j)).A.X.x.e.now = false)
     (hsp : ∀ j, j < 23 + B → (𝓟 (a + j)).A.X.pedge = true → Hit y (𝓟 (a + j)).A.X.x.e →
       (𝓟 (a + j)).A.X.x.e.spareValid y = false)
@@ -204,7 +213,7 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
     · rfl
     · exfalso
       have h1 : (𝓟 (a + 1)).A.X.x.e.headValid y = false := hE' 1 (by omega)
-      rw [buf_loadR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh a
+      rw [buf_loadR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 a
         (hW 0 (by omega)) y hh h (hb0 h) (hfl 0 (by omega))] at h1
       exact Bool.noConfusion h1
   have hbuf : ∀ c, c ≤ 23 + B → (𝓟 (a + c)).A.X.x.buf y = false := by
@@ -213,13 +222,13 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
     | zero => intro _; exact hb0'
     | succ c ih =>
       intro hc
-      exact buf_badR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh
+      exact buf_badR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
         (a + c) y (hE' c (by omega)) (ih (by omega)) (hfl c (by omega)) (hsp c (by omega))
   have hgood : ∀ c, c < 23 + B → Clean (𝓟 (a + c)).A.X y → ¬Hit y (𝓟 (a + c)).A.X.x.e := by
     intro c hc hC hH
     obtain ⟨hpe, hk0⟩ := hC (by rw [hH.1]; decide) hH.2
     have h1 : (𝓟 (a + c + 1)).A.X.x.e.headValid y = false := hE' (c + 1) (by omega)
-    rw [good_hitR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh (a + c)
+    rw [good_hitR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 (a + c)
       (hW c (by omega)) y (hE' c (by omega)) (hfl c (by omega)) hH hk0 hpe] at h1
     exact Bool.noConfusion h1
   have hcl : ∀ b, Clean (𝓟 (a + b)).A.X y →
@@ -232,7 +241,7 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
     | succ c ih =>
       rcases Nat.lt_or_ge b (c + 1) with hlt | hge
       · have hCc := ih (by omega) (by omega)
-        exact cleanR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh
+        exact cleanR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
           (a + c) (hW c (by omega)) y (hfl c (by omega)) hCc (hpet c (by omega) (hE' c (by omega)))
       · have : b = c + 1 := by omega
         subst this; exact hCb
@@ -245,7 +254,7 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
   · have hnH : ∀ i, i < 23 + B → ¬Hit y (𝓟 (a + i)).A.X.x.e :=
       fun i hi => hgood i hi (hcl 0 hC0 i (by omega) (by omega))
     have := pc1_wait_boundP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
-      hnh y hy (23 + B) a (fun j hj => hW j (by omega)) (fun j hj => hfl j (by omega)) hh hb0' hnH
+      y hy (23 + B) a hyh (fun j hj => hW j (by omega)) (fun j hj => hfl j (by omega)) hh hb0' hnH
     omega
   · have hfly : (𝓟 a).A.X.x.e.pst ≠ .scan ∧ (𝓟 a).A.X.x.e.pl = y := by
       by_cases hs : (𝓟 a).A.X.x.e.pst = .scan
@@ -258,9 +267,9 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
     · obtain ⟨i1, hi1, hH1, hmin⟩ := bounded_least (fun i => Hit y (𝓟 (a + i)).A.X.x.e) (22 + B) hx
       clear hx
       have hw1 := port_waitP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
-        hnh y hy i1 a (fun j hj => hW j (by omega)) (fun j hj => hfl j (by omega)) hh hb0' hmin
+        y hy i1 a (fun j hj => hyh j (by omega)) (fun j hj => hW j (by omega)) (fun j hj => hfl j (by omega)) hh hb0' hmin
       have hsc : (𝓟 (a + i1 + 1)).A.X.x.e.pst = .scan :=
-        scan_after_capR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh
+        scan_after_capR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
           (a + i1) hH1.1
       have hC1 : Clean (𝓟 (a + (i1 + 1))).A.X y := fun hs => absurd hsc hs
       obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le (show i1 + 1 ≤ 23 + B by omega)
@@ -268,7 +277,8 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
         rw [show a + i1 + 1 + i = a + (i1 + 1 + i) by omega]
         exact hgood (i1 + 1 + i) (by omega) (hcl (i1 + 1) hC1 _ (by omega) (by omega))
       have hw2 := port_waitP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
-        hnh y hy m (a + i1 + 1)
+        y hy m (a + i1 + 1)
+        (fun j hj => by rw [show a + i1 + 1 + j = a + (i1 + 1 + j) by omega]; exact hyh _ (by omega))
         (fun j hj => by rw [show a + i1 + 1 + j = a + (i1 + 1 + j) by omega]; exact hW _ (by omega))
         (fun j hj => by rw [show a + i1 + 1 + j = a + (i1 + 1 + j) by omega]; exact hfl _ (by omega))
         (hE' (i1 + 1) (by omega)) (hbuf (i1 + 1) (by omega)) hnH2
@@ -276,14 +286,14 @@ theorem pc1_headP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.li
       have hsplit := chargeSumP_add P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett
         kt B0 y i1 a (m + 1)
       have hsplit2 : chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt
-          B0 y (a + i1) (m + 1) = chargeB P usb sreq y (𝓟 (a + i1)).A.X.base
+          B0 y (a + i1) (m + 1) = chargeB (P.haltP (𝓟 (a + i1)).halt) usb sreq y (𝓟 (a + i1)).A.X.base
             + chargeSumP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y
               (a + i1 + 1) m := rfl
       rw [show i1 + (m + 1) = 23 + B by omega] at hsplit
       omega
     · have hnH : ∀ i, i < 23 + B → ¬Hit y (𝓟 (a + i)).A.X.x.e := fun i hi => hno i (by omega)
       have := port_waitP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
-        hnh y hy (23 + B) a (fun j hj => hW j (by omega)) (fun j hj => hfl j (by omega)) hh hb0' hnH
+        y hy (23 + B) a hyh (fun j hj => hW j (by omega)) (fun j hj => hfl j (by omega)) hh hb0' hnH
       omega
 
 /-- **S3b's no-swap window on the RTL run** from cycle `a`, `d` cycles to the release:
@@ -293,8 +303,8 @@ def NoSwapWinP (y : Lane) (a B d : Nat) : Prop :=
   ((𝓟 a).A.X.x.buf y = true → (𝓟 a).A.X.bedge y = false) ∧
   (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
       (𝓟 (a + j)).A.X.x.e.pst = .scan →
-      (portNextB P usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
-      (portNextB P usb sreq (𝓟 (a + j)).A.X.base).pl = y →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pl = y →
       pett (𝓟 (a + j)).A.X.x.e.now = false) ∧
   (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.pedge = true → Hit y (𝓟 (a + j)).A.X.x.e →
       (𝓟 (a + j)).A.X.x.e.spareValid y = false) ∧
@@ -305,7 +315,8 @@ arming at `x` (an ARM's writeback or a park) swapped -- the head valid at `x + 1
 no-swap window to the release (`NoSwapWinP` with `d = rel - now` at `x + 1`). The release is flat
 while armed, so a released cycle `t` of the window is past `x + 1 + 23 + B`, and `pc1_headP`'s
 refill lands inside the window. Plug into `hArm_of_NS`. -/
-theorem hNS_of_winP (hnh : ∀ n l, (𝓟 n).halt l = false) (h0 : (𝓟 0).A.X.x.e.st = .idle) (hW : ∀ j, Wf6 (𝓟 j).A.X)
+theorem hNS_of_winP (h0 : (𝓟 0).A.X.x.e.st = .idle) (hW : ∀ j, Wf6 (𝓟 j).A.X)
+    (hah : ∀ n l, (𝓟 n).A.armed l = true → (𝓟 n).halt l = false)
     (hwinP : ∀ y x t, P.live y = true → x < t →
       ((𝓟 x).A.arms P isArm y || (𝓟 x).parks isPark y) = true →
       (∀ j, x < j → j ≤ t → (𝓟 j).A.armed y = true) → (𝓟 t).A.X.rel y ≤ (𝓟 t).A.X.x.e.now →
@@ -352,14 +363,15 @@ theorem hNS_of_winP (hnh : ∀ n l, (𝓟 n).halt l = false) (h0 : (𝓟 0).A.X.
       simp only at hnt hnx
       omega
     obtain ⟨c, hc, hv⟩ := pc1_headP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett
-      kt B0 hnh y hy (x + 1) B (fun j _ => hW _)
+      kt B0 y hy (x + 1) B (fun j hj => hah _ y (harm _ (by omega) (by omega))) (fun j _ => hW _)
       (fun j hj => flP_of_ends _ win y (hend _ (by omega) (by omega))) hh hb0 hpet hsp hB
     exact ⟨x + 1 + c, by omega, by omega, hv⟩
 
 /-- **`hhead_P`'s armed half from the arming windows** on the RTL run: `hArm_of_NS` with `hNS`
 from `hNS_of_winP`. -/
-theorem hArm_of_winP (hnh : ∀ n l, (𝓟 n).halt l = false) (h0 : (𝓟 0).A.X.x.e.st = .idle) (h0a : ∀ l, (𝓟 0).A.armed l = false)
-    (hW : ∀ j, Wf6 (𝓟 j).A.X) (Rr : Lane → Nat → Nat)
+theorem hArm_of_winP (h0 : (𝓟 0).A.X.x.e.st = .idle) (h0a : ∀ l, (𝓟 0).A.armed l = false)
+    (hW : ∀ j, Wf6 (𝓟 j).A.X) (hah : ∀ n l, (𝓟 n).A.armed l = true → (𝓟 n).halt l = false)
+    (Rr : Lane → Nat → Nat)
     (hwinP : ∀ y x t, P.live y = true → x < t →
       ((𝓟 x).A.arms P isArm y || (𝓟 x).parks isPark y) = true →
       (∀ j, x < j → j ≤ t → (𝓟 j).A.armed y = true) → (𝓟 t).A.X.rel y ≤ (𝓟 t).A.X.x.e.now →
@@ -371,8 +383,8 @@ theorem hArm_of_winP (hnh : ∀ n l, (𝓟 n).halt l = false) (h0 : (𝓟 0).A.X
         (𝓟 t').A.X.x.e.now ≤ (𝓟 t').A.X.rel z + Rr z t' + 2) →
       (𝓟 t).A.X.x.e.st = .idle → WaitE win y (𝓟 t).A → (𝓟 t).A.armed y = true →
       (𝓟 t).A.X.x.e.headValid y = true :=
-  hArm_of_NS P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0a hnh Rr
-    (hNS_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0 hW
+  hArm_of_NS P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0a Rr
+    (hNS_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 hW hah
       hwinP)
 
 /-- **`closeA_joint_rel_t_PH` with the stretch conditions and the armed half discharged**: `hS0`
@@ -464,18 +476,18 @@ theorem closeA_joint_rel_t_PS (h0 : (𝓟 0).A.X.x.e.st = .idle)
     (∀ y n, P.live y = true → (𝓟 n).A.X.x.e.st = .idle → WaitE win y (𝓟 n).A →
       ((𝓟 n).A.armed y = true ∨ (𝓟 n).A.X.rel y + lat y n ≤ (𝓟 n).A.X.x.e.now) →
       (𝓟 n).A.X.x.e.headValid y = true) :=
-  closeA_joint_rel_t_PH P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 hnh
-    hpk hnt h0rel h0a h0reb hwin hb hws K S m G lat Rr hm1 hlat hRr hRrT hgap hspan hG hK notmo hut
+  closeA_joint_rel_t_PH P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0
+    hnh hpk hnt h0rel h0a h0reb hwin hb hws K S m G lat Rr hm1 hlat hRr hRrT hgap hspan hG hK notmo hut
     nD GD hspanD hGD hSD hok hftA hedge hK1 hH0
-    (stretchR_firstP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0p
+    (stretchR_firstP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0p
       hk0 hW hT hn0)
-    (stretchR_flushP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0p
+    (stretchR_flushP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0p
       hk0 hW hT)
-    (stretchR_plainP_ns P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0
+    (stretchR_plainP_ns P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0
       h0p hk0 hW hT hpk hftA hftFT hnsE)
     Bc Zc hC0 hCf hCp
-    (hArm_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0 h0a hW
-      Rr hwinP)
+    (hArm_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0a hW
+      (fun n l _ => hnh n l) Rr hwinP)
 
 end run
 

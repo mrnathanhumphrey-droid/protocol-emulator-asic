@@ -39,19 +39,16 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
   (isFT : EngB → Bool) (offW : EngB → Nat) (ntW : EngB → Bool)
   (isPark : EngB → Bool) (hdW : EngB → Nat)
 
-/-- The RTL step's slot select is `stepBK6`'s (no lane halted). -/
-theorem stP_sel (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
-    (hnh : ∀ l, B.halt l = false) :
+/-- The RTL step's slot select is `stepBK6`'s (halts or not: the live set is not read). -/
+theorem stP_sel (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane) :
     (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.sel l =
       (if B.fl win l = true then keepSlot B.A.X.base l (k l)
        else selR P (nwK ftw B.A.X) B.A.X.base l) := by
-  show (stepBK6 (P.haltP B.halt) (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k
-    B.A.X).x.e.sel l = _
-  rw [z_sel, haltP_none P B.halt hnh]
+  rfl
 
-/-- The RTL step's slot valid bits are `stepBK6`'s (no lane halted). -/
+/-- The RTL step's slot valid bits are `stepBK6`'s (halts or not: the live set is not read). -/
 theorem stP_actv (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
-    (s : Slot) (hnh : ∀ l, B.halt l = false) :
+    (s : Slot) :
     (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.actv l s =
       (if B.fl win l = true then
           B.A.X.base.hasEdge l (k l) && decide (s = keepSlot B.A.X.base l (k l))
@@ -60,14 +57,12 @@ theorem stP_actv (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : E
           P.ret B.A.X.base.e.now B.A.X.base.e.cur = true then false
        else if B.A.X.fill6 l s = true then true
        else B.A.X.base.e.actv l s) := by
-  show (stepBK6 (P.haltP B.halt) (winA win B.mask) usb sreq ftw (B.fl win) (B.tmo win) pet k
-    B.A.X).x.e.actv l s = _
-  rw [z_actv, haltP_none P B.halt hnh]
+  rfl
 
 /-- **`y`'s head carries over an RTL cycle** in which `y` is not flushed and not retiring
 (`K6StretchRun.head_stayT6` on `stepBPR6`): a plain edge of `y` included. -/
 theorem head_stayP (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (y : Lane)
-    (hnh : ∀ l, B.halt l = false) (hfl : B.fl win y = false) (hnr : ¬RetL P B.A.X.x y)
+    (hfl : B.fl win y = false) (hnr : ¬RetL P B.A.X.x y)
     (hv : B.A.X.x.e.headValid y = true) :
     (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.sel y
         = B.A.X.x.e.sel y ∧
@@ -77,7 +72,7 @@ theorem head_stayP (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B :
       P.ret B.A.X.x.e.now B.A.X.x.e.cur = true) := hnr
   have hs' : (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.sel y
       = B.A.X.x.e.sel y := by
-    rw [stP_sel P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y hnh,
+    rw [stP_sel P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y,
       if_neg (by rw [hfl]; decide)]
     unfold selR
     split
@@ -105,7 +100,7 @@ theorem head_stayP (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B :
     rcases hct with h | h <;> rw [h] <;> simp
   refine ⟨hs', ?_⟩
   unfold Engine.headValid
-  rw [hs', stP_actv P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y _ hnh,
+  rw [hs', stP_actv P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y _,
     if_neg (by rw [hfl]; decide), hk0, if_neg (by decide),
     if_neg (by rw [base_e]; exact fun h => hnr' ⟨h.1, h.2.1, h.2.2.2⟩)]
   split
@@ -130,7 +125,7 @@ include hR
 
 /-- **The head the cycle after a plain edge**: kept from the edge cycle (no flush, and `y`,
 armed, is not at its own writeback). -/
-theorem head_plain_edge1 (h0 : (R 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (R n).halt l = false)
+theorem head_plain_edge1 (h0 : (R 0).A.X.x.e.st = .idle)
     (y : Lane) (f : Nat) (hpe : (R f).pe y = true) (hv : (R f).A.X.x.e.headValid y = true) :
     (R (f + 1)).A.X.x.e.headValid y = true := by
   obtain ⟨wd, ftw, pet, k, h⟩ := hR f
@@ -146,7 +141,7 @@ theorem head_plain_edge1 (h0 : (R 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (R n).h
     cases this
   rw [h]
   exact (head_stayP P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k (R f) y
-    (hnh f) hfl hnr hv).2
+    hfl hnr hv).2
 
 /-- **`ts y` after a plain edge** is the edge cycle plus the latched offset (`ck_rebase`). -/
 theorem runP_ts_plain (y : Lane) (f : Nat) (hpe : (R f).pe y = true) :
@@ -192,7 +187,7 @@ theorem head_after_plain_edgeP (h0 : (R 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (
   have hT := trajY_runBPR6W P win usb sreq isArm edge isFT offW ntW isPark hdW R hR hnh y (f + 1) T hq
   have hWf : ∀ n, n ≤ T → WfY y ((fun n => (R (f + 1 + n)).A.X.base) n) := fun n hn =>
     wfY_of_wf6 _ (hW n hn) y (hns n hn).1 (hns n hn).2
-  have hv1 := head_plain_edge1 P win usb sreq isArm edge isFT offW ntW isPark hdW R hR h0 hnh y f hpe hv
+  have hv1 := head_plain_edge1 P win usb sreq isArm edge isFT offW ntW isPark hdW R hR h0 y f hpe hv
   have hH : 1 ≤ ((fun n => (R (f + 1 + n)).A.X.base) 0).held y := by
     show 1 ≤ (R (f + 1 + 0)).A.X.base.held y
     apply held_pos_of_head

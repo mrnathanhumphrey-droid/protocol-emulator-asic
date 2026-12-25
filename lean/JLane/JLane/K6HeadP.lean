@@ -57,13 +57,13 @@ variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
 
 /-- **The flush keeps the edge word as the head** (K1) on the RTL step: an FT end of `y`. -/
 theorem head_flushP1 (wd ftw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (y : Lane)
-    (hnh : ∀ l, B.halt l = false) (hfl : B.fl win y = true)
+    (hfl : B.fl win y = true)
     (hk : B.A.X.base.hasEdge y (k y) = true) :
     (stepBPR6 P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B).A.X.x.e.headValid y
       = true := by
   unfold Engine.headValid
-  rw [stP_sel P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y hnh, if_pos hfl,
-    stP_actv P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y _ hnh, if_pos hfl, hk]
+  rw [stP_sel P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y, if_pos hfl,
+    stP_actv P win usb sreq isArm edge isFT offW ntW isPark hdW wd ftw pet k B y _, if_pos hfl, hk]
   simp
 
 section run
@@ -126,9 +126,10 @@ def StretchR (y : Lane) (s T : Nat) : Prop :=
       (𝓟 (s + n)).A.X.pedge = true → (𝓟 (s + n)).A.X.pkill = false →
       (𝓟 (s + n)).A.X.tgtHead = false) ∧
     (pett (𝓟 (s + n)).A.X.x.e.now = true → (𝓟 (s + n)).A.X.x.e.pst = .scan →
-      (portNextB P usb sreq (𝓟 (s + n)).A.X.base).pst ≠ .scan →
-      (portNextB P usb sreq (𝓟 (s + n)).A.X.base).pl = y →
-      (portNextB P usb sreq (𝓟 (s + n)).A.X.base).pslot = !(𝓟 (s + n)).A.X.x.e.sel y)) ∧
+      (portNextB (P.haltP (𝓟 (s + n)).halt) usb sreq (𝓟 (s + n)).A.X.base).pst ≠ .scan →
+      (portNextB (P.haltP (𝓟 (s + n)).halt) usb sreq (𝓟 (s + n)).A.X.base).pl = y →
+      (portNextB (P.haltP (𝓟 (s + n)).halt) usb sreq (𝓟 (s + n)).A.X.base).pslot =
+        !(𝓟 (s + n)).A.X.x.e.sel y)) ∧
   (∀ n, n ≤ T → Wf6 (𝓟 (s + n)).A.X) ∧
   (∀ n, n ≤ T →
     ((𝓟 (s + n)).A.X.x.e.headValid y = false →
@@ -153,7 +154,7 @@ theorem armedP_arm (y : Lane) (n : Nat) (hm : (𝓟 n).A.arms P isArm y = true)
 
 /-- **The head through the flush window** on the RTL-side run: valid at `f + 1` (the edge word),
 and kept to `f + 2`, `f + 3` while `y` is not flushed again (armed at `f`, so not mid-dispatch). -/
-theorem head_flushP123 (h0 : (𝓟 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (𝓟 n).halt l = false)
+theorem head_flushP123 (h0 : (𝓟 0).A.X.x.e.st = .idle)
     (y : Lane) (f : Nat) (hend : (𝓟 f).ends win y = true) (hfl : (𝓟 f).fl win y = true)
     (hk : (𝓟 f).A.X.base.hasEdge y (kt (𝓟 f).A.X.x.e.now y) = true) :
     (𝓟 (f + 1)).A.X.x.e.headValid y = true ∧
@@ -164,14 +165,14 @@ theorem head_flushP123 (h0 : (𝓟 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (𝓟 
   have hnm := runP_notmid P win usb sreq isArm edge isFT offW ntW isPark hdW _ hRun h0 y f ha
   have hv1 : (𝓟 (f + 1)).A.X.x.e.headValid y = true := by
     rw [runBPR6_succ]
-    exact head_flushP1 P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ (𝓟 f) y (hnh f)
+    exact head_flushP1 P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ (𝓟 f) y
       hfl hk
   refine ⟨hv1, fun hf1 => ?_⟩
   have hnr1 : ¬RetL P (𝓟 (f + 1)).A.X.x y := fun h => hnm ⟨by rw [h.1]; decide, h.2.1.symm⟩
   have hv2 : (𝓟 (f + 2)).A.X.x.e.headValid y = true := by
     rw [show f + 2 = f + 1 + 1 by omega, runBPR6_succ]
     exact (head_stayP P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ (𝓟 (f + 1)) y
-      (hnh (f + 1)) hf1 hnr1 hv1).2
+      hf1 hnr1 hv1).2
   refine ⟨hv2, fun hf2 => ?_⟩
   have hnr2 : ¬RetL P (𝓟 (f + 2)).A.X.x y := fun h => by
     have hp := runP_wb_prev P win usb sreq isArm edge isFT offW ntW isPark hdW _ hRun y (f + 1)
@@ -179,7 +180,7 @@ theorem head_flushP123 (h0 : (𝓟 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (𝓟 
     exact hnm ⟨by rw [hp.1]; decide, hp.2⟩
   rw [show f + 3 = f + 2 + 1 by omega, runBPR6_succ]
   exact (head_stayP P win usb sreq isArm edge isFT offW ntW isPark hdW _ _ _ _ (𝓟 (f + 2)) y
-    (hnh (f + 2)) hf2 hnr2 hv2).2
+    hf2 hnr2 hv2).2
 
 /-- **The head at the end of a certified stretch from a restart `s`** (release-term certificate,
 `head_wait_certR`'s form): the response bound at the stretch's retirements from the closure's
@@ -225,7 +226,8 @@ theorem head_stretch_certR (hnh : ∀ n l, (𝓟 n).halt l = false) (hok : SReqB
     (fun n hn => ⟨ftwt (𝓟 (s + n)).A.X.x.e.now, pett (𝓟 (s + n)).A.X.x.e.now,
       ⟨wdt (𝓟 (s + n)).A.X.x.e.now, kt (𝓟 (s + n)).A.X.x.e.now,
         runBPR6_succ P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt (s + n) B0⟩,
-      (hev (s + n) (by omega) (by omega)).1, (hS.1 n hn).1, (hS.1 n hn).2.1, (hS.1 n hn).2.2,
+      (hev (s + n) (by omega) (by omega)).1, (hS.1 n hn).1, (hS.1 n hn).2.1,
+      (by have h := (hS.1 n hn).2.2; rwa [haltP_none P _ (hnh (s + n))] at h),
       (hev (s + n) (by omega) (by omega)).2, (hS.2.2 n (by omega)).2⟩)
     (fun n hn => hS.2.1 n hn) (fun n hn => hS.2.2 n hn) hCT
   simp only [show s + (t - s) = t by omega] at h
@@ -351,14 +353,14 @@ theorem hhead_P (h0 : (𝓟 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (𝓟 n).halt
               cases h
           exact head_stretch_certR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett
             kt B0 hnh hok y hy (lat y) (Rr y) (Zc y) (Bc y) (hlat y) (f + 1) t (by omega)
-            (head_plain_edge1 P win usb sreq isArm edge isFT offW ntW isPark hdW _ hRun h0 hnh y f
+            (head_plain_edge1 P win usb sreq isArm edge isFT offW ntW isPark hdW _ hRun h0 y f
               hpe (hK1 y f hy hpe))
             (fun j h1 h2 => hq j (by omega) h2) (hSp y t f hy (by omega) hpe hq)
             (hCp y t f hy (by omega) hpe hq) IHy hlate
         | true =>
           -- an FT end at `f`: K6's restart at `f + 3`
           obtain ⟨hv1, hv23⟩ := head_flushP123 P win usb sreq isArm edge isFT offW ntW isPark hdW
-            wdt ftwt pett kt B0 h0 hnh y f hend hfl (hedge y f hy hfl)
+            wdt ftwt pett kt B0 h0 y f hend hfl (hedge y f hy hfl)
           by_cases h1 : t = f + 1
           · rw [h1]; exact hv1
           have hf1 := flP_of_ends _ win y (hq (f + 1) (by omega) (by omega)).1

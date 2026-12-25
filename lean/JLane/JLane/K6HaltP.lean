@@ -19,7 +19,10 @@ the live set nor the slots, so halts are harmless to it given two facts about th
 `hnh`: BufEng's port round-robin reads `P.live` (`BufEng.lean:71`), so once a lane halts the RTL
 step is `stepBK6 (P.haltP halt)` and its port can differ from `stepB P` (a halted lane that still
 wants a refill is skipped by the RTL, served by the model) -- the trajectory layer (`TrajB`,
-`GapRunT`) is stated for one fixed program.
+`GapRunT`) is stated for one fixed program. **Done in `K6HaltHeadP`** (12-24): the trajectory is read
+through a mask that makes halted lanes' buffers look full at a scan (`maskB`), the step and run
+lemmas take no `hnh` (port terms on `P.haltP halt`), and `closeA_joint_rel_t_PSH` closes with no
+`hnh` at all.
 -/
 namespace JLane
 

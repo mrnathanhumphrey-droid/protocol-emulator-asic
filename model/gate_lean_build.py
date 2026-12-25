@@ -605,7 +605,13 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # K6PlainEmptyP (re-host R3 g): hK1 dropped -- a plain edge with an empty head (refill window)
        "before_first_false", "first_le_fill", "runP_ts_step_q", "noWB_plain_empty", "stretchR_shift",
        "plain_refillP", "plain_empty_noneP", "plain_restart_atP", "head_plain_emptyP",
-       "plain_start_terms_at", "hhead_PE", "closeA_joint_rel_t_PSE")
+       "plain_start_terms_at", "hhead_PE", "closeA_joint_rel_t_PSE",
+       # K6HaltHeadP (re-host R4, head side): hnh dropped -- the trajectory read through a halt mask
+       "maskB_wfY", "sreqG_ok", "portNextB_maskB", "agreeY_trans", "agreeY_maskB", "agree_stepBPR6H",
+       "stP_winq", "halt_succP", "not_halted_before", "halted_noWB", "armed_not_halted",
+       "winq_not_halted", "br1_haltP", "chargeSumT_congr", "cntT_congr", "certT_congr", "sreqR_maskB",
+       "trajY_runBPR6M", "head_restartPM", "head_stretch_certRM", "plain_restart_atPM",
+       "head_plain_emptyPM", "head_haltedP", "hhead_PEH", "closeA_joint_rel_t_PSH")
 #: proof_constants.load() key -> the Lean expression that must evaluate to it (SPEC: the map)
 CONSTS = {
     "lemmaA_window": "LEMMA_A_WINDOW", "R_base": "R_BASE", "dispatch_cycles": "DISPATCH_CYCLES",

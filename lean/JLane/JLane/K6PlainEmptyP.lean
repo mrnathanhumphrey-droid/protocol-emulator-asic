@@ -120,8 +120,8 @@ def RefillWinP (y : Lane) (a B : Nat) : Prop :=
   ((𝓟 a).A.X.x.buf y = true → (𝓟 a).A.X.bedge y = false) ∧
   (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.x.e.headValid y = false →
       (𝓟 (a + j)).A.X.x.e.pst = .scan →
-      (portNextB P usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
-      (portNextB P usb sreq (𝓟 (a + j)).A.X.base).pl = y →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pst ≠ .scan →
+      (portNextB (P.haltP (𝓟 (a + j)).halt) usb sreq (𝓟 (a + j)).A.X.base).pl = y →
       pett (𝓟 (a + j)).A.X.x.e.now = false) ∧
   (∀ j, j < 23 + B → (𝓟 (a + j)).A.X.pedge = true → Hit y (𝓟 (a + j)).A.X.x.e →
       (𝓟 (a + j)).A.X.x.e.spareValid y = false) ∧
@@ -129,17 +129,17 @@ def RefillWinP (y : Lane) (a B : Nat) : Prop :=
 
 /-- **The refill after an empty-head plain edge**: the refill window from `f + 1`, inside a
 no-event stretch, puts a valid head at some `f + 1 + c`, `c ≤ 23 + B` (`pc1_headP`). -/
-theorem plain_refillP (hnh : ∀ n l, (𝓟 n).halt l = false) (y : Lane) (hy : P.live y = true)
+theorem plain_refillP (y : Lane) (hy : P.live y = true)
     (Bc f t : Nat) (he1 : (𝓟 (f + 1)).A.X.x.e.headValid y = false)
     (hev : ∀ j, f < j → j < t → (𝓟 j).ends win y = false ∧ ftwt (𝓟 j).A.X.x.e.now y = false)
     (hS : StretchR P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y (f + 1)
       (t - (f + 1)))
     (hwin : RefillWinP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y
       (f + 1) Bc)
-    (hfit : f + 1 + (23 + Bc) ≤ t) :
+    (hfit : f + 1 + (23 + Bc) ≤ t) (hyh : ∀ j, j < t → (𝓟 j).halt y = false) :
     ∃ c, c ≤ 23 + Bc ∧ (𝓟 (f + 1 + c)).A.X.x.e.headValid y = true :=
-  pc1_headP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh y hy
-    (f + 1) Bc (fun j hj => hS.2.1 j (by omega))
+  pc1_headP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y hy
+    (f + 1) Bc (fun j hj => hyh _ (by omega)) (fun j hj => hS.2.1 j (by omega))
     (fun j hj => flP_of_ends _ win y (hev _ (by omega) (by omega)).1) he1 hwin.1 hwin.2.1
     hwin.2.2.1 hwin.2.2.2
 
@@ -255,8 +255,8 @@ theorem head_plain_emptyP (h0 : (𝓟 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (�
   -- the refill: when the window fits before `t`, the head is valid inside it
   have hfill : f + 1 + (23 + Bc) ≤ t →
       ∃ c, c ≤ 23 + Bc ∧ (𝓟 (f + 1 + c)).A.X.x.e.headValid y = true := fun hfit =>
-    plain_refillP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh y hy
-      Bc f t he1 hev hS (hwin hfit) hfit
+    plain_refillP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 y hy
+      Bc f t he1 hev hS (hwin hfit) hfit (fun j _ => hnh j y)
   rcases bounded_dec (fun c => (𝓟 (f + 1 + c)).A.X.x.e.headValid y = true) (t - (f + 1)) with
     hx | hE
   · -- the first valid cycle `s = f + 1 + c0`: restart there
@@ -480,7 +480,7 @@ theorem hhead_PE (h0 : (𝓟 0).A.X.x.e.st = .idle) (hnh : ∀ n l, (𝓟 n).hal
               (fun s h1 h2 h3 h4 h5 => hCe y t f s hy hpe hv1 h1 h2 h3 h4 h5 hq) IHy hlate
         | true =>
           obtain ⟨hv1, hv23⟩ := head_flushP123 P win usb sreq isArm edge isFT offW ntW isPark hdW
-            wdt ftwt pett kt B0 h0 hnh y f hend hfl (hedge y f hy hfl)
+            wdt ftwt pett kt B0 h0 y f hend hfl (hedge y f hy hfl)
           by_cases h1 : t = f + 1
           · rw [h1]; exact hv1
           have hf1 := flP_of_ends _ win y (hq (f + 1) (by omega) (by omega)).1
@@ -602,15 +602,15 @@ theorem closeA_joint_rel_t_PSE (h0 : (𝓟 0).A.X.x.e.st = .idle)
     notmo hut nD GD hspanD hGD hSD
     (hhead_PE P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 hnh hok lat
       Rr hlat hftA hedge hH0
-      (stretchR_firstP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0p
+      (stretchR_firstP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0p
         hk0 hW hT hn0)
-      (stretchR_flushP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0p
+      (stretchR_flushP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0p
         hk0 hW hT)
-      (stretchR_plainP_ns P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh
+      (stretchR_plainP_ns P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0
         h0 h0p hk0 hW hT hpk hftA hftFT hnsE)
       Bc Zc hC0 hCf hCp hwinE hLe hCe
-      (hArm_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 hnh h0 h0a
-        hW Rr hwinP))
+      (hArm_of_winP P win usb sreq isArm edge isFT offW ntW isPark hdW wdt ftwt pett kt B0 h0 h0a
+        hW (fun n l _ => hnh n l) Rr hwinP))
 
 end
 
