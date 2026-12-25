@@ -618,6 +618,106 @@ def uart_rx(pc, cfg):
     return _uart_judge(recs, partial, cfg, 20)
 
 
+#: (12-25) THE PS/2 DEVICE'S STREAM (fpga/sim/bench_progs.Ps2Host; the Pico's fpga/bench/pico/ps2_device.py,
+#: tb_bench_core PEER 30): test/run_ps2.py's FRAMES over and over, sequence frame PS2_BAD with a wrong
+#: parity bit; the 'badstop' fault: sequence frame PS2_STOPBAD with stop 0 as well
+PS2_SEQ = (0x1C, 0xF0, 0x1C, 0x5A, 0xAA)
+PS2_BAD, PS2_STOPBAD = 3, 1
+#: the Pico's frame period in board cycles (bench_progs.Ps2Host.PICO_FRAME_CYC: 64 x 20 us): what the window holds
+PS2_PICO_FRAME_CYC = 76800
+
+
+def ps2_bits(pc):
+    """the chip's pairs -> (the DATA level at every CLK fall, in order; pairs whose b & 1F != a >> 3; a
+    trailing odd byte). a = samples 1..8 in bits 0..7, b = samples 9..11 in bits 5..7 over a's top 5
+    (test/run_ps2.frames: the RX register shifts right, LSB first)"""
+    bits, cons = [], []
+    for i in range(len(pc) // 2):
+        a, b = pc[2 * i], pc[2 * i + 1]
+        if (b & 0x1F) != (a >> 3):
+            cons.append(i)
+        bits += [(a >> j) & 1 for j in range(8)] + [(b >> j) & 1 for j in (5, 6, 7)]
+    return bits, cons, len(pc) % 2
+
+
+def ps2_rx(pc, cfg):
+    """fpga/sim/bench_progs.Ps2Host (test/run_ps2.py's host program): the PC's bytes are the DATA level at
+    every CLK fall (ps2_bits), 11 a pair -- but the window opens at any phase of the device's stream and the
+    program counts falls, not frames, so the stream is RE-SLICED: every offset 0..10 and sequence phase
+    0..len(seq)-1 is tried and the one whose frames' data are the device's sequence, consecutive, is kept
+    (exactly one may match them all; the leading `offset` bits are the cut frame's tail). Pass: that slice
+    exists; >= ps2_min frames (default 8; with cfg run_cycles -- the bench's config -- 90 % of the Pico's
+    frames in the window); every frame start 0 and stop 1 (cfg ps2_badstop -- `bench.py run --fault
+    badstop` -- the PS2_STOPBAD frames stop 0, and at least one seen); odd parity right on every frame but
+    the ps2_bad ones (default PS2_BAD; -1: none) and WRONG on every one of those, at least one seen (the
+    check is live: run_ps2's corrupted frame); every pair one RX register (b & 1F == a >> 3)."""
+    seq = tuple(cfg.get("ps2_seq") or PS2_SEQ)
+    L = len(seq)
+    bad = int(cfg.get("ps2_bad", PS2_BAD))
+    badstop = bool(cfg.get("ps2_badstop"))
+    bits, cons, odd = ps2_bits(pc)
+    det = dict(pairs=len(pc) // 2, bits=len(bits), trailing_byte=bool(odd))
+    if cfg.get("ps2_min") is not None:
+        need = int(cfg["ps2_min"])
+    elif cfg.get("run_cycles"):
+        cap = int(cfg["run_cycles"]) / float(PS2_PICO_FRAME_CYC)
+        det["window_capacity_frames"] = round(cap)
+        need = int(0.9 * cap)
+    else:
+        need = 8
+    p = []
+    best, full = None, []
+    for o in range(11):
+        frs = [bits[o + 11 * k:o + 11 * k + 11] for k in range((len(bits) - o) // 11)]
+        if not frs:
+            continue
+        data = [sum(f[1 + i] << i for i in range(8)) for f in frs]
+        for ph in range(L):
+            m = sum(1 for k, d in enumerate(data) if d == seq[(ph + k) % L])
+            if best is None or m > best[0]:
+                best = (m, o, ph, frs, data)
+            if m == len(frs):
+                full.append((o, ph))
+    if best is None:
+        return ["no whole frame received (%d PC bytes)" % len(pc)], det
+    m, o, ph, frs, data = best
+    det.update(offset=o, phase=ph, frames=len(frs), first="%02X" % data[0])
+    if len(full) > 1:
+        p.append("the bit stream slices into the device's sequence %d ways %s: ambiguous" % (len(full), full[:4]))
+    if len(frs) < need:
+        p.append("%d whole frames, want >= %d" % (len(frs), need))
+    errs = dict(data=[], start=[], stop=[], parity=[])
+    nbad = nstop = 0
+    for k, (f, d) in enumerate(zip(frs, data)):
+        j = (ph + k) % L
+        if d != seq[j]:
+            errs["data"].append("frame %d: %02X, the device's %02X" % (k, d, seq[j]))
+            continue
+        if f[0] != 0:
+            errs["start"].append("frame %d (%02X)" % (k, d))
+        want_stop = 0 if (badstop and j == PS2_STOPBAD) else 1
+        nstop += (badstop and j == PS2_STOPBAD)
+        if f[10] != want_stop:
+            errs["stop"].append("frame %d (%02X): stop %d, want %d" % (k, d, f[10], want_stop))
+        par_ok = (bin(d).count("1") + f[9]) % 2 == 1
+        nbad += (j == bad)
+        if par_ok == (j == bad):
+            errs["parity"].append("frame %d (%02X): parity %s, the device sent it %s"
+                                  % (k, d, "right" if par_ok else "wrong", "wrong" if j == bad else "right"))
+    for c, txt in (("data", "the data break the device's sequence"), ("start", "start bit 1"),
+                   ("stop", "stop bits"), ("parity", "parity")):
+        if errs[c]:
+            p.append("%s: %d frame(s), %s" % (txt, len(errs[c]), errs[c][:4]))
+    if bad >= 0 and not nbad:
+        p.append("no frame with the device's wrong parity (sequence frame %d) seen: the parity check is not shown live" % bad)
+    if badstop and not nstop:
+        p.append("the badstop fault: no frame with stop 0 (sequence frame %d) seen" % PS2_STOPBAD)
+    if cons:
+        p.append("%d pair(s) whose second byte is not the first's RX register (b & 1F != a >> 3): %s" % (len(cons), cons[:4]))
+    det.update(parity_errors_seen=nbad, stop0_seen=nstop)
+    return p, det
+
+
 #: the bench's CAN frame (fpga/sim/bench_progs.CanAck): ID 123h, DLC 2, data A5 5A; its 50
 #: destuffed bits SOF..CRC, packed LSB-first 8 a byte (the chip's CAN-mode pushes)
 CAN_ID, CAN_DATA = 0x123, (0xA5, 0x5A)
@@ -939,6 +1039,7 @@ JUDGES = {
     "rs485": rs485,
     "can_rx": can_rx,
     "uart_rx": uart_rx,
+    "ps2_rx": ps2_rx,
     "nec_rx": nec_rx,
     "w25q_data": w25q_data,
     "spi_fram_rs64v": spi_fram_rs64v,
@@ -1204,6 +1305,44 @@ def selftest():
     cut2 = full[:3 * 20 + 2] + full[3 * 20 + 3:]         # frame 20's second byte dropped
     assert not b3b_rx(cut2, {"_status": 0x41})[0] and b3b_rx(cut2, {"_status": 0x01})[0]
     assert b3b_rx(full[::-1], {"_status": 0x41})[0]      # out of order: red even under the flag
+    # (12-25) ps2_rx: the device's stream (PS2_SEQ over and over, frame PS2_BAD's parity wrong) as the chip
+    # samples it -- the DATA level at every CLK fall, from any bit of the stream -- packed in the chip's pairs
+    def ps2_stream(nfr, k0=0, skip=0, bad=PS2_BAD, stopbad=-1, flip=None, drop=None):
+        bits = []
+        for k in range(k0, k0 + nfr):
+            j = k % len(PS2_SEQ)
+            d = PS2_SEQ[j]
+            par = (bin(d).count("1") + 1) % 2 ^ (1 if j == bad else 0)
+            bits += [0] + [(d >> i) & 1 for i in range(8)] + [par, 0 if j == stopbad else 1]
+        bits = bits[skip:]
+        if flip is not None:
+            bits[flip] ^= 1
+        if drop is not None:
+            del bits[drop]
+        out = bytearray()
+        for i in range(0, len(bits) - 10, 11):
+            f = bits[i:i + 11]
+            a = sum(f[j] << j for j in range(8))
+            out += bytes([a, (a >> 3) | (f[8] << 5) | (f[9] << 6) | (f[10] << 7)])
+        return bytes(out)
+    p, d = ps2_rx(ps2_stream(10), dict(ps2_min=10))
+    assert not p and d["offset"] == 0 and d["parity_errors_seen"] == 2, (p, d)
+    for k0, skip in ((2, 4), (3, 10), (1, 1), (4, 7)):        # the window opened mid-frame, any phase
+        p, d = ps2_rx(ps2_stream(40, k0=k0, skip=skip), {})
+        assert not p and d["offset"] == (11 - skip) % 11, (k0, skip, p, d)
+    assert ps2_rx(ps2_stream(10, bad=-1), {})[0], "a device sending no bad parity passed (the check not live)"
+    assert ps2_rx(ps2_stream(10, flip=3 * 11 + 4), {})[0], "a flipped data bit passed"
+    assert ps2_rx(ps2_stream(10, drop=30), {})[0], "a lost CLK fall passed"
+    assert ps2_rx(ps2_stream(10, stopbad=PS2_STOPBAD), {})[0], "a stop 0 passed in a clean run"
+    assert ps2_rx(ps2_stream(10, stopbad=PS2_STOPBAD), dict(ps2_badstop=True))[0] == []
+    assert ps2_rx(ps2_stream(10), dict(ps2_badstop=True))[0], "the badstop fault with no stop 0 passed"
+    assert ps2_rx(ps2_stream(10)[:-1], {})[0] == [], "a trailing odd byte (the window closed mid-frame) failed"
+    assert ps2_rx(ps2_stream(4), {})[0], "4 frames passed (min 8)"
+    assert ps2_rx(ps2_stream(200), dict(run_cycles=(1 << 24) - 4096))[0] == []
+    assert ps2_rx(ps2_stream(150), dict(run_cycles=(1 << 24) - 4096))[0], "150 of ~218 window frames passed"
+    xs = bytearray(ps2_stream(10))
+    xs[5] ^= 0x01                                        # pair 2's second byte: not the first's register
+    assert any("RX register" in x for x in ps2_rx(bytes(xs), {})[0])
     print("PART-JUDGES selftest: ok")
     return 0
 

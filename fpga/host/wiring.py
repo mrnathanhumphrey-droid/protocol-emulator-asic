@@ -1415,6 +1415,70 @@ SHEETS["loop_ws2812"] = dict(
           "footage / a phone photo.")
 
 
+# (12-25) B30 PS/2 DEVICE -> HOST: the Pico 2 as the keyboard (fpga/bench/pico/ps2_device.py), open-drain on two
+# lines, a 4.7k pull-up on each to the BOARD's 3V3 (J11 pin 2), a 330 ohm in each Pico line; the chip only reads
+_PS2_CAP = "fpga/bench/switchboard/captures/ps2_<date>_hwsb5.dsl"
+_PS2_REC = "fpga/bench/switchboard/records/ps2_<date>_hwsb5.json"
+SHEETS["ps2"] = dict(
+    test="B30 PS/2 device to host (12-25): the chip as the HOST reads a keyboard's frames, the Pico 2 is the keyboard",
+    part="the Pico 2 (fpga/bench/pico/ps2_device.py: PIO, open-drain, 12.5 kHz); two 330 ohm, two 4.7 kohm",
+    grab=[("the Pico 2", "on the breadboard, pin 1 (GP0) in row 2, USB to the PC (COM4)",
+           "the PS/2 DEVICE: it sends the keyboard frames"),
+          ("**2** x 330 ohm resistor", "read by the meter: **330 ohm** (0.33 kohm)",
+           "one in each Pico line (limits the current if a wire is ever wrong)"),
+          ("**2** x 4.7 kohm resistor", "read by the meter: **4.7 kohm**",
+           "the open-drain PULL-UPS, CLK and DATA to the BOARD's 3V3"),
+          ("**4** F-M jumpers", "female end on J11, male end in a breadboard row",
+           "J11 pins 1-4: GND to the Pico's row 4, 3V3 to row 29, B20 to row 28, A20 to row 30"),
+          ("**2** M-M jumpers", "male both ends", "Pico GP2 (row 5) to row 25, Pico GP3 (row 6) to row 33"),
+          ("DSLogic, probe leads **0-1** + its GND lead", "the logic analyser on USB, DSView open",
+           "the wire: the clock rate, every DATA change inside CLK high, the frames")],
+    change="**Start from a clear board** (all jumpers off, §8). Nothing else on rows 25-33.",
+    setups=[dict(
+        fmt="from_to", port="COM9", intro="**Every wire, in J11 order, then every jumper and resistor by row**:",
+        rows=[(25, "jumper from Pico GP2 (CLK) + the first 330 ohm's Pico leg"),
+              (28, "the CLK NODE: the first 330 ohm's other leg + the first 4.7 kohm's leg + J11 B20's jumper"),
+              (29, "the 3V3 NODE: J11 pin 2's jumper + the two 4.7 kohm's other legs"),
+              (30, "the DATA NODE: the second 330 ohm's other leg + the second 4.7 kohm's leg + J11 A20's jumper"),
+              (33, "jumper from Pico GP3 (DATA) + the second 330 ohm's Pico leg")],
+        wires=[("J1", P(3), "Pico GND (pin 3)"), ("J2", 29, "the two pull-ups' 3V3"),
+               (0, 28, "CLK (the Pico's GP2 through 330 ohm)"), (1, 30, "DATA (the Pico's GP3 through 330 ohm)")],
+        extra=[("jumper", P(4), 25, "Pico GP2 = PS/2 CLK"), ("330 ohm", 25, 28, "CLK series"),
+               ("4.7 kohm", 28, 29, "CLK pull-up to the BOARD's 3V3 (never the Pico's: S1)"),
+               ("jumper", P(5), 33, "Pico GP3 = PS/2 DATA"), ("330 ohm", 33, 30, "DATA series"),
+               ("4.7 kohm", 30, 29, "DATA pull-up to the BOARD's 3V3")],
+        probes=[(0, 28), (1, 30), ("GND", P(3))],
+        dsview="see the DSLogic block",
+        dslogic=["Rate **10 MHz**, depth **5M samples** (0.5 s >= the 279.6 ms run)",
+                 "No trigger: **Start** it, then the run (the Pico sends for 30 s)"],
+        steps=[CP("ps2_device"),
+               "start the Pico FIRST: " + EXEC("import ps2_device; ps2_device.main(seconds=30)") + " -- it prints "
+               "`PS2-DEVICE mode ok: CLK GP2, DATA GP3, 12500 Hz clock ...` (if it prints `*** PS2-DEVICE: CLK reads "
+               "...`, a pull-up is missing or the board is off: stop and check rows 28-30)",
+               "DSView: the settings above, then **Start**",
+               SECOND + RUN("ps2", "_hwsb5", " --peer mode=ok", port="COM9") + " -- within the 30 s; it ends "
+               "`BENCH-RUN: PASS` (part judge ps2_rx: ~218 frames, the data 1C F0 1C 5A AA in order, 5A's parity "
+               "wrong every pass)",
+               "DSView: **save** the capture as `%s` (the .dsl only)" % _PS2_CAP],
+        faults=[dict(name="badstop", tag="_hwsb5_badstop", peer="mode=badstop",
+                     pico="import ps2_device; ps2_device.main(seconds=30, mode='badstop')",
+                     expect="F0 is also sent with stop 0: the judge must see exactly the F0 frames' stop 0 (about "
+                            "1 frame in 5), every other stop 1")],
+        capture_line="- **Capture judge**: `python fpga/host/capture_judge.py %s fpga/bench/switchboard/progs/ps2/"
+                     "config.json --record %s` -- it must print `CAPTURE-JUDGE ps2: ... PASS` (12.5 kHz, CLK low / "
+                     "high 40 us, DATA changes 20 us from both CLK edges, the frames by ps2_rx)." % (_PS2_CAP, _PS2_REC))],
+    power="the Pico from USB; Pico GND (pin 3, LEFT row 4) <- J11 pin 1; the pull-ups from J11 pin 2 (the board's 3V3)",
+    pullups="4.7 kohm from each line (rows 28, 30) to J11 3V3 (row 29): the bus pull-ups, and they beat the pads' "
+            "pull-down (3.3 V x 10k / 14.7k = 2.24 V even against the strongest)",
+    checks=["S1: nothing on the Pico's 3V3 (pin 36, RIGHT row 6)",
+            "the Pico plugged in (USB) BEFORE the board is on: the pull-ups must not feed an unpowered Pico's pins",
+            "no 5 V anywhere: the pull-ups go to J11 pin 2 (3V3) only"],
+    notes="test/run_ps2.py's program, byte for byte (11 x ARM CLK falling + SHIFTIN DATA). The window opens at any "
+          "phase of the Pico's stream: part_judges.ps2_rx re-slices the chip's bit stream (DATA at every CLK fall). "
+          "Simulated 12-25: fpga/sim/run_bench_core.py --arm ps2 / ps2_mid and the must-fires ps2_late, ps2_nobad. "
+          "ps2_device.py is desk-written, not yet run on the Pico.")
+
+
 # ------------------------------------------------------------------------------------------------
 def load(prog):
     with open(os.path.join(PROGS, prog, "config.json"), encoding="utf-8") as fh:
@@ -1566,7 +1630,7 @@ def sheet(prog):
             out += ["| %d | %s |" % (r, w) for r, w in sorted(s["rows"])]
             out.append("")
         if s.get("fmt") == "from_to":
-            out += ["**Start from a clear board** (or leave the B1 rows as they are: this table IS them):", ""]
+            out += [s.get("intro") or "**Start from a clear board** (or leave the B1 rows as they are: this table IS them):", ""]
             out += _table_from_to(sprog, scfg, s)
             out.append("")
             out += _dslogic_block(s)
@@ -1590,7 +1654,8 @@ def sheet(prog):
             opts = (" --fault %s" % f["name"]) if f["name"] else ""
             opts += (" --peer %s" % f["peer"]) if f.get("peer") else ""     # (12-17) the Pico's asked settings
             out.append("- **Fault run `%s`**: the Pico: %s; then %s%s. Expect: %s."
-                       % (f["name"] or f["tag"].lstrip("_"), EXEC(f["pico"]), SECOND, RUN(sprog, f["tag"], opts),
+                       % (f["name"] or f["tag"].lstrip("_"), EXEC(f["pico"]), SECOND,
+                          RUN(sprog, f["tag"], opts, port=s.get("port", "COM6")),     # (12-25) the setup's port
                           f["expect"]))
         if s.get("dsview"):
             out.append(s.get("capture_line") or "- **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> "

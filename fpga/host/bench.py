@@ -29,7 +29,8 @@ SUBCOMMANDS
         [--loop --seconds S]    loop the schedule for S seconds, then BREAK (stops the chip).
         [--fault NAME]          (12-15) a FAULT run: NAME one of the config's "faults" (`FAULTS`:
                                 the peer's own mode name -- uartrx / uartrec badstop | break,
-                                nec_rx badrepeat, can_frames badcrc | stuff | fast | slow); sets
+                                nec_rx badrepeat, can_frames badcrc | stuff | fast | slow, (12-25)
+                                ps2 badstop); sets
                                 the part judge's flags, and the record keeps `fault` + the flags.
         [--bit FILE]            the bitstream on the board, for its sha256 in the record
                                 (default fpga/build/pa100t_bench/pa100t_bench.bit).
@@ -409,6 +410,8 @@ PART = {
     # (12-23) B3b on the bench: the PC stream's four RX lanes, told apart by value (part_judges.b3b_rx)
     "b3b": dict(part_judge="b3b_rx"),
     "can_frames": dict(part_judge="can_rx"),
+    # (12-25) PS/2 device -> host (bench_progs.Ps2Host): the Pico's keyboard frames, the bit stream re-sliced
+    "ps2": dict(part_judge="ps2_rx"),
 }
 
 #: (12-22) THE CAPTURE DECIDES: programs whose chip record cannot show what the run is for. The
@@ -451,11 +454,14 @@ PENDING = "PENDING-CAPTURE"
 #:   nec_rx            badrepeat repeat codes with a 3.4 ms space -> nec_rx: broken repeats only
 #:   can_frames        badcrc / stuff (every frame corrupted, the chip must not ACK: the Pico's
 #:                     report) and fast / slow (+-1.5 % bit rate, every frame good and ACKed)
+#:   ps2 (12-25)       badstop  sequence frame 1 (F0) sent with stop 0 too (ps2_device.py mode='badstop')
+#:                     -> part_judges.ps2_rx: exactly those frames' stop 0
 FAULTS = {
     "uartrx": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
     "uartrec": {"badstop": {"uart_badstop": True}, "break": {"uart_break": True}},
     "nec_rx": {"badrepeat": {"nec_badrepeat": True}},
     "can_frames": {m: {"can_fault": m} for m in ("badcrc", "stuff", "fast", "slow")},
+    "ps2": {"badstop": {"ps2_badstop": True}},
 }
 #: every flag a fault sets: it may come ONLY from --fault, never sit in a config itself
 FAULT_FLAGS = sorted({k for f in FAULTS.values() for fl in f.values() for k in fl})
@@ -471,6 +477,10 @@ SETUP = {
                   "can_frames.main(mode, n) with n large enough to outlast the 279.6 ms window, then "
                   "run; no --fault for mode 'ok', else --fault <mode>. The ACKs are the Pico's report "
                   "(CAN-FRAMES ... n/n ACKed: all for ok / fast / slow, none for badcrc / stuff).",
+    "ps2": "THE PICO AS THE KEYBOARD (fpga/bench/pico/ps2_device.py, 12-25): it sends run_ps2's frames 1C F0 1C 5A "
+           "AA over and over (5A with a WRONG parity bit, every pass), open-drain on CLK / DATA with the 4.7k "
+           "pull-ups to J11 3V3, at 12.5 kHz, for --seconds. Start it FIRST, then run within its time; "
+           "--fault badstop with its mode 'badstop' (F0's stop 0 too).",
     "usb": "LOOPED (12-15): HI (chip pin 12, the 1.5k soft-attach pull-up on AB18) is up for the whole "
            "--seconds (default %d s), past a host's >= 100 ms attach debounce. The device program "
            "(test/usbdev.py) answers IN with NAK until the host feed loads its buffer (READY), and "

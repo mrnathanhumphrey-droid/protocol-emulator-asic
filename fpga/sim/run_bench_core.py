@@ -64,6 +64,14 @@ ARMS
   b3b_early / b3b_mode3  MUST-FIRES (arms): pushes before the room -> TX-full; the Pico in mode 3 -> MISO.
   m2_img0 / m3_img1  MUST-FIRES (arms): the wrong-CPOL image (spitgt's mode 0 / spitgt_m1's mode 1) under
                the mode-2 / mode-3 master, judged as m2 / m3 -> MARGIN red.
+  PS/2 DEVICE -> HOST (12-25, bench_progs.Ps2Host: test/run_ps2.py's image; CLK uio[4] <- J11 B20, DATA uio[5]
+  <- J11 A20, both IN, open-drain with +PULLUP=03; PEER 30 = tb_t0's PEER 3 on board pins, the sequence twice):
+  ps2          part_judges.ps2_rx on the PC's bytes (10 frames; frames 3 and 8 with a wrong parity, flagged) +
+               the peer's 10 frames + sigrok `ps2` on the routed pins (each frame's slice, run_ps2's way).
+  ps2_mid      the peer starts 4 bits into its first frame (the bench window's arbitrary phase): ps2_rx must
+               re-slice the bit stream at offset 7 (9 frames).
+  ps2_late / ps2_nobad  MUST-FIRES (arms): run_ps2's 'late' image (each sample the next bit) / the peer with
+               no bad parity (the live-parity rule) -> ps2_rx red.
   `--arm NAME` (repeatable) runs only those pass arms: no must-fires, no GATE token.
   Every pass arm also needs the bench's own verdict: every refusal answered 'E', every readback as
   sent, no monitor failure (a pad driven where the table did not enable it, during a load, at the
@@ -718,6 +726,82 @@ def uart_judge_for(name):
         p, det = PJ.judge("uart_rx", bytes(res["pcrx"]), cfg)
         print("    part judge (err %+d per mille): %s" % (UART_ARMS[name][0], det))
         return p
+    return j
+
+
+#: (12-25) the PS/2 arms (bench_progs.Ps2Host, test/run_ps2.py's image; PEER 30, the sequence twice):
+#: name -> (bench_feed program, the part judge's cfg). ps2_mid: the peer starts 4 bits into its first frame
+#: (the bench window's arbitrary phase: part_judges.ps2_rx must re-slice the bit stream at offset 7)
+PS2_ARMS = {"ps2": ("ps2_sim", dict(ps2_min=10)), "ps2_mid": ("ps2_mid_sim", dict(ps2_min=9))}
+#: MUST-FIRES: name -> (bench_feed program, why it must be red). ps2_late = run_ps2's own must-fire image
+#: (each sample ~1,300 cycles after the RISE: the next bit); ps2_nobad = the peer sends every parity RIGHT
+#: (the judge's live-parity rule: the corrupted frame must be seen wrong)
+PS2_MF = {"ps2_late": ("ps2_late_sim", "the late sample reads the next bit"),
+          "ps2_nobad": ("ps2_nobad_sim", "no frame carries the device's wrong parity")}
+
+
+def ps2_sigrok(dump, starts, tmp):
+    """sigrok's `ps2` over each frame's OWN slice of the bench dump (bit 0 CLK = board 0, bit 1 DATA = board
+    1: run_ps2's layout), as run_ps2.sigrok_judge (the pinned decoder closes a stop bit on the NEXT fall, so
+    each slice runs to the next frame's first fall). The dump starts at cyc 2 (tb_bench_core: cyc > 1), the
+    PS2TX cycles are cyc: slices are cut 2 earlier. -> (problems, data bytes, parity errors)"""
+    with open(dump, "rb") as fh:
+        raw = fh.read()
+    words, perr = [], 0
+    h = BP.Ps2Host.HALF
+    for k in range(len(starts) - 1):
+        part = os.path.join(tmp, "ps2_f%d.bin" % k)
+        with open(part, "wb") as fh:
+            fh.write(raw[max(0, starts[k] - 2 - 100):starts[k + 1] - 2 + h // 2 + 50])
+        rc, lines = T.sigrok(part, 2, "ps2:clk=0:data=1", "ps2")
+        os.remove(part)
+        if rc != 0:
+            return ["sigrok-cli exited %d -- the foreign judge did not run: %s" % (rc, " | ".join(lines[:3]))], [], 0
+        for ln in lines:
+            m = re.match(r"ps2-1:\s*Data:\s*([0-9A-Fa-f]{2})$", ln)
+            if m:
+                words.append(int(m.group(1), 16))
+            if ln.lower().endswith("parity error"):
+                perr += 1
+    return [], words, perr
+
+
+def ps2_judge_for(name):
+    def j(res, d, dump, tmp):
+        """(12-25) PS/2 device -> host: test/run_ps2.py's program through the switchboard against PEER 30
+        (the device, open-drain on board 0 / 1); part_judges.ps2_rx on the PC's bytes; the peer sent every
+        frame; on the plain arm, sigrok's `ps2` on the routed pins (each frame's slice) == the device's frames
+        with exactly the corrupted ones' parity errors"""
+        P = BP.Ps2Host
+        p, det = PJ.judge("ps2_rx", bytes(res["pcrx"]), PS2_ARMS[name][1])
+        print("    part judge: %s" % det)
+        tx = re.findall(r"^PS2TX (\d+) (\d+) (\d) (\d)$", res["out"], re.M)
+        want = P.SIM_REP * len(P.SEQ)
+        if len(tx) != want:
+            p.append("the peer sent %d frames, want %d" % (len(tx), want))
+        if name == "ps2":
+            starts = [int(c) for c, _b, _p, _s in tx]
+            seq = [int(b) for _c, b, _p, _s in tx]
+            nb = sum(1 for _c, _b, pb, _s in tx[:-1] if pb == "1")
+            mj = os.path.join(tmp, "ps2_t0.bin")
+            remap(dump, mj, {0: P.BOARD_CLK, 1: P.BOARD_DATA})
+            sp, words, perr = ps2_sigrok(mj, starts, tmp)
+            print("    sigrok ps2 (each frame's slice; the last frame has no closing fall): %s, %d parity error(s)"
+                  % (" ".join("%02X" % w for w in words), perr))
+            p += sp
+            if not sp and (words != seq[:-1] or perr != nb):
+                p.append("sigrok decoded %s with %d parity error(s); the device sent %s with %d"
+                         % (["%02X" % w for w in words], perr, ["%02X" % b for b in seq[:-1]], nb))
+        return p
+    return j
+
+
+def ps2_mf_for(name):
+    def j(res, d, dump, tmp):
+        """MUST-FIRE (12-25): part_judges.ps2_rx must be red (PS2_MF's reason)"""
+        p, det = PJ.judge("ps2_rx", bytes(res["pcrx"]), dict(ps2_min=10))
+        print("    ps2_rx (must be red: %s): %s / %s" % (PS2_MF[name][1], p[:2], det))
+        return [] if p else ["must-fire %s survived: %s, and the judge passed" % (name, PS2_MF[name][1])]
     return j
 
 
@@ -1668,6 +1752,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
              **{n: uart_judge_for(n) for n in UART_ARMS},
              **{n: can_judge_for(n) for n in CAN_ARMS}, "rs485": rs485_judge,
              **{n: urec_judge_for(n) for n in UREC_ARMS}, "uartrx_p7": uartrx_p7_judge, "window": window_judge,
+             **{n: ps2_judge_for(n) for n in PS2_ARMS}, **{n: ps2_mf_for(n) for n in PS2_MF},
              "ina233": ina233_judge, "dshot600": dshot_judge, "dmx": dmx_judge,
              **{n: dmx_judge_for(L, n) for n, L in BP.DMX_SET.items()},
              **{n: av_judge_for(L, n) for n, L in BP.AV_SET.items()},
@@ -1687,6 +1772,7 @@ DUMP_ARMS = {"nec": nec_judge, "nec_carrier": nec_carrier_judge, "i2s": i2s_judg
 ARM_PROG = {"ds18b20_nowait": "ds18b20", "w25q_nowait": "w25q", "m3_nopark": "spiflash", **{n: v[0] for n, v in SPITGT_MF.items()}, **{n: "b3b" for n in B3B_MF}, "nec_rx": "nec_rx_sim",
             **{n: "uartrx_sim" for n in UART_ARMS}, **{n: "can_ack_sim" for n in CAN_ARMS},
             **{n: "uartrec_sim" for n in UREC_ARMS}, "uartrx_p7": "uartrx_sim", "window": "window_sim", "usb": "usb_sim",
+            **{n: v[0] for n, v in PS2_ARMS.items()}, **{n: v[0] for n, v in PS2_MF.items()},
             **{n: v[0] for n, v in PACE_ARMS.items()}, **PITW_MF}
 #: (12-22) arms on another bench (no switchboard): name -> fn(tmp) -> problems
 HOST_ARMS = {"usb_desc8_host": usb_desc8_host}
@@ -1704,6 +1790,8 @@ SLOW_ARMS = ["nec", "nec_carrier", "nec_carrier_full", "nec_rx", "onewire", "ds1
              "pitw_t1_lb_mf", "pitw_t1_pico_mf",
              # (12-23) B3b on the bench: a recording pass + ~7 ms runs
              "b3b", *B3B_MF,
+             # (12-25) PS/2 device -> host: 630,200 cycles each (10 frames at 12.5 kHz)
+             *PS2_ARMS, *PS2_MF,
              # (12-22) HW-3 M1: 3 loop passes of 200,000 cycles through the glue; the chip-side proof
              "usb_desc8", "usb_desc8_host"]
 FAST_ARMS = [a for a in ALL_ARMS if a not in SLOW_ARMS]

@@ -277,6 +277,26 @@ def _programs():
                            table=[tbyte(IN, 3), 0, 0, 0, 0, 0, 0, 0],
                            bench_plus=["+PEER=16", "+PULLUP=01", "+UARTN=24",
                                        "+UARTGAP=%d" % BP.UartRx.GAP_BITS]),
+        # (12-25) PS/2 DEVICE -> HOST (bench_progs.Ps2Host, test/run_ps2.py's image): CLK = uio[4] <- J11
+        # B20 (0), DATA = uio[5] <- J11 A20 (1), both IN; open-drain, the 4.7k pull-ups (+PULLUP=03). No
+        # feed: the window. The bench's "ps2" (279 ms of the Pico's stream) and the arms' (PEER 30: the
+        # sequence twice; ps2_mid's first frame cut 4 bits in; the must-fires' late image / no bad parity)
+        "ps2": dict(gen=BP.Ps2Host.GEN, name=BP.Ps2Host.NAME, image=BP.Ps2Host.image,
+                    rx_only=BP.Ps2Host.WINDOW, table=BP.Ps2Host.table_bytes(),
+                    bench_plus=BP.Ps2Host.sim_plus()),
+        "ps2_sim": dict(gen=BP.Ps2Host.GEN, name=BP.Ps2Host.NAME, image=BP.Ps2Host.image,
+                        rx_only=BP.Ps2Host.sim_window(), table=BP.Ps2Host.table_bytes(),
+                        bench_plus=BP.Ps2Host.sim_plus()),
+        "ps2_mid_sim": dict(gen=BP.Ps2Host.GEN, name=BP.Ps2Host.NAME, image=BP.Ps2Host.image,
+                            rx_only=BP.Ps2Host.sim_window(), table=BP.Ps2Host.table_bytes(),
+                            bench_plus=BP.Ps2Host.sim_plus(skip=BP.Ps2Host.SIM_SKIP)),
+        "ps2_late_sim": dict(gen=BP.Ps2Host.GEN, name="ps2_bench_late.hex",
+                             image=lambda: BP.Ps2Host.image("late"),
+                             rx_only=BP.Ps2Host.sim_window(), table=BP.Ps2Host.table_bytes(),
+                             bench_plus=BP.Ps2Host.sim_plus()),
+        "ps2_nobad_sim": dict(gen=BP.Ps2Host.GEN, name=BP.Ps2Host.NAME, image=BP.Ps2Host.image,
+                              rx_only=BP.Ps2Host.sim_window(), table=BP.Ps2Host.table_bytes(),
+                              bench_plus=BP.Ps2Host.sim_plus(bad=-1)),
         # CAN RECEIVE + ACK (bench_progs.CanAck): TX = uio[2] -> J11 B20 (0), PP (+ the TXD
         # pull-up: +PULLUP=01); RX = uio[3] <- J11 A20 (1), IN. No feed: the window; the bench's
         # "can_ack" (279 ms) and the arms' "can_ack_sim" (PEER 17's frames).
