@@ -1,6 +1,6 @@
 {
  "kind": "a2_suite",
- "sha": "a0be1095be90f1a6aec81ef8b8170f4c2988a9ea",
+ "sha": "cb1a261e96676980ea3077d3694434abcae78d38",
  "result": {
   "passed": 48,
   "total": 48,
@@ -67,6 +67,7 @@
    "fpga/sim/gen_usbdev_fpga.py",
    "fpga/sim/i2c_fram.py",
    "fpga/sim/run_bench_core.py",
+   "fpga/sim/run_bench_live.py",
    "fpga/sim/run_fpga_i2c.py",
    "fpga/sim/run_fpga_loader.py",
    "fpga/sim/run_fpga_loader_xsim.py",
@@ -173,6 +174,7 @@
    "test/clean_room.py",
    "test/clocked_bounds.vh",
    "test/clocked_conform.vh",
+   "test/contract_mon.v",
    "test/corpus.py",
    "test/corpus_all5.hex",
    "test/corpus_i2c.hex",
@@ -215,6 +217,8 @@
    "test/run_i2c.py",
    "test/run_i2cread.py",
    "test/run_i2s.py",
+   "test/run_irig.py",
+   "test/run_jtag.py",
    "test/run_lockstep.py",
    "test/run_manch.py",
    "test/run_mdio.py",
@@ -223,11 +227,13 @@
    "test/run_pit_capture.py",
    "test/run_pit_s0.py",
    "test/run_pit_s12.py",
+   "test/run_ps2.py",
    "test/run_recert.py",
    "test/run_smbus.py",
    "test/run_spiflash.py",
    "test/run_spifram.py",
    "test/run_spimodes.py",
+   "test/run_swd.py",
    "test/run_symgen.py",
    "test/run_uartrx.py",
    "test/run_usbbuf.py",
@@ -307,6 +313,6 @@
    "test/v3_table.vh",
    "test/ws2812_sub3_rearm21.hex"
   ],
-  "sha256": "010c874ea1a88aa1ee6b9e8623fc2f37e4108fe58133bc084f944790e521cfe8"
+  "sha256": "7e889150d7e591db442afee5a47ddab56c0362be24adf2c94e85d617b80630fc"
  }
 }
