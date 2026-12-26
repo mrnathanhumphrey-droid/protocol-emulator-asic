@@ -54,9 +54,10 @@ EXEMPT = {
 }
 
 #: the bench switchboard's exported programs (12-13): every DIR/<prog>/image[N].hex and
-#: DIR/<prog>/feed[N].hex under this directory is exempt, and nothing else there is
+#: DIR/<prog>/feed[N].hex under this directory is exempt, and nothing else there is; (12-21) also
+#: DIR/<prog>/song.hex, the glue content engine's 'M' payload (its record pins song_sha256)
 BENCH_PROGS = "fpga/bench/switchboard/progs/"
-BENCH_NAME = re.compile(r"(image|feed)[0-9]?\.hex")   # image2 / feed2: a later phase
+BENCH_NAME = re.compile(r"(image|feed|song)[0-9]?\.hex")   # image2 / feed2: a later phase
 BENCH_WHY = ("a bench switchboard program, written by `fpga/host/bench.py export` from "
              "fpga/sim/bench_progs.py and run in simulation by fpga/sim/run_bench_core.py; "
              "every board run's record (fpga/bench/switchboard/records/) pins the "

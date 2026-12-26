@@ -145,6 +145,11 @@ DECLARED = {
                                    "run before a board session"),
     "fpga/sim/bench_feed.py": ("helper", "fpga/sim/run_bench_core.py",
                                "the push schedule for the switchboard's 'F' command"),
+    # (12-21, the video finale) the glue's content engine (pe_bench_song) and the melody's song on
+    # the whole bench; run by hand before a board session, its take judged by capture_judge
+    "fpga/sim/run_glue_song.py": ("manual", "fpga/host/capture_judge.py",
+                                  "the melody's song through the glue's content engine, frame "
+                                  "exact, and its must-fires"),
 }
 
 #: ⛔⛔ THE RESOURCES EACH RUNNER USES, DECLARED (Wilson 11-14). The inventory's
@@ -224,6 +229,9 @@ RESOURCES = {
 #: a detected hit that is NOT a use, each with why (measured: the 11-14
 #: inventory ledger shows every one of these runs on the Windows side)
 RESOURCE_NOT_USED = {
+    "fpga/sim/run_glue_song.py": "imports t0_common only for RTL (the chip's source list) and run_dmx "
+                                  "only for read_wire (a pure-Python DMX decode); its benches build "
+                                  "and run on Windows iverilog",
     "fpga/sim/run_loop_ws2812.py": "imports t0_common only for write() (writes an image file); "
                                    "its bench builds and runs on Windows iverilog",
     "test/gate_batch_equiv.py": "imports gate_corpus_trace only for feed_args(), "

@@ -41,7 +41,7 @@ import bench_progs as BP                 # noqa: E402
 
 M = BP.AvMelody
 PROG = os.path.join(ROOT, "fpga", "bench", "switchboard", "progs", "av_melody")
-CLK = M.CLK_HZ
+CLK = M.clk_hz()
 FRAME = M.FRAME                          # 1248 cycles
 WORD = FRAME // 2                        # 624
 BCLK = BP.AvTone.BIT                     # 39

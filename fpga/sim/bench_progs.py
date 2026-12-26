@@ -1747,7 +1747,6 @@ class AvMelody(AvDemo):
     downbeats / long notes, black in a detached note's tail; the phrase's "strobe" label still
     marks the last A. (Before 12-22: one scene per 2-bar phrase.)"""
     NAME = AvDemo.NAME                    # the same image file name as the AV demo's
-    CLK_HZ = 60000000                     # fpga/board.yaml (fpga_clock.vh)
     FRAME = AvTone.FRAME                  # 1248 cycles: fS = 48,076.92 Hz
     BPM = 120
     AMP = AvTone.TONE_A                   # 0x0800 = -24.1 dBFS
@@ -1787,8 +1786,14 @@ class AvMelody(AvDemo):
                  "A": 0, "A#": 1, "B": 2}
 
     @classmethod
+    def clk_hz(cls):
+        """the board's clock (fpga/board.yaml through model/clock.py), never typed"""
+        import clock
+        return clock.target_hz("fpga")
+
+    @classmethod
     def fs(cls):
-        return cls.CLK_HZ / cls.FRAME
+        return cls.clk_hz() / cls.FRAME
 
     @classmethod
     def freq(cls, note):

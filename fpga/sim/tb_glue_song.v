@@ -21,7 +21,10 @@
 module tb_glue_song;
   parameter integer MF = 0;
   reg clk = 0, rst_n = 0;
-  always #5 clk = ~clk;
+  `include "fpga/sim/fpga_clock.vh"
+  always #(PE_CLK_HALF_NS) clk = ~clk;   // the target's clock, never typed (the engine counts pushes, not time)
+  integer ncyc = 0;
+  always @(posedge clk) ncyc <= ncyc + 1;
 
   reg         start = 0, sng_we = 0, scr_we = 0, go = 0;
   reg  [7:0]  sng_wa = 0, scr_wa = 0, scr_wd = 0, sel = 0, go_sel = 0;
@@ -92,7 +95,7 @@ module tb_glue_song;
     for (p = 0; p < npass; p = p + 1)
       for (i = lp; i < ordn; i = i + 1) push(ord[2 * i], ord[2 * i + 1]);
     $fclose(fi); $fclose(fd);
-    $display("SONG-TB pushes=%0d i2s=%0d dmx=%0d cycles=%0d", np, ni, nd, $time / 10);
+    $display("SONG-TB pushes=%0d i2s=%0d dmx=%0d cycles=%0d", np, ni, nd, ncyc);
     $finish;
   end
 endmodule
