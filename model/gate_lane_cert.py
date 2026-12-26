@@ -186,6 +186,10 @@ every must-fire must turn its check red, or the gate is not testing what it says
            (K6PlainEmptyP.plain_start_terms_at; lane_cert.empty_restart_margins; non-vacuous: an
            empty-head row -- usbdev's route C ARM w104)
   M_LC_PARK_HDLY_OFF      lane_cert.PARK_HDLY_MUT (hdly taken as 0) -> check 20p's park rows red
+           (12-26) the retiring-HIGH park (a SHIFT's last HIGH retires, its rise enters the
+           successor): park_ret rows (w0 = c) and park_fill rows (c loaded before the last HIGH)
+  M_LC_PARK_RET_OFF0      PARK_RET_OFF0_MUT (the successor entry at offset 0) -> park_ret red
+  M_LC_PARK_FILL_ONEPHASE PARK_FILL_MUT (the hold as one LOW phase) -> park_fill red
   M_LC_EMPTY_DTERM_OFF    lane_cert.EMPTY_DTERM_FLOOR = False -> check 20p's empty-head rows red
   M_LC_RB_BOUND_FAIL      a lifted word's route (b) bound raised past TIPD (check 20 red, for
                           that reason: the exemption cannot excuse a bad case)
@@ -1662,6 +1666,60 @@ def check_slot_charge(BB, LC, PC, I):
 #: -- the gate's own copy of the 24 (and rOff >= 1, K6ArmP.one_le_rOff), not lane_cert's
 HLE_EMPTY = 24
 
+#: (12-26) THE RETIRING-HIGH PARK. The RTL parks on EVERY HIGH-phase dispatch of a self-clocked
+#: action on an open-drain lane (pe_engine.v:5415: ck_act & ck_is_high & ck_park_en & ~l_mode, no
+#: ~ck_retire term), and a SHIFT's LAST HIGH RETIRES (ck_retire = ck_shift & ck_is_high &
+#: ck_bits_done, :2723): the PC advances, so that rise enters the SUCCESSOR c, not the parked word
+#: (lane_cert.park_restart_margins prices w0 = w). Measured 12-26 on the corpus trace bench: 108 of
+#: 975 I2C park rises were on a retiring HIGH, the head valid at every one (a planted head drop
+#: made the counter fire on both kinds). Two row kinds, both gate-side (lane_cert untouched):
+#:   park_ret   K6PlainP.plain_start_terms with w0 = c: off = min(hdly(w), hdly(c)) (ck_hdly reads
+#:              the HEAD's delay at the rise, :1821 / :1835); rb = 1 iff off == 0;
+#:              margin Z = off + rb + Z[c] + 2 - (DSTAR + B),
+#:              margin L = min over successors c' of c of off + gp[c] + lat[c'] + 2 - (HEAD_SLACK + B)
+#:   park_fill  the successor is loaded before the retiring HIGH: the SHIFT holds (count + 1) LOW
+#:              phases of d and count HIGH phases of hdly before its last HIGH, and c's fetch lands
+#:              within EMPTY_EDGE_LATE - 1 + B (= 23 + B) of w's first dispatch; margin =
+#:              hold - (23 + B). >= 0 rules the empty-head rise out (its d-terms would be short by
+#:              26 at off 0: measured 12-26).
+#: must-fire switches: PARK_RET_OFF0_MUT (the successor entry's offset taken as 0 -> park_ret
+#: short); PARK_FILL_MUT (the hold counted as one LOW phase -> park_fill short on the d = 20 words)
+PARK_RET_OFF0_MUT = False
+PARK_FILL_MUT = False
+
+
+def park_retire_rows(img, g, gaps, k, B, cert, LC, I):
+    """[(kind, w, c or None, off or hold, margin Z, margin L or None)] for the retiring-HIGH park
+    on a park-capable lane (as lane_cert.park_restart_margins decides it): kind "park_ret" per
+    successor c of each self-clocked SHIFT w, kind "park_fill" per w (margin Z = the fill margin)."""
+    if not g:
+        return []
+    lane = next(iter(g.values()))[0].get("lane")
+    h = I.read_header(img, lane)
+    if h["mode"] != 0 or not h["clkpin"] < I.N_PINS:
+        return []
+    half = bool(h["flags"] & I.FLAG_HALF_HIGH)
+    lat, Z, _Rr = cert
+    D, HS = k["dstar"], k["head_slack"]
+    hd = lambda x: (x["delay"] >> 1) if half else x["delay"]
+    out = []
+    for w in sorted(g):
+        x = g[w][0]
+        if not (x["op"] == I.OP_SHIFT and x["level"] == 1 and not x["mod"] & I.MOD_SELF_TIMED):
+            continue
+        n = x.get("count", 0)
+        hold = x["delay"] if PARK_FILL_MUT else (n + 1) * x["delay"] + n * hd(x)
+        out.append(("park_fill", w, None, hold, hold - (LC.EMPTY_EDGE_LATE - 1 + B), None))
+        for c in sorted(g[w][1]):
+            if c not in g:
+                continue
+            off = 0 if PARK_RET_OFF0_MUT else min(hd(x), hd(g[c][0]))
+            rb = 1 if off == 0 else 0
+            cs = [c2 for c2 in g[c][1] if c2 in g]
+            ml = min(off + gaps[c][-1] + lat[c2] + 2 - (HS + B) for c2 in cs) if cs else None
+            out.append(("park_ret", w, c, off, off + rb + Z[c] + 2 - (D + B), ml))
+    return out
+
 
 def check_plain_restart(BB, LC, I):
     """check 20p (12-25): K6PlainP.plain_start_terms -- the restart's start terms at every plain
@@ -1701,6 +1759,10 @@ def check_plain_restart(BB, LC, I):
                 rows.append({"ctx": CTX[0], "rbase": rbase, "kind": "empty", "a": p,
                              "w0": w0, "se0": False, "route": route, "ft": fa, "mz": mz,
                              "ml": ml})
+            for kind, w, c, v, mz, ml in park_retire_rows(CTX[1], g, gaps, k, B, r, LC, I):
+                rows.append({"ctx": CTX[0], "rbase": rbase, "kind": kind, "a": w,
+                             "w0": w if c is None else c, "se0": False, "v": v, "mz": mz,
+                             "ml": ml})
         return r
     saved = BB.SLOT
     keep = []
@@ -1729,11 +1791,15 @@ def check_plain_restart(BB, LC, I):
     rs = [r for r in allr if r["kind"] == "arm"]
     pk = [r for r in allr if r["kind"] == "park"]
     em = [r for r in allr if r["kind"] == "empty"]
+    pr = [r for r in allr if r["kind"] == "park_ret"]
+    pf = [r for r in allr if r["kind"] == "park_fill"]
     bad = ["%s %s w%d -> w%d: margin Z %+d, L %s" % (r["ctx"], r["kind"], r["a"], r["w0"],
                                                      r["mz"], r["ml"])
-           for r in rs + pk + em if r["mz"] < 0 or (r["ml"] is not None and r["ml"] < 0)]
+           for r in rs + pk + em + pr + pf if r["mz"] < 0 or (r["ml"] is not None and r["ml"] < 0)]
     if not pk:
         bad.append("vacuous: no park row on a certified image")
+    if not (pr and pf):
+        bad.append("vacuous: no retiring-HIGH park row (park_ret %d, park_fill %d)" % (len(pr), len(pf)))
     if not em:
         bad.append("vacuous: no empty-head plain edge on a certified image")
     usb = [r for r in rs if r["rbase"] == 2]
@@ -1752,11 +1818,17 @@ def check_plain_restart(BB, LC, I):
     pl = min([r["ml"] for r in pk if r["ml"] is not None] or [None])
     ez = min([r["mz"] for r in em] or [None])
     el = min([r["ml"] for r in em if r["ml"] is not None] or [None])
+    rz = min([r["mz"] for r in pr] or [None])
+    rl = min([r["ml"] for r in pr if r["ml"] is not None] or [None])
+    fz = min([r["mz"] for r in pf] or [None])
     return (not bad), ("%d plain ARM edge(s) on certified images (%d USB lane, %d generic, %d SE0): "
                        "least margin Z %s, L %s; %d clocked park rise(s): least margin Z %s, L %s; "
+                       "%d retiring-HIGH park rise(s) into the successor: least margin Z %s, L %s, "
+                       "%d successor fill(s): least margin %s; "
                        "%d empty-head plain edge(s), d = 23 + B: least margin Z %s, L %s; "
                        "PSH scope (hpk, no park-capable lane): %d of %d certified contexts%s"
-                       % (len(rs), len(usb), len(gen), len(se0), mz, ml, len(pk), pz, pl, len(em),
+                       % (len(rs), len(usb), len(gen), len(se0), mz, ml, len(pk), pz, pl,
+                          len(pr), rz, rl, len(pf), fz, len(em),
                           ez, el, len(nopark), len(cert_ctx),
                           "" if not bad else "; SHORT: " + "; ".join(bad[:3])))
 
@@ -3274,6 +3346,24 @@ def main():
         LC.PARK_HDLY_MUT = False
     kills.append(("M_LC_PARK_HDLY_OFF", not k20k and " park w" in m20k,
                   "a park's rebase offset taken as 0: its restart terms short, check 20p red"))
+    # (12-26) the retiring-HIGH park: the successor entry and its fill
+    global PARK_RET_OFF0_MUT, PARK_FILL_MUT
+    PARK_RET_OFF0_MUT = True
+    try:
+        k20r, m20r = check_plain_restart(BB, LC, I)
+    finally:
+        PARK_RET_OFF0_MUT = False
+    kills.append(("M_LC_PARK_RET_OFF0", not k20r and " park_ret w" in m20r,
+                  "a retiring park's successor entry taken at offset 0: its start terms short, "
+                  "check 20p red"))
+    PARK_FILL_MUT = True
+    try:
+        k20f, m20f = check_plain_restart(BB, LC, I)
+    finally:
+        PARK_FILL_MUT = False
+    kills.append(("M_LC_PARK_FILL_ONEPHASE", not k20f and " park_fill w" in m20f,
+                  "a retiring park's hold counted as one LOW phase: the d = 20 SHIFTs' successor "
+                  "fill short, check 20p red"))
     LC.EMPTY_DTERM_FLOOR = False
     try:
         k20e, m20e = check_plain_restart(BB, LC, I)
