@@ -1178,7 +1178,13 @@ SHEETS.update({
             probes=[(0, 27), (1, 29), (2, 31), ("GND", 25)],
             dsview="100 MHz, 1M samples (the first 10 ms: the attach and the host's bus reset)",
             steps=["the PC's Device Manager (or USBView) open, to watch for the attach",
-                   "DSView: arm the capture", RUN("usb", opts=" --seconds 30")])],
+                   "DSView: arm the capture", RUN("usb", opts=" --seconds 30"),
+                   "(12-25) the FULL enumeration, same wiring, the HW-SB6 bitstream (LIVE glue) programmed: Notepad "
+                   "open and focused, the PC on a US keyboard layout, DSView re-armed, then "
+                   "`python fpga/host/bench.py live COM6 --record fpga/bench/switchboard/records/usb_live_<date>.json "
+                   "--prog-log <program log>` -- the PC (fpga/host/usb_responder.py) plays the RP2040: the chip "
+                   "enumerates as a HID boot keyboard (VID 0x1209 PID 0x0001) and types usb_responder.JS_NOTE "
+                   "(196 characters, ~8 s); `--dry-run` first, without the board, checks the command"])],
         power="VBUS (5 V) NOT in the breadboard: tape its end; GND (row 25) <- J11 pin 1",
         pullups="the 1.5k from AB18 (row 31) to D- (row 29) only",
         checks=["the cable's colours against its silkscreen; VBUS taped, in no row",
@@ -1186,7 +1192,9 @@ SHEETS.update({
         notes="a LOOP config (12-15): HI (AB18) is up for the whole --seconds, past a host's >= 100 ms attach "
               "debounce. What this run can show is the attach + the host's SETUP GET_DESCRIPTOR (received and "
               "ACKed; the IN data stage gets NAK, so the host reports a descriptor-request failure) -- not a full "
-              "enumeration, which needs a feed during the run (a glue change)."),
+              "enumeration. The full enumeration is step 4 (`bench.py live`, the LIVE glue of HW-SB6, 12-25): "
+              "Device Manager shows a 'HID Keyboard Device' and the note appears in Notepad; the record keeps "
+              "every packet, and the sim twin is GATE usbenum (test/run_usbenum.py, bit for bit)."),
 })
 
 SHEETS["window"] = dict(

@@ -1075,6 +1075,7 @@ Part: a USB breakout cable to the PC (D+ green, D- white, GND black, VBUS red --
   1. the PC's Device Manager (or USBView) open, to watch for the attach
   2. DSView: arm the capture
   3. `python fpga/host/bench.py run COM6 fpga/bench/switchboard/progs/usb/config.json --seconds 30 --record fpga/bench/switchboard/records/usb_<date>.json --prog-log <program log>`
+  4. (12-25) the FULL enumeration, same wiring, the HW-SB6 bitstream (LIVE glue) programmed: Notepad open and focused, the PC on a US keyboard layout, DSView re-armed, then `python fpga/host/bench.py live COM6 --record fpga/bench/switchboard/records/usb_live_<date>.json --prog-log <program log>` -- the PC (fpga/host/usb_responder.py) plays the RP2040: the chip enumerates as a HID boot keyboard (VID 0x1209 PID 0x0001) and types usb_responder.JS_NOTE (196 characters, ~8 s); `--dry-run` first, without the board, checks the command
 - **Capture judge**: `python fpga/host/capture_judge.py <capture.dsl> fpga/bench/switchboard/progs/usb/config.json --record <that record>`.
 
 - **Power**: VBUS (5 V) NOT in the breadboard: tape its end; GND (row 25) <- J11 pin 1.
@@ -1084,7 +1085,7 @@ Part: a USB breakout cable to the PC (D+ green, D- white, GND black, VBUS red --
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: a LOOP config (12-15): HI (AB18) is up for the whole --seconds, past a host's >= 100 ms attach debounce. What this run can show is the attach + the host's SETUP GET_DESCRIPTOR (received and ACKed; the IN data stage gets NAK, so the host reports a descriptor-request failure) -- not a full enumeration, which needs a feed during the run (a glue change).
+- **Notes**: a LOOP config (12-15): HI (AB18) is up for the whole --seconds, past a host's >= 100 ms attach debounce. What this run can show is the attach + the host's SETUP GET_DESCRIPTOR (received and ACKed; the IN data stage gets NAK, so the host reports a descriptor-request failure) -- not a full enumeration. The full enumeration is step 4 (`bench.py live`, the LIVE glue of HW-SB6, 12-25): Device Manager shows a 'HID Keyboard Device' and the note appears in Notepad; the record keeps every packet, and the sim twin is GATE usbenum (test/run_usbenum.py, bit for bit).
 
 ### B18 WINDOW peer: lane-B edges just inside / just outside each bound (HW-7) -- `window`
 
