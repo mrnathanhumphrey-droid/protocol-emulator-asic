@@ -1484,7 +1484,7 @@ _UART_PARA = re.compile(
     r"down to (?P<tmin>\d+)\s+cycles per bit, which is up to about\s+"
     r"(?P<kbaud>[\d.]+) kbaud at the (?P<mhz>\d+) MHz design clock\..*?"
     r"115,200 baud: (?P<tnom>\d+) cycles per\s+bit, with a (?P<err>[\d.]+)% "
-    r"rate error\..*?230,400 baud would need (?P<t230>\d+) cycles per bit",
+    r"rate error\..*?230,400 baud (?:would need|needs) (?P<t230>\d+) cycles per bit",
     re.S)
 
 
@@ -1611,7 +1611,7 @@ def readme_audit(text, src):
             # outside the range at 50 MHz (217 < 232) and is inside it at 60
             # (260); the paragraph must say whichever is true
             inside = round(f / 230400.0) >= tmin
-            said = re.search(r"230,400 baud would need \d+ cycles per bit,\s+"
+            said = re.search(r"230,400 baud (?:would need|needs) \d+ cycles per bit,\s+"
                              r"which is (inside|outside) the certified range",
                              text[u.start():u.end() + 200])
             if said is None or (said.group(1) == "inside") != inside:

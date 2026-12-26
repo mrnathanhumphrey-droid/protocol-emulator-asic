@@ -91,8 +91,9 @@ pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
 The assembler certifies the UART receive program down to 232
 cycles per bit, which is up to about 258.6 kbaud at the 60 MHz design clock.
 At 115,200 baud: 521 cycles per bit, with a 0.032% rate error.
-230,400 baud needs 260 cycles per bit, inside the certified range; it ran on
-the bench at 0 and ±3 % (`uartrx230_2026-12-26_hwsb6_*`).
+230,400 baud needs 260 cycles per bit,
+which is inside the certified range; it ran on the bench at 0 and ±3 %
+(`uartrx230_2026-12-26_hwsb6_*`).
 
 ## 1. The gate suite
 
