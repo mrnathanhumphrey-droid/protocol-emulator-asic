@@ -301,9 +301,12 @@ flow's netlist.
   those zeros are not yet counted as a measurement.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
 - **The RTL-step closures assume no lane parks** (`hpk`). A clock-stretch park
-  is possible on 9 of the certified images (18 of 182 image and slot-depth
+  is possible on 9 of the certified images (18 of 186 image and slot-depth
   cases, all I2C or open-drain clocked lanes); those rest on the proof-model
-  closures above, whose step differs from the RTL's at plain `ARM` edges.
+  closures above, whose step differs from the RTL's at plain `ARM` edges. The
+  certificate does check each park's timing on those images (check 20p: 138
+  park rises and the 78 that also retire, into their successor and its refill;
+  least margin 16 cycles), but no Lean closure covers them.
 - **`FLAG_WAIT`'s obligation is the compiler's.** `closeA_joint_rel_t_PSHFO`
   assumes that each acknowledgement a `WAIT` needs is either a `POST` already
   written back before the `WAIT`'s cycle, or a setting lane whose next writeback
