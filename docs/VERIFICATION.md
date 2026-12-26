@@ -292,8 +292,6 @@ flow's netlist.
 
 ## What is not yet proven or shown
 
-- **No silicon.** Everything on hardware is the RTL on an FPGA; pads, I/O timing
-  and the SRAM macro differ on the ASIC.
 - **The refill-spacing rule `D* = 20` has no proof** for the shipped engine; it
   is measured. Lean proves `D* = 20` on an earlier dispatcher model given the response
   bound as a hypothesis, and without it at a spacing of 39. On v2 the stall sweep
