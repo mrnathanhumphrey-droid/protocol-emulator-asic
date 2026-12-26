@@ -57,6 +57,13 @@ _SER = "a serial read's chunk size (bytes per pyserial read), not the store"
 #: Each entry must match at least one flagged line.
 ALLOWED = {
     ("fpga/host/i2c_run.py", "s.read(256)"): _SER,
+    # 12-26 (the 12-24/25 batch): the switchboard's live loop, the IRIG program's LOOP count,
+    # make_smoke_image's deadline field
+    ("fpga/host/bench.py", "data = L.s.read(256)"): _SER,
+    ("fpga/sim/bench_progs.py", "if not (1 <= n <= 255 and 20 <= tail <= 1023):"):
+        "the IRIG program's LOOP turn count (the 8-bit count field) and its tail delay (the "
+        "10-bit delay field): encoder field ranges, not the store",
+    ("test/make_smoke_image.py", "if not 1 <= int(s) <= 255:"): _BYTE,
     ("fpga/host/ow_run.py", "s.read(256)"): _SER,
     ("fpga/rtl/pe_fpga_core.v", "fallsm [0:255]"):
         "OW 2's per-fed-byte SCL-fall table (one entry per feed byte, NFEED <= "

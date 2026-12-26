@@ -1,13 +1,17 @@
 """gate_uart_spacing -- the UART pre-ARM spacing, generated (Wilson 11-15, call 1).
 
-The case: test/uart_rx.py's receive program on lane 0 beside four lanes spaced 25, 30, 45, 87
-(the shape of b3b's busy neighbours): uncertified as built (the UART ARM's lateness charges B).
+The case: test/uart_rx.py's receive program on lane 0 beside four lanes spaced 37, 42, 57, 99
+(b3b's busy-neighbour shape, each 12 cycles wider since 12-26): uncertified as built (the UART ARM's
+lateness charges B). WHY WIDER: the D* slot charge (98ff9b07, 12-24: K6SlotCount's Phi term, 16 cycles
+here) leaves the old neighbours (25, 30, 45, 87) with no lateness certificate at ANY pad -- lane 1 at 25
+has none at B 16..20 -- so no UART spacing could certify the case and U1 tested nothing about spacing.
++12 is the least uniform widening (step 2) at which the default certifies again (pad 16; was 22).
 
-  U1 THE DEFAULT certifies: uart_spacing.space adds the least pad (generated, today 22 at the
-     115200-baud bit) and every lane certifies at J 1 (pin words); one cycle less does not
+  U1 THE DEFAULT certifies: uart_spacing.space adds the least pad (generated, today 16 at the
+     115200-baud bit; 22 before the slot charge) and every lane certifies at J 1 (pin words); one cycle less does not
   U2 NODRAIN'S TWIN: nospacing=True returns the image unchanged and opt_out_stamp stamps it
      UNCERTIFIED, the reason naming the spacing the default would have used
-  U3 THE PROTOCOL CHECK: at a 250-cycle bit the certificate needs 22 cycles but the back-to-back
+  U3 THE PROTOCOL CHECK: at a 250-cycle bit the certificate needs 16 cycles but the back-to-back
      limit is 13 -- space() is Refused, naming both numbers
   U4 an image with no UART receive lane is byte-identical after space()
 Report: the fastest bit period the standalone receive program certifies, with and without the
@@ -28,7 +32,7 @@ for _p in (HERE, os.path.join(HERE, "a2"), os.path.join(ROOT, "test")):
 import uart_spacing as US  # noqa: E402
 
 #: the busy neighbours' spacings (b3b's shape) and the bit period of the U3 case
-BUSY = (25, 30, 45, 87)
+BUSY = (37, 42, 57, 99)
 T_TIGHT = 250
 
 

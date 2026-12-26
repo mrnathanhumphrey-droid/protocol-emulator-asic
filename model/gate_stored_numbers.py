@@ -722,7 +722,8 @@ SPEC_SYMBOLS = {
     # a2/dstar (12-24): the fixed sweep's tight-point deadlines and sub-D* controls -- builder
     # arguments, inputs, not results
     ("model/v3_table.py", "DSTAR_TIGHT_DL"),
-    ("model/v3_table.py", "DSTAR_CTRL_D"),
+    # (DSTAR_CTRL_D left this list 12-26: 98ff9b07 cut it to two numbers, (19, 18), below the
+    # scraper's floor of three, so its exclusion was stale)
     ("model/v3_table.py", "ALLOW"),
     ("model/v3_table.py", "FIELD"),
     # ⭐ SP2/P1's TEXT ANCHORS into src/pe_engine.v: Verilog substrings whose
@@ -1159,7 +1160,7 @@ SPEC_SYMBOLS = {
     # the D* theorem's check: which programs to BUILD, not readings from them
     ("test/run_dstar_check.py", "D_POINTS"),
     ("test/run_dstar_check.py", "TIGHT"),
-    ("test/run_dstar_check.py", "CONTROLS"),
+    # (CONTROLS left this list 12-26: two numbers since 98ff9b07, below the scraper's floor)
     ("test/run_dstar_check.py", "INFO"),
     # ⚠ A DELIBERATELY WRONG FIXTURE: a stale lane table kept to price a gate.
     ("model/a2/_price_stale_lane_table.py", "STALE"),
@@ -1265,6 +1266,22 @@ SPEC_SYMBOLS = {
     # arm (the POST G cycles after the WAIT's release); the waiter's lat is measured live every
     # run, on the fixed RTL and under M_WAIT_NO_CAP, and judged against LATE_PICK / late_stall.
     ("test/run_flags.py", "LATE_ARMS"),
+    # 12-26: lane_cert's premise-class tables for the Lean closures (EDF_EVAL, PSH_EVAL,
+    # PSH_NOT_EVAL): premise name -> where it is evaluated, in words. Citations, like
+    # premises.REGISTRY: their digits are in theorem names and prose (d = 23 + B, check 20p,
+    # 12-25); the numbers the premises rest on are recomputed by the gate's checks every run.
+    ("model/gate_lane_cert.py", "EDF_EVAL"),
+    ("model/gate_lane_cert.py", "PSH_EVAL"),
+    ("model/gate_lane_cert.py", "PSH_NOT_EVAL"),
+    # run_contracts' PHA_RUNS: the edge timings relative to the arming each arm2 run plants
+    # (gate_replay_k6's) -- STIMULUS; every contract monitor's verdict is measured live per run.
+    ("test/run_contracts.py", "PHA_RUNS"),
+    # run_contracts' SCRATCH_MUTANTS (name -> the plant, in words) and SUBS (name -> the RTL
+    # landmark and its replacement, Verilog text whose "numbers" are widths and bit literals,
+    # re-found once and live in src/ by toolchain.scratch_sub every run) -- must-fire fixtures,
+    # like PLANTED and the ANCHORS tables, not readings.
+    ("test/run_contracts.py", "SCRATCH_MUTANTS"),
+    ("test/run_contracts.py", "SUBS"),
 }
 
 

@@ -387,14 +387,13 @@ def lat0_mask(img):
 
 def image_b(path):
     """the image's CERTIFIED branch budget B (branch_budget._image_budget, the record's reading;
-    the window scheme), or None when uncertified -- RefillWinP (iv)'s bound"""
+    the window scheme), or None when uncertified -- RefillWinP (iv)'s bound. (12-26) No catch: an
+    uncertified image is _image_budget's own B None; a load or budget error is a red run, not a
+    silent None (gate_except; none of the 27 images raised when the catch came out)"""
     import branch_budget as BB
     import gate_degenerate_fields as dgf
-    try:
-        with contextlib.redirect_stdout(io.StringIO()):
-            return BB._image_budget(dgf.load(path), scheme="window")["B"]
-    except Exception:
-        return None
+    with contextlib.redirect_stdout(io.StringIO()):
+        return BB._image_budget(dgf.load(path), scheme="window")["B"]
 
 
 def rwb_args(b):

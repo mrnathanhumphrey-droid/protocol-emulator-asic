@@ -53,6 +53,16 @@ DECLARED = {
     # their verdicts are recorded in the run records and docs/HW_VALIDATION_PLAN.md
     "fpga/sim/run_loop_ws2812.py": ("manual", "fpga/host/loop_ws2812.py",
                                     "the WS2812 loop's switchboard simulation (sniff -> spec -> program -> speak), run by loop_ws2812.py before the board; its result is in the loop record"),
+    # (12-26) B17's two simulations (USB enumeration, 12-25): run by hand before the board's
+    # `bench.py live`; their PASS is ce4e3934 (GATE usbenum, GATE bench-live). Not yet in CI.
+    "test/run_usbenum.py": ("manual", "fpga/host/usb_responder.py",
+                            "USB enumeration end to end in simulation (the locked chip, a Windows-shaped host, "
+                            "the responder the live run uses; RTL bit for bit vs the model, sigrok); the sim "
+                            "twin of the board's `bench.py live` enumeration step (HW_BENCH)"),
+    "fpga/sim/run_bench_live.py": ("manual", "fpga/host/bench.py",
+                                   "the switchboard's LIVE flow (the 'G' live bit, 'P', the reset escape) on "
+                                   "the switchboard's testbench with the real chip, run before `bench.py live` on the "
+                                   "switchboard"),
     "fpga/sim/run_pit_tier1.py": ("manual", "fpga/host/tier1.py",
                                   "the tier-one measurement (real-frame traces through the locked PIT, RTL vs golden); its results are in docs/HW_VALIDATION_PLAN.md"),
     "test/sweep_i2c_delay.py": ("manual", "model/gate_phase_coverage.py",
@@ -152,6 +162,8 @@ _W = frozenset({"wsl"})
 RESOURCES = {
     "ci/ln1_replay.py": _W,
     "fpga/sim/run_pit_tier1.py": _W,     # via run_pit_capture.build: WSL when PE_SIM=verilator
+    "fpga/sim/run_bench_live.py": _W,    # via test/usbdev.py: sigrok's usb decoder in WSL
+    "test/run_usbenum.py": _W,           # via test/usbdev.py: sigrok's usb decoder in WSL
     "fpga/sim/run_fpga_i2c.py": _W,
     "fpga/sim/run_fpga_loader.py": _W,
     "fpga/sim/run_fpga_onewire.py": _W,

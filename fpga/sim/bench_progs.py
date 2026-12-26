@@ -880,6 +880,7 @@ class UartRx230:
     NAME = "uart_bench_rx230.hex"
     BAUD = 230400
     PC_BAUD = 115200                    # the switchboard's UART to the PC (fpga/host/bench.py BAUD)
+    PC_BITS_PER_FRAME = 20              # two PC bytes a frame (data, then {stop, d7..d1}), 10 bits each
     GAP_BITS = 50
     WINDOW = (1 << 24) - 4096
 
@@ -892,7 +893,7 @@ class UartRx230:
     def min_gap_bits(cls, err=0.03):
         """the least idle bits a frame for the PC link to keep up, the sender `err` fast (see the docstring)"""
         import math
-        return math.ceil(20.0 * cls.BAUD * (1 + err) / cls.PC_BAUD - 10)
+        return math.ceil(cls.PC_BITS_PER_FRAME * cls.BAUD * (1 + err) / cls.PC_BAUD - 10)
 
     @classmethod
     def image(cls):
