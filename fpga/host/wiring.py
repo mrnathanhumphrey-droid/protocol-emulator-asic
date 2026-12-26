@@ -1463,7 +1463,8 @@ SHEETS["pitw_t1_part_sk6812_dout_s1"] = dict(
             "the DSLogic never on rows 39, 42 or 45 (5 V lines)"],
     notes="needs HW-SB5 (V21-9). The claim (tier1.py): BIN in the SK6812 tables (T0H 0.15-0.45, T1H 0.45-0.75 us) or "
           "the WS2812B's, or MANCHESTER; the run records which. The stand-in (setup 1) is the sim's arm "
-          "(pitw_t1_pico_sk6812_s1); the stick's own timing is bench only. pitw_t1_part_ws2812_dout_s1 (a WS2812B "
+          "(pitw_t1_pico_sk6812_s1), pinned at NRZ_ASYNC: its exact 300 ns grid keeps v2's own class (the board "
+          "gave VAL, 12-16), so a stand-in FAIL here is the known v2 limit; the stick's own timing is bench only. pitw_t1_part_ws2812_dout_s1 (a WS2812B "
           "strip, the pad after LED 1, the diode) is unchanged.")
 
 

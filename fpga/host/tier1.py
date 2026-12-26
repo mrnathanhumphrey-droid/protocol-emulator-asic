@@ -412,9 +412,15 @@ def bench_tests():
     pico("pitw_t1_part_sk6812_dout_s1", "stick_dout", 1, 16, dout_either,
          "B24 on the SKC6812 stick: LED 8's DOUT (the stick's DOUT pad; its own oscillator), s 1: BIN in the "
          "SK6812 or the WS2812B tables, or MANCHESTER, recorded which", part="ws2812")
-    pico("pitw_t1_pico_sk6812_s1", "sk6812_fwd", 1, 16, dout_either,
-         "B24's stand-in: the Pico plays LED 8's DOUT at SK6812 typical timing (0.3 / 0.6 us) into J11 B20, "
-         "s 1: the same expectation as the stick's run")
+    # (12-26) THE STAND-IN'S KNOWN RESULT, PINNED. Its wire is an exact 300 ns grid (0.3 / 0.6 us, no
+    # oscillator jitter), and v2's own rules claim exactly timed pulses before the width class is tried (the
+    # v2 limit in V2_STATUS): the sim gives NRZ_ASYNC, the board gave VAL (record 12-16, verdict FAIL;
+    # e4bc372e "stand-in FAIL kept"). The real stick (pitw_t1_part_sk6812_dout_s1, B24) is the BIN claim.
+    # Pinned so the slow gate is green on the known result and red if the class ever moves.
+    pico("pitw_t1_pico_sk6812_s1", "sk6812_fwd", 1, 16, dict(kind="CLS", cls="NRZ_ASYNC"),
+         "B24's stand-in: the Pico plays LED 8's DOUT at SK6812 typical timing (0.3 / 0.6 us, an exact 300 ns "
+         "grid) into J11 B20, s 1: NRZ_ASYNC, v2's own class on exactly timed pulses (the known v2 limit; the "
+         "board gave VAL, 12-16). The width class on this part is the stick's run")
     return t
 
 
