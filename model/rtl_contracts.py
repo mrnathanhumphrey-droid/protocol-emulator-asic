@@ -555,6 +555,26 @@ RTL_CONTRACTS = {
                 "closeA_joint_rel_t_PSHFO, with sched_names_ready: an idle cycle with a "
                 "flag-open, head-valid waiting lane names one",
         "must_fire": {"status": PRESENT, "name": "M_FLAG_NOGATE"}},
+    # 12-26 (the checker's FLAG_WAIT finding, option a): OBSERVE as a CONTRACT, not a model. The
+    # Lean reads the flag counts through setF (the written-back word is a POST on f) and waitH
+    # (the head word is a WAIT on f) only; OBSERVE is neither, so the closure needs it to move
+    # neither count
+    "observe_no_consume": {
+        "what": "OBSERVE (OP_OBSERVE 23) writes the count fl_post - fl_cons into RX at its "
+                "writeback and consumes nothing (pe_engine.v l.5605-5613; fl_cons moves only at a "
+                "WAIT's pick, l.4741-4743). Must-fire: OBSERVE also consumes, caught "
+                "(test/run_flags.py: two POSTs, two OBSERVEs, CMP_BRANCH on 2 not taken)",
+        "lean": "K6FlagP.flConsB / flCons: only a picked head WAIT on f (waitH) counts -- the "
+                "consume half of OBSERVE's neutrality, read by flOk in hwsF and ObligAcks",
+        "must_fire": {"status": PRESENT, "name": "M_OBSERVE_CONSUMES"}},
+    "observe_no_post": {
+        "what": "OBSERVE posts nothing: fl_post moves only at an OP_FLAG_SET writeback "
+                "(pe_engine.v l.5588-5592). Must-fire: a scratch copy of pe_engine.v where "
+                "OBSERVE also POSTs one count, caught (test/run_flags.py, the same image: the "
+                "second look sees 3)",
+        "lean": "K6FlagP.flPostB / flPost: only a written-back POST on f (setF) counts -- the "
+                "post half of OBSERVE's neutrality, read by flOk in hwsF and ObligAcks",
+        "must_fire": {"status": PRESENT, "name": "S_OBSERVE_POSTS"}},
 }
 
 #: contract premise (the names in gate_lean_build.PREMISES[thm]["contract"]) -> the RTL
@@ -583,10 +603,12 @@ CONTRACT_PREMISES = {
         "why": "hnsE: at an empty-head plain edge's f + 1 the spare carries no edge tag, so the "
                "refill's capture is the head's (head_plain_emptyP)"},
     "flag_names_ready": {
-        "rtl": ("sched_names_ready", "flag_gate", "post_at_wb"),
+        "rtl": ("sched_names_ready", "flag_gate", "post_at_wb", "observe_no_consume",
+                "observe_no_post"),
         "why": "hwsF: an idle cycle with a released, head-valid lane whose flag is open names a "
                "lane -- names-ready through the RTL's flag gate (ready = ready_hd & fl_ok), the "
-               "count the POSTs at writebacks"},
+               "count the POSTs at writebacks (and nothing else: OBSERVE moves neither "
+               "count)"},
     "engine_model": {
         "rtl": ("bufeng_cycle", "K1", "K2", "K3", "K4", "K5", "K7"),
         "why": "hT: y's run agrees with stepB along the trajectory; between flushes runBK is "

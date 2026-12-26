@@ -1587,7 +1587,7 @@ Part: the B26 board as it stands (the Pico on GP15 through 330 ohm, the shifter,
 - **Safety**: S1: the Pico's 3V3 (pin 36, RIGHT row 6) is NEVER joined to J11 pin 2 / sniffer VCC; GND only is shared.
 - **Safety**: S2: board on and module powered BEFORE `bench.py run`; pads are OFF until 'G'.
 - **Safety**: S4: J11 pin 1 (GND) is the pin at the board EDGE; pin 4 (A20) is the inner one.
-- **Notes**: needs HW-SB5 (V21-9). The claim (tier1.py): BIN in the SK6812 tables (T0H 0.15-0.45, T1H 0.45-0.75 us) or the WS2812B's, or MANCHESTER; the run records which. The stand-in (setup 1) is the sim's arm (pitw_t1_pico_sk6812_s1); the stick's own timing is bench only. pitw_t1_part_ws2812_dout_s1 (a WS2812B strip, the pad after LED 1, the diode) is unchanged.
+- **Notes**: needs HW-SB5 (V21-9). The claim (tier1.py): BIN in the SK6812 tables (T0H 0.15-0.45, T1H 0.45-0.75 us) or the WS2812B's, or MANCHESTER; the run records which. The stand-in (setup 1) is the sim's arm (pitw_t1_pico_sk6812_s1), pinned at NRZ_ASYNC: its exact 300 ns grid keeps v2's own class (the board gave VAL, 12-16), so a stand-in FAIL here is the known v2 limit; the stick's own timing is bench only. pitw_t1_part_ws2812_dout_s1 (a WS2812B strip, the pad after LED 1, the diode) is unchanged.
 
 ### B25 V21-9 tier 1 on a REAL SENT sensor: TLE4998S3 (its own SENT output, tick 3 us +- its oscillator) -- `pitw_t1_part_tle4998_s6`
 

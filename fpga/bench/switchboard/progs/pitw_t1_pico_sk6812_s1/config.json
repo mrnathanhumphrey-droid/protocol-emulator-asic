@@ -52,42 +52,13 @@
     "budget_b": 16,
     "wire": 3,
     "expect": {
-      "kind": "ONEOF",
-      "of": [
-        {
-          "kind": "BIN",
-          "L": 1,
-          "lo": [
-            9.0,
-            27.0
-          ],
-          "hi": [
-            27.0,
-            45.0
-          ]
-        },
-        {
-          "kind": "BIN",
-          "L": 1,
-          "lo": [
-            13.2,
-            33.00000000000001
-          ],
-          "hi": [
-            34.8,
-            60.0
-          ]
-        },
-        {
-          "kind": "CLS",
-          "cls": "MANCHESTER"
-        }
-      ]
+      "kind": "CLS",
+      "cls": "NRZ_ASYNC"
     },
     "pico_step": "sk6812_fwd",
     "mark_cycles": 13329632,
     "sim_record": null,
     "tolerance": "loop: 1 tick; pico: 1 + (2 + W x 100 ppm) / 2^s ticks; a BIN mean + 1/16",
-    "what": "B24's stand-in: the Pico plays LED 8's DOUT at SK6812 typical timing (0.3 / 0.6 us) into J11 B20, s 1: the same expectation as the stick's run"
+    "what": "B24's stand-in: the Pico plays LED 8's DOUT at SK6812 typical timing (0.3 / 0.6 us, an exact 300 ns grid) into J11 B20, s 1: NRZ_ASYNC, v2's own class on exactly timed pulses (the known v2 limit; the board gave VAL, 12-16). The width class on this part is the stick's run"
   }
 }

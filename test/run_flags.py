@@ -30,6 +30,10 @@ ahead, or landing the cycle before) -> on schedule; the POST landing on the rele
 or later -> the very next pick. Arms t11 c1 / before / at / c0, judged exactly; the main
 image's two POSTs FC - FP = 1 and its lags inside POST_LAG..+SLACK. Must-fire
 M_FLAG_AV_LATE (the count seen one cycle late): before, at, c0 red.
+OBSERVE (23) is neutral to the counts (12-26, rtl_contracts observe_no_consume /
+observe_no_post, the JLane FLAG_WAIT closure's reading of setF / waitH): two POSTs, two
+OBSERVEs, CMP_BRANCH on 2 taken. Must-fires M_OBSERVE_CONSUMES (the second look sees 1) and
+S_OBSERVE_POSTS (a scratch copy of pe_engine.v: OBSERVE also POSTs, the second look sees 3).
 """
 from __future__ import annotations
 
@@ -42,7 +46,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from toolchain import banner, tool      # noqa: E402
+from toolchain import banner, tool, scratch_sub  # noqa: E402
 import pe_isa as I                      # noqa: E402
 import sim_run                          # noqa: E402
 
@@ -88,6 +92,28 @@ def image(bad_index=False):
 
 
 F_OBS = 3                     # the flag OBSERVE reads
+
+#: scratch-built mutants this file kills (gate_mutant_kills' SCRATCH table). 12-26: OBSERVE is
+#: neutral to the flag counts (JLane K6FlagProgP: setF / waitH read only POST and WAIT, so the
+#: closure needs OBSERVE to move neither) -- M_OBSERVE_CONSUMES plants the consume half,
+#: S_OBSERVE_POSTS the post half; the OBSERVE image catches both (the second look sees 1 / 3)
+SCRATCH_MUTANTS = {
+    "S_OBSERVE_POSTS": "OBSERVE also POSTs one count on its flag (fl_post + 1 at its writeback)",
+}
+OBS_LANDMARK = "              l_rx[cur] <= l_order[cur] ? obs_rev : obs_cnt;\n"
+
+
+def observe_posts_engine(tmp):
+    """a scratch copy of src/pe_engine.v with S_OBSERVE_POSTS planted (src/ is never edited)"""
+    with open(os.path.join(ROOT, "src", "pe_engine.v"), encoding="utf-8", newline="") as fh:
+        txt = fh.read().replace("\r\n", "\n")
+    txt = scratch_sub(txt, OBS_LANDMARK, OBS_LANDMARK
+                      + "              fl_post[a_pinb[FLW-1:0]] <= fl_post[a_pinb[FLW-1:0]]"
+                      " + {{(FCW-1){1'b0}}, 1'b1};  // S_OBSERVE_POSTS\n", "S_OBSERVE_POSTS")
+    out = os.path.join(tmp, "pe_engine_S_OBSERVE_POSTS.v")
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(txt)
+    return out
 
 
 def observe_image(rx_clobber=False, order=I.ORDER_LSB):
@@ -515,9 +541,10 @@ def run(cmd):
                           encoding="utf-8", errors="replace")
 
 
-def build(out, defines=()):
+def build(out, defines=(), eng=None):
+    rtl = RTL if eng is None else [eng] + RTL[1:]
     r = run([tool("iverilog"), "-g2012", "-I", ROOT, "-o", out, "-s", "tb_pair"]
-            + ["-D%s" % d for d in defines] + [BENCH] + RTL)
+            + ["-D%s" % d for d in defines] + [BENCH] + rtl)
     if r.returncode != 0:
         raise RuntimeError("build %s failed: %s" % (out, (r.stdout + r.stderr)[-400:]))
 
@@ -606,6 +633,14 @@ def main() -> int:
           % ("RED (not taken: the second look saw 1)" if mred else "*** SURVIVED"))
     if not mred:
         probs.append("M_OBSERVE_CONSUMES survived")
+    pv = os.path.join(tmp, "flags_S_OBSERVE_POSTS.vvp")
+    build(pv, eng=observe_posts_engine(tmp))
+    pfirst, _f, _e = edges(pv, po)
+    pred = (PA, 1) not in pfirst
+    print("    must-fire S_OBSERVE_POSTS (OBSERVE posts): %s"
+          % ("RED (not taken: the second look saw 3)" if pred else "*** SURVIVED"))
+    if not pred:
+        probs.append("S_OBSERVE_POSTS survived")
     rp = I.observe_rx_problems(observe_image(rx_clobber=True))
     cp = I.observe_rx_problems(oimg)
     print("    RX liveness: an OBSERVE between a receive and its CMP %s; the clean image %s"
