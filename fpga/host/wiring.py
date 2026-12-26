@@ -1179,12 +1179,16 @@ SHEETS.update({
             dsview="100 MHz, 1M samples (the first 10 ms: the attach and the host's bus reset)",
             steps=["the PC's Device Manager (or USBView) open, to watch for the attach",
                    "DSView: arm the capture", RUN("usb", opts=" --seconds 30"),
-                   "(12-25) the FULL enumeration, same wiring, the HW-SB6 bitstream (LIVE glue) programmed: Notepad "
-                   "open and focused, the PC on a US keyboard layout, DSView re-armed, then "
-                   "`python fpga/host/bench.py live COM6 --record fpga/bench/switchboard/records/usb_live_<date>.json "
+                   "(12-25) the FULL enumeration, same wiring, the HW-SB6 bitstream (LIVE glue) programmed: the cable plugged "
+                   "into the PC, a blank Word page open and focused, a US keyboard layout, DSView re-armed (probe 2 "
+                   "RISING, 10 % pre-trigger, 25 MHz or 10 MHz, 30 s: the run is ~24 s), then "
+                   "`python fpga/host/bench.py live COM9 --polls 1250 --seconds 45 --record fpga/bench/switchboard/records/usb_live_<date>.json "
                    "--prog-log <program log>` -- the PC (fpga/host/usb_responder.py) plays the RP2040: the chip "
                    "enumerates as a HID boot keyboard (VID 0x1209 PID 0x0001) and types usb_responder.JS_NOTE "
-                   "(196 characters, ~8 s); `--dry-run` first, without the board, checks the command"])],
+                   "(196 characters, ~13 s, after ~10 s of quiet); `--dry-run` first, without the board, checks the command. "
+                   "Keep --polls 1250: typing at once is right on the wire but scrambled on screen (12-26: Windows "
+                   "stops reading a new keyboard for a few seconds and its 100-event queue is overwritten). The "
+                   "capture is read with `python fpga/host/usb_ls_decode.py <capture.dsl> --dp 0 --dm 1`"])],
         power="VBUS (5 V) NOT in the breadboard: tape its end; GND (row 25) <- J11 pin 1",
         pullups="the 1.5k from AB18 (row 31) to D- (row 29) only",
         checks=["the cable's colours against its silkscreen; VBUS taped, in no row",
@@ -1193,7 +1197,7 @@ SHEETS.update({
               "debounce. What this run can show is the attach + the host's SETUP GET_DESCRIPTOR (received and "
               "ACKed; the IN data stage gets NAK, so the host reports a descriptor-request failure) -- not a full "
               "enumeration. The full enumeration is step 4 (`bench.py live`, the LIVE glue of HW-SB6, 12-25): "
-              "Device Manager shows a 'HID Keyboard Device' and the note appears in Notepad; the record keeps "
+              "Device Manager shows a 'HID Keyboard Device' and the note appears in the editor; PASS 12-26 (records/usb_live_2026-12-26_hwsb6_run7.json); the record keeps "
               "every packet, and the sim twin is GATE usbenum (test/run_usbenum.py, bit for bit)."),
 })
 
