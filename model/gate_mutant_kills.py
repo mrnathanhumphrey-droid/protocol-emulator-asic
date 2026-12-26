@@ -421,6 +421,7 @@ SCRATCH = {
     "S_WDOG_SHORT": "test/run_contracts.py",           # no_watchdog_fire: contract_mon WDOG
     "S_H0_HALT": "test/run_contracts.py",              # start_all_live: contract_mon H0LIVE
     "S_RW_SPARETAG": "test/run_contracts.py",          # refill_spare_untagged: contract_mon RWSPARE
+    "S_OBSERVE_POSTS": "test/run_flags.py",            # observe_no_post: the OBSERVE image's CMP
 }
 
 

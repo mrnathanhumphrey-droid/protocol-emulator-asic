@@ -19,6 +19,16 @@ written back within `K + 2`. Here the acks come from that:
   `FlagAcks` with each ack's bound its own cycle, and the gate is open (`flagWait_open_of_FlagAcks`);
 * `closeA_joint_rel_t_PR4FO`, **`closeA_joint_rel_t_PSHFO`** -- the RTL closures with `hoblig` in
   place of `hacks`.
+
+**Mixed acks (12-26, the checker's FLAG_WAIT finding).** `hoblig` as first stated asked every ack
+to be a SET obligation. A POST that has ALREADY been written back when the WAIT reaches its head
+(the ordinary program: SET, then the WAIT later on another lane) is not one -- after its writeback
+the SET lane moves on and is not late for `K` cycles -- so such images could not meet `hoblig`
+and the closure did not apply to them (vacuous, not unsound). `hoblig` now gives `ObligAcks`:
+obligations `O` and already-written POST cycles `D0 < n`, `D0` outside every obligation window, more
+of the two together than WAIT picks. The acks' union is duplicate-free but not sorted, so the
+prefix lemma is taken in that form (`fcnt_ge_nodup`, `flagWait_open_of_cycles`).
+`obligAcks_of_obligs`: the obligation-only form is the case `D0 = []`.
 -/
 namespace JLane
 
@@ -57,6 +67,96 @@ theorem acks_of_obligs (K : Lane → Nat) (post : Nat → Prop) (n : Nat) :
       · subst e; exact ⟨o, List.mem_cons_self .., by omega, by omega⟩
       · obtain ⟨q, hq, h1, h2⟩ := hDw b hb
         exact ⟨q, List.mem_cons_of_mem _ hq, h1, h2⟩
+
+/-- `fcnt` reads only cycles `< n`. -/
+theorem fcnt_congr (q r : Nat → Bool) : ∀ (n : Nat), (∀ j, j < n → q j = r j) → fcnt q n = fcnt r n
+  | 0, _ => rfl
+  | n + 1, h => by
+    show fcnt q n + (if q n = true then 1 else 0) = fcnt r n + (if r n = true then 1 else 0)
+    rw [fcnt_congr q r n (fun j hj => h j (by omega)), h n (by omega)]
+
+/-- Peeling one cycle `a < n` with `q a` off the count. -/
+theorem fcnt_peel (q : Nat → Bool) (a : Nat) (hq : q a = true) : ∀ (n : Nat), a < n →
+    fcnt q n = fcnt (fun j => q j && decide (j ≠ a)) n + 1
+  | 0, h => absurd h (Nat.not_lt_zero a)
+  | n + 1, h => by
+    show fcnt q n + (if q n = true then 1 else 0) =
+      fcnt (fun j => q j && decide (j ≠ a)) n +
+        (if (q n && decide (n ≠ a)) = true then 1 else 0) + 1
+    by_cases hna : n = a
+    · subst hna
+      rw [fcnt_congr (fun j => q j && decide (j ≠ n)) q n (fun j hj => by
+        have : j ≠ n := Nat.ne_of_lt hj
+        simp [this])]
+      simp [hq]
+    · have hlt : a < n := by omega
+      rw [fcnt_peel q a hq n hlt]
+      cases hqn : q n <;> simp [hna] <;> omega
+
+/-- **`fcnt_ge` for any duplicate-free list** (no order asked): `k` distinct cycles before `n`
+on which `q` holds give `k ≤ fcnt q n`. The mixed acks below are two lists (already-written POSTs
+and obligation POSTs) whose union is duplicate-free but not sorted. Proved by peeling one
+cycle at a time off the predicate (`fcnt_peel`), with no `List.erase` (whose length lemma needs
+`Classical.choice`). -/
+theorem fcnt_ge_nodup (q : Nat → Bool) (n : Nat) : ∀ (D : List Nat), D.Nodup →
+    (∀ s ∈ D, s < n ∧ q s = true) → D.length ≤ fcnt q n := by
+  intro D
+  induction D generalizing q with
+  | nil => intro _ _; exact Nat.zero_le _
+  | cons a t ih =>
+    intro hD h
+    have hD' := List.nodup_cons.mp hD
+    have ha := h a (List.mem_cons_self ..)
+    have ih' := ih (fun j => q j && decide (j ≠ a)) hD'.2 (fun s hs => by
+      have h1 := h s (List.mem_cons_of_mem _ hs)
+      have hne : s ≠ a := fun e => hD'.1 (e ▸ hs)
+      exact ⟨h1.1, by simp [h1.2, hne]⟩)
+    rw [fcnt_peel q a ha.2 n ha.1]
+    show t.length + 1 ≤ _
+    omega
+
+/-- **The prefix lemma for any duplicate-free list of POST cycles before `n`** (the bound read as
+the cycle itself): more of them than WAIT picks on `f` so far, lag ≤ 7, and the head WAIT on `f`
+is open. -/
+theorem flagWait_open_of_cycles (win : Engine → Option Lane) (setF : EngBA → Option Nat)
+    (waitH : Engine → Lane → Option Nat) (R : Nat → EngBP)
+    (n : Nat) (y : Lane) (f : Nat) (hwH : waitH (R n).A.X.x.e y = some f)
+    (D : List Nat) (hD : D.Nodup)
+    (hpost : ∀ s ∈ D, s < n ∧ flPostB setF (R s) f = true)
+    (hcnt : flCons win waitH R f n < D.length)
+    (hlag : flPost setF R f n ≤ flCons win waitH R f n + 7) :
+    flOk win setF waitH R n y = true := by
+  have hge : D.length ≤ flPost setF R f n := fcnt_ge_nodup (fun j => flPostB setF (R j) f) n D hD hpost
+  unfold flOk
+  rw [hwH]
+  exact decide_eq_true (mod8_ne_of_lag _ _ _ hcnt hge hlag)
+
+/-- **The acks of a WAIT on `f` at cycle `n`, mixed** (12-26, the checker's FLAG_WAIT finding):
+SET obligations `O` (POSTs still to come, derived by progress) AND already-written POSTs `D0`
+(writebacks of a POST on `f` on cycles `< n`: a SET that ran before the WAIT reached its head).
+`D0` is duplicate-free and outside every obligation window (no POST counted twice); together more
+acks than WAIT picks on `f` so far; lag ≤ 7. `D0 = []` is the obligation-only form. -/
+def ObligAcks (P : Program) (win : Engine → Option Lane) (waitH : Engine → Lane → Option Nat)
+    (RP : Nat → EngBP) (K : Lane → Nat) (lat : Lane → Nat → Nat) (setF : EngBA → Option Nat)
+    (f n : Nat) : Prop :=
+  ∃ (O : List (Lane × Nat)) (D0 : List Nat), O.Pairwise (fun p q => q.2 + K q.1 ≤ p.2) ∧
+    (∀ o ∈ O, SetOblig P RP K lat setF f n o) ∧
+    D0.Nodup ∧ (∀ s ∈ D0, s < n ∧ flPostB setF (RP s) f = true) ∧
+    (∀ s ∈ D0, ∀ o ∈ O, s < o.2 + 2 ∨ o.2 + K o.1 + 1 < s) ∧
+    flCons win waitH RP f n < O.length + D0.length ∧
+    flPost setF RP f n ≤ flCons win waitH RP f n + 7
+
+/-- The obligation-only form (`D0 = []`) is a case of `ObligAcks`. -/
+theorem obligAcks_of_obligs (P : Program) (win : Engine → Option Lane)
+    (waitH : Engine → Lane → Option Nat) (RP : Nat → EngBP) (K : Lane → Nat)
+    (lat : Lane → Nat → Nat) (setF : EngBA → Option Nat) (f n : Nat) (O : List (Lane × Nat))
+    (hOp : O.Pairwise (fun p q => q.2 + K q.1 ≤ p.2))
+    (hOb : ∀ o ∈ O, SetOblig P RP K lat setF f n o)
+    (hcnt : flCons win waitH RP f n < O.length)
+    (hlag : flPost setF RP f n ≤ flCons win waitH RP f n + 7) :
+    ObligAcks P win waitH RP K lat setF f n :=
+  ⟨O, [], hOp, hOb, List.nodup_nil, fun s h => by simp at h, fun s h => by simp at h,
+    by simpa using hcnt, hlag⟩
 
 section
 variable (P : Program) (win : Engine → Option Lane) (usb : Option Lane)
@@ -217,11 +317,7 @@ theorem hwsR_of_obligs (RP : Nat → EngBP) (hR : RunI P win usb sreq isArm edge
       (∀ t', t' < n → ∀ z, P.live z = true → IsWB z (RP t').A.X.x.e →
         (RP t').A.X.x.e.now ≤ (RP t').A.X.rel z + Rr z t' + 2) →
       (RP n).A.X.x.e.st = .idle → WaitE win y (RP n).A → (RP n).A.X.x.e.headValid y = true →
-      waitH (RP n).A.X.x.e y = some f →
-      ∃ O : List (Lane × Nat), O.Pairwise (fun p q => q.2 + K q.1 ≤ p.2) ∧
-        (∀ o ∈ O, SetOblig P RP K lat setF f n o) ∧
-        flCons win waitH RP f n < O.length ∧
-        flPost setF RP f n ≤ flCons win waitH RP f n + 7) :
+      waitH (RP n).A.X.x.e y = some f → ObligAcks P win waitH RP K lat setF f n) :
     ∀ t y, P.live y = true →
       (∀ t', t' < t → ∀ z, P.live z = true → IsWB z (RP t').A.X.x.e →
         (RP t').A.X.x.e.now ≤ (RP t').A.X.rel z + Rr z t' + 2) →
@@ -236,7 +332,7 @@ theorem hwsR_of_obligs (RP : Nat → EngBP) (hR : RunI P win usb sreq isArm edge
   cases hw : waitH (RP t).A.X.x.e y with
   | none => exact flOk_noWait win setF waitH RP t y hw
   | some f =>
-    obtain ⟨O, hOp, hOb, hcnt, hlag⟩ := hoblig t y f hy IHw hst hwt hv hw
+    obtain ⟨O, D0, hOp, hOb, hD0n, hD0p, hD0o, hcnt, hlag⟩ := hoblig t y f hy IHw hst hwt hv hw
     have hprog : ∀ o ∈ O, o.2 + K o.1 + 2 ≤ t ∧
         ∃ s, s < K o.1 ∧ flPostB setF (RP (o.2 + s + 2)) f = true := by
       intro o ho
@@ -254,15 +350,22 @@ theorem hwsR_of_obligs (RP : Nat → EngBP) (hR : RunI P win usb sreq isArm edge
           omega)
         o.2 hfit hun hlate
       exact ⟨s, hs, hpost s hs hwb⟩
-    obtain ⟨D, hD, hDp, -, hDl⟩ := acks_of_obligs K (fun s => flPostB setF (RP s) f = true) t O
+    obtain ⟨D, hD, hDp, hDw, hDl⟩ := acks_of_obligs K (fun s => flPostB setF (RP s) f = true) t O
       hOp hprog
-    have hnow : ∀ j, (RP j).A.X.x.e.now = (RP 0).A.X.x.e.now + j := fun j =>
-      runA_now_i P win usb sreq isArm edge (fun n => (RP n).A) hR j
-    exact flagWait_open_of_FlagAcks win setF waitH RP hnow t y f hw
-      ⟨D, fun s => (RP s).A.X.x.e.now, hD, fun s hs => (hDp s hs).2, fun s _ => Nat.le_refl _,
-       fun s hs => by
-         show (RP s).A.X.x.e.now < (RP t).A.X.x.e.now
-         have := (hDp s hs).1; rw [hnow s, hnow t]; omega, by omega, hlag⟩
+    -- the obligation acks are distinct (strictly ordered) and each lies in some window; the
+    -- already-written acks lie outside every window: the union is duplicate-free
+    have hDn : D.Nodup := hD.imp (fun h => Nat.ne_of_gt h)
+    have hdisj : ∀ s ∈ D0, s ∉ D := fun s hs hsD => by
+      obtain ⟨q, hq, h1, h2⟩ := hDw s hsD
+      rcases hD0o s hs q hq with h | h <;> omega
+    have hU : (D0 ++ D).Nodup :=
+      List.nodup_append.mpr ⟨hD0n, hDn, fun a ha b hb e => hdisj a ha (e ▸ hb)⟩
+    exact flagWait_open_of_cycles win setF waitH RP t y f hw (D0 ++ D) hU
+      (fun s hs => by
+        rcases List.mem_append.mp hs with h | h
+        · exact hD0p s h
+        · exact hDp s h)
+      (by rw [List.length_append]; omega) hlag
 
 end
 
@@ -331,11 +434,7 @@ theorem closeA_joint_rel_t_PR4FO
       (∀ t', t' < n → ∀ z, P.live z = true → IsWB z (𝓟 t').A.X.x.e →
         (𝓟 t').A.X.x.e.now ≤ (𝓟 t').A.X.rel z + Rr z t' + 2) →
       (𝓟 n).A.X.x.e.st = .idle → WaitE win y (𝓟 n).A → (𝓟 n).A.X.x.e.headValid y = true →
-      waitH (𝓟 n).A.X.x.e y = some f →
-      ∃ O : List (Lane × Nat), O.Pairwise (fun p q => q.2 + K q.1 ≤ p.2) ∧
-        (∀ o ∈ O, SetOblig P (fun j => 𝓟 j) K lat setF f n o) ∧
-        flCons win waitH (fun j => 𝓟 j) f n < O.length ∧
-        flPost setF (fun j => 𝓟 j) f n ≤ flCons win waitH (fun j => 𝓟 j) f n + 7) :
+      waitH (𝓟 n).A.X.x.e y = some f → ObligAcks P win waitH (fun j => 𝓟 j) K lat setF f n) :
     (∀ t y, P.live y = true → IsWB y (𝓟 t).A.X.x.e →
       (𝓟 t).A.X.x.e.now ≤ (𝓟 t).A.X.rel y + Rr y t + 2) ∧
     (∀ p z, (𝓟 p).A.tmo win z = true → (𝓟 p).A.X.x.e.now + 1 ≤ (𝓟 p).A.X.x.e.ts z + K z) ∧
@@ -354,8 +453,9 @@ theorem closeA_joint_rel_t_PR4FO
 `closeA_joint_rel_t_PSHF` with `hacks` (POST writebacks that EXIST before the WAIT's cycle)
 replaced by `hoblig`: each ack is a SET OBLIGATION -- a lane `z`, unarmed and late on its `K z`
 cycles from `c`, ending before the WAIT's cycle, whose writeback in that window is a POST on
-the WAIT's flag (the program-order fact, stated on the compiler side). The writeback's
-existence is DERIVED (`K6RunI.wb_progress_iL`), inside the closure's induction. Was:
+the WAIT's flag (the program-order fact, stated on the compiler side) -- OR (12-26) a POST on
+the WAIT's flag already written back before the WAIT's cycle (`ObligAcks`' `D0`). An obligation's
+writeback existence is DERIVED (`K6RunI.wb_progress_iL`), inside the closure's induction. Was:
 `hws` (global `NamesReadyValid`, false on the RTL for a lane held by its WAIT) replaced by
 `hwsF` -- the RTL scheduler with the flag enable -- and `hacks` -- every head WAIT, at an idle wait
 cycle, has its acks (`FlagAcks`: POST writebacks whose ack bounds land before that cycle, more of
@@ -464,11 +564,7 @@ theorem closeA_joint_rel_t_PSHFO (h0 : (𝓟 0).A.X.x.e.st = .idle)
       (∀ t', t' < n → ∀ z, P.live z = true → IsWB z (𝓟 t').A.X.x.e →
         (𝓟 t').A.X.x.e.now ≤ (𝓟 t').A.X.rel z + Rr z t' + 2) →
       (𝓟 n).A.X.x.e.st = .idle → WaitE win y (𝓟 n).A → (𝓟 n).A.X.x.e.headValid y = true →
-      waitH (𝓟 n).A.X.x.e y = some f →
-      ∃ O : List (Lane × Nat), O.Pairwise (fun p q => q.2 + K q.1 ≤ p.2) ∧
-        (∀ o ∈ O, SetOblig P (fun j => 𝓟 j) K lat setF f n o) ∧
-        flCons win waitH (fun j => 𝓟 j) f n < O.length ∧
-        flPost setF (fun j => 𝓟 j) f n ≤ flCons win waitH (fun j => 𝓟 j) f n + 7) :
+      waitH (𝓟 n).A.X.x.e y = some f → ObligAcks P win waitH (fun j => 𝓟 j) K lat setF f n) :
     (∀ t y, P.live y = true → IsWB y (𝓟 t).A.X.x.e →
       (𝓟 t).A.X.x.e.now ≤ (𝓟 t).A.X.rel y + Rr y t + 2) ∧
     (∀ p z, (𝓟 p).A.tmo win z = true → (𝓟 p).A.X.x.e.now + 1 ≤ (𝓟 p).A.X.x.e.ts z + K z) ∧
@@ -495,6 +591,11 @@ end run
 
 #print axioms acks_of_obligs
 #print axioms closeA_joint_rel_t_iLF
+#print axioms fcnt_congr
+#print axioms fcnt_peel
+#print axioms fcnt_ge_nodup
+#print axioms flagWait_open_of_cycles
+#print axioms obligAcks_of_obligs
 #print axioms hwsR_of_obligs
 #print axioms closeA_joint_rel_t_PR4FO
 #print axioms closeA_joint_rel_t_PSHFO

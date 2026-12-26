@@ -206,7 +206,7 @@ on this model; where it differs from the RTL is listed at the end of this page.
   Each of their 43 and 44 premises is classed in `model/gate_lean_build.py`:
   certificate conditions checked per image by `gate_lane_cert` (the restart
   terms at every plain edge, check 20p), or RTL contracts, each with a monitor
-  and a planted fault (`model/rtl_contracts.py`, 40 of 40).
+  and a planted fault (`model/rtl_contracts.py`, 42 of 42).
 - The shipped dispatcher never spends a cycle on a lane whose next word is
   missing (`stall_free_bprime`).
 - Every scheduler premise is shown satisfiable by one concrete scheduler
@@ -305,8 +305,11 @@ flow's netlist.
   cases, all I2C or open-drain clocked lanes); those rest on the proof-model
   closures above, whose step differs from the RTL's at plain `ARM` edges.
 - **`FLAG_WAIT`'s obligation is the compiler's.** `closeA_joint_rel_t_PSHFO`
-  assumes each setting lane's next writeback in the wait window is the `POST`; a
-  program-order fact the compiler must establish, not checked by the gates.
+  assumes that each acknowledgement a `WAIT` needs is either a `POST` already
+  written back before the `WAIT`'s cycle, or a setting lane whose next writeback
+  in the wait window is the `POST`; a program-order fact the compiler must
+  establish, not checked by the gates. `OBSERVE` moves neither flag count (two
+  RTL contracts, each with a planted fault).
 - **The Lean replay of RTL traces** runs on request only, and is
   to be re-run on the v2 RTL; the Python twin is replayed on every push.
 - **The equivalence proofs compare the RTL with a build switch off against the

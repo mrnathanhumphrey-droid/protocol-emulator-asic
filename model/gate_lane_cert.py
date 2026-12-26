@@ -1499,9 +1499,10 @@ PSH_EVAL = {
                     "contexts with no park-capable lane (lane_cert.park_restart_margins: none)",
 }
 PSH_NOT_EVAL = {
-    "flag_obligations": "hoblig (PSHFO): each SET lane's next writeback in the window is the POST "
-                        "-- a program-order fact the compiler discharges (the compiler's side, Nate "
-                        "12-25); placed, not evaluated here",
+    "flag_obligations": "hoblig (PSHFO, ObligAcks): each ack a POST already written back before "
+                        "the WAIT's cycle, or a SET lane whose next writeback in the window is the "
+                        "POST -- a program-order fact the compiler discharges (the compiler's side, "
+                        "Nate 12-25; mixed acks 12-26); placed, not evaluated here",
 }
 #: must-fire switches for check 13r
 CLOSE_MUT = None

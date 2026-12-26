@@ -1261,9 +1261,10 @@ _PSH_SHAPE = ("h0", "h0rel", "h0a", "h0reb", "h0p", "hk0", "hn0", "hH0")
 PREMISES["closeA_joint_rel_t_PSH"] = {"applies": _PSH_APPLIES, "contract": _PSH_CONTRACT,
                                       "shape": _PSH_SHAPE, "anon": 0}
 #: K6FlagProgP.closeA_joint_rel_t_PSHFO (12-25): PSH with FLAG_WAIT -- hws replaced by hwsF (names
-#: ready through the flag gate: flag_names_ready) and the acks derived from hoblig
-#: (flag_obligations: each SET lane's next writeback is the POST, a program-order fact the
-#: compiler discharges -- placed, not evaluated here)
+#: ready through the flag gate: flag_names_ready) and the acks from hoblig (flag_obligations,
+#: ObligAcks since 12-26: each ack a POST already written back before the WAIT's cycle, or a SET
+#: lane whose next writeback is the POST, derived by progress -- a program-order fact the
+#: compiler discharges, placed, not evaluated here)
 PREMISES["closeA_joint_rel_t_PSHFO"] = {
     "applies": dict(_PSH_APPLIES, flag_obligations=("hoblig",)),
     "contract": dict({c: b for c, b in _PSH_CONTRACT.items() if c != "sched_names_ready"},
