@@ -132,6 +132,21 @@
 //   THE LIVE STREAM (12-25): chip payload bytes (kinds 0..4) go out raw, except 0xFE, sent as FE FE; a
 //                          bus-reset notice (RX kind 5, the USB lane) is FE 01; a 'P' reply is FE 'K' /
 //                          FE 'E'. '?' is ignored while a LIVE run is on (its bytes would not be framed).
+//   'M' AH AL NS sc.. NH NL e.. ck   (12-21) THE SONG -- the content engine's tables
+//                          (module pe_bench_song, below): AMP = {AH, AL}; NS (0..16) scenes of 16
+//                          bytes each (scene s channel c at s*16 + c); N = {NH, NL} (1..256) song
+//                          entries of 8 bytes: {0000000, rest} {0000, scene} inc[23:16] inc[15:8]
+//                          inc[7:0] dur[23:16] dur[15:8] dur[7:0] (dur >= 1 frames, inc < 2^23,
+//                          scene < NS when NS > 0). Refused while a run is live, on a bad checksum,
+//                          or by those checks; ⚠ a REFUSED 'M' leaves NO song (its bytes were
+//                          already written). A new load clears the song (as the table).
+//                          With a song accepted: 'F' takes flag bit 3 = SYN (the entry's byte is
+//                          a SELECTOR, its pushed byte comes from the engine; never on the mark
+//                          or a LEVEL entry), and 'G' takes bit 2 = SEQ (the engine runs, from
+//                          entry 0, at the 'G'; bit 1 on a2/glue-repeat's own glue, moved to bit 2
+//                          when the USB LIVE run took bit 1). A feed with SYN entries needs SEQ;
+//                          SEQ with LIVE is refused. With no 'M' (every program before 12-21)
+//                          every refusal is as before: bit 3 / bit 2 refused.
 //   '?'                    'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck   (15 bytes; ck makes the 13
 //                          bytes after 'K' plus ck sum to 0). t_i as sent (bit 7: the pacing
 //                          pin; bit 6: the GEN pin). FL = the accepted feed length,
@@ -158,6 +173,7 @@ module pe_bench_core #(
     //   2  every pad driven with the load byte while the chip loads
     //   3  'R' / 'F' checksums ignored
     //   4  the table check disabled (an IN on chip pin 8..11 is accepted)
+    //   5  (12-21) the content engine advances a frame on every LOW voice byte (pe_bench_song)
     parameter integer MF       = 0
 ) (
     input  wire       clk,          // CLK_HZ
@@ -172,8 +188,9 @@ module pe_bench_core #(
 );
   //: the pads follow the chip's pins this many cycles late, in every mode (one register)
   localparam integer PAD_OUT_LAT = 1;
-  //: the feed buffer: 1024 entries x 36 bits ({lvl, mark, off[23:0], tag[1:0], byte}) = one RAMB36
-  //: (1K x 36) on a 7-series part. 1024 is the spec's "1024 entries is enough"; 10BASE-T's frame
+  //: the feed buffer: 1024 entries x 37 bits ({syn, lvl, mark, off[23:0], tag[1:0], byte}) = a
+  //: RAMB36 (1K x 36) + 1 bit on a 7-series part (12-21: bit 36 = SYN, the content engine's).
+  //: 1024 is the spec's "1024 entries is enough"; 10BASE-T's frame
   //: needs ~71 (69 bytes fed + the queue's priming), see fpga/sim/bench_feed.py.
   localparam integer FEED_N    = 1024;
   localparam integer FEED_AW   = 10;
@@ -410,11 +427,13 @@ module pe_bench_core #(
   end
 
   // ============================================================ the commands
-  localparam [3:0] C_IDLE = 4'd0, C_LH2 = 4'd1, C_LDATA = 4'd2, C_LCK = 4'd3,
-                   C_R = 4'd4, C_RCK = 4'd5, C_FL1 = 4'd6, C_FL2 = 4'd7,
-                   C_FE = 4'd8, C_FCK = 4'd9, C_G = 4'd10,
-                   C_P1 = 4'd11, C_PD = 4'd12, C_PCK = 4'd13;
-  reg  [3:0]  cs;
+  localparam [4:0] C_IDLE = 5'd0, C_LH2 = 5'd1, C_LDATA = 5'd2, C_LCK = 5'd3,
+                   C_R = 5'd4, C_RCK = 5'd5, C_FL1 = 5'd6, C_FL2 = 5'd7,
+                   C_FE = 5'd8, C_FCK = 5'd9, C_G = 5'd10,
+                   C_P1 = 5'd11, C_PD = 5'd12, C_PCK = 5'd13,
+                   // (12-21) 'M': the song
+                   C_MH = 5'd14, C_MSC = 5'd15, C_MNH = 5'd16, C_ME = 5'd17, C_MCK = 5'd18;
+  reg  [4:0]  cs;
   reg         brk_armed;     // a BREAK since the last good load: A5 starts a load frame
   reg  [SB_W:0] lidx;
   reg  [7:0]  lsum;
@@ -463,10 +482,31 @@ module pe_bench_core #(
   reg  [1:0]  fe_tag;
   reg         fe_mark;
   reg         fe_lvl;        // a LEVEL entry (GEN, 12-14)
+  reg         fe_syn;        // (12-21) a SYN entry: its byte is a selector for the content engine
+  reg         f_syn_seen, feed_syn;   // ... the feed being received / the accepted feed has one
   reg  [24:0] prev_end;
   reg         fw_en;
   reg  [FEED_AW-1:0] fw_a;
-  reg  [35:0] fw_d;
+  reg  [36:0] fw_d;
+  // 'M' (12-21): the song, parsed straight into the content engine's RAMs
+  reg  [7:0]  msum;
+  reg         mbad;
+  reg  [1:0]  mh_i;          // header byte (AH, AL, NS) / NH NL byte
+  reg  [15:0] m_amp;
+  reg  [7:0]  m_ns;
+  reg  [11:0] m_si;          // scene byte index
+  reg  [15:0] m_n;
+  reg  [15:0] m_ei;          // entry index
+  reg  [2:0]  m_eb;          // byte within the entry
+  reg  [55:0] m_e;           // the entry's bytes so far
+  reg         song_ok;       // an accepted 'M' since the last load
+  reg  [8:0]  song_len;
+  reg  [15:0] song_amp;
+  reg  [4:0]  song_ns;
+  reg         seq;           // the live run uses the content engine ('G' bit 2)
+  reg         sng_we, scr_we;
+  reg  [7:0]  sng_wa, scr_wa, scr_wd;
+  reg  [52:0] sng_wd;
   wire        end_req;       // from the feeder: a once-run's end (after ST_SETTLE)
 
   // ⭐ THE TABLE CHECK (spec §2a), over the staged entries -- combinational, read at the checksum
@@ -504,12 +544,15 @@ module pe_bench_core #(
   always @(posedge clk) begin
     go_ld <= 1'b0; go_rb <= 1'b0; g_start <= 1'b0; rp_req <= 1'b0; rb_req <= 1'b0; fw_en <= 1'b0;
     rp_esc <= 1'b0;
+    sng_we <= 1'b0; scr_we <= 1'b0;
     if (!rst_n) begin
       cs <= C_IDLE; hold <= 1'b1; brk_armed <= 1'b0; img_ok <= 1'b0; img_ck <= 8'h00;
       lmode <= 1'b0; pq_req <= 1'b0; pq_n <= 5'd0;
       live <= 1'b0; loop <= 1'b0; ended <= 1'b0; table_ok <= 1'b0; pace_on <= 1'b0; pace_pin <= 3'd0;
       gen_on <= 1'b0; gen_pin <= 3'd0; rbk_on <= 1'b0; rbk_cnt <= {(SB_W+1){1'b0}}; rbk_sum <= 8'd0;
       feed_len <= 16'd0; feed_mark <= 1'b0; lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
+      feed_syn <= 1'b0; song_ok <= 1'b0; seq <= 1'b0; song_len <= 9'd1; song_amp <= 16'd0;
+      song_ns <= 5'd0;
       for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
     end else if (brk) begin
       // a BREAK: the chip held at once (a live run stops, pads OFF), the loader listens
@@ -536,6 +579,12 @@ module pe_bench_core #(
             end else if (rx_b == "F") begin
               if (live) begin rp_req <= 1'b1; rp_data <= "E"; end
               else begin cs <= C_FL1; fsum <= 8'd0; fbad <= 1'b0; end
+            end else if (rx_b == "M") begin                            // (12-21) the song
+              if (live) begin rp_req <= 1'b1; rp_data <= "E"; end
+              else begin
+                cs <= C_MH; mh_i <= 2'd0; msum <= 8'd0; mbad <= 1'b0;
+                song_ok <= 1'b0;                                       // the RAMs are overwritten
+              end
             end else if (rx_b == "G") cs <= C_G;
             else if (rx_b == "P") begin                                 // (12-25) a LIVE push
               if (live && lmode && !pq_busy) begin cs <= C_P1; psum <= 8'd0; pbad <= 1'b0; end
@@ -567,6 +616,7 @@ module pe_bench_core #(
               // ⛔ A NEW LOAD CLEARS THE TABLE (spec §2b)
               table_ok <= 1'b0; ended <= 1'b0; pace_on <= 1'b0; pace_pin <= 3'd0;
               gen_on <= 1'b0; gen_pin <= 3'd0;
+              song_ok <= 1'b0;                      // (12-21) ... and the song
               for (ci = 0; ci < 8; ci = ci + 1) tbl[ci] <= 6'd0;
             end else begin
               rp_data <= "E";
@@ -592,7 +642,7 @@ module pe_bench_core #(
           C_FL2: begin
             flen[7:0] <= rx_b; fsum <= fsum + rx_b;
             fe_kk <= 16'd0; fe_b <= 3'd0; prev_end <= FIRST_OFF; last_mark <= 1'b0;
-            f_lp_seen <= 1'b0; f_lp_idx <= {FEED_AW{1'b0}}; f_lp_off <= 24'd0;
+            f_lp_seen <= 1'b0; f_lp_idx <= {FEED_AW{1'b0}}; f_lp_off <= 24'd0; f_syn_seen <= 1'b0;
             if ({flen[15:8], rx_b} > FEED_N) fbad <= 1'b1;
             cs <= ({flen[15:8], rx_b} == 16'd0) ? C_FCK : C_FE;
           end
@@ -604,7 +654,10 @@ module pe_bench_core #(
               3'd2: fe_off[7:0]   <= rx_b;
               3'd3: begin
                 fe_tag <= rx_b[1:0]; fe_mark <= rx_b[7]; fe_lvl <= rx_b[5];
-                if (rx_b[4:2] != 3'd0) fbad <= 1'b1;
+                // bit 3 (12-21): SYN, only with an accepted song, never on the mark / a LEVEL entry
+                fe_syn <= rx_b[3];
+                if (rx_b[3]) f_syn_seen <= 1'b1;
+                if (rx_b[4] || rx_b[2] || (rx_b[3] && (!song_ok || rx_b[7] || rx_b[5]))) fbad <= 1'b1;
                 if (rx_b[5] && rx_b[7]) fbad <= 1'b1;                    // a level entry is not the mark
                 if (rx_b[6]) begin                                       // the loop point
                   if (rx_b[7] || f_lp_seen) fbad <= 1'b1;                // not on the mark; one only
@@ -617,7 +670,7 @@ module pe_bench_core #(
                 fe_b <= 3'd0;
                 if (fe_kk < FEED_N) begin
                   fw_en <= 1'b1; fw_a <= fe_kk[FEED_AW-1:0];
-                  fw_d  <= {fe_lvl, fe_mark, fe_off, fe_tag, rx_b};
+                  fw_d  <= {fe_syn, fe_lvl, fe_mark, fe_off, fe_tag, rx_b};
                 end
                 prev_end <= {1'b0, fe_off} + (fe_lvl ? LVL_CYC : PUSH_CYC);
                 last_mark <= fe_mark;
@@ -631,9 +684,10 @@ module pe_bench_core #(
             if ((fsum + rx_b == 8'd0 || ck_ign) && !fbad) begin
               rp_data <= "K"; feed_len <= flen; feed_mark <= last_mark && (flen != 16'd0);
               lp_idx <= f_lp_idx; lp_off <= f_lp_seen ? f_lp_off : 24'd0;
+              feed_syn <= f_syn_seen && (flen != 16'd0);
             end else begin
               rp_data <= "E"; feed_len <= 16'd0; feed_mark <= 1'b0;   // ⚠ the feed is EMPTY
-              lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0;
+              lp_idx <= {FEED_AW{1'b0}}; lp_off <= 24'd0; feed_syn <= 1'b0;
             end
           end
           // ---- 'P' (12-25): n, then n x (tag, byte), then ck ----
@@ -664,12 +718,67 @@ module pe_bench_core #(
           // ---- 'G': one run ----
           C_G: begin
             rp_req <= 1'b1; cs <= C_IDLE;
-            if (img_ok && table_ok && rx_b[7:2] == 6'd0 && (!rx_b[0] || (feed_mark && !pace_on)) &&
-                (!rx_b[1] || (!rx_b[0] && feed_len == 16'd0 && !pace_on))) begin
+            // (12-25) bit 1 = LIVE; (12-21) bit 2 = SEQ: only with an accepted song, never with LIVE;
+            // a feed with SYN entries needs it
+            if (img_ok && table_ok && rx_b[7:3] == 5'd0 && (!rx_b[0] || (feed_mark && !pace_on)) &&
+                (!rx_b[1] || (!rx_b[0] && feed_len == 16'd0 && !pace_on)) &&
+                (!rx_b[2] || (song_ok && !rx_b[1])) && (rx_b[2] || !feed_syn)) begin
               rp_data <= "K"; hold <= 1'b0; go_ld <= 1'b1; g_start <= 1'b1;
-              live <= 1'b1; loop <= rx_b[0]; ended <= 1'b0; lmode <= rx_b[1];
+              live <= 1'b1; loop <= rx_b[0]; ended <= 1'b0; lmode <= rx_b[1]; seq <= rx_b[2];
             end else begin
               rp_data <= "E";
+            end
+          end
+          // ---- 'M' (12-21): the song -> pe_bench_song's RAMs ----
+          C_MH: begin                                    // AH AL NS
+            msum <= msum + rx_b; mh_i <= mh_i + 2'd1;
+            case (mh_i)
+              2'd0: m_amp[15:8] <= rx_b;
+              2'd1: m_amp[7:0]  <= rx_b;
+              default: begin
+                m_ns <= rx_b; m_si <= 12'd0; mh_i <= 2'd0;
+                if (rx_b > 8'd16) mbad <= 1'b1;
+                cs <= (rx_b == 8'd0) ? C_MNH : C_MSC;
+              end
+            endcase
+          end
+          C_MSC: begin                                   // NS x 16 scene bytes
+            msum <= msum + rx_b; m_si <= m_si + 12'd1;
+            if (m_si < 12'd256) begin scr_we <= 1'b1; scr_wa <= m_si[7:0]; scr_wd <= rx_b; end
+            if (m_si == {m_ns, 4'd0} - 12'd1) begin cs <= C_MNH; mh_i <= 2'd0; end
+          end
+          C_MNH: begin                                   // NH NL
+            msum <= msum + rx_b; mh_i <= mh_i + 2'd1;
+            if (mh_i == 2'd0) m_n[15:8] <= rx_b;
+            else begin
+              m_n[7:0] <= rx_b; m_ei <= 16'd0; m_eb <= 3'd0;
+              if ({m_n[15:8], rx_b} == 16'd0 || {m_n[15:8], rx_b} > 16'd256) mbad <= 1'b1;
+              cs <= ({m_n[15:8], rx_b} == 16'd0) ? C_MCK : C_ME;
+            end
+          end
+          C_ME: begin                                    // N x 8 entry bytes
+            msum <= msum + rx_b; m_eb <= m_eb + 3'd1;
+            m_e <= {m_e[47:0], rx_b};
+            if (m_eb == 3'd7) begin
+              // m_e[55:0] = flags scene inc2 inc1 inc0 dur2 dur1 (dur0 = rx_b)
+              if (m_e[55:49] != 7'd0 || m_e[47:44] != 4'd0 || m_e[39] ||
+                  {m_e[15:0], rx_b} == 24'd0 ||
+                  (m_ns != 8'd0 && {4'd0, m_e[43:40]} >= m_ns)) mbad <= 1'b1;
+              if (m_ei < 16'd256) begin
+                sng_we <= 1'b1; sng_wa <= m_ei[7:0];
+                sng_wd <= {m_e[48], m_e[43:40], m_e[39:16], m_e[15:0], rx_b};
+              end
+              m_ei <= m_ei + 16'd1;
+              if (m_ei == m_n - 16'd1) cs <= C_MCK;
+            end
+          end
+          C_MCK: begin
+            rp_req <= 1'b1; cs <= C_IDLE;
+            if ((msum + rx_b == 8'd0 || ck_ign) && !mbad) begin
+              rp_data <= "K"; song_ok <= 1'b1; song_len <= m_n[8:0]; song_amp <= m_amp;
+              song_ns <= m_ns[4:0];
+            end else begin
+              rp_data <= "E";                                          // ⚠ no song
             end
           end
           default: cs <= C_IDLE;
@@ -679,8 +788,8 @@ module pe_bench_core #(
   end
 
   // ============================================================ the feeder
-  reg  [35:0] fmem [0:FEED_N-1];
-  reg  [35:0] fb_q;
+  reg  [36:0] fmem [0:FEED_N-1];
+  reg  [36:0] fb_q;
   reg  [FEED_AW-1:0] fb_ra;
   always @(posedge clk) begin
     if (fw_en) fmem[fw_a] <= fw_d;
@@ -695,7 +804,7 @@ module pe_bench_core #(
   reg  [39:0] rt;            // cycles since the release: after the release edge P0 it holds 1,
                              // so at edge Pk its (old) value is k
   reg  [39:0] base;          // loop: the start of the current pass
-  reg  [35:0] cur, nxt;
+  reg  [36:0] cur, nxt;
   reg  [10:0] fidx;
   reg         late;          // sticky: a push went out after its cycle
   reg  [15:0] npush;         // bytes pushed this run
@@ -733,9 +842,25 @@ module pe_bench_core #(
                   : e_lost   ? 40'd0 : e_t + {28'd0, cur[21:10]};
   assign end_req = end_q;
 
+  // (12-21) THE CONTENT ENGINE (module pe_bench_song, below): a SYN entry's (bit 36) pushed byte is
+  // the engine's for its selector (cur[7:0]); every other entry's is its own byte, as before.
+  // The byte is taken at the push's start (high nibble out, low nibble kept in pb_lo), and the
+  // push's side effect (a frame advance, a scene latch) is applied one cycle later (syn_go).
+  wire [7:0]  syn_b;
+  wire [7:0]  pbyte = cur[36] ? syn_b : cur[7:0];
+  reg  [3:0]  pb_lo;
+  reg         syn_go;
+  reg  [7:0]  syn_sel;
+  pe_bench_song #(.MF(MF)) u_song (
+      .clk(clk), .rst_n(rst_n), .start(g_start), .song_len(song_len), .amp(song_amp),
+      .sc_n(song_ns), .sng_we(sng_we), .sng_wa(sng_wa), .sng_wd(sng_wd),
+      .scr_we(scr_we), .scr_wa(scr_wa), .scr_wd(scr_wd),
+      .sel(cur[7:0]), .byte_o(syn_b), .go(syn_go), .go_sel(syn_sel));
+
   always @(posedge clk) begin
     rt <= rt + 40'd1;
     end_q <= 1'b0;
+    syn_go <= 1'b0;
     if (!rst_n || brk || g_start) begin
       fs <= g_start ? F_PF1 : F_IDLE; fb_ra <= {FEED_AW{1'b0}}; fidx <= 11'd0;
       base <= 40'd0; fph <= 4'd0; p_wr <= 1'b0; p_nib <= 4'd0; p_tag <= 2'd0;
@@ -764,7 +889,9 @@ module pe_bench_core #(
               gen <= cur[0];
               fph <= 4'd1; fs <= F_LVL;
             end else begin
-              p_nib <= cur[7:4]; p_tag <= cur[9:8];            // HIGH NIBBLE FIRST, tag with it
+              p_nib <= pbyte[7:4]; p_tag <= cur[9:8];          // HIGH NIBBLE FIRST, tag with it
+              pb_lo <= pbyte[3:0];                             // (= cur[3:0] unless SYN)
+              syn_go <= cur[36] && seq; syn_sel <= cur[7:0];   // (12-21) the engine's side effect
               fph <= 4'd1; fs <= F_PUSH;
             end
             fb_ra <= fidx[FEED_AW-1:0] + 1'b1;                 // prefetch the next entry
@@ -778,7 +905,7 @@ module pe_bench_core #(
             4'd2:  p_wr <= 1'b1;
             4'd3:  nxt <= fb_q;
             4'd5:  p_wr <= 1'b0;
-            4'd7:  p_nib <= cur[3:0];
+            4'd7:  p_nib <= pb_lo;
             4'd9:  p_wr <= 1'b1;
             4'd12: p_wr <= 1'b0;
             4'd13: begin
@@ -1007,5 +1134,105 @@ module pe_bench_core #(
   end
   // {byte to the PC, FIFO overflow, chip status error, pads live, table accepted, heartbeat}
   assign led = {rx_tog, ovf, st_err, run_ok, table_ok, hb[24] | !run_ok};
+endmodule
+`default_nettype wire
+
+// pe_bench_song -- THE GLUE'S CONTENT ENGINE (12-21, a2/glue-repeat): the bytes of SYN feed
+// entries, for a melody on the I2S lane and synced light scenes on the DMX lane, from ONE loop.
+//
+// ⭐ WHY THE BYTES AND NOT THE TIMES: both lanes are timed by the CHIP (I2S pops one byte every 312
+// cycles forever; DMX 41 bytes every 119,808 cycles forever), so the push TIMES are the recorded
+// AV schedule's in every pass (pe_bench_core's LOOP replays it, unchanged). A note or a light
+// change is a change of push BYTES only: no lane's cadence can move at a boundary.
+//
+// A SYN entry's byte field is a SELECTOR (pe_bench_core, 'F' flag bit 3):
+//   0000_00ab  voice: the current sample's high (a = 0) or low (a = 1) byte; b = 1: one audio
+//              frame ends after this push (the frame's R_lo) -- the ADVANCE
+//   1100_0000  the DMX start code 00, and the pending scene is LATCHED for this frame
+//   1000_cccc  channel c of the latched scene (0 when the scene >= sc_n)
+// THE VOICE: a 24-bit phase accumulator square wave. Per frame acc += inc; the sample is
+// +amp while acc[23] = 0, -amp while 1, 0 on a REST entry. The phase runs on across entries (no
+// reset at a note: no click). THE SONG: entries {rest, scene[3:0], inc[23:0], dur[23:0]}, entry e
+// lasts dur_e frames exactly; after the last the walk wraps to entry 0 (a seamless repeat).
+// Everything resets at `start` ('G' with SEQ): entry 0, acc 0, scene 0.
+//
+// `byte_o` is combinational from `sel` and the state (the feeder registers it at the push's
+// start); `go` (one cycle, after that) applies the push's side effect (advance / latch) from
+// `go_sel`. The next push is >= PUSH_CYC (14) cycles later; an entry load takes 2.
+// (in pe_bench_core.v, so every build / gate that reads the glue's one file has it)
+`default_nettype none
+module pe_bench_song #(
+    // MUST-FIRE (fpga/sim/run_glue_song.py), 0 in every real build: 5 = the ADVANCE on every LOW
+    // byte (sel bit 0) instead of the frame's last (bit 1): two frames a frame -- RED by design
+    parameter integer MF = 0
+) (
+    input  wire        clk,
+    input  wire        rst_n,
+    input  wire        start,         // pulse: 'G' -- entry 0, acc 0, scene 0
+    input  wire [8:0]  song_len,      // 1..256 accepted entries
+    input  wire [15:0] amp,           // the square's amplitude (two's complement sample +amp / -amp)
+    input  wire [4:0]  sc_n,          // accepted scenes 0..16
+    // the parser's write ports
+    input  wire        sng_we,
+    input  wire [7:0]  sng_wa,
+    input  wire [52:0] sng_wd,        // {rest, scene[3:0], inc[23:0], dur[23:0]}
+    input  wire        scr_we,
+    input  wire [7:0]  scr_wa,        // {scene[3:0], channel[3:0]}
+    input  wire [7:0]  scr_wd,
+    // the feeder
+    input  wire [7:0]  sel,           // the current entry's selector (its byte field)
+    output wire [7:0]  byte_o,
+    input  wire        go,            // pulse: a SYN push went out with selector go_sel
+    input  wire [7:0]  go_sel
+);
+  // both tables are sized by their 8-bit write address ports (sng_wa, scr_wa)
+  localparam integer TBL_AW = 8;
+  reg  [52:0] sng [0:(1<<TBL_AW)-1];
+  reg  [7:0]  scr [0:(1<<TBL_AW)-1];
+  reg  [52:0] s_q;
+  reg  [7:0]  s_ra;
+  always @(posedge clk) begin
+    if (sng_we) sng[sng_wa] <= sng_wd;
+    if (scr_we) scr[scr_wa] <= scr_wd;
+    s_q <= sng[s_ra];
+  end
+
+  reg  [7:0]  e_idx;
+  reg  [23:0] e_inc, e_left, acc;
+  reg         e_rest;
+  reg  [3:0]  e_scene;          // the playing entry's scene (pending until a frame start)
+  reg  [3:0]  sc_cur;           // the scene latched for the DMX frame on the wire
+  reg  [1:0]  e_ld;             // entry load: 2 = s_ra set, 1 = s_q valid (latch), 0 = idle
+
+  // ---- the byte (combinational) ----
+  wire [15:0] smp = e_rest ? 16'h0000 : (acc[23] ? (16'h0000 - amp) : amp);
+  wire [7:0]  scb = ({1'b0, sc_cur} < sc_n) ? scr[{sc_cur, sel[3:0]}] : 8'h00;
+  assign byte_o = !sel[7] ? (sel[0] ? smp[7:0] : smp[15:8])
+                : sel[6]  ? 8'h00 : scb;
+
+  wire        adv  = go && !go_sel[7] && ((MF == 5) ? go_sel[0] : go_sel[1]);
+  wire        lat  = go && go_sel[7] && go_sel[6];
+  wire [7:0]  e_nx = ({1'b0, e_idx} + 9'd1 >= song_len) ? 8'd0 : e_idx + 8'd1;
+
+  always @(posedge clk) begin
+    if (!rst_n) begin
+      e_idx <= 8'd0; e_inc <= 24'd0; e_left <= 24'd0; acc <= 24'd0; e_rest <= 1'b1;
+      e_scene <= 4'd0; sc_cur <= 4'd0; e_ld <= 2'd0; s_ra <= 8'd0;
+    end else if (start) begin
+      e_idx <= 8'd0; acc <= 24'd0; sc_cur <= 4'd0; s_ra <= 8'd0; e_ld <= 2'd2;
+    end else begin
+      if (e_ld == 2'd2) e_ld <= 2'd1;
+      else if (e_ld == 2'd1) begin
+        e_rest <= s_q[52]; e_scene <= s_q[51:48]; e_inc <= s_q[47:24]; e_left <= s_q[23:0];
+        e_ld <= 2'd0;
+      end
+      if (adv) begin
+        acc <= acc + e_inc;
+        if (e_left == 24'd1) begin e_idx <= e_nx; s_ra <= e_nx; e_ld <= 2'd2; end
+        else e_left <= e_left - 24'd1;
+      end
+      if (lat) sc_cur <= e_scene;
+    end
+  end
 endmodule
 `default_nettype wire

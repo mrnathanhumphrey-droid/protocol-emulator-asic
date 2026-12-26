@@ -1,0 +1,1345 @@
+{
+  "program": "av_melody",
+  "config": "fpga/bench/switchboard/progs/av_melody/config.json",
+  "config_sha256": "9710ac9c3481927a8b3e32d46ace8a1206e242e69276619ff845fc73b8fe9a6d",
+  "when": "2026-12-22T12:28:41",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/glue-repeat",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/bench.py",
+      " M fpga/rtl/pe_bench_core.v",
+      "?? fpga/bench/switchboard/progs/av_melody/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "f2d3e55a46dbcdbccc7b3e8b7d0ecacff4d017f608f9f163c15281438db29fd2",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/build/pa100t_bench/prog_bench_2026-12-22_hwsb6_melody_take1.out",
+    "sha256": "b526df2ebca9fe3570019d40ddc3f09974c5362851f857d5eb73de579a493f41",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-22 02:59:38)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "0b1cc691ca3a65da3be0ff9ba1cfc25bf458e82f0307aff2addee2e9d82cc5d4",
+  "feed_sha256": "f686377628454527c00a53a04d01ac2581cdacafbc5f3215b627d5296749dcbf",
+  "feed_template_sha256": "f686377628454527c00a53a04d01ac2581cdacafbc5f3215b627d5296749dcbf",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    37,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=PP:5, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 35.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/av_melody_2026-12-22_hwsb6_take1_stream.dsl",
+    "sha256": "a1e7ed3666d5d9dc012945ecc23511c926c6236a0ae045127893eaa88c20d871",
+    "judged": "2026-12-22T12:53:04",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "8657d2abd122f161dbf7d9d5ef9e151f30373496529403f2f6e8620008a5361f",
+        "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+        "fpga/sim/bench_progs.py": "f521854783a2376e6a161fb3ef1ef660fbf1ac3f0fd10a6bdf55d9c06ee189ff"
+      },
+      "commit": "ba13e3b3",
+      "uncommitted": [
+        "fpga/host/capture_judge.py",
+        "fpga/sim/bench_progs.py"
+      ]
+    },
+    "samplerate_hz": 20000000.0,
+    "samples": 744333312,
+    "probes": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 4
+    },
+    "bursts": [
+      {
+        "t_ms": 0.0,
+        "problems": [],
+        "claim": {
+          "song": "fpga/bench/switchboard/progs/av_melody/song.hex",
+          "song_payload_sha256": "dec3fdae4d9ceced3714b5226d6b689f91cadcf56f40a47ecd75d8d1627ac058",
+          "entries": 97,
+          "scenes": 16,
+          "amp": "0800",
+          "period_frames": 1442308,
+          "model_matches_song_hex": true
+        },
+        "glitch_filter_samples": 2,
+        "glitch_note": "pulses <= 2 samples dropped on BCK / SD / WS / DMX: Nathan's ruling 2026-12-22 (AV_GLITCH_SAMPLES)",
+        "raw_short_pulses": {
+          "BCK": 0,
+          "SD": 5,
+          "WS": 56,
+          "DMX": 50
+        },
+        "words": 3253061,
+        "frames": 1626530,
+        "frame_spacing_samples": {
+          "415": 2471,
+          "416": 1623884,
+          "417": 174
+        },
+        "fs_measured_hz": 48077.086,
+        "fs_design_hz": 48076.923,
+        "fs_ppm": 3.39,
+        "timebase_caveat": "f_measured is against the DSLogic's OWN timebase: its stated accuracy bounds the ppm (record it beside the result); the Pico's clock_check.py ratio board / Pico is independent of the analyser",
+        "rests_seen": 52,
+        "song_offset_frames": 58924,
+        "first_song_frame": 58924,
+        "wraps_at_s": [
+          28.7743
+        ],
+        "wrap_count": 1,
+        "acc_start_interval": [
+          -11314928,
+          -11314926
+        ],
+        "bit_exact_mismatches": 0,
+        "notes_judged": 60,
+        "worst_cents": 0.0111,
+        "notes": [
+          {
+            "entry": 6,
+            "note": "D5",
+            "t_s": 0.2744,
+            "frames": 11419,
+            "f_hz": 587.327,
+            "cents": -0.008
+          },
+          {
+            "entry": 8,
+            "note": "C5",
+            "t_s": 0.5244,
+            "frames": 11418,
+            "f_hz": 523.252,
+            "cents": 0.004
+          },
+          {
+            "entry": 10,
+            "note": "B4",
+            "t_s": 0.7744,
+            "frames": 23437,
+            "f_hz": 493.884,
+            "cents": 0.004
+          },
+          {
+            "entry": 12,
+            "note": "G4",
+            "t_s": 1.2744,
+            "frames": 23438,
+            "f_hz": 391.995,
+            "cents": -0.002
+          },
+          {
+            "entry": 14,
+            "note": "A4",
+            "t_s": 1.7744,
+            "frames": 47476,
+            "f_hz": 440.0,
+            "cents": -0.001
+          },
+          {
+            "entry": 16,
+            "note": "C5",
+            "t_s": 2.7744,
+            "frames": 23437,
+            "f_hz": 523.252,
+            "cents": 0.002
+          },
+          {
+            "entry": 18,
+            "note": "D5",
+            "t_s": 3.2744,
+            "frames": 23438,
+            "f_hz": 587.33,
+            "cents": 0.001
+          },
+          {
+            "entry": 20,
+            "note": "E5",
+            "t_s": 3.7744,
+            "frames": 35456,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 22,
+            "note": "D5",
+            "t_s": 4.5244,
+            "frames": 11419,
+            "f_hz": 587.329,
+            "cents": -0.0
+          },
+          {
+            "entry": 24,
+            "note": "E5",
+            "t_s": 4.7744,
+            "frames": 95552,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 26,
+            "note": "F5",
+            "t_s": 6.7744,
+            "frames": 23438,
+            "f_hz": 698.457,
+            "cents": 0.002
+          },
+          {
+            "entry": 28,
+            "note": "E5",
+            "t_s": 7.2744,
+            "frames": 23437,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 30,
+            "note": "D5",
+            "t_s": 7.7744,
+            "frames": 23438,
+            "f_hz": 587.329,
+            "cents": -0.001
+          },
+          {
+            "entry": 32,
+            "note": "C5",
+            "t_s": 8.2744,
+            "frames": 23437,
+            "f_hz": 523.251,
+            "cents": 0.001
+          },
+          {
+            "entry": 34,
+            "note": "B4",
+            "t_s": 8.7744,
+            "frames": 12019,
+            "f_hz": 493.885,
+            "cents": 0.007
+          },
+          {
+            "entry": 35,
+            "note": "C5",
+            "t_s": 9.0244,
+            "frames": 12020,
+            "f_hz": 523.251,
+            "cents": -0.002
+          },
+          {
+            "entry": 36,
+            "note": "D5",
+            "t_s": 9.2744,
+            "frames": 12019,
+            "f_hz": 587.331,
+            "cents": 0.005
+          },
+          {
+            "entry": 37,
+            "note": "E5",
+            "t_s": 9.5244,
+            "frames": 11418,
+            "f_hz": 659.257,
+            "cents": 0.005
+          },
+          {
+            "entry": 39,
+            "note": "C5",
+            "t_s": 9.7744,
+            "frames": 47476,
+            "f_hz": 523.251,
+            "cents": 0.001
+          },
+          {
+            "entry": 41,
+            "note": "A4",
+            "t_s": 10.7744,
+            "frames": 23438,
+            "f_hz": 440.0,
+            "cents": -0.002
+          },
+          {
+            "entry": 43,
+            "note": "B4",
+            "t_s": 11.2744,
+            "frames": 23437,
+            "f_hz": 493.884,
+            "cents": 0.003
+          },
+          {
+            "entry": 45,
+            "note": "C5",
+            "t_s": 11.7744,
+            "frames": 23437,
+            "f_hz": 523.251,
+            "cents": 0.001
+          },
+          {
+            "entry": 47,
+            "note": "A4",
+            "t_s": 12.2743,
+            "frames": 23438,
+            "f_hz": 440.0,
+            "cents": -0.001
+          },
+          {
+            "entry": 49,
+            "note": "E5",
+            "t_s": 12.7744,
+            "frames": 95553,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 51,
+            "note": "A5",
+            "t_s": 14.7744,
+            "frames": 35456,
+            "f_hz": 879.999,
+            "cents": -0.001
+          },
+          {
+            "entry": 53,
+            "note": "G5",
+            "t_s": 15.5243,
+            "frames": 11419,
+            "f_hz": 783.991,
+            "cents": 0.0
+          },
+          {
+            "entry": 55,
+            "note": "F5",
+            "t_s": 15.7744,
+            "frames": 23437,
+            "f_hz": 698.457,
+            "cents": 0.002
+          },
+          {
+            "entry": 57,
+            "note": "E5",
+            "t_s": 16.2743,
+            "frames": 23438,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 59,
+            "note": "D5",
+            "t_s": 16.7744,
+            "frames": 23437,
+            "f_hz": 587.329,
+            "cents": -0.002
+          },
+          {
+            "entry": 61,
+            "note": "F5",
+            "t_s": 17.2743,
+            "frames": 23438,
+            "f_hz": 698.458,
+            "cents": 0.003
+          },
+          {
+            "entry": 63,
+            "note": "E5",
+            "t_s": 17.7744,
+            "frames": 47475,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 65,
+            "note": "C5",
+            "t_s": 18.7743,
+            "frames": 12020,
+            "f_hz": 523.25,
+            "cents": -0.002
+          },
+          {
+            "entry": 66,
+            "note": "D5",
+            "t_s": 19.0243,
+            "frames": 12019,
+            "f_hz": 587.333,
+            "cents": 0.011
+          },
+          {
+            "entry": 67,
+            "note": "E5",
+            "t_s": 19.2743,
+            "frames": 12019,
+            "f_hz": 659.256,
+            "cents": 0.003
+          },
+          {
+            "entry": 68,
+            "note": "F5",
+            "t_s": 19.5243,
+            "frames": 11418,
+            "f_hz": 698.461,
+            "cents": 0.01
+          },
+          {
+            "entry": 70,
+            "note": "E5",
+            "t_s": 19.7743,
+            "frames": 23438,
+            "f_hz": 659.256,
+            "cents": 0.002
+          },
+          {
+            "entry": 72,
+            "note": "C5",
+            "t_s": 20.2743,
+            "frames": 23437,
+            "f_hz": 523.251,
+            "cents": 0.001
+          },
+          {
+            "entry": 74,
+            "note": "D5",
+            "t_s": 20.7743,
+            "frames": 23438,
+            "f_hz": 587.329,
+            "cents": -0.003
+          },
+          {
+            "entry": 76,
+            "note": "B4",
+            "t_s": 21.2743,
+            "frames": 23437,
+            "f_hz": 493.885,
+            "cents": 0.007
+          },
+          {
+            "entry": 78,
+            "note": "C5",
+            "t_s": 21.7743,
+            "frames": 47476,
+            "f_hz": 523.251,
+            "cents": 0.001
+          },
+          {
+            "entry": 80,
+            "note": "E5",
+            "t_s": 22.7743,
+            "frames": 23438,
+            "f_hz": 659.256,
+            "cents": 0.003
+          },
+          {
+            "entry": 82,
+            "note": "D5",
+            "t_s": 23.2743,
+            "frames": 23437,
+            "f_hz": 587.329,
+            "cents": -0.003
+          },
+          {
+            "entry": 84,
+            "note": "C5",
+            "t_s": 23.7743,
+            "frames": 23438,
+            "f_hz": 523.252,
+            "cents": 0.002
+          },
+          {
+            "entry": 86,
+            "note": "B4",
+            "t_s": 24.2743,
+            "frames": 23437,
+            "f_hz": 493.884,
+            "cents": 0.004
+          },
+          {
+            "entry": 88,
+            "note": "C5",
+            "t_s": 24.7743,
+            "frames": 12019,
+            "f_hz": 523.25,
+            "cents": -0.002
+          },
+          {
+            "entry": 89,
+            "note": "B4",
+            "t_s": 25.0243,
+            "frames": 12019,
+            "f_hz": 493.884,
+            "cents": 0.002
+          },
+          {
+            "entry": 90,
+            "note": "A4",
+            "t_s": 25.2743,
+            "frames": 12020,
+            "f_hz": 440.0,
+            "cents": -0.001
+          },
+          {
+            "entry": 91,
+            "note": "B4",
+            "t_s": 25.5243,
+            "frames": 11418,
+            "f_hz": 493.883,
+            "cents": 0.0
+          },
+          {
+            "entry": 93,
+            "note": "G#4",
+            "t_s": 25.7743,
+            "frames": 47476,
+            "f_hz": 415.304,
+            "cents": -0.003
+          },
+          {
+            "entry": 95,
+            "note": "A4",
+            "t_s": 26.7743,
+            "frames": 95553,
+            "f_hz": 440.0,
+            "cents": -0.001
+          },
+          {
+            "entry": 0,
+            "note": "A4",
+            "t_s": 28.7743,
+            "frames": 23437,
+            "f_hz": 440.0,
+            "cents": -0.001
+          },
+          {
+            "entry": 2,
+            "note": "C5",
+            "t_s": 29.2743,
+            "frames": 23438,
+            "f_hz": 523.252,
+            "cents": 0.002
+          },
+          {
+            "entry": 4,
+            "note": "E5",
+            "t_s": 29.7743,
+            "frames": 23437,
+            "f_hz": 659.256,
+            "cents": 0.003
+          },
+          {
+            "entry": 6,
+            "note": "D5",
+            "t_s": 30.2743,
+            "frames": 11419,
+            "f_hz": 587.328,
+            "cents": -0.003
+          },
+          {
+            "entry": 8,
+            "note": "C5",
+            "t_s": 30.5243,
+            "frames": 11418,
+            "f_hz": 523.253,
+            "cents": 0.006
+          },
+          {
+            "entry": 10,
+            "note": "B4",
+            "t_s": 30.7743,
+            "frames": 23437,
+            "f_hz": 493.885,
+            "cents": 0.005
+          },
+          {
+            "entry": 12,
+            "note": "G4",
+            "t_s": 31.2743,
+            "frames": 23438,
+            "f_hz": 391.995,
+            "cents": -0.002
+          },
+          {
+            "entry": 14,
+            "note": "A4",
+            "t_s": 31.7743,
+            "frames": 47476,
+            "f_hz": 440.0,
+            "cents": -0.001
+          },
+          {
+            "entry": 16,
+            "note": "C5",
+            "t_s": 32.7743,
+            "frames": 23437,
+            "f_hz": 523.251,
+            "cents": 0.001
+          },
+          {
+            "entry": 18,
+            "note": "D5",
+            "t_s": 33.2743,
+            "frames": 23438,
+            "f_hz": 587.329,
+            "cents": -0.001
+          }
+        ],
+        "table_vs_beat_worst_us": 9.6,
+        "table_vs_beat_bound_us": 10.4,
+        "onset_wall_vs_beat_grid_worst_us": 10.039,
+        "dmx_glitches_dropped": 50,
+        "dmx": {
+          "frames_whole": 16942,
+          "frames_cut": 1,
+          "lead_slots_before_first_break": 8,
+          "release_low_at_s": 33.831727,
+          "glitches": 0,
+          "quantum_ns": 50.0,
+          "quantisation": "BREAK / MAB minima less one sample (the analyser's quantum); edges within 1 sample + E1.11's 80 ns",
+          "break_us": [
+            99.95,
+            100.0
+          ],
+          "mab_us": [
+            12.95,
+            13.05
+          ],
+          "slots_per_frame": [
+            41
+          ],
+          "channels": [
+            110,
+            255,
+            0,
+            255,
+            0,
+            0,
+            0
+          ],
+          "break_to_break_us": [
+            1996.75,
+            1996.793,
+            1996.85
+          ],
+          "break_to_break_want_us": 1996.8,
+          "break_to_break_tol_samples": 5.99,
+          "bit_us_measured": 3.99978,
+          "edge_dev_max_ns": 52.0,
+          "break_us_design": 100.0,
+          "mab_us_design": 13.0,
+          "latch_offset_frames_ok": [
+            -11,
+            -11
+          ],
+          "glue_delay_frames": 11,
+          "light_window_basis": "one loop + GLUE_DELAY_FRAMES x 1248 + 8 slots (Nathan's ruling 2026-12-22)",
+          "light_changes": 113,
+          "delay_ms": [
+            0.59,
+            1.667,
+            2.566
+          ],
+          "delay_window_ms": 2.581,
+          "frames_judged": 16942
+        }
+      }
+    ],
+    "verdict": "PASS",
+    "note": "12-22: re-judged under Nathan's ruling (\"yes rule it to include the measured glue delay yes the honest fix\"): light window = one loop + AvMelody.GLUE_DELAY_FRAMES (11, measured) x 1248 + 8 slots = 2.581 ms (was 2.465)"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "song_sha256": "dec3fdae4d9ceced3714b5226d6b689f91cadcf56f40a47ecd75d8d1627ac058",
+  "phases": null,
+  "loop_ran_s": 35.03,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      37,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 432,
+    "img_ck": 86,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-22T12:41:33",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "12-22: the finale (the video take stream_capture_122843.dsl, sha a1e7ed36) judged by judge_melody under Nathan's 12-22 blip ruling (AV_GLITCH_SAMPLES, av_melody key). Tone bit-exact vs the song sent (0 of 1,626,530 frames differ, the wrap included); every DMX scene right at one constant latch offset (-11 I2S frames). RED FINDING (no bound widened): 8 of 113 light changes, all into BLACK (a rest), are seen 2.483-2.566 ms after their entry's start on the wire, against run_glue_song's LIGHT_MS window of 2.465 ms (one loop + BREAK + MAB + 8 slots). The measured constant latch offset is 11 frames (228.8 us) where that window allows BREAK + MAB (113 us): worst case one loop + 228.8 us + 8 slots = 2.581 ms, which holds all 113. Whether the window should carry the measured pipeline offset is a ruling, not made here."
+    },
+    {
+      "replaced": "2026-12-22T12:53:04",
+      "verdict": "FAIL",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "ba13e3b",
+      "note": "12-22: re-judged under Nathan's ruling (\"yes rule it to include the measured glue delay yes the honest fix\"): light window = one loop + AvMelody.GLUE_DELAY_FRAMES (11, measured) x 1248 + 8 slots = 2.581 ms (was 2.465)",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/av_melody_2026-12-22_hwsb6_take1_stream.dsl",
+        "sha256": "a1e7ed3666d5d9dc012945ecc23511c926c6236a0ae045127893eaa88c20d871",
+        "judged": "2026-12-22T12:41:33",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "920dd985d4f4bee218f6ab9b8de3278f00438392292db30828f31291b2fb6e81",
+            "fpga/host/part_judges.py": "761ce2c6043306fbc5e7b6717c5c0c294092c127d0a50f8a47448a88419fa296",
+            "fpga/sim/bench_progs.py": "ffcc9d9cf46b855e2dc59796313ac1bbd75193f877e492705f85c0523c591d54"
+          },
+          "commit": "ba13e3b",
+          "uncommitted": [
+            "fpga/host/capture_judge.py",
+            "fpga/sim/bench_progs.py"
+          ]
+        },
+        "samplerate_hz": 20000000.0,
+        "samples": 744333312,
+        "probes": {
+          "0": 0,
+          "1": 1,
+          "2": 2,
+          "3": 4
+        },
+        "bursts": [
+          {
+            "t_ms": 0.0,
+            "problems": [
+              "light black (DMX frame at 2.7640 s) seen 2.566 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 7.7640 s) seen 2.566 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 12.7639 s) seen 2.546 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 17.7639 s) seen 2.525 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 20.2639 s) seen 2.525 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 22.7639 s) seen 2.525 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 30.2638 s) seen 2.504 ms after its entry's start (window 0..2.465)",
+              "light black (DMX frame at 32.7638 s) seen 2.483 ms after its entry's start (window 0..2.465)"
+            ],
+            "claim": {
+              "song": "fpga/bench/switchboard/progs/av_melody/song.hex",
+              "song_payload_sha256": "dec3fdae4d9ceced3714b5226d6b689f91cadcf56f40a47ecd75d8d1627ac058",
+              "entries": 97,
+              "scenes": 16,
+              "amp": "0800",
+              "period_frames": 1442308,
+              "model_matches_song_hex": true
+            },
+            "glitch_filter_samples": 2,
+            "glitch_note": "pulses <= 2 samples dropped on BCK / SD / WS / DMX: Nathan's ruling 2026-12-22 (AV_GLITCH_SAMPLES)",
+            "raw_short_pulses": {
+              "BCK": 0,
+              "SD": 5,
+              "WS": 56,
+              "DMX": 50
+            },
+            "words": 3253061,
+            "frames": 1626530,
+            "frame_spacing_samples": {
+              "415": 2471,
+              "416": 1623884,
+              "417": 174
+            },
+            "fs_measured_hz": 48077.086,
+            "fs_design_hz": 48076.923,
+            "fs_ppm": 3.39,
+            "timebase_caveat": "f_measured is against the DSLogic's OWN timebase: its stated accuracy bounds the ppm (record it beside the result); the Pico's clock_check.py ratio board / Pico is independent of the analyser",
+            "rests_seen": 52,
+            "song_offset_frames": 58924,
+            "first_song_frame": 58924,
+            "wraps_at_s": [
+              28.7743
+            ],
+            "wrap_count": 1,
+            "acc_start_interval": [
+              -11314928,
+              -11314926
+            ],
+            "bit_exact_mismatches": 0,
+            "notes_judged": 60,
+            "worst_cents": 0.0111,
+            "notes": [
+              {
+                "entry": 6,
+                "note": "D5",
+                "t_s": 0.2744,
+                "frames": 11419,
+                "f_hz": 587.327,
+                "cents": -0.008
+              },
+              {
+                "entry": 8,
+                "note": "C5",
+                "t_s": 0.5244,
+                "frames": 11418,
+                "f_hz": 523.252,
+                "cents": 0.004
+              },
+              {
+                "entry": 10,
+                "note": "B4",
+                "t_s": 0.7744,
+                "frames": 23437,
+                "f_hz": 493.884,
+                "cents": 0.004
+              },
+              {
+                "entry": 12,
+                "note": "G4",
+                "t_s": 1.2744,
+                "frames": 23438,
+                "f_hz": 391.995,
+                "cents": -0.002
+              },
+              {
+                "entry": 14,
+                "note": "A4",
+                "t_s": 1.7744,
+                "frames": 47476,
+                "f_hz": 440.0,
+                "cents": -0.001
+              },
+              {
+                "entry": 16,
+                "note": "C5",
+                "t_s": 2.7744,
+                "frames": 23437,
+                "f_hz": 523.252,
+                "cents": 0.002
+              },
+              {
+                "entry": 18,
+                "note": "D5",
+                "t_s": 3.2744,
+                "frames": 23438,
+                "f_hz": 587.33,
+                "cents": 0.001
+              },
+              {
+                "entry": 20,
+                "note": "E5",
+                "t_s": 3.7744,
+                "frames": 35456,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 22,
+                "note": "D5",
+                "t_s": 4.5244,
+                "frames": 11419,
+                "f_hz": 587.329,
+                "cents": -0.0
+              },
+              {
+                "entry": 24,
+                "note": "E5",
+                "t_s": 4.7744,
+                "frames": 95552,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 26,
+                "note": "F5",
+                "t_s": 6.7744,
+                "frames": 23438,
+                "f_hz": 698.457,
+                "cents": 0.002
+              },
+              {
+                "entry": 28,
+                "note": "E5",
+                "t_s": 7.2744,
+                "frames": 23437,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 30,
+                "note": "D5",
+                "t_s": 7.7744,
+                "frames": 23438,
+                "f_hz": 587.329,
+                "cents": -0.001
+              },
+              {
+                "entry": 32,
+                "note": "C5",
+                "t_s": 8.2744,
+                "frames": 23437,
+                "f_hz": 523.251,
+                "cents": 0.001
+              },
+              {
+                "entry": 34,
+                "note": "B4",
+                "t_s": 8.7744,
+                "frames": 12019,
+                "f_hz": 493.885,
+                "cents": 0.007
+              },
+              {
+                "entry": 35,
+                "note": "C5",
+                "t_s": 9.0244,
+                "frames": 12020,
+                "f_hz": 523.251,
+                "cents": -0.002
+              },
+              {
+                "entry": 36,
+                "note": "D5",
+                "t_s": 9.2744,
+                "frames": 12019,
+                "f_hz": 587.331,
+                "cents": 0.005
+              },
+              {
+                "entry": 37,
+                "note": "E5",
+                "t_s": 9.5244,
+                "frames": 11418,
+                "f_hz": 659.257,
+                "cents": 0.005
+              },
+              {
+                "entry": 39,
+                "note": "C5",
+                "t_s": 9.7744,
+                "frames": 47476,
+                "f_hz": 523.251,
+                "cents": 0.001
+              },
+              {
+                "entry": 41,
+                "note": "A4",
+                "t_s": 10.7744,
+                "frames": 23438,
+                "f_hz": 440.0,
+                "cents": -0.002
+              },
+              {
+                "entry": 43,
+                "note": "B4",
+                "t_s": 11.2744,
+                "frames": 23437,
+                "f_hz": 493.884,
+                "cents": 0.003
+              },
+              {
+                "entry": 45,
+                "note": "C5",
+                "t_s": 11.7744,
+                "frames": 23437,
+                "f_hz": 523.251,
+                "cents": 0.001
+              },
+              {
+                "entry": 47,
+                "note": "A4",
+                "t_s": 12.2743,
+                "frames": 23438,
+                "f_hz": 440.0,
+                "cents": -0.001
+              },
+              {
+                "entry": 49,
+                "note": "E5",
+                "t_s": 12.7744,
+                "frames": 95553,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 51,
+                "note": "A5",
+                "t_s": 14.7744,
+                "frames": 35456,
+                "f_hz": 879.999,
+                "cents": -0.001
+              },
+              {
+                "entry": 53,
+                "note": "G5",
+                "t_s": 15.5243,
+                "frames": 11419,
+                "f_hz": 783.991,
+                "cents": 0.0
+              },
+              {
+                "entry": 55,
+                "note": "F5",
+                "t_s": 15.7744,
+                "frames": 23437,
+                "f_hz": 698.457,
+                "cents": 0.002
+              },
+              {
+                "entry": 57,
+                "note": "E5",
+                "t_s": 16.2743,
+                "frames": 23438,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 59,
+                "note": "D5",
+                "t_s": 16.7744,
+                "frames": 23437,
+                "f_hz": 587.329,
+                "cents": -0.002
+              },
+              {
+                "entry": 61,
+                "note": "F5",
+                "t_s": 17.2743,
+                "frames": 23438,
+                "f_hz": 698.458,
+                "cents": 0.003
+              },
+              {
+                "entry": 63,
+                "note": "E5",
+                "t_s": 17.7744,
+                "frames": 47475,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 65,
+                "note": "C5",
+                "t_s": 18.7743,
+                "frames": 12020,
+                "f_hz": 523.25,
+                "cents": -0.002
+              },
+              {
+                "entry": 66,
+                "note": "D5",
+                "t_s": 19.0243,
+                "frames": 12019,
+                "f_hz": 587.333,
+                "cents": 0.011
+              },
+              {
+                "entry": 67,
+                "note": "E5",
+                "t_s": 19.2743,
+                "frames": 12019,
+                "f_hz": 659.256,
+                "cents": 0.003
+              },
+              {
+                "entry": 68,
+                "note": "F5",
+                "t_s": 19.5243,
+                "frames": 11418,
+                "f_hz": 698.461,
+                "cents": 0.01
+              },
+              {
+                "entry": 70,
+                "note": "E5",
+                "t_s": 19.7743,
+                "frames": 23438,
+                "f_hz": 659.256,
+                "cents": 0.002
+              },
+              {
+                "entry": 72,
+                "note": "C5",
+                "t_s": 20.2743,
+                "frames": 23437,
+                "f_hz": 523.251,
+                "cents": 0.001
+              },
+              {
+                "entry": 74,
+                "note": "D5",
+                "t_s": 20.7743,
+                "frames": 23438,
+                "f_hz": 587.329,
+                "cents": -0.003
+              },
+              {
+                "entry": 76,
+                "note": "B4",
+                "t_s": 21.2743,
+                "frames": 23437,
+                "f_hz": 493.885,
+                "cents": 0.007
+              },
+              {
+                "entry": 78,
+                "note": "C5",
+                "t_s": 21.7743,
+                "frames": 47476,
+                "f_hz": 523.251,
+                "cents": 0.001
+              },
+              {
+                "entry": 80,
+                "note": "E5",
+                "t_s": 22.7743,
+                "frames": 23438,
+                "f_hz": 659.256,
+                "cents": 0.003
+              },
+              {
+                "entry": 82,
+                "note": "D5",
+                "t_s": 23.2743,
+                "frames": 23437,
+                "f_hz": 587.329,
+                "cents": -0.003
+              },
+              {
+                "entry": 84,
+                "note": "C5",
+                "t_s": 23.7743,
+                "frames": 23438,
+                "f_hz": 523.252,
+                "cents": 0.002
+              },
+              {
+                "entry": 86,
+                "note": "B4",
+                "t_s": 24.2743,
+                "frames": 23437,
+                "f_hz": 493.884,
+                "cents": 0.004
+              },
+              {
+                "entry": 88,
+                "note": "C5",
+                "t_s": 24.7743,
+                "frames": 12019,
+                "f_hz": 523.25,
+                "cents": -0.002
+              },
+              {
+                "entry": 89,
+                "note": "B4",
+                "t_s": 25.0243,
+                "frames": 12019,
+                "f_hz": 493.884,
+                "cents": 0.002
+              },
+              {
+                "entry": 90,
+                "note": "A4",
+                "t_s": 25.2743,
+                "frames": 12020,
+                "f_hz": 440.0,
+                "cents": -0.001
+              },
+              {
+                "entry": 91,
+                "note": "B4",
+                "t_s": 25.5243,
+                "frames": 11418,
+                "f_hz": 493.883,
+                "cents": 0.0
+              },
+              {
+                "entry": 93,
+                "note": "G#4",
+                "t_s": 25.7743,
+                "frames": 47476,
+                "f_hz": 415.304,
+                "cents": -0.003
+              },
+              {
+                "entry": 95,
+                "note": "A4",
+                "t_s": 26.7743,
+                "frames": 95553,
+                "f_hz": 440.0,
+                "cents": -0.001
+              },
+              {
+                "entry": 0,
+                "note": "A4",
+                "t_s": 28.7743,
+                "frames": 23437,
+                "f_hz": 440.0,
+                "cents": -0.001
+              },
+              {
+                "entry": 2,
+                "note": "C5",
+                "t_s": 29.2743,
+                "frames": 23438,
+                "f_hz": 523.252,
+                "cents": 0.002
+              },
+              {
+                "entry": 4,
+                "note": "E5",
+                "t_s": 29.7743,
+                "frames": 23437,
+                "f_hz": 659.256,
+                "cents": 0.003
+              },
+              {
+                "entry": 6,
+                "note": "D5",
+                "t_s": 30.2743,
+                "frames": 11419,
+                "f_hz": 587.328,
+                "cents": -0.003
+              },
+              {
+                "entry": 8,
+                "note": "C5",
+                "t_s": 30.5243,
+                "frames": 11418,
+                "f_hz": 523.253,
+                "cents": 0.006
+              },
+              {
+                "entry": 10,
+                "note": "B4",
+                "t_s": 30.7743,
+                "frames": 23437,
+                "f_hz": 493.885,
+                "cents": 0.005
+              },
+              {
+                "entry": 12,
+                "note": "G4",
+                "t_s": 31.2743,
+                "frames": 23438,
+                "f_hz": 391.995,
+                "cents": -0.002
+              },
+              {
+                "entry": 14,
+                "note": "A4",
+                "t_s": 31.7743,
+                "frames": 47476,
+                "f_hz": 440.0,
+                "cents": -0.001
+              },
+              {
+                "entry": 16,
+                "note": "C5",
+                "t_s": 32.7743,
+                "frames": 23437,
+                "f_hz": 523.251,
+                "cents": 0.001
+              },
+              {
+                "entry": 18,
+                "note": "D5",
+                "t_s": 33.2743,
+                "frames": 23438,
+                "f_hz": 587.329,
+                "cents": -0.001
+              }
+            ],
+            "table_vs_beat_worst_us": 9.6,
+            "table_vs_beat_bound_us": 10.4,
+            "onset_wall_vs_beat_grid_worst_us": 10.039,
+            "dmx_glitches_dropped": 50,
+            "dmx": {
+              "frames_whole": 16942,
+              "frames_cut": 1,
+              "lead_slots_before_first_break": 8,
+              "release_low_at_s": 33.831727,
+              "glitches": 0,
+              "quantum_ns": 50.0,
+              "quantisation": "BREAK / MAB minima less one sample (the analyser's quantum); edges within 1 sample + E1.11's 80 ns",
+              "break_us": [
+                99.95,
+                100.0
+              ],
+              "mab_us": [
+                12.95,
+                13.05
+              ],
+              "slots_per_frame": [
+                41
+              ],
+              "channels": [
+                110,
+                255,
+                0,
+                255,
+                0,
+                0,
+                0
+              ],
+              "break_to_break_us": [
+                1996.75,
+                1996.793,
+                1996.85
+              ],
+              "break_to_break_want_us": 1996.8,
+              "break_to_break_tol_samples": 5.99,
+              "bit_us_measured": 3.99978,
+              "edge_dev_max_ns": 52.0,
+              "break_us_design": 100.0,
+              "mab_us_design": 13.0,
+              "latch_offset_frames_ok": [
+                -11,
+                -11
+              ],
+              "light_changes": 113,
+              "delay_ms": [
+                0.59,
+                1.667,
+                2.566
+              ],
+              "delay_window_ms": 2.465,
+              "frames_judged": 16942
+            }
+          }
+        ],
+        "verdict": "FAIL",
+        "note": "12-22: the finale (the video take stream_capture_122843.dsl, sha a1e7ed36) judged by judge_melody under Nathan's 12-22 blip ruling (AV_GLITCH_SAMPLES, av_melody key). Tone bit-exact vs the song sent (0 of 1,626,530 frames differ, the wrap included); every DMX scene right at one constant latch offset (-11 I2S frames). RED FINDING (no bound widened): 8 of 113 light changes, all into BLACK (a rest), are seen 2.483-2.566 ms after their entry's start on the wire, against run_glue_song's LIGHT_MS window of 2.465 ms (one loop + BREAK + MAB + 8 slots). The measured constant latch offset is 11 frames (228.8 us) where that window allows BREAK + MAB (113 us): worst case one loop + 228.8 us + 8 slots = 2.581 ms, which holds all 113. Whether the window should carry the measured pipeline offset is a ruling, not made here."
+      }
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote) -- fpga/host/capture_judge.py"
+}

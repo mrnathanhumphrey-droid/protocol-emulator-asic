@@ -1580,7 +1580,9 @@ def dmx_check(sr, dec, want, period_cyc=None, min_frames=2, last_whole_ok=True):
         if f["stop_bad"] or f["stop2_bad"]:
             p.append("%s: stop bit 0 at slots %s / 2nd stop at %s" % (tag, f["stop_bad"][:4], f["stop2_bad"][:4]))
         got = f["slots"]
-        if not f["cut"]:
+        if want is None:
+            pass                                   # (12-22) the caller judges the content (av_melody)
+        elif not f["cut"]:
             if got != want:
                 k = next((j for j in range(min(len(got), len(want))) if got[j] != want[j]), min(len(got), len(want)))
                 p.append("%s: %d slots read (want %d)%s" % (tag, len(got), len(want), "" if k >= min(len(got), len(want))
@@ -1974,24 +1976,31 @@ def av_step(cfg):
 _I2S_CACHE = {}
 #: (2026-12-22, NATHAN'S RULING: "ya ignore the blips. in this case we solely care about the output.") pulses
 #: of <= 2 SAMPLES (50 / 100 ns at 20 MHz) on the AV probes (BCK / SD / WS via the streamed WS fill; DMX via
-#: deglitch) are dropped before the AV judge sees them. THE EVIDENCE (the A-minor take, 12-22 00:44,
+#: deglitch) are dropped before the AV judge sees them; the finale (av_melody) fills BCK and SD as well
+#: (read_dsl_i2s fill_all). THE EVIDENCE (the A-minor take, 12-22 00:44,
 #: stream_capture_004415): 450 one-sample highs on WS (AA20), 444 of them within 2 samples of a DMX (AB18)
 #: edge -- probe / breadboard coupling from the DMX line, not the chip: the chip's WS is a LEVEL op and
 #: cannot make a 50 ns pulse; and 31 one-sample pulses on DMX itself. APPLIES TO the 20 MHz AV stream
 #: captures ONLY (the rule's `sr`): any other sample rate is judged unfiltered. A pulse of 3 samples or more
 #: is NOT dropped (the selftest's must-fire: a 3-sample WS glitch on a BCK rise goes RED). The counts go
 #: into the record (ws_short_pulses_whole_stream, dmx_glitches_dropped).
-AV_GLITCH_SAMPLES = {"am": dict(samples=2, sr=20e6)}
+#: (2026-12-22) THE SAME RULING, extended to THE FINALE (av_melody, HW-SB6, its 20 MHz stream): the probe
+#: leads were re-routed (DMX away from WS) and the raw counts were still 56 WS / 5 SD / 50 DMX pulses of 1-2
+#: samples, every bad word on a DMX rising edge (1-sample spikes on SD and WS on the same sample): the same
+#: coupling. Nothing wider: same 2 samples, same 20 MHz only; the raw counts go into the record.
+AV_GLITCH_SAMPLES = {"am": dict(samples=2, sr=20e6), "av_melody": dict(samples=2, sr=20e6)}
 
 
-def read_dsl_i2s(path, pbck, psd, pws, ws_glitch=0):
+def read_dsl_i2s(path, pbck, psd, pws, ws_glitch=0, fill_all=False):
     """STREAMED I2S: per .dsl block, BCK's rises -> SD and WS sampled there; words assembled across
     blocks: a word starts at the rise where WS changes, its 16 bits are the 16 rises after it (MSB
     first, I2S: WS one bit before the MSB). -> (sr, n, dict(t = the WS-change rise's sample, ch = WS
     (0 left), nb = rises to the next WS change, val = the 16-bit word, -1 if nb != 16)). Only the
-    words are kept (~10 bytes each): a 40 s stream at 20 MHz is ~4 M words, never the 120 M BCK edges"""
+    words are kept (~10 bytes each): a 40 s stream at 20 MHz is ~4 M words, never the 120 M BCK edges.
+    (12-22, a2/glue-repeat) every probe's short highs / lows (<= 2 samples) are also counted RAW
+    (raw_short); fill_all (the finale, av_melody): under the ruling BCK and SD are filled too, not WS alone"""
     st = os.stat(path)
-    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns, pbck, psd, pws, ws_glitch)
+    key = (os.path.abspath(path), st.st_size, st.st_mtime_ns, pbck, psd, pws, ws_glitch, fill_all)
     if key in _I2S_CACHE:
         return _I2S_CACHE[key]
     z = zipfile.ZipFile(path)
@@ -2003,17 +2012,28 @@ def read_dsl_i2s(path, pbck, psd, pws, ws_glitch=0):
     ct, cs, cw = np.zeros(0, np.int64), np.zeros(0, np.uint8), np.zeros(0, np.uint8)
     out_t, out_ch, out_nb, out_v = [], [], [], []
     base, prev, nglitch = 0, None, 0
+    raw = dict(BCK=0, SD=0, WS=0)
     for b in range(h["nblk"]):
-        rd = lambda pr: np.unpackbits(np.frombuffer(z.read("L-%d/%d" % (pr, b)), np.uint8), bitorder="little")
-        k = rd(pbck)
+        def rd(pr, name, fill):
+            x = np.unpackbits(np.frombuffer(z.read("L-%d/%d" % (pr, b)), np.uint8), bitorder="little")
+            # (12-22) every probe's short highs / lows (<= 2 samples) counted RAW; filled only under the ruling
+            dx = np.nonzero(np.diff(x))[0]
+            if len(dx) > 1:
+                sh = np.nonzero(np.diff(dx) <= max(2, ws_glitch))[0]
+                raw[name] += int((np.diff(dx)[sh] <= 2).sum())
+                if fill and ws_glitch:
+                    for i in sh:
+                        x[dx[i] + 1:dx[i + 1] + 1] = x[dx[i]]
+            return x
+        k = rd(pbck, "BCK", fill_all)
         r = np.nonzero((k[1:] == 1) & (k[:-1] == 0))[0] + 1
         if prev == 0 and k[0] == 1:
             r = np.concatenate(([0], r))
         prev = int(k[-1])
         nb_ = len(k)
         del k
-        s = rd(psd)[r]
-        wf = rd(pws)
+        s = rd(psd, "SD", fill_all)[r]
+        wf = rd(pws, "WS", False)
         # WS's short highs / lows counted (and, only under a ruling, filled): runs of <= ws_glitch_n samples
         dw = np.nonzero(np.diff(wf))[0]
         if len(dw) > 1:
@@ -2046,7 +2066,8 @@ def read_dsl_i2s(path, pbck, psd, pws, ws_glitch=0):
         ct, cs, cw = ct[keep:], cs[keep:], cw[keep:]
     cat = lambda xs, dt: np.concatenate(xs) if xs else np.zeros(0, dt)
     res = (h["sr"], base, dict(t=cat(out_t, np.int64), ch=cat(out_ch, np.int8), nb=cat(out_nb, np.int32),
-                                val=cat(out_v, np.int32), ws_glitches=nglitch, ws_glitch_filled=ws_glitch))
+                                val=cat(out_v, np.int32), ws_glitches=nglitch, raw_short=raw,
+                                ws_glitch_filled=ws_glitch))
     _I2S_CACHE[key] = res
     return res
 
@@ -2219,6 +2240,341 @@ def judge_av(cap, cfg, pmap, quiet=False, window=None):
     return dict(base, bursts=[out], verdict="PASS" if not p else "FAIL")
 
 
+# ------------------------------------------------------------------ (12-22) THE FINALE: av_melody, streamed
+#: (a2/glue-repeat, HW-SB6) the 30 s A-minor melody with the note-by-note light show: ONE run, ONE
+#: stream. The expectation is THE SONG THE RUN SENT (the config's song.hex, the 'M' payload: its sha256 ==
+#: the record's song_sha256), cross-checked against the model that generated it (bench_progs.AvMelody
+#: .payload(.song())) and judged by fpga/sim/run_glue_song.judge_song's semantics: a phase-accumulator
+#: square at AMP (bit 23 of acc: -AMP, else +AMP; a REST entry 0), acc += inc once per I2S frame,
+#: entries frame-exact, the table WRAPS after its last entry; the scene latched at each DMX start code.
+MELODY_PROGS = ("av_melody",)
+MELODY_CENTS = 0.5                     # run_glue_song.CENTS_TOL["full"]: the edge-fit pitch vs the note
+MELODY_LAT_RANGE = 400                 # frames searched for the DMX latch's constant offset
+
+
+def is_melody(cfg):
+    return cfg.get("program") in MELODY_PROGS
+
+
+def melody_expect(cfg):
+    """-> (amp, scenes, entries [dict(rest, scene, inc, dur, note, f, beat0, light, frame0)], claim dict,
+    problems). The entries are song.hex's; note / f / beat / light come from AvMelody.song() when its
+    payload is byte-identical (else a problem). cfg['_melody_override'] (selftest / a must-fire): a
+    function(entries) -> entries applied to the EXPECTATION only"""
+    import bench_progs as BP
+    M = BP.AvMelody
+    sp = os.path.join(os.path.dirname(os.path.abspath(cfg["_config_path"])), cfg.get("song") or "song.hex")
+    with open(sp, encoding="ascii") as fh:
+        pay = [int(x, 16) for x in fh.read().split()]
+    p = []
+    amp, ns = (pay[0] << 8) | pay[1], pay[2]
+    scenes = [pay[3 + 16 * s: 3 + 16 * s + 16] for s in range(ns)]
+    k = 3 + 16 * ns
+    ne = (pay[k] << 8) | pay[k + 1]
+    ents = []
+    for i in range(ne):
+        e = pay[k + 2 + 8 * i: k + 10 + 8 * i]
+        ents.append(dict(rest=e[0] & 1, scene=e[1] & 15, inc=(e[2] << 16) | (e[3] << 8) | e[4], dur=(e[5] << 16) | (e[6] << 8) | e[7]))
+    claim = dict(song=rel(sp, repo_root(sp)), song_payload_sha256=hashlib.sha256(bytes(pay)).hexdigest(),
+                 entries=ne, scenes=ns, amp="%04X" % amp, period_frames=sum(e["dur"] for e in ents))
+    rec = cfg.get("_record") or {}
+    if rec.get("song_sha256") and rec["song_sha256"] != claim["song_payload_sha256"]:
+        p.append("song.hex's payload sha256 %s... is not the run's song_sha256 %s..." % (claim["song_payload_sha256"][:12], rec["song_sha256"][:12]))
+    model = cfg.get("_melody_model") or M.song()            # (selftest: its own short song)
+    if cfg.get("_melody_model"):
+        claim["model"] = "the selftest's table"
+    if M.payload(model) != pay:
+        p.append("song.hex is not AvMelody.payload(AvMelody.song()): the model and the file differ")
+        claim["model_matches_song_hex"] = False
+    else:
+        claim["model_matches_song_hex"] = True
+        for e, m in zip(ents, model):
+            e.update(note=m["note"], f=m["f"], beat0=m["beat0"], light=m["light"], frame0=m["frame0"], slur=m["slur"])
+    if cfg.get("_melody_override"):
+        ents = cfg["_melody_override"](ents)
+        claim["expectation_overridden"] = True
+    return amp, scenes, ents, claim, p
+
+
+def judge_melody(cap, cfg, pmap, quiet=False, window=None):
+    """(12-22) THE FINALE (av_melody): one run's I2S (streamed: read_dsl_i2s) and DMX against the song
+    the run sent (melody_expect):
+      ALIGNMENT: the capture opens mid-run, so the song's frame 0 is found from the REST entries (runs
+        of 0 frames, each exactly its entry's dur): one offset must place every captured rest on a
+        rest of the table (mod the period: the wrap); the frames must run without a gap (416 +- 1
+        samples apart at 20 MHz);
+      BIT-EXACT TONE: acc's start value solved from the square's edges (each edge pins it to an
+        interval; they must all intersect), then EVERY frame predicted (0 / +AMP / -AMP, L == R) and
+        compared: 0 mismatches -- every pitch, every boundary (slurred ones too) and the wrap at once;
+        each tone entry's edge-fit pitch within MELODY_CENTS of its note (run_glue_song.pitch);
+        every note's table frame within half a frame of its beat (the table), its wire time vs the
+        beat grid reported (the clock's ppm grows it over 30 s);
+      THE LIGHT: every whole DMX frame start code 0, slots 8-40 0, channels == a scene; ONE constant
+        latch offset (I2S frames, searched over +-MELODY_LAT_RANGE) must make every frame's scene ==
+        the entry playing at its latch; each light change seen (end of slot 7) within 0..LIGHT_MS of
+        its entry's start on the wire; BREAK / MAB at the design's 100 / 13 us (+- 2 samples) and
+        E1.11's minima, break-to-break == one loop (119,808 cycles);
+      fS within clock.SOURCE_PPM of 60 MHz / 1248.
+    Nathan's 12-22 blip ruling (AV_GLITCH_SAMPLES) applies; the raw short-pulse counts are reported."""
+    import bench_progs as BP
+    import clock
+    M = BP.AvMelody
+    FR = M.FRAME
+    fs_d = M.fs()
+    h = dsl_header(zipfile.ZipFile(cap))
+    sr = h["sr"]
+    base = dict(samplerate_hz=sr, samples=h["total"], probes={str(k): v for k, v in pmap.items()})
+    pins = {k: _pin(cfg, v, ("PP",)) for k, v in AV_PINS.items()}
+    prb = {pin: pr for pr, pin in pmap.items()}
+    miss = ["%s (chip %d, board pin %s) has no probe" % (k, AV_PINS[k], b) for k, b in pins.items() if b not in prb]
+    if miss:
+        return dict(base, bursts=[dict(problems=miss)], verdict="FAIL")
+    amp, scenes, ents, claim, p = melody_expect(cfg)
+    rule = next((v for k, v in AV_GLITCH_SAMPLES.items() if cfg["program"].startswith(k)), None)
+    gl = rule["samples"] if rule and sr == rule["sr"] else 0
+    sr, n, wd = read_dsl_i2s(cap, prb[pins["BCK"]], prb[pins["SD"]], prb[pins["WS"]], ws_glitch=gl, fill_all=True)
+    a0, b0 = window if window else (0, n)
+    sel = (wd["t"] >= a0) & (wd["t"] <= b0)
+    t, ch, nb, val = wd["t"][sel], wd["ch"][sel], wd["nb"][sel], wd["val"][sel]
+    det = dict(claim=claim, glitch_filter_samples=gl or None,
+               glitch_note=("pulses <= %d samples dropped on BCK / SD / WS / DMX: Nathan's ruling 2026-12-22 "
+                            "(AV_GLITCH_SAMPLES)" % gl) if gl else "no filter",
+               raw_short_pulses=dict(wd["raw_short"]), words=int(len(t)))
+    li = np.nonzero(ch[:-1] == 0)[0]
+    li = li[ch[li + 1] == 1]
+    L = val[li].astype(np.int64)
+    R = val[li + 1].astype(np.int64)
+    tf = t[li]
+    sg = lambda x: np.where(x >= 0x8000, x - 0x10000, x)
+    L, R = sg(L), sg(R)
+    nfr = len(L)
+    det["frames"] = int(nfr)
+    if nfr < 1000:
+        p.append("%d I2S frames, want >= 1000" % nfr)
+        return dict(base, bursts=[dict(problems=p, **det)], verdict="FAIL")
+    sp = np.diff(tf)
+    q = FR * sr / CHIP_HZ
+    gaps = np.nonzero(np.abs(sp - q) > 1.5 + clock.SOURCE_PPM["fpga"] * 1e-6 * q)[0]
+    det["frame_spacing_samples"] = dict(zip(*[x.tolist() for x in np.unique(sp, return_counts=True)])) if len(np.unique(sp)) < 12 else "varied"
+    if len(gaps):
+        p.append("%d frame gap(s) (a frame not 416 +- 1 samples after the last), first at %.4f s" % (len(gaps), tf[gaps[0]] / sr))
+    span = float(tf[-1] - tf[0])
+    fs_m = (nfr - 1) / span * sr
+    det.update(fs_measured_hz=round(fs_m, 3), fs_design_hz=round(fs_d, 3), fs_ppm=round((fs_m / fs_d - 1) * 1e6, 2),
+               timebase_caveat=CLOCK_TIMEBASE)
+    if abs(fs_m / fs_d - 1) * 1e6 > clock.SOURCE_PPM["fpga"]:
+        p.append("fS %+.1f ppm from the design" % ((fs_m / fs_d - 1) * 1e6))
+    # ---- ALIGNMENT by the rests
+    per = sum(e["dur"] for e in ents)
+    starts = np.cumsum([0] + [e["dur"] for e in ents])[:-1]
+    z = np.concatenate(([0], (L == 0).astype(np.int8), [0]))
+    dz = np.diff(z)
+    rs, re_ = np.nonzero(dz == 1)[0], np.nonzero(dz == -1)[0]
+    inner = [(int(a), int(b - a)) for a, b in zip(rs, re_) if a > 0 and b < nfr]
+    mrest = {int(starts[i]): e["dur"] for i, e in enumerate(ents) if e["rest"]}
+    off, best = None, -1
+    if inner:
+        a, ln = inner[0]
+        for ms, md in mrest.items():
+            if md != ln:
+                continue
+            o = (ms - a) % per
+            sc = sum(1 for x, l in inner if mrest.get((x + o) % per) == l)
+            if sc > best:
+                off, best = o, sc
+    det["rests_seen"] = len(inner)
+    if off is None or best != len(inner):
+        p.append("no song offset places all %d captured rests on the table's rests (best %d)" % (len(inner), best))
+        return dict(base, bursts=[dict(problems=p, **det)], verdict="FAIL")
+    sf = (np.arange(nfr) + off) % per                       # each captured frame's song frame
+    eix = np.searchsorted(starts, sf, side="right") - 1       # the entry playing
+    wraps = np.nonzero(np.diff(sf) < 0)[0] + 1
+    det.update(song_offset_frames=int(off), first_song_frame=int(sf[0]),
+               wraps_at_s=[round(float(tf[w]) / sr, 4) for w in wraps], wrap_count=int(len(wraps)))
+    # ---- BIT-EXACT: inc per frame, S_k = sum of incs before frame k, acc_k = A + S_k (mod 2^24)
+    inc = np.array([e["inc"] for e in ents], np.int64)[eix]
+    rest = np.array([e["rest"] for e in ents], bool)[eix]
+    S = np.concatenate(([0], np.cumsum(inc)[:-1]))
+    bit = lambda a: ((a + S) >> 23) & 1                       # 1: -AMP
+    want_sign = None
+    tone = ~rest
+    obs = np.where(L > 0, 0, 1)
+    # A from the edges: between frames k-1 and k (both tone) the observed bit changes iff acc crossed a
+    # multiple of 2^23; A in [m 2^23 - S_k, m 2^23 - S_{k-1}) for that m -- intersect them all
+    lo, hi = -(1 << 24), 1 << 24                # two periods of A: an interval never splits at the wrap
+    ed_k = np.nonzero(tone[1:] & tone[:-1] & (obs[1:] != obs[:-1]))[0] + 1
+    for k in ed_k.tolist():
+        best_iv = None
+        for m in range(int((lo + S[k - 1]) >> 23), int((hi + S[k]) >> 23) + 2):
+            if ((m & 1) == 1) != (obs[k] == 1):
+                continue                                      # crossing m 2^23 sets bit 23 to m's parity
+            iv = (max(lo, (m << 23) - int(S[k])), min(hi, (m << 23) - int(S[k - 1])))
+            if iv[0] < iv[1]:
+                best_iv = iv
+                break
+        if best_iv is None:
+            lo, hi = 1, 0
+            break
+        lo, hi = best_iv
+    det["acc_start_interval"] = [int(lo), int(hi)]
+    if lo >= hi:
+        p.append("no accumulator start fits the square's edges: the tone is not the table's")
+        mism = None
+    else:
+        A = (lo + hi) // 2
+        pred = np.where(rest, 0, np.where(bit(A) == 1, -amp, amp))
+        mm = np.nonzero((pred != L) | (pred != R))[0]
+        mism = int(len(mm))
+        det["bit_exact_mismatches"] = mism
+        if mism:
+            k = int(mm[0])
+            p.append("%d frame(s) differ from the model (bit-exact), the first at %.4f s: song frame %d (entry %d) want %d got L %d R %d"
+                     % (mism, tf[k] / sr, sf[k], eix[k], pred[k], L[k], R[k]))
+    # ---- per tone entry: pitch by the edge fit (run_glue_song.pitch), every one wholly in the capture
+    notes, worst_c, worst_beat_us, worst_wall_us = [], 0.0, 0.0, 0.0
+    fpb = fs_d * 60.0 / M.BPM
+    bnd = np.nonzero(np.diff(eix) != 0)[0] + 1
+    segs = list(zip(np.concatenate(([0], bnd)).tolist(), np.concatenate((bnd, [nfr])).tolist()))
+    for s0, s1 in segs[1:-1]:                                 # whole entries only
+        e = ents[int(eix[s0])]
+        if e["rest"]:
+            continue
+        lv = L[s0:s1]
+        s = np.sign(lv)
+        edg = np.flatnonzero(s[1:] != s[:-1]) + 1
+        if len(edg) < 3:
+            p.append("entry %d (%s at %.3f s): %d edges" % (eix[s0], e.get("note"), tf[s0] / sr, len(edg)))
+            continue
+        half = np.polyfit(np.arange(len(edg)), edg.astype(float), 1)[0]
+        f = fs_d / (2 * half)
+        c = 1200 * np.log2(f / e["f"]) if e.get("f") else None
+        b_err = ((e["frame0"] if "frame0" in e else int(starts[eix[s0]])) - e["beat0"] * fpb) / fs_d * 1e6 if "beat0" in e else None
+        notes.append(dict(entry=int(eix[s0]), note=e.get("note"), t_s=round(float(tf[s0]) / sr, 4), frames=int(s1 - s0),
+                          f_hz=round(float(f), 3), cents=None if c is None else round(float(c), 3)))
+        if c is None or abs(c) > MELODY_CENTS:
+            p.append("entry %d (%s at %.3f s): %s cents from the note (tol %g)" % (eix[s0], e.get("note"), tf[s0] / sr,
+                                                                                None if c is None else round(float(c), 2), MELODY_CENTS))
+        else:
+            worst_c = max(worst_c, abs(float(c)))
+        if b_err is not None:
+            worst_beat_us = max(worst_beat_us, abs(b_err))
+    # wire time of each pass's song frame 0 (extrapolated at the measured fS) vs every onset's wire time
+    t0p = tf[0] / sr - sf[0] / fs_m
+    for s0, s1 in segs[1:]:
+        e = ents[int(eix[s0])]
+        if e["rest"] or "beat0" not in e:
+            continue
+        pas = (int(s0) + off) // per
+        beat_t = t0p + pas * per / fs_m + e["beat0"] * 60.0 / M.BPM * fs_d / fs_m
+        worst_wall_us = max(worst_wall_us, abs(float(tf[s0]) / sr - beat_t) * 1e6)
+    bound_us = 0.5 * FR / CHIP_HZ * 1e6 + 1e-6
+    det.update(notes_judged=len(notes), worst_cents=round(worst_c, 4), notes=notes,
+               table_vs_beat_worst_us=round(worst_beat_us, 3), table_vs_beat_bound_us=round(bound_us, 3),
+               onset_wall_vs_beat_grid_worst_us=round(worst_wall_us, 3))
+    if worst_beat_us > bound_us:
+        p.append("a note's table frame is %.2f us off its beat (> half a frame)" % worst_beat_us)
+    if worst_wall_us > bound_us + 2 * 1e6 / sr:
+        p.append("an onset is %.2f us off the beat grid on the wire (> half a frame + 2 samples)" % worst_wall_us)
+    # ---- THE LIGHT
+    sr2, edd, n2 = read_dsl_cached(cap, [prb[pins["DMX"]]])
+    e, l0 = edd[prb[pins["DMX"]]]
+    ee = np.asarray(e, np.int64)
+    w = np.diff(ee[(ee >= a0) & (ee <= b0)])
+    det["raw_short_pulses"]["DMX"] = int((w <= 2).sum())
+    if gl:
+        e, ndg = deglitch(e, gl + 1)
+        det["dmx_glitches_dropped"] = ndg
+    dec = dmx_frames(e, l0, a0, b0, n2, sr)
+    pd, dd = dmx_check(sr, dec, None, period_cyc=M.PERIOD)
+    p += ["DMX: " + x for x in pd]
+    fr = [f for f in dec["frames"] if not f["cut"]]
+    brk_us = [f["break_us"] for f in fr]
+    mab_us = [f["mab_us"] for f in fr if f["mab_us"] is not None]
+    q_us = 2e6 / sr
+    dd.update(break_us_design=M.BREAK / CHIP_HZ * 1e6, mab_us_design=M.MAB / CHIP_HZ * 1e6)
+    if brk_us and max(abs(x - M.BREAK / CHIP_HZ * 1e6) for x in brk_us) > q_us:
+        p.append("DMX: BREAK %s us, the design's %.1f (+- 2 samples)" % ([min(brk_us), max(brk_us)], M.BREAK / CHIP_HZ * 1e6))
+    if mab_us and max(abs(x - M.MAB / CHIP_HZ * 1e6) for x in mab_us) > q_us:
+        p.append("DMX: MAB %s us, the design's %.1f (+- 2 samples)" % ([min(mab_us), max(mab_us)], M.MAB / CHIP_HZ * 1e6))
+    names = list(BP.GLUE_LIGHTS)
+    scene_of = {tuple(sc[:7]): i for i, sc in enumerate(scenes)}
+    got, ftime = [], []
+    for j, f in enumerate(fr):
+        s = f["slots"]
+        if len(s) != AV_NSLOT or s[0] != 0 or any(s[8:]):
+            p.append("DMX frame at %.4f s: %d slots, start %s, slots 8-40 %s" % (f["brk"] / sr, len(s), s[:1].hex(), "0" if not any(s[8:]) else "NOT 0"))
+            got.append(None)
+        else:
+            sc = scene_of.get(tuple(s[1:8]))
+            if sc is None:
+                p.append("DMX frame at %.4f s: channels %s are no scene of the table" % (f["brk"] / sr, list(s[1:8])))
+            got.append(sc)
+        ftime.append(f["brk"])
+    ftime = np.array(ftime, np.int64)
+    # the I2S frame on the wire at each DMX frame's start code (slot 0 = BREAK + MAB after the break)
+    slot0 = ftime + int(round((M.BREAK + M.MAB) / CHIP_HZ * sr))
+    fi = np.clip(np.searchsorted(tf, slot0, side="right") - 1, 0, nfr - 1)
+    escene = np.array([e["scene"] for e in ents], np.int64)
+    good_c = []
+    for c in range(-MELODY_LAT_RANGE, MELODY_LAT_RANGE + 1):
+        k = fi + c
+        ok = (k >= 0) & (k < nfr)
+        wsc = escene[eix[np.clip(k, 0, nfr - 1)]]
+        if all((g is None) or (not o) or g == x for g, o, x in zip(got, ok.tolist(), wsc.tolist())):
+            good_c.append(c)
+    dd["latch_offset_frames_ok"] = [min(good_c), max(good_c)] if good_c else None
+    if not good_c:
+        # the best offset, for the report
+        def nbad(c):
+            k = np.clip(fi + c, 0, nfr - 1)
+            return sum(1 for g, x in zip(got, escene[eix[k]].tolist()) if g is not None and g != x)
+        cb = min(range(-MELODY_LAT_RANGE, MELODY_LAT_RANGE + 1, 4), key=nbad)
+        p.append("no constant latch offset makes every DMX frame's scene the playing entry's (best %+d frames: %d wrong)" % (cb, nbad(cb)))
+    # light changes: wire time of the first frame with the new scene (end of slot 7) after its entry's start
+    slot_s = M.SLOT / CHIP_HZ
+    # (2026-12-22, Nathan's ruling: "yes rule it to include the measured glue delay yes the honest fix") the
+    # window = one loop + the glue's measured pipeline delay (AvMelody.GLUE_DELAY_FRAMES = 11 I2S frames,
+    # constant over all 16,942 frames of take 1) + 8 slots = 2.581 ms (bench_progs.AvMelody.light_window_cycles;
+    # run_glue_song.LIGHT_MS is the same). The old one (one loop + BREAK + MAB + 8 slots, 2.465 ms) omitted the
+    # delay: 8 of 113 changes, all into black, at 2.483-2.566 ms. And the delay itself must hold: the capture's
+    # constant latch offset must admit -GLUE_DELAY_FRAMES
+    lightms = M.light_window_cycles() / CHIP_HZ * 1e3
+    if good_c and not good_c[0] <= -M.GLUE_DELAY_FRAMES <= good_c[-1]:
+        p.append("the latch offset %s frames does not admit the glue's measured delay (-%d frames)" % ([good_c[0], good_c[-1]], M.GLUE_DELAY_FRAMES))
+    delays = []
+    for j in range(1, len(got)):
+        if got[j] is None or got[j - 1] is None or got[j] == got[j - 1]:
+            continue
+        # the entry start: the latched frame (the latch offset's middle), back to the start of its entry,
+        # and further back over entries of the same scene (the light changed at the first)
+        cm = (good_c[0] + good_c[-1]) // 2 if good_c else 0
+        kk = int(np.clip(fi[j] + cm, 0, nfr - 1))
+        ei = int(eix[kk])
+        k = kk - int(sf[kk] - starts[ei])
+        while escene[(ei - 1) % len(ents)] == got[j] and k > 0:
+            ei = (ei - 1) % len(ents)
+            k -= ents[ei]["dur"]
+        k = max(k, 0)
+        seen = ftime[j] / sr + (M.BREAK + M.MAB) / CHIP_HZ + 8 * slot_s
+        d_ms = (seen - tf[k] / sr) * 1e3
+        delays.append(d_ms)
+        if not 0 <= d_ms <= lightms:
+            p.append("light %s (DMX frame at %.4f s) seen %.3f ms after its entry's start (window 0..%.3f)"
+                     % (names[got[j]] if got[j] < len(names) else got[j], ftime[j] / sr, d_ms, lightms))
+    dd.update(glue_delay_frames=M.GLUE_DELAY_FRAMES,
+              light_window_basis="one loop + GLUE_DELAY_FRAMES x 1248 + 8 slots (Nathan's ruling 2026-12-22)")
+    dd.update(light_changes=len(delays), delay_ms=[round(min(delays), 3), round(float(np.mean(delays)), 3), round(max(delays), 3)] if delays else None,
+              delay_window_ms=round(lightms, 3), frames_judged=len(got))
+    det["dmx"] = dd
+    out = dict(t_ms=round(a0 / sr * 1e3, 3), problems=p, **det)
+    if not quiet:
+        print("  av_melody: %d frames, fS %.3f Hz (%+.2f ppm), offset %d, wraps %s, bit-exact mismatches %s, %d notes "
+              "worst %.4f c; DMX %d frames, %d light changes, delay %s ms, BREAK %s MAB %s, latch ok %s; raw short %s; problems %s"
+              % (nfr, fs_m, det["fs_ppm"], off, det["wraps_at_s"], mism, len(notes), worst_c, len(got), len(delays),
+                 dd.get("delay_ms"), dd.get("break_us"), dd.get("mab_us"), dd.get("latch_offset_frames_ok"), det["raw_short_pulses"], p[:4] or "none"))
+    return dict(base, bursts=[out], verdict="PASS" if not p else "FAIL")
+
+
 # ------------------------------------------------------------------ (12-22) ONE STREAM, MANY RUNS (a take)
 #: a take (<video>\take_*.ps1): ONE DSView stream over several `bench.py run`s, one record each.
 #: THE SEGMENTATION: the program's activity (its edge judge's pins, or an AV step's I2S words) split
@@ -2384,7 +2740,7 @@ def judge_capture(cap, cfg, probes=None, quiet=False, window=None):
             pmap = dict(pmap)
             pmap[rpr] = rslot
             cfg = dict(cfg, _rx_probe=rpr)
-    if prog not in SPECS and prog not in EDGE_SPECS and prog != "clockout" and not is_av(cfg):
+    if prog not in SPECS and prog not in EDGE_SPECS and prog != "clockout" and not is_av(cfg) and not is_melody(cfg):
         h = dsl_header(zipfile.ZipFile(cap))
         return dict(samplerate_hz=h["sr"], samples=h["total"], probes={str(k): v for k, v in pmap.items()},
                     bursts=[], verdict=NO_JUDGE, note=NO_JUDGE_NOTE % prog)
@@ -2396,6 +2752,8 @@ def judge_capture(cap, cfg, probes=None, quiet=False, window=None):
             return judge_clockout(cap, cfg, pmap, quiet)
         if is_av(cfg):
             return judge_av(cap, cfg, pmap, quiet, window)
+        if is_melody(cfg):
+            return judge_melody(cap, cfg, pmap, quiet, window)
         if window is not None:
             sr, ed, n = read_dsl_cached(cap, list(pmap))
             ed = window_edges(ed, *window)
@@ -3663,6 +4021,111 @@ def _selftest_video(tmp):
         print("  take %s: %s%s" % (case, "matched 2/2" if ok else "REFUSED", "" if ok else " -- " + p[0]))
 
 
+def _selftest_melody(tmp):
+    """(12-22) THE FINALE's judge on a synthetic 20 MHz stream of a short song (AvMelody's encoding, 5 tones
+    + 2 rests, the stream opening mid-entry, 2+ passes so the table WRAPS, DMX one frame per 96 I2S frames,
+    the scene latched at slot 0): PASS; must-fires: a DETUNED note in the expectation (one tone's inc
+    +1 %) and a WRONG SCENE in the expectation -- both RED"""
+    import bench_progs as BP
+    M = BP.AvMelody
+    sr, F, BITC, lead = 20e6, 416, 13, 3000
+    fs = M.fs()
+    fpb = fs * 60.0 / M.BPM
+    names = list(BP.GLUE_LIGHTS)
+    spec = [("A4", 2400, 0, "A_full"), ("rest", 600, 1, "black"), ("C5", 2600, 0, "C_mid"), ("E5", 2500, 0, "E_full"),
+            ("rest", 600, 1, "black"), ("A5", 2300, 0, "A_mid"), ("G#4", 2700, 0, "G_full")]
+    model, f0 = [], 0
+    for nt, dur, rest, light in spec:
+        f = 0.0 if rest else M.freq(nt)
+        model.append(dict(rest=rest, scene=names.index(light), inc=0 if rest else M.inc(f), dur=dur, note=nt, f=f,
+                          beat0=f0 / fpb, beat1=(f0 + dur) / fpb, light=light, frame0=f0, slur=False))
+        f0 += dur
+    per = f0
+    pdir = os.path.join(tmp, "mprogs", "av_melody")
+    os.makedirs(pdir, exist_ok=True)
+    cfgp = os.path.join(pdir, "config.json")
+    write_json(cfgp, dict(program="av_melody", song="song.hex",
+                          table=[["PP", 9], ["PP", 10], ["PP", 11], ["OFF", 0], ["PP", 5]] + [["OFF", 0]] * 3))
+    with open(os.path.join(pdir, "song.hex"), "w", encoding="ascii", newline="\n") as fh:
+        fh.write("".join("%02x\n" % b for b in M.payload(model)))
+    # the waveform: frame k of the stream = song frame (k + off) mod per; acc += inc each frame. The DMX
+    # shows the entry `delay` frames before the frame on the wire at slot 0 (the glue's delay); `off` puts
+    # entry 1's end (A4 -> rest, into black) one frame after DMX frame 1's latch: the WORST phase, so the
+    # change is seen one loop later -- 2,569 us with the ruled 11 frames, 2,590 us with 12 (past 2,581)
+    def stream(delay):
+        fi1 = 96 * 1 + 8                                      # DMX frame 1's slot-0 frame on the wire
+        off = 2400 - (fi1 - delay + 1)
+        return off
+    return_paths = {}
+    for delay in (M.GLUE_DELAY_FRAMES, M.GLUE_DELAY_FRAMES + 1):
+        return_paths[delay] = _melody_stream(tmp, M, model, per, stream(delay), delay, sr, F, BITC, lead, names)
+    path = return_paths[M.GLUE_DELAY_FRAMES]
+    cfgp_ = cfgp
+
+    def detune(ents):
+        ents = [dict(e) for e in ents]
+        ents[2]["inc"] = int(ents[2]["inc"] * 1.01)
+        return ents
+
+    def wrong_scene(ents):
+        ents = [dict(e) for e in ents]
+        ents[3]["scene"] = names.index("D_full")
+        return ents
+    for case, pth, ov, ok, want in (("the song as sent (glue delay 11 frames)", path, None, True, None),
+                                    ("a detuned note in the expectation", path, detune, False, None),
+                                    ("a wrong scene in the expectation", path, wrong_scene, False, None),
+                                    ("a light change one frame past the window (glue delay 12)", return_paths[M.GLUE_DELAY_FRAMES + 1],
+                                     None, False, "seen")):
+        cfg = dict(json.load(open(cfgp_, encoding="utf-8")), _config_path=cfgp_, _melody_model=model)
+        if ov:
+            cfg["_melody_override"] = ov
+        r = judge_capture(pth, cfg, quiet=True)
+        b = r["bursts"][0]
+        assert (r["verdict"] == "PASS") == ok, (case, b["problems"])
+        hit = [x for x in b["problems"] if want and want in x]
+        assert want is None or hit, (case, "no light-window problem", b["problems"])
+        print("  av_melody %s: %s, %d frames, wraps %s, bit-exact mismatches %s, %d notes worst %s c, %d light changes, "
+              "delay max %s ms (window %.3f)%s"
+              % (case, r["verdict"], b.get("frames", 0), b.get("wrap_count"), b.get("bit_exact_mismatches"), b.get("notes_judged", 0),
+                 b.get("worst_cents"), (b.get("dmx") or {}).get("light_changes", 0), ((b.get("dmx") or {}).get("delay_ms") or [None] * 3)[2],
+                 M.light_window_cycles() / CHIP_HZ * 1e3, "" if ok else " -- " + (hit or b["problems"])[0][:90]))
+
+
+def _melody_stream(tmp, M, model, per, off, delay, sr, F, BITC, lead, names):
+    """the synthetic 20 MHz av_melody stream: song frame (k + off) on stream frame k, DMX latched `delay`
+    frames before its slot 0's frame"""
+    nfr = int(2.3 * per)
+    sfr = (np.arange(nfr) + off) % per
+    starts = np.cumsum([0] + [e["dur"] for e in model])[:-1]
+    ei = np.searchsorted(starts, sfr, side="right") - 1
+    inc = np.array([e["inc"] for e in model], np.int64)[ei]
+    acc = (12345 + np.concatenate(([0], np.cumsum(inc)[:-1]))) & 0xFFFFFF
+    rest = np.array([e["rest"] for e in model], bool)[ei]
+    v = np.where(rest, 0, np.where((acc >> 23) & 1, (-M.AMP) & 0xFFFF, M.AMP)).astype(np.int64)
+    words = np.repeat(v, 2)                                   # L, R
+    bits = ((words[:, None] >> np.arange(15, -1, -1)[None, :]) & 1).reshape(-1)
+    tb = lead + np.arange(len(bits)) * BITC
+    bck = np.sort(np.concatenate((tb + 7, tb + 13)))
+    sdc = np.nonzero(np.diff(np.concatenate(([0], bits))) != 0)[0]
+    sd = tb[sdc]
+    ws = lead + np.arange(1, len(words)) * 16 * BITC - BITC     # WS flips one bit before each word's MSB
+    nend = int(tb[-1] + 2000)
+    # DMX: break every 96 frames; the scene of the entry playing on the wire at slot 0
+    dsegs, t = [(1, lead + 3 * F)], lead + 3 * F
+    while t + 96 * F < nend - 4000:
+        slot0 = t + 2000 + 260
+        k = max(0, min(nfr - 1, (slot0 - lead) // F - delay))
+        ch = list(M.scenes()[model[int(ei[k])]["scene"]][:7])
+        body = [(0, 2000), (1, 260)]
+        for b in [0] + ch + [0] * (AV_NSLOT - 8):
+            body += [(0, 80)] + [((b >> j) & 1, 80) for j in range(8)] + [(1, 168)]
+        body.append((1, 96 * F - sum(d for _l, d in body)))
+        dsegs += body
+        t += 96 * F
+    de, dl0, _t = _levels_to_edges(dsegs)
+    return write_dsl(os.path.join(tmp, "mel%d.dsl" % delay), sr, [(bck, 0), (sd, 0), (ws, 0), (de, dl0)], nend, blk=1 << 21)
+
+
 def selftest():
     """the stored 10BASE-T capture (12-10), judged identically to eth_capture_judge's record; then
     synthetic captures for every edge judge, the streamed clockout (12 s), the record rule"""
@@ -3697,6 +4160,7 @@ def selftest():
         _selftest_record(tmp)
         _selftest_video(tmp)
         _selftest_backfill(tmp)
+        _selftest_melody(tmp)
     finally:
         os.chdir(cwd)
         shutil.rmtree(tmp, ignore_errors=True)

@@ -52,6 +52,10 @@ PUSH_CYC, FIRST_OFF, FEED_N = 14, 3, 1024
 #: (12-14) a LEVEL entry: the tag value that stands for flag bit 5 (`wire` ORs it into the flags
 #: byte), and the cycles it occupies in the schedule (pe_bench_core.v LVL_CYC)
 LVL, LVL_CYC = 0x20, 4
+#: (12-21) a SYN entry's flag (pe_bench_core 'F' bit 3, carried in the entry's tag like LVL): its
+#: byte is a SELECTOR, the pushed byte is the glue's content engine's (pe_bench_song). Accepted by
+#: the glue only after an 'M' song; the tag's low 2 bits stay the queue.
+SYN = 0x08
 OFF_MAX = (1 << 24) - 1
 ENTRY_BYTES = 5
 LOGGER = "fpga/sim/pushlog_mon.v"
@@ -415,6 +419,14 @@ def _programs():
         # one note's period a loop = one DMX frame; am_loose: the must-fire (the pitch wrong, DMX 255 / 255)
         **{n: av_entry(L, n) for n, L in BP.AM_SET.items()},
         "am_loose": av_entry(BP.AmLoose, "am_loose", image=lambda: BP.AmLoose.image(255, 255)),
+        # (12-21, a2/glue-repeat) THE MELODY: the AV demo's image, table and recorded schedule
+        # (av_record), every I2S push and DMX slots 0-7 turned into SYN entries for the glue's
+        # content engine; the song ('M') = bench_progs.AvMelody's 30 s piece + its light scenes
+        "av_melody": melody_entry(BP.AvMelody, "av_melody"),
+        # (12-22) THE MAB MUST-FIRE: the melody with the DMX MAB at 715 cycles (11.92 us < E1.11's 12):
+        # run_glue_song's MAB check must turn RED on it (exported to a scratch dir, never to the bench)
+        "av_melody_mab715": melody_entry(type("AvMelodyMab715", (BP.AvMelody,), dict(MAB=715)),
+                                         "av_melody_mab715"),
         # ESC / servo PWM LOOPED (bench_progs.ServoPwm): no host data; the feed is the mark (20 ms)
         "servo": dict(gen=BP.ServoPwm.GEN, name=BP.ServoPwm.NAME, image=BP.ServoPwm.image,
                       rx_only=BP.ServoPwm.PERIOD, loop_mark_only=True,
@@ -670,6 +682,58 @@ def av_entry(L, name, image=None):
                 bench_plus=[], loop=dict(n=len(L.TONE.feed()) + L.NSLOT, period=L.PERIOD, lag=0))
 
 
+#: (12-21) the content engine's selectors (pe_bench_song): an I2S frame's four pushes (L_hi, L_lo,
+#: R_hi, R_lo; bit 1 = the frame ends after it), the DMX start code (+ the scene latch), a channel
+MEL_I2S_SEL = (0x00, 0x01, 0x00, 0x03)
+MEL_DMX_START, MEL_DMX_CH = 0xC0, 0x80
+
+
+def melody_syn(L, entries, loop_point):
+    """(12-21) THE MELODY'S FEED: the AV schedule's entries with the SAME offsets, tags' queues and
+    loop point; every I2S push (queue 0) and DMX slots 0..len(CHANNELS) (queue 1) become SYN
+    entries whose byte is the content engine's selector, by the push's index in its queue (I2S
+    i % 4 -> MEL_I2S_SEL, DMX j % NSLOT: 0 -> start + latch, 1..7 -> channel 0..6); the other DMX
+    slots stay literal (00). CHECKED: the loop body holds whole I2S frames and whole DMX frames, so
+    pass n's entry has the same selector as pass 0's (the glue replays the body unchanged)."""
+    p = []
+    body = entries[loop_point:-1]
+    ni = sum(1 for _o, t, _b, _m in body if t == 0)
+    nd = sum(1 for _o, t, _b, _m in body if t == L.Q)
+    if ni % 4 or nd % L.NSLOT:
+        p.append("melody: the loop body holds %d I2S pushes / %d DMX pushes, not whole frames" % (ni, nd))
+    out, i, j = [], 0, 0
+    for off, tag, byte, mark in entries:
+        if mark:
+            out.append((off, tag, byte, mark))
+        elif tag == 0:
+            out.append((off, SYN | 0, MEL_I2S_SEL[i % 4], 0))
+            i += 1
+        elif tag == L.Q:
+            s = j % L.NSLOT
+            if s == 0:
+                out.append((off, SYN | L.Q, MEL_DMX_START, 0))
+            elif s <= len(L.CHANNELS):
+                out.append((off, SYN | L.Q, MEL_DMX_CH | (s - 1), 0))
+            else:
+                out.append((off, tag, 0x00, 0))
+            j += 1
+        else:
+            p.append("melody: entry at %d on queue %d" % (off, tag))
+            out.append((off, tag, byte, mark))
+    return out, p
+
+
+def melody_entry(L, name):
+    """(12-21) the melody's entry: AvDemo's table (I2S BCLK / SD / WS -> board 0 / 1 / 2, DMX TX
+    uio[5] -> AB18 (4), all PP), its recorded loop schedule, the bytes made SYN (melody_syn), and
+    the song: the 'M' payload of L.song() (exported as song.hex; 'G' bit 2)"""
+    return dict(gen=L.GEN, name=L.NAME, record=lambda tmp: av_record(L, tmp),
+                table=[tbyte(PP, 9), tbyte(PP, 10), tbyte(PP, 11), 0, tbyte(PP, L.TX), 0, 0, 0],
+                bench_plus=[], loop=dict(n=len(L.TONE.feed()) + L.NSLOT, period=L.PERIOD, lag=0),
+                syn=lambda entries, lp: melody_syn(L, entries, lp),
+                song=lambda: L.payload(L.song()))
+
+
 #: (B26, 12-15) programs REGISTERED AT RUN TIME: name -> entry. fpga/host/loop_ws2812.py registers the
 #: WS2812 program it builds from a sniff, then exports it through `fpga/host/bench.py export`'s own
 #: code (derive -> record on tb_t0), the path every bench program takes.
@@ -899,6 +963,7 @@ def problems(entries):
     prev_end = FIRST_OFF
     for i, (off, tag, byte, mark) in enumerate(entries):
         lvl = tag == LVL                 # a LEVEL entry (the glue's GEN, 12-14): byte = the level
+        syn = (tag & ~3) == SYN          # (12-21) a SYN entry: byte = the content engine's selector
         if not 0 <= off <= OFF_MAX:
             p.append("entry %d: offset %d outside 24 bits" % (i, off))
         if off < prev_end:
@@ -906,7 +971,8 @@ def problems(entries):
                      % (i, off, prev_end))
         if mark and i != len(entries) - 1:
             p.append("entry %d: a mark that is not the last entry" % i)
-        if not ((0 <= tag <= 3 and 0 <= byte <= 255) or (lvl and byte in (0, 1) and not mark)):
+        if not ((0 <= tag <= 3 and 0 <= byte <= 255) or (lvl and byte in (0, 1) and not mark)
+                or (syn and 0 <= byte <= 255 and not mark)):
             p.append("entry %d: tag %r / byte %r out of range" % (i, tag, byte))
         prev_end = off + (LVL_CYC if lvl else PUSH_CYC)
     return p
@@ -1162,8 +1228,13 @@ def derive(prog, tmp, vvp=None):
         extra.update(loop_period=period, loop_problems=lpp)
     else:
         entries = with_mark(lagged(pushes, P.get("lag", 0)), ncyc)
+    if P.get("syn"):
+        # (12-21) the content engine's entries: the same offsets, SYN bytes (melody_syn); the song
+        entries, synp = P["syn"](entries, loop_point)
+        extra.update(syn_problems=synp, song=P["song"]())
     slots, sp = data_slots(pushes, P)
-    sp += extra.get("loop_problems", []) + extra.get("extend_problems", []) + extra.get("record_problems", [])
+    sp += (extra.get("loop_problems", []) + extra.get("extend_problems", []) + extra.get("record_problems", [])
+           + extra.get("syn_problems", []))
     table = P["table"]
     if P.get("pace"):
         # EDGE-PACED: the time-paced schedule is kept (`entries_time`, the must-fire's old feed)

@@ -1709,6 +1709,158 @@ AM_SET = {"am%02d_%s_%s" % (k + 1, nt.lower(), lt): _am_step(nt, lt) for k, (nt,
 AmLoose = _am_step("A4", "jump", n=110)
 
 
+# ================================================================ (12-21) THE MELODY: 30 s, one run
+#: (12-22, Nathan: "more variety") THE LIGHT FOLLOWS THE NOTES: 16 scenes (the engine's maximum) on
+#: the light's 7CH map from DMX address 1 (dimmer, R, G, B, strobe, mode, speed). Only channel
+#: settings already proven on HW-SB5 are used: mode 0, strobe 0 or 128; RGB / dimmer are plain levels.
+#: A note's colour is its pitch class; its dimmer is FULL on a bar's downbeat or a note of >= 2 beats,
+#: else MID; a detached note's silent tail is BLACK (the light pulses with the notes); the last A = strobe.
+NOTE_RGB = {"A": (255, 0, 0), "B": (255, 100, 0), "C": (0, 255, 0), "D": (0, 0, 255),
+            "E": (255, 0, 255), "F": (0, 255, 255), "G": (255, 255, 255)}
+DIM_FULL, DIM_MID = 255, 110
+GLUE_LIGHTS = {}
+for _pc, _rgb in NOTE_RGB.items():
+    GLUE_LIGHTS[_pc + "_full"] = (DIM_FULL,) + _rgb + (0, 0, 0)
+    GLUE_LIGHTS[_pc + "_mid"] = (DIM_MID,) + _rgb + (0, 0, 0)
+GLUE_LIGHTS["black"] = (0, 0, 0, 0, 0, 0, 0)
+GLUE_LIGHTS["strobe"] = (255, 255, 255, 255, 128, 0, 0)
+assert len(GLUE_LIGHTS) == 16
+
+
+class AvMelody(AvDemo):
+    """(12-21, a2/glue-repeat) A 30 s PIECE IN A MINOR AT 120 BPM WITH THE LIGHT ON ITS PHRASES, ONE RUN.
+
+    THE CHIP SIDE IS AvDemo's, UNCHANGED: the same image (I2STone's lane 0 -> the PCM5102A, the
+    41-slot DMX lane 1 -> AB18 -> the MAX3485), the same table, the same recorded two-queue
+    schedule (bench_feed.av_record: 431 pushes + mark, one 119,808-cycle loop). ONLY THE BYTES
+    differ: every I2S push and DMX slots 0-7 are SYN entries (pe_bench_core 'F' flag bit 3)
+    whose byte comes from the glue's content engine (pe_bench_song): a phase-accumulator square
+    at AMP 0x0800 (-24.1 dBFS, AvTone's level) and the scene table GLUE_LIGHTS; the song table
+    ('M') walks the notes, frame-exact, and wraps (the piece repeats while the loop runs).
+    I2S selectors per frame: L_hi 00, L_lo 01, R_hi 00, R_lo 03 (bit 1: the frame ends);
+    DMX: slot 0 C0 (start code + LATCH the scene), slots 1-7 80..86 (channel 0..6), 8-40 literal 0.
+
+    THE PIECE (PHRASES): 15 bars of 4/4 = 60 beats = 30.0 s; starts and ends on A; eighths to
+    whole notes; G#4 (A harmonic minor's leading tone) only in the last cadence. A note is
+    DETACHED (its last GAP_S silent) unless it is SLURRED into the next ("~"): the eighth runs.
+    (12-22) The light changes on EVERY NOTE (light_for): colour = pitch class, dimmer accent on
+    downbeats / long notes, black in a detached note's tail; the phrase's "strobe" label still
+    marks the last A. (Before 12-22: one scene per 2-bar phrase.)"""
+    NAME = AvDemo.NAME                    # the same image file name as the AV demo's
+    CLK_HZ = 60000000                     # fpga/board.yaml (fpga_clock.vh)
+    FRAME = AvTone.FRAME                  # 1248 cycles: fS = 48,076.92 Hz
+    BPM = 120
+    AMP = AvTone.TONE_A                   # 0x0800 = -24.1 dBFS
+    GAP_S = 0.0125                        # a detached note's silent tail
+    ACC_BITS = 24
+    #: (2026-12-22, NATHAN'S RULING: "yes rule it to include the measured glue delay yes the honest fix") THE
+    #: GLUE'S PIPELINE DELAY between the DMX scene latch and the I2S wire: the scene latched at a DMX start
+    #: code is the entry playing GLUE_DELAY_FRAMES I2S frames BEFORE the frame on the wire at that slot 0.
+    #: MEASURED on HW-SB6 (av_melody take 1, 12-22): a constant -11-frame latch offset over all 16,942 DMX
+    #: frames; 8 of 113 light changes, all into black, were seen 2.483-2.566 ms after their entry -- past
+    #: the old window (one loop + BREAK + MAB + 8 slots = 2.465 ms), which omitted this delay. The light
+    #: window is now one loop + GLUE_DELAY_FRAMES x FRAME + 8 slots (light_window_cycles) = 2.581 ms.
+    GLUE_DELAY_FRAMES = 11
+    #: (12-22, Nathan's go: the MAB fix) MAB 780 cycles = 13.0 us on the melody, not AvDemo's 720 = exactly
+    #: E1.11's 12 us minimum: the lanes' dispatch jitter measured -2..+0 cycles on it (718 / 719 on frames
+    #: 12 / 25, the old glue + av_jump too), so the worst case is now 778 = 12.97 us (58 cycles of margin).
+    #: The 60 cycles come from the idle mark (idle() = 3,771): the frame stays 119,808. (Merge note: the
+    #: fix is scoped to AvMelody, the image the melody took ran with; AvDemo / AmStep keep 720.)
+    MAB = 780
+
+    @classmethod
+    def light_window_cycles(cls):
+        """the latest a light change may be SEEN (its slot 7's end) after its entry's start on the wire:
+        one DMX loop (the latch just missed) + the glue's delay + slots 0-7"""
+        return cls.PERIOD + cls.GLUE_DELAY_FRAMES * cls.FRAME + 8 * cls.SLOT
+    PHRASES = [                           # (light, [(note, beats), ...]); "~": slurred into the next
+        ("red",    [("A4", 1), ("C5", 1), ("E5", 1), ("D5", .5), ("C5", .5), ("B4", 1), ("G4", 1), ("A4", 2)]),
+        ("amber",  [("C5", 1), ("D5", 1), ("E5", 1.5), ("D5", .5), ("E5", 4)]),
+        ("blue",   [("F5", 1), ("E5", 1), ("D5", 1), ("C5", 1), ("B4~", .5), ("C5~", .5), ("D5~", .5), ("E5", .5), ("C5", 2)]),
+        ("purple", [("A4", 1), ("B4", 1), ("C5", 1), ("A4", 1), ("E5", 4)]),
+        ("green",  [("A5", 1.5), ("G5", .5), ("F5", 1), ("E5", 1), ("D5", 1), ("F5", 1), ("E5", 2)]),
+        ("white",  [("C5~", .5), ("D5~", .5), ("E5~", .5), ("F5", .5), ("E5", 1), ("C5", 1), ("D5", 1), ("B4", 1), ("C5", 2)]),
+        ("amber",  [("E5", 1), ("D5", 1), ("C5", 1), ("B4", 1), ("C5~", .5), ("B4~", .5), ("A4~", .5), ("B4", .5), ("G#4", 2)]),
+        ("strobe", [("A4", 4)]),
+    ]
+    NOTE_SEMI = {"C": -9, "C#": -8, "D": -7, "D#": -6, "E": -5, "F": -4, "F#": -3, "G": -2, "G#": -1,
+                 "A": 0, "A#": 1, "B": 2}
+
+    @classmethod
+    def fs(cls):
+        return cls.CLK_HZ / cls.FRAME
+
+    @classmethod
+    def freq(cls, note):
+        """equal temperament, A4 = 440 Hz"""
+        n, o = note[:-1], int(note[-1])
+        return 440.0 * 2 ** ((cls.NOTE_SEMI[n] + 12 * (o - 4)) / 12)
+
+    @classmethod
+    def inc(cls, f):
+        return int(round(f * (1 << cls.ACC_BITS) / cls.fs()))
+
+    @classmethod
+    def scenes(cls):
+        """the 'M' scene table: GLUE_LIGHTS in order, 16 bytes each (channels 0-6, then 0)"""
+        return [list(ch) + [0] * (16 - len(ch)) for ch in GLUE_LIGHTS.values()]
+
+    @classmethod
+    def light_for(cls, nt, b0, b1, phrase_light):
+        """the scene name for note nt over beats b0..b1 (see GLUE_LIGHTS)"""
+        if phrase_light == "strobe":
+            return "strobe"
+        full = (b0 % 4 == 0) or (b1 - b0 >= 2)
+        return nt[0] + ("_full" if full else "_mid")
+
+    @classmethod
+    def notes(cls, phrases=None):
+        """[(note, beat0, beat1, slur, light)] over the piece"""
+        out, b = [], 0.0
+        for light, ns in (phrases or cls.PHRASES):
+            for nt, beats in ns:
+                out.append((nt.rstrip("~"), b, b + beats, nt.endswith("~"), light))
+                b += beats
+        return out
+
+    @classmethod
+    def song(cls, phrases=None, scale=1.0):
+        """THE SONG TABLE: [dict(rest, scene, inc, dur, note, f, beat0, beat1, light, frame0)].
+        Note k's start frame = round(beat0 x frames_per_beat x scale) -- boundaries quantised to the
+        I2S frame, never accumulating; a detached note's last round(GAP_S x fS x scale) frames are
+        a REST entry. `scale` < 1 (the simulation excerpt): every length scaled, pitches real."""
+        fpb = cls.fs() * 60.0 / cls.BPM * scale
+        gap = max(1, int(round(cls.GAP_S * cls.fs() * scale)))
+        lights = list(GLUE_LIGHTS)
+        out = []
+        for nt, b0, b1, slur, light in cls.notes(phrases):
+            f0, f1 = int(round(b0 * fpb)), int(round(b1 * fpb))
+            f = cls.freq(nt)
+            light = cls.light_for(nt, b0, b1, light)
+            sc = lights.index(light)
+            tone = (f1 - f0) if slur else (f1 - f0 - gap)
+            out.append(dict(rest=0, scene=sc, inc=cls.inc(f), dur=tone, note=nt, f=f, beat0=b0,
+                            beat1=b1, light=light, frame0=f0, slur=slur))
+            if not slur:
+                out.append(dict(rest=1, scene=lights.index("black"), inc=0, dur=gap, note="rest",
+                                f=0.0, beat0=b1, beat1=b1, light="black", frame0=f1 - gap, slur=False))
+        return out
+
+    @classmethod
+    def payload(cls, song, amp=None):
+        """the 'M' payload (without 'M' and the checksum): AH AL NS scenes NH NL entries"""
+        amp = cls.AMP if amp is None else amp
+        sc = cls.scenes()
+        p = [(amp >> 8) & 0xFF, amp & 0xFF, len(sc)] + [b for s in sc for b in s]
+        p += [(len(song) >> 8) & 0xFF, len(song) & 0xFF]
+        for e in song:
+            if not (1 <= e["dur"] < 1 << 24 and 0 <= e["inc"] < 1 << 23 and 0 <= e["scene"] < len(sc)):
+                raise ValueError("song entry %r out of range" % e)
+            p += [e["rest"], e["scene"], (e["inc"] >> 16) & 0xFF, (e["inc"] >> 8) & 0xFF, e["inc"] & 0xFF,
+                  (e["dur"] >> 16) & 0xFF, (e["dur"] >> 8) & 0xFF, e["dur"] & 0xFF]
+        return p
+
+
 class EthHello:
     """(12-20, Nathan: the video) 10BASE-T HELLO: run_10baset's image UNCHANGED (B8 passed on HW-SB5
     12-20: 7,388 frames into a stock PC NIC, 0 errors), the 46-byte payload = a readable MESSAGE

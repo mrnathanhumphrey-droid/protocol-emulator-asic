@@ -54,7 +54,12 @@ THE WIRE (fpga/rtl/pe_bench_core.v header; every checksum: payload bytes + ck ==
   fall since the release (an EDGE-PACED feed: I2C, whose clock the bus's pull-ups stretch). No
   `pace` = time-paced, as every config before. The readback's table shows the bit; the record
   names the mode (`feed_mode`). An edge-paced config cannot loop.
-  'G' flags                 bit 0 = loop
+  'G' flags                 bit 0 = loop; (12-25) bit 1 = LIVE (below); (12-21) bit 2 = SEQ (the
+                            glue's content engine runs; bit 1 on a2/glue-repeat's glue before the merge)
+  'M' AH AL NS sc NH NL e ck  (12-21) THE SONG for the content engine (pe_bench_song): a config
+                            with `song` (a hex file of the payload, AH .. the last entry) sends it
+                            after 'R' and before 'F' (its feed's SYN entries -- flag bit 3 -- are
+                            refused without it) and runs 'G' with bit 2. A new load clears it.
   '?'                       'K' t0..t7 FLH FLL IMGCK STATUS RUNST ck
   'B'                       (12-14) 'K', the chip's 512 store bytes, ck (a SNIFF run's results image)
   once-run end              'S' STATUS after the lane-0 RX bytes
@@ -175,8 +180,17 @@ def frame_f(wire_entries, bad=False):
     return b"F" + body + bytes([(ck(body) + (1 if bad else 0)) & 0xFF])
 
 
-def frame_g(loop=False):
-    return b"G" + bytes([1 if loop else 0])
+#: (12-21) 'G' bit 2: SEQ, the content engine runs (pe_bench_core.v; LIVE_FLAG below is bit 1)
+SEQ_FLAG = 0x04
+
+
+def frame_g(loop=False, seq=False):
+    return b"G" + bytes([(1 if loop else 0) | (SEQ_FLAG if seq else 0)])
+
+
+def frame_m(payload, bad=False):
+    """(12-21) the song: payload = AH AL NS scenes NH NL entries (bench_progs.AvMelody.payload)"""
+    return b"M" + bytes(payload) + bytes([(ck(payload) + (1 if bad else 0)) & 0xFF])
 
 
 def parse_store(got):
@@ -238,6 +252,11 @@ def load_config(path):
     img = L.read_image(os.path.join(base, cfg["image"]), sniff_ok=bool(cfg.get("pitw")))
     feed = read_hex_bytes(os.path.join(base, cfg["feed"])) if cfg.get("feed") else b""
     table = [tbyte(MODES[m], p) for m, p in cfg["table"]]
+    if cfg.get("song"):
+        # (12-21) the content engine's song ('M'), sent after 'R'; the run's 'G' has bit 1 (SEQ)
+        cfg["_song"] = read_hex_bytes(os.path.join(base, cfg["song"]))
+        if cfg.get("phases") or cfg.get("pace"):
+            raise ValueError("%s: a song with phases / an edge-paced feed is not supported" % path)
     if cfg.get("pace"):
         # EDGE-PACED (12-13): the feed's offsets are {edge N, delay d} on this board pin's falls
         if cfg["pace"].get("edge", "fall") != "fall" or not 0 <= cfg["pace"]["board_pin"] < 8:
@@ -612,6 +631,11 @@ def cmd_export(a):
         cfg["pace"] = dict(board_pin=d["pace"]["board_pin"], chip_pin=d["pace"]["chip_pin"],
                            edge="fall", offsets="N[23:12] = the glue's fall count, d[11:0] = cycles "
                                                 "after it (N = 0: the release)")
+    if d.get("song"):
+        # (12-21) THE CONTENT ENGINE'S SONG: the 'M' payload, one byte a line (run sends it, 'G' bit 2)
+        with open(os.path.join(out, "song.hex"), "w", encoding="ascii", newline="\n") as fh:
+            fh.write("".join("%02x\n" % b for b in d["song"]))
+        cfg.update(song="song.hex", seq=True)
     if d.get("loop_point") is not None or d.get("loop_mark_only") or d.get("loop_analytic"):
         # a LOOP config: `bench.py run` loops it (--seconds S, default LOOP_DEFAULT_S)
         cfg.update(loop=True, loop_point=d.get("loop_point"), loop_period_cycles=d["loop_period"])
@@ -772,11 +796,12 @@ class Link:
         return parse_readback(rb)
 
 
-def load_route_feed(L, img, table, feed):
-    """the setup every run and the refusal test share: BREAK + load, 'R', 'F'"""
+def load_route_feed(L, img, table, feed, song=None):
+    """the setup every run and the refusal test share: BREAK + load, 'R', ('M' with a song), 'F'"""
     probs = []
     L.brk()
     for what, data in (("LOAD", frame_load(img)), ("R", frame_r(table))) + \
+            ((("M", frame_m(song)),) if song else ()) + \
             ((("F", frame_f(feed)),) if feed else ()):
         r, ok = L.cmd(what, data)
         if not ok:
@@ -896,6 +921,8 @@ def cmd_run(a):
                seconds=a.seconds if a.loop else None,
                capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
                                           "(DSView saves the .dsl after the run)")
+    if cfg.get("_song"):                               # (12-21) only a song config's record has it
+        rec["song_sha256"] = hashlib.sha256(cfg["_song"]).hexdigest()
     # PHASES (a 1-Wire Convert T; a flash erase / program / read, 12-11): a feed per phase -- and
     # optionally its own image (a reload: BREAK, load, 'R' again) -- each a once-run, with a host
     # wait after it (the chip HELD, every pad OFF: an open-drain bus idles high)
@@ -924,7 +951,7 @@ def cmd_run(a):
             pfeed, wait_s, pimg = ph["feed"], ph["wait"], ph["img"]
             tag = "phase %d: " % (n + 1) if len(phases) > 1 else ""
             if pimg != cur_img:
-                probs += [tag + x for x in load_route_feed(L, pimg, table, pfeed)]
+                probs += [tag + x for x in load_route_feed(L, pimg, table, pfeed, cfg.get("_song"))]
                 cur_img = pimg
             else:
                 r, ok = L.cmd("F", frame_f(pfeed))
@@ -934,7 +961,7 @@ def cmd_run(a):
             probs += [tag + "before G: " + x for x in check_readback(rb0, pimg, table, pfeed, False)]
             if probs and not a.dry_run:
                 raise RuntimeError("setup failed")
-            r, ok = L.cmd("G", frame_g(a.loop))
+            r, ok = L.cmd("G", frame_g(a.loop, seq=bool(cfg.get("_song"))))
             if not ok:
                 probs.append(tag + "G answered %r" % r)
                 raise RuntimeError("G refused")
