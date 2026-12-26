@@ -1769,7 +1769,7 @@ SHEETS["ps2"] = dict(
     notes="test/run_ps2.py's program, byte for byte (11 x ARM CLK falling + SHIFTIN DATA). The window opens at any "
           "phase of the Pico's stream: part_judges.ps2_rx re-slices the chip's bit stream (DATA at every CLK fall). "
           "Simulated 12-25: fpga/sim/run_bench_core.py --arm ps2 / ps2_mid and the must-fires ps2_late, ps2_nobad. "
-          "ps2_device.py is desk-written, not yet run on the Pico.")
+          "On the bench 12-26 (HW-SB6): ok and badstop PASS.")
 
 
 # ------------------------------------------------------------------------------------------------

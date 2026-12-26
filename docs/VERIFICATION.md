@@ -23,7 +23,7 @@ the locked chip against the real part; the record is in
 | protocol | simulation | timing analysis | FPGA bench, real part | result on the bench |
 |---|---|---|---|---|
 | UART TX 115200 | [`run_uarttx`](../test/run_uarttx.py) | rated lane | `uart_hello_2026-12-21_hwsb5_take1.json` | 7,696 / 7,696 lines exact from the capture, 0 framing errors |
-| UART RX, ±3 % (±5 % with clock recovery) | [`run_uartrx`](../test/run_uartrx.py), [`run_recv`](../test/run_recv.py) | rated lane; timed-automata baud band | `uartrx_2026-12-15_hwsb5_*`, `uartrec_2026-12-15_hwsb5_*` | every frame, 0 errors; bad stop bits and BREAKs flagged |
+| UART RX, ±3 % (±5 % with clock recovery) | [`run_uartrx`](../test/run_uartrx.py), [`run_recv`](../test/run_recv.py) | rated lane; timed-automata baud band | `uartrx_2026-12-15_hwsb5_*`, `uartrec_2026-12-15_hwsb5_*`, `uartrx230_2026-12-26_hwsb6_*` | every frame, 0 errors, at 115,200 and at 230,400 baud; bad stop bits and BREAKs flagged |
 | SPI master, modes 0–3 | [`run_spiflash`](../test/run_spiflash.py), [`run_spimodes`](../test/run_spimodes.py) | rated lane (1 MHz) | `spiflash_2026-12-19_hwsb5.json`, `w25q_2026-12-19_hwsb5.json`, `spifram_2026-12-19_hwsb5_run2.json`, `spiflash_m3_2026-12-23_hwsb5.json`, `w25q_m3_2026-12-23_hwsb5.json` | W25Q128JV JEDEC ID, erase / program / SFDP / read back in mode 0 and mode 3, mode 3 judged from its capture; MB85RS64V read back |
 | SPI target | [`run_spitgt`](../test/run_spitgt.py) | rated lane | `spitgt_2026-12-15_hwsb5_ok_run5.json`, `spitgt_1m_*`, `spitgt_m1_*`, `spitgt_m2_2026-12-23_hwsb5_ok.json`, `spitgt_m3_2026-12-23_hwsb5_ok.json` | Pico 2 as master: all four modes at 500 kHz, mode 0 also at 1 MHz (MISO); each run judged from its capture |
 | I²C, standard and fast mode | [`run_i2c`](../test/run_i2c.py), [`run_i2cread`](../test/run_i2cread.py) | rated lane | `i2cfram_2026-12-19_hwsb5.json` | MB85RC256V FRAM written and read back, every byte ACKed |
@@ -31,7 +31,7 @@ the locked chip against the real part; the record is in
 | 1-Wire | [`run_onewire`](../test/run_onewire.py) | — | `ds18b20_2026-12-19_hwsb5.json`, `ds18b20_palm_2026-12-19/` | DS18B20: ROM and scratchpad CRCs valid; 190 / 190 runs of a warm-up / cool-down series |
 | CAN receive with ACK, 500 kbit/s | [`run_can`](../test/run_can.py) | — | `can_ack_2026-12-19_hwsb5.json`, `can_frames_2026-12-19_hwsb5_*` | ACK in the ACK slot; bad-CRC and stuff-error frames refused; ±1.5 % bit rate received |
 | RS-485 with driver enable | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `rs485_2026-12-17_hwsb5_run5.json` | 12 / 12 frames; enable edges match the RTL to the cycle |
-| USB low speed, device | [`run_usbrx`](../test/run_usbrx.py), [`run_usbaddr`](../test/run_usbaddr.py) and three more | Lean (USB-lane closures) | `usb_2026-12-20_hwsb5_run3.json`, `usb_desc8_2026-12-23_hwsb5.json` | a Windows host's SETUP ACKed 3.6 bit times after its end of packet (limit 7.5); its GET_DESCRIPTOR answered with the first 8 bytes of a device descriptor, CRC16 good, ACKed by the host (decoded from the capture by [`usb_ls_decode.py`](../fpga/host/usb_ls_decode.py)). Enumeration not done |
+| USB low speed, device | [`run_usbrx`](../test/run_usbrx.py), [`run_usbaddr`](../test/run_usbaddr.py) and three more | Lean (USB-lane closures) | `usb_2026-12-20_hwsb5_run3.json`, `usb_desc8_2026-12-23_hwsb5.json`, `usb_live_2026-12-26_hwsb6_run7.json` | Windows enumerates the chip as a HID keyboard (address 35, configured) and it types a 196-character note into a text window, read back equal; the capture is decoded by [`usb_ls_decode.py`](../fpga/host/usb_ls_decode.py). Earlier runs: SETUP ACKed 3.6 bit times after its end of packet (limit 7.5) |
 | 10BASE-T transmit | [`run_10baset`](../test/run_10baset.py) | — | `10baset_loop_2026-12-20_hwsb5_run3_p1p2swap.json` | 7,388 frames received by a PC network card, 0 receive errors; frame check sequence computed on chip |
 | DMX512 | [`run_dmx`](../test/run_dmx.py) | — | `dmx_2026-12-20_hwsb5*.json`, `dmx_*_2026-12-21_*` | a stage light set to seven colours / modes from one image; BREAK 100 µs |
 | I²S | [`run_i2s`](../test/run_i2s.py) | — | `am*_2026-12-22_*` | PCM5102A DAC; with DMX512 on a second lane, a 10-step A-minor sequence, every note within 0.006 cents of design |
@@ -40,12 +40,12 @@ the locked chip against the real part; the record is in
 | DShot600 | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `dshot600_2026-12-20_hwsb5*.json` | a 4-in-1 drone ESC armed on the chip's frames; 180 / 180 bursts on the analyser |
 | Servo PWM | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `servo_2026-12-19_hwsb5.json` | SG90 swung and held; 1,000 µs pulses, 20,000 µs period |
 | MDIO clause 22 | [`run_mdio`](../test/run_mdio.py) | — | `lan8720_2026-12-22_hwsb5.json` | LAN8720A PHY ID 0007 / C0F1 read; before the lock, register written and read back, 21 / 21 runs |
-| JTAG IDCODE | [`run_jtag`](../test/run_jtag.py) | — | — | simulation only |
-| SWD DPIDR | [`run_swd`](../test/run_swd.py) | — | — | simulation only |
-| PS/2, device to host | [`run_ps2`](../test/run_ps2.py) | — | — | simulation only |
-| IRIG-B + 1PPS | [`run_irig`](../test/run_irig.py) | — | — | simulation only |
-| Manchester TX | [`run_manch`](../test/run_manch.py) | — | — | simulation only |
-| Five rated lanes at once | [`run_bench_core`](../fpga/sim/run_bench_core.py) (arm `b3b`) | rated lanes | — | simulation; bench pending |
+| JTAG IDCODE | [`run_jtag`](../test/run_jtag.py) | — | `jtag_2026-12-26_hwsb6_*` | a Pico 2 TAP: IDCODE 0x4BA00477 read 8 / 8; BYPASS and a wrong ID judged |
+| SWD DPIDR | [`run_swd`](../test/run_swd.py) | — | `swd_2026-12-26_hwsb6_*` | a Pico 2 target: DPIDR 0x2BA01477, ACK OK, parity good, 8 / 8; bad parity, a wrong ID and a target left in JTAG mode all caught |
+| PS/2, device to host | [`run_ps2`](../test/run_ps2.py) | — | `ps2_2026-12-26_hwsb6*.json` | a Pico 2 device: 218 / 218 frames; bad parity and bad stop bits flagged |
+| IRIG-B + 1PPS | [`run_irig`](../test/run_irig.py) | — | `irig_2026-12-26_hwsb6.json` | day 340, 12:34:56 / :57 / :58 decoded off the wire; locked to a Pico 2's PPS in 12 cycles |
+| Manchester TX | [`run_manch`](../test/run_manch.py) | — | `manch10_2026-12-26_hwsb6.json`, `manch1_2026-12-26_hwsb6.json` | 10 and 1 Mb/s: 106 / 106 and 90 / 90 frames; half bit 50.02 / 500.02 ns |
+| Five rated lanes at once | [`run_bench_core`](../fpga/sim/run_bench_core.py) (arm `b3b`) | rated lanes | `b3b_2026-12-24_hwsb5.json` | all five lanes running together; 64 / 64 UART frames paired, none dropped; 7 of the 11 lines on the analyser (the board has 8 probe pins) |
 | Protocol inference (unknown bus) | [`run_pit_rt`](../test/run_pit_rt.py), [`run_pit_s12`](../test/run_pit_s12.py) and four more | formal: with the pulse-width class off, the chip equals v2 | `pitw_*`, `loop_ws2812_2026-12-16/` | WS2812, DShot150 / 300 / 600 and SENT frames classified; real ESC, flight-controller and LED wires |
 
 Every row is a program on the same RTL. JTAG, SWD, PS/2, MDIO, SPI flash, the
@@ -91,8 +91,8 @@ pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
 The assembler certifies the UART receive program down to 232
 cycles per bit, which is up to about 258.6 kbaud at the 60 MHz design clock.
 At 115,200 baud: 521 cycles per bit, with a 0.032% rate error.
-230,400 baud would need 260 cycles per bit,
-which is inside the certified range; no bench run has exercised it.
+230,400 baud needs 260 cycles per bit, inside the certified range; it ran on
+the bench at 0 and ±3 % (`uartrx230_2026-12-26_hwsb6_*`).
 
 ## 1. The gate suite
 
@@ -315,10 +315,7 @@ flow's netlist.
   to be re-run on the v2 RTL; the Python twin is replayed on every push.
 - **The equivalence proofs compare the RTL with a build switch off against the
   earlier RTL.** There is no proof of the RTL against a specification.
-- **USB enumeration end to end** has not run. Attach, the SETUP handshake and the
-  first data stage of GET_DESCRIPTOR (8 bytes, ACKed by the host) have.
-- **On the bench, not yet:** a SENT sensor, JTAG, SWD, PS/2, IRIG-B and
-  Manchester on their own, and five lanes under full contention on real parts
-  (simulated, not yet captured).
+- **On the bench, not yet:** a SENT sensor (SENT frames from a stand-in are
+  classified). Five lanes at once ran on real parts with 7 of their 11 lines on
+  the analyser; the full 11-line run needs a board with more probe pins.
 - **The two-simulator corpus has not run at gate level**; the cocotb suite has.
-- **230,400 baud UART** is inside the certified range at 60 MHz but has not run.

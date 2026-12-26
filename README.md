@@ -23,16 +23,18 @@ Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 M
 
 ## What it runs
 
-| | On real hardware | In simulation |
-|---|---|---|
-| Serial | UART, SPI master and target (target in all four modes), I²C, SMBus, 1-Wire, RS-485 | |
-| Bus and network | CAN receive with ACK, USB low-speed device¹, 10BASE-T, MDIO | |
-| Audio, light, motor | I²S, DMX512, WS2812, DShot600, servo PWM, NEC infrared | |
-| Debug and other | | JTAG, SWD, PS/2, IRIG-B, Manchester |
+Every protocol below has run on the FPGA bench against a real part or a Pico 2
+peer, judged from a logic-analyser capture.
+
+| | On real hardware |
+|---|---|
+| Serial | UART (to 230,400 baud), SPI master and target (target in all four modes), I²C, SMBus, 1-Wire, RS-485 |
+| Bus and network | CAN receive with ACK, USB low-speed keyboard (Windows enumerates it and it types), 10BASE-T, MDIO |
+| Audio, light, motor | I²S, DMX512, WS2812, DShot600, servo PWM, NEC infrared |
+| Debug and other | JTAG, SWD, PS/2, IRIG-B, Manchester |
 
 Each is a program on the same silicon. Per-protocol results and records:
 [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
-¹ Answers a Windows host's first descriptor request; full enumeration is not done.
 
 ## Specs
 
