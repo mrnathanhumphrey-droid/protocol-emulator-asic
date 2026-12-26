@@ -1,0 +1,2 @@
+SWD-TARGET mode badpar: DPIDR 0x2BA01477 parity 1, SWDIO GP19 / SWCLK GP20, PIO at 160000000 Hz; 9 s -- start the run now
+SWD-TARGET badpar: switch seen 1 time(s), 8 request(s) answered with DPIDR 0x2BA01477 parity 1

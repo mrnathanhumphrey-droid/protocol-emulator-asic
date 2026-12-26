@@ -1,0 +1,2 @@
+PPS-SOURCE on GP15: a rising edge every 1000 ms, high 100 ms (PIO at 1000000 Hz, system 160000000 Hz), for 18 s
+PPS-SOURCE done: about 18 edges

@@ -1,0 +1,224 @@
+{
+  "program": "jtag",
+  "config": "fpga/bench/switchboard/progs/jtag/config.json",
+  "config_sha256": "c000e40349f372139cd933e3dbb04a0838bdffc5f7427e2f4f2827f7c8de1afd",
+  "when": "2026-12-26T16:46:13",
+  "port": "COM9",
+  "provenance": {
+    "commit": "22f7779c763d676c746bca51f582e8eb3e7e3a44",
+    "branch": "a2/bench-runs",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-26_hwsb6_manch.log",
+    "sha256": "07a996406d943dbf8ccc369792c313d8dd5e791f111ae23881239c4f13384dc6",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "04646a343ac2ef3e7367451a72327950c6fd67d449c7586029b3eb7e2df3a02a",
+  "feed_sha256": "599e23bb97ac325320e67ac39717b2c146eb0b90f28a57142e020e6a91b2d930",
+  "feed_template_sha256": "599e23bb97ac325320e67ac39717b2c146eb0b90f28a57142e020e6a91b2d930",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "status_allowed": null,
+  "peer": null,
+  "table": [
+    0,
+    0,
+    41,
+    0,
+    42,
+    16,
+    43,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OFF, AB18 DAT0=PP:10, AA18 DAT1=IN:0, AB22 DAT2=PP:11, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/jtag_2026-12-26_hwsb6_ok.dsl",
+    "sha256": "94439e0f132eface4d814cb4410f19fde5ec85ad261d2ca58d9e72d525b41e4c",
+    "judged": "2026-12-26T16:48:44",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "b37bbf032781a0fe5a80adf0c00ffd7a76791e232172268d99bd5462c807ff92",
+        "fpga/host/part_judges.py": "a2f1453306b661c56581c4fe0f4a9fc1f27557213d147560fb0127ee033ba6c3",
+        "fpga/sim/bench_progs.py": "cbcb17e9c2d58ee3f2e3be3ac177809e0202ab99ef612fc5279c7fdac73d5a49"
+      },
+      "commit": "22f7779c",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 2000896,
+    "probes": {
+      "0": 2,
+      "1": 4,
+      "2": 5,
+      "3": 6
+    },
+    "bursts": [
+      {
+        "t_ms": 2.001,
+        "ms": 18.003,
+        "problems": [],
+        "tck_rises": 16757,
+        "resets": 9,
+        "ir_scans": 0,
+        "dr_scans": 8,
+        "scans": [
+          "32:4BA00477",
+          "32:4BA00477",
+          "32:4BA00477",
+          "32:4BA00477",
+          "32:4BA00477",
+          "32:4BA00477",
+          "32:4BA00477",
+          "32:4BA00477"
+        ],
+        "want": "0x4BA00477",
+        "tck_median_period_ns": 1000.0,
+        "tck_min_period_ns": 970.0,
+        "tck_min_high_ns": 470.0,
+        "tck_min_low_ns": 460.0,
+        "tck_run_rises": 344,
+        "tck_rises_after_run": 16413
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "7704a0974b7704a0974b7704a0974b7704a0974b7704a0974b7704a0974b7704a0974b7704a0974b",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      0,
+      0,
+      41,
+      0,
+      42,
+      16,
+      43,
+      0
+    ],
+    "feed_len": 28,
+    "img_ck": 211,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "jtag_idcode": {
+      "reads": 8,
+      "want_reads": 8,
+      "want": "0x4BA00477",
+      "ids": [
+        "0x4BA00477",
+        "0x4BA00477",
+        "0x4BA00477",
+        "0x4BA00477",
+        "0x4BA00477",
+        "0x4BA00477",
+        "0x4BA00477",
+        "0x4BA00477"
+      ]
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-26T16:46:54",
+      "verdict": "PASS",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    },
+    {
+      "replaced": "2026-12-26T16:48:44",
+      "verdict": "FAIL",
+      "chip_verdict": "PASS",
+      "capture_verdict": "FAIL",
+      "judge_commit": "22f7779c",
+      "note": "the capture re-judged",
+      "capture_section": {
+        "file": "fpga/bench/switchboard/captures/jtag_2026-12-26_hwsb6_ok.dsl",
+        "sha256": "94439e0f132eface4d814cb4410f19fde5ec85ad261d2ca58d9e72d525b41e4c",
+        "judged": "2026-12-26T16:46:54",
+        "judge": {
+          "files": {
+            "fpga/host/capture_judge.py": "def1b27040be46402e07ca7b85f9ee5ae4db984bf896d3d07915f1014840bc15",
+            "fpga/host/part_judges.py": "a2f1453306b661c56581c4fe0f4a9fc1f27557213d147560fb0127ee033ba6c3",
+            "fpga/sim/bench_progs.py": "cbcb17e9c2d58ee3f2e3be3ac177809e0202ab99ef612fc5279c7fdac73d5a49"
+          },
+          "commit": "22f7779c",
+          "uncommitted": []
+        },
+        "samplerate_hz": 100000000.0,
+        "samples": 2000896,
+        "probes": {
+          "0": 2,
+          "1": 4,
+          "2": 5,
+          "3": 6
+        },
+        "bursts": [
+          {
+            "t_ms": 2.001,
+            "ms": 18.003,
+            "problems": [
+              "TCK's median period 50.0 ns, want the program's 1000 ns (0.8-1.25 x)"
+            ],
+            "tck_rises": 16757,
+            "resets": 9,
+            "ir_scans": 0,
+            "dr_scans": 8,
+            "scans": [
+              "32:4BA00477",
+              "32:4BA00477",
+              "32:4BA00477",
+              "32:4BA00477",
+              "32:4BA00477",
+              "32:4BA00477",
+              "32:4BA00477",
+              "32:4BA00477"
+            ],
+            "want": "0x4BA00477",
+            "tck_median_period_ns": 50.0,
+            "tck_min_period_ns": 20.0,
+            "tck_min_high_ns": 10.0,
+            "tck_min_low_ns": 10.0
+          }
+        ],
+        "verdict": "FAIL"
+      }
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py",
+  "bench_note": "First judged FAIL on TCK's median period only (50 ns): after the last scan the chip lets go of TCK and the capture's tail holds ~16,400 noise rises. capture_judge.j_jtag now measures the clock inside the run (median 1000 ns, min 970 ns) and fails an extra edge there; the same capture re-judged PASS."
+}

@@ -976,7 +976,10 @@ def j_jtag(sr, ed, a0, b0, n, cfg):
       SCANS   cfg jtag_reads (8) DR scans, each 32 bits == JTAG_IDCODE (the run's --fault flags: BYPASS's
               FFFFFFFE / the wrong IDCODE, part_judges.jtag_idcode's values), no IR scan (Capture-IR) at all, and
               every scan after a Test-Logic-Reset (the IDCODE instruction selected)
-      CLOCK   TCK's median period within TAP_PERIOD_BAND x 1.0 us (recorded: median / min period, min high / low)"""
+      CLOCK   IN THE RUN: from the first rise of the first Test-Logic-Reset walk to the last wanted scan's Update-DR
+              (12-26: after its last scan the chip lets go of TCK, and the capture's tail held ~33,000 noise edges on
+              it). TCK's median period within TAP_PERIOD_BAND x 1.0 us, and its MIN period not under the band (an
+              extra edge inside the run is RED). Recorded: median / min period, min high / low, the edges after"""
     import part_judges as PJ
     pins = dict(TCK=_pin(cfg, 9, ("PP",)), TMS=_pin(cfg, 10, ("PP",)), TDI=_pin(cfg, 11, ("PP",)),
                 TDO=_pin(cfg, 0, ("IN",)))
@@ -994,11 +997,12 @@ def j_jtag(sr, ed, a0, b0, n, cfg):
             else PJ.JTAG_IDCODE)
     nwant = int(f.get("jtag_reads", PJ.JTAG_READS))
     st, ones, scans, cur, ircap, resets, after_reset = None, 0, [], None, 0, 0, False
-    for t, d in zip(tms, tdo):
+    i0, i1 = 0, len(rises) - 1                        # the run's first / last rise (no nwant scans: the whole burst)
+    for i, (t, d) in enumerate(zip(tms, tdo)):
         if st is None:
             ones = ones + 1 if t else 0
             if ones >= 5:
-                st, resets, after_reset = "TLR", resets + 1, True
+                st, resets, after_reset, i0 = "TLR", resets + 1, True, i - 4
             continue
         if st == "SHDR":
             cur.append(d)
@@ -1011,6 +1015,8 @@ def j_jtag(sr, ed, a0, b0, n, cfg):
         if nst == "UDR" and cur is not None:
             scans.append((cur, after_reset))
             cur = None
+            if len(scans) == nwant:
+                i1 = i
         if nst == "TLR" and st != "TLR":
             resets, after_reset = resets + 1, True
         st = nst
@@ -1027,11 +1033,16 @@ def j_jtag(sr, ed, a0, b0, n, cfg):
             p.append("scan %d: not after a Test-Logic-Reset (an IR scan came between)" % k)
     if ircap:
         p.append("%d IR scan(s) (Capture-IR) on the wire, want none (the program never scans IR)" % ircap)
-    med, per, hi, lo = _clock_stats(sr, rises, falls)
+    rr = rises[i0:i1 + 1]
+    ff = falls[(falls >= rr[0]) & (falls <= rr[-1])] if len(rr) else falls[:0]
+    med, per, hi, lo = _clock_stats(sr, rr, ff)
     p += _clock_problem("TCK", med, JTAG_PERIOD_NS)
+    if per is not None and per < TAP_PERIOD_BAND[0] * JTAG_PERIOD_NS:
+        p.append("TCK's min period in the run %s ns, want >= %g ns (an extra clock edge)"
+                 % (per, TAP_PERIOD_BAND[0] * JTAG_PERIOD_NS))
     return p, dict(tck_rises=len(rises), resets=resets, ir_scans=ircap, dr_scans=len(scans), scans=vals[:nwant + 2],
                    want="0x%08X" % want, tck_median_period_ns=med, tck_min_period_ns=per, tck_min_high_ns=hi,
-                   tck_min_low_ns=lo)
+                   tck_min_low_ns=lo, tck_run_rises=len(rr), tck_rises_after_run=len(rises) - 1 - i1)
 
 
 def j_b3b(sr, ed, a0, b0, n, cfg):
@@ -3346,6 +3357,15 @@ def _selftest_tap():
                 assert any(red in x for x in p), (fn.__name__, kw, flags, "want red on %r" % red, p, d)
         p, d = fn(sr, wave()[0], 0, wave()[1], wave()[1], dict(base, _record=dict(fault_flags={})))
         assert not p, ("a clean record", p)
+    # (12-26) JTAG: noise on the released TCK after the run PASSES; one 10 ns pulse on TCK inside it is RED
+    J = BP.JtagIdcode
+    base = dict(table=[[MODE_NAMES[(b >> 4) & 3], b & 0xF] for b in J.table()])
+    for extra, red in ((lambda n: np.arange(n, n + 40000, 10), None), (lambda n: np.array([1120, 1121]), "min period")):
+        ed, n = _jtag_wave()
+        ek, lk = ed[J.BOARD_TCK]
+        ed[J.BOARD_TCK] = (np.sort(np.concatenate([ek, extra(n)])), lk)
+        p, d = j_jtag(sr, ed, 0, n + 40000, n + 40000, base)
+        assert (not p) if red is None else any(red in x for x in p), ("jtag TCK noise", red, p, d)
     print("  SWD / JTAG edge judges: clean runs PASS (8 reads each), every fault RED on its reason: ok")
 
 

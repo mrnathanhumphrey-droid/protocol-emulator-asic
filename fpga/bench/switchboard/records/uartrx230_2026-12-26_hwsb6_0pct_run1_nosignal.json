@@ -1,0 +1,95 @@
+{
+  "program": "uartrx230",
+  "config": "fpga/bench/switchboard/progs/uartrx230/config.json",
+  "config_sha256": "95bbf7d4d2257ef1a83dfd636ed8cf6508fb4237b629489fe36fe9ed6a635e41",
+  "when": "2026-12-26T14:12:49",
+  "port": "COM9",
+  "provenance": {
+    "commit": "22f7779c763d676c746bca51f582e8eb3e7e3a44",
+    "branch": "a2/bench-runs",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-26_hwsb6_manch.log",
+    "sha256": "07a996406d943dbf8ccc369792c313d8dd5e791f111ae23881239c4f13384dc6",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "1db15c0759846f4be0bebf0a97549c3009e1f8126a9290c15b1cfa2d35cfdf4c",
+  "feed_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "feed_template_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "status_allowed": null,
+  "peer": {
+    "err_pct": 0.0,
+    "mode": "ok",
+    "gap": 50.0,
+    "baud": 230400.0
+  },
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 195,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "uart_rx230": {
+      "records": 0
+    }
+  },
+  "problems": [
+    "no frame received"
+  ],
+  "verdict": "FAIL",
+  "frames": null,
+  "bench_note": "The wiring, not the chip: the Pico's signal did not reach row 28 (no trigger; no capture). A bent leg on a used resistor; the parts reseated, nothing else changed, and the next run passed (uartrx230_2026-12-26_hwsb6_0pct). Kept."
+}

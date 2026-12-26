@@ -1,0 +1,154 @@
+{
+  "program": "irig",
+  "config": "fpga/bench/switchboard/progs/irig/config.json",
+  "config_sha256": "8baf73d60b61a85d4be7d0f9a4882c4b04a9edb38c38e3c49e49f4dea78f817c",
+  "when": "2026-12-26T17:04:14",
+  "port": "COM9",
+  "provenance": {
+    "commit": "22f7779c763d676c746bca51f582e8eb3e7e3a44",
+    "branch": "a2/bench-runs",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+    "uncommitted": [
+      "M fpga/host/capture_judge.py"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-26_hwsb6_manch.log",
+    "sha256": "07a996406d943dbf8ccc369792c313d8dd5e791f111ae23881239c4f13384dc6",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "cc55a751caf15b85c81aa410a3e44084b378a200bf386834a7160e73a17b7b3a",
+  "feed_sha256": "ee40823859c861817cbf67392d11f44a0c5c0e3fcbdb32a2d60aa793267dcec1",
+  "feed_template_sha256": "ee40823859c861817cbf67392d11f44a0c5c0e3fcbdb32a2d60aa793267dcec1",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "status_allowed": null,
+  "peer": null,
+  "table": [
+    19,
+    41,
+    42,
+    0,
+    168,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=PP:9, AA20 SD-CLK=PP:10, AB21 SD-CMD=OFF, AB18 DAT0=PP:8 +PACE, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "edge-paced: falls of board pin 4 (AB18 DAT0), offsets {N[23:12], d[11:0]}",
+  "pace": {
+    "board_pin": 4,
+    "chip_pin": 8,
+    "edge": "fall",
+    "offsets": "N[23:12] = the glue's fall count, d[11:0] = cycles after it (N = 0: the release)"
+  },
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/irig_2026-12-26_hwsb6.dsl",
+    "sha256": "f046189d3cc7cd7dfe472fb4f79992b81e31ef2fdc391bd847434038c248d66e",
+    "judged": "2026-12-26T17:04:43",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "b37bbf032781a0fe5a80adf0c00ffd7a76791e232172268d99bd5462c807ff92",
+        "fpga/host/part_judges.py": "a2f1453306b661c56581c4fe0f4a9fc1f27557213d147560fb0127ee033ba6c3",
+        "fpga/sim/bench_progs.py": "cbcb17e9c2d58ee3f2e3be3ac177809e0202ab99ef612fc5279c7fdac73d5a49"
+      },
+      "commit": "22f7779c",
+      "uncommitted": [
+        "fpga/host/capture_judge.py"
+      ]
+    },
+    "samplerate_hz": 10000000.0,
+    "samples": 50000896,
+    "probes": {
+      "0": 0,
+      "1": 1,
+      "2": 2,
+      "3": 4
+    },
+    "bursts": [
+      {
+        "t_ms": 7.9,
+        "ms": 4592.082,
+        "problems": [],
+        "frames": [
+          "340 12:34:56",
+          "340 12:34:57",
+          "340 12:34:58"
+        ],
+        "symbols": 302,
+        "startup_pulses": 1,
+        "lock_latency_cycles": 12.0,
+        "pps_pulses": 3,
+        "pps_minus_pr_cycles": [
+          18.0,
+          24.0,
+          24.0
+        ],
+        "quantum_ns": 100.0,
+        "pps_period_cycles": 59999760.0,
+        "ref_period_s": 0.9999934,
+        "chip_pps_vs_ref_ppm": 2.63,
+        "marker_falls": 3023
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      41,
+      42,
+      0,
+      168,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 758,
+    "img_ck": 154,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "capture_required": "the IRIG-B frames, the 1PPS and the lock to the Pico's PPS exist only on the pins (the PC gets nothing but the trailer); fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-26T17:04:43",
+      "verdict": "PENDING-CAPTURE",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py"
+}
