@@ -154,8 +154,9 @@ class Responder:
     """feed(byte) / on_reset() -> pushes [(byte, tag)] to send to the chip, in order.
     `log` keeps every decision (what a record and the sim judge read)."""
 
-    def __init__(self, text="PE chip\n", type_after_polls=3):
+    def __init__(self, text="PE chip\n", type_after_polls=3, polls_per_report=2):
         self.text = text
+        self.polls_per_report = polls_per_report   # EP1 polls a key report takes (2 = the fastest)
         self.type_after_polls = type_after_polls
         self.log = []
         self._reset_state()
@@ -171,6 +172,7 @@ class Responder:
         self.tog1 = PID_DATA0            # EP1's next toggle
         self.loaded = None               # (ep, pid, payload) loaded and not yet taken
         self.polls = 0                   # EP1 INs seen since configured
+        self.since = 0                   # EP1 INs since the last report was taken (the typing pace)
         self.typed = False
         self._buf = []                   # receive-stream bytes not yet parsed
         self._want = 4                   # bytes the program's next receive takes
@@ -303,11 +305,12 @@ class Responder:
             return self._load(0, pid, pay)
         if ep == 1 and self.configured:
             self.polls += 1
+            self.since += 1
             if not self.typed and self.polls >= self.type_after_polls:
                 self.ep1 = reports_for(self.text)
                 self.typed = True
                 self.log.append(("typing", self.text))
-            if self.ep1 and not self.ep0:
+            if self.ep1 and not self.ep0 and self.since >= self.polls_per_report - 1:
                 return self._load(1, self.tog1, self.ep1[0])
         return []
 
@@ -331,6 +334,7 @@ class Responder:
                 self._commit("ack")                    # trigger 1: the status ZLP's ACK
         else:
             self.ep1.pop(0)
+            self.since = 0
             self.tog1 = PID_DATA0 if pid == PID_DATA1 else PID_DATA1
         return []
 

@@ -885,23 +885,23 @@ SHEETS["swd"] = dict(
           ("**3** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
            "J11 pin 1 (GND) to the Pico GND row; sniffer CMD and DAT2 to their rows"),
           ("**2** M-M jumpers", "male both ends", "Pico GP19 / GP20 rows to rows 29 / 44"),
-          ("**2** x 330 ohm resistor", "read by the meter: **330 ohm**", "one in each line (rows 29-32, 44-47)"),
+          ("**2** x 330 ohm resistor", "read by the meter: **330 ohm**", "one in each line (rows 29-34, 44-49)"),
           ("DSLogic, probe leads **0-1** + its GND lead", "the logic analyser on USB, DSView open",
            "the capture judge decodes SWD off the pins")],
-    change=("from a clear board. These are TWO of B12's (spitgt's) five lines, in B12's rows: if B12 is still wired, "
-            "keep GP19 -- rows 29 / 32 -- sniffer CMD and GP20 -- rows 44 / 47 -- sniffer DAT2, and take out the other "
-            "three (rows 24 / 27, 34 / 37, 39 / 42 and their jumpers)"),
+    change=("from a clear board: the rows are 5 apart (12-26), not B12's"),
     setups=[dict(
-        rows=[(29, "jumper from Pico GP19 (SWDIO) + 330 ohm"), (32, "330 ohm + the sniffer CMD's jumper (SWDIO)"),
-              (44, "jumper from Pico GP20 (SWCLK) + 330 ohm"), (47, "330 ohm + the sniffer DAT2's jumper (SWCLK)")],
-        wires=[("J1", P(23), "Pico GND (pin 23)"), (3, 32, "SWDIO <-> 330 <-> Pico GP19"),
-               (6, 47, "SWCLK -> 330 -> Pico GP20")],
-        extra=[("jumper", P(25), 29, "GP19 SWDIO"), ("330 ohm", 29, 32, ""),
-               ("jumper", P(26), 44, "GP20 SWCLK"), ("330 ohm", 44, 47, "")],
-        probes=[(0, 32), (1, 47), ("GND", P(23))],
+        rows=[(29, "jumper from Pico GP19 (SWDIO) + 330 ohm"), (34, "330 ohm + the sniffer CMD's jumper (SWDIO)"),
+              (44, "jumper from Pico GP20 (SWCLK) + 330 ohm"), (49, "330 ohm + the sniffer DAT2's jumper (SWCLK)")],
+        wires=[("J1", P(23), "Pico GND (pin 23)"), (3, 34, "SWDIO <-> 330 <-> Pico GP19"),
+               (6, 49, "SWCLK -> 330 -> Pico GP20")],
+        extra=[("jumper", P(25), 29, "GP19 SWDIO"), ("330 ohm", 29, 34, ""),
+               ("jumper", P(26), 44, "GP20 SWCLK"), ("330 ohm", 44, 49, "")],
+        probes=[(0, 34), (1, 49), ("GND", P(23))],
         fmt="from_to", dsview="see the DSLogic block",
         dslogic=["Rate **100 MHz**, depth **2M samples** (20 ms; the run is about 3.2 ms: 8 loops)",
-                 "Trigger: **probe 1 (SWCLK) RISING**, pre-trigger 10 %; arm it BEFORE the run"],
+                 "Trigger: **probe 0 (SWDIO) FALLING**, probe 1's trigger OFF, pre-trigger 10 % (it catches the clocks "
+                 "before the first fall); arm it BEFORE the run. Not SWCLK: idle, it picks up 10 ns noise pulses that "
+                 "fire the trigger (12-26)"],
         faults=_SWD_FAULTS,
         **_tap_steps("swd", "swd_target", "SWD-TARGET mode ok: DPIDR 0x2BA01477 parity 0, SWDIO GP19 / SWCLK GP20 ...",
                      "the PC gets 40 bytes (8 reads of 5) and it ends `BENCH-RUN: PASS` (part judge swd_dpidr: every "
@@ -925,28 +925,26 @@ SHEETS["jtag"] = dict(
     grab=[("the Pico 2 on the breadboard", "pin 1 (GP0) at row 2 column c, as every sheet", "the TAP: jtag_tap.py"),
           ("**5** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
            "J11 pin 1 (GND) to the Pico GND row; sniffer CLK, DAT0, DAT1, DAT2 to their rows"),
-          ("**3** M-M jumpers", "male both ends", "Pico GP18 / GP17 / GP16 rows to rows 24 / 34 / 39"),
+          ("**3** M-M jumpers", "male both ends", "Pico GP18 / GP17 / GP16 rows to rows 24 / 34 / 44"),
           ("**3** x 330 ohm resistor", "read by the meter: **330 ohm**", "one in each Pico line"),
           ("DSLogic, probe leads **0-3** + its GND lead", "the logic analyser on USB, DSView open",
            "the capture judge walks the TAP off the pins")],
-    change=("from a clear board. B12's (spitgt's) rows: its GP18 line (rows 24 / 27, sniffer CLK) is TCK, its GP17 "
-            "line (rows 34 / 37, sniffer DAT0) is TMS, its GP16 line (rows 39 / 42, sniffer DAT1) is TDO; its DAT2 "
-            "jumper stays in row 47 with NOTHING else there (TDI, the DSLogic only); B12's GP19 line (rows 29 / 32, "
-            "sniffer CMD) and GP20's jumper + 330 (row 44) come out"),
+    change=("from a clear board: the rows are 5 apart (12-26), not B12's"),
     setups=[dict(
-        rows=[(24, "jumper from Pico GP18 (TCK) + 330 ohm"), (27, "330 ohm + the sniffer CLK's jumper (TCK)"),
-              (34, "jumper from Pico GP17 (TMS) + 330 ohm"), (37, "330 ohm + the sniffer DAT0's jumper (TMS)"),
-              (39, "jumper from Pico GP16 (TDO) + 330 ohm"), (42, "330 ohm + the sniffer DAT1's jumper (TDO)"),
-              (47, "the sniffer DAT2's jumper (TDI; the DSLogic only)")],
-        wires=[("J1", P(23), "Pico GND (pin 23)"), (2, 27, "TCK -> 330 -> Pico GP18"),
-               (4, 37, "TMS -> 330 -> Pico GP17"), (5, 42, "TDO <- 330 <- Pico GP16"), (6, 47, "TDI -> the DSLogic only")],
-        extra=[("jumper", P(24), 24, "GP18 TCK"), ("330 ohm", 24, 27, ""),
-               ("jumper", P(22), 34, "GP17 TMS"), ("330 ohm", 34, 37, ""),
-               ("jumper", P(21), 39, "GP16 TDO"), ("330 ohm", 39, 42, "")],
-        probes=[(0, 27), (1, 37), (2, 42), (3, 47), ("GND", P(23))],
+        rows=[(24, "jumper from Pico GP18 (TCK) + 330 ohm"), (29, "330 ohm + the sniffer CLK's jumper (TCK)"),
+              (34, "jumper from Pico GP17 (TMS) + 330 ohm"), (39, "330 ohm + the sniffer DAT0's jumper (TMS)"),
+              (44, "jumper from Pico GP16 (TDO) + 330 ohm"), (49, "330 ohm + the sniffer DAT1's jumper (TDO)"),
+              (54, "the sniffer DAT2's jumper (TDI; the DSLogic only)")],
+        wires=[("J1", P(23), "Pico GND (pin 23)"), (2, 29, "TCK -> 330 -> Pico GP18"),
+               (4, 39, "TMS -> 330 -> Pico GP17"), (5, 49, "TDO <- 330 <- Pico GP16"), (6, 54, "TDI -> the DSLogic only")],
+        extra=[("jumper", P(24), 24, "GP18 TCK"), ("330 ohm", 24, 29, ""),
+               ("jumper", P(22), 34, "GP17 TMS"), ("330 ohm", 34, 39, ""),
+               ("jumper", P(21), 44, "GP16 TDO"), ("330 ohm", 44, 49, "")],
+        probes=[(0, 29), (1, 39), (2, 49), (3, 54), ("GND", P(23))],
         fmt="from_to", dsview="see the DSLogic block",
         dslogic=["Rate **100 MHz**, depth **1M samples** (10 ms; the run is about 1-2 ms: 8 loops)",
-                 "Trigger: **probe 0 (TCK) RISING**, pre-trigger 10 %; arm it BEFORE the run"],
+                 "Trigger, three probes together: **probe 0 (TCK) RISING, probe 1 (TMS) HIGH, probe 3 (TDI) HIGH**, probe "
+                 "2's OFF, pre-trigger 10 %; arm it BEFORE the run. Not TCK alone: idle, it picks up noise (12-26)"],
         faults=[dict(name="bypass", tag="_hwsb5_bypass", port="COM9", pico="import jtag_tap; jtag_tap.main('bypass', 30)",
                      expect="every read FFFFFFFE (BYPASS: 0, then TDI's 1s): PASS under --fault bypass; RED without it"),
                 dict(name="wrongid", tag="_hwsb5_wrongid", port="COM9",
@@ -960,7 +958,7 @@ SHEETS["jtag"] = dict(
     pullups="none to add: the chip drives TCK / TMS / TDI push-pull; TDO released reads AA18's pad pull-down (the chip "
             "samples it only in Shift-DR, where the Pico drives it)",
     checks=["S1", "every Pico jumper on the RIGHT side (holes i/j); RIGHT row 6 is the Pico's 3V3: nothing there",
-            "row 47 holds ONE jumper (TDI) and the probe: nothing else"],
+            "row 54 holds ONE jumper (TDI) and the probe: nothing else"],
     notes="the program is test/run_jtag.py's, byte for byte, 8 loops (TCK 1 MHz inside each word at 60 MHz: the Pico's "
           "PIO follows it with > 10x margin). The table: TCK uo_out[1] -> AA20, TMS uo_out[2] -> AB18, TDI uo_out[3] -> "
           "AB22 (PP), TDO uio[0] <- AA18 (IN); AB21 OFF. Simulated (pending): fpga/sim/run_bench_core.py --arm jtag + "
@@ -1179,12 +1177,16 @@ SHEETS.update({
             dsview="100 MHz, 1M samples (the first 10 ms: the attach and the host's bus reset)",
             steps=["the PC's Device Manager (or USBView) open, to watch for the attach",
                    "DSView: arm the capture", RUN("usb", opts=" --seconds 30"),
-                   "(12-25) the FULL enumeration, same wiring, the HW-SB6 bitstream (LIVE glue) programmed: Notepad "
-                   "open and focused, the PC on a US keyboard layout, DSView re-armed, then "
-                   "`python fpga/host/bench.py live COM6 --record fpga/bench/switchboard/records/usb_live_<date>.json "
+                   "(12-25) the FULL enumeration, same wiring, the HW-SB6 bitstream (LIVE glue) programmed: the cable plugged "
+                   "into the PC, a blank Word page open and focused, a US keyboard layout, DSView re-armed (probe 2 "
+                   "RISING, 10 % pre-trigger, 25 MHz or 10 MHz, 30 s: the run is ~24 s), then "
+                   "`python fpga/host/bench.py live COM9 --polls 1250 --seconds 45 --record fpga/bench/switchboard/records/usb_live_<date>.json "
                    "--prog-log <program log>` -- the PC (fpga/host/usb_responder.py) plays the RP2040: the chip "
                    "enumerates as a HID boot keyboard (VID 0x1209 PID 0x0001) and types usb_responder.JS_NOTE "
-                   "(196 characters, ~8 s); `--dry-run` first, without the board, checks the command"])],
+                   "(196 characters, ~13 s, after ~10 s of quiet); `--dry-run` first, without the board, checks the command. "
+                   "Keep --polls 1250: typing at once is right on the wire but scrambled on screen (12-26: Windows "
+                   "stops reading a new keyboard for a few seconds and its 100-event queue is overwritten). The "
+                   "capture is read with `python fpga/host/usb_ls_decode.py <capture.dsl> --dp 0 --dm 1`"])],
         power="VBUS (5 V) NOT in the breadboard: tape its end; GND (row 25) <- J11 pin 1",
         pullups="the 1.5k from AB18 (row 31) to D- (row 29) only",
         checks=["the cable's colours against its silkscreen; VBUS taped, in no row",
@@ -1193,7 +1195,7 @@ SHEETS.update({
               "debounce. What this run can show is the attach + the host's SETUP GET_DESCRIPTOR (received and "
               "ACKed; the IN data stage gets NAK, so the host reports a descriptor-request failure) -- not a full "
               "enumeration. The full enumeration is step 4 (`bench.py live`, the LIVE glue of HW-SB6, 12-25): "
-              "Device Manager shows a 'HID Keyboard Device' and the note appears in Notepad; the record keeps "
+              "Device Manager shows a 'HID Keyboard Device' and the note appears in the editor; PASS 12-26 (records/usb_live_2026-12-26_hwsb6_run7.json); the record keeps "
               "every packet, and the sim twin is GATE usbenum (test/run_usbenum.py, bit for bit)."),
 })
 
@@ -1615,7 +1617,7 @@ SHEETS["irig"] = dict(
     grab=[("Pico 2 on the breadboard (rows 2-21, pin 1 in row 2) + its USB lead", "the reference PPS (COM4)",
            "pps_source.py drives GP15 (pin 20, LEFT row 21)"),
           ("**1** x 330 ohm resistor", "read by the meter: **330 ohm**", "the reference's series resistor, LEFT row 21 "
-           "(Pico GP15) to row 25"),
+           "(Pico GP15) to row 26"),
           ("**5** F-M jumpers", "female end on J11 / the sniffer, male end in a breadboard row",
            "J11 pin 1 (GND), J11 pin 3 (B20), J11 pin 4 (A20), the sniffer CLK (AA20), the sniffer DAT0 (AB18)"),
           ("DSLogic, probe leads **0-3** + its GND lead", "the logic analyser on USB, DSView open",
@@ -1624,20 +1626,21 @@ SHEETS["irig"] = dict(
            "sniffer DAT0 (the chip drives them; DAT0 is the glue's pacing pin: no load on it).",
     setups=[dict(
         fmt="from_to",
-        rows=[(25, "the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's "
+        rows=[(26, "the reference: the 330 ohm's far leg (its other leg in LEFT row 21 = Pico GP15) + J11 B20's "
                    "jumper + DSLogic probe 0"),
-              (30, "IRIG-B out: J11 A20's jumper + DSLogic probe 1"),
-              (33, "1PPS out: the sniffer CLK's jumper + DSLogic probe 2"),
-              (36, "the unit marker (1 ms, the feed's pacing pin): the sniffer DAT0's jumper + DSLogic probe 3")],
-        wires=[("J1", P(18), "Pico GND (pin 18)"), (0, 25, "the reference PPS in (330 ohm -> Pico GP15)"),
-               (1, 30, "IRIG-B (nothing but probe 1)"), (2, 33, "1PPS (nothing but probe 2)"),
-               (4, 36, "the unit marker (nothing but probe 3)")],
-        extra=[("330 ohm", P(20), 25, "the reference's series resistor (GP15)")],
-        probes=[(0, 25), (1, 30), (2, 33), (3, 36), ("GND", P(18))],
+              (31, "IRIG-B out: J11 A20's jumper + DSLogic probe 1"),
+              (36, "1PPS out: the sniffer CLK's jumper + DSLogic probe 2"),
+              (41, "the unit marker (1 ms, the feed's pacing pin): the sniffer DAT0's jumper + DSLogic probe 3")],
+        wires=[("J1", P(18), "Pico GND (pin 18)"), (0, 26, "the reference PPS in (330 ohm -> Pico GP15)"),
+               (1, 31, "IRIG-B (nothing but probe 1)"), (2, 36, "1PPS (nothing but probe 2)"),
+               (4, 41, "the unit marker (nothing but probe 3)")],
+        extra=[("330 ohm", P(20), 26, "the reference's series resistor (GP15)")],
+        probes=[(0, 26), (1, 31), (2, 36), (3, 41), ("GND", P(18))],
         dslogic=["Rate **10 MHz**, depth **50M samples** (5 s; the run is <= 1 s waiting for the Pico's edge + "
                  "about 3.03 s of frames), probes 0-3",
-                 "Trigger: **probe 1 (IRIG-B) RISING**, pre-trigger 10 %; arm it BEFORE the run (the chip's start-up "
-                 "pulse at the release triggers it)"],
+                 "Trigger, three probes together: **probe 0 (the Pico's PPS) HIGH, probe 1 (IRIG-B) RISING, probe 3 (the "
+                 "marker) HIGH**, probe 2's OFF, pre-trigger 10 %; arm it BEFORE the run (as captured 12-26: the lock's "
+                 "own rise meets all three, a lone noise pulse does not)"],
         dsview="see the DSLogic block",
         steps=[CP("pps_source"),
                "start the Pico FIRST: " + EXEC("import pps_source; pps_source.main(60)")

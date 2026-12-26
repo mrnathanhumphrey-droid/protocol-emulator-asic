@@ -1,0 +1,149 @@
+{
+  "program": "uartrx230",
+  "config": "fpga/bench/switchboard/progs/uartrx230/config.json",
+  "config_sha256": "95bbf7d4d2257ef1a83dfd636ed8cf6508fb4237b629489fe36fe9ed6a635e41",
+  "when": "2026-12-26T14:16:58",
+  "port": "COM9",
+  "provenance": {
+    "commit": "22f7779c763d676c746bca51f582e8eb3e7e3a44",
+    "branch": "a2/bench-runs",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-26_hwsb6_manch.log",
+    "sha256": "07a996406d943dbf8ccc369792c313d8dd5e791f111ae23881239c4f13384dc6",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "1db15c0759846f4be0bebf0a97549c3009e1f8126a9290c15b1cfa2d35cfdf4c",
+  "feed_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "feed_template_sha256": "4f7c18fe6c7c69ce042661ce70c2eb1c5a765d8821de9e37d3e29721ab4b45a4",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "status_allowed": null,
+  "peer": {
+    "err_pct": 0.0,
+    "mode": "ok",
+    "gap": 50.0,
+    "baud": 230400.0
+  },
+  "table": [
+    19,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=IN:3, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": false,
+  "seconds": null,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/uartrx230_2026-12-26_hwsb6_0pct.dsl",
+    "sha256": "45abb804f330e7f52347fd81b2b95496459d3ad0b9d25136eb89e51120ef2d70",
+    "judged": "2026-12-26T14:17:13",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "def1b27040be46402e07ca7b85f9ee5ae4db984bf896d3d07915f1014840bc15",
+        "fpga/host/part_judges.py": "a2f1453306b661c56581c4fe0f4a9fc1f27557213d147560fb0127ee033ba6c3",
+        "fpga/sim/bench_progs.py": "cbcb17e9c2d58ee3f2e3be3ac177809e0202ab99ef612fc5279c7fdac73d5a49"
+      },
+      "commit": "22f7779c",
+      "uncommitted": []
+    },
+    "samplerate_hz": 25000000.0,
+    "samples": 12500992,
+    "probes": {
+      "0": 0
+    },
+    "bursts": [
+      {
+        "t_ms": 50.004,
+        "ms": 449.951,
+        "problems": [],
+        "asked": {
+          "err_pct": 0.0,
+          "baud": 230400.0,
+          "mode": "ok",
+          "gap_bits": 50,
+          "nominal": 230400.0
+        },
+        "frames": 1690,
+        "breaks": 0,
+        "glitches": 0,
+        "dropped_first": false,
+        "baud_measured": 230405.0,
+        "vs_230400_pct": 0.002,
+        "vs_asked_pct": 0.002,
+        "bit_us": 4.3402,
+        "edge_dev_max_ns": 41.5,
+        "quantum_ns": 40.0,
+        "idle_bits_min": 50.37,
+        "framing_errors": 0,
+        "first": "05",
+        "chip_frames": 1054,
+        "chip_bytes_on_the_wire": true
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "pc_bytes": "07832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c5dae82c1a7d3cce6f1f8168b3b9d60b085c2aad5cfe7f4fa198c3e9f63b188c4add6d2e9f7fb1c8e41a066b38bc5b0d8d5eafafd1f8f44a269b48ec7b3d9d8ecfdfe229147a36cb691c8b6dbdbed008025924aa56fb794cab9dcdeef038128944da672b997cbbcdee1f006832b9550a875ba9acdbfdfe4f209842e9753a978bc9dcec2e1e7f30c86319856ab7bbda0d0c5e2eaf50f87349a59ac7ebfa3d1c8e4edf61289379b5cae81c0a6d3cbe5f0f8158a3a9d5faf84c2a9d4cee7f3f9188c3d9e62b187c3acd6d1e8f6fb1b8d40a065b28ac5afd7d4eaf9fc1e8f43a168b48dc6b2d9d7ebfcfe219046a36bb590c8b5dadaedffff249249a46eb793c9b8dcddee028127934ca671b896cbbbdde0f005822a954fa774ba99ccbedfe3f108842d9652a977bb9ccec1e0e6f30b85309855aa7abd9fcfc4e2e9f40e87339958ac7dbea2d1c7e3ecf61188369b5bad80c0a5d2cae5eff7148a399c5eaf83c1a8d4cde6f2f9178b3c9e61b086c3abd5d0e8f5fa1a8d3f9f64b289c4aed7d3e9f8fc1d8e42a167b38cc6b1d8d6ebfbfd209045a26ab58fc7b4dad9ecfeff239148a46db692c9b7dbdcee018026934ba570b895cabadddfef048229944ea773b998ccbddee2f107832c9651a876bb9bcdc0e0e5f20a852f9754aa79bc9ecfc3e1e8f40d86329957ab7cbea1d0c6e3ebf51088359a5aad7fbfa4d2c9e4eef71389389c",
+  "trailer_status": 1,
+  "readback": {
+    "table": [
+      19,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 1,
+    "img_ck": 195,
+    "status": 1,
+    "runst": 154,
+    "flags": {
+      "live": false,
+      "ended": true,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {
+    "uart_rx230": {
+      "records": 1054,
+      "skipped_first": false,
+      "frames": 1054,
+      "framing_errors": 0,
+      "first": "07",
+      "span": 1054,
+      "window_capacity_frames": 1075
+    }
+  },
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "chip_verdict": "PASS",
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py"
+}

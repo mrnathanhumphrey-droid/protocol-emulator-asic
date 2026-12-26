@@ -1,0 +1,2 @@
+UART-SENDER mode ok: nominal 230400, gap 50: asked +0.00 % -> 230400.0 baud, achieved 230402.3 baud (+0.001 %)
+UART-SENDER done: 33810 frames

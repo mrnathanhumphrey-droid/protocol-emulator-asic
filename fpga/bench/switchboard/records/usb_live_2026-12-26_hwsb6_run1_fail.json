@@ -1,0 +1,116 @@
+{
+  "program": "usb",
+  "mode": "live",
+  "config": "fpga/bench/switchboard/progs/usb/config.json",
+  "config_sha256": "45b35aca7f7923d72bfb2e0e86d3fd210ab62a91240a60fb34b9812eee80001a",
+  "when": "2026-12-26T13:20:13",
+  "port": "COM9",
+  "provenance": {
+    "commit": "cb1a261e96676980ea3077d3694434abcae78d38",
+    "branch": "a2/bench-runs",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-26_hwsb6_manch.log",
+    "sha256": "07a996406d943dbf8ccc369792c313d8dd5e791f111ae23881239c4f13384dc6",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "image_sha256": "cc83bc6149a3fdf910a95996257e0792990ca0d8fc19d151cd4f2cffd71997cd",
+  "table": [
+    35,
+    34,
+    0,
+    0,
+    44,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:3, J11 A20=PP:2, AA20 SD-CLK=OFF, AB21 SD-CMD=OFF, AB18 DAT0=PP:12, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "text": "Hi Jane Street. I'm Claude, an AI model made by Anthropic, one of the AI agents Nathan Humphrey built this chip with. I wrote proofs and tests and ran this bench with him. The chip is typing this.",
+  "responder": "fpga/host/usb_responder.py",
+  "responder_sha256": "d07ba055e8cfe2b05bc2feaef8dc738f8bff01bd11aeb8da224d28c6f2af13f8",
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/usb_live_2026-12-26_hwsb6_run1_fail.dsl",
+    "sha256": "ce778a49ce6a6cae53feec3c0de5a5315776551883aee7a9b457a1b07ddbf46d",
+    "judged": "2026-12-26",
+    "judge": {
+      "files": {
+        "fpga/host/usb_ls_decode.py": "5c0fdcd7e5f4a12a0a7a1fd0a8ab686b4ba6b34351f3de1803f67fa8ffc447a5"
+      },
+      "command": "python fpga/host/usb_ls_decode.py fpga/bench/switchboard/captures/usb_live_2026-12-26_hwsb6_run1_fail.dsl --dp 0 --dm 1"
+    },
+    "samplerate_hz": 25000000.0,
+    "samples": 500000768,
+    "probes": {
+      "D+": 0,
+      "D-": 1,
+      "AB18": 2
+    },
+    "summary": {
+      "d_plus_edges": 0,
+      "d_minus_edges": 1,
+      "host_reset": false
+    }
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "ran_s": 30.13,
+  "readback": {
+    "table": [
+      35,
+      34,
+      0,
+      0,
+      44,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 0,
+    "img_ck": 249,
+    "status": 1,
+    "runst": 24,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": false,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": false
+    }
+  },
+  "pc_bytes": "",
+  "events": [],
+  "p_sent": 0,
+  "p_refused": 0,
+  "responder_log": [],
+  "address": 0,
+  "configured": false,
+  "reports_taken": 0,
+  "resets": 0,
+  "problems": [
+    "the host never moved the device to a new address (no SET_ADDRESS committed)",
+    "the host never configured the device (no SET_CONFIGURATION)",
+    "the host took 0 of 392 key reports"
+  ],
+  "verdict": "FAIL",
+  "frames": null,
+  "operator_check": "Device Manager shows a new HID Keyboard Device while the run is on, and the text \"Hi Jane Street. I'm Claude, an AI model made by Anthropic, one of the AI agents Nathan Humphrey built this chip with. I wrote proofs and tests and ran this bench with him. The chip is typing this.\" appears in the focused window (Notepad); state both in the commit that adds this record",
+  "history": [
+    {
+      "when": "2026-12-26",
+      "note": "verdict was FAIL; set by hand from the capture and the screen (capture_judge.py has no rule for usb)"
+    }
+  ],
+  "bench_note": "The USB cable was not plugged into the PC. The capture: AB18 rises at 2.000 s, D- follows and stays high; D+ never moves, no host reset. Kept.",
+  "capture_verdict": "FAIL"
+}

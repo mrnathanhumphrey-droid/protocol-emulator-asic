@@ -27,6 +27,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B1b W25Q128 data | `w25q_m3` | 2 | 1 | `w25q_m3_2026-12-23_hwsb5.json` | `w25q_m3_2026-12-23_hwsb5.dsl` | - |
 | B2 SPI FRAM MB85RS64V | `spifram` | 45 | 44 | `spifram_2026-12-19_hwsb5_run2.json` | `spifram_2026-12-19_hwsb5_run2.dsl` | `3ad4e4df` |
 | B3 I2C FRAM MB85RC256V | `i2cfram` | 50 | 45 | `i2cfram_2026-12-19_hwsb5.json` | `i2cfram_2026-12-19_hwsb5.dsl` | `3ad4e4df` |
+| B3b five lanes at once | `b3b` | 3 | 1 | `b3b_2026-12-24_hwsb5.json` | `b3b_2026-12-24_hwsb5.dsl` | `3ad4e4df` |
 | B4 1-Wire DS18B20 | `ds18b20` | 415 | 403 | `ds18b20_palm_2026-12-19/release_r150.json` | - | `3ad4e4df` |
 | B5 MDIO LAN8720A | `lan8720` | 22 | 22 | `lan8720_2026-12-22_hwsb5.json` | - | `3ad4e4df` |
 | B6 I2S tone PCM5102A | `i2s_tone` | 2 | 2 | `i2s_tone_2026-12-13_heard.json` | - | `a9ecd16f` |
@@ -41,8 +42,9 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B12 SPI target | `spitgt` | 11 | 3 | `spitgt_2026-12-23_hwsb5_control2.json` | - | - |
 | B12 SPI target | `spitgt_1m` | 4 | 1 | `spitgt_1m_2026-12-21_hwsb5_ok.json` | `spitgt_1m_2026-12-21_hwsb5_ok.dsl` | `3ad4e4df` |
 | B12 SPI target | `spitgt_m1` | 2 | 1 | `spitgt_m1_2026-12-21_hwsb5_ok_rerun.json` | `spitgt_m1_2026-12-21_hwsb5_ok_rerun.dsl` | `3ad4e4df` |
-| B12 SPI target | `spitgt_m2` | 2 | 1 | `spitgt_m2_2026-12-23_hwsb5_ok.json` | `spitgt_m2_2026-12-23_hwsb5_ok.dsl` | - |
-| B12 SPI target | `spitgt_m3` | 1 | 1 | `spitgt_m3_2026-12-23_hwsb5_ok.json` | `spitgt_m3_2026-12-23_hwsb5_ok.dsl` | - |
+| B12 SPI target | `spitgt_m1_1m` | 2 | 1 | `spitgt_m1_1m_2026-12-24_hwsb5_ok.json` | `spitgt_m1_1m_2026-12-24_hwsb5_ok.dsl` | `3ad4e4df` |
+| B12 SPI target | `spitgt_m2` | 3 | 2 | `spitgt_m2_2026-12-24_hwsb5_ok.json` | `spitgt_m2_2026-12-24_hwsb5_ok.dsl` | `3ad4e4df` |
+| B12 SPI target | `spitgt_m3` | 2 | 2 | `spitgt_m3_2026-12-24_hwsb5_ok.json` | `spitgt_m3_2026-12-24_hwsb5_ok.dsl` | `3ad4e4df` |
 | B13 PMBus INA233 | `ina233` | 2 | 2 | `ina233_2026-12-17_hwsb5_run2.json` | - | `3ad4e4df` |
 | B14 WS2812 | `ws2812` | 1 | 0 | - | - | - |
 | B14 WS2812 | `ws2812_dark` | 1 | 1 | `loop_ws2812_2026-12-16_2/dark.json` | - | `3ad4e4df` |
@@ -50,7 +52,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B15 DShot600 ESC | `dshot600` | 4 | 4 | `dshot600_2026-12-20_hwsb5_run4_noesc.json` | `dshot600_2026-12-20_hwsb5_run4_noesc.dsl` | `3ad4e4df` |
 | B15b servo PWM | `servo` | 1 | 1 | `servo_2026-12-19_hwsb5.json` | `servo_2026-12-19_hwsb5.dsl` | `3ad4e4df` |
 | B16 board clock | `clockout` | 1 | 1 | `clockout_2026-12-15_hwsb5.json` | `clockout_2026-12-15_hwsb5.dsl` | `3ad4e4df` |
-| B17 USB low speed | `usb` | 3 | 3 | `usb_2026-12-20_hwsb5_run3.json` | - | `3ad4e4df` |
+| B17 USB low speed | `usb` | 10 | 4 | `usb_live_2026-12-26_hwsb6_run7.json` | `usb_live_2026-12-26_hwsb6_run7.dsl` | `09872a69` |
 | B17 USB low speed | `usb_desc8` | 2 | 2 | `usb_desc8_2026-12-23_hwsb5.json` | `usb_desc8_2026-12-23_hwsb5.dsl` | `3ad4e4df` |
 | B18 event window | `window` | 2 | 2 | `window_2026-12-16_hwsb5_run2.json` | `window_2026-12-16_hwsb5_run2.dsl` | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_bdry_in_s2` | 2 | 2 | `pitw_lb_bdry_in_s2_2026-12-19_hwsb5.json` | - | `3ad4e4df` |
@@ -59,14 +61,14 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B19 PIT width loopback | `pitw_lb_sep_in_s2` | 2 | 2 | `pitw_lb_2026-12-15_hwsb5/pitw_lb_sep_in_s2.json` | - | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_sep_out_s2` | 2 | 2 | `pitw_lb_2026-12-15_hwsb5/pitw_lb_sep_out_s2.json` | - | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_val_s3` | 2 | 2 | `pitw_lb_2026-12-15_hwsb5/pitw_lb_val_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_bdry_in_s3` | 1 | 1 | `pico_width_2026-12-15_hwsb5/pitw_pico_bdry_in_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_bdry_out_s3` | 1 | 1 | `pico_width_2026-12-15_hwsb5/pitw_pico_bdry_out_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_below_s6` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_below_s6.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_bin_s0` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_bin_s0.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_edge_in_s3` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_edge_in_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_edge_out_s3` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_edge_out_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_ovf_s0` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_ovf_s0.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_val_s1` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_val_s1.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_bdry_in_s3` | 3 | 2 | `pitw_pico_bdry_in_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_bdry_out_s3` | 3 | 3 | `pitw_pico_bdry_out_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_below_s6` | 4 | 4 | `pitw_pico_below_s6_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_bin_s0` | 8 | 3 | `pitw_pico_bin_s0_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_edge_in_s3` | 5 | 5 | `pitw_pico_edge_in_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_edge_out_s3` | 5 | 5 | `pitw_pico_edge_out_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_ovf_s0` | 4 | 4 | `pitw_pico_ovf_s0_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_val_s1` | 4 | 3 | `pitw_pico_val_s1_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
 | B21 PIT tier 1 loopback | `pitw_t1_lb_chipdshot_s0` | 2 | 2 | `pitw_t1_lb_2026-12-15_hwsb5/pitw_t1_lb_chipdshot_s0.json` | - | `3ad4e4df` |
 | B21 PIT tier 1 loopback | `pitw_t1_lb_chipws_s0` | 2 | 2 | `pitw_t1_lb_2026-12-15_hwsb5/pitw_t1_lb_chipws_s0.json` | - | `3ad4e4df` |
 | B21 PIT tier 1 loopback | `pitw_t1_lb_dshot150_s0` | 2 | 2 | `pitw_t1_lb_2026-12-15_hwsb5/pitw_t1_lb_dshot150_s0.json` | - | `3ad4e4df` |
@@ -114,6 +116,13 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | I2S + DMX512, A-minor sequence | `am09_b3_blue` | 2 | 2 | `am09_b3_blue_2026-12-22_hwsb5_take1.json` | `am01_a3_red_2026-12-22_hwsb5_take1_stream.dsl` | `3ad4e4df` |
 | I2S + DMX512, A-minor sequence | `am10_a3_strobe` | 2 | 2 | `am10_a3_strobe_2026-12-22_hwsb5_take1.json` | `am01_a3_red_2026-12-22_hwsb5_take1_stream.dsl` | `3ad4e4df` |
 | UART transmit | `uart_hello` | 3 | 3 | `uart_hello_2026-12-21_hwsb5_take2.json` | - | `3ad4e4df` |
+| - | `irig` | 1 | 1 | `irig_2026-12-26_hwsb6.json` | `irig_2026-12-26_hwsb6.dsl` | `09872a69` |
+| - | `jtag` | 3 | 3 | `jtag_2026-12-26_hwsb6_wrongid.json` | `jtag_2026-12-26_hwsb6_wrongid.dsl` | `09872a69` |
+| - | `manch1` | 1 | 1 | `manch1_2026-12-26_hwsb6.json` | `manch1_2026-12-26_hwsb6.dsl` | `09872a69` |
+| - | `manch10` | 1 | 1 | `manch10_2026-12-26_hwsb6.json` | `manch10_2026-12-26_hwsb6.dsl` | `09872a69` |
+| - | `ps2` | 3 | 2 | `ps2_2026-12-26_hwsb6_badstop.json` | `ps2_2026-12-26_hwsb6_badstop.dsl` | `09872a69` |
+| - | `swd` | 4 | 4 | `swd_2026-12-26_hwsb6_jtagmode.json` | `swd_2026-12-26_hwsb6_jtagmode.dsl` | `09872a69` |
+| - | `uartrx230` | 6 | 5 | `uartrx230_2026-12-26_hwsb6_break.json` | `uartrx230_2026-12-26_hwsb6_break.dsl` | `09872a69` |
 
 ## Run notes
 
