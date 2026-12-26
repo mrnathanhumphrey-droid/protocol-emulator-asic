@@ -91,6 +91,14 @@
  *                         after the first once-run ends and is read back, c cycles with the chip
  *                         HELD (the host's wait), then 'F' with this feed, 'G', the same checks.
  *                         Its PC bytes follow a `PCRX-PHASE 2` line.
+ *   +SONG=<hex> +SONGN=n  (12-21) THE CONTENT ENGINE: n bytes of an 'M' payload (AH AL NS scenes NH
+ *                         NL entries, one byte per line; fpga/sim/run_glue_song.py writes it). The
+ *                         run then checks the new refusals first -- the feed (it carries SYN
+ *                         entries) refused with no song (FSYNNOSONG), 'G' bit 1 refused with no
+ *                         song (GSEQNOSONG), an 'M' with a bad checksum (MCK) -- then sends 'M'
+ *                         ('K'), the feed, 'G' without bit 1 refused (GNOSEQ), and 'G' with bit 1
+ *                         (SEQ). Without +SONG nothing here runs: every other arm's output is as
+ *                         before.
  *   +NORUN=1              the refusal block only (no load, no run)
  *   +RELOADCHK=1          after the run, a second load: the table must be cleared
  *
@@ -194,6 +202,9 @@ module tb_bench_core;
   reg  [7:0] got [0:4095];
   reg  [7:0] rb  [0:14];
   integer    ngot = 0, fails = 0, mfails = 0, i, k, base, gbase, feedn, peer, runcyc, norun, reload, loopf;
+  integer    songn;                                // (12-21) +SONGN: the 'M' payload's bytes
+  reg [8*256-1:0] songfile;
+  reg  [7:0] sdb [0:8191];
   integer    feedn2, phasewait, ph, feedn3, phasewait3, nph, has_img2, has_img3, fn_ph;
   reg [8*256-1:0] feedfile2, feedfile3, imgfile2, imgfile3;
   integer    fd, nd, t;
@@ -282,6 +293,15 @@ module tb_bench_core;
         b = (src == 1) ? fx[i] : (src == 2) ? fdb2[i] : (src == 3) ? fdb3[i] : fdb[i];
         send(b); sum = sum + b;
       end
+      send(8'h00 - sum + (bad ? 8'h01 : 8'h00));
+      reply(r);
+    end
+  endtask
+  // 'M' (12-21) -- the +SONG payload; bad = a wrong checksum
+  task cmd_m(input integer bad, output [7:0] r);
+    begin
+      base = ngot; send("M"); sum = 8'h00;
+      for (i = 0; i < songn; i = i + 1) begin send(sdb[i]); sum = sum + sdb[i]; end
       send(8'h00 - sum + (bad ? 8'h01 : 8'h00));
       reply(r);
     end
@@ -1268,6 +1288,9 @@ module tb_bench_core;
     if (!$value$plusargs("NORUN=%d", norun)) norun = 0;
     if (!$value$plusargs("RELOADCHK=%d", reload)) reload = 0;
     if (!$value$plusargs("LOOP=%d", loopf)) loopf = 0;
+    if (!$value$plusargs("SONGN=%d", songn)) songn = 0;
+    if (songn > 0 && !$value$plusargs("SONG=%s", songfile)) songn = 0;
+    if (songn > 0) $readmemh(songfile, sdb, 0, songn - 1);
     if (!$value$plusargs("RBK=%d", rbkf)) rbkf = 0;
     if (!$value$plusargs("JID=%h", sp_id)) sp_id = 24'hEF4018;
     if (!$value$plusargs("PHYAD=%d", md_phy)) md_phy = 3;
@@ -1408,6 +1431,13 @@ module tb_bench_core;
         for (i = 0; i < 8; i = i + 1) tb_tbl[i] = tbl_run[8*i +: 8];
         tb_tbl_ok = 1'b1;
       end
+      if (songn > 0) begin
+        // (12-21) the content engine's refusals, then the song
+        cmd_f(0, feedn, 0, rep); expect_rep(rep, "E", "FSYNNOSONG", "F: SYN entries with no song");
+        cmd_g(8'h02, rep); expect_rep(rep, "E", "GSEQNOSONG", "G bit 1 (SEQ) with no song");
+        cmd_m(1, rep); expect_rep(rep, "E", "MCK", "M: the song, bad checksum");
+        cmd_m(0, rep); expect_rep(rep, "K", "SONG", "M: the song");
+      end
       cmd_f(0, feedn, 0, rep); expect_rep(rep, "K", "FEED", "F: the recorded push schedule");
       cmd_q;
       if ({rb[8], rb[7], rb[6], rb[5], rb[4], rb[3], rb[2], rb[1]} != tbl_run ||
@@ -1436,7 +1466,10 @@ module tb_bench_core;
         if (ph == 1 && !loopf && (tbl_run & 64'h8080_8080_8080_8080) != 64'd0) begin
           cmd_g(8'h01, rep); expect_rep(rep, "E", "GLOOPPACE", "G loop with a pacing pin (an edge-paced feed)");
         end
-        cmd_g(loopf ? 8'h01 : 8'h00, rep); expect_rep(rep, "K", "GO", "G");
+        if (songn > 0) begin
+          cmd_g(loopf ? 8'h01 : 8'h00, rep); expect_rep(rep, "E", "GNOSEQ", "G without SEQ, a SYN feed");
+        end
+        cmd_g((loopf ? 8'h01 : 8'h00) | (songn > 0 ? 8'h02 : 8'h00), rep); expect_rep(rep, "K", "GO", "G");
         gbase = ngot;
         t = 0;
         if (loopf) begin

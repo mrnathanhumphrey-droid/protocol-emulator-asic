@@ -1,0 +1,88 @@
+{
+  "program": "av_melody",
+  "config": "fpga/bench/switchboard/progs/av_melody/config.json",
+  "config_sha256": "9710ac9c3481927a8b3e32d46ace8a1206e242e69276619ff845fc73b8fe9a6d",
+  "when": "2026-12-22T10:56:40",
+  "port": "COM9",
+  "provenance": {
+    "commit": "ba13e3b37149e5841e4b0af1fc8f6a78ad2c06e3",
+    "branch": "a2/glue-repeat",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "acc7b8c4bbc39ddad4a49c7bf5c2a8c8c3b69ea5",
+    "uncommitted": [
+      "M fpga/host/bench.py",
+      " M fpga/rtl/pe_bench_core.v",
+      "?? fpga/bench/switchboard/progs/av_melody/"
+    ]
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "f2d3e55a46dbcdbccc7b3e8b7d0ecacff4d017f608f9f163c15281438db29fd2",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/build/pa100t_bench/prog_bench_2026-12-22_hwsb6.out",
+    "sha256": "93ad29981bac5b3bcdfe35e6acad6c93393a10584e07c04c881d1f53dfc8bad3",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-22 02:59:38)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "0b1cc691ca3a65da3be0ff9ba1cfc25bf458e82f0307aff2addee2e9d82cc5d4",
+  "feed_sha256": "f686377628454527c00a53a04d01ac2581cdacafbc5f3215b627d5296749dcbf",
+  "feed_template_sha256": "f686377628454527c00a53a04d01ac2581cdacafbc5f3215b627d5296749dcbf",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "peer": null,
+  "table": [
+    41,
+    42,
+    43,
+    0,
+    37,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=PP:9, J11 A20=PP:10, AA20 SD-CLK=PP:11, AB21 SD-CMD=OFF, AB18 DAT0=PP:5, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 35.0,
+  "capture": null,
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "song_sha256": "73e80a14ed9c54029db4bf41a9282c46bab04e1da588d8f8031aa6400af9c465",
+  "phases": null,
+  "loop_ran_s": 35.02,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      41,
+      42,
+      43,
+      0,
+      37,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 432,
+    "img_ck": 86,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null
+}
