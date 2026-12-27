@@ -98,9 +98,40 @@ def draw_frames(g, n, L, crc):
     return out
 
 
+class Segs:
+    """the pattern in ONE block, a word a segment (length << 3 | levels). A list of pairs does not work on the Pico:
+    beside the recorder's buffer its thousands of small objects leave no 2 KB hole in the heap (measured 12-26)"""
+    CAP = 9000
+
+    def __init__(self):
+        from array import array
+        self.a, self.n = array("I", bytes(4 * self.CAP)), 0
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, i):
+        i = i + self.n if i < 0 else i
+        if not 0 <= i < self.n:
+            raise IndexError
+        return self.a[i] & 7, self.a[i] >> 3
+
+    def __setitem__(self, i, v):
+        self.a[i + self.n if i < 0 else i] = v[1] << 3 | v[0]
+
+    def append(self, v):
+        self.a[self.n] = v[1] << 3 | v[0]
+        self.n += 1
+
+    def __iadd__(self, more):
+        for v in more:
+            self.append(v)
+        return self
+
+
 # ---- the wire patterns. Each returns (segments, answer); levels are bit masks of LOGICAL wires ------
-def one_wire(pairs):
-    return [(1 if lv else 0, n) for lv, n in pairs]
+def one_wire(s):
+    return s                                # (a level is already 0 or 1, on logical wire 0)
 
 
 def gen_ws2812(g):
@@ -109,7 +140,7 @@ def gen_ws2812(g):
     t0h, t1h = g.rng(40, 62), g.rng(98, 112)            # 267..413 ns / 653..747 ns
     t0l, t1l = g.rng(114, 146), g.rng(68, 89)           # 760..973 ns / 453..593 ns
     leds = [(g.next() >> 5) & 0xFFFFFF for _ in range(2)]
-    s = []
+    s = Segs()
     for c in leds:
         for k in range(23, -1, -1):
             s += [(1, t1h), (0, t1l)] if c >> k & 1 else [(1, t0h), (0, t0l)]
@@ -122,7 +153,7 @@ def gen_dshot(g):
     bit = {150: 1000, 300: 500, 600: 250}[rate]
     bit += g.rng(-(bit // 50), bit // 50)               # the sender's clock, within 2 %
     t0h, t1h = bit * 3 // 8, bit * 3 // 4
-    words, s = [], []
+    words, s = [], Segs()
     for _ in range(8):
         v = (g.rng(48, 2047) << 1) | (g.next() >> 9 & 1)
         words.append((v << 4) | ((v ^ (v >> 4) ^ (v >> 8)) & 0xF))
@@ -136,7 +167,7 @@ def gen_dshot(g):
 
 
 def uart_segs(frames, bit, gap_bits):
-    s = []
+    s = Segs()
     for f in frames:
         for b in f:
             s.append((0, bit))
@@ -163,7 +194,7 @@ def gen_spi(g):
     crc = draw_crc(g, (8, 16), False) if g.next() >> 9 & 1 else None
     L = g.rng(3, 5)
     fr = draw_frames(g, 40, L, crc)
-    gap, sk, mo, s = g.rng(12, 40) * H, cpol, 0, []
+    gap, sk, mo, s = g.rng(12, 40) * H, cpol, 0, Segs()
 
     def hold(n, cs):
         s.append((sk | mo << 1 | cs << 2, n))
@@ -199,7 +230,7 @@ def gen_i2c(g):
     crc = draw_crc(g, (8,), False) if g.next() >> 9 & 1 else None
     L = g.rng(3, 5)
     fr = draw_frames(g, 40, L, crc)
-    gap, s = g.rng(12, 40) * H, []
+    gap, s = g.rng(12, 40) * H, Segs()
     s.append((3, gap))
     for f in fr:
         s.append((1, H))                                # START: SDA falls, SCL high
@@ -218,7 +249,7 @@ SENT_CRC4 = (0, 13, 7, 10, 14, 3, 9, 4, 1, 12, 6, 11, 15, 2, 8, 5)
 
 def gen_sent(g):
     """DECOY: SAE J2716 frames, tick 2.7..3.3 us, random status and data"""
-    tick, s = g.rng(405, 495), []
+    tick, s = g.rng(405, 495), Segs()
     for _ in range(8):
         nib = [g.next() >> 9 & 15 for _ in range(6)]
         c = 5
@@ -231,7 +262,10 @@ def gen_sent(g):
 
 def gen_noise(g):
     """DECOY: one wire changing at random times, 0.5 .. 16 us apart, no bit period at all"""
-    return one_wire([(k & 1, g.octaves(75, 2400)) for k in range(400)]), dict()
+    s = Segs()
+    for k in range(400):
+        s.append((k & 1, g.octaves(75, 2400)))
+    return one_wire(s), dict()
 
 
 GEN = dict(ws2812=gen_ws2812, dshot=gen_dshot, uart=gen_uart, uart_crc=lambda g: gen_uart(g, True),
@@ -252,17 +286,20 @@ def trial(seed, kind=None):
     idle = 0
     for k in range(n, 3):
         idle |= (rest >> (k - 1) & 1) << perm[k]
-    out = []
-    for lv, ln in segs:
+    m = 0                                   # in place, no second copy
+    for i in range(len(segs)):
+        lv, ln = segs[i]
         v = idle
         for k in range(n):
             v |= (lv >> k & 1) << perm[k]
-        if out and out[-1][0] == v:
-            out[-1] = (v, out[-1][1] + ln)
+        if m and segs[m - 1][0] == v:
+            segs[m - 1] = (v, segs[m - 1][1] + ln)
         else:
-            out.append((v, ln))
+            segs[m] = (v, ln)
+            m += 1
+    segs.n = m
     ans.update(kind=kind, seed=seed, wires=list(perm[:n]))
-    return out, ans
+    return segs if rp2 else list(segs), ans
 
 
 def words(segs):
@@ -299,19 +336,32 @@ class Source:
         self.ans = None
 
     def start(self, seed=None, kind=None):
-        """seed None = the blind draw: from the hardware random source, and nothing about it is printed"""
+        """seed None = the blind draw: from the hardware random source. Only a COMMITMENT is printed: the
+        sha256 of the answer's text behind 16 random bytes (without them 2^32 seeds could be tried)"""
+        import binascii
+        import gc
+        import hashlib
+        import json
         import os
         import uctypes
+        gc.threshold(60000)
         from array import array
         blind = seed is None
         if blind:
             seed = int.from_bytes(os.urandom(4), "little")
-        segs, self.ans = trial(seed, None if blind else kind)
-        self.buf = array("I", words(segs))
+        gc.collect()
+        segs, ans = trial(seed, None if blind else kind)
+        self.buf, n = segs.a, len(segs)
+        for i in range(n):                      # words(), in place
+            self.buf[i] -= OVERHEAD << 3
+        segs = None
+        self.ans = binascii.hexlify(os.urandom(16)).decode() + " " + json.dumps(ans)
+        ans = None
+        gc.collect()
         self.sm = rp2.StateMachine(0, player, freq=PIO_HZ, out_base=Pin(FIRST_PIN))
         self.data, self.ctl = rp2.DMA(), rp2.DMA()
         self.head = array("I", [uctypes.addressof(self.buf)])
-        self.data.config(read=self.buf, write=PIO0_BASE + TXF0, count=len(self.buf), trigger=False,
+        self.data.config(read=self.buf, write=PIO0_BASE + TXF0, count=n, trigger=False,
                          ctrl=self.data.pack_ctrl(size=2, inc_read=True, inc_write=False, treq_sel=0,
                                                   chain_to=self.ctl.channel))
         self.ctl.config(read=self.head, write=DMA_BASE + 0x40 * self.data.channel + 0x03C, count=1,
@@ -320,7 +370,7 @@ class Source:
         self.data.active(1)
         time.sleep_ms(2)
         mem32[PIO0_BASE + FDEBUG] = 1 << 24
-        print("BLIND playing")
+        print("BLIND playing " + binascii.hexlify(hashlib.sha256(self.ans.encode()).digest()).decode())
 
     def stop(self):
         """-> prints whether the pattern ever stalled (a stalled trial does not count)"""
@@ -332,8 +382,8 @@ class Source:
         self.data.close()
         for p in range(3):
             Pin(FIRST_PIN + p, Pin.OUT).value(0)
+        self.buf = None
         print("BLIND stopped stall %d" % stall)
 
     def reveal(self):
-        import json
-        print("BLIND answer " + json.dumps(self.ans))
+        print("BLIND answer " + self.ans)

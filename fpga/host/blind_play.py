@@ -108,17 +108,20 @@ def uart_program(cl, seed):
 
 def program(cl, seed=1):
     """-> dict(img, feed, route, warm, ack): run_pit_rt.sim's arguments (route: sniffed wire -> chip pin)"""
+    if cl["kind"] == "uart" and cl["bit_cycles"] is None:
+        raise NoProgram("no bit time")
     if cl["kind"] in ("UNKNOWN", "NO SIGNAL"):
         raise NoProgram(cl["kind"])
     if cl["kind"] == "pulse":
         img, feed, uo = pulse_program(cl)
-        return dict(img=img, feed=feed, route=(0x10 | uo) << (8 * cl["wire"]), warm=2000, ack=None)
+        return dict(img=img, feed=feed, route=(0x10 | uo) << (8 * cl["wire"]), warm=2000, ack=None,
+                    round=len(cl["frames"][0]) // 8)
     if cl["kind"] == "uart":
         try:
             img, feed, route = uart_program(cl, seed)
         except pe_asm.Reject as e:
             raise NoProgram(str(e))
-        return dict(img=img, feed=feed, route=route, warm=2000, ack=None)
+        return dict(img=img, feed=feed, route=route, warm=2000, ack=None, round=cl["frame"] if cl.get("crc") else 4)
     if cl["half_cycles"]:
         RT.SPI_D = RT.I2C_D = int(round(cl["half_cycles"]))
     try:
@@ -130,7 +133,7 @@ def program(cl, seed=1):
     c = cl.get("crc")
     rnd = 3 * cl["frame"] + 1 if c else 3
     feed = feed[:len(feed) // rnd * rnd]
-    return dict(img=img, feed=feed, route=route, warm=warm, ack=ack)
+    return dict(img=img, feed=feed, route=route, warm=warm, ack=ack, round=rnd)
 
 
 # ---- the judge: levels over time -> frames, by hand ----------------------------------------------------

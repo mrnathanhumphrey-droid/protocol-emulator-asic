@@ -36,6 +36,12 @@ import pit_emit as E                             # noqa: E402
 SWEEP = tuple(range(7))
 BUDGET_B = 22                                    # 2^22 cycles, 70 ms at 60 MHz
 MIN_VOTES, MIN_RECORDS, MORE = 2, 32, 8
+LONE = 3                                         # votes that outweigh one single capture's other vote
+#: THE START OF EVERY CAPTURE IS NOT THE WIRE (first bench run, 12-26): the chip's inputs are also its load
+#: pins, and the board's loader holds them at FF for ~5 cycles past the release. A capture so begins at FF
+#: and records a fall on every low wire a moment later: a select with the clock high, for one. So nothing
+#: here rests on a capture's start, and the Model starts the same way.
+LOADER = (2, 8)                                  # cycles, drawn a run
 #: pulse-width protocols by their datasheet windows, ns: (short lo, hi, long lo, hi). None overlap.
 PULSES = {"WS2812 / SK6812": (150, 450, 580, 950), "DShot600": (560, 690, 1120, 1380),
           "DShot300": (1120, 1380, 2250, 2750), "DShot150": (2250, 2750, 4500, 5500)}
@@ -85,18 +91,22 @@ def identify(sniff):
     """-> the claim: {"kind": ..., "why": ..., and the kind's fields}"""
     L = Listen(sniff)
     votes = {}
-    for _pass in range(2):
+    for _pass in range(3):
         for s in SWEEP:
             L.take(s)
         votes = {}
         for c in L.caps:
             if c["vote"]:
                 votes.setdefault(c["vote"], []).append(c)
-        if any(len(v) >= MIN_VOTES for v in votes.values()):
+        if len(votes) == 1 and len(list(votes.values())[0]) >= MIN_VOTES or not votes and _pass:
             break
     tally = {"%s on uio%d" % k: len(v) for k, v in votes.items()}
     if all(c["n"] < MIN_RECORDS for c in L.caps):
         return dict(kind="NO SIGNAL", why="no capture held %d edges" % MIN_RECORDS, votes=tally, captures=len(L.caps))
+    if len(votes) == 2:                          # one capture against LONE or more: a cut start, dropped
+        few, most = sorted(votes, key=lambda k: len(votes[k]))
+        if len(votes[few]) == 1 and len(votes[most]) >= LONE:
+            del votes[few]
     if len(votes) != 1 or len(list(votes.values())[0]) < MIN_VOTES:
         return dict(kind="UNKNOWN", votes=tally, captures=len(L.caps),
                     why="no kind had %d votes" % MIN_VOTES if len(votes) < 2 else "the votes disagree")
@@ -107,12 +117,29 @@ def identify(sniff):
         pulses(L, w, good, out)
     else:
         if kind == "uart":
-            out["bit_cycles"] = good[0]["cl"]["wires"][w]["p16"] / 16.0
+            out["bit_cycles"] = bit_time(L, w, good)
         else:
             bus(L, w, good, out)
         crc(L, (kind, w), good, out)
     out["captures"] = len(L.caps)
     return out
+
+
+def bit_time(L, w, good):
+    """a UART's bit in cycles: the finest capture's that a second capture gives within half a percent (one cut
+    start can shift a single capture's by more than 1 %); None if no two agree"""
+    pool, extra = list(good), 0
+    while True:
+        v = [c["cl"]["wires"][w]["p16"] / 16.0 for c in pool]
+        for i, x in enumerate(v):
+            if any(abs(x - y) * 200 <= x for j, y in enumerate(v) if j != i):
+                return x
+        if extra >= MORE:
+            return None
+        c = L.take(good[extra % len(good)]["s"])
+        extra += 1
+        if c["vote"] == ("uart", w):
+            pool.append(c)
 
 
 def bus(L, w, good, out):
@@ -122,7 +149,8 @@ def bus(L, w, good, out):
     out["clock"] = ck
     if out["kind"] == "spi":
         out["cs"] = next((x for x, v in sorted(cl["roles"].items()) if v["role"] == "FRAME" and v["of"] == ck), None)
-        out["mode"] = agreed([c["cl"]["bus"]["mode"] for c in good])
+        out["mode"] = None
+        edge = agreed([c["cl"]["bus"]["edge"] for c in good])
         out["cs_active"] = agreed([c["cl"]["bus"]["cs"] for c in good])
     # the clock alone: its stored intervals are the half periods (and the gaps). The mean of those
     # within an eighth of the median
@@ -131,6 +159,12 @@ def bus(L, w, good, out):
     mid = iv[len(iv) // 2] if iv else 0
     near_mid = [n for n in iv if abs(n - mid) <= mid // 8 + 1]
     out["half_cycles"] = sum(near_mid) / float(len(near_mid)) if len(near_mid) >= 16 else None
+    if out["kind"] == "spi" and edge:
+        # CPOL is the clock's level in the gaps between frames, from two captures of the clock alone (the
+        # chip's own CPOL counts the capture's false start as one more select)
+        rest = [set(lv for lv, n in intervals(x, ck) if n > 4 * mid) for x in (c, L.take(0, 1 << ck)) if mid]
+        if len(rest) == 2 and rest[0] == rest[1] and len(rest[0]) == 1:
+            out["mode"] = E.SPI_MODE[(rest[0].pop(), 1 if edge == "rise" else 0)]
 
 
 def crc(L, want, good, out):
@@ -192,6 +226,9 @@ def pulses(L, w, good, out):
     out.update(level=v["level"], short_cycles=lo, long_cycles=hi, protocol=None, frames=[])
     # the widths may be on the IDLE level (the other level's two widths too close for the chip's rule):
     # a true claim, but not the pulses a protocol's table names
+    # from here on the wire alone: the false start then adds a record only if THIS wire was low, so the
+    # levels that follow from the count are the wire's
+    good = [L.take(c["s"], 1 << w) for c in good]
     iv = intervals(good[0], w)
     if not iv or max(iv, key=lambda x: x[1])[0] == v["level"]:
         out["why"] += "; the widths are on the idle level"
@@ -214,9 +251,9 @@ def pulses(L, w, good, out):
                 tot = [(iv[i][1] + iv[i + 1][1]) * sc for i in range(len(iv) - 1)
                        if iv[i][0] == v["level"] and iv[i + 1][1] < 4 * off[len(off) // 2]]
                 out["bit_cycles"] = sum(tot) / float(len(tot)) if tot else None
-        if found or extra >= MORE:
+        if found or extra >= 2 * MORE:           # a whole frame needs a gap on both its sides in one capture
             break
-        pool = [L.take(good[extra % len(good)]["s"])]
+        pool = [L.take(good[extra % len(good)]["s"], 1 << w)]
         pool = [c for c in pool if c["vote"] == ("pulse", w)]
         extra += 1
     for f in found:
@@ -292,7 +329,10 @@ def score(claim, ans):
         return out
     if fam == "uart":
         chk(claim["wire"] == wr[0], "wire")
-        chk(near(claim["bit_cycles"], ans["bit"] * cyc, 1), "bit time")
+        if claim["bit_cycles"] is None:
+            out["missing"].append("the bit time")
+        else:
+            chk(near(claim["bit_cycles"], ans["bit"] * cyc, 1), "bit time")
     else:
         chk(claim["wire"] == wr[1] and claim["clock"] == wr[0], "wires")
         if claim["half_cycles"] is None:
@@ -329,6 +369,17 @@ class Model:
         self.rate = HZ / 150e6 * (1 + self.r.uniform(-40e-6, 40e-6))
 
     def edges(self, ncyc, limit=20000):
+        """wire_edges as the chip's pins see it: FF until the loader lets go"""
+        log, now = self.wire_edges(ncyc, limit)
+        k, rest = self.r.randint(*LOADER), []
+        for t, m in log:
+            if t <= k:
+                now ^= m
+            else:
+                rest.append((t, m))
+        return ([(k, now ^ 7)] if now != 7 else []) + rest, 7
+
+    def wire_edges(self, ncyc, limit=20000):
         """-> ([(cycle, changed mask)], the starting levels), from a random point of the loop"""
         segs = self.segs
         off, ph, k, acc = self.r.randrange(sum(n for _l, n in segs)), self.r.random(), 0, 0
@@ -351,14 +402,14 @@ class Model:
             t += segs[k][1]
         return [e for e in out if e[1]], lv0
 
-    def masked(self, mk, ncyc):
-        log, lv = self.edges(ncyc)
+    def masked(self, mk, ncyc, start=True):
+        log, lv = (self.edges if start else self.wire_edges)(ncyc)
         return [(t, m & mk) for t, m in log if m & mk], (lv | 0xF8) & mk
 
     def sniff(self, mask, s):
         mk, n = mask or 0xFF, 1 << BUDGET_B
         log, lv0 = self.masked(mk, n)
-        return golden(log, lv0, s, n, lambda: self.masked(mk, n))
+        return golden(log, lv0, s, n, lambda: self.masked(mk, n, False))
 
 
 def golden(log, lv0, s, budget, second):
