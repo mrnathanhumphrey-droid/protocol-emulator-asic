@@ -1,4 +1,4 @@
-# Protocol Emulator
+# Resolve Research Protocol Emulator
 
 A chip that speaks whatever protocol you load into it. Built for Jane Street's
 Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 MHz.
