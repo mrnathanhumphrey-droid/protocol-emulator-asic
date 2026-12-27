@@ -132,7 +132,7 @@ drive class allows.
 
 ## 5. The host interface
 
-The host is a microcontroller (the Tiny Tapeout demo board's <!--claim:host.demo_mcu-->RP2040<!--/claim-->, or any MCU
+The host is a microcontroller (the Tiny Tapeout demo board's <!--claim:host.demo_mcu-->RP2350B<!--/claim-->, or any MCU
 or FPGA). The full contract is [HOST_INTERFACE.md](HOST_INTERFACE.md).
 
 - **Load.** Raise `PROG_MODE` (`ui[7]`), pulse `PTR_RST` (`ui[5]`), then write

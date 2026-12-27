@@ -8,7 +8,7 @@
 WHY (the 12-26 cold-judge audit). The README, VERIFICATION, the TT datasheet (info.md), the
 validation plan, the records index, the paper and the product page disagreed in 24 places:
 240 vs 241 planted defects, 164 vs 165 gates, 151 vs 177 Lean files, "12 of 29" vs "42 of 42"
-contracts, an A2 record bound to the wrong commit, RP2040 vs RP2350, a stale hand-kept table.
+contracts, an A2 record bound to the wrong commit, RP2350B vs RP2040, a stale hand-kept table.
 Most pairs were both true -- at different commits. So every entry here says WHEN it is true:
 
     at = "v2.2-lock"   counted at the lock tag (the submitted design; the owner's ruling is that
@@ -459,11 +459,13 @@ def manual():
                "manual: GitHub Actions run page (12 of 12 jobs) on the tagged commit",
                "A complete GitHub run of the suite is green on the tagged commit of v2.2-lock.",
                kind="manual", docs=(V,)),
-        _entry("host.demo_mcu", "RP2040", "RP2040", "Tiny Tapeout docs",
-               "manual: tinytapeout.com/specs/pcb and /guides/get-started-demoboard (no demo-board "
-               "document in the repo): 'an RP2040 microcontroller'",
-               "The Tiny Tapeout demo board's host microcontroller is an RP2040 (the bench Pico 2 "
-               "peers are RP2350s).", kind="manual", docs=(I, A, "docs/HOST_FIRMWARE.md")),
+        _entry("host.demo_mcu", "RP2350B", "RP2350B", "Tiny Tapeout demo board v3",
+               "manual: Tiny Tapeout's own SDK, tt-micropython-firmware src/ttboard/pins/"
+               "gpio_map_dbv3.py (GPIOMapTTDBv3): the project's outputs sit on GPIO 33..40, which only "
+               "the RP2350B has (an RP2040 has GPIO 0..29). Earlier demo boards carried an RP2040.",
+               "The Tiny Tapeout demo board (v3) carries an RP2350B as the host microcontroller; "
+               "earlier demo boards carried an RP2040.", kind="manual",
+               docs=(I, A, "docs/HOST_FIRMWARE.md")),
         _entry("i2c.fast_khz.formula", 397, "397", "VERIFICATION timing table",
                "manual: the lane's design rate (SCL period formula); gate_stored_numbers RD1 owns "
                "the timing table", "I2C fast mode: 397 kHz by formula, 393.7 kHz in simulation, "
@@ -538,8 +540,8 @@ def stale_phrases():
     host = ("README.md", "docs/info.md", "docs/ARCHITECTURE.md", "docs/HOST_FIRMWARE.md",
             "docs/HOST_INTERFACE.md", "docs/README.md")
     return [
-        (r"demo board'?s? RP2350|RP2350 (?:on|of) the demo board", host,
-         "the Tiny Tapeout demo board's host MCU is an RP2040 (the Pico 2 peers are RP2350s)"),
+        (r"demo board'?s? RP2040|RP2040 (?:on|of) the demo board|\(the RP2040\)", host,
+         "the Tiny Tapeout demo board (v3)'s host MCU is an RP2350B (ttboard gpio_map_dbv3: GPIO 33..40)"),
         (r"checked in simulation", ("docs/info.md",),
          "pre-bench wording: every listed protocol has also run on the FPGA bench"),
         (r"bound to commit (?!<!--claim:a2\.commit-->)|recorded against\s+commit (?!<!--claim)",

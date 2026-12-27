@@ -56,7 +56,7 @@ that, the poset spec compiler (`host/poset`) turns an ordering-and-timing spec, 
 
 ## How to test
 
-Everything is observable at the pins. A host (the demo board's <!--claim:host.demo_mcu-->RP2040<!--/claim-->, or any
+Everything is observable at the pins. A host (the demo board's <!--claim:host.demo_mcu-->RP2350B<!--/claim-->, or any
 microcontroller or FPGA) drives the load sequence and reads the serial view.
 
 **1. Build an image.** Example images are in the repository (`test/corpus_*.hex`; for
@@ -108,7 +108,7 @@ the SNIFF record layout) is in `docs/HOST_INTERFACE.md` in the repository.
 
 ## External hardware
 
-- A **host** to load programs and read the serial view: the demo board's <!--claim:host.demo_mcu-->RP2040<!--/claim-->, or any
+- A **host** to load programs and read the serial view: the demo board's <!--claim:host.demo_mcu-->RP2350B<!--/claim-->, or any
   microcontroller or FPGA that can drive `ui[7:0]` and `uio[7:0]` and sample `uo[6:4]`.
 - **Pull-up resistors** (typically 4.7 kΩ to 3.3 V) on the open-drain lines `uio[1]`
   (SCL) and `uio[2]` (SDA), as any I²C bus needs. Without them a released line floats

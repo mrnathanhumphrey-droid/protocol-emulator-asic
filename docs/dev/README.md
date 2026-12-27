@@ -29,7 +29,7 @@ one. The CI gates (`ci/run_gates.sh`) are the current truth.
 | [TRACK0_PLAN.md](TRACK0_PLAN.md) | fourteen protocols as programs (JTAG, SWD, MDIO, 10BASE-T, SMBus, IRIG-B, DMX512 and more): each one's fit, gate, outside judge, limit and commit |
 | [J_LANE_PROOF.md](../J_LANE_PROOF.md) | the per-lane jitter bound, argued from the RTL, and where the argument stops |
 | [SCOPE.md](SCOPE.md) | what v1 claims, each with its evidence, and what it does not claim |
-| [HOST_FIRMWARE.md](../HOST_FIRMWARE.md) | what the chip requires of the host microcontroller's firmware (the RP2040 on the demo board) |
+| [HOST_FIRMWARE.md](../HOST_FIRMWARE.md) | what the chip requires of the host microcontroller's firmware (the RP2350B on the demo board v3) |
 
 ## Hardware: the FPGA prototype and the bench
 

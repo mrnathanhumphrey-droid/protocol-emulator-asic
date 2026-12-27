@@ -16,7 +16,7 @@ source, WHEN it is true and the sentence it supports; the documents carry it bet
      a PASS record's bitstream is missing from the index's table (claims.index_problems)
 
 MUST-FIRES (planted into copies, through the same three functions): a drifted marked number
-(233 -> 234), a document that lost a claim's marker, an unknown claim id, the RP2350 demo-board
+(233 -> 234), a document that lost a claim's marker, an unknown claim id, the RP2040 demo-board
 phrase back in info.md, a ledger value moved (240 -> 241 planted), a hand-table "not yet run"
 for a program with a PASS record, and a PASS record on an unlisted bitstream. Each must go red.
 """
@@ -65,8 +65,8 @@ def must_fires(texts, stored, computed, index_text, passes):
                 any("no.such.claim" in p for p in claims.doc_problems(t, stored))))
     # D4: a stale phrase is back
     t = dict(texts)
-    t["docs/info.md"] = texts["docs/info.md"] + "\nA host (the demo board's RP2350).\n"
-    out.append(("D4 the demo board's RP2350 back in info.md",
+    t["docs/info.md"] = texts["docs/info.md"] + "\nA host (the demo board's RP2040).\n"
+    out.append(("D4 the demo board's RP2040 back in info.md",
                 any("stale phrase" in p and "info.md" in p
                     for p in claims.doc_problems(t, stored))))
     # L1: the ledger moved away from its source

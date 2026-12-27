@@ -627,11 +627,11 @@
   },
   {
    "id": "host.demo_mcu",
-   "value": "RP2040",
-   "text": "RP2040",
-   "at": "Tiny Tapeout docs",
-   "source": "manual: tinytapeout.com/specs/pcb and /guides/get-started-demoboard (no demo-board document in the repo): 'an RP2040 microcontroller'",
-   "sentence": "The Tiny Tapeout demo board's host microcontroller is an RP2040 (the bench Pico 2 peers are RP2350s).",
+   "value": "RP2350B",
+   "text": "RP2350B",
+   "at": "Tiny Tapeout demo board v3",
+   "source": "manual: Tiny Tapeout's own SDK, tt-micropython-firmware src/ttboard/pins/gpio_map_dbv3.py (GPIOMapTTDBv3): the project's outputs sit on GPIO 33..40, which only the RP2350B has (an RP2040 has GPIO 0..29). Earlier demo boards carried an RP2040.",
+   "sentence": "The Tiny Tapeout demo board (v3) carries an RP2350B as the host microcontroller; earlier demo boards carried an RP2040.",
    "kind": "manual",
    "docs": [
     "docs/info.md",
