@@ -118,6 +118,13 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_CLOSE_Z_SHORT_EDF / _SPI  Z one short on that family only (check 13r red)
   M_LC_EDF_HGE_OLD      branch_budget._edf_R by the old engine's span rule (EDF_HGE_MUT): the
                         record's EDF R short of K6Edf's hK (check 13r red)
+           THE GRID ROUTE ON K6 (12-27, K6Grid.closeA_joint_rel_grid; GRIDC_THMS): on a
+           GRID_ROUTE_K6 lane y0 of an EDF image the closure is K6Grid's -- y0's window count from
+           the other lanes' release grid (_grid_k6: grid_scope, PackBound exactly,
+           K0 = 3 M0 + S + 3), y0's classes on its certificate at R0 = K0 - 1 (the record's EDF R,
+           larger, is implied), every other lane by EDF with y0's grid Rr as a competitor
+  M_LC_CLOSE_GRID_OFF   the grid route not applied: pair_busy / uart_tx_busy hgap short (13r red)
+  M_LC_CLOSE_GRID_JITTER  the grid count by independent jitter: K0 too large (check 13r red)
   check 13s (a2/dstar, ruling (b)): hB with the slot charged -- every lane's B covers a recount
            of the other lanes' slot fetches and branch-1 refills in its own window
   M_LC_SLOT_CHARGE_OFF  CHARGE_SLOT = False (the slot-less B): hB short (check 13s red)
@@ -1003,6 +1010,10 @@ EDF_HFREE_OWED = set()
 #: the grid route (check 22g, MixedClose.wb_close_mixed): image -> the lane y0 bounded by the
 #: window argument with hM from the other lanes' release grid
 GRID_ROUTE = {"uart_tx_busy_image.hex": 0}
+#: check 13r (12-27): the grid route on K6 (K6Grid.closeA_joint_rel_grid) -- image -> y0. The old
+#: engine's GRID_ROUTE above stays check 22g's; pair_busy lane 0, which the old engine took by
+#: RespEdfLe (gap >= Rr + 2), is on the grid here too (R0 14 against its gap 40)
+GRID_ROUTE_K6 = {"uart_tx_busy_image.hex": 0, "pair_busy.hex": 0}
 
 
 def _pack_max(K, jobs, r):
@@ -1118,6 +1129,61 @@ def check_grid_route(BB, LC, I, jitter_mut=False):
     if rows:
         return False, "; ".join(rows[:3]), covered
     return True, "; ".join(notes), covered
+
+
+#: check 13r (12-27), K6Grid.closeA_joint_rel_grid's grid scope: the words the other lanes may
+#: carry -- the RTL moves their timestamps only at the writeback add (pe_engine.v ts_n: no ARM edge,
+#: no window verdict, no re-anchor, no WAIT cap), so they stay on their grid (grid_runK)
+GRID_OTHER_OPS = ("OP_LEVEL", "OP_REARM")
+
+
+def _grid_k6(LC, BB, I, y0, lanes, graphs, rmax, jitter=False):
+    """K6Grid's grid route for lane y0 of an EDF image, from the certificate's own numbers: ->
+    (K0, M0, {lane: period}) or the reason it does not apply. grid_scope (hnoarm, hreb0): no ARM
+    word on any lane; the other lanes carry only GRID_OTHER_OPS. grid_route: each other lane's
+    period Pd the gcd of its prices, every price a positive multiple (hprice); g0 = 0, every
+    timestamp 0 at reset (hg0, pe_engine.v l.220); Q its largest Rr (hQ); PackBound evaluated
+    exactly (_pack_max, every window offset over the hyperperiod) and K0 iterated to
+    3 M0 + S + 3 (hK0, hpack0). `jitter` (must-fire M_LC_CLOSE_GRID_JITTER): the count with
+    independent jitter (branch_budget._decisions, no grid)."""
+    import math
+    other = {getattr(I, o) for o in GRID_OTHER_OPS}
+    for l in lanes:
+        for x, _s in graphs[l][0].values():
+            if x["op"] == I.OP_ARM:
+                return "lane %d carries an ARM (grid_scope)" % l
+            if l != y0 and x["op"] not in other:
+                return "lane %d carries a word outside %s (grid_scope)" % (l, "/".join(GRID_OTHER_OPS))
+    grid = {}
+    for z in lanes:
+        if z == y0:
+            continue
+        g, _p, gaps = graphs[z]
+        prices = [LC._price(x, I) for x, _s in g.values()]
+        if min(prices) <= 0:
+            return "lane %d: a zero price (hprice)" % z
+        pd = 0
+        for pr in prices:
+            pd = math.gcd(pd, pr)
+        grid[z] = (pd, rmax[z], g, gaps)
+    H = 1
+    for pd, _q, _g, _gp in grid.values():
+        H = H * pd // math.gcd(H, pd)
+    K = 3
+    for _ in range(50):
+        if jitter:
+            M = sum(BB._decisions(g, gp, K, q) or 99 for _pd, q, g, gp in grid.values())
+        else:
+            M = 0
+            for r in range(H):
+                jobs = [(pd * kk, pd * kk + q) for pd, q, _g, _gp in grid.values()
+                        for kk in range((r - q) // pd - 1, (r + K) // pd + 2)]
+                M = max(M, _pack_max(K, jobs, r))
+        Kn = 3 * M + BB._disarm_S(y0, lanes, graphs, rmax, K) + 3
+        if Kn == K:
+            return K, M, {z: v[0] for z, v in sorted(grid.items())}
+        K = Kn
+    return "K0 does not settle"
 
 
 #: ⛔ TRACKED DEBT, NOT AN EXEMPTION (check 23): pricing disagreements known and owed, each
@@ -1534,6 +1600,17 @@ CLOSE_MUT = None
 _CLOSE_FAMILY = "base"
 #: K6Edf's closures (a2/dstar): CLOSE_THMS' _t classes with span_fixpoint replaced by span_edf
 EDFC_THMS = ("wb_closeA_D_rel_edf", "head_rel_K6_edf")
+#: K6Grid's closures (12-27): the EDF closures with one lane y0 on the grid route (GRID_ROUTE_K6)
+GRIDC_THMS = ("wb_closeA_D_rel_grid", "head_rel_K6_grid")
+GRIDC_EVAL = {
+    "grid_route": "hK0: 3 M0 + S + 3 <= K0, hpack0: PackBound -- the most other-lane decisions in "
+                  "a K0-window, 3 cycles apart, one per (lane, release), each within [release, "
+                  "release + Q z] -- evaluated exactly (_grid_k6); hprice: every price of another "
+                  "lane a positive multiple of its period; hg0: every timestamp 0 at reset; hQ: Q z "
+                  "its largest Rr. y0's own classes on its certificate at R0 = K0 - 1",
+    "grid_scope": "hnoarm / hreb0: no ARM word on any lane (no lane armed, no rebase bit set); "
+                  "the other lanes carry only GRID_OTHER_OPS",
+}
 #: span_edf's text for the closure evaluated on the EDF-certified images (EDF_EVAL's span_edf is
 #: check 13e's report on the window images; the same Lean class, here gated)
 EDFC_EVAL = {
@@ -2165,6 +2242,16 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    # 12-27: K6Grid's closures -- the EDF closures' classes plus the grid's, both ways
+    for thm in GRIDC_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = (t_rest - {"span_fixpoint"}) | set(EDFC_EVAL) | set(GRIDC_EVAL)
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
     if not set(T_EVAL) <= set(CLOSE_NOT_EVAL) or set(T_EVAL) & (set(CLOSE_EVAL) | set(USB_EVAL)
                                                                | set(USBJ_EVAL)):
         probs.append("T_EVAL is not a class moved out of CLOSE_NOT_EVAL")
@@ -2209,6 +2296,7 @@ def check_close_premises(BB, LC, PC, I):
     # the shipped setting's certified programs: the record's stamp (cert_stamp), what A2 reads
     shipped = {n for n, v in rec.items() if (v.get("cert") or {}).get("status") == "certified"}
     seen, fam_n, edf_short = {}, {"base": 0, "spi": 0, "edf": 0}, []
+    grid_rows = []
     nedf_pair = 0
     hge_min = None
     saved = BB.SLOT
@@ -2247,6 +2335,8 @@ def check_close_premises(BB, LC, PC, I):
             usb = I.USB_LANE if I.USB_LANE in graphs and graphs[I.USB_LANE][1] is None else None
             lanes = sorted(graphs)
             rmax, K = {}, {}
+            # 12-27: an EDF image on the grid route (K6Grid): y0 is bounded by the grid
+            y0 = (GRID_ROUTE_K6.get(name) if scheme == "edf" and CLOSE_MUT != "grid_off" else None)
             for l in lanes:
                 g, preds, gaps = graphs[l]
                 if l == usb:
@@ -2286,17 +2376,51 @@ def check_close_premises(BB, LC, PC, I):
                     probs.append("%s lane %d: certificate rbase %d, record R %d"
                                  % (name, l, kw["rbase"], r["lanes"][l]["R"]))
                 rmax[l] = max(cert[2].values())
+                if l == y0:
+                    continue                    # K6Grid: evaluated below at the grid's K
                 pr, n1, nf = close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K[l], kw, cert)
                 nlane += 1
                 nc1 += n1
                 nfix += nf
                 for c, ps in pr.items():
                     probs += ["%s lane %d %s: %s" % (name, l, c, x) for x in ps[:2]]
+            M0 = None
+            if y0 is not None:
+                # K6Grid.closeA_joint_rel_grid: y0's window count from the other lanes' release
+                # grid (grid_route, grid_scope), its classes on its certificate at the grid's K
+                g0g, p0g, gp0g = graphs[y0]
+                preds_c, B0, kw0, _c0 = calls[id(g0g)]
+                gr = _grid_k6(LC, BB, I, y0, lanes, graphs, rmax, jitter=CLOSE_MUT == "grid_jitter")
+                if isinstance(gr, str):
+                    probs.append("%s grid_route lane %d: %s" % (name, y0, gr))
+                    continue
+                K0, M0, Pd0 = gr
+                if r["lanes"][y0]["R"] < K0 - 1:
+                    probs.append("%s grid_route lane %d: record R %d below the grid's R0 %d"
+                                 % (name, y0, r["lanes"][y0]["R"], K0 - 1))
+                cert0 = orig_cert(g0g, preds_c, gp0g, k, B0, 0, **dict(kw0, rbase=K0 - 1))
+                if cert0 is None or max(cert0[0].values()) != max(_c0[0].values()):
+                    probs.append("%s grid_route lane %d: no certificate at R0 %d with the record's "
+                                 "lateness" % (name, y0, K0 - 1))
+                    continue
+                K[y0] = K0
+                rmax[y0] = max(cert0[2].values())
+                pr, n1, nf = close_cert_problems(LC, PC, I, k, g0g, preds_c, gp0g, B0, K0,
+                                                 dict(kw0, rbase=K0 - 1), cert0)
+                nlane += 1
+                nc1 += n1
+                nfix += nf
+                for c, ps in pr.items():
+                    probs += ["%s lane %d %s (grid R0 %d): %s" % (name, y0, c, K0 - 1, x)
+                              for x in ps[:2]]
+                grid_rows.append("%s lane %d: M0 %d, K0 %d (R0 %d vs the record's EDF R %d), "
+                                 "periods %s" % (name, y0, M0, K0, K0 - 1,
+                                                 r["lanes"][y0]["R"], Pd0))
             if scheme == "edf":
                 ds = {l: I.read_header(img, l)["dsched"] for l in lanes}
             for y in K:
                 M = 0
-                for z in lanes:
+                for z in (() if y == y0 else lanes):
                     if z == y:
                         continue
                     gz, pz, gpz = graphs[z]
@@ -2339,10 +2463,13 @@ def check_close_premises(BB, LC, PC, I):
                         probs.append("%s span_fixpoint hG: K %d (lane %d) + Rr %d (lane %d) > "
                                      "G %d (m %d, release gaps)" % (name, K[y], y, rmax[z], z, G, m))
                     M += m
+                if y == y0:
+                    M = M0                      # grid_route hK0: 3 M0 + S + 3 <= K0
                 S = BB._disarm_S(y, lanes, graphs, rmax, K[y])
                 if 3 * M + S + 3 > K[y]:
                     probs.append("%s %s hK: 3 * %d + %d + 3 > K %d (lane %d)"
-                                 % (name, "span_edf" if scheme == "edf" else "span_fixpoint",
+                                 % (name, "grid_route" if y == y0 else
+                                    "span_edf" if scheme == "edf" else "span_fixpoint",
                                     M, S, K[y], y))
                 # step 2f, disarm_s for the _t closures: nD per pair, hGD, hSD against S y
                 St = 0
@@ -2380,6 +2507,9 @@ def check_close_premises(BB, LC, PC, I):
     if miss:
         probs.append("shipped-certified programs not evaluated (%d of %d): %s"
                      % (len(miss), len(shipped), ", ".join(miss[:4])))
+    if not grid_rows:
+        probs.append("vacuous: no image evaluated on the grid route (GRID_ROUTE_K6 %s)"
+                     % sorted(GRID_ROUTE_K6))
     if not fam_n["edf"] or not nedf_pair or not fam_n["spi"]:
         probs.append("vacuous: %d EDF images (%d pairs), %d SPI-premise images"
                      % (fam_n["edf"], nedf_pair, fam_n["spi"]))
@@ -2408,11 +2538,12 @@ def check_close_premises(BB, LC, PC, I):
                   "the record's certificate (slot off; %d window, %d window with the SPI master "
                   "premises, %d EDF), + %d window-certified the record refuses later (%s). "
                   "%s (EDF images): span_edf on %d pairs, tightest hGe slack %d (%s lanes %d, %d). "
+                  "%s (the grid route on K6): %s. "
                   % (len(shipped & set(seen)), len(shipped),
                      len([n for n, (f, _b) in seen.items() if f == "base" and n in shipped]),
                      fam_n["spi"], fam_n["edf"], len(extra), ", ".join(extra),
                      "/".join(EDFC_THMS), nedf_pair, hge_min[0], hge_min[1], hge_min[2],
-                     hge_min[3])) + (
+                     hge_min[3], "/".join(GRIDC_THMS), "; ".join(grid_rows))) + (
                   "%s: classes %s evaluated, %s placed; on %d certified images (slot off), "
                   "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
@@ -3330,7 +3461,11 @@ def main():
                       ("edf_m_one", "m(y, z) = 1 on the EDF images: hGe fails (span_edf)"),
                       ("z_short_edf", "Z one short on the EDF images only: head_cert_rel fails"),
                       ("z_short_spi", "Z one short on the SPI-premise images only: "
-                                      "head_cert_rel fails")):
+                                      "head_cert_rel fails"),
+                      ("grid_off", "the grid route (K6Grid) not applied: y0's EDF R leaves its "
+                                   "gap short (nonarm_gap)"),
+                      ("grid_jitter", "the grid count with independent jitter: K0 too large, "
+                                      "y0's gap short")):
         globals()["CLOSE_MUT"] = mut
         try:
             kr, _m = check_close_premises(BB, LC, PC, I)

@@ -542,6 +542,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "dec_span_edf", "decOther_edf", "hMw_edf", "hMp_edf", "wb_bound_relALw",
        "wb_bound_tmoALw", "wb_stepAUw", "pick_boundAUw", "closeA_joint_rel_w",
        "closeA_joint_rel_edf", "wb_closeA_D_rel_edf", "head_rel_K6_edf",
+       # K6Grid (12-27): the grid route on K6 (GridPack / MixedClose carried to K6's armed run) --
+       # one lane's window count from its neighbours' release grid (PackBound), the rest by EDF
+       "ts_stepK", "grid_runK", "decOther_sepK", "pair_decListK", "hM_gridK", "unarmed_of_noarm",
+       "closeA_joint_rel_w2", "closeA_joint_rel_grid", "wb_closeA_D_rel_grid", "head_rel_K6_grid",
        "certCR_on_time", "certCR_two_part", "two_part_at_dstar", "two_part_tight",
        "edf_sched_sat", "dstar_k6", "dstar20_k6",
        # DStarB0: the budget B = 0 proved on a plain program
@@ -1215,6 +1219,17 @@ for _e, _orig in EDF_OF.items():
         PREMISES[_orig],
         applies=dict(_ap, span_min=("hm1", "hspan"), span_edf=("hGe", "hK")),
         contract=dict(PREMISES[_orig]["contract"], edf_order=("hedf",)))
+#: 12-27: K6Grid (the grid route on K6's armed run, GridPack / MixedClose's) -> the EDF closures.
+#: Each asks its original's premises -- hm1 / hspan / hGe / hK now of the lanes other than y0 --
+#: plus grid_route (hK0, hpack0, hprice, hg0, hQ: y0's window count from the other lanes' release
+#: grid, PackBound evaluated exactly, gate_lane_cert check 13r) and grid_scope (hnoarm, hreb0: no
+#: ARM word on any lane, so no lane is armed and no rebase bit is set)
+GRID_OF = {"wb_closeA_D_rel_grid": "wb_closeA_D_rel_edf", "head_rel_K6_grid": "head_rel_K6_edf"}
+for _g, _orig in GRID_OF.items():
+    PREMISES[_g] = dict(
+        PREMISES[_orig],
+        applies=dict(PREMISES[_orig]["applies"], grid_route=("hK0", "hpack0", "hprice", "hg0", "hQ"),
+                     grid_scope=("hnoarm", "hreb0")))
 PREMISES["dstar_k6"] = dict(
     PREMISES["head_rel_K6_edf"],
     applies=dict(PREMISES["head_rel_K6_edf"]["applies"], head_cert_rel=("hC0", "hCf")),

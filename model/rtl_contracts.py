@@ -402,7 +402,8 @@ RTL_CONTRACTS = {
                 "formal/argmin_equiv.sby), ties to the lowest index -- hence <=. Must-fire: a "
                 "planted pick of a later-deadline lane, caught",
         "lean": "premise hedf (K6Edf.EdfLe) of K6Edf.closeA_joint_rel_edf / wb_closeA_D_rel_edf / "
-                "head_rel_K6_edf and DStarK6.dstar_k6 / dstar20_k6; satisfiable with (b') / "
+                "head_rel_K6_edf, K6Grid.closeA_joint_rel_grid / wb_closeA_D_rel_grid / "
+                "head_rel_K6_grid and DStarK6.dstar_k6 / dstar20_k6; satisfiable with (b') / "
                 "names-ready / hwin by DStarK6.edf_sched_sat",
         # PRESENT (12-24): S_EDF_LATER (the argmin tree's lane 1 / lane 0 compare inverted, a
         # later-deadline pick), a scratch copy of pe_engine; test/contract_mon.v EDFORDER (the

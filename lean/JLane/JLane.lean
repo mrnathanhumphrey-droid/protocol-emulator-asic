@@ -151,6 +151,7 @@ import JLane.K6Nk
 import JLane.CloseBKNk
 import JLane.K6Timed
 import JLane.K6Edf
+import JLane.K6Grid
 import JLane.DStarK6
 import JLane.DStarB0
 import JLane.K6SlotCharge
