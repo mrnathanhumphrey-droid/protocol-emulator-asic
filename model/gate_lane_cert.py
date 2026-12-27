@@ -125,6 +125,13 @@ every must-fire must turn its check red, or the gate is not testing what it says
            larger, is implied), every other lane by EDF with y0's grid Rr as a competitor
   M_LC_CLOSE_GRID_OFF   the grid route not applied: pair_busy / uart_tx_busy hgap short (13r red)
   M_LC_CLOSE_GRID_JITTER  the grid count by independent jitter: K0 too large (check 13r red)
+           THE GAP UP TO THE NEXT JOB'S LATENESS (12-27, K6GapL.closeA_joint_rel_gl; GLC_THMS):
+           the RTL's writeback adds the price to the stored timestamp (pe_engine.v l.5187), so a
+           job decided late can open its next release before it lands (the SPI target: the MISO
+           SHIFT after the CS edge waits for its head, the SCK ARM after it is released 19 cycles
+           on). On a window image whose non-ARM writebacks fall short of Rr + 3 the closure is
+           K6GapL's: gap + lat(next job) >= Rr + 3 (gap_late_problems)
+  M_LC_CLOSE_GAP_LATE_OFF  the gap not relaxed: the five sptgt images short (check 13r red)
   check 13s (a2/dstar, ruling (b)): hB with the slot charged -- every lane's B covers a recount
            of the other lanes' slot fetches and branch-1 refills in its own window
   M_LC_SLOT_CHARGE_OFF  CHARGE_SLOT = False (the slot-less B): hB short (check 13s red)
@@ -1611,6 +1618,14 @@ GRIDC_EVAL = {
     "grid_scope": "hnoarm / hreb0: no ARM word on any lane (no lane armed, no rebase bit set); "
                   "the other lanes carry only GRID_OTHER_OPS",
 }
+#: K6GapL's closures (12-27): the _t closures with the gap up to the next job's lateness
+GLC_THMS = ("wb_closeA_D_rel_gl", "head_rel_K6_gl")
+GLC_EVAL = {
+    "nonarm_gap_late": "hgap's middle case on a window image whose writebacks fall short of "
+                       "Rr + 3: release gap + lat(next) >= Rr + 3 on every writeback of a non-ARM "
+                       "word (gap_late_problems; next = the word itself before its last writeback, "
+                       "each successor after it); an FT ARM's timeout T >= Rr + 3 as nonarm_gap",
+}
 #: span_edf's text for the closure evaluated on the EDF-certified images (EDF_EVAL's span_edf is
 #: check 13e's report on the window images; the same Lean class, here gated)
 EDFC_EVAL = {
@@ -2138,6 +2153,29 @@ def close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K, kw, cert):
     return pr, len(c1s), len(fixed)
 
 
+def gap_late_problems(LC, PC, I, g, preds, gaps, cert):
+    """K6GapL.closeA_joint_rel_gl's hgap middle case (nonarm_gap_late, 12-27): a writeback of a
+    non-ARM word opens its next release up to the next job's lateness -- release gap + lat(next)
+    >= Rr + 3, `next` the word itself before its last writeback (no retirement: the same lateness)
+    and each successor after it. The RTL's writeback adds the price to the STORED timestamp
+    (pe_engine.v ST_WB, l.5187), so the next release can come before a late job lands; the
+    certificate's lateness of the job it opens covers that. An FT ARM's timeout stays
+    nonarm_gap's (strict); a plain ARM's arming meets the third case (check 22)."""
+    lat, _Z, Rr = cert
+    gc, _f = release_gaps(LC, PC, I, g, preds, gaps)
+    out = []
+    for w in g:
+        if g[w][0]["op"] == I.OP_ARM:
+            continue
+        n = len(gc[w])
+        for i, gg in enumerate(gc[w]):
+            for s_ in ([w] if i < n - 1 else g[w][1]):
+                if gg + lat[s_] < Rr[w] + 3:
+                    out.append("w%d wb %d: release gap %d + lat %d (w%d) < Rr %d + 3"
+                               % (w, i, gg, lat[s_], s_, Rr[w]))
+    return out
+
+
 def _close_plant(LC, PC, I, k):
     """check 13r's planted lane: plain ARM 0 -> self-timed SHIFT 1 (8 bits at price p) -> LEVEL 2
     -> 0, R 10, with p = Rr[1] + 3: after the ARM's edge the release gap is p - 1 (lane_cert's
@@ -2242,6 +2280,16 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    # 12-27: K6GapL's closures -- the _t closures' classes with nonarm_gap_late for nonarm_gap
+    for thm in GLC_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = (t_rest - {"nonarm_gap"}) | set(GLC_EVAL)
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
     # 12-27: K6Grid's closures -- the EDF closures' classes plus the grid's, both ways
     for thm in GRIDC_THMS:
         if thm not in LB.KEY or thm not in LB.PREMISES:
@@ -2296,7 +2344,7 @@ def check_close_premises(BB, LC, PC, I):
     # the shipped setting's certified programs: the record's stamp (cert_stamp), what A2 reads
     shipped = {n for n, v in rec.items() if (v.get("cert") or {}).get("status") == "certified"}
     seen, fam_n, edf_short = {}, {"base": 0, "spi": 0, "edf": 0}, []
-    grid_rows = []
+    grid_rows, gl_rows = [], []
     nedf_pair = 0
     hge_min = None
     saved = BB.SLOT
@@ -2379,6 +2427,15 @@ def check_close_premises(BB, LC, PC, I):
                 if l == y0:
                     continue                    # K6Grid: evaluated below at the grid's K
                 pr, n1, nf = close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K[l], kw, cert)
+                strict = [x for x in pr["nonarm_gap"] if "(FT ARM)" not in x]
+                if strict and scheme == "window" and CLOSE_MUT != "gap_late_off":
+                    # 12-27: K6GapL.closeA_joint_rel_gl -- the gap up to the next job's lateness
+                    late = gap_late_problems(LC, PC, I, g, preds, gaps, cert)
+                    pr["nonarm_gap"] = ([x for x in pr["nonarm_gap"] if "(FT ARM)" in x]
+                                        + ["(late) " + x for x in late])
+                    if not late:
+                        gl_rows.append("%s lane %d: %d writebacks short of Rr + 3, met up to the "
+                                       "next job's lateness" % (name, l, len(strict)))
                 nlane += 1
                 nc1 += n1
                 nfix += nf
@@ -2510,6 +2567,8 @@ def check_close_premises(BB, LC, PC, I):
     if not grid_rows:
         probs.append("vacuous: no image evaluated on the grid route (GRID_ROUTE_K6 %s)"
                      % sorted(GRID_ROUTE_K6))
+    if not gl_rows:
+        probs.append("vacuous: no lane met its gap only up to the next job's lateness (K6GapL)")
     if not fam_n["edf"] or not nedf_pair or not fam_n["spi"]:
         probs.append("vacuous: %d EDF images (%d pairs), %d SPI-premise images"
                      % (fam_n["edf"], nedf_pair, fam_n["spi"]))
@@ -2539,11 +2598,13 @@ def check_close_premises(BB, LC, PC, I):
                   "premises, %d EDF), + %d window-certified the record refuses later (%s). "
                   "%s (EDF images): span_edf on %d pairs, tightest hGe slack %d (%s lanes %d, %d). "
                   "%s (the grid route on K6): %s. "
+                  "%s (the gap up to the next job's lateness): %d lanes -- %s. "
                   % (len(shipped & set(seen)), len(shipped),
                      len([n for n, (f, _b) in seen.items() if f == "base" and n in shipped]),
                      fam_n["spi"], fam_n["edf"], len(extra), ", ".join(extra),
                      "/".join(EDFC_THMS), nedf_pair, hge_min[0], hge_min[1], hge_min[2],
-                     hge_min[3], "/".join(GRIDC_THMS), "; ".join(grid_rows))) + (
+                     hge_min[3], "/".join(GRIDC_THMS), "; ".join(grid_rows), "/".join(GLC_THMS),
+                     len(gl_rows), "; ".join(gl_rows))) + (
                   "%s: classes %s evaluated, %s placed; on %d certified images (slot off), "
                   "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
@@ -3465,7 +3526,9 @@ def main():
                       ("grid_off", "the grid route (K6Grid) not applied: y0's EDF R leaves its "
                                    "gap short (nonarm_gap)"),
                       ("grid_jitter", "the grid count with independent jitter: K0 too large, "
-                                      "y0's gap short")):
+                                      "y0's gap short"),
+                      ("gap_late_off", "the gap not relaxed by the next job's lateness (K6GapL): "
+                                       "the SPI-target writebacks short (nonarm_gap)")):
         globals()["CLOSE_MUT"] = mut
         try:
             kr, _m = check_close_premises(BB, LC, PC, I)

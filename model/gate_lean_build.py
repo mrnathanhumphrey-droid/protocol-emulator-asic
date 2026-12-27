@@ -546,6 +546,12 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        # one lane's window count from its neighbours' release grid (PackBound), the rest by EDF
        "ts_stepK", "grid_runK", "decOther_sepK", "pair_decListK", "hM_gridK", "unarmed_of_noarm",
        "closeA_joint_rel_w2", "closeA_joint_rel_grid", "wb_closeA_D_rel_grid", "head_rel_K6_grid",
+       # K6GapL (12-27): the K6 closure with the gap premise up to the next job's lateness (the
+       # RTL's writeback adds the price to the stored timestamp, so a late job may open its next
+       # release before it lands; the next job's certified lateness covers it)
+       "hrelALg_of_gap", "hfree_runALg", "wb_bound_relALg", "wb_bound_tmoALg", "wb_stepAUg",
+       "pick_boundAUg", "closeA_joint_rel_wg", "closeA_joint_rel_gl", "wb_closeA_D_rel_gl",
+       "head_rel_K6_gl",
        "certCR_on_time", "certCR_two_part", "two_part_at_dstar", "two_part_tight",
        "edf_sched_sat", "dstar_k6", "dstar20_k6",
        # DStarB0: the budget B = 0 proved on a plain program
@@ -1230,6 +1236,15 @@ for _g, _orig in GRID_OF.items():
         PREMISES[_orig],
         applies=dict(PREMISES[_orig]["applies"], grid_route=("hK0", "hpack0", "hprice", "hg0", "hQ"),
                      grid_scope=("hnoarm", "hreb0")))
+#: 12-27: K6GapL (the gap up to the next job's lateness) -> the _t closures. Each asks its
+#: original's premises with nonarm_gap replaced by nonarm_gap_late (hgap's middle case: a writeback
+#: that does not arm meets Rr + 3 + reb <= dly + ext + lat of the job it opens; gate_lane_cert
+#: check 13r evaluates it)
+GL_OF = {"wb_closeA_D_rel_gl": "wb_closeA_D_rel_t", "head_rel_K6_gl": "head_rel_K6_t"}
+for _g, _orig in GL_OF.items():
+    _ap = dict(PREMISES[_orig]["applies"])
+    assert _ap.pop("nonarm_gap") == ("hgap",), _orig
+    PREMISES[_g] = dict(PREMISES[_orig], applies=dict(_ap, nonarm_gap_late=("hgap",)))
 PREMISES["dstar_k6"] = dict(
     PREMISES["head_rel_K6_edf"],
     applies=dict(PREMISES["head_rel_K6_edf"]["applies"], head_cert_rel=("hC0", "hCf")),
