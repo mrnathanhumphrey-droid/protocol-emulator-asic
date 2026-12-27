@@ -43,7 +43,7 @@ every must-fire must turn its check red, or the gate is not testing what it says
            lateness=True) is part of A2's verdict: branch_cmp_lo's window certificate fails it
            and is refused; what image_budget returns passes it
   M_LC_QUEUE_OFF  the 1.6a check skipped -> the returned certificate fails 1.6a
-  M_LC_EDF_OFF      the EDF response scheme (RespEdfClose.wb_close_edf) never tried -> every
+  M_LC_EDF_OFF      the EDF response scheme (K6Edf.closeA_joint_rel_edf) never tried -> every
                     image it certifies loses its B (check 5 red)
   THE ARMING PREMISE (Wilson 11-14 ruling 1): a handshake copy's arm_sop moved late by raising
   the READBIT before it by n (the chain grows by exactly n; no word shifts), n0 = the generated
@@ -3394,15 +3394,16 @@ def main():
           % ("GREEN" if ok8 else "RED  ", r8["B"], (r8["reason"] or "")[:60]))
     kills.append(("M_LC_QUEUE_OFF", why8m is not None,
                   "1.6a check off: B %s fails it: %s" % (r8m["B"], (why8m or "")[:60])))
-    # M_LC_EDF_OFF: the EDF response scheme (RespEdfClose.wb_close_edf, Wilson 11-15) never
-    # tried -> every image it certifies goes stale (B back to none)
-    edf = sorted(n for n, v in rec.items() if "RespEdfClose" in (v.get("reason") or ""))
+    # M_LC_EDF_OFF: the EDF response scheme (Wilson 11-15; its R by K6Edf's span rule since
+    # 12-27) never tried -> every image it certifies goes stale (B back to none)
+    edf = sorted(n for n, v in rec.items()
+                 if (v.get("reason") or "").startswith("certified (EDF response bounds"))
     BB.EDF_MUT = True
     try:
         st = [n for n in edf if BB.image_budget(corpus[n])["B"] != rec[n]["B"]]
     finally:
         BB.EDF_MUT = False
-    print("  EDF response bounds (RespEdfClose.wb_close_edf): %d image(s): %s"
+    print("  EDF response bounds (K6Edf.closeA_joint_rel_edf): %d image(s): %s"
           % (len(edf), ", ".join(edf)))
     kills.append(("M_LC_EDF_OFF", bool(edf) and st == edf,
                   "EDF scheme off: %d / %d EDF-certified images stale" % (len(st), len(edf))))

@@ -271,7 +271,7 @@ From the repository root, `python model/gate_lean_build.py` does the full check
 - rebuilds the project;
 - checks there is no `sorry` or `axiom`;
 - prints and checks the axioms of every published theorem (the list `KEY` in
-  `model/gate_lean_build.py`: <!--claim:lean.theorems.head-->1,209<!--/claim--> on the branch head, <!--claim:lean.theorems.tag-->966<!--/claim--> at the `v2.2-lock` tag);
+  `model/gate_lean_build.py`: <!--claim:lean.theorems.head-->1,229<!--/claim--> on the branch head, <!--claim:lean.theorems.tag-->966<!--/claim--> at the `v2.2-lock` tag);
 - checks the proof constants against `model/proof_constants.json`;
 - checks each theorem's premise list against its Lean signature;
 - runs its own deliberate breaks (a planted `sorry`, a planted axiom, and

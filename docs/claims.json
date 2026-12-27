@@ -159,11 +159,11 @@
   },
   {
    "id": "lean.files.head",
-   "value": 177,
-   "text": "177",
+   "value": 179,
+   "text": "179",
    "at": "HEAD",
    "source": "lean/JLane/JLane/*.lean",
-   "sentence": "On the branch head the Lean library has 177 files.",
+   "sentence": "On the branch head the Lean library has 179 files.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -171,11 +171,11 @@
   },
   {
    "id": "lean.theorems.head",
-   "value": 1209,
-   "text": "1,209",
+   "value": 1229,
+   "text": "1,229",
    "at": "HEAD",
    "source": "gate_lean_build.KEY",
-   "sentence": "On the branch head 1,209 published theorems are checked by gate_lean_build.",
+   "sentence": "On the branch head 1,229 published theorems are checked by gate_lean_build.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md",
