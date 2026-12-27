@@ -165,7 +165,11 @@ def lean_counts(ref=None, root=None):
 
 def _load_pair(ref, root):
     """gate_lean_build and rtl_contracts as they are at `ref` (imported from a temp copy)."""
-    tmp = tempfile.mkdtemp(prefix="claims_")
+    with tempfile.TemporaryDirectory(prefix="claims_") as tmp:
+        return _load_pair_in(ref, root, tmp)
+
+
+def _load_pair_in(ref, root, tmp):
     mods = {}
     for name in ("rtl_contracts", "gate_lean_build"):
         path = os.path.join(tmp, name + ".py")
