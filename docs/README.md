@@ -1,6 +1,6 @@
 # Documentation
 
-Start with the first five. Everything in [`dev/`](dev/) is the design record and
+Start with the first six. Everything in [`dev/`](dev/) is the design record and
 working logs, dated and kept as written; where a number there differs from a page
 here, the page here and the CI gates (`ci/run_gates.sh`) are current.
 
@@ -12,6 +12,7 @@ here, the page here and the CI gates (`ci/run_gates.sh`) are current.
 | [ISA.md](ISA.md) | image layout, header and action-word encodings, every opcode, the timing rules |
 | [PROGRAMMING.md](PROGRAMMING.md) | writing, assembling and running a program, with worked examples |
 | [VERIFICATION.md](VERIFICATION.md) | simulation gates, worst-case response-time analysis, formal and Lean proofs, the FPGA bench, and what is not yet proven |
+| [LEAN_IN_PLAIN_WORDS.md](LEAN_IN_PLAIN_WORDS.md) | the Lean timing proofs on one page, without Lean: what is proved, what each result assumes and how that is checked, what is not covered, how to rebuild |
 | [AI_USE.md](AI_USE.md) | how AI agents were used and how their work is checked |
 
 ## Reference

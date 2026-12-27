@@ -81,8 +81,10 @@ r = {16, 12, 7, 15, 9}      min margin 14      bar ≥ 4
 
 The jitter term holds under a stated program condition: `d_min ≥ D* = 20 → J = 1`
 (a lane whose actions are at least 20 cycles apart never waits on the shared
-fetch port). It is measured and enforced by the assembler; for the shipped
-engine it has no proof (see the limits at the end of this page). Removing a lane
+fetch port). It is measured and enforced by the assembler. Lean proves it on
+the proof model only for programs that never arm, under premises it does not
+discharge; for the shipped engine in general it has no proof (see the limits at
+the end of this page). Removing a lane
 can only help non-preemptive EDF, so the five-lane numbers bound every subset;
 that is checked against pyRTA on 24 of 31 pin-feasible subsets (54 lane–subset
 pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
@@ -191,9 +193,11 @@ changes on a raw strobe-qualified pin unless the synchronised strobe is up:
 A second gate proves every one of the SRAM macro's 76 input bits is driven only
 through registers.
 
-**Lean 4 (`lean/JLane/`, 177 files).** A model of the engine's fetch and
+**Lean 4 (`lean/JLane/`).** A model of the engine's fetch and
 dispatch, placed the way the RTL places its slots. The closures below are stated
 on this model; where it differs from the RTL is listed at the end of this page.
+[LEAN_IN_PLAIN_WORDS.md](LEAN_IN_PLAIN_WORDS.md) gives the same on one page,
+without Lean.
 - For every program the lane certificate accepts (with prefetch slot 2 off),
   every live lane's writeback lands within the certificate's bound, and a
   waiting lane's next word is fetched in time; on ordinary programs and on
@@ -202,18 +206,28 @@ on this model; where it differs from the RTL is listed at the end of this page.
 - On a model of the RTL's own step (`runBPR6`: the slots placed as the RTL places
   them, lanes halting by timeout), the same three conclusions hold for programs
   with plain `ARM` edges, whether the head is held at the edge or empty until its
-  refill (`closeA_joint_rel_t_PSH`), and with `FLAG_WAIT`, its acknowledgements
-  derived from a progress lemma rather than assumed (`closeA_joint_rel_t_PSHFO`).
-  Each of their 43 and 44 premises is classed in `model/gate_lean_build.py`:
-  certificate conditions checked per image by `gate_lane_cert` (the restart
-  terms at every plain edge, check 20p), or RTL contracts, each with a monitor
-  and a planted fault (`model/rtl_contracts.py`, 42 of 42).
+  refill (`closeA_joint_rel_t_PSH`), and with `FLAG_WAIT`
+  (`closeA_joint_rel_t_PSHFO`). For `FLAG_WAIT`, that each acknowledgement's
+  writeback happens is derived from a progress lemma; which writebacks count as
+  acknowledgements is a premise (see the limits). Both closures take as scope
+  that no lane parks (`hpk`). Every premise is classed in
+  `model/gate_lean_build.py` as one of: a certificate condition checked per
+  image by `gate_lane_cert` (the restart terms at every plain edge, check 20p);
+  an RTL contract with a monitor and a planted fault (`model/rtl_contracts.py`,
+  42 of 42); or a scope condition (`hpk`, and for `_PSHFO` the compiler's
+  acknowledgement obligation), listed under the limits below.
+- `gate_lane_cert` evaluates the certificate conditions on each program's
+  certified numbers. The step from those numbers to the premise as stated over
+  a run is made by the certificate tool (`model/lane_cert.py`), not proved in
+  Lean.
 - The shipped dispatcher never spends a cycle on a lane whose next word is
   missing (`stall_free_bprime`).
-- Every scheduler premise is shown satisfiable by one concrete scheduler
-  (`sched_contract_sat`), and two premise pairs that cannot hold together are
-  proved so (`global_names_ready_unsat`, `k11_prio_unsat`). That audit found ten
-  earlier theorems vacuous; they were rewired.
+- The scheduler premises are shown satisfiable together by one concrete
+  scheduler (`sched_contract_sat`; `edf_sched_sat` with the EDF contract), and
+  two premise pairs that cannot hold together are proved so
+  (`global_names_ready_unsat`, `k11_prio_unsat`). That audit found ten earlier
+  theorems vacuous; they were rewired. This covers the scheduler premises only,
+  not a closure's whole premise set.
 - Standard axioms only (`propext`, `Quot.sound`): no `sorry`, no `axiom`, no
   `native_decide`, no Mathlib. CI checks each published theorem's exact premise
   list (`model/gate_lean_build.py`).
@@ -287,15 +301,29 @@ flow's netlist.
 - **A test bench corrupted the program it loaded**: a peer running from reset
   read the load's own data as bus traffic and pulled three program bytes low.
 - **Ten Lean theorems were vacuous**, resting on premises that cannot hold
-  together; found by requiring every premise set to be satisfiable.
+  together; found by requiring every theorem's scheduler premises to be
+  satisfiable together.
 - **The timing certificate was one cycle optimistic** after a pin edge; found
   when its numbers were checked against the Lean premises.
 
 ## What is not yet proven or shown
 
-- **The refill-spacing rule `D* = 20` has no proof** for the shipped engine; it
-  is measured. Lean proves `D* = 20` on an earlier dispatcher model given the response
-  bound as a hypothesis, and without it at a spacing of 39. On v2 the stall sweep
+- **The refill-spacing rule `D* = 20` has no general proof** for the shipped
+  engine; it is measured. What Lean does prove:
+  - with the shipped dispatcher rule, on the proof model (`runBT6`, not the
+    RTL step), `D* = 20` gives `J = 1` only for programs with no `ARM` at all
+    (`dstar20_k6`). Its premises include the on-time certificate, the span fact
+    (one writeback moves a lane's release by 20) and the run invariants, which
+    it does not discharge. `gate_lane_cert` check 13e evaluates these premises
+    and reports them, but they are not gated per image;
+  - on a plain program (no `ARM`, no edge, no slot request, and the branch-1
+    target premise `hbr1`) the port budget is proved to be 0 (`dstar_k6_b0`).
+    The result carries to the RTL step while nothing is armed or halted, no
+    lane parks and no watchdog fires (`head_rtl_of_k6`);
+  - on an earlier dispatcher model, `D* = 20` given the response bound as a
+    hypothesis (`dstar`), and without it at a spacing of 39 (`dstar39`).
+
+  For programs that arm, no Lean result covers `D* = 20`. On v2 the stall sweep
   reads zero from d = 20 to 60, but its below-`D*` control also reads zero, so
   those zeros are not yet counted as a measurement.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
@@ -313,7 +341,10 @@ flow's netlist.
   establish, not checked by the gates. `OBSERVE` moves neither flag count (two
   RTL contracts, each with a planted fault).
 - **The Lean replay of RTL traces** runs on request only, and is
-  to be re-run on the v2 RTL; the Python twin is replayed on every push.
+  to be re-run on the v2 RTL. Its record predates v2 (`gate_ln1_record` marks
+  it stale). The Python twin of the Lean step is replayed against RTL traces on
+  every push (`model/gate_replay_k6.py`). The step-by-step comparisons between
+  that twin and the Lean step (`model/diff_step_*.py`) are not in a gate.
 - **The equivalence proofs compare the RTL with a build switch off against the
   earlier RTL.** There is no proof of the RTL against a specification.
 - **On the bench, not yet:** a SENT sensor (SENT frames from a stand-in are
