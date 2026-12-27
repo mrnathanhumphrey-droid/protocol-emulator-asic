@@ -5,6 +5,10 @@
   python fpga/sim/run_blind.py trial <seed> [<kind>]                   the whole identify + score on the RTL
   python fpga/sim/run_blind.py play <seed> <kind> ...                  identify (the model), then the PLAYBACK
         program on the RTL (test/tb_rt.v), judged on its pins against the answer
+  python fpga/sim/run_blind.py sweep <first seed> <n> [<kind>,...]     identify + score on the chip's MODEL, n
+        signals of each kind (no simulator; about 0.3 s a signal)
+  python fpga/sim/run_blind.py broken [<n>]                            SPI with a lost clock edge, an unrelated
+        select or random data at the edge reader: any claim is a failure
 
 Verilator, one core (PE_BLIND_CORE pins the WSL side)."""
 from __future__ import annotations
@@ -117,8 +121,86 @@ def play(pairs):
     return 1 if n["FAIL"] else 0
 
 
+def sweep(a, n, kinds):
+    rc = 0
+    for k in kinds:
+        t1, c, bad = time.time(), dict(right=0, partial=0, miss=0, wrong=0), []
+        for seed in range(a, a + n):
+            segs, ans = B.trial(seed, k)
+            sc = H.score(H.identify(H.Model(segs, seed).sniff), ans)
+            r = "wrong" if sc["wrong"] else "miss" if not sc["kind_ok"] else "partial" if sc["missing"] else "right"
+            c[r] += 1
+            if r != "right":
+                bad.append((seed, sc["wrong"] or sc["missing"]))
+        rc |= bool(c["wrong"])
+        print("  %-8s %s  %.0fs %s" % (k, c, time.time() - t1, bad[:8] or ""), flush=True)
+    print("BLIND-SWEEP: %s" % ("FAILED (a wrong claim)" if rc else "PASSED (no wrong claim)"))
+    return rc
+
+
+def broken(n):
+    """must be refused: `edge_spi` given the right wires of an SPI signal that is not SPI any more"""
+    import random
+
+    def lost(segs, ck, d, cs, r):                # one clock edge in every select lost, the next one early
+        out, k, was = [], 0, segs[0][0]
+        for lv, ln in segs:
+            k = 0 if (lv ^ was) >> cs & 1 else k + ((lv ^ was) >> ck & 1)
+            was = lv
+            out.append((lv ^ (1 << ck if k == 5 and not lv >> cs & 1 else 0), ln))
+        return out
+
+    def select(segs, ck, d, cs, r):              # a select of random lengths
+        out, v, left = [], 1, 0
+        for lv, ln in segs:
+            while ln:
+                if left <= 0:
+                    v, left = 1 - v, r.randint(3000, 20000)
+                k = min(ln, left)
+                k = ln if k < 6 or 0 < ln - k < 6 else k
+                out.append((lv & ~(1 << cs) | v << cs, k))
+                ln, left = ln - k, left - k
+        return out
+
+    def data(segs, ck, d, cs, r):                # data that changes at random times
+        out, v = [], 0
+        for lv, ln in segs:
+            lv &= ~(1 << d)
+            k = r.randint(6, ln - 6) if ln >= 20 and r.random() < 0.4 else 0
+            if k:
+                out.append((lv | v << d, k))
+                v ^= 1
+            out.append((lv | v << d, ln - k))
+        return out
+
+    def joined(segs):
+        out = []
+        for lv, ln in segs:
+            if out and out[-1][0] == lv:
+                out[-1] = (lv, out[-1][1] + ln)
+            else:
+                out.append((lv, ln))
+        return out
+    rc = 0
+    for f in (lost, select, data):
+        got = 0
+        for seed in range(8000, 8000 + n):
+            segs, ans = B.trial(seed, "spi")
+            ck, d, cs = ans["wires"]
+            m = H.Model(joined(f(segs, ck, d, cs, random.Random(seed))), seed)
+            got += H.edge_spi(H.Listen(m.sniff), d, ck, cs) is not None
+        rc |= bool(got)
+        print("  %-7s %d of %d claimed" % (f.__name__, got, n), flush=True)
+    print("BLIND-BROKEN: %s" % ("FAILED" if rc else "PASSED (all refused)"))
+    return rc
+
+
 def main(a):
     t0 = time.time()
+    if a[0] == "sweep":
+        return sweep(int(a[1]), int(a[2]), a[3].split(",") if len(a) > 3 else B.KINDS)
+    if a[0] == "broken":
+        return broken(int(a[1]) if len(a) > 1 else 15)
     if a[0] == "play":
         return play([(int(a[i]), a[i + 1]) for i in range(1, len(a), 2)])
     if a[0] == "listen":

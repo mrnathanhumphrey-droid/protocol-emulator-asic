@@ -16,7 +16,12 @@ THE RULE (fixed here, before any trial that counts):
      The kind is named when it has >= MIN_VOTES votes and NO other kind has one. Else: UNKNOWN.
   3. A capture with fewer than MIN_RECORDS edges is no signal; a sweep of those is NO SIGNAL, never
      UNKNOWN (12-24: "no claim" tests passed on a dead wire).
-  4. A CRC is claimed when two captures give the same one, and no capture gives another.
+  4. A CRC is claimed when two captures give the same one, and no capture gives another. When they do not
+     settle it, the messages the chip decoded are pooled over the captures and solved together (added with 5).
+  5. SECOND READING (added 12-26 after the first 40 blind trials, which missed 3 of 28 signals): when step 2
+     leaves no kind, the PC reads the EDGES the chip stored, under rules of its own (`edge_pulses`,
+     `edge_spi`). It never overrides a vote for another kind, and every edge it looks at must fit, or the
+     answer stays UNKNOWN. A pulse kind's widths and data come from the edges too, where that reading succeeds.
 """
 from __future__ import annotations
 
@@ -32,6 +37,7 @@ for _d in (os.path.join(ROOT, "model"), os.path.join(ROOT, "test"), os.path.join
 import clock                                     # noqa: E402
 import pit_capture_golden as PG                  # noqa: E402
 import pit_emit as E                             # noqa: E402
+import pit_golden                                # noqa: E402
 
 SWEEP = tuple(range(7))
 BUDGET_B = 22                                    # 2^22 cycles, 70 ms at 60 MHz
@@ -42,6 +48,10 @@ LONE = 3                                         # votes that outweigh one singl
 #: and records a fall on every low wire a moment later: a select with the clock high, for one. So nothing
 #: here rests on a capture's start, and the Model starts the same way.
 LOADER = (2, 8)                                  # cycles, drawn a run
+#: the Model's wires, cycles, as the bench showed them (12-26): one wire up to DELAY later than another (data that
+#: left the Pico 2.4 cycles after its clock edge arrived from 1 before it to 1 after), and a high pulse up to
+#: LONG longer than sent (0.4 to 1 measured)
+DELAY, LONG = 3.0, 1.2
 #: pulse-width protocols by their datasheet windows, ns: (short lo, hi, long lo, hi). None overlap.
 PULSES = {"WS2812 / SK6812": (150, 450, 580, 950), "DShot600": (560, 690, 1120, 1380),
           "DShot300": (1120, 1380, 2250, 2750), "DShot150": (2250, 2750, 4500, 5500)}
@@ -98,6 +108,8 @@ def identify(sniff):
         for c in L.caps:
             if c["vote"]:
                 votes.setdefault(c["vote"], []).append(c)
+        for k in [k for k in votes if k[0] in ("pulse", "uart") and moving(L) - {k[1]}]:
+            del votes[k]                         # a one-wire kind, but other wires move with it: no vote
         if len(votes) == 1 and len(list(votes.values())[0]) >= MIN_VOTES or not votes and _pass:
             break
     tally = {"%s on uio%d" % k: len(v) for k, v in votes.items()}
@@ -108,18 +120,30 @@ def identify(sniff):
         if len(votes[few]) == 1 and len(votes[most]) >= LONE:
             del votes[few]
     if len(votes) != 1 or len(list(votes.values())[0]) < MIN_VOTES:
+        got = second_reading(L, votes)
+        if got:
+            return dict(got, votes=tally, captures=len(L.caps))
         return dict(kind="UNKNOWN", votes=tally, captures=len(L.caps),
                     why="no kind had %d votes" % MIN_VOTES if len(votes) < 2 else "the votes disagree")
     (kind, w), good = list(votes.items())[0]
     out = dict(kind=kind, wire=w, votes=tally, why="%d agreeing captures" % len(good))
     good.sort(key=lambda c: c["s"])
     if kind == "pulse":
-        pulses(L, w, good, out)
+        # the edges first: the chip's own widths may come from a coarse prescale (a tick of 4 cycles or more)
+        got = edge_pulses(L, w)
+        if got:
+            out.update(got, why=out["why"] + "; " + got["why"])
+        else:
+            pulses(L, w, good, out)
     else:
         if kind == "uart":
             out["bit_cycles"] = bit_time(L, w, good)
         else:
             bus(L, w, good, out)
+            if kind == "spi" and (out["mode"] is None or out["half_cycles"] is None or out["cs"] is None):
+                got = second_reading(L, votes)
+                if got and got["wire"] == w and got["clock"] == out["clock"]:
+                    return dict(got, votes=tally, captures=len(L.caps))
         crc(L, (kind, w), good, out)
     out["captures"] = len(L.caps)
     return out
@@ -170,12 +194,32 @@ def bus(L, w, good, out):
 def crc(L, want, good, out):
     """the CRC two captures agree on; init and xorout from the captures that solved them"""
     seen, extra = [c["cl"]["crc"] for c in good if c["cl"]["crc"]], 0
-    ss = [c["s"] for c in good]
-    while extra < MORE and not (agreed([crc_key(c) for c in seen]) and any(c["init"] is not None for c in seen)):
+    ss, pool, done = [c["s"] for c in good], [], False
+
+    def settled():
+        return agreed([crc_key(c) for c in seen]) and any(c["init"] is not None for c in seen)
+    for c in good:
+        pool += [m for m in messages(c) if m not in pool]
+    # the chip solves each capture alone; when that does not settle it, the messages it decoded are pooled over
+    # the captures and solved together (`frames_crc`), which may also say there is NO CRC
+    while not settled():
+        got, why, done = frames_crc(pool)
+        if done or extra >= 2 * MORE:
+            break
         c = L.take(ss[extra % len(ss)])
-        if c["vote"] == want and c["cl"]["crc"]:
-            seen.append(c["cl"]["crc"])
         extra += 1
+        if c["vote"] == want:
+            pool += [m for m in messages(c) if m not in pool]
+            if c["cl"]["crc"]:
+                seen.append(c["cl"]["crc"])
+    if done and not settled():
+        out["crc"] = got
+        if got is None:
+            out["crc_why"] = why
+        else:
+            lens = [len(m) for m in pool]
+            out["frame"] = max(set(lens), key=lens.count)
+        return
     k = agreed([crc_key(c) for c in seen])
     if k is None:
         out["crc"] = None
@@ -188,11 +232,23 @@ def crc(L, want, good, out):
 
 
 # ---- pulse width: the two widths, the protocol they fit, and the data in the stored capture --------
+def intact(cap):
+    """is the capture still in the store? When stage 3 decodes (a UART wire, or a named bus's second capture) its
+    messages take the place of the edges. Its record alone does not mean that: with the reason "frame shorter
+    than start + 8 data bits" it stopped before decoding (36 of 36 such captures from the board were whole)"""
+    st = cap["store"]
+    if st[3] & 0x80:
+        return False
+    return not st[120] & 8 or st[123] == 0 and st[120 + pit_golden.WHY3_AT] & 15 == 1
+
+
 def intervals(cap, w):
     """[(level, ticks)] of the one active wire from the stored capture. Store bytes 128..135 (the first
     records) are stage 3's when it runs: the first four records are dropped, the levels follow from the
     count (every record is one toggle of wire w)."""
     st = cap["store"]
+    if not intact(cap):
+        return []
     recs, _k = PG.decode(st[PG.CAP_BASE:PG.CAP_BASE + PG.CAP_BYTES], cap["n"])
     lv = st[PG.SLV_AT] >> w & 1
     out = []
@@ -256,9 +312,332 @@ def pulses(L, w, good, out):
         pool = [L.take(good[extra % len(good)]["s"], 1 << w)]
         pool = [c for c in pool if c["vote"] == ("pulse", w)]
         extra += 1
-    for f in found:
+    for f in found or whole_frames(L, w, v["level"], lo, hi):
         if f not in out["frames"]:
             out["frames"].append(f)
+
+
+# ---- the second reading: the stored edges, by rules of the PC's own ---------------------------------
+def moving(L):
+    """the wires that change in two whole captures or more"""
+    n = [0] * 8
+    for c in L.caps:
+        m = 0
+        for _t, x, _lv in edges_of(c):
+            m |= x
+        for w in range(8):
+            n[w] += m >> w & 1
+    return set(w for w in range(8) if n[w] >= 2)
+
+
+def second_reading(L, votes):
+    """-> a claim, or None. Only where the chip's own claims leave room for it: no vote, or one kind's alone"""
+    kinds, act = set(votes), moving(L)
+    if len(act) == 1:
+        w = act.pop()
+        return edge_pulses(L, w) if kinds <= {("pulse", w)} else None
+    if len(act) == 3:
+        # a clock moves twice a bit, data at most once, a select twice a frame: the edge counts order the three
+        # wires, and `edge_spi` then checks every edge against those parts
+        n = {w: sum(m >> w & 1 for c in L.caps for _t, m, _lv in edges_of(c)) for w in act}
+        cs, d, ck = sorted(act, key=lambda w: n[w])
+        if kinds <= {("spi", d)}:
+            return edge_spi(L, d, ck, cs)
+    return None
+
+
+def edges_of(c):
+    """[(tick, changed mask, levels after it)] of a capture from its FOURTH record on: the chip's analysis has
+    written over the first 8 bytes (records 0, 1 and part of 2). So the levels start from 0 on every wire and
+    are only RELATIVE; `edge_spi` finds each wire's true level from captures of that wire alone, where every
+    record is one toggle and the count gives it"""
+    st, lv, out = c["store"], 0, []
+    if not intact(c):
+        return []
+    for t, m in PG.decode(st[PG.CAP_BASE:PG.CAP_BASE + PG.CAP_BYTES], c["n"])[0][3:]:
+        lv ^= m
+        out.append((t, m, lv))
+    return out
+
+
+def two_widths(x):
+    """the short and the long mean of a list that is two tight groups, at least 1.25 apart; None otherwise"""
+    x = sorted(x)
+    if len(x) < 12:
+        return None
+    k = max(range(1, len(x)), key=lambda i: x[i] - x[i - 1])
+    a, b = x[:k], x[k:]
+    wide = max(a[-1] - a[0], b[-1] - b[0])       # the space between the groups: 3 ticks, and more than either is wide
+    if min(len(a), len(b)) < 3 or b[0] < 1.25 * a[-1] or b[0] - a[-1] < max(3, wide + 1):
+        return None
+    if any(g[-1] - g[0] > max(4, g[0] // 16) for g in (a, b)):
+        return None
+    return sum(a) / float(len(a)), sum(b) / float(len(b))
+
+
+def pulse_read(iv):
+    """one capture's intervals -> (short, long, bit, whole frames) of a train of high pulses, or None. Every bit
+    must be a short high with a long low or a long high with a short low; the last bit's low is the gap"""
+    med_ = sorted(n for lv, n in iv if not lv)
+    if not med_:
+        return None
+    gap = 4 * med_[len(med_) // 2]
+    iv = iv[1:]                                  # the first may be cut
+    on = two_widths([n for lv, n in iv if lv])
+    off = two_widths([n for lv, n in iv if not lv and n < gap])
+    if not on or not off:
+        return None
+    cut, cutl, tot = sum(on) / 2, sum(off) / 2, []
+    for (l1, a), (l0, b) in zip(iv, iv[1:]):
+        if l1 and not l0 and b < gap:
+            if (a > cut) == (b > cutl):
+                return None
+            tot.append(a + b)
+    fr = frames_of(iv, 1, cut, gap)
+    if any(len(f) % 8 for f in fr):
+        return None
+    return on[0], on[1], sum(tot) / float(len(tot)), fr
+
+
+def edge_pulses(L, w):
+    """a pulse protocol read off the edges of one wire: three captures must each fit, give the same widths and
+    the same protocol's table"""
+    got, frames, name, ns = [], [], set(), 1e9 / HZ
+    # the finest prescale whose captures the chip leaves whole (it may take a pulse train for a UART at one)
+    s = next((x for x in (0, 1, 2) if intact(L.take(x, 1 << w))), 0)
+    for _ in range(3):
+        r = pulse_read([(lv, n << s) for lv, n in intervals(L.take(s, 1 << w), w)])
+        if r is None:
+            return None
+        got.append(r)
+        name.add(next((p for p, (a, b, c, d) in PULSES.items() if a <= r[0] * ns <= b and c <= r[1] * ns <= d), None))
+        frames += [f for f in r[3] if f not in frames]
+    if len(name) != 1 or None in name or any(abs(r[i] - got[0][i]) > 1.6 * (1 << s)
+                                                    for r in got for i in (0, 1)):
+        return None
+    lo, hi, bit = (sum(r[i] for r in got) / 3.0 for i in range(3))
+    frames = frames or whole_frames(L, w, 1, lo, hi)
+    if len(set(len(f) for f in frames)) > 1:
+        return None
+    return dict(kind="pulse", wire=w, level=1, protocol=name.pop(), frames=frames, short_cycles=lo, long_cycles=hi,
+                bit_cycles=bit, why="read off the edges of 3 captures")
+
+
+def whole_frames(L, w, level, lo, hi):
+    """a whole frame when the finest captures end before one: a signal at rest most of the time starts the
+    capture in its gap, which makes every later record long. Coarser ticks make them short again; the two widths
+    must stay 3 ticks apart. -> the first capture's whole frames, or []"""
+    s = next((x for x in (2, 1) if (hi - lo) >= 3 << x), 0)
+    for _ in range(6 * MORE):
+        iv = intervals(L.take(s, 1 << w), w)
+        off = sorted(n for lv, n in iv if lv != level)
+        fr = frames_of(iv, level, (lo + hi) / 2 / (1 << s), 4 * off[len(off) // 2]) if off else []
+        if fr:
+            return [f for i, f in enumerate(fr) if f not in fr[:i]] if not any(len(f) % 8 for f in fr) else []
+    return []
+
+
+def spans(ev, d, ck, cs):
+    """[(select's level, ticks, clock edges, [record])] between the select's edges; the cut ends left out"""
+    out, cur = [], None
+    for t, m, lv in ev:
+        if m >> cs & 1:
+            if cur:
+                out.append((cur[0], t - cur[1], cur[2], cur[3]))
+            cur = [lv >> cs & 1, t, 0, []]
+        elif cur:
+            cur[2] += m >> ck & 1
+            cur[3].append((m >> ck & 1, m >> d & 1, lv >> ck & 1, lv >> d & 1, t))
+    return out
+
+
+def true_levels(L, ev, d, ck, cs, polar):
+    """-> the mask that turns this capture's relative levels into the wires' own, or None. `polar` = what the
+    captures of one wire alone said: the clock's resting level, the select's intervals, the data's runs"""
+    sp = spans(ev, d, ck, cs)
+    busy = [x for x in sp if x[2]]
+    if not busy or len(set(x[0] for x in busy)) != 1 or any(x[2] == 0 and x[0] == busy[0][0] for x in sp):
+        return None
+    s = polar["s"]
+    # the select: which level lasts as long as the spans that hold the clock (and the other as long as the
+    # empty ones). 8 to 1, not all: a sender's one odd gap can be as long as a select
+    fit = [0, 0]
+    for l, n in polar["cs"]:
+        for x in sp:
+            if abs(n - (x[1] << s)) <= 4 << s:
+                fit[l if x[2] else 1 - l] += 1
+    on = 0 if fit[0] > fit[1] else 1
+    if fit[on] < 8 or fit[on] < 8 * fit[1 - on]:
+        return None
+    # the clock: its level outside the select (the last one inside it is the same: whole bytes only)
+    rest = set(x[3][-1][2] for x in busy)
+    if len(rest) != 1:
+        return None
+    # the data: runs of 11 of its intervals found in the captures of the data alone, one level 8 to 1 over the
+    # other (a run of alternating bits fits at both)
+    at_, seen = [(t, l >> d & 1) for t, m, l in ev if m >> d & 1], [0, 0]
+    for i in range(0, len(at_) - 12, 2):
+        want = [(at_[j + 1][0] - at_[j][0]) << s for j in range(i, i + 11)]
+        for run in polar["d"]:
+            for j in range(len(run) - 11):
+                if all(abs(run[j + q][1] - want[q]) <= 2 << s for q in range(11)):
+                    seen[at_[i][1] ^ run[j][0]] += 1
+    flip = 0 if seen[0] > seen[1] else 1
+    if not seen[flip] or seen[flip] < 8 * seen[1 - flip]:
+        return None
+    return (on ^ busy[0][0]) << cs | (polar["rest"] ^ rest.pop()) << ck | flip << d
+
+
+def spi_read(ev, d, ck, cs):
+    """one capture's edges, true levels -> (select's active level, CPOL, the data's change edge, whole frames);
+    None if any edge breaks SPI: a clock edge outside the select, or a select that is not whole bytes"""
+    sp = spans(ev, d, ck, cs)
+    busy = [x for x in sp if x[2]]
+    if not busy or len(set(x[0] for x in busy)) != 1 or any(not x[2] and x[0] == busy[0][0] for x in sp):
+        return None
+    if any(x[2] % 16 for x in busy):
+        return None
+    pol = set(x[3][-1][2] for x in busy)
+    chg = {0: 0, 1: 0}
+    for x in busy:
+        clk = [(t, k) for c, _m, k, _v, t in x[3] if c]
+        half = sorted(b[0] - a[0] for a, b in zip(clk, clk[1:]))[len(clk) // 2]
+        for _c, moved, _k, _v, t in x[3]:
+            if not moved:
+                continue
+            # the clock edge it belongs to is the NEAREST: on the board's wires the data arrives up to a cycle
+            # before the edge that moved it (blind trial 14), not only after
+            n, k = min((abs(t - u), k) for u, k in clk)
+            if 3 * n <= half:
+                chg[k] += 1
+            elif clk[0][0] < t < clk[-1][0]:     # between clock edges: not SPI (the first bit may come
+                return None                      # with the select, the last level may end with it)
+    e = 1 if chg[1] > chg[0] else 0
+    if len(pol) != 1 or chg[1 - e] or chg[e] < 4:
+        return None
+    frames = []
+    for x in busy:                               # the other edge samples: the level just before that record
+        bits = [v ^ moved for c, moved, k, v, _t in x[3] if c and k != e]
+        if len(bits) % 8:
+            return None
+        frames.append([sum(b << (7 - i) for i, b in enumerate(bits[j:j + 8])) for j in range(0, len(bits), 8)])
+    return busy[0][0], pol.pop(), e, frames
+
+
+def edge_spi(L, d, ck, cs):
+    """SPI read off the edges when a capture holds too few selects for the chip's own rule. Every capture that
+    holds a whole select must fit and agree; the CRC comes from the repo's solver on all the whole frames"""
+    alone = L.take(0, 1 << ck)
+    iv = sorted(n for _lv, n in intervals(alone, ck))
+    mid = iv[len(iv) // 2] if iv else 0
+    near_mid = [n for n in iv if abs(n - mid) <= mid // 8 + 1]
+    rest = set(lv for c in (alone, L.take(0, 1 << ck)) for lv, n in intervals(c, ck) if n > 4 * mid)
+    if len(near_mid) < 16 or len(rest) != 1:
+        return None
+    half = sum(near_mid) / float(len(near_mid))
+    s = next(x for x in (2, 1, 0) if x == 0 or half >= 8 << x)
+    polar = dict(s=s, rest=rest.pop(), cs=intervals(L.take(0, 1 << cs), cs),
+                 d=[intervals(L.take(0, 1 << d), d) for _ in range(2 * MORE)])
+    same, frames, used, n, done = set(), [], 0, 0, False
+    while n < 8 * MORE and not done:
+        ev = edges_of(L.take(s, 1 << d | 1 << ck | 1 << cs))
+        n += 1
+        sp = spans(ev, d, ck, cs)
+        if not any(x[2] for x in sp):            # no whole select in this capture
+            continue
+        if spi_read(ev, d, ck, cs) is None:      # (the rules do not depend on the levels)
+            return None
+        flip = true_levels(L, ev, d, ck, cs, polar)
+        if flip is None:
+            continue
+        r = spi_read([(t, m, lv ^ flip) for t, m, lv in ev], d, ck, cs)
+        used += 1
+        same.add(r[:3])
+        if len(same) > 1:
+            return None
+        frames += [f for f in r[3] if f not in frames]
+        done = used >= 3 and frames_crc(frames)[2]
+    if used < 3 or len(frames) < 4:
+        return None
+    on, pol, e = same.pop()
+    c_, why, done = frames_crc(frames)
+    if not done:                                 # neither a CRC nor enough frames to say there is none
+        return None
+    lens = sorted(set(map(len, frames)), key=lambda x: -sum(len(f) == x for f in frames))
+    out = dict(kind="spi", wire=d, clock=ck, cs=cs, cs_active="high" if on else "low", half_cycles=half,
+               mode=E.SPI_MODE[(pol, 1 - e)], crc=c_, frame=lens[0],
+               why="read off the edges: %d whole frames in %d captures" % (len(frames), used))
+    if c_ is None:
+        out["crc_why"] = why
+    return out
+
+
+def messages(c):
+    """whole messages stage 3 decoded and left in the store: [length][bytes] from 128, their number in byte 123.
+    Its record's last 8 bytes lie over the first ones, so every length those could have had is tried; the
+    lengths must be within one of each other, but for the first and the last message, which the capture may cut.
+    -> the messages every such walk agrees on, without the first and the last"""
+    st, n, got = c["store"], c["store"][123], []
+    if not st[120] & 8 or n < 4 or n == 255:
+        return []
+
+    def walk(at_, k, lens, out):
+        if k == n:
+            got.append(out[1:-1])
+            return
+        for ln in range(1, 17) if at_ < 136 else (st[at_],):
+            ls = lens + [ln] if 0 < k < n - 1 else lens
+            if 1 <= ln <= 16 and (not ls or max(ls) - min(ls) <= 1) and at_ + ln < 512:
+                m = tuple(st[at_ + 1:at_ + 1 + ln]) if at_ >= 136 else None
+                walk(at_ + 1 + ln, k + 1, ls, out + [(at_, m)])
+    walk(128, 0, [], [])
+    if not got:
+        return []
+    same = set(got[0]).intersection(*got[1:])
+    return [list(m) for at_, m in sorted((x for x in same if x[1]), key=lambda x: x[0])]
+
+
+def common(group, lsb):
+    """the polynomial that divides every difference of same-length frames, without its factors of x"""
+    G, g = pit_golden, 0
+    p = [G.bits_to_poly(G.msg_bits(m, lsb)) for m in group]
+    for a in p[1:]:
+        g = G.pgcd(g, a ^ p[0]) if g else a ^ p[0]
+    while g and not g & 1:
+        g >>= 1
+    return g
+
+
+def frames_crc(frames):
+    """-> (the CRC in the claim's form or None, why, decided). A CRC: the polynomial from 5 same-length
+    differences or more, dividing every one at both lengths, with init and xorout solved. NO CRC: 8 frames of
+    one length whose differences share nothing of degree 8 or more, in either bit order. Else: more frames"""
+    G = pit_golden
+    by = {}
+    for f in frames:
+        by.setdefault(len(f), []).append(f)
+    big = max(by.values(), key=len) if by else []
+    if len(big) < 6:
+        return None, "%d frames of one length" % len(big), False
+    deg = max(G.deg(common(big, lsb)) for lsb in (False, True))
+    if deg < min(G.WIDTHS):
+        return None, "the frames' differences share nothing: no CRC", len(big) >= 8
+    res = G.crc_poly_gcd_s3(frames)
+    if res["status"] != "OK" or res["diffs_used"] < 5:
+        return None, "a common factor of degree %d, no CRC width yet" % deg, False
+    ev = G.io_evidence(frames + [frames[0]], res)
+    if len(ev) < sum(len(g) for g in by.values() if len(g) > 1):
+        return None, "one length does not fit the polynomial", False
+    io = G.canonical_member(ev, res, G.crc_init_xorout(ev, res))
+    out = dict(width=res["width"], poly=res["poly"], reflected=res["reflected"], init=io.get("init"),
+               xorout=io.get("xorout"), name=None)
+    if out["init"] is None:
+        return out, "init and xorout need two lengths", False
+    key = (out["width"], out["poly"], out["init"], out["xorout"], out["reflected"])
+    out["name"] = next((k for k, v in G.CATALOGUE.items() if v == key), "data")
+    if out["reflected"]:
+        out["xorout"] = int(bin(out["xorout"])[2:].zfill(out["width"])[::-1], 2)
+    return out, "", True
 
 
 # ---- the score: only after the claim is written down -------------------------------------------------
@@ -374,6 +753,8 @@ class Model:
         self.segs, self.r, self.S0 = segs, random.Random(seed), pit_s0_golden
         self.G = pit_s0_golden.frozen_model()
         self.rate = HZ / 150e6 * (1 + self.r.uniform(-40e-6, 40e-6))
+        up = [self.r.uniform(0, DELAY) for _ in range(3)]
+        self.late = [(u + self.r.uniform(0, LONG), u) for u in up]       # (fall, rise)
 
     def edges(self, ncyc, limit=20000):
         """wire_edges as the chip's pins see it: FF until the loader lets go"""
@@ -394,20 +775,22 @@ class Model:
             acc += segs[k][1]
             k += 1
         lv0 = lv = segs[k][0]
-        t, out = acc + segs[k][1] - off, []
-        while len(out) < limit:
+        t, at_, n = acc + segs[k][1] - off, {}, 0
+        while n < limit:
             k = (k + 1) % len(segs)
-            c = max(1, int(t * self.rate + ph))
-            if c >= ncyc:
+            now = t * self.rate + ph
+            if now >= ncyc:
                 break
             m = lv ^ segs[k][0]
-            if m and out and out[-1][0] == c:
-                out[-1] = (c, out[-1][1] ^ m)
-            elif m:
-                out.append((c, m))
             lv = segs[k][0]
+            for w in range(3):
+                if m >> w & 1:
+                    c = max(1, int(now + self.late[w][lv >> w & 1]))
+                    if c < ncyc:
+                        at_[c] = at_.get(c, 0) ^ 1 << w
+            n += bool(m)
             t += segs[k][1]
-        return [e for e in out if e[1]], lv0
+        return [(c, at_[c]) for c in sorted(at_) if at_[c]], lv0
 
     def masked(self, mk, ncyc, start=True):
         log, lv = (self.edges if start else self.wire_edges)(ncyc)
@@ -445,5 +828,9 @@ def golden(log, lv0, s, budget, second):
     cls = G.classify_bus(cap, lv0)
     r[3] = G.clocked_desc(cap, lv0, cls)
     log2, lv2 = second() if r[3] else ([], 0)
-    r[120:136] = G.stage3_clocked_rc(cap, lv0, cls, log2, lv2, budget, budget)[0]
+    rec, out = G.stage3_clocked_rc(cap, lv0, cls, log2, lv2, budget, budget)
+    r[120:136] = rec
+    if not intact(dict(store=r)):                # stage 3's messages in place of the capture; what follows them
+        dec = b"".join(bytes([len(m)]) + bytes(m) for m in out.get("msgs", []))    # on the chip is the solver's
+        r[136:512] = (dec + b"\xA5" * 512)[8:384]                                  # scratch: junk here
     return bytes(r)
