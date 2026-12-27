@@ -53,6 +53,7 @@ Each is a program on the same silicon. Per-protocol results and records:
 |---|---|
 | Architecture | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) |
 | Instruction set | [`docs/ISA.md`](docs/ISA.md) |
+| Image bit layout | [`docs/ENCODING.md`](docs/ENCODING.md) |
 | Writing a program | [`docs/PROGRAMMING.md`](docs/PROGRAMMING.md) |
 | Verification and timing | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) |
 | Every published number, with its source and when it is true | [`docs/claims.json`](docs/claims.json) (`python model/claims.py show`) |

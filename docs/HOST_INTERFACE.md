@@ -262,7 +262,8 @@ loader everywhere it is not built (CONFIG_ERR).
 | self-timed `SHIFTIN`, `level` = 1 | lanes 1–4 (`REC_LANES`) | the RECOVERED RECEIVE: NRZ (no NRZI, no unstuffing, no CRC), `count` bits sampled at edge + d/2 after every edge of its pin, `delay` = the bit time d. On lane 0 the same word stays the USB receive |
 | the same word with `mod[0]` | lane 1 only (`CAN_LANE`) | CAN MODE, the **CAN-compatible receive with ACK**: destuffing after five equal bits (a sixth sets STUFF_ERR), CRC15 (0x4599, init 0) over the destuffed bits, resynchronisation on recessive-to-dominant edges only, limited by the jump width (SJW); the lane's edge `ARM` is the SOF and restarts the run and the CRC. Verdicts as virtual pins: 13 = CRC15_OK, 14 = STUFF_ERR. The program drives the ACK slot. It does not send error frames and keeps no error-confinement counters |
 
-`pe_isa.py` is the definition (`BUILT_OPS`, `RESERVED_OPCODES`, the encoders).
+The bit layout of every header and action field is written in [ENCODING.md](ENCODING.md);
+`pe_isa.py` is its reference implementation (`BUILT_OPS`, `RESERVED_OPCODES`, the encoders).
 
 Build images with `pe_asm` / `pe_isa.write_image` and the MAGIC, the filler and
 the full size are already right; a hand-built image is where all three go wrong.
@@ -1005,10 +1006,11 @@ A bit is read wrong exactly when its low phase is at most N − 1 cycles and the
 MISO pad changes late. All 336 data bits were checked at N = 6 and 7, and no
 bit with a full 7-cycle low phase failed.
 
-## Lane mode bits (header bits 0–1: `HALF_HIGH`, `CLK_INV`)
+## Lane mode bits (`flags` bits 0–1: `HALF_HIGH`, `CLK_INV`)
 
-The header's 4-bit field that used to hold a stale `C` value is now per-lane
-mode bits. Bit 2 is `FLAG_SYMGEN` (11-19: this lane owns the symbol generator;
+The header's 4-bit `flags` field (header word bits 28:25, so `flags` bit `k` is
+header bit `25 + k`; header bit 0 is `order`, see [ENCODING.md](ENCODING.md))
+that used to hold a stale `C` value is now per-lane mode bits. Bit 2 is `FLAG_SYMGEN` (11-19: this lane owns the symbol generator;
 one owner per image). Bit 3 is reserved and must be 0; `pe_asm` and the image
 audit refuse an image that sets it. Every image built before the change writes 0,
 so it runs exactly as before.

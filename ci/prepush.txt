@@ -96,6 +96,7 @@ ci-only fpga/sim/run_fpga_i2c.py shard fpga: the three FPGA board simulations
 ci-only fpga/sim/run_fpga_usb.py shard fpga: the FPGA USB build's glue simulation (Wilson 11-14), ~1 s locally
 prepush model/gate_store_size_literals.py
 prepush model/gate_host_contract.py
+prepush model/gate_encoding_doc.py
 prepush model/area_line.py
 ci-only model/gate_hold_offset.py shard sim2: simulations + kill audit, ~610 s in CI
 ci-only test/run_uartrx.py shard uart: UART simulations, ~1060 s in CI

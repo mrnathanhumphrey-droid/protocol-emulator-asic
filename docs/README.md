@@ -19,6 +19,7 @@ here, the page here and the CI gates (`ci/run_gates.sh`) are current.
 
 | document | what it is |
 |---|---|
+| [ENCODING.md](ENCODING.md) | the 512-byte image bit by bit: every header and action-word field, its RTL decode line, the reserved values, a worked decode of a shipped image |
 | [HOST_INTERFACE.md](HOST_INTERFACE.md) | pins, load protocol and timing, TX queues, serial framing, status byte, readback, SNIFF image layout, SPI-target timing |
 | [HOST_FIRMWARE.md](HOST_FIRMWARE.md) | what the chip requires of the host microcontroller's firmware |
 | [PORT_SPEC.md](PORT_SPEC.md) | the fetch port and dispatch pipeline, read from the RTL |

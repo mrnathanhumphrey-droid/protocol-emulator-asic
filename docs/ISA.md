@@ -1,9 +1,11 @@
 # Instruction set
 
-One 32-bit action word per instruction, five lanes, 20 opcodes. The single source
-of every width, field and encoding is [`test/pe_isa.py`](../test/pe_isa.py);
-`model/gate_one_encoder.py` checks on every push that the RTL's own constants
-agree with it. This page is a reader's summary of that module.
+One 32-bit action word per instruction, five lanes, 20 opcodes. The bit layout of
+the image, every header field and every action-word field, each cited to the RTL
+line that decodes it, is written in [ENCODING.md](ENCODING.md);
+[`test/pe_isa.py`](../test/pe_isa.py) is its reference implementation, and
+`model/gate_encoding_doc.py` checks on every push that the two, the RTL, and the
+layout tables on this page agree. This page is a reader's summary.
 
 ## Image layout
 
@@ -107,6 +109,7 @@ minimum action spacing `d_min`, its jitter `J`, and whether it is certified.
 
 ## Where the detail lives
 
+- The bit layout, field by field, with a worked decode: [ENCODING.md](ENCODING.md)
 - Encodings and every refusal: [`test/pe_isa.py`](../test/pe_isa.py)
 - Host side of the ISA (load, queues, frames): [HOST_INTERFACE.md](HOST_INTERFACE.md)
 - CRC unit: [dev/CRC_DESIGN.md](dev/CRC_DESIGN.md)

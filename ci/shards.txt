@@ -148,6 +148,7 @@ fast test/gate_fpga_synth.py
 # F1.5 (11-09): two text lints, < 1 s each
 fast model/gate_store_size_literals.py
 fast model/gate_host_contract.py
+fast model/gate_encoding_doc.py
 fast model/area_line.py
 fast test/run_pit_emit.py
 

@@ -101,8 +101,8 @@ which is inside the certified range; it ran on the bench at 0 and ±3 %
 
 `ci/run_gates.sh` is the one entry point, run in CI on the integration branches in
 <!--claim:gates.shards.head-->11<!--/claim--> shards: **<!--claim:gates.tag-->164<!--/claim--> gates at the `v2.2-lock` tag**, and
-<!--claim:gates.head-->166<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
-`test/run_contracts.py`, and this ledger's `model/gate_claims.py`; `src/` is unchanged). <!--claim:gates.prepush.head-->78<!--/claim--> of them also run before every push
+<!--claim:gates.head-->167<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
+`test/run_contracts.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; `src/` is unchanged). <!--claim:gates.prepush.head-->79<!--/claim--> of them also run before every push
 (`.githooks/pre-push`), and a red gate refuses the push. A complete GitHub run of
 the suite is green on the tagged commit of `v2.2-lock` ([run <!--claim:ci.run_of_record-->49933070951<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
 of 12 jobs). Every number on this page is in the claims ledger, `docs/claims.json`,

@@ -489,6 +489,8 @@ GATES=(
   # test/), and docs/HOST_INTERFACE.md's load contract == pe_isa + the RTL.
   model/gate_store_size_literals.py
   model/gate_host_contract.py
+  # the written bit layout (docs/ENCODING.md) == pe_isa's fields == the RTL decode slices
+  model/gate_encoding_doc.py
   # THE AREA LINE (Wilson 11-10): one definition, every report reads it.
   model/area_line.py
   # ⛔⛔ HC1 -- W1's eligibility offset held to the RTL: the hold gate opens at
