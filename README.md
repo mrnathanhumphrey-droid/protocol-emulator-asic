@@ -41,7 +41,7 @@ Each is a program on the same silicon. Per-protocol results and records:
 | | |
 |---|---|
 | Process | IHP SG13CMOS5L (130 nm), Tiny Tapeout, 8×4 tiles |
-| Clock | 60 MHz; signoff setup +3.85 ns, hold +0.07 ns |
+| Clock | 60 MHz; signoff setup <!--claim:timing.setup_ns.headline-->+3.85<!--/claim--> ns, hold <!--claim:timing.hold_ns.headline-->+0.07<!--/claim--> ns |
 | Engine | 5 lanes on one scheduled engine, 20 opcodes |
 | Program memory | 512 bytes in an on-die SRAM |
 | Hardware helpers | CRC to 32 bits, NRZI / Manchester coding, clock recovery, CAN and USB receive |
@@ -55,6 +55,7 @@ Each is a program on the same silicon. Per-protocol results and records:
 | Instruction set | [`docs/ISA.md`](docs/ISA.md) |
 | Writing a program | [`docs/PROGRAMMING.md`](docs/PROGRAMMING.md) |
 | Verification and timing | [`docs/VERIFICATION.md`](docs/VERIFICATION.md) |
+| Every published number, with its source and when it is true | [`docs/claims.json`](docs/claims.json) (`python model/claims.py show`) |
 | Host interface | [`docs/HOST_INTERFACE.md`](docs/HOST_INTERFACE.md) |
 | FPGA bench | [`docs/HW_BENCH.md`](docs/HW_BENCH.md) |
 | RTL | [`src/`](src/) |

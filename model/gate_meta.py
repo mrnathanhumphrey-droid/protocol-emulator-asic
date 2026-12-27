@@ -57,6 +57,10 @@ SEAMS = (
     ("model/gate_stored_numbers.py", "gate_stored_numbers.coverage_problems", "fast", "E"),
     ("model/gate_stored_numbers.py", "gate_stored_numbers.scrape_text", "fast", "E"),
     ("model/gate_bench_indices.py", "gate_bench_indices.check_file", "fast", "E"),
+    # the claims ledger (12-26): each of its three checks priced by its own plants
+    ("model/gate_claims.py", "claims.ledger_problems", "fast", "E"),
+    ("model/gate_claims.py", "claims.doc_problems", "fast", "E"),
+    ("model/gate_claims.py", "claims.index_problems", "fast", "E"),
     ("model/gate_j_proof_anchors.py", "gate_j_proof_anchors.check", "fast", "E"),
     ("model/gate_j_proof_anchors.py", "gate_j_proof_anchors.s7_gone", "fast", "E"),
     ("model/a2/gate_j_program.py", "gate_j_program.check_sweep_w", "fast", "E"),

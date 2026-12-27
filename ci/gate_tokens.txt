@@ -26,6 +26,7 @@ model/gate_reset_audit.py           ^\s*GATE reset-audit: PASSED\s*$
 model/gate_share_coupling.py        ^\s*GATE share-coupling: PASSED\s*$
 model/gate_stored_numbers.py        ^\s*STORED-NUMBER AUDIT: PASSED\s*$
 model/gate_bench_indices.py         ^\s*BENCH INDEX GUARD: PASSED\s*$
+model/gate_claims.py                ^\s*GATE claims: PASSED\s*$
 model/gate_j_proof_anchors.py       ^\s*GATE j-proof-anchors: PASSED\s*$
 model/a2/gate_j_program.py          ^\s*GATE j-program: PASSED\b
 model/a2/gate_dmin_clocked.py       ^\s*GATE dmin-clocked: PASSED\s*$

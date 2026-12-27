@@ -195,6 +195,9 @@ GATES=(
   model/gate_share_coupling.py
   model/gate_stored_numbers.py
   model/gate_bench_indices.py
+  # the claims ledger (12-26 audit): every published number is docs/claims.json's, computed from
+  # its source (the tag or the head), and the documents' markers match it -- pure Python, ~2 s
+  model/gate_claims.py
   model/gate_j_proof_anchors.py
   model/a2/gate_j_program.py
   # ⛔ `d_min` OVER REFILL-BEARING DISPATCHES -- the definition the clocked

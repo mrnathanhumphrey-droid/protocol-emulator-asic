@@ -1,4 +1,4 @@
-# Host firmware requirements (the RP2040)
+# Host firmware requirements (the <!--claim:host.demo_mcu-->RP2040<!--/claim-->)
 
 **What this is.** The obligations the chip places on the host firmware — on
 the Tiny Tapeout demo board, the RP2040 that loads programs, feeds the TX
