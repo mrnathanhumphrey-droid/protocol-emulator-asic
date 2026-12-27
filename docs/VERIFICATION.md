@@ -25,16 +25,16 @@ the locked chip against the real part; the record is in
 | UART TX 115200 | [`run_uarttx`](../test/run_uarttx.py) | rated lane | `uart_hello_2026-12-21_hwsb5_take1.json` | 7,696 / 7,696 lines exact from the capture, 0 framing errors |
 | UART RX, ±3 % (±5 % with clock recovery) | [`run_uartrx`](../test/run_uartrx.py), [`run_recv`](../test/run_recv.py) | rated lane; timed-automata baud band | `uartrx_2026-12-15_hwsb5_*`, `uartrec_2026-12-15_hwsb5_*`, `uartrx230_2026-12-26_hwsb6_*` | every frame, 0 errors, at 115,200 and at 230,400 baud; bad stop bits and BREAKs flagged |
 | SPI master, modes 0–3 | [`run_spiflash`](../test/run_spiflash.py), [`run_spimodes`](../test/run_spimodes.py) | rated lane (1 MHz) | `spiflash_2026-12-19_hwsb5.json`, `w25q_2026-12-19_hwsb5.json`, `spifram_2026-12-19_hwsb5_run2.json`, `spiflash_m3_2026-12-23_hwsb5.json`, `w25q_m3_2026-12-23_hwsb5.json` | W25Q128JV JEDEC ID, erase / program / SFDP / read back in mode 0 and mode 3, mode 3 judged from its capture; MB85RS64V read back |
-| SPI target | [`run_spitgt`](../test/run_spitgt.py) | rated lane | `spitgt_2026-12-15_hwsb5_ok_run5.json`, `spitgt_1m_*`, `spitgt_m1_*`, `spitgt_m2_2026-12-23_hwsb5_ok.json`, `spitgt_m3_2026-12-23_hwsb5_ok.json` | Pico 2 as master: all four modes at 500 kHz, mode 0 also at 1 MHz (MISO); each run judged from its capture |
+| SPI target | [`run_spitgt`](../test/run_spitgt.py) | rated lane | `spitgt_2026-12-15_hwsb5_ok_run5.json`, `spitgt_1m_*`, `spitgt_m1_*`, `spitgt_m2_2026-12-23_hwsb5_ok.json`, `spitgt_m3_2026-12-23_hwsb5_ok.json` | Pico 2 as master: all four modes at 500 kHz; at 1 MHz, mode 0 (MISO) and mode 1 both ways (`spitgt_m1_1m_2026-12-24_hwsb5_ok.json`); each run judged from its capture |
 | I²C, standard and fast mode | [`run_i2c`](../test/run_i2c.py), [`run_i2cread`](../test/run_i2cread.py) | rated lane | `i2cfram_2026-12-19_hwsb5.json` | MB85RC256V FRAM written and read back, every byte ACKed |
 | SMBus / PMBus with PEC | [`run_smbus`](../test/run_smbus.py) | — | `ina233_*` | TI INA233: calibration written and read back, every PEC checked on chip |
 | 1-Wire | [`run_onewire`](../test/run_onewire.py) | — | `ds18b20_2026-12-19_hwsb5.json`, `ds18b20_palm_2026-12-19/` | DS18B20: ROM and scratchpad CRCs valid; 190 / 190 runs of a warm-up / cool-down series |
 | CAN receive with ACK, 500 kbit/s | [`run_can`](../test/run_can.py) | — | `can_ack_2026-12-19_hwsb5.json`, `can_frames_2026-12-19_hwsb5_*` | ACK in the ACK slot; bad-CRC and stuff-error frames refused; ±1.5 % bit rate received |
 | RS-485 with driver enable | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `rs485_2026-12-17_hwsb5_run5.json` | 12 / 12 frames; enable edges match the RTL to the cycle |
-| USB low speed, device | [`run_usbrx`](../test/run_usbrx.py), [`run_usbaddr`](../test/run_usbaddr.py) and three more | Lean (USB-lane closures) | `usb_2026-12-20_hwsb5_run3.json`, `usb_desc8_2026-12-23_hwsb5.json`, `usb_live_2026-12-26_hwsb6_run7.json` | Windows enumerates the chip as a HID keyboard (address 35, configured) and it types a 196-character note into a text window, read back equal; the capture is decoded by [`usb_ls_decode.py`](../fpga/host/usb_ls_decode.py). Earlier runs: SETUP ACKed 3.6 bit times after its end of packet (limit 7.5) |
+| USB low speed, device | [`run_usbrx`](../test/run_usbrx.py), [`run_usbaddr`](../test/run_usbaddr.py) and three more | Lean (USB-lane closures) | `usb_2026-12-20_hwsb5_run3.json`, `usb_desc8_2026-12-23_hwsb5.json`, `usb_live_2026-12-26_hwsb6_run7.json` | Windows enumerates the chip as a HID keyboard (address <!--claim:usb.address-->35<!--/claim-->, configured) and it types a <!--claim:usb.note_chars-->196<!--/claim-->-character note into Word, read back equal; the chip took <!--claim:usb.reports_taken-->392<!--/claim--> key reports over the run. The 20 s capture, decoded by [`usb_ls_decode.py`](../fpga/host/usb_ls_decode.py), holds the whole enumeration and the first <!--claim:usb.capture_chars-->115<!--/claim--> characters: <!--claim:usb.capture_reports-->229<!--/claim--> / 229 key reports ACKed, <!--claim:usb.capture_crc_errors-->0<!--/claim--> CRC errors. Earlier runs: SETUP ACKed 3.6 bit times after its end of packet (limit 7.5) |
 | 10BASE-T transmit | [`run_10baset`](../test/run_10baset.py) | — | `10baset_loop_2026-12-20_hwsb5_run3_p1p2swap.json` | 7,388 frames received by a PC network card, 0 receive errors; frame check sequence computed on chip |
 | DMX512 | [`run_dmx`](../test/run_dmx.py) | — | `dmx_2026-12-20_hwsb5*.json`, `dmx_*_2026-12-21_*` | a stage light set to seven colours / modes from one image; BREAK 100 µs |
-| I²S | [`run_i2s`](../test/run_i2s.py) | — | `am*_2026-12-22_*` | PCM5102A DAC; with DMX512 on a second lane, a 10-step A-minor sequence, every note within 0.006 cents of design |
+| I²S | [`run_i2s`](../test/run_i2s.py) | — | `am*_2026-12-22_*` | PCM5102A DAC; with DMX512 on a second lane, a <!--claim:i2s_dmx.steps-->10<!--/claim-->-step A-minor sequence, every note within 0.006 cents of design; <!--claim:i2s_dmx.capture_pass-->9<!--/claim--> of the steps' captures judged PASS; step 1's capture FAILed on one bounced DMX edge (148.5 ns against a 130 ns bound) |
 | NEC IR, send and receive | [`run_nec`](../test/run_nec.py) | — | `nec_carrier_full_2026-12-19_hwsb5_run4.json`, `nec_rx_*` | 38 kHz carrier decoded by a TSOP38238; frames from a remote decoded, malformed repeats flagged |
 | WS2812 | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `ws2812_sk_*`, `loop_ws2812_2026-12-16/` | SK6812 stick lit; sniff, derive, speak back bit for bit |
 | DShot600 | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `dshot600_2026-12-20_hwsb5*.json` | a 4-in-1 drone ESC armed on the chip's frames; 180 / 180 bursts on the analyser |
@@ -45,7 +45,7 @@ the locked chip against the real part; the record is in
 | PS/2, device to host | [`run_ps2`](../test/run_ps2.py) | — | `ps2_2026-12-26_hwsb6*.json` | a Pico 2 device: 218 / 218 frames; bad parity and bad stop bits flagged |
 | IRIG-B + 1PPS | [`run_irig`](../test/run_irig.py) | — | `irig_2026-12-26_hwsb6.json` | day 340, 12:34:56 / :57 / :58 decoded off the wire; locked to a Pico 2's PPS in 12 cycles |
 | Manchester TX | [`run_manch`](../test/run_manch.py) | — | `manch10_2026-12-26_hwsb6.json`, `manch1_2026-12-26_hwsb6.json` | 10 and 1 Mb/s: 106 / 106 and 90 / 90 frames; half bit 50.02 / 500.02 ns |
-| Five rated lanes at once | [`run_bench_core`](../fpga/sim/run_bench_core.py) (arm `b3b`) | rated lanes | `b3b_2026-12-24_hwsb5.json` | all five lanes running together; 64 / 64 UART frames paired, none dropped; 7 of the 11 lines on the analyser (the board has 8 probe pins) |
+| Five rated lanes at once | [`run_bench_core`](../fpga/sim/run_bench_core.py) (arm `b3b`) | rated lanes | `b3b_2026-12-24_hwsb5.json` | all five lanes running together; <!--claim:five.uart_rx_paired-->64<!--/claim--> / <!--claim:five.uart_rx_frames-->64<!--/claim--> incoming UART frames paired, none dropped; off the pins, <!--claim:five.uart_tx_frames-->74<!--/claim--> outgoing UART frames, <!--claim:five.spi_master_frames-->251<!--/claim--> SPI master frames and <!--claim:five.spi_target_frames-->6<!--/claim--> SPI target frames; 7 of the 11 lines on the analyser (the board has 8 probe pins) |
 | Protocol inference (unknown bus) | [`run_pit_rt`](../test/run_pit_rt.py), [`run_pit_s12`](../test/run_pit_s12.py) and four more | formal: with the pulse-width class off, the chip equals v2 | `pitw_*`, `loop_ws2812_2026-12-16/` | WS2812, DShot150 / 300 / 600 and SENT frames classified; real ESC, flight-controller and LED wires |
 
 Every row is a program on the same RTL. JTAG, SWD, PS/2, MDIO, SPI flash, the
@@ -86,7 +86,7 @@ engine it has no proof (see the limits at the end of this page). Removing a lane
 can only help non-preemptive EDF, so the five-lane numbers bound every subset;
 that is checked against pyRTA on 24 of 31 pin-feasible subsets (54 lane–subset
 pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
-48 of 48 gates, bound to commit 0e94f47a.
+<!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates, bound to commit <!--claim:a2.commit-->d5e29678<!--/claim--> (`model/a2_of_record.json`).
 
 The assembler certifies the UART receive program down to 232
 cycles per bit, which is up to about 258.6 kbaud at the 60 MHz design clock.
@@ -97,16 +97,22 @@ which is inside the certified range; it ran on the bench at 0 and ±3 %
 
 ## 1. The gate suite
 
-`ci/run_gates.sh` is the one entry point: **164 gates** in 11 shards, run in CI
-on the integration branches. 77 of them also run before every push
+`ci/run_gates.sh` is the one entry point, run in CI on the integration branches in
+<!--claim:gates.shards.head-->11<!--/claim--> shards: **<!--claim:gates.tag-->164<!--/claim--> gates at the `v2.2-lock` tag**, and
+<!--claim:gates.head-->166<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
+`test/run_contracts.py`, and this ledger's `model/gate_claims.py`; `src/` is unchanged). <!--claim:gates.prepush.head-->78<!--/claim--> of them also run before every push
 (`.githooks/pre-push`), and a red gate refuses the push. A complete GitHub run of
-the suite is green on the tagged commit of `v2.2-lock` ([run 49933070951](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
-of 12 jobs).
+the suite is green on the tagged commit of `v2.2-lock` ([run <!--claim:ci.run_of_record-->49933070951<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
+of 12 jobs). Every number on this page is in the claims ledger, `docs/claims.json`,
+computed from its source by `model/claims.py` and checked by `model/gate_claims.py`.
 
-**Every check is tested by breaking the design.** 241 defects are planted in the
-RTL or the benches; 234 have a named gate that kills them, and 7 are declared
+**Every check is tested by breaking the design.** At the `v2.2-lock` tag,
+<!--claim:mutants.tag.planted-->240<!--/claim--> defects are planted in the RTL or the benches;
+<!--claim:mutants.tag.killed-->233<!--/claim--> have a named gate that kills them, and <!--claim:mutants.tag.survivors-->7<!--/claim--> are declared
 survivors, each with the reason no check should see it
-(`model/gate_mutant_kills.py`). A kill is confirmed by its failure message: drive an open-drain clock high instead of releasing it, and the
+(`model/gate_mutant_kills.py`). On the branch head, which adds one planted fault in a
+test-side contract monitor (`M_CMON_DISP_UNREL`, `test/contract_mon.v`), the count is <!--claim:mutants.head.planted-->241<!--/claim--> planted,
+<!--claim:mutants.head.killed-->234<!--/claim--> killed and <!--claim:mutants.head.survivors-->7<!--/claim--> survivors. A kill is confirmed by its failure message: drive an open-drain clock high instead of releasing it, and the
 bus check must report the 2,680 cycles of hard-driven high the clean design does
 not have.
 
@@ -135,7 +141,7 @@ parity, a corrupted CRC, an address nobody answers) and planted faults.
 | JTAG | TCK ≤ 1.5 MHz |
 | SWD, MDIO | clock 488 kHz (sampled with the clock low) |
 | SPI | SCK ≤ 1.5 MHz |
-| I²C | 98.8 kHz standard mode, UM10204 minima measured off the bus; fast mode 393.7 kHz in simulation, 370.4 kHz on the bench with ~3.2 kΩ pull-ups |
+| I²C | 98.8 kHz standard mode, UM10204 minima measured off the bus; fast mode <!--claim:i2c.fast_khz.sim-->393.7<!--/claim--> kHz in simulation, <!--claim:i2c.fast_khz.board-->370.4<!--/claim--> kHz on the bench with ~3.2 kΩ pull-ups (397 kHz by formula; not 400) |
 | DMX512 | every edge within 2 cycles of its grid with a tight EDF deadline (E1.11 allows 4.8) |
 | I²S | on the symbol-generator path, BCLK ≥ 238 kHz |
 | IRIG-B | locks once to an external PPS; it does not re-lock every second |
@@ -167,8 +173,9 @@ inflated arrival counts `⌈(t + J_j)/T_j⌉` for every interfering lane.
 - **Per-program certificates.** The assembler computes each program's minimum
   action spacing and jitter, and `model/lane_cert.py` gives each lane a
   response bound; `model/gate_lane_cert.py` checks 80 window-certified images.
-- The analysis suite runs 48 of 48 gates green at 60 MHz, recorded against
-  commit 0e94f47a (`model/a2_of_record.json`).
+- The analysis suite runs <!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates green at 60 MHz, recorded against
+  commit <!--claim:a2.commit-->d5e29678<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
+  was 0e94f47a, and the record is re-bound whenever its inputs move).
 
 ## 3. Formal proofs
 
@@ -191,7 +198,10 @@ changes on a raw strobe-qualified pin unless the synchronised strobe is up:
 A second gate proves every one of the SRAM macro's 76 input bits is driven only
 through registers.
 
-**Lean 4 (`lean/JLane/`, 177 files).** A model of the engine's fetch and
+**Lean 4 (`lean/JLane/`).** At the `v2.2-lock` tag: <!--claim:lean.files.tag-->151<!--/claim--> files and
+<!--claim:lean.theorems.tag-->966<!--/claim--> published theorems checked by `model/gate_lean_build.py`; on the branch
+head, <!--claim:lean.files.head-->177<!--/claim--> files and <!--claim:lean.theorems.head-->1,209<!--/claim--> (proof work after the tag; the RTL is
+unchanged). A model of the engine's fetch and
 dispatch, placed the way the RTL places its slots. The closures below are stated
 on this model; where it differs from the RTL is listed at the end of this page.
 - For every program the lane certificate accepts (with prefetch slot 2 off),
@@ -204,10 +214,13 @@ on this model; where it differs from the RTL is listed at the end of this page.
   with plain `ARM` edges, whether the head is held at the edge or empty until its
   refill (`closeA_joint_rel_t_PSH`), and with `FLAG_WAIT`, its acknowledgements
   derived from a progress lemma rather than assumed (`closeA_joint_rel_t_PSHFO`).
-  Each of their 43 and 44 premises is classed in `model/gate_lean_build.py`:
+  These two were proved after the tag (12-25, on the branch head). Each of their
+  <!--claim:lean.premises.psh-->43<!--/claim--> and <!--claim:lean.premises.pshfo-->44<!--/claim--> premises is classed in `model/gate_lean_build.py`:
   certificate conditions checked per image by `gate_lane_cert` (the restart
   terms at every plain edge, check 20p), or RTL contracts, each with a monitor
-  and a planted fault (`model/rtl_contracts.py`, 42 of 42).
+  and a planted fault (`model/rtl_contracts.py`: <!--claim:contracts.head.present-->42<!--/claim--> of <!--claim:contracts.head.total-->42<!--/claim--> on the
+  branch head; at the tag, <!--claim:contracts.tag.present-->12<!--/claim--> of the then <!--claim:contracts.tag.total-->29<!--/claim--> had their planted
+  fault, the rest owed).
 - The shipped dispatcher never spends a cycle on a lane whose next word is
   missing (`stall_free_bprime`).
 - Every scheduler premise is shown satisfiable by one concrete scheduler
@@ -225,11 +238,16 @@ on this model; where it differs from the RTL is listed at the end of this page.
 ## 4. FPGA bench
 
 The locked `v2.2` source, unchanged (nothing under `src/` differs from the tag),
-is built with a small glue design (`fpga/rtl/pe_bench_core.v`) into one bitstream
+is built with a small glue design (`fpga/rtl/pe_bench_core.v`), the switchboard,
 for an Artix-7 board at 60 MHz, the chip's own clock. The glue routes any chip
 pin to any of eight board pins as input, push-pull or open-drain, and replays a
 recorded host schedule into the chip. Changing protocol means loading a new
-routing table and schedule over the UART; the FPGA is not rebuilt.
+routing table and schedule over the UART, not a new build. The glue itself was
+rebuilt as the bench grew (HW-SB to HW-SB6; HW-SB6 adds the live host feed USB
+enumeration needs). The PASS records ran on <!--claim:bench.bitstreams-->5<!--/claim--> builds; HW-SB5 and
+HW-SB6 are the `v2.2-lock` source, the earlier ones earlier RTL (v2.1-lock for HW-SB4).
+Each record names its bitstream's SHA-256 and `src` tree, and the index below
+lists every build.
 
 1. **Simulation first.** Every bench program runs through the same glue in
    simulation (`fpga/sim/run_bench_core.py`) before it touches the board.
@@ -264,10 +282,11 @@ part's answers, the timing windows, and the hash of the program that ran.
 ## Harden
 
 Tiny Tapeout's flow (LibreLane 3.1.0rc1, release ttihp27a), GitHub `harden.yml`
-[run 49537013293](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49537013293) on commit 63004a9, the `v2.2-lock` design: precheck and
-gate-level test pass; 61.36 % utilisation at sign-off; detailed route
-49,895 → 0 violations; worst setup +3.85 / +8.58 / +10.24 ns and worst hold
-+0.267 / +0.173 / +0.072 ns (slow / typical / fast corner), 0 violations at
+[run <!--claim:harden.run-->49537013293<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49537013293) on commit <!--claim:harden.commit-->63004a9<!--/claim-->, the `v2.2-lock` design: precheck and
+gate-level test pass; <!--claim:harden.utilisation_pct-->61.36<!--/claim--> % utilisation at sign-off (the placer's target
+density is 60 %); detailed route
+49,895 → 0 violations; worst setup <!--claim:timing.setup_ns.slow-->+3.85<!--/claim--> / <!--claim:timing.setup_ns.typical-->+8.58<!--/claim--> / <!--claim:timing.setup_ns.fast-->+10.24<!--/claim--> ns and worst hold
+<!--claim:timing.hold_ns.slow-->+0.267<!--/claim--> / <!--claim:timing.hold_ns.typical-->+0.173<!--/claim--> / <!--claim:timing.hold_ns.fast-->+0.072<!--/claim--> ns (slow / typical / fast corner), 0 violations at
 60 MHz. Records: `model/timing_of_record.json`, `model/harden_of_record.json`.
 The tool flow's own synthesis also runs in CI, to confirm that registers
 duplicated for timing survive as separate copies; generic synthesis kept them
@@ -293,11 +312,16 @@ flow's netlist.
 
 ## What is not yet proven or shown
 
-- **The refill-spacing rule `D* = 20` has no proof** for the shipped engine; it
-  is measured. Lean proves `D* = 20` on an earlier dispatcher model given the response
-  bound as a hypothesis, and without it at a spacing of 39. On v2 the stall sweep
-  reads zero from d = 20 to 60, but its below-`D*` control also reads zero, so
-  those zeros are not yet counted as a measurement.
+- **The refill-spacing rule `D* = 20` has no proof for every shipped program.**
+  Lean proves `D* = 20` on an earlier dispatcher model given the response bound
+  as a hypothesis, and without it at a spacing of 39. After the tag,
+  `dstar20_k6` proves it on K6, the model of the shipped dispatcher, for the
+  narrower case of equal relative deadlines, every delay at least 20 and no
+  `ARM` (`lean/JLane/README.md`); unequal deadlines and armed programs have no
+  proof. Measured: on v1, zero stalls from d = 20 to 60 and the below-`D*`
+  controls (d = 18, five lanes at 19) stalled. On v2 the sweep reads zero from
+  d = 20 to 60, but its below-`D*` control also reads zero, so the v2 zeros are
+  not yet counted as a measurement.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
 - **The RTL-step closures assume no lane parks** (`hpk`). A clock-stretch park
   is possible on 9 of the certified images (18 of 186 image and slot-depth

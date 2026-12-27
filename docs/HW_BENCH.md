@@ -21,8 +21,9 @@ Agent 2's hardware lane (Nathan 12-07: Lean list first, then hardware). Written 
 parts list and the v1 bench record. Build commands and the timing log stay in [FPGA_BRINGUP.md](dev/FPGA_BRINGUP.md);
 this file is what is on the bench, how it is wired, and the order it is used in.
 
-**Nothing on silicon yet.** Every hardware result so far is the FPGA prototype running the chip's RTL
-(`fpga/rtl/pe_fpga_core.v`) at the chip's own 60 MHz clock.
+**Nothing on silicon yet.** Every hardware result so far is the chip's RTL on an FPGA at the chip's own
+60 MHz clock: the v1 witnesses on the bring-up glue (`fpga/rtl/pe_fpga_core.v`), and every switchboard
+result since 12-10 on the switchboard glue (`fpga/rtl/pe_bench_core.v`).
 
 ## 1. What v1 hardware did
 

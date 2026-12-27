@@ -58,10 +58,15 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 
 | short | build | src tree |
 |---|---|---|
+| `09872a69` | HW-SB6, the locked `v2.2-lock` source; the glue adds the live host feed (USB enumeration) | 1bc3a29 |
 | `3ad4e4df` | HW-SB5, the locked `v2.2-lock` source | 1bc3a29 |
 | `22e70831` | HW-SB4, the locked `v2.1-lock` source | d6b4fcc |
 | `a9ecd16f` | HW-SB2 | 6110f50 |
 | `db98509b` | HW-SB, the first switchboard | - |
+
+A bitstream cell `-` means the record carries no `bitstream_sha256`: the 12-23 runs (and the 12-16
+WS2812 loop) were made from a worktree without the `.bit`; their build is named in the run notes.
+`model/claims.py` is red if a PASS record names a bitstream this table does not list.
 
 ## By program
 
