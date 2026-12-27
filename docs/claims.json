@@ -650,7 +650,7 @@
    "docs": []
   },
   {
-   "id": "i2c.fast_khz.sim",
+   "id": "i2c.fast_khz.simulated",
    "value": 393.7,
    "text": "393.7",
    "at": "VERIFICATION section 1",

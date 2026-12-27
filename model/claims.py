@@ -470,7 +470,7 @@ def manual():
                "manual: the lane's design rate (SCL period formula); gate_stored_numbers RD1 owns "
                "the timing table", "I2C fast mode: 397 kHz by formula, 393.7 kHz in simulation, "
                "370.4 kHz on the board (~3.2 kOhm pull-ups). Not 400 kHz.", kind="manual"),
-        _entry("i2c.fast_khz.sim", 393.7, "393.7", "VERIFICATION section 1", "manual: run_i2c sim",
+        _entry("i2c.fast_khz.simulated", 393.7, "393.7", "VERIFICATION section 1", "manual: run_i2c sim",
                "I2C fast mode measured in simulation.", kind="manual", docs=(V,)),
         _entry("i2c.fast_khz.board", 370.4, "370.4", "VERIFICATION section 1",
                "manual: the bench capture", "I2C fast mode on the board.", kind="manual",

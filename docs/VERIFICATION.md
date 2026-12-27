@@ -143,7 +143,7 @@ parity, a corrupted CRC, an address nobody answers) and planted faults.
 | JTAG | TCK ≤ 1.5 MHz |
 | SWD, MDIO | clock 488 kHz (sampled with the clock low) |
 | SPI | SCK ≤ 1.5 MHz |
-| I²C | 98.8 kHz standard mode, UM10204 minima measured off the bus; fast mode <!--claim:i2c.fast_khz.sim-->393.7<!--/claim--> kHz in simulation, <!--claim:i2c.fast_khz.board-->370.4<!--/claim--> kHz on the bench with ~3.2 kΩ pull-ups (397 kHz by formula; not 400) |
+| I²C | 98.8 kHz standard mode, UM10204 minima measured off the bus; fast mode <!--claim:i2c.fast_khz.simulated-->393.7<!--/claim--> kHz in simulation, <!--claim:i2c.fast_khz.board-->370.4<!--/claim--> kHz on the bench with ~3.2 kΩ pull-ups (397 kHz by formula; not 400) |
 | DMX512 | every edge within 2 cycles of its grid with a tight EDF deadline (E1.11 allows 4.8) |
 | I²S | on the symbol-generator path, BCLK ≥ 238 kHz |
 | IRIG-B | locks once to an external PPS; it does not re-lock every second |
