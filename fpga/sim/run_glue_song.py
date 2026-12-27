@@ -38,6 +38,7 @@ for _d in (HERE, os.path.join(ROOT, "test"), os.path.join(ROOT, "fpga", "host"))
     if _d not in sys.path:
         sys.path.insert(0, _d)
 import bench_progs as BP                 # noqa: E402
+import sim_run                           # noqa: E402  the one place a vvp command is built (gate_sim_runs)
 
 M = BP.AvMelody
 PROG = os.path.join(ROOT, "fpga", "bench", "switchboard", "progs", "av_melody")
@@ -302,9 +303,10 @@ def arm_engine(work, mf=0, extra_pass=300):
     oi, od = os.path.join(work, "eng_i2s_mf%d.bin" % mf), os.path.join(work, "eng_dmx_mf%d.bin" % mf)
     nord = sum(1 for e in ents if not e["mark"])
     t0 = time.time()
-    r = subprocess.run(["vvp", "-n", vvp, "+SONG=%s" % songp, "+SONGN=%d" % len(payload),
-                        "+ORD=%s" % ordp, "+ORDN=%d" % nord, "+LP=%d" % lp, "+NPASS=%d" % npass,
-                        "+OUTI=%s" % oi, "+OUTD=%s" % od], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(sim_run.vvp(["-n", vvp, "+SONG=%s" % songp, "+SONGN=%d" % len(payload),
+                                    "+ORD=%s" % ordp, "+ORDN=%d" % nord, "+LP=%d" % lp, "+NPASS=%d" % npass,
+                                    "+OUTI=%s" % oi, "+OUTD=%s" % od], images=[]),
+                       cwd=ROOT, capture_output=True, text=True)
     dt = time.time() - t0
     print("  engine RTL: %s (%.0f s, %d passes)" % (r.stdout.strip().splitlines()[-2:] if r.stdout else r.stderr[-300:], dt, npass))
     ri, rd = open(oi, "rb").read(), open(od, "rb").read()
@@ -409,11 +411,21 @@ def arm_chip(work, name, mf=0, cycles=None, prog=PROG):
     MODES = {"OFF": 0, "IN": 1, "PP": 2, "OD": 3}
     table = [((MODES[m] & 3) << 4) | (pn & 0xF) for m, pn in cfg["table"]]
     dump = os.path.join(work, "chip_%s_mf%d.bin" % (name, mf))
-    plus = ["+IMG=%s" % os.path.join(prog, "image.hex"), "+FEED=%s" % os.path.join(prog, "feed.hex"),
+    # the exported program's image, copied into this run's scratch and registered (test/sim_run.py
+    # SCRATCH_GENERATORS["run_glue_song"]): the helper runs only universe images or images with this
+    # run's provenance, and the export under progs/ is neither -- the copy is byte for byte the export
+    imgp = os.path.join(work, "glue_song_%s_mf%d.hex" % (name, mf))
+    with open(os.path.join(prog, "image.hex"), "rb") as fh:
+        img_bytes = fh.read()
+    with open(imgp, "wb") as fh:
+        fh.write(img_bytes)
+    sim_run.scratch_image("run_glue_song", imgp)
+    plus = ["+IMG=%s" % imgp, "+FEED=%s" % os.path.join(prog, "feed.hex"),
             "+FEEDN=%d" % len(ents), "+RUNCYC=%d" % cycles, "+LOOP=1", "+DUMP=%s" % dump,
             "+SONG=%s" % songp, "+SONGN=%d" % len(payload)] + ["+T%d=%02x" % (i, b) for i, b in enumerate(table)]
     t0 = time.time()
-    r = subprocess.run(["vvp", "-n", vvp] + plus, cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(sim_run.vvp(["-n", vvp] + plus, images=[imgp]),
+                       cwd=ROOT, capture_output=True, text=True)
     dt = time.time() - t0
     out = r.stdout + r.stderr
     with open(os.path.join(work, "chip_%s_mf%d.out" % (name, mf)), "w") as fh:

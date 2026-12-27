@@ -429,6 +429,13 @@ SCRATCH_GENERATORS["run_bench_core"] = {
            "of the real part, judged by the part judge (fpga/host/part_judges.py) and the "
            "protocol's own judge -- not by the A2 gap",
     "v3": {"no_v3_layer": "fpga/sim/tb_bench_core.v"}}
+#: (12-27) the melody's chip arm (fpga/sim/run_glue_song.py): a byte-for-byte scratch copy of the
+#: exported program progs/av_melody/image.hex, run through the same switchboard glue
+SCRATCH_GENERATORS["run_glue_song"] = {
+    "script": "fpga/sim/run_glue_song.py", "pattern": "glue_song_*.hex", "clocked": True,
+    "why": "the melody's exported program (bench_progs.AvMelody) through the switchboard glue, judged "
+           "by run_glue_song's own I2S / DMX model comparison -- not by the A2 gap",
+    "v3": {"no_v3_layer": "fpga/sim/tb_bench_core.v"}}
 
 #: ⛔⛔ THE GENERATED SWEEP-ARM IMAGES (Wilson 11-21): each `coverage_arms` writer records
 #: provenance on the probe_cov file it writes, so a stale file from an earlier run cannot
