@@ -106,6 +106,18 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_CLOSE_Z_SHORT    every Z one short: CertCR's Rr <= Z fails (check 13r red)
   M_LC_CLOSE_REBASE_OFF lane_cert.EDGE_REBASE off: the planted lane passes (red)
   M_LC_CLOSE_M_ONE      m(y, z) = 1 for every pair: hG fails (check 13r red)
+           EVERY SHIPPED-CERTIFIED PROGRAM (12-27, Nate's ruling): 13r covers every image the
+           record (branch_budget.json) stamps certified, each rebuilt under the record's own
+           certificate (branch_budget.image_budget: slot off, the SPI master premises' gaps on a
+           declared SPI-target lane, the window scheme, else EDF); the EDF images' closure is
+           K6Edf's (EDFC_THMS: span_edf, hGe: ds y + Rr z + 2 <= ds z + G, and hK). Coverage
+           both ways: a shipped-certified program not evaluated is red
+  M_LC_CLOSE_EDF_OFF    the EDF scheme not rebuilt: the EDF programs unevaluated (check 13r red)
+  M_LC_CLOSE_SPI_GAPS_OFF the SPI master premises left out: B differs / uncovered (13r red)
+  M_LC_CLOSE_EDF_M_ONE  m = 1 on the EDF images: hGe fails (check 13r red)
+  M_LC_CLOSE_Z_SHORT_EDF / _SPI  Z one short on that family only (check 13r red)
+  M_LC_EDF_HGE_OLD      branch_budget._edf_R by the old engine's span rule (EDF_HGE_MUT): the
+                        record's EDF R short of K6Edf's hK (check 13r red)
   check 13s (a2/dstar, ruling (b)): hB with the slot charged -- every lane's B covers a recount
            of the other lanes' slot fetches and branch-1 refills in its own window
   M_LC_SLOT_CHARGE_OFF  CHARGE_SLOT = False (the slot-less B): hB short (check 13s red)
@@ -1510,6 +1522,25 @@ PSH_NOT_EVAL = {
 }
 #: must-fire switches for check 13r
 CLOSE_MUT = None
+#: check 13r (12-26): EVERY SHIPPED-CERTIFIED PROGRAM. The record's certificate is
+#: branch_budget.image_budget's: slot off (BB.SLOT None, the record), the named SPI master
+#: premises' gaps on a declared SPI-target lane (spi_premise.premise_gaps), the window scheme,
+#: and where that finds no B the EDF scheme. Check 13r rebuilds each image's certificate that way
+#: and evaluates the closure of ITS scheme: the window images CLOSE_THMS' / T_THMS' span rule
+#: (hG / hK), the EDF images K6Edf's (EDFC_THMS: hGe / hK, span_edf). Every image the record
+#: stamps certified must be evaluated with the record's B (coverage, both ways); the image
+#: family a word comes from is "base" (window, no premise), "spi" (window, the master premises'
+#: gaps) or "edf" (the EDF scheme) -- the family-scoped must-fires plant on one family only
+_CLOSE_FAMILY = "base"
+#: K6Edf's closures (a2/dstar): CLOSE_THMS' _t classes with span_fixpoint replaced by span_edf
+EDFC_THMS = ("wb_closeA_D_rel_edf", "head_rel_K6_edf")
+#: span_edf's text for the closure evaluated on the EDF-certified images (EDF_EVAL's span_edf is
+#: check 13e's report on the window images; the same Lean class, here gated)
+EDFC_EVAL = {
+    "span_edf": "hGe: ds y + Rr z + 2 <= ds z + G(y, z) for every writeback of z (Rr z its "
+                "largest), m(y, z) >= 1 the least m whose span G on z's release gaps meets it; "
+                "hK: 3 M + S + 3 <= K y (K y = R y + 1, S = branch_budget._disarm_S at K y)",
+}
 
 
 #: a2/dstar (12-24): the EDF / D* theorems' premise classes (gate_lean_build.EDF_OF, dstar_k6,
@@ -1974,7 +2005,7 @@ def close_cert_problems(LC, PC, I, k, g, preds, gaps, B, K, kw, cert):
     lat, Z, Rr = cert
     if CLOSE_MUT == "xr_off":
         Rr = {w: Rr[w] - (kw.get("xr") or {}).get(w, 0) for w in Rr}
-    if CLOSE_MUT == "z_short":
+    if CLOSE_MUT == "z_short" or CLOSE_MUT == "z_short_" + _CLOSE_FAMILY:
         Z = {w: Z[w] - 1 for w in Z}
     D, HS = k["dstar"], k["head_slack"]
     gc, fixed = release_gaps(LC, PC, I, g, preds, gaps)
@@ -2123,6 +2154,17 @@ def check_close_premises(BB, LC, PC, I):
         probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
                   for c in sorted(lean - mine)]
         probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
+    # 12-26: K6Edf's closures, evaluated on the EDF-certified images -- the _t classes with
+    # span_fixpoint replaced by span_edf (EDFC_EVAL), both ways
+    for thm in EDFC_THMS:
+        if thm not in LB.KEY or thm not in LB.PREMISES:
+            probs.append("%s not at the Lean gate" % thm)
+            continue
+        lean = set(LB.PREMISES[thm]["applies"])
+        mine = (t_rest - {"span_fixpoint"}) | set(EDFC_EVAL)
+        probs += ["%s: premise class %s neither evaluated nor placed" % (thm, c)
+                  for c in sorted(lean - mine)]
+        probs += ["%s: class %s is no premise class of it" % (thm, c) for c in sorted(mine - lean)]
     if not set(T_EVAL) <= set(CLOSE_NOT_EVAL) or set(T_EVAL) & (set(CLOSE_EVAL) | set(USB_EVAL)
                                                                | set(USBJ_EVAL)):
         probs.append("T_EVAL is not a class moved out of CLOSE_NOT_EVAL")
@@ -2162,6 +2204,13 @@ def check_close_premises(BB, LC, PC, I):
         r = orig_graphs(*a, **kw)
         gref["g"] = r
         return r
+    import spi_premise as SP
+    rec = GB.load()["images"]
+    # the shipped setting's certified programs: the record's stamp (cert_stamp), what A2 reads
+    shipped = {n for n, v in rec.items() if (v.get("cert") or {}).get("status") == "certified"}
+    seen, fam_n, edf_short = {}, {"base": 0, "spi": 0, "edf": 0}, []
+    nedf_pair = 0
+    hge_min = None
     saved = BB.SLOT
     nimg = nlane = nc1 = nfix = npair = 0
     nusb = nc1u = nlag = 0
@@ -2174,12 +2223,25 @@ def check_close_premises(BB, LC, PC, I):
         LC.EDGE_REBASE = CLOSE_MUT != "rebase_off"
         BB.SLOT = None
         for name, img in GB.corpus():
-            calls.clear()
-            gref.clear()
-            with contextlib.redirect_stdout(io.StringIO()):
-                r = BB._image_budget(img, scheme="window")
+            # the record's certificate (branch_budget.image_budget): the SPI master premises'
+            # gaps where the image declares its master, the window scheme, then EDF
+            pg = {} if CLOSE_MUT == "spi_gaps_off" else SP.premise_gaps(img)["gaps"]
+            for scheme in (("window",) if CLOSE_MUT == "edf_off" else ("window", "edf")):
+                calls.clear()
+                gref.clear()
+                with contextlib.redirect_stdout(io.StringIO()):
+                    r = BB._image_budget(img, premise_gaps=pg, scheme=scheme)
+                if r["B"] is not None:
+                    break
             if r["B"] is None:
                 continue
+            fam = "edf" if scheme == "edf" else ("spi" if pg else "base")
+            globals()["_CLOSE_FAMILY"] = fam
+            seen[name] = (fam, r["B"])
+            fam_n[fam] += 1
+            if name in shipped and r["B"] != rec[name]["B"]:
+                probs.append("%s: rebuilt certificate B %s, the record's %s"
+                             % (name, r["B"], rec[name]["B"]))
             nimg += 1
             graphs = gref["g"]
             usb = I.USB_LANE if I.USB_LANE in graphs and graphs[I.USB_LANE][1] is None else None
@@ -2230,6 +2292,8 @@ def check_close_premises(BB, LC, PC, I):
                 nfix += nf
                 for c, ps in pr.items():
                     probs += ["%s lane %d %s: %s" % (name, l, c, x) for x in ps[:2]]
+            if scheme == "edf":
+                ds = {l: I.read_header(img, l)["dsched"] for l in lanes}
             for y in K:
                 M = 0
                 for z in lanes:
@@ -2238,6 +2302,30 @@ def check_close_premises(BB, LC, PC, I):
                     gz, pz, gpz = graphs[z]
                     if pz is None:
                         pz = {w: [p for p in gz if w in gz[p][1]] for w in gz}
+                    if scheme == "edf":
+                        # K6Edf.closeA_joint_rel_edf, span_edf: hGe for every writeback n of z
+                        # (Rr z n <= rmax z); the least m >= 1 (hm1) whose span on z's release
+                        # gaps (hspan, K6Close.rel_chainA_ge) meets it
+                        gcz, _f = release_gaps(LC, PC, I, gz, pz, gpz)
+                        need = ds[y] + rmax[z] + 2 - ds[z]
+                        m = 1 if CLOSE_MUT == "edf_m_one" else next(
+                            (mm for mm in range(1, 41) if LC.span_min(gz, gcz, mm) >= need), None)
+                        if m is None:
+                            probs.append("%s span_edf hGe: no m <= 40 with ds %d (lane %d) + Rr %d "
+                                         "(lane %d) + 2 <= ds %d + G" % (name, ds[y], y, rmax[z],
+                                                                         z, ds[z]))
+                            continue
+                        G = LC.span_min(gz, gcz, m)
+                        nedf_pair += 1
+                        sl = ds[z] + G - (ds[y] + rmax[z] + 2)
+                        if hge_min is None or sl < hge_min[0]:
+                            hge_min = (sl, name, y, z)
+                        if sl < 0:
+                            probs.append("%s span_edf hGe: ds %d (lane %d) + Rr %d (lane %d) + 2 > "
+                                         "ds %d + G %d (m %d, release gaps)"
+                                         % (name, ds[y], y, rmax[z], z, ds[z], G, m))
+                        M += m
+                        continue
                     m = BB._decisions(gz, gpz, K[y], rmax[z])
                     if CLOSE_MUT == "m_one":
                         m = 1
@@ -2253,8 +2341,9 @@ def check_close_premises(BB, LC, PC, I):
                     M += m
                 S = BB._disarm_S(y, lanes, graphs, rmax, K[y])
                 if 3 * M + S + 3 > K[y]:
-                    probs.append("%s span_fixpoint hK: 3 * %d + %d + 3 > K %d (lane %d)"
-                                 % (name, M, S, K[y], y))
+                    probs.append("%s %s hK: 3 * %d + %d + 3 > K %d (lane %d)"
+                                 % (name, "span_edf" if scheme == "edf" else "span_fixpoint",
+                                    M, S, K[y], y))
                 # step 2f, disarm_s for the _t closures: nD per pair, hGD, hSD against S y
                 St = 0
                 for z in lanes:
@@ -2285,6 +2374,15 @@ def check_close_premises(BB, LC, PC, I):
         LC.certificate, BB._graphs = orig_cert, orig_graphs
         BB.SLOT = saved
         LC.EDGE_REBASE = saved_rb
+        globals()["_CLOSE_FAMILY"] = "base"
+    # coverage: every program the record stamps certified was evaluated, under its own scheme
+    miss = sorted(shipped - set(seen))
+    if miss:
+        probs.append("shipped-certified programs not evaluated (%d of %d): %s"
+                     % (len(miss), len(shipped), ", ".join(miss[:4])))
+    if not fam_n["edf"] or not nedf_pair or not fam_n["spi"]:
+        probs.append("vacuous: %d EDF images (%d pairs), %d SPI-premise images"
+                     % (fam_n["edf"], nedf_pair, fam_n["spi"]))
     if usb_short != USB_CERT_REL_OPEN:
         probs.append("USB usb_cert_rel: short and not listed %s; listed and no longer short %s"
                      % (sorted(usb_short - USB_CERT_REL_OPEN)[:4],
@@ -2305,7 +2403,17 @@ def check_close_premises(BB, LC, PC, I):
                      "%d pairs" % (nimg, nlane, nc1, nF, nfix, npair))
     if probs:
         return False, "; ".join(probs[:4])
-    return True, ("%s: classes %s evaluated, %s placed; on %d window-certified images (slot off), "
+    extra = sorted(set(seen) - shipped)
+    return True, ("EVERY SHIPPED-CERTIFIED PROGRAM: %d of %d the record stamps certified, under "
+                  "the record's certificate (slot off; %d window, %d window with the SPI master "
+                  "premises, %d EDF), + %d window-certified the record refuses later (%s). "
+                  "%s (EDF images): span_edf on %d pairs, tightest hGe slack %d (%s lanes %d, %d). "
+                  % (len(shipped & set(seen)), len(shipped),
+                     len([n for n, (f, _b) in seen.items() if f == "base" and n in shipped]),
+                     fam_n["spi"], fam_n["edf"], len(extra), ", ".join(extra),
+                     "/".join(EDFC_THMS), nedf_pair, hge_min[0], hge_min[1], hge_min[2],
+                     hge_min[3])) + (
+                  "%s: classes %s evaluated, %s placed; on %d certified images (slot off), "
                   "%d generic lanes, %d FT PC+1 words (hRrT; + %d on the planted FT lane), %d "
                   "edge-entered gaps on the release, %d lane pairs (hG / hK): lane_cert's numbers "
                   "discharge them; the planted release gap refused. %s on %d USB lanes (%d FT "
@@ -3213,13 +3321,30 @@ def main():
                       ("m_one", "m(y, z) = 1 for every pair: hG fails (span_fixpoint)"),
                       ("s_short", "S y one short where positive: hSD fails (disarm_s, _t)"),
                       ("untimed_on", "every ARM timed, nD >= 1 for every lane: hSD fails "
-                                     "(disarm_s, _t)")):
+                                     "(disarm_s, _t)"),
+                      # 12-27: every shipped-certified program, each under its own certificate
+                      ("edf_off", "the EDF scheme not rebuilt: the EDF-certified programs go "
+                                  "unevaluated (coverage)"),
+                      ("spi_gaps_off", "the SPI master premises' gaps left out: the SPI-target "
+                                       "programs' certificates are not the record's"),
+                      ("edf_m_one", "m(y, z) = 1 on the EDF images: hGe fails (span_edf)"),
+                      ("z_short_edf", "Z one short on the EDF images only: head_cert_rel fails"),
+                      ("z_short_spi", "Z one short on the SPI-premise images only: "
+                                      "head_cert_rel fails")):
         globals()["CLOSE_MUT"] = mut
         try:
             kr, _m = check_close_premises(BB, LC, PC, I)
         finally:
             globals()["CLOSE_MUT"] = None
         kills.append(("M_LC_CLOSE_" + mut.upper(), not kr, "%s: check 13r red" % what))
+    # 12-27: branch_budget's EDF R by the old engine's span rule, not K6Edf's hGe
+    BB.EDF_HGE_MUT = True
+    try:
+        kr, _m = check_close_premises(BB, LC, PC, I)
+    finally:
+        BB.EDF_HGE_MUT = False
+    kills.append(("M_LC_EDF_HGE_OLD", not kr, "the EDF R by RespEdfClose's span rule (2 + L y "
+                  "short of K6Edf's hGe): span_edf hK fails, check 13r red"))
     # check 13s (a2/dstar, ruling (b)): hB evaluated with the slot charged
     ok13s, msg13s = check_slot_charge(BB, LC, PC, I)
     print("  check 13s %s  %s" % ("GREEN" if ok13s else "RED  ", msg13s))

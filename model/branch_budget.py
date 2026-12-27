@@ -701,7 +701,9 @@ R_RULES = {
     "window":         {"status": "proved", "theorems": ("RespWinN.wb_bound_win_n",
                                                         "RespWinB.wb_bound_winBK")},
     "window_flushed": {"status": "proved", "theorems": ("RespWinB.wb_bound_winBK_fl",)},
-    "edf":            {"status": "proved", "theorems": ("RespEdfClose.wb_close_edf",)},
+    # 12-27: the EDF R by K6Edf's span rule (hGe, _edf_R); the old engine's theorem still holds
+    "edf":            {"status": "proved", "theorems": ("K6Edf.closeA_joint_rel_edf",
+                                                        "RespEdfClose.wb_close_edf")},
     "edf_flushed":    {"status": "owed", "theorems": ()},
 }
 #: must-fire switch (gate_lane_cert M_LC_RRULE_FLUSH_OFF): a flushed lane's R cited as unflushed
@@ -878,25 +880,33 @@ def _disarm_S(y, lanes, graphs, rmax, K):
 
 #: must-fire switch (gate_lane_cert M_LC_EDF_OFF): the EDF response scheme never tried
 EDF_MUT = False
+#: must-fire switch (gate_lane_cert M_LC_EDF_HGE_OLD): _edf_R's m by the old engine's span rule
+#: (RespEdfClose: G >= ds y - ds z + Q z - L y), not K6Edf's hGe -- check 13r red (span_edf hK)
+EDF_HGE_MUT = False
 #: must-fire switch (gate_spi_premise M_SP_PREMISE_OFF): the measured SPI master premises not
 #: applied by default -- the SPI-target images lose their certificates (the record goes stale)
 SPI_PREMISE_MUT = False
 
 
 def _edf_R(y, lanes, graphs, rmax, lmax, ds, mmax=40):
-    """RespEdfClose.wb_close_edf's per-lane bound: R y = 3 * sum_{z != y} m(y, z) + S + 2 with
+    """The EDF per-lane bound on K6's armed run (K6Edf.closeA_joint_rel_edf, 12-27; before it
+    the old engine's RespEdfClose.wb_close_edf): R y = 3 * sum_{z != y} m(y, z) + S + 2 with
     S the other lanes' FALLTHROUGH disarms in the R + 1 window (_disarm_S; 0 stalls under (b')),
-    iterated to its fixpoint; m(y, z) the least m >= 1 whose span G_z(m) (lane_cert.span_min:
-    the least release advance over m consecutive writebacks, `hspan`) meets
-        G_z(m) >= ds y - ds z + Q z - L y          (`hG`)
-    Q z = z's response including its lateness (rmax), L y = y's largest lateness. None if no
-    m <= mmax meets it, or S does not settle."""
+    iterated to its fixpoint (K y = R y + 1 meets hK: 3 M + S + 3 <= K y); m(y, z) the least
+    m >= 1 (`hm1`) whose span G_z(m) (lane_cert.span_min: the least release advance over m
+    consecutive writebacks, `hspan`) meets K6Edf's span rule
+        ds y + Rr z + 2 <= ds z + G_z(m)           (`hGe`)
+    Rr z = z's response including its lateness (rmax). K6's EDF windows open at y's release with
+    its lateness already counted (WinE), so y's lateness is not subtracted, and the writeback lands
+    within Rr + 2 (the old engine's rule, G >= ds y - ds z + Q z - L y, is 2 + L y short of it:
+    EDF_HGE_MUT). None if no m <= mmax meets it, or S does not settle."""
     M = 0
     for z in lanes:
         if z == y:
             continue
         g, _p, gaps = graphs[z]
-        need = ds[y] - ds[z] + rmax[z] - lmax.get(y, 0)
+        need = (ds[y] - ds[z] + rmax[z] - lmax.get(y, 0) if EDF_HGE_MUT
+                else ds[y] - ds[z] + rmax[z] + 2)
         m = 1
         while LC.span_min(g, gaps, m) < need:
             m += 1
@@ -1344,7 +1354,7 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                             "queue_lanes": record_lanes(out)}
                 return {"B": None, "reason": why, "lanes": {}}
             return {"B": B, "reason": "certified" if scheme == "window" else
-                    "certified (EDF response bounds, RespEdfClose.wb_close_edf)", "lanes": out,
+                    "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)", "lanes": out,
                     "timeout_rule_calls": tcalls, "labels": labels, "ft_premises": ft_rows}
         if Bn > LIMIT or any(v > LIMIT for v in Rn.values()):
             return {"B": None, "reason": "no finite B (B %d -> %d, max R %d)"

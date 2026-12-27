@@ -527,7 +527,7 @@
         1
       ],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -569,7 +569,7 @@
         3
       ],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -611,7 +611,7 @@
         3
       ],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -969,7 +969,7 @@
       "sha": "72384368cf1e0c280108544d062d43307ab985317d466d5bd2799b44787e0c20",
       "branch_lanes": [],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -995,7 +995,7 @@
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         },
         "4": {
           "max_late": 0,
@@ -4012,7 +4012,7 @@
       "sha": "b775ee0653e4b7be3d11d069581bb3fcb6fd8592e4b81aca69de73d3b5fa9169",
       "branch_lanes": [],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -4207,7 +4207,7 @@
       "sha": "3781b4f76053f6b41983f2da9224ce8c220a24eb4c41b1081ee380496bb8b800",
       "branch_lanes": [],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -4233,12 +4233,12 @@
         "3": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 14
+          "R": 17
         },
         "4": {
           "max_late": 0,
           "max_late_pin": 0,
-          "R": 17
+          "R": 20
         }
       }
     },
@@ -4393,7 +4393,7 @@
       "sha": "165a307dff0df12df9b721415c2490165d8d61669dc883cb0c8e7392334ad6d9",
       "branch_lanes": [],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -5320,7 +5320,7 @@
       "sha": "ba1c77d69dadd9739e62d00f6d6add5fd6b28eac1d5f992a6a63bc0ed7f47677",
       "branch_lanes": [],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -5590,7 +5590,7 @@
       "sha": "8848126958586fec40ca0377257c706cc353050640491b29daa93848d56087fc",
       "branch_lanes": [],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -5776,7 +5776,7 @@
         3
       ],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -5818,7 +5818,7 @@
         3
       ],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
@@ -5859,7 +5859,7 @@
         1
       ],
       "B": 0,
-      "reason": "certified (EDF response bounds, RespEdfClose.wb_close_edf)",
+      "reason": "certified (EDF response bounds, K6Edf.closeA_joint_rel_edf)",
       "cert": {
         "status": "certified",
         "reason": "pe_asm.compute_j",
