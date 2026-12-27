@@ -1,4 +1,4 @@
-"""eth_ping -- THE TWO-WAY ETHERNET PING ON THE BENCH (12-27; NOT YET RUN ON THE BOARD).
+"""eth_ping -- THE TWO-WAY ETHERNET PING ON THE BENCH (12-27; rehearsed on the board, the real link NOT YET).
 
   python fpga/host/eth_ping.py rehearse [--n 4] --prog-log <log>   no Ethernet part: the Pico plays a LAN8720's two wires
         and records the chip's answer (the blind test's wiring, unchanged)
@@ -381,24 +381,44 @@ def cmd_phy(a, prov):
 
 
 #: the rehearsal's recorder (blind_rec.py): J11 A20 = TD+ on its bit 1, CLK = TD- on its bit 2, 75 MHz
+def pair_of(samples):
+    """TD+ minus TD-, as a receiver sees the pair, 4 points a sample -> 0 / 1. On a breadboard each wire's rise and fall
+    are late by different amounts, up to a sample (12-27); where the two wires disagree in passing, the crossing is the
+    middle"""
+    import numpy as np
+    s = np.asarray(samples[:12_000], np.uint8)
+    d = np.repeat((s >> 1 & 1).astype(np.int8) - (s >> 2 & 1).astype(np.int8), 4)
+    cut = np.concatenate([[0], np.nonzero(np.diff(d))[0] + 1, [len(d)]])
+    for x, y in zip(cut[1:-2], cut[2:-1]):
+        if d[x] == 0 and y - x <= 8 and d[x - 1] and d[y]:
+            m = (x + y + 1) // 2
+            d[x:m], d[m:y] = d[x - 1], d[y]
+    # each interval to the nearer of one and two half bits, as a receiver sorts them; the frame's CRC-32 judges the result
+    d = (d > 0).astype(np.uint8)
+    cut = np.concatenate([[0], np.nonzero(np.diff(d))[0] + 1, [len(d)]])
+    n = np.diff(cut)
+    return np.repeat(d[cut[:-1]], np.where((n >= 8) & (n <= 37), 15 * np.maximum(1, (n + 7) // 15), n))
+
+
 def frames_of(samples, tmp):
-    """the frames on the recorded pair, by run_10baset's own decoder: each sample drawn 4 long, a half bit = 15"""
+    """the frames on the recorded pair, by run_10baset's own decoder: a half bit = 15 points"""
     import run_10baset as E
     import run_manch as MAN
-    import numpy as np
     p = os.path.join(tmp, "pair.bin")
-    np.repeat(np.asarray(samples[:12_000], np.uint8), 4).tofile(p)
+    d = pair_of(samples)
+    (d << 1 | (1 - d) << 2).tofile(p)
     out, _pair, err = MAN.decode(p, 15)
     fr = [bytes(f[1:]) for f in out or [] if f and len(f) >= 65]
     return [f[:64 if len(f) < 78 else 78] for f in fr if E.fcs_ok(f[:64 if len(f) < 78 else 78])], err
 
 
-def pulses_of(recs):
-    """the Pico's TD+ pulses as the chip heard them on DAT1 -> (problems, what): 100 ns = 6 cycles, every 16 ms"""
-    t = [c for c, m in recs[3:] if m & X.RXD1]
-    if len(t) % 2 or not 6 <= len(t) <= 10:
-        return ["%d edges, want 3 to 5 whole pulses" % len(t)], ""
-    w, gap = [b - a for a, b in zip(t[::2], t[1::2])], [(b - a) / 60e3 for a, b in zip(t[::2], t[2::2])]
+def pulses_of(fine, coarse):
+    """the Pico's TD+ pulses as the chip heard them on DAT1, in two captures -> (problems, what): 100 ns = 6 cycles wide
+    (prescale 0) and 16 ms apart (prescale 4: one interval of a capture holds at most 65,536 ticks, 1.09 ms at 0)"""
+    t, u = ([c for c, m in q[3:] if m & X.RXD1] for q in (fine, coarse))
+    if len(t) % 2 or not 6 <= len(t) <= 10 or len(u) % 2 or not 6 <= len(u) <= 10:
+        return ["%d and %d edges, want 3 to 5 whole pulses" % (len(t), len(u))], ""
+    w, gap = [b - a for a, b in zip(t[::2], t[1::2])], [(b - a) / 60e3 for a, b in zip(u[::2], u[2::2])]
     what = "%d of them, %s cycles wide, %s ms apart" % (len(w), sorted(set(w)), sorted({round(g, 3) for g in gap}))
     ok = all(5 <= x <= 8 for x in w) and all(15.9 < g < 16.1 for g in gap)
     return ([] if ok else ["the wrong pulses: " + what]), what
@@ -417,9 +437,9 @@ def cmd_rehearse(a, prov):
     try:
         with tempfile.TemporaryDirectory(prefix="pe_ethreh_") as tmp:
             Pico.say(pico, "nlp = Nlp()\nnlp.start()", "NLP on")
-            st = board.listen(s=0)
-            stores.append(bytes(st))
-            why, seen = pulses_of(X.records(st))
+            st = [bytes(board.listen(s=q)) for q in (0, 4)]
+            stores += st
+            why, seen = pulses_of(*map(X.records, st))
             Pico.say(pico, "nlp.stop()", "NLP off")
             out.append(dict(kind="pulses", seen=seen, problems=why))
             print("  link pulses: %s" % ("*** " + "; ".join(why) if why else seen), flush=True)
@@ -446,8 +466,7 @@ def cmd_rehearse(a, prov):
                     fr, err = frames_of(s, tmp)
                     if len(fr) != 1:
                         why.append("%d good frames on the pair (%s)" % (len(fr), err))
-                        rec_edges = np.nonzero(np.diff(s))[0][:400].tolist()
-                        out.append(dict(debug_edges=rec_edges))
+                        out.append(dict(recorded=[int(s[0])] + [[int(i) + 1, int(s[i + 1])] for i in np.nonzero(np.diff(s))[0]]))
                     elif not (R.arp_ok if name == "arp" else R.icmp_ok)(req, fr[0]):
                         why.append("not the right answer")
                 out.append(dict(kind=name, request=req, heard=q["frame"], edges=q["edges"], sfd=q.get("sfd"),
