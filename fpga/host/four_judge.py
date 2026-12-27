@@ -44,12 +44,14 @@ def spi(w):
     return out
 
 
-def i2c(w):
-    """[(start, stop, [part, ...])], a part = [(byte, acknowledged), ...]; a repeated start begins a new part"""
+def i2c(w, hz):
+    """START and STOP: SDA moves with SCL high for 0.3 us on both sides. Data may move in the same sample as SCL falls
+    (12-27: an analyser's one-sample skew made false STARTs of those). [(start, stop, [part, ...])], a part = [(byte, acknowledged), ...]; a repeated start begins a new part"""
     c, d, out, cur, bits = w[F.LINE["SCL"]], w[F.LINE["SDA"]], [], None, []
     ev = sorted([(int(t), 0, 0) for t in c.rise] + [(int(t), 1, int(d.at(t))) for t in d.e])
+    m = 0.3e-6 * hz
     for t, what, lv in ev:
-        if what and c.at(t):                     # SDA moves while SCL is high: START or STOP
+        if what and c.at(t) and not len(within(c.e, t - m, t + m)):
             if not lv:
                 cur, bits = cur or (t, []), []
                 cur[1].append([])
@@ -80,7 +82,7 @@ def judge(w, hz, sent, period=F.PERIOD, tol=None):
     k = hz / 60e6
     tol = 16 * k + 2 if tol is None else tol
     p, rows = [], []
-    sp, ic, ua, sv = spi(w), i2c(w), uart(w, hz), w[F.LINE["SERVO"]]
+    sp, ic, ua, sv = spi(w), i2c(w, hz), uart(w, hz), w[F.LINE["SERVO"]]
     r = [int(t) for t in sv.rise]
     if len(r) != len(sent):
         p.append("%d servo pulses, want %d" % (len(r), len(sent)))

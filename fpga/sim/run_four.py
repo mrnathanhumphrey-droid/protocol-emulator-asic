@@ -4,7 +4,7 @@
   python fpga/sim/run_four.py good | slow [seed]   three frames, judged on the pads by four_judge and on the PC's bytes
   python fpga/sim/run_four.py good 1 1        two frames with the real image (20 ms): about ten minutes
   python fpga/sim/run_four.py noflash | nomemory | deafservo | nowait   the must-fires
-  python fpga/sim/run_four.py wires <that run's four.bin>   the capture judge on it, as an analyser would have stored it
+  python fpga/sim/run_four.py wires <that run's four.bin> [MHz] the capture judge on it, as an analyser would have stored it
 The other runs use four.QUICK: the same words with the idle waits shortened.
 """
 from __future__ import annotations
@@ -124,22 +124,23 @@ def case(name, seed=1, full=0):
     return bool(bad)
 
 
-def wires(dump, seed=3):
-    """the real-length run's pads as an analyser at 100 MHz would store them, with ringing and the pads off before and
+def wires(dump, mhz=50, seed=3):
+    """the real-length run's pads as an analyser at `mhz` MHz would store them, with ringing and the pads off before and
     after: four_run's own judge must pass it, and must refuse it with one thing wrong"""
     import four_run as R
+    hz = int(mhz)
     x = np.fromfile(dump, np.uint8)
     sent, r = frames(int(seed), 2, "RL"), np.random.default_rng(1)
     off = np.full(300_000, 1 << 3 | 1 << 5, np.uint8)      # the pads off: only the two I2C lines have a pull-up
-    y = np.concatenate([off, x[(np.arange(len(x) * 5 // 3) * 3) // 5], off])
+    y = np.concatenate([off, x[(np.arange(len(x) * hz // 60) * 60) // hz], off])
     ed = {}
     for b in range(8):
         v = y >> b & 1
         e = np.nonzero(np.diff(v))[0] + 1
         e = np.maximum.accumulate(e + r.integers(0, 2, len(e)))
-        k = [t for t, u in zip(e[:-1], e[1:]) if u - t > 30][::7]            # a 20 ns spike after some edges
-        ed[b] = (np.sort(np.concatenate([e, np.array(k, int) + 6, np.array(k, int) + 8])), int(v[0]))
-    p, rows, dropped = R.judge(100e6, ed, sent)
+        k = [t for t, u in zip(e[:-1], e[1:]) if u - t > hz // 4][::7] if hz >= 50 else []     # a spike of one sample after some edges
+        ed[b] = (np.sort(np.concatenate([e, np.array(k, int) + 4, np.array(k, int) + 5])), int(v[0]))
+    p, rows, dropped = R.judge(hz * 1e6, ed, sent)
     bad = list(p)
     print("  as sent: %s, %d spikes dropped" % (p or "right", dropped))
     for q in rows:
@@ -150,7 +151,7 @@ def wires(dump, seed=3):
                         ("the clock line not connected", sent, {**ed, 5: (np.zeros(0, int), 1)}),
                         ("flash data and select swapped", sent, {**ed, 2: ed[4], 4: ed[2]}),
                         ("no servo line", sent, {**ed, 7: (np.zeros(0, int), 0)})):
-        q = R.judge(100e6, e2, s2)[0]
+        q = R.judge(hz * 1e6, e2, s2)[0]
         print("  %s: %s" % (say, "refused: " + q[0][:110] if q else "*** NOT refused"))
         bad += [] if q else [say]
     print("FOUR wires: %s" % ("FAILED " + str(bad) if bad else "PASSED"))
