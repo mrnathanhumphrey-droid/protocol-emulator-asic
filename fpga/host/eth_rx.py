@@ -1,7 +1,7 @@
 """eth_rx -- an Ethernet frame out of the chip's own capture (12-26).
 
 A LAN8720 set to 10 Mb/s turns the cable's signal into RMII: RXD0 and RXD1 on the chip's uio[0] and uio[1]. CRS_DV is not
-wired: the preamble marks the start, the CRC-32 the end.
+wired: the first edge after quiet marks the start, the CRC-32 the end.
 At 10 Mb/s a dibit (two bits, RXD0 the earlier) is held ten 50 MHz clocks = 200 ns = 12 chip cycles, so the
 SNIFF capture holds every change of a short frame. The PHY's 50 MHz clock is NOT wired to the chip: the dibit
 grid is found from the edges.
@@ -37,6 +37,20 @@ PRIME_END = (1 << H.BUDGET_B) - 40_000
 PRIME_AT = [PRIME_T0 + PRIME_D * k for k in range(PRIME_N)] + [PRIME_END]
 SNIFF_MASK = MASK | PRIME
 MIN, MAX = 64, 1518
+#: THE SWITCHBOARD'S TABLES, by board pin: 0 J11 B20, 1 J11 A20, 2 CLK, 3 CMD, 4 DAT0, 5 DAT1, 6 DAT2, 7 DAT3
+#: (a byte = mode << 4 | chip pin; mode 1 in, 2 out, 3 open drain; bit 6 = the GEN pad, on DAT3 with nothing wired)
+RX_TABLE = [0, 0, 0, 0, 0x10, 0x11, 0, 0x40 | 0x13]
+TX_TABLE = [0, 0x20 | 9, 0x20 | 10, 0, 0, 0, 0, 0]
+RX_END = (1 << H.BUDGET_B) + 2_600_000           # the window, then the chip's analysis (run_blind.AFTER)
+
+
+def rx_run(s=S):
+    """-> (image, table, entries, cycles) of one listening window: the primer's levels, then the end"""
+    import run_pit_capture as RP
+    lv = [(t, 0x20, (k + 1) & 1, 0) for k, t in enumerate(PRIME_AT)]
+    return RP.sniff_image(SNIFF_MASK, H.BUDGET_B, s), RX_TABLE, lv + [(RX_END, 0, 0, 1)], RX_END
+
+
 RESIDUE = 0x2144DF1C
 
 
@@ -48,11 +62,11 @@ def records(store):
     return [(t << s, m) for t, m in recs]
 
 
-def dibits(recs, j):
-    """the dibits from record j on, both wires high just after it: sampled mid-dibit on the 200 ns grid that
+def dibits(recs, j, lv):
+    """the dibits from record j on, the wires at `lv` just after it: sampled mid-dibit on the 200 ns grid that
     fits the data edges best (12 cycles a dibit: +-100 ppm over a whole short frame is under one cycle)"""
     t0 = recs[j][0]
-    d = [t - t0 for t, m in recs[j + 1:] if m & (RXD0 | RXD1) and t - t0 < MAX * 4 * DIBIT]
+    d = [t - t0 for t, m in recs[j + 1:] if m & MASK and t - t0 < MAX * 4 * DIBIT]
     if len(d) < 8:
         return None, "only %d data edges" % len(d)
     x = sum(math.cos(2 * math.pi * t / DIBIT) for t in d)
@@ -60,7 +74,7 @@ def dibits(recs, j):
     if math.hypot(x, y) < 0.4 * len(d):
         return None, "the edges fit no 200 ns grid"
     ph = math.atan2(y, x) * DIBIT / (2 * math.pi)            # the grid's offset from t0, -6 .. 6 cycles
-    out, i, lv, t = [], j, MASK, ph + DIBIT / 2.0
+    out, i, t = [], j, ph + DIBIT / 2.0
     end = d[-1] + 4 * MIN * DIBIT                # past the last kept record the wires hold (zeros: the padding)
     while t < end:
         while i + 1 < len(recs) and recs[i + 1][0] - t0 <= t:
@@ -72,30 +86,39 @@ def dibits(recs, j):
 
 
 def frame_of(store):
-    """A frame starts where RXD1 rises after the preamble's quiet (RXD0 high, RXD1 low for 31 dibits): the SFD's last
-    dibit, both wires high. Every such place is tried in order; the CRC-32 decides."""
+    """A frame starts at a data edge after quiet. WHAT COMES FIRST DEPENDS ON THE PHY: the LAN8720A at 10 Mb/s holds
+    RXD low until the SFD byte (its datasheet, the CRS_DV pin), so the wires go 01 01 01 11 and then the data; a PHY
+    that shows the preamble holds 01 for 31 dibits before that 11; one that hides the SFD as well starts with the
+    data. All three are read, and the CRC-32 decides."""
     out = dict(frame=None, why="no frame", edges=(store[28] & 0x3F) << 8 | store[29])
     recs = records(store)
     for j in range(3, len(recs)):
-        if not recs[j][1] & RXD1 or recs[j][0] - recs[j - 1][0] < 24 * DIBIT:
+        m = recs[j][1] & MASK
+        if not m or (recs[j][0] - recs[j - 1][0] < 24 * DIBIT and recs[j - 1][1] & MASK):
             continue
-        d, why = dibits(recs, j)
-        if d is None:
-            out["why"] = why
-            continue
-        if d[0] != 3:
-            out["why"] = "no start-of-frame"
-            continue
-        d = d[1:]
-        by = bytes(sum(x << 2 * i for i, x in enumerate(d[k:k + 4])) for k in range(0, len(d) - 3, 4))
-        c = zlib.crc32(by[:MIN - 1])
-        for n in range(MIN, min(len(by), MAX) + 1):
-            c = zlib.crc32(by[n - 1:n], c)
-            if c == RESIDUE:
-                out.update(frame=by[:n], why="FCS good", at=recs[j][0])
-                return out
-        out["why"] = "FCS bad"
+        for lv in {m, MASK}:                     # after quiet the wires were low; after a preamble, RXD1's rise = 11
+            d, why = dibits(recs, j, lv)
+            if d is None:
+                out["why"] = why
+                continue
+            for k in ([d.index(3) + 1] if 3 in d[:40] else []) + [0]:
+                n = whole(d[k:])
+                if n:
+                    out.update(frame=n, why="FCS good", at=recs[j][0], sfd=k)
+                    return out
+            out["why"] = "FCS bad"
     return out
+
+
+def whole(d):
+    """the frame at the front of these dibits, found by its CRC-32, or None"""
+    by = bytes(sum(x << 2 * i for i, x in enumerate(d[k:k + 4])) for k in range(0, len(d) - 3, 4))
+    c = zlib.crc32(by[:MIN - 1])
+    for n in range(MIN, min(len(by), MAX) + 1):
+        c = zlib.crc32(by[n - 1:n], c)
+        if c == RESIDUE:
+            return by[:n]
+    return None
 
 
 # ---- the chip's transmitter (test/run_10baset.py's program: preamble, frame, the FCS made on the chip) ----
@@ -112,6 +135,23 @@ def tx(body):
         E.FRAME = keep
 
 
+def schedule(n):
+    """the cycle of each push of a frame of `n` bytes: the transmit program's own pops, which do not depend on the data.
+    fpga/sim/run_eth_rx.py `sched` checks it against the recording, for every length. The recording's one push more
+    is the next loop's first byte: these runs end before it"""
+    o = [3, 18] + [283 + 48 * k for k in range(n + 8)]
+    o[30] += 2                                   # the word that starts the CRC
+    return o
+
+
+def tx_run(body):
+    """-> (image, table, 'F' entries (cycle, tag, byte, mark), cycles) for the switchboard"""
+    img, feed, ncyc = tx(body)
+    at = schedule(len(body))
+    feed = (list(feed) * 2)[:len(at)]
+    return img, TX_TABLE, [(t, 0, b, 0) for t, b in zip(at, feed)] + [(ncyc, 0, 0, 1)], ncyc
+
+
 # ---- the answers (ARP and ping), the host's part -------------------------------------------------------
 def ipsum(b):
     b = bytes(b) + b"\0" * (len(b) % 2)
@@ -121,13 +161,16 @@ def ipsum(b):
     return ~s & 0xFFFF
 
 
-def reply(fr, mac, ip):
+def reply(fr, mac, ip, src=None):
     """the frame WITHOUT its FCS (the chip computes that) that answers `fr`, or None: an ARP request for `ip`,
-    or an ICMP echo request to `ip` whose own checksums are right"""
+    or an ICMP echo request to `ip` whose own checksums are right. `src`: the Ethernet source address, when it is not
+    to be `mac` (through a switch: the reply leaves by another jack than the one that listens, and a switch that saw
+    `mac` there would send the PC's pings to the jack that cannot hear)"""
+    src = src or mac
     b = fr[:-4]
     if b[12:14] == b"\x08\x06" and b[14:22] == bytes.fromhex("0001080006040001") and b[38:42] == ip:
         p = bytes.fromhex("0001080006040002") + mac + ip + b[22:32]
-        return (b[6:12] + mac + b"\x08\x06" + p).ljust(60, b"\0")
+        return (b[6:12] + src + b"\x08\x06" + p).ljust(60, b"\0")
     if b[:6] == mac and b[12:14] == b"\x08\x00" and b[14] == 0x45 and b[23] == 1 and b[30:34] == ip:
         n = struct.unpack("!H", b[16:18])[0]
         frag = struct.unpack("!H", b[20:22])[0] & 0x3FFF
@@ -140,5 +183,5 @@ def reply(fr, mac, ip):
         r = bytearray(ic)
         r[0], r[2:4] = 0, b"\0\0"
         r[2:4] = struct.pack("!H", ipsum(r))
-        return (b[6:12] + mac + b"\x08\x00" + bytes(h) + bytes(r)).ljust(60, b"\0")
+        return (b[6:12] + src + b"\x08\x00" + bytes(h) + bytes(r)).ljust(60, b"\0")
     return None

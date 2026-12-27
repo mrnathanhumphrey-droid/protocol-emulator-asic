@@ -6,6 +6,11 @@
   python fpga/sim/run_eth_rx.py ping [seed]   THE WHOLE PING on the RTL: ARP request in, the reply out of the chip's
         10BASE-T transmitter; the echo request in, the echo reply out. The replies are decoded off the chip's pins by
         run_manch's decoder and checked by zlib and by this file's own ICMP reader, not by eth_rx
+  python fpga/sim/run_eth_rx.py sched         eth_rx.schedule == the transmit program's recorded pops, all 15 lengths
+  python fpga/sim/run_eth_rx.py glue 1 | 2    through the switchboard's own RTL (tb_bench_core): two replies, the primer
+        on its pad, and the LAN8720 set-up, whose writes the PHY model must see
+  python fpga/sim/run_eth_rx.py loop [seed]   eth_ping's loop against a made-up PC: ARP first, other traffic, lost
+        windows; must-fires: a stranger at our address, a deaf chip
 
 The PHY here: dibits on a 50 MHz clock of its own (+-50 ppm, a random phase), 0..5 ns of skew a wire, 2 us .. 40 ms of idle first, the primer on uio[3] (none of it in `no primer`), and the loader's FF start (blind.LOADER)."""
 from __future__ import annotations
@@ -50,15 +55,17 @@ KINDS = dict(arp=arp, ping0=lambda r: ping(r, b""), ping32=lambda r: ping(r, b"a
              random46=lambda r: fcs(MAC + PC_MAC + b"\x88\xb5" + bytes(r.randrange(256) for _ in range(46))))
 
 
-def wire(frames, r, idle=None, dead=0, flip=None, mbps=10, gap=9600, prime=True, swap=False):
-    """[(cycle, changed mask)] and the start levels: the frames on RXD0 / RXD1; `swap`: the two wires crossed"""
+def wire(frames, r, idle=None, dead=0, flip=None, mbps=10, gap=9600, prime=True, swap=False, pre="sfd"):
+    """[(cycle, changed mask)] and the start levels: the frames on RXD0 / RXD1; `swap`: the two wires crossed.
+    `pre`: what the PHY shows before the data: "sfd" = the LAN8720A at 10 Mb/s (RXD low until the SFD byte),
+    "all" = the preamble too, "none" = the data alone"""
     ns = 200.0 if mbps == 10 else 20.0
     rate = H.HZ * 1e-9 * (1 + r.uniform(-50e-6, 50e-6))
     skew = [r.uniform(0, 5) for _ in range(3)]
     t, ev = (r.uniform(2e3, 40e6) if idle is None else idle), []
     lv = 0
     for f in frames:
-        d = [1] * 28 + [1, 1, 1, 3] + [b >> k & 3 for b in f for k in (0, 2, 4, 6)]
+        d = {"sfd": [0] * 28 + [1, 1, 1, 3], "all": [1] * 31 + [3], "none": [0] * 32}[pre] + [b >> k & 3 for b in f for k in (0, 2, 4, 6)]
         if flip is not None:
             d[32 + flip // 2] ^= 1 << flip % 2
         for x in d:
@@ -106,19 +113,19 @@ SEG0 = [(0, 1000)]
 
 def model(n):
     bad = 0
-    for s in (0, 1, 2):
+    for pre, s in (("sfd", 0), ("sfd", 1), ("sfd", 2), ("all", 2), ("none", 2)):
         for k, mk in KINDS.items():
             why, good, wrong = {}, 0, 0
             for i in range(n):
                 r = random.Random("%s/%d" % (k, i))
                 f = mk(r)
-                q = X.frame_of(Mod(SEG0, i).set(wire([f], r)).sniff(X.SNIFF_MASK, s))
+                q = X.frame_of(Mod(SEG0, i).set(wire([f], r, pre=pre)).sniff(X.SNIFF_MASK, s))
                 good += q["frame"] == f
                 wrong += q["frame"] not in (None, f)
                 if q["frame"] != f:
                     why[q["why"]] = why.get(q["why"], 0) + 1
             bad += wrong
-            print("  s %d %-9s %3d bytes: %d of %d whole, %d wrong %s" % (s, k, len(f), good, n, wrong, why or ""), flush=True)
+            print("  %-4s s %d %-9s %3d bytes: %d of %d whole, %d wrong %s" % (pre, s, k, len(f), good, n, wrong, why or ""), flush=True)
     return 1 if bad else 0
 
 
@@ -142,6 +149,7 @@ def rtl(seed):
     f = KINDS["ping0"](r)
     g = KINDS["arp"](r)
     one("two", g, wire([g, f], r), "the first of two frames 9.6 us apart, %d bytes" % len(g))
+    one("preamble", g, wire([g], random.Random(9), pre="all"), "a PHY that shows the preamble, %d bytes" % len(g))
     print("  must-fires (each must give NO frame)")
     one("bit flip", None, wire([f], random.Random(1), flip=8 * 30 + 3), "refused")
     one("no RXD1", None, wire([f], random.Random(2), dead=2), "refused")
@@ -213,6 +221,129 @@ def ping_rtl(seed):
     return 1 if bad else 0
 
 
+def sched(_n):
+    import bench_feed as BF
+    import run_10baset as E
+    import t0_common as T
+    tmp, bad = tempfile.mkdtemp(prefix="pe_t0eth_"), 0
+    v, r = os.path.join(tmp, "t0.vvp"), random.Random(1)
+    BF.build_logger(v)
+    for n in range(60, 75) if _n < 60 else (_n,):
+        img, feed, cyc = X.tx(bytes(r.randrange(256) for _ in range(n)))
+        old, _o, _rx = BF.record(v, T.write(E.GEN, tmp, "eth_i%d.hex" % n, img), cyc,
+                                 ["+PEER=8", "+FN=%d" % len(feed), "+FEEDHEX=" + BF._hexfeed(tmp, "f.hex", feed)])
+        ok = len(old) == len(feed) + 2 and old[:-1] == list(zip(X.schedule(n), [0] * 99, (list(feed) * 2)))
+        bad += not ok
+        dif = [(k, a[0], b) for k, (a, b) in enumerate(zip(old, X.schedule(n))) if a[0] != b]
+        print("  %d bytes: %d pushes %s" % (n, len(old), "== the rule" if ok else "*** DIFFER %s" % dif), flush=True)
+    print("ETH-SCHED: %s" % ("FAILED" if bad else "PASSED"))
+    return bool(bad)
+
+
+def glue(part):
+    import re
+    import bench_feed as BF
+    import eth_ping as EP
+    import numpy as np
+    import run_10baset as E
+    import run_bench_core as RC
+    import t0_common as T
+    tmp, bad, r = tempfile.mkdtemp(prefix="pe_t0eth_"), [], random.Random(5)
+    core = RC.build(tmp, 0)
+
+    def go(name, gen, run, plus=()):
+        img, table, ent, cyc = run
+        d = dict(table=table, ncyc=cyc, bench_plus=list(plus))
+        dump = os.path.join(tmp, name + ".bin")
+        q = RC.sim(core, T.write(gen, tmp, name + ".hex", EP.full(img)), RC.run_args(
+            d, BF.write_hex(os.path.join(tmp, "f_%s.hex" % name), ent), len(ent), ["+DUMP=" + dump]), RC.est_cycles(cyc, 1))
+        return q, dump, RC.bench_problems(q)
+    for k, req in (("arp", arp(r)), ("ping32", ping(r, bytes(range(32))))) if part == 1 else ():
+        q, dump, p = go("eth_" + k, E.GEN, X.tx_run(X.reply(req, MAC, IP)))
+        frs, _pair, err = E.frames(dump, first=True)
+        if err or len(frs) != 1 or not E.fcs_ok(frs[0]) or not (arp_ok if k == "arp" else icmp_ok)(req, frs[0]):
+            p.append("the pads: %s %d frames" % (err, len(frs)))
+        bad += p
+        print("  reply to %-7s %s" % (k, "*** " + "; ".join(p) if p else "right on the board's pads, %d bytes" % len(frs[0])), flush=True)
+    if part == 1:
+        print("ETH-GLUE 1: %s" % ("FAILED" if bad else "PASSED"))
+        return bool(bad)
+    img, table, ent, _c = X.rx_run()
+    q, dump, p = go("rt_ethprime_emu", "run_pit_rt", (img, table, ent[:X.PRIME_N] + [(2000, 0, 0, 1)], 2000))
+    pad = np.fromfile(dump, np.uint8) >> 7 & 1
+    at = (np.nonzero(np.diff(pad))[0] + 1).tolist()
+    if len(at) < X.PRIME_N or {b - a for a, b in zip(at[:16], at[1:16])} != {X.PRIME_D} or abs(at[0] - X.PRIME_T0) > 8:
+        p.append("the primer's pad: %s" % at[:18])
+    bad += p
+    print("  the primer     %s" % ("*** " + "; ".join(p) if p else "16 toggles, %d cycles apart, the first at %d" % (X.PRIME_D, at[0])), flush=True)
+    q, dump, p = go("mdio_eth", "run_mdio", EP.mdio_run(EP.SETUP), ["+PEER=12", "+PHYAD=1"])
+    seen = re.findall(r"^MDIO \d+ ([RW]) (\d+) (\d+) ([0-9a-f]{4})$", q["out"], re.M)
+    if [x for x in seen if x[0] == "W"] != [("W", "1", "0", "0000")] * 8 or [int(x[2]) for x in seen if x[0] == "R"] != [
+            x[2] for x in EP.SETUP]:
+        p.append("the PHY saw %s" % seen)
+    jp, v, _l = EP.phy_judge(bytes(q["pcrx"]), EP.SETUP)
+    if v.get(2) != 7 or not jp:                  # this model has no speed register: the judge must refuse it
+        p.append("the judge: %s %s" % (jp, v))
+    bad += p
+    print("  the set-up     %s" % ("*** " + "; ".join(p) if p else "8 writes of 0 to register 0, 8 reads; no speed shown: refused"), flush=True)
+    print("ETH-GLUE 2: %s" % ("FAILED" if bad else "PASSED"))
+    return bool(bad)
+
+
+class PC:
+    """a made-up Windows: asks ARP first, sends the waiting ping at once when it is answered, then plain pings; now and
+    then a frame of its own first. `stranger`: another machine answers the pings too"""
+
+    def __init__(self, r, noise=0.3, stranger=False, deaf=False):
+        self.r, self.noise, self.stranger, self.deaf = r, noise, stranger, deaf
+        self.knows, self.air, self.got = False, [], None
+
+    def echo(self, data):
+        pc = self
+
+        class E:
+            def start(self):
+                fr = ping(pc.r, data) if pc.knows else arp(pc.r)
+                junk = [fcs(b"\xff" * 6 + PC_MAC + b"\x08\x00\x45" + bytes(50))] if pc.r.random() < pc.noise else []
+                pc.air, pc.got = junk + [fr], None
+                self.req = fr if pc.knows else None
+
+            def result(self):
+                ok = bool(pc.stranger or (self.req and pc.got and icmp_ok(self.req, pc.got)))
+                return dict(ok=ok, status=0 if ok else 11010, ms=1 if ok else None, data_ok=ok)
+        return E()
+
+    # the board
+    def listen(self, during=None):
+        self.air = []
+        during()
+        return Mod(SEG0, self.r.randrange(1 << 30)).set(wire([] if self.deaf else self.air, self.r)).sniff(X.SNIFF_MASK, X.S)
+
+    def transmit(self, body):
+        b = fcs(body)
+        self.got = b[:6] + MAC + b[12:]          # icmp_ok wants one source; Windows does not look at it
+        self.knows |= b[12:14] == b"\x08\x06" and b[22:28] == MAC and b[6:12] == __import__("eth_ping").SRC
+
+
+def loop(seed):
+    import eth_ping as EP
+    bad = []
+    for name, kw, want in (("a quiet line", dict(noise=0), 1), ("other traffic", dict(noise=0.4), 1),
+                           ("a stranger", dict(noise=0, stranger=True), 0), ("a deaf chip", dict(deaf=True), 0)):
+        pc, st = PC(random.Random("%s/%d" % (name, seed)), **kw), []
+        print("  -- %s" % name)
+        out = EP.run_ping(pc, 5, 2, pc.echo, st)
+        good, p = EP.verdict(out, 5, 2)
+        if (not p) != bool(want):
+            bad.append(name)
+        print("  %s%s: %d answered of %d requests, %s" % ("" if (not p) == bool(want) else "*** ", name, good,
+              sum(not x["control"] for x in out), "; ".join(p) or "pass"), flush=True)
+    print("ETH-LOOP: %s" % ("FAILED " + str(bad) if bad else "PASSED"))
+    return bool(bad)
+
+
 if __name__ == "__main__":
     c, a = sys.argv[1], [int(x) for x in sys.argv[2:]]
+    if c in ("sched", "glue", "loop"):
+        sys.exit(dict(sched=sched, glue=glue, loop=loop)[c](a[0] if a else 1))
     sys.exit(model(a[0] if a else 40) if c == "model" else (ping_rtl if c == "ping" else rtl)(a[0] if a else 1))
