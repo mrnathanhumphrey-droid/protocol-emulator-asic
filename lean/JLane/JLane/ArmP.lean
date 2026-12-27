@@ -299,8 +299,10 @@ theorem stepBPR_wd_halt (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) 
     rw [if_pos (by rw [h]; simp)]
 
 /-- **A park latches the ruling's flags** (Wilson 11-23: the park clears FALLTHROUGH): not
-FALLTHROUGH, no timeout, the release offset its held action's HIGH length `hdly`; the lane is
-armed unless it is halted the same cycle. -/
+FALLTHROUGH, no timeout, the release offset its held action's HIGH length `hdly`; and the lane
+is armed after the step. Taken: no arming of the lane ends this cycle (no edge, no timeout) and
+the watchdog does not fire (`hn`); the theorem says nothing about a park on a cycle where either
+happens. -/
 theorem stepBPR_park (wd nw : Lane → Bool) (pet : Bool) (k : Lane → Nat) (B : EngBP) (l : Lane)
     (h : B.parks isPark l = true) (hn : (B.ends win l || wd l) = false) :
     (stepBPR P win usb sreq isArm edge isFT offW ntW isPark hdW wd nw pet k B).ft l = false ∧

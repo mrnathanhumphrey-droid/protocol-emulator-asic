@@ -4,12 +4,16 @@ import JLane.K6SlotCount
 # a2/dstar -- DStarB0's two run premises `hbr1` and `hsq0`, discharged
 
 * **`hbr1_of_pick`** -- `hbr1` (branch 1 targets only a lane released with an empty head the
-  cycle before) holds on K6's run under the batch rule `P.pick ≠ none` (the RTL's `pf_q <= pf_w`,
-  `Step.winqNext`): the register is the filtered pick, and `Step.winq_step`'s second case is
-  exactly `hbr1`. Under the shipped rule (`P.pick = none`) the register is the dispatch winner
+  cycle before) holds on K6's run under the pick rule `P.pick ≠ none` (the RTL's `pf_q <= pf_w`,
+  `Step.winqNext`; this is the rule the v2 RTL uses for branch 1's target, the "batch" of the
+  design log): the register is the filtered pick, and `Step.winq_step`'s second case is
+  exactly `hbr1`. Under the earlier rule (`P.pick = none`, named "shipped" in `Step.lean`, from
+  before (b′)) the register is the dispatch winner
   `win e`, and `winq_step` gives only `win e = some w`, not an empty head: `hbr1` is then NOT a
   consequence of the step (a lane named while its head is valid, the head consumed the same
-  cycle, is a branch-1 target with a valid head the cycle before), and stays a premise.
+  cycle, is a branch-1 target with a valid head the cycle before), and stays a premise. Not
+  proved here: that a given `P.pick` computes the RTL's `pf_w` (the `now_inc` candidate switch
+  included); that is the model's reading of the RTL.
 * **`hsq0_of_owe`** -- `hsq0` (no slot request) from the owed-word accounting of `K6SlotCount`:
   if the requester names `u` only while `u`'s owed count is positive (the RTL's `sq_ok`, contract
   `slot_owe`), the count steps as `pot_count`'s (an issue lowers it, only an ARM capture raises

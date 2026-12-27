@@ -2,17 +2,17 @@ import JLane.PrioResp
 /-!
 # Brick L — the ruled scheduler (b′): readiness includes "head valid" (Wilson 11-14)
 
-Under the shipped scheduler an EDF winner with an empty head stalls the whole dispatcher
-(`LemmaAS.stallB`). Under (b′) the winner is always a lane that can dispatch: released, not
-armed, **and head valid**. Then:
+Under the earlier scheduler (before (b′)) an EDF winner with an empty head stalls the whole
+dispatcher (`LemmaAS.stallB`). Under (b′), the rule v2 ships, the winner is always a lane that can
+dispatch: released, not armed, **and head valid**. Then:
 
 * `stall_free_bprime` / `cnt_stall_bprime` — no cycle is a stall: the stall count is `0`;
 * `lemmaA_b` — Lemma A for a lane `i` whose head is valid throughout its wait, with no stall
   term; the scheduler only has to name a winner while `i` is idle-ready-valid (`hws`);
 * so a late lane delays only itself: its lateness is its own `L` in the certificate (`GapRun`).
 
-Not here yet (needs agent 1's RTL batch, read first): the prefetch's new first priority
-(earliest-deadline released lane with an empty head), FALLTHROUGH, HALF.
+Not here (added later, elsewhere): the prefetch's first priority (earliest-deadline released
+lane with an empty head: `Step.pfPick`, `Step.winqNext`), FALLTHROUGH (`ArmFT*`), HALF (`ArmHalf`).
 -/
 namespace JLane
 
@@ -20,6 +20,10 @@ namespace JLane
 def BPrimeWin (win : Engine → Option Lane) : Prop :=
   ∀ e w, win e = some w → e.headValid w = true
 
+/-- **No stall under (b′).** Given the (b′) contract (`BPrimeWin`: the winner's head is valid; RTL
+contract `sched_bprime`), no cycle is a stall. This is the contract read through the stall
+predicate; what makes it true of the chip is the RTL contract, with its planted fault
+`M_GLOBAL_STALL`. -/
 theorem stall_free_bprime (win : Engine → Option Lane) (h : BPrimeWin win) (e : Engine) :
     stallB win e = false := by
   unfold stallB
