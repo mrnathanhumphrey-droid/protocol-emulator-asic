@@ -1,6 +1,6 @@
 {
  "kind": "a2_suite",
- "sha": "d5e2967817b63c66af4b2d52c6a1d1e2ac39e836",
+ "sha": "e1d8603cfba8218fc37961c811fb1c15d31b85d9",
  "result": {
   "passed": 48,
   "total": 48,
@@ -73,6 +73,7 @@
    "fpga/sim/run_fpga_loader_xsim.py",
    "fpga/sim/run_fpga_onewire.py",
    "fpga/sim/run_fpga_usb.py",
+   "fpga/sim/run_glue_song.py",
    "fpga/sim/run_loop_ws2812.py",
    "fpga/sim/run_pit_tier1.py",
    "model/a2/a2_close.py",
@@ -313,6 +314,6 @@
    "test/v3_table.vh",
    "test/ws2812_sub3_rearm21.hex"
   ],
-  "sha256": "8891dd74dd7cee7e2d7443ed1383c0c30b9366297dcd85b3434312490930ede1"
+  "sha256": "a67357dbf350c8cd6d2f2c41252f1dc5a79eac57f85c380da284050021703b6c"
  }
 }
