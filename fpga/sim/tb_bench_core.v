@@ -78,6 +78,8 @@
  *   +PEER=11              the MB85RC256V I2C FRAM (2-byte memory address, 32 KB; written from its
  *                         datasheet; see fram_step), open-drain on BOARD pins: SCL = board 0, SDA =
  *                         board 1; device address +I2CA (default 50). Prints FRAMEV lines.
+ *   +PEER=31              (12-27) TWO PARTS AT ONCE (fpga/host/four.py): PEER 14's flash on its pins (0, 1, 2, 4)
+ *                         and PEER 11's I2C FRAM on SCL = board 5, SDA = board 3. +NOFLASH=1: the flash absent.
  *   +PEER=1               (12-25) THE SWD TARGET (tb_t0 PEER 1, an ADIv5 SW-DP, adapted to BOARD pins:
  *                         bench_progs.SwdDpidr; the bench's is the Pico's swd_target.py): SWCLK = board 6
  *                         (AB22), SWDIO = board 3 (AB21, its 4.7k pull-up: the turnaround reads 1). +ID=<hex>
@@ -195,6 +197,7 @@ module tb_bench_core;
   // 0 -> 1 change only (a release shorter than rise_ns never shows high), as PEER 10's DQ
   // (OW_RISE_NS). Everyone on the line (the glue's pad input, the peer) sees the delayed level.
   // The fall is immediate (a driven pull-down). rise_ns = 0 (the default): the line as before.
+  integer four_nf = 0;                                    // PEER 31: 1 = the flash is not there
   integer rise_ns = 0, b_rise = 0, pushlog = 0, poplog = 0;
   wire [7:0] line_raw, line_rise;
   // WHICH PUSH (12-13): the push in flight when the chip's sticky TX-full / a lane's underrun
@@ -1279,7 +1282,7 @@ module tb_bench_core;
   // ---- PEER 6: the I2C target (tb_t0's, open-drain on BOARD pins: SCL 0, SDA 1) ----
   // tb_t0's i2c_step with its pins renamed: uio_in[1] / [2] -> line[I_SCL] / [I_SDA],
   // uio_oe_tb / uio_drv -> peer_oe / peer_v (it only ever drives 0). Nothing else changed.
-  localparam integer I_SCL = 0, I_SDA = 1;
+  integer    I_SCL = 0, I_SDA = 1;                        // PEER 31 moves them (5, 3); every other peer: 0, 1
   reg        ic_scl_p, ic_sda_p, ic_rd, ic_addr_ok;
   integer    ic_st, ic_n, ic_str, ic_hold, ic_ptr, ic_a7;
   reg [7:0]  ic_sh, ic_out;
@@ -1559,6 +1562,7 @@ module tb_bench_core;
       // spurious rising edge and run_10baset's first_frame_cut cut the frame off before it began)
       if (fd != 0 && cyc > 1 && nd < runcyc) begin $fwrite(fd, "%c", line); nd = nd + 1; end
       if (peer == 5) spi_step;
+      else if (peer == 31) begin if (!four_nf) w25_step; fram_step; end
       else if (peer == 4 || peer == 12) mdio_step;
       else if (peer == 6) i2c_step;
       else if (peer == 11) fram_step;
@@ -1594,6 +1598,8 @@ module tb_bench_core;
     has_img3 = $value$plusargs("IMG3=%s", imgfile3);
     nph = (feedn3 > 0) ? 3 : (feedn2 > 0) ? 2 : 1;
     if (!$value$plusargs("PEER=%d", peer)) peer = 0;
+    if (!$value$plusargs("NOFLASH=%d", four_nf)) four_nf = 0;
+    if (peer == 31) begin I_SCL = 5; I_SDA = 3; end
     if (!$value$plusargs("RUNCYC=%d", runcyc)) runcyc = 0;
     if (!$value$plusargs("NORUN=%d", norun)) norun = 0;
     if (!$value$plusargs("LIVE=%d", livef)) livef = 0;
