@@ -426,7 +426,7 @@ def field_table(doc, name, fields_def, nbytes, vec, texts, acts, env, probs):
         vals[i] = (1 << w) - 1
         try:
             word = int.from_bytes(pe_isa._pack(fields_def, vals, nbytes), "big")
-        except Exception as e:                      # noqa: BLE001
+        except ValueError as e:                     # pe_isa refuses with ValueError only
             probs.append("%s: pe_isa._pack refused field %s: %s" % (name, fname, e))
             continue
         if fname in got:
@@ -505,7 +505,7 @@ def judge(texts, hdr_fields=None, act_fields=None):
             if (h >> lo) & ((1 << (hi - lo + 1)) - 1) != k:
                 probs.append("header `base`: hdr(base = byte %d) does not write word index %d at %d:%d"
                              % (I.ACT_BASE + I.ACT_BYTES * k, k, hi, lo))
-        except Exception as e:                      # noqa: BLE001
+        except ValueError as e:                     # pe_isa refuses with ValueError only
             probs.append("header `base`: pe_isa.hdr refused the probe: %s" % e)
 
     # flags, bit by bit
