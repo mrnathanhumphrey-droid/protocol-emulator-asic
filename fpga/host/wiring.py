@@ -660,7 +660,7 @@ SHEETS["av_jump"] = dict(
             "the MAX3485's EN on row 25 (3V3): EN low would make it listen, and nothing reaches the light",
             "XLR pin 3 from the module's A, pin 2 from its B (swapped = inverted data, the light ignores it)"],
     notes="ONE image (bench_progs.AvDemo): lane 0 = I2STone's I2S lane (48.08 kHz, BCK 1.538 MHz), the tone 500.8 Hz "
-          "square at -24.1 dBFS (96 frames a period); lane 1 = DMX on uio[5] -> AB18: BREAK 100 us, MAB 12 us, the "
+          "square at -24.1 dBFS (96 frames a period); lane 1 = DMX on uio[5] -> AB18: BREAK 100 us, MAB 13 us, the "
           "start code + 40 channels, one frame a loop (break-to-break 1.997 ms, ~500 frames a second). The loop = "
           "119,808 cycles, 384 I2S + 41 DMX feed entries. Channels from address 1 (dimmer, R, G, B, strobe, mode, "
           "speed): jump 255 0 0 0 0 185 128 (mode 161-210, the light's own colour jumps), gradient 255 0 0 0 0 85 "

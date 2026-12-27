@@ -1433,9 +1433,9 @@ class AvDemo:
             the AvTone feed: 500.8 Hz, -24.1 dBFS. Period 96 x 1248 = 119,808 cycles.
     lane 1  DMX512 to the PAR light through ONE MAX3485 (DI <- AB18): TX = uio[5] PP, SHIFT from
             queue 1, LSB first, run_dmx's slot (start 240, 8 data at 240, 2 stop + MTBS 24 =
-            2,664 cycles) and BREAK 6,000 (100 us) / MAB 720 (12 us), but a SHORT frame: the start
+            2,664 cycles) and BREAK 6,000 (100 us) / MAB 780 (13 us), but a SHORT frame: the start
             code + 40 channels = 41 slots (E1.11 allows fewer than 512), then an idle mark of
-            3,831 cycles and a BRANCH_BIT (W 33) back to the BREAK -- not run_dmx's REARM -- so the
+            3,771 cycles and a BRANCH_BIT (W 33) back to the BREAK -- not run_dmx's REARM -- so the
             lane's period is a sum of delays: EXACTLY 119,808 cycles = the tone's. One frame per
             loop: break-to-break 1.997 ms (E1.11 >= 1.204 ms), ~500 frames a second.
             D_sched / D_tol 20 / 30 (run_dmx's TIGHT pair).
@@ -1454,7 +1454,11 @@ class AvDemo:
     TWIN_TX = I.UO1
     BIT, MTBS = 240, 24
     SLOT = 11 * BIT + MTBS                     # 2664
-    BREAK, MAB = 6000, 720
+    #: (2026-12-27, NATHAN'S RULING: "yes apply it") MAB 780 cycles = 13.0 us on AvDemo and AmStep too (was 720 =
+    #: exactly E1.11's 12 us minimum; dispatch jitter measured -2..+0 cycles on it, 718 / 719 on HW-SB6). The
+    #: 60 cycles come from the idle mark (idle() = 3,771), so the frame stays 119,808. The 12-20/21 takes at
+    #: 720 stay as history.
+    BREAK, MAB = 6000, 780
     NSLOT = 41                                 # start code + 40 channels
     PERIOD = AvTone.TONE_FRAMES * AvTone.FRAME  # 119,808
     DS, DT = 20, 30
@@ -1609,7 +1613,7 @@ AV_SET = {"av_jump": AvDemo, **{"av_" + c: type("AvDemo_" + c, (AvDemo,), dict(
 # ================================================================ the video: the A-minor sequence
 class AmStep(AvDemo):
     """(12-21, the video) ONE STEP OF THE A-MINOR SEQUENCE: AvDemo's image and pins EXACTLY (lane 0
-    I2STone's I2S lane, lane 1 the DMX on uio[5] -> AB18, BREAK 100 us, MAB 12 us, start code + 40
+    I2STone's I2S lane, lane 1 the DMX on uio[5] -> AB18, BREAK 100 us, MAB 13 us, start code + 40
     channels, -24.1 dBFS), only the TONE's period differs: N frames a period (an integer, fS = 48.08
     kHz), ONE period a loop = one DMX frame. A low note's period is longer than AvDemo's 119,808, so
     the DMX lane's idle mark (PERIOD - BREAK - MAB - 41 slots - the closing BRANCH_BIT) is far
@@ -1764,7 +1768,8 @@ class AvMelody(AvDemo):
     #: E1.11's 12 us minimum: the lanes' dispatch jitter measured -2..+0 cycles on it (718 / 719 on frames
     #: 12 / 25, the old glue + av_jump too), so the worst case is now 778 = 12.97 us (58 cycles of margin).
     #: The 60 cycles come from the idle mark (idle() = 3,771): the frame stays 119,808. (Merge note: the
-    #: fix is scoped to AvMelody, the image the melody took ran with; AvDemo / AmStep keep 720.)
+    #: fix is scoped to AvMelody, the image the melody took ran with; AvDemo / AmStep keep 720.) (12-27:
+    #: Nathan's ruling put 780 on AvDemo / AmStep too; this line now matches the parent and stays explicit.)
     MAB = 780
 
     @classmethod
