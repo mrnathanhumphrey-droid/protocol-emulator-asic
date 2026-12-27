@@ -78,7 +78,7 @@ address check; USB lane only).
 | 23 | `OBSERVE` | copy flag `pinb[2:0]`'s count into the RX register, take nothing | for `CMP_BRANCH` |
 | 24 | `WIN` | open the lane's 10-bit window at writeback | lower bound `{count, q, pinb}`; `mod` prescale ×1 / ×16 / ×256 / ×4096 |
 
-Reserved and refused at load: 14, 18–21. Unassigned: 25–31.
+Reserved and refused at load: 14, 18–21. Unassigned, also refused at load: 25–31.
 
 ## Timing rules
 

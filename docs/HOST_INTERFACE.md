@@ -153,7 +153,9 @@ The chip **refuses** an image (the engine never runs, CONFIG_ERR) when:
   cost. A SNIFF image carries `S` `N` there instead and is not refused.
 * **it holds a reserved opcode** in any action word's first byte. The loader
   tests each opcode against the BUILT set (`BUILT_OPS`, a set since the v2 final
-  batch, not a limit).
+  batch, not a limit). Like the full-store rule below, this applies to the first load
+  after `rst_n` only: once a full store has landed, a reload is not re-checked for
+  opcodes (see [ENCODING.md](ENCODING.md), section 6).
 
 ### SNIFF: the prescale and the width record (v2.1, `EN_PITW`)
 

@@ -30,7 +30,8 @@ THE CHECK, all on the tracked files:
   6. The worked example: each block's bytes, binary, and per-field bits / binary /
      value == test/uart_tx_image.hex decoded with the page's own ranges.
   7. docs/ISA.md's header and action tables == this page's (bits, field, width).
-  8. Every `src/<file>:<line>` citation on the page names an existing line.
+  8. Every `src/<file>:<line>` citation on the page names an existing line of the
+     shipped design (not a mutant arm). The prose of sections 5-6 is not otherwise checked.
 
 MUST-FIRES: a wrong `base` range in a temp copy of the page; a wrong `count` range; a
 cited line moved; a worked-example value changed; the RTL `count` slice moved; pe_isa's
@@ -739,6 +740,9 @@ def judge(texts, hdr_fields=None, act_fields=None):
             continue
         if not 1 <= a <= len(texts[key].split("\n")):
             probs.append("the page cites %s:%d, past the file's end" % (last, a))
+        elif not acts[key].get(a, False):
+            probs.append("the page cites %s:%d, which is inside a mutant arm or is a "
+                         "preprocessor line, not the shipped design" % (last, a))
     return probs
 
 
