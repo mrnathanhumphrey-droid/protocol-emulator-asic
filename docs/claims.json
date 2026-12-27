@@ -451,7 +451,7 @@
    "text": "392",
    "at": "fpga/bench/switchboard/records/usb_live_2026-12-26_hwsb6_run7.json",
    "source": "the record of the filmed run (run 7)",
-   "sentence": "USB live run 7 (HW-SB6): key reports the chip took over the whole run (the responder's count).",
+   "sentence": "USB live run 7 (HW-SB6): key reports the host took over the whole run, a press and a release per character (the responder's count).",
    "kind": "record",
    "docs": [
     "docs/VERIFICATION.md",
@@ -672,6 +672,26 @@
    "docs": [
     "docs/VERIFICATION.md"
    ]
+  },
+  {
+   "id": "certs.images",
+   "value": 204,
+   "text": "204",
+   "at": "HEAD",
+   "source": "model/branch_budget.json images",
+   "sentence": "The certificate record covers 204 tracked images (every image the gates load).",
+   "kind": "computed",
+   "docs": []
+  },
+  {
+   "id": "certs.certified",
+   "value": 93,
+   "text": "93",
+   "at": "HEAD",
+   "source": "model/branch_budget.json images[*].cert.status == certified",
+   "sentence": "93 of them are certified by the assembler (J = 1 under the lane certificate); the rest are refused by name. Not the same count as gate_lane_cert's window-certified images.",
+   "kind": "computed",
+   "docs": []
   }
  ]
 }

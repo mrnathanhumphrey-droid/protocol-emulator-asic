@@ -31,7 +31,7 @@ the locked chip against the real part; the record is in
 | 1-Wire | [`run_onewire`](../test/run_onewire.py) | — | `ds18b20_2026-12-19_hwsb5.json`, `ds18b20_palm_2026-12-19/` | DS18B20: ROM and scratchpad CRCs valid; 190 / 190 runs of a warm-up / cool-down series |
 | CAN receive with ACK, 500 kbit/s | [`run_can`](../test/run_can.py) | — | `can_ack_2026-12-19_hwsb5.json`, `can_frames_2026-12-19_hwsb5_*` | ACK in the ACK slot; bad-CRC and stuff-error frames refused; ±1.5 % bit rate received |
 | RS-485 with driver enable | [`run_bench_core`](../fpga/sim/run_bench_core.py) | — | `rs485_2026-12-17_hwsb5_run5.json` | 12 / 12 frames; enable edges match the RTL to the cycle |
-| USB low speed, device | [`run_usbrx`](../test/run_usbrx.py), [`run_usbaddr`](../test/run_usbaddr.py) and three more | Lean (USB-lane closures) | `usb_2026-12-20_hwsb5_run3.json`, `usb_desc8_2026-12-23_hwsb5.json`, `usb_live_2026-12-26_hwsb6_run7.json` | Windows enumerates the chip as a HID keyboard (address <!--claim:usb.address-->35<!--/claim-->, configured) and it types a <!--claim:usb.note_chars-->196<!--/claim-->-character note into Word, read back equal; the chip took <!--claim:usb.reports_taken-->392<!--/claim--> key reports over the run. The 20 s capture, decoded by [`usb_ls_decode.py`](../fpga/host/usb_ls_decode.py), holds the whole enumeration and the first <!--claim:usb.capture_chars-->115<!--/claim--> characters: <!--claim:usb.capture_reports-->229<!--/claim--> / 229 key reports ACKed, <!--claim:usb.capture_crc_errors-->0<!--/claim--> CRC errors. Earlier runs: SETUP ACKed 3.6 bit times after its end of packet (limit 7.5) |
+| USB low speed, device | [`run_usbrx`](../test/run_usbrx.py), [`run_usbaddr`](../test/run_usbaddr.py) and three more | Lean (USB-lane closures) | `usb_2026-12-20_hwsb5_run3.json`, `usb_desc8_2026-12-23_hwsb5.json`, `usb_live_2026-12-26_hwsb6_run7.json` | Windows enumerates the chip as a HID keyboard (address <!--claim:usb.address-->35<!--/claim-->, configured) and it types a <!--claim:usb.note_chars-->196<!--/claim-->-character note into Word, read back equal; the host took all <!--claim:usb.reports_taken-->392<!--/claim--> key reports (a press and a release per character). The 20 s capture, decoded by [`usb_ls_decode.py`](../fpga/host/usb_ls_decode.py), holds the whole enumeration and the first <!--claim:usb.capture_chars-->115<!--/claim--> characters: <!--claim:usb.capture_reports-->229<!--/claim--> / 229 key reports ACKed, <!--claim:usb.capture_crc_errors-->0<!--/claim--> CRC errors. Earlier runs: SETUP ACKed 3.6 bit times after its end of packet (limit 7.5) |
 | 10BASE-T transmit | [`run_10baset`](../test/run_10baset.py) | — | `10baset_loop_2026-12-20_hwsb5_run3_p1p2swap.json` | 7,388 frames received by a PC network card, 0 receive errors; frame check sequence computed on chip |
 | DMX512 | [`run_dmx`](../test/run_dmx.py) | — | `dmx_2026-12-20_hwsb5*.json`, `dmx_*_2026-12-21_*` | a stage light set to seven colours / modes from one image; BREAK 100 µs |
 | I²S | [`run_i2s`](../test/run_i2s.py) | — | `am*_2026-12-22_*` | PCM5102A DAC; with DMX512 on a second lane, a <!--claim:i2s_dmx.steps-->10<!--/claim-->-step A-minor sequence, every note within 0.006 cents of design; <!--claim:i2s_dmx.capture_pass-->9<!--/claim--> of the steps' captures judged PASS; step 1's capture FAILed on one bounced DMX edge (148.5 ns against a 130 ns bound) |
@@ -318,10 +318,14 @@ flow's netlist.
   `dstar20_k6` proves it on K6, the model of the shipped dispatcher, for the
   narrower case of equal relative deadlines, every delay at least 20 and no
   `ARM` (`lean/JLane/README.md`); unequal deadlines and armed programs have no
-  proof. Measured: on v1, zero stalls from d = 20 to 60 and the below-`D*`
-  controls (d = 18, five lanes at 19) stalled. On v2 the sweep reads zero from
-  d = 20 to 60, but its below-`D*` control also reads zero, so the v2 zeros are
-  not yet counted as a measurement.
+  proof. Measured on v1: zero stalls from d = 20 to 60, and the below-`D*`
+  controls stalled. On v2 (`test/run_dstar_check.py`, rebuilt 12-24 in 98ff9b07):
+  zero blocked cycles at every point from d = 20 to 60, and the controls with
+  all five lanes at 19 and at 18 cycles do stall, so the instrument can see one.
+  The three cells with all five lanes at exactly 20 give no reading yet (the
+  bench's judge drops every release interval of one lane), so the script, run by
+  hand and not in CI, still ends FAILED on that judge question, and the sweep's
+  cells are not yet a committed record.
 - **Programs that use prefetch slot 2** are outside the Lean closure.
 - **The RTL-step closures assume no lane parks** (`hpk`). A clock-stretch park
   is possible on 9 of the certified images (18 of 186 image and slot-depth

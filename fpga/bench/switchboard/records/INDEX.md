@@ -171,7 +171,7 @@ Written by hand up to 12-23 and kept for its notes on failed and superseded runs
 | B24 tier 1 on a real WS2812B | `pitw_t1_part_ws2812_dout_s1` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
 | B25 tier 1 on a real SENT sensor | `pitw_t1_part_tle4998_s6` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
 
-B17 USB, the run of record `usb_live_2026-12-26_hwsb6_run7.json`: its `operator_check` (written before the run) names Notepad; the run typed into Word, as its `bench_note` says. Its `reports_taken` 392 is the responder's count over the whole run; the 20 s capture holds 229 of them, all ACKed, and the first 115 of the 196 characters.
+B17 USB, the run of record `usb_live_2026-12-26_hwsb6_run7.json`: its `operator_check` (written before the run) names Notepad; the run typed into Word, as its `bench_note` says. Its `reports_taken` 392 is the responder's count over the whole run (a press and a release for each of the 196 characters); the 20 s capture holds 229 of them, all ACKed, and the first 115 of the 196 characters.
 
 Not indexed: `prog_bench_2026-12-15_hwsb4.out` (untracked; today's programming output, not a run record).
 <!-- RUN-NOTES END -->

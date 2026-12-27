@@ -379,7 +379,8 @@ def compute(root=None, tag_ok=None):
     usb = (("usb.address", u["address"], "address Windows assigned"),
            ("usb.note_chars", len(u["text"]), "characters typed (the note)"),
            ("usb.reports_taken", u["reports_taken"],
-            "key reports the chip took over the whole run (the responder's count)"),
+            "key reports the host took over the whole run, a press and a release per character "
+            "(the responder's count)"),
            ("usb.capture_reports", cap["key_reports_acked"],
             "key reports ACKed in the 20 s capture"),
            ("usb.capture_chars", cap["characters_on_wire"], "characters in the 20 s capture"),
@@ -411,6 +412,17 @@ def compute(root=None, tag_ok=None):
     E.append(_entry("i2s_dmx.steps", len(amv), _n(len(amv)), REC + "am*_take1.json",
                     "count of A-minor take-1 records", "I2S + DMX512, A-minor sequence: steps.",
                     kind="record", docs=(V,)))
+
+    # ---- the assembler's certificates over the tracked images ----------------------------
+    bb_ = record("model/branch_budget.json", root)["images"]
+    st = [((v.get("cert") or {}).get("status")) for v in bb_.values()]
+    E.append(_entry("certs.images", len(st), _n(len(st)), "HEAD", "model/branch_budget.json images",
+                    "The certificate record covers N tracked images (every image the gates load)."))
+    E.append(_entry("certs.certified", st.count("certified"), _n(st.count("certified")), "HEAD",
+                    "model/branch_budget.json images[*].cert.status == certified",
+                    "N of them are certified by the assembler (J = 1 under the lane certificate); "
+                    "the rest are refused by name. Not the same count as gate_lane_cert's "
+                    "window-certified images."))
 
     # ---- bitstreams the PASS records ran on ------------------------------------------------
     pr = pass_records(root)
