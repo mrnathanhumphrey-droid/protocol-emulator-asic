@@ -1,0 +1,83 @@
+{
+ "mode": "capture",
+ "want": null,
+ "when": "2026-12-27T12:01:16",
+ "provenance": {
+  "bench": {
+   "commit": "eaa70220b73c53698d3c8a86487b9b501ffc6156",
+   "branch": "a2/four",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a"
+ },
+ "runs": [
+  {
+   "sent": [
+    [
+     "738b23",
+     "R"
+    ],
+    [
+     "cea11e",
+     "L"
+    ],
+    [
+     "474780",
+     "L"
+    ],
+    [
+     "cefc60",
+     "L"
+    ],
+    [
+     "7782a4",
+     "R"
+    ],
+    [
+     "512bee",
+     "L"
+    ],
+    [
+     "1cd8a4",
+     "R"
+    ],
+    [
+     "ceefe4",
+     "L"
+    ],
+    [
+     "1938f8",
+     "R"
+    ],
+    [
+     "2b3c52",
+     "R"
+    ],
+    [
+     "6f581b",
+     "R"
+    ],
+    [
+     "f14ed4",
+     "R"
+    ],
+    [
+     "306cce",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef40180000000000000000000000738b2352ef4018ef4018a448902040800000000000cea11e4cef4018ef4018983060c0800000000000004747804cef4018ef4018983060c080000000000000cefc604cef4018ef4018983060c0800000000000007782a452ef4018ef4018a448902040800000000000512bee4cef4018ef4018983060c0800000000000001cd8a452ef4018ef4018a448902040800000000000ceefe44cef4018ef4018983060c0800000000000001938f852ef4018ef4018a4489020408000000000002b3c5252ef4018ef4018a4489020408000000000006f581b52ef4018ef4018a448902040800000000000f14ed452ef4018ef4018a448902040800000000000306cce4c",
+   "problems": []
+  }
+ ],
+ "problems": []
+}

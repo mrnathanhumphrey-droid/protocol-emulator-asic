@@ -1,4 +1,4 @@
-"""four_run -- FOUR PROTOCOLS AT ONCE ON THE BENCH (12-27; the bench NOT YET). The program and who decides what: four.py.
+"""four_run -- FOUR PROTOCOLS AT ONCE ON THE BENCH (12-27; on the bench 12-27, PASS: records/four_2026-12-27_NOTES.md). The program and who decides what: four.py.
 
   python fpga/host/four_run.py run [--n 10] --prog-log <log>     n runs of 13 frames (0.26 s each), fresh random bytes every
         frame, a random letter every frame. The PC checks what it got back: the flash's identity and the memory's bytes
