@@ -116,6 +116,7 @@ def falls_of(pins, n):
 def playback(cl, seed, tmp, cyc=None):
     """the claim -> dict(img, table, feed (wire bytes), entries, lines, ncyc): the push schedule is recorded on
     the program's own simulation, then made entries by bench_feed as every switchboard program's"""
+    import pe_isa as I
     import bench_feed as BF
     q, lines, cyc = P.program(cl, seed), lines_of(cl), cyc or PLAY_CYC
     feed = q["feed"][:len(q["feed"]) // q["round"] * q["round"]]
@@ -132,6 +133,8 @@ def playback(cl, seed, tmp, cyc=None):
         pushes = pushes[:MAX_PUSH - 1]
     if scl:                                      # an open-drain clock: the feed follows the clock's own falls
         falls = [x for x in falls_of(pins, scl["chip_pin"]) if x < cyc]
+        # a push due after the last recorded fall would be keyed to it with falls still coming: always late
+        pushes = [p for p in pushes if p[0] + BF.LAG_I2C < falls[-1]]
         entries, ep = BF.edge_paced(pushes, falls, BF.LAG_I2C, cyc)
         bad += ep
         table = BF.pace_table(table, scl)
@@ -140,8 +143,8 @@ def playback(cl, seed, tmp, cyc=None):
     bad += BF.problems(entries) if not scl else []
     if bad:
         raise P.NoProgram("the feed schedule: " + "; ".join(bad[:2]))
-    return dict(img=bytes(q["img"]), table=table, feed=BF.wire(entries), entries=entries, lines=lines, ncyc=cyc,
-                pushes=pushes, pins=pins, scl=scl, raw_feed=feed)
+    return dict(img=bytes(I.full_store(q["img"])), table=table, feed=BF.wire(entries), entries=entries,
+                lines=lines, ncyc=cyc, pushes=pushes, pins=pins, scl=scl, raw_feed=feed)
 
 
 def log_of(samples, lines, per, ncyc, late=0.0):
@@ -172,7 +175,7 @@ def log_of(samples, lines, per, ncyc, late=0.0):
 class Board:
     def __init__(self, port):
         self.L, self.stores, self.n = BE.Link(port), [], 0
-        self.table = [0] * 8
+        self.table, self.said = [0] * 8, b""
         for w, bp in LISTEN.items():
             self.table[bp] = BE.tbyte(BE.MODES["IN"], w)
 
@@ -187,7 +190,10 @@ class Board:
         self.L.send("G", BE.frame_g(False))
         if self.L.read(1) != b"K":
             raise RuntimeError("G refused")
-        got = self.L.read(2, seconds + 2.0)
+        # a sniff run is silent; a playback program may send the PC bytes of its own before the trailer (I2C: what
+        # it read at each acknowledge, on a bus where nobody answers)
+        got = self.L.read(2, seconds + 2.0) if table is self.table else self.L.drain(first_s=seconds + 2.0)
+        self.said, got = got[:-2], got[-2:]
         if len(got) != 2 or got[:1] != b"S":
             raise RuntimeError("the run did not end with its status: %r" % got)
         return BE.check_readback(self.L.readback(), img, table, feed, True)
@@ -318,6 +324,7 @@ def one(pico, port, seed, kind, path, tmp, prov, mode, hold=False):
                 raise RuntimeError("the playback lines rest at %s (P3 P2 P1), want %s: a wire or a pull-up"
                                    % (format(rest, "03b"), format(REST, "03b")))
             rec["play_status"] = board.run(pb["img"], pb["table"], pb["feed"], pb["ncyc"] / H.HZ)
+            rec["play_said"] = board.said.hex()             # the program's own bytes to the PC
             rec["recorder"] = pico.say("rec.finish(200)", "REC")
             if rec["recorder"] != "full lost 0":
                 raise RuntimeError("the recorder: %s" % rec["recorder"])

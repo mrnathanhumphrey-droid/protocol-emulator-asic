@@ -283,6 +283,13 @@ def near(a, b, pct):
     return a is not None and abs(a - b) <= max(0.6, b * pct / 100.0)
 
 
+def near_width(a, b):
+    """a pulse width in cycles: within 4 % or 1.6 cycles, the larger (the playback judge's 1.6). Set 12-26 in
+    practice, before the freeze, after a miss on the board: 22.25 read for 21.2, and 4 % of that is under one
+    clock. On the bench's wires a high pulse reads 0.4 to 1 cycle long."""
+    return abs(a - b) <= max(0.04 * b, 1.6)
+
+
 def score(claim, ans):
     """-> {"kind_ok", "wrong": [a false claim], "missing": [something true it did not find]}"""
     import blind_src as B
@@ -316,8 +323,8 @@ def score(claim, ans):
             chk(claim["protocol"] == name, "named %s, it was %s" % (claim["protocol"], name))
         t0l, t1l = (ans["t0l"], ans["t1l"]) if want == "ws2812" else (ans["bit"] - ans["t0h"], ans["bit"] - ans["t1h"])
         lo, hi = (ans["t0h"], ans["t1h"]) if claim["level"] else (t1l, t0l)
-        chk(near(claim["short_cycles"], lo * cyc, 4), "short width")
-        chk(near(claim["long_cycles"], hi * cyc, 4), "long width")
+        chk(near_width(claim["short_cycles"], lo * cyc), "short width")
+        chk(near_width(claim["long_cycles"], hi * cyc), "long width")
         nb = 24 if want == "ws2812" else 16
         if want == "ws2812":
             truth = [[d >> (nb - 1 - i) & 1 for d in ans["data"] for i in range(nb)]]
