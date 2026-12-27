@@ -88,7 +88,7 @@ the end of this page). Removing a lane
 can only help non-preemptive EDF, so the five-lane numbers bound every subset;
 that is checked against pyRTA on 24 of 31 pin-feasible subsets (54 lane–subset
 pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
-<!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates, bound to commit <!--claim:a2.commit-->d5e29678<!--/claim--> (`model/a2_of_record.json`).
+<!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates, bound to commit <!--claim:a2.commit-->e1d8603c<!--/claim--> (`model/a2_of_record.json`).
 
 The assembler certifies the UART receive program down to 232
 cycles per bit, which is up to about 258.6 kbaud at the 60 MHz design clock.
@@ -176,7 +176,7 @@ inflated arrival counts `⌈(t + J_j)/T_j⌉` for every interfering lane.
   action spacing and jitter, and `model/lane_cert.py` gives each lane a
   response bound; `model/gate_lane_cert.py` checks 80 window-certified images.
 - The analysis suite runs <!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates green at 60 MHz, recorded against
-  commit <!--claim:a2.commit-->d5e29678<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
+  commit <!--claim:a2.commit-->e1d8603c<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
   was 0e94f47a, and the record is re-bound whenever its inputs move).
 
 ## 3. Formal proofs
@@ -258,7 +258,7 @@ pin to any of eight board pins as input, push-pull or open-drain, and replays a
 recorded host schedule into the chip. Changing protocol means loading a new
 routing table and schedule over the UART, not a new build. The glue itself was
 rebuilt as the bench grew (HW-SB to HW-SB6; HW-SB6 adds the live host feed USB
-enumeration needs). The PASS records ran on <!--claim:bench.bitstreams-->5<!--/claim--> builds; HW-SB5 and
+enumeration needs). The PASS records ran on <!--claim:bench.bitstreams-->6<!--/claim--> builds; HW-SB5 and
 HW-SB6 are the `v2.2-lock` source, the earlier ones earlier RTL (v2.1-lock for HW-SB4).
 Each record names its bitstream's SHA-256 and `src` tree, and the index below
 lists every build.

@@ -13,6 +13,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | short | build | src tree |
 |---|---|---|
 | `09872a69` | HW-SB6, the locked `v2.2-lock` source; the glue adds the live host feed (USB enumeration) | 1bc3a29 |
+| `f2d3e55a` | HW-SB6, the locked `v2.2-lock` source; the melody branch's glue (the song sequencer on 'G' bit 1, before the merge moved it to bit 2) | 1bc3a29 |
 | `3ad4e4df` | HW-SB5, the locked `v2.2-lock` source | 1bc3a29 |
 | `22e70831` | HW-SB4, the locked `v2.1-lock` source | d6b4fcc |
 | `a9ecd16f` | HW-SB2 | 6110f50 |
@@ -109,6 +110,7 @@ WS2812 loop) were made from a worktree without the `.bit`; their build is named 
 | DMX512 | `dmx_strobe` | 2 | 2 | `dmx_strobe_2026-12-21_hwsb5_take3.json` | `dmx_2026-12-21_hwsb5_take3_stream.dsl` | `3ad4e4df` |
 | DMX512 | `dmx_white` | 2 | 2 | `dmx_white_2026-12-21_hwsb5_take3.json` | `dmx_2026-12-21_hwsb5_take3_stream.dsl` | `3ad4e4df` |
 | I2S + DMX512 | `av_jump` | 2 | 2 | `av_jump_2026-12-21_hwsb5_modecheck.json` | - | `3ad4e4df` |
+| I2S + DMX512 | `av_melody` | 3 | 3 | `av_melody_2026-12-22_hwsb6_take1.json` | `av_melody_2026-12-22_hwsb6_take1_stream.dsl` | `f2d3e55a` |
 | I2S + DMX512 | `av_red` | 3 | 3 | `av_red_2026-12-21_hwsb5_dry3.json` | - | `3ad4e4df` |
 | I2S + DMX512, A-minor sequence | `am01_a3_red` | 2 | 1 | `am01_a3_red_2026-12-22_hwsb5_check.json` | - | `3ad4e4df` |
 | I2S + DMX512, A-minor sequence | `am02_c4_amber` | 2 | 2 | `am02_c4_amber_2026-12-22_hwsb5_take1.json` | `am01_a3_red_2026-12-22_hwsb5_take1_stream.dsl` | `3ad4e4df` |

@@ -256,8 +256,8 @@
   },
   {
    "id": "a2.commit",
-   "value": "d5e29678",
-   "text": "d5e29678",
+   "value": "e1d8603c",
+   "text": "e1d8603c",
    "at": "model/a2_of_record.json",
    "source": "model/a2_of_record.json sha",
    "sentence": "The analysis suite of record is bound to this commit (gate_a2_record re-hashes its inputs on every run).",
@@ -582,11 +582,11 @@
   },
   {
    "id": "bench.bitstreams",
-   "value": 5,
-   "text": "5",
+   "value": 6,
+   "text": "6",
    "at": "records/*.json",
    "source": "distinct bitstream_sha256 over PASS records (records_index)",
-   "sentence": "PASS records ran on 5 distinct switchboard bitstreams: 09872a69, 22e70831, 3ad4e4df, a9ecd16f, db98509b",
+   "sentence": "PASS records ran on 6 distinct switchboard bitstreams: 09872a69, 22e70831, 3ad4e4df, a9ecd16f, db98509b, f2d3e55a",
    "kind": "record",
    "docs": []
   },
