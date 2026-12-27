@@ -1,0 +1,2 @@
+SWD-TARGET mode wrongid: DPIDR 0x0BC12477 parity 0, SWDIO GP19 / SWCLK GP20, PIO at 160000000 Hz; 9 s -- start the run now
+SWD-TARGET wrongid: switch seen 1 time(s), 8 request(s) answered with DPIDR 0x0BC12477 parity 0

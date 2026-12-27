@@ -18,7 +18,7 @@
 # is 1 us long out of 1 s (1 ppm) -- below anything the judge checks (it MEASURES the Pico's period from
 # the capture and checks only the chip against itself), so it is printed, not corrected.
 #
-# WIRING (sheet B29 `irig`): Pico GP15 (pin 20, LEFT row 21) -> 330 ohm -> row 25 <- J11 B20 (board pin
+# WIRING (sheet B29 `irig`): Pico GP15 (pin 20, LEFT row 21) -> 330 ohm -> row 26 <- J11 B20 (board pin
 # 0: the switchboard routes it IN to the chip's uio[3], the lock ARM's pin) + DSLogic probe 0; Pico GND
 # (pin 18, LEFT row 19) to J11 pin 1. NO 3V3 link (rule S1: the Pico's 3V3 is never joined to J11 3V3).
 # The pad is PULLDOWN: the line idles LOW, as a PPS does.

@@ -12,10 +12,15 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 
 | short | build | src tree |
 |---|---|---|
+| `09872a69` | HW-SB6, the locked `v2.2-lock` source; the glue adds the live host feed (USB enumeration) | 1bc3a29 |
 | `3ad4e4df` | HW-SB5, the locked `v2.2-lock` source | 1bc3a29 |
 | `22e70831` | HW-SB4, the locked `v2.1-lock` source | d6b4fcc |
 | `a9ecd16f` | HW-SB2 | 6110f50 |
 | `db98509b` | HW-SB, the first switchboard | - |
+
+A bitstream cell `-` means the record carries no `bitstream_sha256`: the 12-23 runs (and the 12-16
+WS2812 loop) were made from a worktree without the `.bit`; their build is named in the run notes.
+`model/claims.py` is red if a PASS record names a bitstream this table does not list.
 
 ## By program
 
@@ -27,6 +32,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B1b W25Q128 data | `w25q_m3` | 2 | 1 | `w25q_m3_2026-12-23_hwsb5.json` | `w25q_m3_2026-12-23_hwsb5.dsl` | - |
 | B2 SPI FRAM MB85RS64V | `spifram` | 45 | 44 | `spifram_2026-12-19_hwsb5_run2.json` | `spifram_2026-12-19_hwsb5_run2.dsl` | `3ad4e4df` |
 | B3 I2C FRAM MB85RC256V | `i2cfram` | 50 | 45 | `i2cfram_2026-12-19_hwsb5.json` | `i2cfram_2026-12-19_hwsb5.dsl` | `3ad4e4df` |
+| B3b five lanes at once | `b3b` | 3 | 1 | `b3b_2026-12-24_hwsb5.json` | `b3b_2026-12-24_hwsb5.dsl` | `3ad4e4df` |
 | B4 1-Wire DS18B20 | `ds18b20` | 415 | 403 | `ds18b20_palm_2026-12-19/release_r150.json` | - | `3ad4e4df` |
 | B5 MDIO LAN8720A | `lan8720` | 22 | 22 | `lan8720_2026-12-22_hwsb5.json` | - | `3ad4e4df` |
 | B6 I2S tone PCM5102A | `i2s_tone` | 2 | 2 | `i2s_tone_2026-12-13_heard.json` | - | `a9ecd16f` |
@@ -41,8 +47,9 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B12 SPI target | `spitgt` | 11 | 3 | `spitgt_2026-12-23_hwsb5_control2.json` | - | - |
 | B12 SPI target | `spitgt_1m` | 4 | 1 | `spitgt_1m_2026-12-21_hwsb5_ok.json` | `spitgt_1m_2026-12-21_hwsb5_ok.dsl` | `3ad4e4df` |
 | B12 SPI target | `spitgt_m1` | 2 | 1 | `spitgt_m1_2026-12-21_hwsb5_ok_rerun.json` | `spitgt_m1_2026-12-21_hwsb5_ok_rerun.dsl` | `3ad4e4df` |
-| B12 SPI target | `spitgt_m2` | 2 | 1 | `spitgt_m2_2026-12-23_hwsb5_ok.json` | `spitgt_m2_2026-12-23_hwsb5_ok.dsl` | - |
-| B12 SPI target | `spitgt_m3` | 1 | 1 | `spitgt_m3_2026-12-23_hwsb5_ok.json` | `spitgt_m3_2026-12-23_hwsb5_ok.dsl` | - |
+| B12 SPI target | `spitgt_m1_1m` | 2 | 1 | `spitgt_m1_1m_2026-12-24_hwsb5_ok.json` | `spitgt_m1_1m_2026-12-24_hwsb5_ok.dsl` | `3ad4e4df` |
+| B12 SPI target | `spitgt_m2` | 3 | 2 | `spitgt_m2_2026-12-24_hwsb5_ok.json` | `spitgt_m2_2026-12-24_hwsb5_ok.dsl` | `3ad4e4df` |
+| B12 SPI target | `spitgt_m3` | 2 | 2 | `spitgt_m3_2026-12-24_hwsb5_ok.json` | `spitgt_m3_2026-12-24_hwsb5_ok.dsl` | `3ad4e4df` |
 | B13 PMBus INA233 | `ina233` | 2 | 2 | `ina233_2026-12-17_hwsb5_run2.json` | - | `3ad4e4df` |
 | B14 WS2812 | `ws2812` | 1 | 0 | - | - | - |
 | B14 WS2812 | `ws2812_dark` | 1 | 1 | `loop_ws2812_2026-12-16_2/dark.json` | - | `3ad4e4df` |
@@ -50,7 +57,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B15 DShot600 ESC | `dshot600` | 4 | 4 | `dshot600_2026-12-20_hwsb5_run4_noesc.json` | `dshot600_2026-12-20_hwsb5_run4_noesc.dsl` | `3ad4e4df` |
 | B15b servo PWM | `servo` | 1 | 1 | `servo_2026-12-19_hwsb5.json` | `servo_2026-12-19_hwsb5.dsl` | `3ad4e4df` |
 | B16 board clock | `clockout` | 1 | 1 | `clockout_2026-12-15_hwsb5.json` | `clockout_2026-12-15_hwsb5.dsl` | `3ad4e4df` |
-| B17 USB low speed | `usb` | 3 | 3 | `usb_2026-12-20_hwsb5_run3.json` | - | `3ad4e4df` |
+| B17 USB low speed | `usb` | 10 | 4 | `usb_live_2026-12-26_hwsb6_run7.json` | `usb_live_2026-12-26_hwsb6_run7.dsl` | `09872a69` |
 | B17 USB low speed | `usb_desc8` | 2 | 2 | `usb_desc8_2026-12-23_hwsb5.json` | `usb_desc8_2026-12-23_hwsb5.dsl` | `3ad4e4df` |
 | B18 event window | `window` | 2 | 2 | `window_2026-12-16_hwsb5_run2.json` | `window_2026-12-16_hwsb5_run2.dsl` | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_bdry_in_s2` | 2 | 2 | `pitw_lb_bdry_in_s2_2026-12-19_hwsb5.json` | - | `3ad4e4df` |
@@ -59,14 +66,14 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | B19 PIT width loopback | `pitw_lb_sep_in_s2` | 2 | 2 | `pitw_lb_2026-12-15_hwsb5/pitw_lb_sep_in_s2.json` | - | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_sep_out_s2` | 2 | 2 | `pitw_lb_2026-12-15_hwsb5/pitw_lb_sep_out_s2.json` | - | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_val_s3` | 2 | 2 | `pitw_lb_2026-12-15_hwsb5/pitw_lb_val_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_bdry_in_s3` | 1 | 1 | `pico_width_2026-12-15_hwsb5/pitw_pico_bdry_in_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_bdry_out_s3` | 1 | 1 | `pico_width_2026-12-15_hwsb5/pitw_pico_bdry_out_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_below_s6` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_below_s6.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_bin_s0` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_bin_s0.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_edge_in_s3` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_edge_in_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_edge_out_s3` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_edge_out_s3.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_ovf_s0` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_ovf_s0.json` | - | `3ad4e4df` |
-| B20 PIT width Pico sweep | `pitw_pico_val_s1` | 2 | 2 | `pico_width_2026-12-15_hwsb5/pitw_pico_val_s1.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_bdry_in_s3` | 3 | 2 | `pitw_pico_bdry_in_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_bdry_out_s3` | 3 | 3 | `pitw_pico_bdry_out_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_below_s6` | 4 | 4 | `pitw_pico_below_s6_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_bin_s0` | 8 | 3 | `pitw_pico_bin_s0_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_edge_in_s3` | 5 | 5 | `pitw_pico_edge_in_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_edge_out_s3` | 5 | 5 | `pitw_pico_edge_out_s3_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_ovf_s0` | 4 | 4 | `pitw_pico_ovf_s0_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
+| B20 PIT width Pico sweep | `pitw_pico_val_s1` | 4 | 3 | `pitw_pico_val_s1_2026-12-24_hwsb5.json` | - | `3ad4e4df` |
 | B21 PIT tier 1 loopback | `pitw_t1_lb_chipdshot_s0` | 2 | 2 | `pitw_t1_lb_2026-12-15_hwsb5/pitw_t1_lb_chipdshot_s0.json` | - | `3ad4e4df` |
 | B21 PIT tier 1 loopback | `pitw_t1_lb_chipws_s0` | 2 | 2 | `pitw_t1_lb_2026-12-15_hwsb5/pitw_t1_lb_chipws_s0.json` | - | `3ad4e4df` |
 | B21 PIT tier 1 loopback | `pitw_t1_lb_dshot150_s0` | 2 | 2 | `pitw_t1_lb_2026-12-15_hwsb5/pitw_t1_lb_dshot150_s0.json` | - | `3ad4e4df` |
@@ -114,13 +121,22 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 | I2S + DMX512, A-minor sequence | `am09_b3_blue` | 2 | 2 | `am09_b3_blue_2026-12-22_hwsb5_take1.json` | `am01_a3_red_2026-12-22_hwsb5_take1_stream.dsl` | `3ad4e4df` |
 | I2S + DMX512, A-minor sequence | `am10_a3_strobe` | 2 | 2 | `am10_a3_strobe_2026-12-22_hwsb5_take1.json` | `am01_a3_red_2026-12-22_hwsb5_take1_stream.dsl` | `3ad4e4df` |
 | UART transmit | `uart_hello` | 3 | 3 | `uart_hello_2026-12-21_hwsb5_take2.json` | - | `3ad4e4df` |
+| - | `irig` | 1 | 1 | `irig_2026-12-26_hwsb6.json` | `irig_2026-12-26_hwsb6.dsl` | `09872a69` |
+| - | `jtag` | 3 | 3 | `jtag_2026-12-26_hwsb6_wrongid.json` | `jtag_2026-12-26_hwsb6_wrongid.dsl` | `09872a69` |
+| - | `manch1` | 1 | 1 | `manch1_2026-12-26_hwsb6.json` | `manch1_2026-12-26_hwsb6.dsl` | `09872a69` |
+| - | `manch10` | 1 | 1 | `manch10_2026-12-26_hwsb6.json` | `manch10_2026-12-26_hwsb6.dsl` | `09872a69` |
+| - | `ps2` | 3 | 2 | `ps2_2026-12-26_hwsb6_badstop.json` | `ps2_2026-12-26_hwsb6_badstop.dsl` | `09872a69` |
+| - | `swd` | 4 | 4 | `swd_2026-12-26_hwsb6_jtagmode.json` | `swd_2026-12-26_hwsb6_jtagmode.dsl` | `09872a69` |
+| - | `uartrx230` | 6 | 5 | `uartrx230_2026-12-26_hwsb6_break.json` | `uartrx230_2026-12-26_hwsb6_break.dsl` | `09872a69` |
 
 ## Run notes
 
 Causes of failed runs and which runs were superseded, written as the runs happened.
 
 <!-- RUN-NOTES BEGIN (hand-written) -->
-### The hand-kept table, B1 to B25 (to 12-23)
+### The hand-kept table, B1 to B25 (a snapshot of 12-23)
+
+Written by hand up to 12-23 and kept for its notes on failed and superseded runs. **The current status is the generated table above**: a verdict cell below that read "not yet run" on 12-23 now names the PASS record that followed (`model/claims.py` is red if a "not yet run" cell meets a program with a PASS record).
 
 | Test | Program | Record(s) of record | Capture(s) | Bitstream | Verdict | Other records (superseded / FAIL debugging) |
 |---|---|---|---|---|---|---|
@@ -132,28 +148,30 @@ Causes of failed runs and which runs were superseded, written as the runs happen
 | B5 MDIO LAN8720A | `lan8720` | `lan8720_2026-12-13.json`, `lan8720_repeats_2026-12-13/` (20) | - | `a9ecd16f` | PASS 21/21 | on the pre-HW-SB4 bitstream; the engine is unchanged in src since (only a comment line); rerun at the end if time allows |
 | B6 I2S tone PCM5102A | `i2s_tone` | `i2s_tone_2026-12-13.json`, `i2s_tone_2026-12-13_heard.json` | `i2s_tone_2026-12-13.dsl` (on `i2s_tone_2026-12-13.json`: PASS, 864 words) | `a9ecd16f` | PASS (capture run: PASS / PASS); heard over a 30 s loop | on the pre-HW-SB4 bitstream; the engine is unchanged in src since (only a comment line); rerun at the end if time allows |
 | B7 NEC IR TX, whole frame | `nec_carrier_full` | `nec_carrier_full_2026-12-14_hwsb4_100m.json`; also `nec_carrier_full_2026-12-14_hwsb4_run4.json` (10 MHz) | `nec_carrier_full_2026-12-14_hwsb4_100m.dsl` (PASS: 1035 carrier periods, mean 1579.99 cycles; TSOP decodes 00 / FF / 45 / BA); `nec_carrier_full_2026-12-14_hwsb4_run4_10mhz.dsl` (PASS) | `22e70831` | PASS (PASS / PASS), both | FAIL debugging (kept by ab36531): `nec_carrier_full_2026-12-14_hwsb4.json` (run 1, probes misplaced; `..._run1_probes_misplaced.dsl`), `nec_carrier_full_2026-12-14_hwsb4_run2.json` (DSView threshold 3.3 V; `..._run2_threshold33.dsl`), `nec_carrier_full_2026-12-14_hwsb4_run3.json` (threshold 3.3 V; `..._run3_threshold33.dsl`): each chip PASS / capture FAIL = FAIL. Re-judged 12-15: their top-level verdict had stayed bench.py's PASS; run 2's capture was not linked; every `capture.file` held DSView's file name (kept as `dsview_file`) |
-| B7b NEC IR receive | `nec_rx` | `nec_rx_2026-12-14_hwsb4.json` (2 frames 00 / 45); `nec_rx_2026-12-14_hwsb4_run2_witness.json` (the witnessed run) | `nec_rx_2026-12-14_hwsb4_run2_witness.dsl` (on `_run2_witness.json`: PASS, 4 whole frames 00 / FF / 45 / BA at the chip's 140.6 us step, a 5th cut by the capture's end; linked 12-15) | `22e70831` | PASS; witnessed run PASS / PASS | FAIL debugging (c308710): `nec_rx_2026-12-14_hwsb4_run1_pico_hung.json`, `_run2.json`, `_run3.json`, `_run4_flipped.json`, `_run5_newrx_aim.json`, `_run6_aimed.json`, `_run7.json`, `_run8_nopullup.json`, `_run9_pullup_unarmed.json`, `_run10_pullup.json`, `_run11_pullup.json`, `_run12_touching_jumper39.json`. `../captures/nec_rx_idle_selftrigger_2026-12-14.dsl` has no record (an idle self-trigger: one 100 ns spike, not IR). Pico and reload logs: `nec_rx_2026-12-14_hwsb4_logs/`. The 'badrepeat' fault run: not yet run |
-| B8 10BASE-T into a PC | `10baset_loop` | step 1 only: `eth1_2026-12-10.json` (eth_capture_judge's format: the frame on the pins) | `eth1_2026-12-10.dsl` (PASS: 2 frames, FCS 3791d1c5, TP_IDL 18) | `db98509b` | step 1 PASS | the MagJack + PC NIC + Wireshark step: not yet run |
-| B9 UART receive 0 / +-3 % | `uartrx` | - | - | - | not yet run | capture judge: `uartrx` (the line's bit time vs the asked baud, the bytes) |
-| B9b UART receive, clock recovery | `uartrec` | - | - | - | not yet run | capture judge: `uartrec` |
-| B10 CAN receive + ACK | `can_ack` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
-| B11 RS-485 with DE | `rs485` | - | - | - | not yet run | capture judge: `rs485` (DE lead / lag, the message on DI and RO) |
+| B7b NEC IR receive | `nec_rx` | `nec_rx_2026-12-14_hwsb4.json` (2 frames 00 / 45); `nec_rx_2026-12-14_hwsb4_run2_witness.json` (the witnessed run) | `nec_rx_2026-12-14_hwsb4_run2_witness.dsl` (on `_run2_witness.json`: PASS, 4 whole frames 00 / FF / 45 / BA at the chip's 140.6 us step, a 5th cut by the capture's end; linked 12-15) | `22e70831` | PASS; witnessed run PASS / PASS | FAIL debugging (c308710): `nec_rx_2026-12-14_hwsb4_run1_pico_hung.json`, `_run2.json`, `_run3.json`, `_run4_flipped.json`, `_run5_newrx_aim.json`, `_run6_aimed.json`, `_run7.json`, `_run8_nopullup.json`, `_run9_pullup_unarmed.json`, `_run10_pullup.json`, `_run11_pullup.json`, `_run12_touching_jumper39.json`. `../captures/nec_rx_idle_selftrigger_2026-12-14.dsl` has no record (an idle self-trigger: one 100 ns spike, not IR). Pico and reload logs: `nec_rx_2026-12-14_hwsb4_logs/`. The 'badrepeat' fault run: not yet run on 12-23; run since: `nec_rx_2026-12-17_hwsb5_badrepeat*.json` |
+| B8 10BASE-T into a PC | `10baset_loop` | step 1 only: `eth1_2026-12-10.json` (eth_capture_judge's format: the frame on the pins) | `eth1_2026-12-10.dsl` (PASS: 2 frames, FCS 3791d1c5, TP_IDL 18) | `db98509b` | step 1 PASS | the MagJack + PC NIC step: not yet run on 12-23; PASS since: `10baset_loop_2026-12-20_hwsb5_run3_p1p2swap.json` (7,388 frames received by the PC's NIC) |
+| B9 UART receive 0 / +-3 % | `uartrx` | - | - | - | not yet run on 12-23; PASS since: `uartrx_2026-12-15_hwsb5_break.json` | capture judge: `uartrx` (the line's bit time vs the asked baud, the bytes) |
+| B9b UART receive, clock recovery | `uartrec` | - | - | - | not yet run on 12-23; PASS since: `uartrec_2026-12-15_hwsb5_break.json` | capture judge: `uartrec` |
+| B10 CAN receive + ACK | `can_ack` | - | - | - | not yet run on 12-23; PASS since: `can_ack_2026-12-19_hwsb5.json` | no capture judge: the chip record is the verdict |
+| B11 RS-485 with DE | `rs485` | - | - | - | not yet run on 12-23; PASS since: `rs485_2026-12-17_hwsb5_run5.json` | capture judge: `rs485` (DE lead / lag, the message on DI and RO) |
 | B12 SPI target, Pico master | `spitgt`, `spitgt_1m`, `spitgt_m1` | mode 0, 500 kHz: `spitgt_2026-12-15_hwsb5_ok_run5.json`; 1 MHz (MISO only): `spitgt_1m_2026-12-21_hwsb5_ok.json`; mode 1, 500 kHz: `spitgt_m1_2026-12-21_hwsb5_ok_rerun.json` | `spitgt_2026-12-15_hwsb5_ok_run5.dsl`, `spitgt_1m_2026-12-21_hwsb5_ok.dsl`, `spitgt_m1_2026-12-21_hwsb5_ok_rerun.dsl` (each PASS: 6 frames, the bytes, PICO_SPI_SCK) | `3ad4e4df` | PASS 3/3 (PASS / PASS each; 6/6 transactions) | 12-23 `spitgt_1m` reruns, all chip PASS 6/6: `spitgt_1m_2026-12-23_hwsb5_run1_fail.json` (FAIL / FAIL: a bent 330 ohm on SCK, 2-5 SCK edges a frame); `spitgt_1m_2026-12-23_hwsb5_run2_100mhz.json` (PASS / FAIL, capture `..._run2_100mhz.dsl`: SCK low 480 ns < 500); `spitgt_1m_2026-12-23_hwsb5_run3_500mhz_pico_jitter.json` (PASS / FAIL, capture `..._run3_500mhz_pico_jitter.dsl`, renamed from `_ok` 12-23: SCK low 490 ns, a 996 ns period) -- runs 2 and 3 are the PICO's 150 MHz / 37.5 fractional divider (SCK phases 37 / 38 clocks), not the chip; `machine.freq(160_000_000)` makes the 1 MHz divider exact (40). Run 2's `capture.file` pointed at the then-`_ok.dsl` name; corrected 12-23 to `_run2_100mhz.dsl` (its sha256 9c7d3961... is that file). Also: `spitgt_2026-12-15_hwsb5_ok.json` .. `_run4`, `spitgt_2026-12-21_hwsb5_ok.json`, `spitgt_m1_2026-12-21_hwsb5_ok.json` (FAIL), faults `_fast`, `_fast_run2`, `_glitch`. 12-23 modes 2 / 3 (500 kHz, capture-decided): **`spitgt_m2_2026-12-23_hwsb5_ok.json` PASS / PASS** (capture `spitgt_m2_2026-12-23_hwsb5_ok.dsl`: SCK 1 at all 6 CS falls, margin 890 ns from the falls) and **`spitgt_m3_2026-12-23_hwsb5_ok.json` PASS / PASS** (`spitgt_m3_2026-12-23_hwsb5_ok.dsl`, margin 870 ns from the rises); `spitgt_m2_2026-12-23_hwsb5_run1_fail.json` (FAIL: TX-full, MISO FFFF on the Pico, 0/6) and the mode-0 control `spitgt_2026-12-23_hwsb5_control.json` (the same FAIL), then `spitgt_2026-12-23_hwsb5_control2.json` (PASS, 6/6, capture `spitgt_2026-12-23_hwsb5_control2.dsl` not attached). CAUSE of the two FFFF runs (Nathan 12-23): the SCK line OPEN -- Pico GP18 -> row 24 -> 330 ohm -> row 27, the resistor not seated after the board was re-wired; confirmed by the capture (row 27 flat, 0 edges for 200 ms) and by control2 passing 6/6 once it was re-seated. The 12-23 records carry no `bitstream_sha256` (run from a worktree without the .bit) |
-| B3b five-lane contention on the bench | `b3b` | - | - | - | not yet run (sim-passed 12-23, PENDING-CAPTURE until the capture judge) | capture judge: `b3b` (target MISO, master frames, UART tx / rx lines); part judge `b3b_rx` (a missing lane-4 payload passes only under the chip's RX-drop flag, status bit 6: Nathan 12-23). 7 of b3b's 11 lines routed: the board has only J11 + the SD sniffer (8 pins); the full 11-line run (a wider glue) waits on a possible PA-200T board |
-| B13 INA233EVM PMBus | `ina233` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
-| B14 WS2812B stick | `ws2812` | - | - | - | not yet run | capture judge: `ws2812` |
-| B15 ESC DShot600 | `dshot600` | - | - | - | not yet run | capture judge: `dshot600` |
-| B15b ESC / servo PWM | `servo` | - | - | - | not yet run | capture judge: `servo` |
-| B16 board clock accuracy | `clockout` | - | - | - | not yet run | capture judge: `clockout` (streamed; ppm vs the analyser's timebase) |
-| B17 USB keyboard | `usb` | - | - | - | not yet run | no capture judge: the chip record and the host's enumeration are the verdict |
-| B18 WINDOW peer | `window` | - | - | - | not yet run | capture judge: `window` |
+| B3b five-lane contention on the bench | `b3b` | - | - | - | not yet run on 12-23; PASS since: `b3b_2026-12-24_hwsb5.json` | capture judge: `b3b` (target MISO, master frames, UART tx / rx lines); part judge `b3b_rx` (a missing lane-4 payload passes only under the chip's RX-drop flag, status bit 6: Nathan 12-23). 7 of b3b's 11 lines routed: the board has only J11 + the SD sniffer (8 pins); the full 11-line run (a wider glue) waits on a possible PA-200T board |
+| B13 INA233EVM PMBus | `ina233` | - | - | - | not yet run on 12-23; PASS since: `ina233_2026-12-17_hwsb5_run2.json` | no capture judge: the chip record is the verdict |
+| B14 WS2812B stick | `ws2812` | - | - | - | not yet run on 12-23; since: the stick (an SK6812) ran as `ws2812_sk`, PASS `ws2812_sk_2026-12-16_hwsb5_run5.json` and others (the generated table) | capture judge: `ws2812` |
+| B15 ESC DShot600 | `dshot600` | - | - | - | not yet run on 12-23; PASS since: `dshot600_2026-12-20_hwsb5_run4_noesc.json` | capture judge: `dshot600` |
+| B15b ESC / servo PWM | `servo` | - | - | - | not yet run on 12-23; PASS since: `servo_2026-12-19_hwsb5.json` | capture judge: `servo` |
+| B16 board clock accuracy | `clockout` | - | - | - | not yet run on 12-23; PASS since: `clockout_2026-12-15_hwsb5.json` | capture judge: `clockout` (streamed; ppm vs the analyser's timebase) |
+| B17 USB keyboard | `usb` | - | - | - | not yet run on 12-23; PASS since: `usb_live_2026-12-26_hwsb6_run7.json` | no capture judge: the chip record and the host's enumeration are the verdict |
+| B18 WINDOW peer | `window` | - | - | - | not yet run on 12-23; PASS since: `window_2026-12-16_hwsb5_run2.json` | capture judge: `window` |
 | B19 PIT width loopback | `pitw_lb_bin_s0`, `pitw_lb_val_s3`, `pitw_lb_sep_in_s2`, `pitw_lb_sep_out_s2` | `pitw_lb_bin_s0_2026-12-14_hwsb4.json`, `pitw_lb_val_s3_2026-12-14_hwsb4.json`, `pitw_lb_sep_in_s2_2026-12-14_hwsb4.json`, `pitw_lb_sep_out_s2_2026-12-14_hwsb4.json` | - | `22e70831` | PASS 4/4 (every width record == sim_record) | `val_s3` and `sep_out_s2` were written FAIL at 2088ee7 by the self-check, then a pass criterion; 81d6f3f made it information only and a4ff516 reported them PASS. Re-judged 12-15 offline from their stored store (`capture_judge.py rejudge-pitw`): FAIL -> PASS, the old verdict and problems in `history` |
 | B20 PIT width Pico sweep | `pitw_pico_*` | `pico_width_2026-12-14_hwsb4/pitw_pico_bin_s0.json`, `_edge_in_s3.json`, `_edge_out_s3.json`, `_ovf_s0.json`, `_val_s1.json`, `_below_s6.json` (+ the Pico logs `pico_*.log`) | - | `22e70831` | PASS 6/6 | - |
 | B21 tier 1 loopback | `pitw_t1_lb_*` | `tier1_lb_2026-12-14_hwsb4/` (11 records) | - | `22e70831` | PASS 11/11 | - |
 | B22 tier 1 Pico frames | `pitw_t1_pico_*` | `pico_width_2026-12-14_hwsb4/pitw_t1_pico_sent_s0.json`, `_sent_s6.json`; `pico_width_2026-12-14_hwsb4/dma_chained/pitw_t1_pico_ws2812_s1.json`, `_dshot300_s0.json`, `_dshot300_s2.json`, `_dshot150_s3.json` (+ logs) | - | `22e70831` | PASS 6/6 (Pico stall 0) | superseded: `pico_width_2026-12-14_hwsb4/pitw_t1_pico_ws2812_s1.json`, `_dshot300_s0.json`, `_dshot300_s2.json`, `_dshot150_s3.json` (PASS, but the Pico's DMA stalled once: 69b99cf's rule, not counted until explained; rerun with chained DMA, stall 0, 42f24c1) |
-| B23 tier 1 on a real ESC | `pitw_t1_part_esc300_s2`, `pitw_t1_part_esc150_s3` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
+| B23 tier 1 on a real ESC | `pitw_t1_part_esc300_s2`, `pitw_t1_part_esc150_s3` | - | - | - | not yet run on 12-23; PASS since: `pitw_t1_part_esc300_s2_2026-12-20.json`, `pitw_t1_part_esc150_s3_2026-12-20.json` | no capture judge: the chip record is the verdict |
 | B24 tier 1 on a real WS2812B | `pitw_t1_part_ws2812_dout_s1` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
 | B25 tier 1 on a real SENT sensor | `pitw_t1_part_tle4998_s6` | - | - | - | not yet run | no capture judge: the chip record is the verdict |
+
+B17 USB, the run of record `usb_live_2026-12-26_hwsb6_run7.json`: its `operator_check` (written before the run) names Notepad; the run typed into Word, as its `bench_note` says. Its `reports_taken` 392 is the responder's count over the whole run (a press and a release for each of the 196 characters); the 20 s capture holds 229 of them, all ACKed, and the first 115 of the 196 characters.
 
 Not indexed: `prog_bench_2026-12-15_hwsb4.out` (untracked; today's programming output, not a run record).
 <!-- RUN-NOTES END -->

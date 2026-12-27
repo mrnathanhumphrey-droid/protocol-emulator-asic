@@ -24,9 +24,10 @@ This file prices that charge by counting:
 * `slotCnt_none`, `hB_of_counts_sat` -- satisfiability: with no slot request the slot count is 0,
   and the arithmetic premise holds at the record's numbers (two fetches, `B = 8`).
 
-Not here (stated): the bound `NS ≤ 2 × ARM captures` on the run is the RTL contract
-`issue_at_capture` with `K7`'s fetch accounting (both owed); `BufEng.slot_countB` proves the
-model side for a window, not yet carried to `runBT6`.
+Not here (stated): the bound `NS ≤ 2 × ARM captures` on the run rests on the RTL contracts
+`issue_at_capture` and `K7`'s fetch accounting (each with a planted fault in
+model/rtl_contracts.py; the count itself is contract `slot_owe`'s SLOTCNT monitor);
+`BufEng.slot_countB` proves the model side for a window, not yet carried to `runBT6`.
 -/
 namespace JLane
 

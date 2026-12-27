@@ -1,7 +1,7 @@
-# Host firmware requirements (the RP2040)
+# Host firmware requirements (the <!--claim:host.demo_mcu-->RP2350B<!--/claim-->)
 
 **What this is.** The obligations the chip places on the host firmware — on
-the Tiny Tapeout demo board, the RP2040 that loads programs, feeds the TX
+the Tiny Tapeout demo board, the RP2350B (demo board v3) that loads programs, feeds the TX
 queues and reads the serial stream. `docs/HOST_INTERFACE.md` is the **wire
 contract** (pins, frames, what the chip does); this file is what the
 **firmware must do** for that contract to hold. Each requirement is numbered

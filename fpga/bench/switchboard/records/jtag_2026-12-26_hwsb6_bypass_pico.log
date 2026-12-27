@@ -1,0 +1,2 @@
+JTAG-TAP mode bypass: DR 0xFFFFFFFE after Capture-DR, TCK GP18 / TMS GP17 / TDO GP16, PIO at 160000000 Hz; 9 s -- start the run now
+JTAG-TAP bypass: 8 Shift-DR scan(s) answered with 0xFFFFFFFE

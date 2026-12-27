@@ -104,8 +104,10 @@ def pfPick (P : Program) (f : Engine → Option Lane) (e : Engine) : Option Lane
   | some w => if P.live w && decide (e.ts w ≤ e.now) && !e.headValid w then some w else none
   | none   => none
 
-/-- The branch-1 target register's next value: the dispatch winner (shipped, anchor
-`winner_q   <= winner;`) or the filtered pick (batch, anchor `pf_q       <= pf_w;`). -/
+/-- The branch-1 target register's next value: the dispatch winner (the rule from
+before (b′), called "shipped" when this file was written, anchor
+`winner_q   <= winner;`) or the filtered pick (the "batch" rule, which the v2 RTL uses for
+branch 1, anchor `pf_q       <= pf_w;`). -/
 def winqNext (P : Program) (win : Engine → Option Lane) (e : Engine) : Option Lane :=
   match P.pick with
   | none   => win e
@@ -125,8 +127,9 @@ def step (P : Program) (win : Engine → Option Lane) (e : Engine) : Engine :=
     st := d.st, cur := d.cur
     npf := npfNext P e }
 
-/-- What the branch-1 target register can hold after a cycle: the dispatch winner (shipped rule),
-or a live lane that was released with an empty head (the batch's pick). -/
+/-- What the branch-1 target register can hold after a cycle: the dispatch winner (the pre-(b′)
+rule, `pick = none`), or a live lane that was released with an empty head (the batch's pick, the
+v2 RTL's rule). -/
 theorem winq_step (P : Program) (win : Engine → Option Lane) (e : Engine) (w : Lane)
     (h : (step P win e).winq = some w) :
     (P.pick = none ∧ win e = some w) ∨
@@ -165,7 +168,7 @@ theorem step_winq_eq (P : Program) (win : Engine → Option Lane) (e : Engine) (
   rw [← h]
   rfl
 
-/-- Under the shipped rule (`pick = none`) the register is the dispatch winner. -/
+/-- Under the pre-(b′) rule (`pick = none`) the register is the dispatch winner. -/
 theorem step_pick_none (P : Program) (win : Engine → Option Lane) (e : Engine)
     (h : P.pick = none) : step P win e = { step P win e with winq := win e } := by
   have hw : winqNext P win e = win e := by

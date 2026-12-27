@@ -22,9 +22,10 @@ PROVED in the same induction (`K6Edf.closeA_joint_rel_edf`), not assumed:
 * **`dstar_k6`** -- the two-part rule on the run: every live lane whose certificate is on time
   (lateness 0) has its head valid whenever it waits released. Premises: `closeA_joint_rel_edf`'s
   with `lat = 0` and `Zc = Rr`.
-* **`dstar20_k6`** -- the numbers: equal relative deadlines, every lane spaced at `d ≥ 20`, no
+* **`dstar20_k6`** -- the numbers: equal relative deadlines, every delay `≥ 20`, no
   arming (no edge, no timeout): `K = 15`, `S = 0`, `m = 1`, `Rr = 14`, `G = 20`, and the EDF span
   rule `ds + 14 + 2 ≤ ds + 20` holds. With `B = 0` the two-part rule is `20 ≥ 20`, `40 ≥ 40`.
+  The span fact (`hspan`, `G = 20`) and the on-time certificate (`hC0` / `hCf`) are premises.
 * **`edf_sched_sat`** -- one concrete scheduler (EDF over live, released, head-valid lanes)
   meets `hwin`, (b′), `NamesReadyValid` and `EdfLe` together: the scheduler premises are not
   vacuous.
@@ -65,7 +66,9 @@ theorem certCR_on_time (T B : Nat) (Rr L rb : Nat → Nat) (hL0 : ∀ x, L x = 0
 
 /-- **The two-part rule, closed form.** Constant response `R0`, no rebase, consecutive
 retirements at least `d` apart in release, every gap at least `d`: `d ≥ D* + B` and
-`2d ≥ R0 + 26 + B` give the on-time certificate. -/
+`2d ≥ R0 + 26 + B` give the on-time certificate. Also taken: the port budget `hB` (at most `B`
+charged in every `23 + B` window), no branch word retiring on the stretch (`hnpf`) and both
+slots full at its start (`hfull`). -/
 theorem certCR_two_part (T B R0 d : Nat) (Rr L rb : Nat → Nat) (hL0 : ∀ x, L x = 0)
     (hR : ∀ x, Rr x = R0) (hrb : ∀ x, rb x = 0)
     (hB : ∀ a m, a + m ≤ T → m ≤ 23 + B → chargeSumT P usb sreq y τ a m ≤ B)
@@ -345,9 +348,12 @@ theorem dstar_k6 (h0 : (𝓡 0).X.x.e.st = .idle)
 (`hdly`), no arming on the run (`hnoend`, `hnotmo`: no edge and no timeout ever). The numbers:
 window `K = 15` (`3·4 + 0 + 3`), response `Rr = 14`, one decision per other lane per window
 (`m = 1`) by the EDF span rule `D0 + 14 + 2 ≤ D0 + 20` (one writeback of a lane moves its release
-by 20, `hspan`). The certificate is on time (`hC0`, `hCf` with `Z = Rr = 14`, `L = 0`), which
-`certCR_two_part` gives from `B = 0`, `20 ≥ D* + 0` and `40 ≥ 14 + 26 + 0`. Then every live lane's
-head is valid whenever it waits released: **J = 1 at d = D* = 20.** -/
+by 20: `hspan`, a premise). The certificate on time (`hC0`, `hCf` with `Z = Rr = 14`, `L = 0`) is
+also a premise, at any budget `Bc`. `certCR_two_part` would give it at `B = 0` (`20 ≥ D* + 0`,
+`40 ≥ 14 + 26 + 0`), but only from run facts this theorem does not discharge: the budget `hB` at
+`B = 0`, the spacing facts `hrd` / `hgp` at `d = 20`, no branch word (`hnpf`) and both slots full
+at the start (`hfull`). Given those premises, every live lane's head is valid whenever it waits
+released: **J = 1 at d = D* = 20**, on K6's run (`runBT6`), for programs with no arming. -/
 theorem dstar20_k6 (h0 : (𝓡 0).X.x.e.st = .idle)
     (h0rel : ∀ l, (𝓡 0).X.x.e.now ≤ (𝓡 0).X.rel l) (h0a : ∀ l, (𝓡 0).armed l = false)
     (h0reb : ∀ l, (𝓡 0).X.reb l = true → (𝓡 0).X.x.e.ts l < (𝓡 0).X.x.e.now)

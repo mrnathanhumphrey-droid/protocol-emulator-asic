@@ -195,6 +195,9 @@ GATES=(
   model/gate_share_coupling.py
   model/gate_stored_numbers.py
   model/gate_bench_indices.py
+  # the claims ledger (12-26 audit): every published number is docs/claims.json's, computed from
+  # its source (the tag or the head), and the documents' markers match it -- pure Python, ~2 s
+  model/gate_claims.py
   model/gate_j_proof_anchors.py
   model/a2/gate_j_program.py
   # ⛔ `d_min` OVER REFILL-BEARING DISPATCHES -- the definition the clocked
@@ -486,6 +489,8 @@ GATES=(
   # test/), and docs/HOST_INTERFACE.md's load contract == pe_isa + the RTL.
   model/gate_store_size_literals.py
   model/gate_host_contract.py
+  # the written bit layout (docs/ENCODING.md) == pe_isa's fields == the RTL decode slices
+  model/gate_encoding_doc.py
   # THE AREA LINE (Wilson 11-10): one definition, every report reads it.
   model/area_line.py
   # ⛔⛔ HC1 -- W1's eligibility offset held to the RTL: the hold gate opens at

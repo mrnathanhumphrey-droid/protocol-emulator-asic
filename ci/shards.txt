@@ -107,6 +107,8 @@ fast model/gate_reset_audit.py
 fast model/gate_share_coupling.py
 fast model/gate_stored_numbers.py
 fast model/gate_bench_indices.py
+# the claims ledger (12-26 audit): published numbers vs docs/claims.json vs their sources, ~2 s
+fast model/gate_claims.py
 fast model/gate_j_proof_anchors.py
 fast model/a2/gate_j_program.py
 fast model/a2/gate_dmin_clocked.py
@@ -146,6 +148,7 @@ fast test/gate_fpga_synth.py
 # F1.5 (11-09): two text lints, < 1 s each
 fast model/gate_store_size_literals.py
 fast model/gate_host_contract.py
+fast model/gate_encoding_doc.py
 fast model/area_line.py
 fast test/run_pit_emit.py
 

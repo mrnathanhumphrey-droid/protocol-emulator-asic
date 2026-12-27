@@ -57,6 +57,10 @@ SEAMS = (
     ("model/gate_stored_numbers.py", "gate_stored_numbers.coverage_problems", "fast", "E"),
     ("model/gate_stored_numbers.py", "gate_stored_numbers.scrape_text", "fast", "E"),
     ("model/gate_bench_indices.py", "gate_bench_indices.check_file", "fast", "E"),
+    # the claims ledger (12-26): each of its three checks priced by its own plants
+    ("model/gate_claims.py", "claims.ledger_problems", "fast", "E"),
+    ("model/gate_claims.py", "claims.doc_problems", "fast", "E"),
+    ("model/gate_claims.py", "claims.index_problems", "fast", "E"),
     ("model/gate_j_proof_anchors.py", "gate_j_proof_anchors.check", "fast", "E"),
     ("model/gate_j_proof_anchors.py", "gate_j_proof_anchors.s7_gone", "fast", "E"),
     ("model/a2/gate_j_program.py", "gate_j_program.check_sweep_w", "fast", "E"),
@@ -255,6 +259,9 @@ SEAMS = (
     ("test/gate_gl_count.py", "gate_gl_count.problems", "fast", "E"),
     # F1.5 (11-09): the host's load contract -> both planted v1 phrasings survive
     ("model/gate_host_contract.py", "gate_host_contract.judge", "fast", "E"),
+    # the written bit layout: `judge` always empty -> the eight planted layout / RTL / pe_isa
+    # / worked-example defects all read green
+    ("model/gate_encoding_doc.py", "gate_encoding_doc.judge", "fast", "E"),
     # 11-10: `problems` always empty -> a run missing its area keys, a zero
     # die, a core larger than the die all read as a valid area line
     ("model/area_line.py", "area_line.problems", "fast", "E"),

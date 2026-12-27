@@ -1,0 +1,2 @@
+PS2-DEVICE mode badstop: CLK GP2, DATA GP3, 12500 Hz clock (SM 1000000 Hz, 20 us a quarter), frames 1C F0 1C 5A AA, 5A with a WRONG parity, F0 with stop 0, a frame every 1.28 ms, for 9 s
+PS2-DEVICE done: 7033 frames (1406 passes of the 5)

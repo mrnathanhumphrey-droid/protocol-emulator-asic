@@ -132,7 +132,7 @@ drive class allows.
 
 ## 5. The host interface
 
-The host is a microcontroller (the Tiny Tapeout demo board's RP2350, or any MCU
+The host is a microcontroller (the Tiny Tapeout demo board's <!--claim:host.demo_mcu-->RP2350B<!--/claim-->, or any MCU
 or FPGA). The full contract is [HOST_INTERFACE.md](HOST_INTERFACE.md).
 
 - **Load.** Raise `PROG_MODE` (`ui[7]`), pulse `PTR_RST` (`ui[5]`), then write
@@ -206,8 +206,8 @@ SymbiYosys ([VERIFICATION.md](VERIFICATION.md)).
 way Tiny Tapeout's SRAM example does it: a flow plugin
 (`librelane_plugin_sram_pdn.py`) moves the Metal4 stripes onto the macro's power
 columns. Harden of record ([VERIFICATION.md](VERIFICATION.md#harden)):
-61.36 % utilisation at sign-off; detailed route 49,895 → 0 violations; worst
-setup +3.85 / +8.58 / +10.24 ns and worst hold +0.267 / +0.173 / +0.072 ns
+<!--claim:harden.utilisation_pct-->61.36<!--/claim--> % utilisation at sign-off; detailed route 49,895 → 0 violations; worst
+setup <!--claim:timing.setup_ns.slow-->+3.85<!--/claim--> / <!--claim:timing.setup_ns.typical-->+8.58<!--/claim--> / <!--claim:timing.setup_ns.fast-->+10.24<!--/claim--> ns and worst hold <!--claim:timing.hold_ns.slow-->+0.267<!--/claim--> / <!--claim:timing.hold_ns.typical-->+0.173<!--/claim--> / <!--claim:timing.hold_ns.fast-->+0.072<!--/claim--> ns
 (slow / typical / fast); precheck and gate-level test pass. Two flow settings
 differ from the defaults, neither a design change: the post-route hold report
 cannot stop its step, and the IR-drop report is off because the tool's power

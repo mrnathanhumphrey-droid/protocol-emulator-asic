@@ -1132,12 +1132,12 @@ def cmd_live(a):
                port=a.port, provenance=prov, bitstream=rel(a.bit), bitstream_sha256=sha256(a.bit),
                bitstream_bytes=os.path.getsize(a.bit) if os.path.isfile(a.bit) else None,
                program_log=plog, image_sha256=hashlib.sha256(img).hexdigest(),
-               table=[b for b in table], table_str=table_str(table), text=a.text,
+               table=[b for b in table], table_str=table_str(table), text=a.text, report_polls=a.report_polls,
                responder=rel(os.path.join(HERE, "usb_responder.py")),
                responder_sha256=sha256_text(os.path.join(HERE, "usb_responder.py")),
                capture=None, capture_note="hashed and judged afterwards by fpga/host/capture_judge.py "
                                           "(DSView saves the .dsl after the run)")
-    resp = UR.Responder(text=a.text, type_after_polls=a.polls)
+    resp = UR.Responder(text=a.text, type_after_polls=a.polls, polls_per_report=a.report_polls)
     st = LiveStream()
     raw, events, sent_p, refused_p = bytearray(), [], 0, 0
     L = Link(a.port, a.dry_run)
@@ -1163,7 +1163,7 @@ def cmd_live(a):
         queue, waiting = [], None                       # P frames to send; the one awaiting its reply
         t0 = time.time()
         while time.time() - t0 < a.seconds:
-            data = L.s.read(256)
+            data = L.s.read(L.s.in_waiting or 1)     # what has arrived, not a full 256 (12-26: 504 ms a report)
             if data:
                 raw += data
             pushes = []
@@ -1557,6 +1557,9 @@ def main():
                     help="the text typed (default: usb_responder.JS_NOTE, the note to Jane Street)")
     lv.add_argument("--polls", type=int, default=50,
                     help="EP1 polls (10 ms each) after SET_CONFIGURATION before typing")
+    lv.add_argument("--report-polls", type=int, default=4,
+                    help="EP1 polls a key report takes: 4 = 32 ms at Windows' 8 ms poll (12-26: 2 = 16 ms "
+                         "is right on the wire but Notepad scrambles it)")
     lv.add_argument("--seconds", type=float, default=30.0)
     lv.add_argument("--bit", default=DEFAULT_BIT)
     lv.add_argument("--record")

@@ -12,8 +12,10 @@ loaded into it. It can also speak protocols nobody had written down at tape-out,
 long as they fit the instruction set and its timing envelope. Fourteen such protocols
 (JTAG, SWD, PS/2, MDIO, SPI NOR flash, SPI in all four modes, I²C with a read, SMBus /
 PMBus with PEC, IRIG-B, DMX512, I²S, NEC IR, Manchester and 10BASE-T transmit) are
-written as programs and checked in simulation, each by a decoder or peer outside the
-chip's own toolchain.
+written as programs. Each passes a simulation gate judged by a decoder or peer outside
+the chip's own toolchain, and each has also run with the locked RTL on an FPGA at the
+chip's 60 MHz clock against a real part or a Pico 2 peer, judged from a logic-analyser
+capture. The silicon itself is not yet taped out.
 
 **The engine.** A program is a table: five **lane headers**, then 32-bit **action
 words**. Each lane is one protocol stream with its own pins, drive class, bit spacing
@@ -54,7 +56,7 @@ that, the poset spec compiler (`host/poset`) turns an ordering-and-timing spec, 
 
 ## How to test
 
-Everything is observable at the pins. A host (the demo board's RP2350, or any
+Everything is observable at the pins. A host (the demo board's <!--claim:host.demo_mcu-->RP2350B<!--/claim-->, or any
 microcontroller or FPGA) drives the load sequence and reads the serial view.
 
 **1. Build an image.** Example images are in the repository (`test/corpus_*.hex`; for
@@ -106,7 +108,7 @@ the SNIFF record layout) is in `docs/HOST_INTERFACE.md` in the repository.
 
 ## External hardware
 
-- A **host** to load programs and read the serial view: the demo board's RP2350, or any
+- A **host** to load programs and read the serial view: the demo board's <!--claim:host.demo_mcu-->RP2350B<!--/claim-->, or any
   microcontroller or FPGA that can drive `ui[7:0]` and `uio[7:0]` and sample `uo[6:4]`.
 - **Pull-up resistors** (typically 4.7 kΩ to 3.3 V) on the open-drain lines `uio[1]`
   (SCL) and `uio[2]` (SDA), as any I²C bus needs. Without them a released line floats

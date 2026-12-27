@@ -36,7 +36,7 @@
 # The Pico's GP19 / GP20 pads get NO pull (pull=None): an RP2350 pad's reset pull-down on SWDIO would pull
 # against the 4.7k (and RP2350 erratum E9 is about pull-downs).
 #
-# WIRING (sheet `swd`): B12's rows: AB21 (SWDIO, board pin 3) <-> 330 ohm <-> GP19 (pin 25, RIGHT row 17);
+# WIRING (sheet `swd`): AB21 (SWDIO, board pin 3) <-> 330 ohm <-> GP19 (pin 25, RIGHT row 17);
 # AB22 (SWCLK, board pin 6) -> 330 ohm -> GP20 (pin 26, RIGHT row 16); Pico GND (pin 23, RIGHT row 19) to J11
 # pin 1 (GND). NO 3V3 link (rule S1).
 # RUN:  mpremote connect COM4 cp fpga/bench/pico/swd_target.py :swd_target.py

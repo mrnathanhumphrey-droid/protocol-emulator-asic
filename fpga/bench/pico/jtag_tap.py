@@ -25,7 +25,7 @@
 # PULLS: none needed -- the chip drives TCK / TMS / TDI push-pull; TDO released reads AA18's pad pull-down (0),
 # and the chip samples it only in Shift-DR, where this TAP drives it. The Pico's pads get NO pull (pull=None).
 #
-# WIRING (sheet `jtag`): B12's rows: AA20 (TCK, board pin 2) -> 330 ohm -> GP18 (pin 24, RIGHT row 18);
+# WIRING (sheet `jtag`): AA20 (TCK, board pin 2) -> 330 ohm -> GP18 (pin 24, RIGHT row 18);
 # AB18 (TMS, board pin 4) -> 330 ohm -> GP17 (pin 22, RIGHT row 20); GP16 (TDO, pin 21, RIGHT row 21) -> 330 ohm
 # -> AA18 (board pin 5); AB22 (TDI, board pin 6): to the DSLogic only (this TAP ignores TDI); Pico GND (pin 23,
 # RIGHT row 19) to J11 pin 1 (GND). NO 3V3 link (rule S1).

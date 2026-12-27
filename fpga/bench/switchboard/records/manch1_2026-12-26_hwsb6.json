@@ -1,0 +1,136 @@
+{
+  "program": "manch1",
+  "config": "fpga/bench/switchboard/progs/manch1/config.json",
+  "config_sha256": "8e0517f1ee06edbeebbe3bade9f4df6b6b3b86fdc85e4222eaa872d041472fd0",
+  "when": "2026-12-26T13:08:28",
+  "port": "COM9",
+  "provenance": {
+    "commit": "cb1a261e96676980ea3077d3694434abcae78d38",
+    "branch": "a2/bench-runs",
+    "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+    "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+    "uncommitted": []
+  },
+  "bitstream": "fpga/build/pa100t_bench/pa100t_bench.bit",
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a",
+  "bitstream_bytes": 3825996,
+  "program_log": {
+    "file": "fpga/bench/switchboard/records/prog_bench_2026-12-26_hwsb6_manch.log",
+    "sha256": "07a996406d943dbf8ccc369792c313d8dd5e791f111ae23881239c4f13384dc6",
+    "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+    "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+    "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "build_log": null,
+  "image_sha256": "657c610edf844d78419ef9e6912cd6d53a1647eab73d07aa6a573e155e22d721",
+  "feed_sha256": "b48004cc85078b88609e0481ea2730f7598eaf2353cfd6e93464d000627587cf",
+  "feed_template_sha256": "b48004cc85078b88609e0481ea2730f7598eaf2353cfd6e93464d000627587cf",
+  "data_written": null,
+  "fault": null,
+  "fault_flags": null,
+  "status_allowed": null,
+  "peer": null,
+  "table": [
+    0,
+    41,
+    42,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "table_str": "J11 B20=OFF, J11 A20=PP:9, AA20 SD-CLK=PP:10, AB21 SD-CMD=OFF, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+  "feed_mode": "time-paced",
+  "pace": null,
+  "loop": true,
+  "seconds": 10.0,
+  "capture": {
+    "file": "fpga/bench/switchboard/captures/manch1_2026-12-26_hwsb6.dsl",
+    "sha256": "669dca6fc364fd46ec3080c6204a6c0f4bfa66f0f6e17549ee44aa5dcf1c0199",
+    "judged": "2026-12-26T13:08:44",
+    "judge": {
+      "files": {
+        "fpga/host/capture_judge.py": "def1b27040be46402e07ca7b85f9ee5ae4db984bf896d3d07915f1014840bc15",
+        "fpga/host/part_judges.py": "a2f1453306b661c56581c4fe0f4a9fc1f27557213d147560fb0127ee033ba6c3",
+        "fpga/sim/bench_progs.py": "cbcb17e9c2d58ee3f2e3be3ac177809e0202ab99ef612fc5279c7fdac73d5a49"
+      },
+      "commit": "cb1a261e",
+      "uncommitted": []
+    },
+    "samplerate_hz": 100000000.0,
+    "samples": 1000448,
+    "probes": {
+      "0": 1,
+      "1": 2
+    },
+    "bursts": [
+      {
+        "t_ms": 1.0,
+        "ms": 8.968,
+        "problems": [],
+        "frames": 90,
+        "judged": 90,
+        "good": 90,
+        "cut_head": false,
+        "cut_tail": false,
+        "b_mismatch": 0,
+        "b_skew_ns_max": 10.0,
+        "half_bit_ns": 500.02,
+        "frame_period_cycles": 6000.0,
+        "first": "D5 DE AD BE",
+        "quantum_ns": 10.0
+      }
+    ],
+    "verdict": "PASS"
+  },
+  "capture_note": "hashed and judged afterwards by fpga/host/capture_judge.py (DSView saves the .dsl after the run)",
+  "phases": null,
+  "loop_ran_s": 10.03,
+  "pc_bytes": "",
+  "trailer_status": null,
+  "readback": {
+    "table": [
+      0,
+      41,
+      42,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "feed_len": 11,
+    "img_ck": 42,
+    "status": 1,
+    "runst": 156,
+    "flags": {
+      "live": false,
+      "ended": false,
+      "loop": true,
+      "table_ok": true,
+      "img_ok": true,
+      "late": false,
+      "fifo_ovf": false,
+      "feed_mark": true
+    }
+  },
+  "part": {},
+  "problems": [],
+  "verdict": "PASS",
+  "frames": null,
+  "capture_required": "the Manchester frames (802.3 convention, B = NOT A, D5 DE AD BE from the SFD) exist only on the pins: no part on the line and the PC gets nothing; fpga/host/capture_judge.py on the DSLogic capture decides PASS",
+  "chip_verdict": "PASS",
+  "history": [
+    {
+      "replaced": "2026-12-26T13:08:44",
+      "verdict": "PENDING-CAPTURE",
+      "chip_verdict": "PASS",
+      "capture_verdict": null,
+      "judge_commit": "bench.py's verdict, before any capture judge",
+      "note": "the capture judged: VERDICT_RULE"
+    }
+  ],
+  "capture_verdict": "PASS",
+  "verdict_rule": "verdict = PASS iff chip_verdict == PASS and every judged capture verdict == PASS (a NO-JUDGE capture does not vote; a capture_required run with no judged capture is PENDING-CAPTURE) -- fpga/host/capture_judge.py"
+}

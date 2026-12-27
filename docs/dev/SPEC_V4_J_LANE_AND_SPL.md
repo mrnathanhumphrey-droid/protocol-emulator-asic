@@ -131,7 +131,8 @@ release interval:
    docstring omitted the `mode` bit, so every field below it was one bit adrift
    and the d = 12 arm echoed **"518"**. Caught because the echo is a
    precondition with a known answer. The docstring is corrected against
-   `pe_isa.HDR_FIELDS`, which is the authority.
+   `pe_isa.HDR_FIELDS`, which is the authority. (The layout is now also written out,
+   field by field, in `docs/ENCODING.md`, with `pe_isa` as its reference implementation.)
 3. **A 3-bit head index.** `NSLOT = 10` needs four bits, so lane 4's slots
    aliased onto lane 0's. Found before any measurement, and it is why the RTL
    now derives `SIW` and dumps it through both elaborators.

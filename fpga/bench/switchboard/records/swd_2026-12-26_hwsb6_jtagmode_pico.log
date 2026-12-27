@@ -1,0 +1,2 @@
+SWD-TARGET mode jtagmode: DPIDR 0x2BA01477 parity 0, SWDIO GP19 / SWCLK GP20, PIO at 160000000 Hz; 9 s -- start the run now
+SWD-TARGET jtagmode: switch seen 0 time(s), 0 request(s) answered with DPIDR 0x2BA01477 parity 0
