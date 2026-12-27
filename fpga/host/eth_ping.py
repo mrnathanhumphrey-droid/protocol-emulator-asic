@@ -1,4 +1,4 @@
-"""eth_ping -- THE TWO-WAY ETHERNET PING ON THE BENCH (12-27; rehearsed on the board, the real link NOT YET).
+"""eth_ping -- THE TWO-WAY ETHERNET PING ON THE BENCH (12-27: rehearsed, then the real link, PASS).
 
   python fpga/host/eth_ping.py rehearse [--n 4] --prog-log <log>   no Ethernet part: the Pico plays a LAN8720's two wires
         and records the chip's answer (the blind test's wiring, unchanged)

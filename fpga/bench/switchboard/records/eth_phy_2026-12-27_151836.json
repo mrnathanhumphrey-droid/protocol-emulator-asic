@@ -1,0 +1,36 @@
+{
+ "mode": "phy",
+ "when": "2026-12-27T15:18:36",
+ "provenance": {
+  "bench": {
+   "commit": "1d99333b62007a12eff2f01abbe98f70deb4435c",
+   "branch": "a2/eth-rx",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a"
+ },
+ "phy": [
+  {
+   "what": "set to 10 Mb/s",
+   "registers": {
+    "2": "0007",
+    "3": "C0F1",
+    "0": "0000",
+    "18": "6081",
+    "31": "0044",
+    "1": "7809"
+   },
+   "link": false,
+   "problems": []
+  }
+ ]
+}
