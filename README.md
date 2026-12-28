@@ -55,7 +55,7 @@ peer.
 | Audio, light, motor | I²S, DMX512, WS2812, DShot600, servo PWM, NEC infrared |
 | Debug and other | JTAG, SWD, PS/2, IRIG-B, Manchester |
 
-Each is a program on the same silicon. Per-protocol results and records:
+Each is a program on the same design. Per-protocol results and records:
 [`docs/VERIFICATION.md`](docs/VERIFICATION.md).
 
 ## The chip

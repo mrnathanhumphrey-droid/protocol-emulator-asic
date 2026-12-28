@@ -89,7 +89,7 @@ the proof model only for programs that never arm, under premises it does not
 discharge; for the shipped engine in general it has no proof (see the limits at
 the end of this page). Removing a lane
 can only help non-preemptive EDF, so the five-lane numbers bound every subset;
-that is checked against pyRTA on 24 of 31 pin-feasible subsets (54 lane–subset
+that is checked against pyRTA on all 31 subsets, every one of which fits the pins (80 lane–subset
 pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
 <!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates, bound to commit <!--claim:a2.commit-->310b4506<!--/claim--> (`model/a2_of_record.json`).
 
@@ -171,8 +171,8 @@ inflated arrival counts `⌈(t + J_j)/T_j⌉` for every interfering lane.
 - At 60 MHz: response times `r = {16, 12, 7, 15, 9}` cycles for UART TX, SPI
   master, I²C, UART RX, SPI target; minimum margin 14 against a bar of 4.
 - Removing a lane can only help non-preemptive EDF, so five-lane numbers bound
-  every subset; checked against pyRTA on 24 of 31 pin-feasible subsets
-  (54 lane–subset pairs), 0 disagreements.
+  every subset; checked against pyRTA on all 31 subsets, every one of which fits the
+  pins (80 lane–subset pairs), 0 disagreements.
 - UART conformance is also posed as a timed-automata query (TChecker, IMITATOR),
   which computes the tolerated baud band.
 - **Per-program certificates.** The assembler computes each program's minimum
