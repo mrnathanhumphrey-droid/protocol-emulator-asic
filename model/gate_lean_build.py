@@ -1449,9 +1449,10 @@ def axioms(tree, names, prem_thms=()):
         os.remove(path)
     out = r.stdout + r.stderr
     got = {}
-    for m in re.finditer(r"'JLane\.(\w+)' depends on axioms: \[([^\]]*)\]", out):
+    # a name in a nested namespace carries a dot (JLane.HoldInv.gap_rule)
+    for m in re.finditer(r"'JLane\.([\w.]+)' depends on axioms: \[([^\]]*)\]", out):
         got[m.group(1)] = [x.strip() for x in m.group(2).split(",") if x.strip()]
-    for m in re.finditer(r"'JLane\.(\w+)' does not depend on any axioms", out):
+    for m in re.finditer(r"'JLane\.([\w.]+)' does not depend on any axioms", out):
         got[m.group(1)] = []
     consts = {m.group(1): int(m.group(2)) for m in re.finditer(r"(?m)^CONST (\w+) (\d+)\s*$", out)}
     binders = {}
