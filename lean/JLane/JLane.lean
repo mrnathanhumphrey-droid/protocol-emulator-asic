@@ -23,6 +23,7 @@ import JLane.Refine
 import JLane.Hold
 import JLane.HoldRun
 import JLane.HoldGate
+import JLane.HoldInv
 import JLane.SelfTimed
 import JLane.UsbLane
 import JLane.StRetire

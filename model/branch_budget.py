@@ -669,7 +669,8 @@ QUEUE_MUT = False
 
 #: the record fields 1.6a's J reads (program_a2.lane_set -> lane_j); gen_branch_budget writes
 #: the same ones
-RECORD_LANE_KEYS = ("max_late", "max_late_pin", "R", "max_late_rx", "arm_margin")
+RECORD_LANE_KEYS = ("max_late", "max_late_pin", "R", "max_late_rx", "arm_margin",
+                    "hold_margin")
 #: the reason queue_refusal gives when 1.6a fails with the lateness in J
 QUEUE_FAIL = "1.6a queue check fails with the certified lane lateness in J"
 
@@ -716,6 +717,74 @@ def r_rule(g, I, scheme):
     flushed = (not RRULE_MUT) and any(PC.arm_is_ft(g[w][0], I) for w in g)
     base = "edf" if scheme == "edf" else "window"
     return base + ("_flushed" if flushed else "")
+
+
+#: ⭐⭐ THE SDA HOLD, UNCONDITIONAL (Nathan's ruling 12-27). The hold gates eligibility
+#: (pe_engine.v `rdy_rel = rel_due & hz_q & cap_ok`), and no engine the certificate's bounds
+#: rest on carries a hold counter: a hold that gates a pick is outside every one of them. It was
+#: priced only by 1.6a's W1 jitter (program_a2.w1_jitter), which runs only when some lane is
+#: late. Now every image with an open-drain lane on a real clock is held to the gap rule:
+#:     every release gap after a hold-LOADING dispatch >= the lane's max Rr + 2 + HS,
+#: which puts the lane's next release after its hold window (HoldInv.gap_rule_chip: the
+#: writeback is <= release + Rr + 2, GapRun's hR), so no decision finds a released lane gated
+#: and the gated run IS the ungated run the bounds are about (HoldInv.hold_invisible). An image
+#: that fails it is refused by name.
+#: WHICH DISPATCHES LOAD (pe_engine.v ST_DRIVE, `hold_ld`): only an open-drain lane (mode 0)
+#: with a real clock pin (clkpin < N_PINS) and SDA_HOLD != 0; a CLOCKED SHIFT / SHIFTIN loads at
+#: its LOW phase only (`ck_is_low` / `~ck_is_high`), whose release gap is the word's price (the
+#: HIGH phase's halved gap follows a dispatch that loads nothing); an unclocked SHIFT, SHIFTI,
+#: SHIFTIN or READBIT is counted as loading at EVERY dispatch (it loads when it drives SDA).
+HOLD_THMS = ("HoldInv.hold_invisible", "HoldInv.gap_rule_chip")
+#: must-fire switch (gate_lane_cert M_LC_HOLD_OFF): the hold rule not applied
+HOLD_MUT = False
+#: the reason prefix hold_refusal gives
+HOLD_FAIL = "SDA hold gates a pick"
+
+
+def hold_hs():
+    """HS = SDA_HOLD + SDA_SETUP in cycles, from the RTL's own formula (hold_bound; the Lean
+    SDA_HS, held equal by gate_hold_offset / gate_sda_hold)"""
+    import hold_bound
+    return hold_bound.bound() + hold_bound.setup()
+
+
+def hold_loaders(g, h, I):
+    """{word: smallest release gap after one of its hold-loading dispatches} for a lane with
+    header `h` and word graph `g`; {} when the lane loads no hold (push-pull, or no real
+    clock). The gaps are lane_cert's (word_gaps: the edge rebase included)."""
+    if h["mode"] != 0 or h["clkpin"] >= I.N_PINS:
+        return {}
+    ops = (I.OP_SHIFT, I.OP_SHIFTIN, I.OP_READBIT, I.OP_SHIFTI)
+    return {w: x["op"] for w, (x, _s) in g.items() if x["op"] in ops}
+
+
+def hold_margins(img, graphs, rr_max, I):
+    """{lane: (margin, word, gap, Rr)} for every lane that loads a hold: the worst over its
+    loading words of gap - (Rr + 2 + HS). `rr_max` {lane: the lane's max Rr}."""
+    hs = hold_hs()
+    out = {}
+    for l, (g, _p, gaps) in graphs.items():
+        ld = hold_loaders(g, I.read_header(img, l), I)
+        if not ld or l not in rr_max:
+            continue
+        worst = min((min(gaps[w]) - (rr_max[l] + 2 + hs), w) for w in ld)
+        w = worst[1]
+        out[l] = (worst[0], w, min(gaps[w]), rr_max[l])
+    return out
+
+
+def hold_refusal(margins):
+    """None, or the reason the image is refused: a lane whose hold can gate a pick"""
+    if HOLD_MUT:
+        return None
+    bad = sorted((l, v) for l, v in margins.items() if v[0] < 0)
+    if not bad:
+        return None
+    hs = hold_hs()
+    return (HOLD_FAIL + " (%s's hgap fails; gap rule %s): %s" % (
+        HOLD_THMS[0], HOLD_THMS[1], "; ".join(
+            "lane %d w%d release gap %d < Rr %d + 2 + HS %d (margin %d)"
+            % (l, v[1], v[2], v[3], hs, v[0]) for l, v in bad)))
 
 
 def queue_refusal(img, B, lanes):
@@ -1341,6 +1410,20 @@ def _image_budget(img, iters=80, premise_gaps=None, ready=None, scheme="window")
                 lat_all[I.USB_LANE] = ulat
             ft_rows = ft_premise_rows(graphs, I, k, lat_all)
             why = ft_premise_reason(ft_rows, "hsurv")
+            if why:
+                return {"B": None, "reason": why, "lanes": {}}
+            # ⭐⭐ the SDA hold, unconditional (Nathan 12-27; HOLD_THMS): every image with an
+            # open-drain clocked lane, late or not, before 1.6a
+            rrm = {l: R[l] + max(lat[l][w] + (1 if w in {c1 for c1, _c2 in
+                                                        LC.ft_paths(graphs[l][0], I).values()}
+                                               else 0) for w in lat[l])
+                   for l in generic}
+            if usb:
+                rrm[I.USB_LANE] = usb_rmax
+            hm = hold_margins(img, graphs, rrm, I)
+            for l, v in hm.items():
+                out[l]["hold_margin"] = v[0]
+            why = hold_refusal(hm)
             if why:
                 return {"B": None, "reason": why, "lanes": {}}
             # 1.6a with the certified lateness in J (Wilson 11-15): one verdict with the stamp

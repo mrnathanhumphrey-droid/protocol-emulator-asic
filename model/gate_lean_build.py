@@ -552,6 +552,10 @@ KEY = ("dstar", "dstar29", "dstar39", "dstar39_v2", "dstar39_st", "dstar39_hold"
        "hrelALg_of_gap", "hfree_runALg", "wb_bound_relALg", "wb_bound_tmoALg", "wb_stepAUg",
        "pick_boundAUg", "closeA_joint_rel_wg", "closeA_joint_rel_gl", "wb_closeA_D_rel_gl",
        "head_rel_K6_gl",
+       # HoldInv (12-27): the SDA hold invisible when no lane is released inside its hold window,
+       # for any engine (the gated run IS the ungated run), and the certificate's gap rule
+       "HoldInv.hrun_origin", "HoldInv.hold_invisible", "HoldInv.gate_open_gap",
+       "HoldInv.gap_rule", "HoldInv.gap_rule_chip",
        "certCR_on_time", "certCR_two_part", "two_part_at_dstar", "two_part_tight",
        "edf_sched_sat", "dstar_k6", "dstar20_k6",
        # DStarB0: the budget B = 0 proved on a plain program

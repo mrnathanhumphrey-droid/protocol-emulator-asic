@@ -1138,6 +1138,12 @@ SPEC_SYMBOLS = {
     ("model/gate_lane_cert.py", "CLOSE_EVAL"),
     ("model/gate_lane_cert.py", "CLOSE_NOT_EVAL"),
     ("model/gate_lane_cert.py", "USB_EVAL"),
+    # 12-27 (13r, every shipped-certified program): the EDF closure's, the grid route's and the
+    # gap-up-to-lateness route's class texts (K6Edf hGe / hK, K6Grid hK0 / hpack0, K6GapL hgap) --
+    # Lean premises restated, evaluated by check 13r on every run, a specification, not a reading
+    ("model/gate_lane_cert.py", "EDFC_EVAL"),
+    ("model/gate_lane_cert.py", "GRIDC_EVAL"),
+    ("model/gate_lane_cert.py", "GLC_EVAL"),
     # step 2d (12-15): the USB lane's pick-lag class text (hKu: 4 <= K u) -- a Lean premise
     # restated, evaluated by check 13r on every run; keys matched both ways with PREMISES
     ("model/gate_lane_cert.py", "USBJ_EVAL"),

@@ -178,7 +178,13 @@ inflated arrival counts `⌈(t + J_j)/T_j⌉` for every interfering lane.
 - **Per-program certificates.** The assembler computes each program's minimum
   action spacing and jitter, and `model/lane_cert.py` gives each lane a
   response bound; `model/gate_lane_cert.py` checks every program the assembler
-  certifies (93), each under its own certificate.
+  certifies (88), each under its own certificate. Every program with an
+  open-drain clocked lane is also held to the SDA-hold gap rule, whether or
+  not any lane is late: each release gap after a hold-loading dispatch must be
+  at least the lane's response bound + 2 + the hold (23 cycles), so the hold
+  never gates a pick (Lean `HoldInv.hold_invisible`, `HoldInv.gap_rule_chip`).
+  Five stress images fail it and are not certified: `ckdense`, `ckhold_over`,
+  `half_image`, `ckdegen`, `ckdegen2`.
 - The analysis suite runs <!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates green at 60 MHz, recorded against
   commit <!--claim:a2.commit-->d4526960<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
   was 0e94f47a, and the record is re-bound whenever its inputs move).
@@ -206,7 +212,7 @@ through registers.
 
 **Lean 4 (`lean/JLane/`).** At the `v2.2-lock` tag: <!--claim:lean.files.tag-->151<!--/claim--> files and
 <!--claim:lean.theorems.tag-->966<!--/claim--> published theorems checked by `model/gate_lean_build.py`; on the branch
-head, <!--claim:lean.files.head-->179<!--/claim--> files and <!--claim:lean.theorems.head-->1,229<!--/claim--> (proof work after the tag; the RTL is
+head, <!--claim:lean.files.head-->180<!--/claim--> files and <!--claim:lean.theorems.head-->1,234<!--/claim--> (proof work after the tag; the RTL is
 unchanged). A model of the engine's fetch and
 dispatch, placed the way the RTL places its slots. The closures below are stated
 on this model; where it differs from the RTL is listed at the end of this page.
@@ -249,7 +255,7 @@ without Lean.
   `native_decide`, no Mathlib. CI checks each published theorem's exact premise
   list (`model/gate_lean_build.py`).
 - The certificate's numbers are checked against the theorems' numeric premises
-  on all 93 programs the assembler certifies (`gate_lane_cert` check 13r): the
+  on all 88 programs the assembler certifies (`gate_lane_cert` check 13r): the
   window-scheme closure, the EDF closure (`K6Edf`), the grid route on K6
   (`K6Grid`, two programs) and the gap up to the next job's lateness
   (`K6GapL`, the five SPI-target programs) -- each on K6's armed run.

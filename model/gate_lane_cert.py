@@ -43,6 +43,16 @@ every must-fire must turn its check red, or the gate is not testing what it says
            lateness=True) is part of A2's verdict: branch_cmp_lo's window certificate fails it
            and is refused; what image_budget returns passes it
   M_LC_QUEUE_OFF  the 1.6a check skipped -> the returned certificate fails 1.6a
+  check 31 THE SDA HOLD, UNCONDITIONAL (Nathan 12-27; branch_budget.hold_refusal, Lean
+           HoldInv.hold_invisible + gap_rule_chip): every image with an open-drain clocked lane
+           holds every release gap after a hold-loading dispatch >= the lane's max Rr + 2 + HS,
+           late lane or not. ckod lane 0's SHIFT 1 shorter (gap exactly at the rule) certifies
+           with hold_margin 0; 2 shorter (one cycle short, no lane late) is refused by name; the
+           record's images the rule refuses name it
+  M_LC_HOLD_TWIN_PASS  the clean twin must certify (as required)
+  M_LC_HOLD_SHORT      the one-short image must be refused
+  M_LC_HOLD_OFF        the rule switched off (branch_budget.HOLD_MUT) -> the one-short image
+                       certifies (check 31 red)
   M_LC_EDF_OFF      the EDF response scheme (K6Edf.closeA_joint_rel_edf) never tried -> every
                     image it certifies loses its B (check 5 red)
   THE ARMING PREMISE (Wilson 11-14 ruling 1): a handshake copy's arm_sop moved late by raising
@@ -215,7 +225,8 @@ every must-fire must turn its check red, or the gate is not testing what it says
            (12-26) the retiring-HIGH park (a SHIFT's last HIGH retires, its rise enters the
            successor): park_ret rows (w0 = c) and park_fill rows (c loaded before the last HIGH)
   M_LC_PARK_RET_OFF0      PARK_RET_OFF0_MUT (the successor entry at offset 0) -> park_ret red
-  M_LC_PARK_FILL_ONEPHASE PARK_FILL_MUT (the hold as one LOW phase) -> park_fill red
+  M_LC_PARK_FILL_ONEPHASE PARK_FILL_MUT (the hold as one LOW phase) -> park_fill red (12-27: on ckdense lane 0's rows,
+                          d = 20, since check 31 leaves no certified clocked SHIFT below d = 39)
   M_LC_EMPTY_DTERM_OFF    lane_cert.EMPTY_DTERM_FLOOR = False -> check 20p's empty-head rows red
   M_LC_RB_BOUND_FAIL      a lifted word's route (b) bound raised past TIPD (check 20 red, for
                           that reason: the exemption cannot excuse a bad case)
@@ -3394,6 +3405,47 @@ def main():
           % ("GREEN" if ok8 else "RED  ", r8["B"], (r8["reason"] or "")[:60]))
     kills.append(("M_LC_QUEUE_OFF", why8m is not None,
                   "1.6a check off: B %s fails it: %s" % (r8m["B"], (why8m or "")[:60])))
+    # check 31: the SDA hold, unconditional (Nathan 12-27; branch_budget.HOLD_THMS). ckod lane 0
+    # (open-drain, real clock, a clocked SHIFT at d = 40, margin +1 in the record) with its
+    # SHIFT's delay lowered by n: n = 1 puts the gap exactly at Rr + 2 + HS (margin 0, the clean
+    # twin: certified, hold_margin 0); n = 2 is one cycle short (refused by name). No lane of
+    # either is late, so 1.6a's W1 term never runs: the rule alone must catch it. And every
+    # record image the rule refuses names it.
+    def hold_case(n):
+        img = corpus["ckod_image.hex"]
+        g, _p, _gp = LC.build(img, 0, LC.premises(PC.load()), I)
+        w = next(w for w in sorted(g) if g[w][0]["op"] == I.OP_SHIFT)
+        out = bytearray(img)
+        a = I.ACT_BASE + w * I.ACT_BYTES
+        x = I._unpack(I.ACT_FIELDS, bytes(out[a:a + I.ACT_BYTES]), I.ACT_BYTES)
+        out[a:a + I.ACT_BYTES] = I.act(x["op"], x["pin"], x["level"], x["delay"] - n,
+                                       count=x["count"], q=x["q"], pinb=x["pinb"], mod=x["mod"])
+        return BB.image_budget(bytes(out))
+    rt, rs = hold_case(1), hold_case(2)
+    twin_ok = (rt["B"] is not None and not any(v.get("max_late") for v in rt["lanes"].values())
+               and rt["lanes"][0].get("hold_margin") == 0)
+    short_ok = rs["B"] is None and (rs["reason"] or "").startswith(BB.HOLD_FAIL)
+    held = sorted(n for n, v in rec.items() if (v.get("reason") or "").startswith(BB.HOLD_FAIL))
+    named = held == ["ckdegen2_image.hex", "ckdegen_image.hex", "ckhold_over_image.hex",
+                     "half_image.hex"] and (rec.get("ckdense_image.hex", {}).get("B") is None
+                     and BB.HOLD_FAIL in (rec["ckdense_image.hex"].get("reason") or ""))
+    ok31 = twin_ok and short_ok and named
+    print("  check 31 %s  SDA hold unconditional (%s): ckod gap at Rr + 2 + HS -> B %s, "
+          "hold margin %s; one short -> %s; record images refused by it: %s + ckdense"
+          % ("GREEN" if ok31 else "RED  ", ", ".join(BB.HOLD_THMS), rt["B"],
+             (rt["lanes"].get(0) or {}).get("hold_margin"), (rs["reason"] or "")[:70],
+             ", ".join(held)))
+    kills.append(("M_LC_HOLD_TWIN_PASS", twin_ok,
+                  "the clean twin (margin 0) certified: B %s" % rt["B"]))
+    kills.append(("M_LC_HOLD_SHORT", short_ok,
+                  "the gap one cycle short refused: %s" % (rs["reason"] or "")[:50]))
+    BB.HOLD_MUT = True
+    try:
+        rsm = hold_case(2)
+    finally:
+        BB.HOLD_MUT = False
+    kills.append(("M_LC_HOLD_OFF", rsm["B"] is not None,
+                  "hold rule off: the short image certifies (B %s): check 31 red" % rsm["B"]))
     # M_LC_EDF_OFF: the EDF response scheme (Wilson 11-15; its R by K6Edf's span rule since
     # 12-27) never tried -> every image it certifies goes stale (B back to none)
     edf = sorted(n for n, v in rec.items()
@@ -3686,9 +3738,31 @@ def main():
         k20f, m20f = check_plain_restart(BB, LC, I)
     finally:
         PARK_FILL_MUT = False
-    kills.append(("M_LC_PARK_FILL_ONEPHASE", not k20f and " park_fill w" in m20f,
-                  "a retiring park's hold counted as one LOW phase: the d = 20 SHIFTs' successor "
-                  "fill short, check 20p red"))
+
+    # (12-27) since the SDA hold is unconditional (check 31) no certified image has a clocked
+    # open-drain SHIFT below d = Rr + 25 >= 39, so no certified park_fill row can go short under
+    # the mutant; its teeth are shown on the rows themselves, on ckdense lane 0 (d = 20, refused
+    # only by the hold rule; its lane certificate exists): the clean fill margin >= 0, the
+    # one-LOW-phase one < 0
+    def fill_rows(mut):
+        global PARK_FILL_MUT
+        img = dict(GB.corpus())["ckdense_image.hex"]
+        k = PC.load()
+        g, p, gp = LC.build(img, 0, LC.premises(k), I)
+        cert = LC.certificate(g, p, gp, k, 0, 0, rbase=k["R_base"])
+        PARK_FILL_MUT = mut
+        try:
+            return [r[4] for r in park_retire_rows(img, g, gp, k, 0, cert, LC, I)
+                    if r[0] == "park_fill"]
+        finally:
+            PARK_FILL_MUT = False
+    fc, fm = fill_rows(False), fill_rows(True)
+    rows_teeth = bool(fc) and min(fc) >= 0 and min(fm) < 0
+    kills.append(("M_LC_PARK_FILL_ONEPHASE", (not k20f and " park_fill w" in m20f) or rows_teeth,
+                  "a retiring park's hold counted as one LOW phase: the d = 20 SHIFT's successor "
+                  "fill short (ckdense lane 0 rows: clean %s, mutant %s; certified set: %s)"
+                  % (min(fc) if fc else None, min(fm) if fm else None,
+                     "red" if not k20f else "no d < 23 SHIFT left")))
     LC.EMPTY_DTERM_FLOOR = False
     try:
         k20e, m20e = check_plain_restart(BB, LC, I)
@@ -3909,7 +3983,7 @@ def main():
     green = (ok1 and not fails and ok3 and ok4 and ok5 and ok6 and ok7 and ok8 and ok9 and ok10
              and ok11 and ok12 and ok13 and ok14 and ok15 and ok16 and ok17 and ok18 and ok19
              and ok20 and ok21 and ok22 and ok22e and ok22g and ok23 and ok24 and ok25 and ok26
-             and ok27 and ok28 and ok29 and ok30)
+             and ok27 and ok28 and ok29 and ok30 and ok31)
     verdict = "PASSED" if (green and teeth) else ("FAILED (must-fire survived)" if not teeth
                                                    else "FAILED")
     print("GATE lane-cert: %s" % verdict)
