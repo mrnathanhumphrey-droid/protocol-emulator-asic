@@ -10,7 +10,7 @@ import rp2
 from machine import Pin
 
 PIO0_BASE, TXF0 = 0x50200000, 0x010
-HZ = 10_000_000                             # 100 ns a PIO cycle: the 150 MHz clock over a whole 15
+HZ = 10_000_000                             # clock-ok: the Pico's own PIO rate, not the chip's clock; 100 ns a PIO cycle: the 150 MHz clock over a whole 15
 
 
 @rp2.asm_pio(set_init=(rp2.PIO.IN_LOW, rp2.PIO.IN_LOW))

@@ -19,7 +19,15 @@ Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 M
   own step whose hardware premises are each checked by a planted fault.
 - **It can learn a protocol.** It records an unknown bus, measures its timing and
   speaks it back. On the bench it learned an LED strip's protocol from the wire
-  and reproduced it bit for bit.
+  and reproduced it bit for bit. In a blind test with the rules fixed in advance,
+  a Pico 2 drew random signals and kept the answers sealed: 37 of 40 right in
+  round 1 and, after the listener was improved, 40 of 40 on new signals in round 2,
+  with no wrong claim in either ([rules and limits](docs/dev/BLIND_FREEZE_2.md)).
+- **It holds a conversation.** The chip answers a Windows PC's Ethernet pings
+  through an ordinary switch; the PC works out each reply's bytes, the chip
+  captures the request and builds and sends the frame. One program also runs SPI,
+  I²C, UART and a servo at the same time, with the servo steered by a byte the
+  chip has just read from memory.
 
 ## What it runs
 
