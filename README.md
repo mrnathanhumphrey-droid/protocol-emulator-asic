@@ -8,36 +8,35 @@ Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 M
 ## What sets it apart
 
 - **Tested against real hardware.** The locked design runs on an FPGA at its own
-  60 MHz clock and talks to real devices: a PC network card, a Windows USB host,
-  a CAN bus, a drone ESC, a stage light, flash and FRAM chips. Most runs are judged
-  a second time from a logic-analyser capture, by a tool that ignores the chip's
-  own verdict.
-- **Bounded timing.** Up to five protocols share one engine. Each has a worst-case
-  response time from an independent real-time analysis library, and Lean 4 proves
-  per-program timing bounds for programs the assembler certifies: on a model of
-  the engine, and for programs with no clock-stretch park, on a model of the RTL's
-  own step whose hardware premises are each checked by a planted fault.
-- **It can learn a protocol.** It records an unknown bus, measures its timing and
-  speaks it back. On the bench it learned an LED strip's protocol from the wire
-  and reproduced it bit for bit. In a blind test with the rules fixed in advance,
-  a Pico 2 drew random signals and kept the answers sealed: 37 of 40 right in
-  round 1 and, after the listener was improved, 40 of 40 on new signals in round 2,
-  with no wrong claim in either ([rules and limits](docs/dev/BLIND_FREEZE_2.md)).
-- **It holds a conversation.** The chip answers a Windows PC's Ethernet pings
-  through an ordinary switch; the PC works out each reply's bytes, the chip
-  captures the request and builds and sends the frame. One program also runs SPI,
-  I²C, UART and a servo at the same time, with the servo steered by a byte the
-  chip has just read from memory.
+  60 MHz clock and talks to real devices. Most runs are judged a second time from
+  a logic-analyser capture, by a tool that ignores the chip's own verdict.
+- **Learns a protocol from the wire.** It records an unknown bus, measures its
+  timing and speaks it back.
+- **Runs several protocols at once, with bounded timing.** Up to five share one
+  engine. An independent real-time analysis library gives the worst-case response
+  time of each of the five rated lanes, and Lean 4 proves per-program timing
+  bounds ([what is proved, and on which model](docs/VERIFICATION.md)).
+- **Shows its failures.** Failed runs stay in the bench records beside the passes.
+
+## Highlights from the bench
+
+| Test | Result |
+|---|---|
+| Naming unknown signals, blind | A Pico 2 draws a random signal and seals the answer. The chip listens, the PC names the signal from the chip's captures, and the chip plays it back. Round 1: 37 of 40. Round 2, on new signals after the listener was improved: 40 of 40. No wrong claim in either. [Rules and limits](docs/dev/BLIND_FREEZE_2.md) |
+| Two-way Ethernet | The chip answers a Windows PC's pings through an ordinary switch: 47 of 48 requests (44 of 45 pings, all 3 ARP); the PC works out each reply's bytes. [Notes](fpga/bench/switchboard/records/eth_ping_2026-12-27_NOTES.md) |
+| Four protocols in one program | SPI flash, I²C memory, UART and a servo together, the servo steered by a byte the chip has just read. [Notes](fpga/bench/switchboard/records/four_2026-12-27_NOTES.md) |
+| USB keyboard | Windows enumerates the chip as a keyboard, and it types |
+| Drone motor controller | A real ESC arms on the chip's DShot600 frames |
 
 ## What it runs
 
 Every protocol below has run on the FPGA bench against a real part or a Pico 2
-peer, judged from a logic-analyser capture.
+peer.
 
 | | On real hardware |
 |---|---|
 | Serial | UART (to 230,400 baud), SPI master and target (target in all four modes), I²C, SMBus, 1-Wire, RS-485 |
-| Bus and network | CAN receive with ACK, USB low-speed keyboard (Windows enumerates it and it types), 10BASE-T, MDIO |
+| Bus and network | CAN receive with ACK, USB low-speed device, 10BASE-T Ethernet, MDIO |
 | Audio, light, motor | I²S, DMX512, WS2812, DShot600, servo PWM, NEC infrared |
 | Debug and other | JTAG, SWD, PS/2, IRIG-B, Manchester |
 
