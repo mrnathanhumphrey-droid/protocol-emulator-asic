@@ -53,6 +53,8 @@ every must-fire must turn its check red, or the gate is not testing what it says
   M_LC_HOLD_SHORT      the one-short image must be refused
   M_LC_HOLD_OFF        the rule switched off (branch_budget.HOLD_MUT) -> the one-short image
                        certifies (check 31 red)
+  M_LC_HOLD_REFUSED_OFF  a word the RTL refuses (ck_refuse) counted as loading
+                       (branch_budget.HOLD_REFUSED_MUT) -> ckdegen / ckdegen2 refused (red)
   M_LC_EDF_OFF      the EDF response scheme (K6Edf.closeA_joint_rel_edf) never tried -> every
                     image it certifies loses its B (check 5 red)
   THE ARMING PREMISE (Wilson 11-14 ruling 1): a handshake copy's arm_sop moved late by raising
@@ -3426,10 +3428,15 @@ def main():
                and rt["lanes"][0].get("hold_margin") == 0)
     short_ok = rs["B"] is None and (rs["reason"] or "").startswith(BB.HOLD_FAIL)
     held = sorted(n for n, v in rec.items() if (v.get("reason") or "").startswith(BB.HOLD_FAIL))
-    named = held == ["ckdegen2_image.hex", "ckdegen_image.hex", "ckhold_over_image.hex",
-                     "half_image.hex"] and (rec.get("ckdense_image.hex", {}).get("B") is None
-                     and BB.HOLD_FAIL in (rec["ckdense_image.hex"].get("reason") or ""))
-    ok31 = twin_ok and short_ok and named
+    named = held == ["ckhold_over_image.hex", "half_image.hex"] and (
+        rec.get("ckdense_image.hex", {}).get("B") is None
+        and BB.HOLD_FAIL in (rec["ckdense_image.hex"].get("reason") or ""))
+    # a word the RTL refuses (ck_refuse: ckdegen's clocked SHIFTIN with no bits, ckdegen2's
+    # clocked SHIFT whose count wraps) halts the engine before it drives: it loads no hold, so
+    # those two images keep their certificate; with the refusal ignored they leave it
+    degen = ("ckdegen_image.hex", "ckdegen2_image.hex")
+    degen_ok = all(rec.get(n, {}).get("B") is not None for n in degen)
+    ok31 = twin_ok and short_ok and named and degen_ok
     print("  check 31 %s  SDA hold unconditional (%s): ckod gap at Rr + 2 + HS -> B %s, "
           "hold margin %s; one short -> %s; record images refused by it: %s + ckdense"
           % ("GREEN" if ok31 else "RED  ", ", ".join(BB.HOLD_THMS), rt["B"],
@@ -3446,6 +3453,14 @@ def main():
         BB.HOLD_MUT = False
     kills.append(("M_LC_HOLD_OFF", rsm["B"] is not None,
                   "hold rule off: the short image certifies (B %s): check 31 red" % rsm["B"]))
+    BB.HOLD_REFUSED_MUT = True
+    try:
+        rdm = [n for n in degen if BB.image_budget(corpus[n])["B"] is not None]
+    finally:
+        BB.HOLD_REFUSED_MUT = False
+    kills.append(("M_LC_HOLD_REFUSED_OFF", not rdm,
+                  "the RTL's refusal ignored: ckdegen / ckdegen2 refused by the hold rule "
+                  "(still certified: %s)" % (", ".join(rdm) or "none")))
     # M_LC_EDF_OFF: the EDF response scheme (Wilson 11-15; its R by K6Edf's span rule since
     # 12-27) never tried -> every image it certifies goes stale (B back to none)
     edf = sorted(n for n, v in rec.items()

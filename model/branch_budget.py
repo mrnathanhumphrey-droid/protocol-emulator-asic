@@ -734,6 +734,8 @@ def r_rule(g, I, scheme):
 #: its LOW phase only (`ck_is_low` / `~ck_is_high`), whose release gap is the word's price (the
 #: HIGH phase's halved gap follows a dispatch that loads nothing); an unclocked SHIFT, SHIFTI,
 #: SHIFTIN or READBIT is counted as loading at EVERY dispatch (it loads when it drives SDA).
+#: A word the RTL REFUSES (`ck_refuse`: a clocked action with no bits, or a delay <= SDA_HOLD)
+#: loads nothing: the refusal stops the whole engine before it drives (hold_refused).
 HOLD_THMS = ("HoldInv.hold_invisible", "HoldInv.gap_rule_chip")
 #: must-fire switch (gate_lane_cert M_LC_HOLD_OFF): the hold rule not applied
 HOLD_MUT = False
@@ -755,7 +757,37 @@ def hold_loaders(g, h, I):
     if h["mode"] != 0 or h["clkpin"] >= I.N_PINS:
         return {}
     ops = (I.OP_SHIFT, I.OP_SHIFTIN, I.OP_READBIT, I.OP_SHIFTI)
-    return {w: x["op"] for w, (x, _s) in g.items() if x["op"] in ops}
+    return {w: x["op"] for w, (x, _s) in g.items()
+            if x["op"] in ops and (HOLD_REFUSED_MUT or not hold_refused(x, I))}
+
+
+#: must-fire switch (gate_lane_cert M_LC_HOLD_REFUSED_OFF): a word the RTL refuses still counted
+#: as loading
+HOLD_REFUSED_MUT = False
+
+
+def hold_refused(x, I):
+    """True for a word the RTL REFUSES before it can drive (pe_engine.v `ck_refuse = ck_degen |
+    ck_holdviol`, the head of the SHIFT and SHIFTIN / READBIT chains, `if (pin_real &&
+    !ck_refuse)`): `hold_ld` is raised only inside those chains, and the refusal sets the
+    engine-wide `config_err`, which stops every later dispatch -- so a refused word never loads a
+    hold. Read from the RTL:
+      ck_degen    a clocked action (real clock, level 1, SHIFT / SHIFTIN) with no bits:
+                  ck_nbits = count + 1 for SHIFT (count 15 wraps to 0 in BPW bits), count for
+                  SHIFTIN;
+      ck_holdviol a clocked action, or an unclocked SHIFT on a real clock (`uc_hold`), on an
+                  open-drain lane whose delay is <= SDA_HOLD.
+    The caller has already required an open-drain lane with a real clock pin."""
+    import hold_bound
+    bpw = 1 << 4
+    clocked = x["level"] == 1 and x["op"] in (I.OP_SHIFT, I.OP_SHIFTIN)
+    if clocked:
+        nb = (x["count"] + 1) % bpw if x["op"] == I.OP_SHIFT else x["count"] % bpw
+        if nb == 0:
+            return True
+    if (clocked or (x["op"] == I.OP_SHIFT and x["level"] != 1)) and x["delay"] <= hold_bound.bound():
+        return True
+    return False
 
 
 def hold_margins(img, graphs, rr_max, I):

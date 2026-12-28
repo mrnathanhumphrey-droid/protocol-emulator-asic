@@ -890,28 +890,80 @@
     "ckdegen2_image.hex": {
       "sha": "7f9045dbb9f88d94420e16d0ccb1a09b7c1c9c9689956112c28fa90c8878eb6f",
       "branch_lanes": [],
-      "B": null,
-      "reason": "SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19); EDF response bounds: SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19)",
+      "B": 0,
+      "reason": "certified",
       "cert": {
-        "status": "uncertified",
-        "reason": "A2: SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19); EDF response bounds: SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19)",
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
         "d_min": 20,
         "J": 1
       },
-      "lanes": {}
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
     },
     "ckdegen_image.hex": {
       "sha": "880ace51347f1a8b240c3525a945cdcbdbedc2cd97a72357e020796065bc3af0",
       "branch_lanes": [],
-      "B": null,
-      "reason": "SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19); EDF response bounds: SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19)",
+      "B": 0,
+      "reason": "certified",
       "cert": {
-        "status": "uncertified",
-        "reason": "A2: SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19); EDF response bounds: SDA hold gates a pick (HoldInv.hold_invisible's hgap fails; gap rule HoldInv.gap_rule_chip): lane 0 w0 release gap 20 < Rr 14 + 2 + HS 23 (margin -19)",
+        "status": "certified",
+        "reason": "pe_asm.compute_j",
         "d_min": 20,
         "J": 1
       },
-      "lanes": {}
+      "lanes": {
+        "0": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 14
+        },
+        "1": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "2": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "3": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        },
+        "4": {
+          "max_late": 0,
+          "max_late_pin": 0,
+          "R": 17
+        }
+      }
     },
     "ckdense_image.hex": {
       "sha": "72384368cf1e0c280108544d062d43307ab985317d466d5bd2799b44787e0c20",

@@ -178,13 +178,15 @@ inflated arrival counts `⌈(t + J_j)/T_j⌉` for every interfering lane.
 - **Per-program certificates.** The assembler computes each program's minimum
   action spacing and jitter, and `model/lane_cert.py` gives each lane a
   response bound; `model/gate_lane_cert.py` checks every program the assembler
-  certifies (88), each under its own certificate. Every program with an
+  certifies (90), each under its own certificate. Every program with an
   open-drain clocked lane is also held to the SDA-hold gap rule, whether or
   not any lane is late: each release gap after a hold-loading dispatch must be
   at least the lane's response bound + 2 + the hold (23 cycles), so the hold
   never gates a pick (Lean `HoldInv.hold_invisible`, `HoldInv.gap_rule_chip`).
-  Five stress images fail it and are not certified: `ckdense`, `ckhold_over`,
-  `half_image`, `ckdegen`, `ckdegen2`.
+  A word the chip refuses (a clocked action with no bits, or a delay at or
+  below the hold) stops the engine before it drives, so it loads no hold.
+  Three stress images fail the rule and are not certified: `ckdense`,
+  `ckhold_over`, `half_image`.
 - The analysis suite runs <!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates green at 60 MHz, recorded against
   commit <!--claim:a2.commit-->d4526960<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
   was 0e94f47a, and the record is re-bound whenever its inputs move).
@@ -255,7 +257,7 @@ without Lean.
   `native_decide`, no Mathlib. CI checks each published theorem's exact premise
   list (`model/gate_lean_build.py`).
 - The certificate's numbers are checked against the theorems' numeric premises
-  on all 88 programs the assembler certifies (`gate_lane_cert` check 13r): the
+  on all 90 programs the assembler certifies (`gate_lane_cert` check 13r): the
   window-scheme closure, the EDF closure (`K6Edf`), the grid route on K6
   (`K6Grid`, two programs) and the gap up to the next job's lateness
   (`K6GapL`, the five SPI-target programs) -- each on K6's armed run.
