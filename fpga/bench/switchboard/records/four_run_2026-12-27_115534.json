@@ -1,0 +1,1136 @@
+{
+ "mode": "run",
+ "want": null,
+ "when": "2026-12-27T11:55:34",
+ "provenance": {
+  "bench": {
+   "commit": "eaa70220b73c53698d3c8a86487b9b501ffc6156",
+   "branch": "a2/four",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a"
+ },
+ "runs": [
+  {
+   "sent": [
+    [
+     "61d658",
+     "L"
+    ],
+    [
+     "24e509",
+     "L"
+    ],
+    [
+     "ca7105",
+     "L"
+    ],
+    [
+     "59711d",
+     "L"
+    ],
+    [
+     "880dc8",
+     "L"
+    ],
+    [
+     "d31628",
+     "L"
+    ],
+    [
+     "caf0ad",
+     "L"
+    ],
+    [
+     "a2c25c",
+     "R"
+    ],
+    [
+     "d6f0f1",
+     "L"
+    ],
+    [
+     "4f8a4f",
+     "R"
+    ],
+    [
+     "b0b15a",
+     "R"
+    ],
+    [
+     "59ec21",
+     "L"
+    ],
+    [
+     "95bd7d",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a0408000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 2: the PC's memory bytes are fdfdfdfd",
+    "frame 3: the PC sees a missing acknowledge: faf4e8d0a0408000000001",
+    "frame 3: the PC's memory bytes are fdfdfdfd",
+    "frame 4: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 7: the PC's memory bytes are fdfdfdfd",
+    "frame 8: the PC sees a missing acknowledge: faf4e8d0a040800103070e",
+    "frame 8: the PC's memory bytes are bf000000",
+    "frame 9: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "c20b64",
+     "L"
+    ],
+    [
+     "ed215f",
+     "R"
+    ],
+    [
+     "a5725d",
+     "L"
+    ],
+    [
+     "3a7755",
+     "L"
+    ],
+    [
+     "2be768",
+     "R"
+    ],
+    [
+     "edf464",
+     "R"
+    ],
+    [
+     "6cd168",
+     "R"
+    ],
+    [
+     "840adc",
+     "L"
+    ],
+    [
+     "e8ec60",
+     "R"
+    ],
+    [
+     "878369",
+     "L"
+    ],
+    [
+     "e7b22a",
+     "R"
+    ],
+    [
+     "4b475e",
+     "L"
+    ],
+    [
+     "17c9c7",
+     "R"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fffffffffffffffffffffebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070e",
+    "frame 0: the PC's memory bytes are bf000000",
+    "frame 1: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fffffffffffffffffffffe",
+    "frame 5: the PC's memory bytes are bf000000",
+    "frame 6: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 8: the PC's memory bytes are ffffffff",
+    "frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "160316",
+     "R"
+    ],
+    [
+     "32a31e",
+     "R"
+    ],
+    [
+     "ad2303",
+     "L"
+    ],
+    [
+     "8e9a53",
+     "R"
+    ],
+    [
+     "20064a",
+     "L"
+    ],
+    [
+     "aa7d92",
+     "R"
+    ],
+    [
+     "4a1d01",
+     "L"
+    ],
+    [
+     "6bb516",
+     "L"
+    ],
+    [
+     "d4a5ac",
+     "R"
+    ],
+    [
+     "00f5e4",
+     "R"
+    ],
+    [
+     "c4dac5",
+     "R"
+    ],
+    [
+     "20ca51",
+     "L"
+    ],
+    [
+     "6c4e27",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 8: the PC's memory bytes are ffffffff",
+    "frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "fb466c",
+     "L"
+    ],
+    [
+     "229035",
+     "L"
+    ],
+    [
+     "2ea151",
+     "L"
+    ],
+    [
+     "2a13f0",
+     "L"
+    ],
+    [
+     "4985ae",
+     "L"
+    ],
+    [
+     "c8a8be",
+     "R"
+    ],
+    [
+     "2329ef",
+     "R"
+    ],
+    [
+     "e339c0",
+     "L"
+    ],
+    [
+     "055d6e",
+     "L"
+    ],
+    [
+     "34b6ec",
+     "R"
+    ],
+    [
+     "cd65a2",
+     "R"
+    ],
+    [
+     "3eb8d3",
+     "L"
+    ],
+    [
+     "d4f09b",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+    "frame 3: the PC's memory bytes are bf000000",
+    "frame 4: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 7: the PC's memory bytes are fdfdfdfd",
+    "frame 8: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 8: the PC's memory bytes are ffffffff",
+    "frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "445989",
+     "R"
+    ],
+    [
+     "877f5f",
+     "L"
+    ],
+    [
+     "6fb902",
+     "L"
+    ],
+    [
+     "25176b",
+     "R"
+    ],
+    [
+     "7fcfb5",
+     "R"
+    ],
+    [
+     "2c585b",
+     "R"
+    ],
+    [
+     "9bcaf9",
+     "R"
+    ],
+    [
+     "771faa",
+     "R"
+    ],
+    [
+     "631fa7",
+     "L"
+    ],
+    [
+     "e691f1",
+     "L"
+    ],
+    [
+     "5b4db8",
+     "L"
+    ],
+    [
+     "33d01a",
+     "R"
+    ],
+    [
+     "cbfcff",
+     "R"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 8: the PC's memory bytes are ffffffff",
+    "frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "3500fa",
+     "R"
+    ],
+    [
+     "ea4d25",
+     "L"
+    ],
+    [
+     "9fdebd",
+     "R"
+    ],
+    [
+     "5811a5",
+     "L"
+    ],
+    [
+     "8b5e17",
+     "L"
+    ],
+    [
+     "43b493",
+     "L"
+    ],
+    [
+     "460812",
+     "R"
+    ],
+    [
+     "802fd0",
+     "L"
+    ],
+    [
+     "6ef29a",
+     "L"
+    ],
+    [
+     "6b0f62",
+     "R"
+    ],
+    [
+     "fc4cec",
+     "R"
+    ],
+    [
+     "2bcbac",
+     "R"
+    ],
+    [
+     "1d4894",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 8: the PC's memory bytes are fdfdfdfd",
+    "frame 9: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 10: the PC's memory bytes are fdfdfdfd",
+    "frame 11: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "00edc7",
+     "L"
+    ],
+    [
+     "3596c6",
+     "L"
+    ],
+    [
+     "41d8eb",
+     "R"
+    ],
+    [
+     "61faf4",
+     "R"
+    ],
+    [
+     "715fb9",
+     "L"
+    ],
+    [
+     "0a5565",
+     "L"
+    ],
+    [
+     "ba9b6c",
+     "R"
+    ],
+    [
+     "bac7d6",
+     "L"
+    ],
+    [
+     "202472",
+     "L"
+    ],
+    [
+     "56306f",
+     "R"
+    ],
+    [
+     "7b627e",
+     "L"
+    ],
+    [
+     "7dc47a",
+     "R"
+    ],
+    [
+     "3465c6",
+     "R"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfd",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+    "frame 1: the PC's memory bytes are bf000000",
+    "frame 2: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 5: the PC's memory bytes are fdfdfdfd",
+    "frame 6: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 8: the PC's memory bytes are ffffffff",
+    "frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 12: the PC's memory bytes are fdfdfdfd"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "2f1569",
+     "L"
+    ],
+    [
+     "dc9ef2",
+     "R"
+    ],
+    [
+     "d487b2",
+     "L"
+    ],
+    [
+     "3b3565",
+     "L"
+    ],
+    [
+     "d6ceb6",
+     "L"
+    ],
+    [
+     "debf2b",
+     "R"
+    ],
+    [
+     "6da601",
+     "L"
+    ],
+    [
+     "4d8d44",
+     "R"
+    ],
+    [
+     "8c7625",
+     "R"
+    ],
+    [
+     "0c9997",
+     "R"
+    ],
+    [
+     "48c43e",
+     "L"
+    ],
+    [
+     "8bcf8a",
+     "R"
+    ],
+    [
+     "f8b9c7",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fffffffffffffffffffffebf000000ef4018ef4018000000000000000103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 2: the PC's memory bytes are fdfdfdfd",
+    "frame 3: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fffffffffffffffffffffe",
+    "frame 8: the PC's memory bytes are bf000000",
+    "frame 9: the PC sees a missing acknowledge: 000000000000000103070e",
+    "frame 9: the PC's memory bytes are bf000000",
+    "frame 10: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "dc1239",
+     "L"
+    ],
+    [
+     "9d25ae",
+     "L"
+    ],
+    [
+     "28a5ae",
+     "L"
+    ],
+    [
+     "ca2050",
+     "R"
+    ],
+    [
+     "2c4f53",
+     "R"
+    ],
+    [
+     "d9a234",
+     "R"
+    ],
+    [
+     "1f54bf",
+     "L"
+    ],
+    [
+     "005043",
+     "L"
+    ],
+    [
+     "83f720",
+     "R"
+    ],
+    [
+     "638df0",
+     "L"
+    ],
+    [
+     "acbb49",
+     "L"
+    ],
+    [
+     "aa44c9",
+     "R"
+    ],
+    [
+     "91655e",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070ebf000000ef4018ef4018000000000000000103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+    "frame 3: the PC's memory bytes are bf000000",
+    "frame 4: the PC sees a missing acknowledge: 000000000000000103070e",
+    "frame 4: the PC's memory bytes are bf000000",
+    "frame 5: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 8: the PC's memory bytes are ffffffff",
+    "frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 10: the PC's memory bytes are ffffffff",
+    "frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "e93bfe",
+     "L"
+    ],
+    [
+     "b387fb",
+     "L"
+    ],
+    [
+     "7098ba",
+     "R"
+    ],
+    [
+     "5c56b0",
+     "R"
+    ],
+    [
+     "4fbde5",
+     "L"
+    ],
+    [
+     "94a37a",
+     "R"
+    ],
+    [
+     "84fd68",
+     "L"
+    ],
+    [
+     "974883",
+     "R"
+    ],
+    [
+     "984b1c",
+     "R"
+    ],
+    [
+     "f54a71",
+     "L"
+    ],
+    [
+     "8868ed",
+     "R"
+    ],
+    [
+     "dc9994",
+     "L"
+    ],
+    [
+     "c9fa93",
+     "L"
+    ]
+   ],
+   "pc": "ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffffef4018ef4018fefcf8f0e0c0800103070ebf000000ef4018ef4018000000000000000103070fffffffffef4018ef4018fefcf8f0e0c08000000001fdfdfdfdef4018ef4018faf4e8d0a040800103070fffffffffef4018ef4018fefcf8f0e0c0800103070fffffffff",
+   "problems": [
+    "frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 0: the PC's memory bytes are ffffffff",
+    "frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 1: the PC's memory bytes are ffffffff",
+    "frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 2: the PC's memory bytes are ffffffff",
+    "frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 3: the PC's memory bytes are ffffffff",
+    "frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 4: the PC's memory bytes are ffffffff",
+    "frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 5: the PC's memory bytes are ffffffff",
+    "frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 6: the PC's memory bytes are ffffffff",
+    "frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 7: the PC's memory bytes are ffffffff",
+    "frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+    "frame 8: the PC's memory bytes are bf000000",
+    "frame 9: the PC sees a missing acknowledge: 000000000000000103070f",
+    "frame 9: the PC's memory bytes are ffffffff",
+    "frame 10: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+    "frame 10: the PC's memory bytes are fdfdfdfd",
+    "frame 11: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+    "frame 11: the PC's memory bytes are ffffffff",
+    "frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+    "frame 12: the PC's memory bytes are ffffffff"
+   ]
+  }
+ ],
+ "problems": [
+  "run 0: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 0: frame 0: the PC's memory bytes are ffffffff",
+  "run 0: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 0: frame 1: the PC's memory bytes are ffffffff",
+  "run 0: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 0: frame 2: the PC's memory bytes are fdfdfdfd",
+  "run 0: frame 3: the PC sees a missing acknowledge: faf4e8d0a0408000000001",
+  "run 0: frame 3: the PC's memory bytes are fdfdfdfd",
+  "run 0: frame 4: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 0: frame 4: the PC's memory bytes are ffffffff",
+  "run 0: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 0: frame 5: the PC's memory bytes are ffffffff",
+  "run 0: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 0: frame 6: the PC's memory bytes are ffffffff",
+  "run 0: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 0: frame 7: the PC's memory bytes are fdfdfdfd",
+  "run 0: frame 8: the PC sees a missing acknowledge: faf4e8d0a040800103070e",
+  "run 0: frame 8: the PC's memory bytes are bf000000",
+  "run 0: frame 9: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 0: frame 9: the PC's memory bytes are ffffffff",
+  "run 0: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 0: frame 10: the PC's memory bytes are ffffffff",
+  "run 0: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 0: frame 11: the PC's memory bytes are ffffffff",
+  "run 0: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 0: frame 12: the PC's memory bytes are ffffffff",
+  "run 1: frame 0: the PC sees a missing acknowledge: 000000000000000103070e",
+  "run 1: frame 0: the PC's memory bytes are bf000000",
+  "run 1: frame 1: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 1: frame 1: the PC's memory bytes are ffffffff",
+  "run 1: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 2: the PC's memory bytes are ffffffff",
+  "run 1: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 3: the PC's memory bytes are ffffffff",
+  "run 1: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 4: the PC's memory bytes are ffffffff",
+  "run 1: frame 5: the PC sees a missing acknowledge: fffffffffffffffffffffe",
+  "run 1: frame 5: the PC's memory bytes are bf000000",
+  "run 1: frame 6: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 1: frame 6: the PC's memory bytes are ffffffff",
+  "run 1: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 7: the PC's memory bytes are ffffffff",
+  "run 1: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 8: the PC's memory bytes are ffffffff",
+  "run 1: frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 9: the PC's memory bytes are ffffffff",
+  "run 1: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 10: the PC's memory bytes are ffffffff",
+  "run 1: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 11: the PC's memory bytes are ffffffff",
+  "run 1: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 1: frame 12: the PC's memory bytes are ffffffff",
+  "run 2: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 2: frame 0: the PC's memory bytes are ffffffff",
+  "run 2: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 1: the PC's memory bytes are ffffffff",
+  "run 2: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 2: the PC's memory bytes are ffffffff",
+  "run 2: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 3: the PC's memory bytes are ffffffff",
+  "run 2: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 4: the PC's memory bytes are ffffffff",
+  "run 2: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 5: the PC's memory bytes are ffffffff",
+  "run 2: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 6: the PC's memory bytes are ffffffff",
+  "run 2: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 7: the PC's memory bytes are ffffffff",
+  "run 2: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 8: the PC's memory bytes are ffffffff",
+  "run 2: frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 9: the PC's memory bytes are ffffffff",
+  "run 2: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 10: the PC's memory bytes are ffffffff",
+  "run 2: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 11: the PC's memory bytes are ffffffff",
+  "run 2: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 2: frame 12: the PC's memory bytes are ffffffff",
+  "run 3: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 3: frame 0: the PC's memory bytes are ffffffff",
+  "run 3: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 1: the PC's memory bytes are ffffffff",
+  "run 3: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 2: the PC's memory bytes are ffffffff",
+  "run 3: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+  "run 3: frame 3: the PC's memory bytes are bf000000",
+  "run 3: frame 4: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 3: frame 4: the PC's memory bytes are ffffffff",
+  "run 3: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 5: the PC's memory bytes are ffffffff",
+  "run 3: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 6: the PC's memory bytes are ffffffff",
+  "run 3: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 3: frame 7: the PC's memory bytes are fdfdfdfd",
+  "run 3: frame 8: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 3: frame 8: the PC's memory bytes are ffffffff",
+  "run 3: frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 9: the PC's memory bytes are ffffffff",
+  "run 3: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 10: the PC's memory bytes are ffffffff",
+  "run 3: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 11: the PC's memory bytes are ffffffff",
+  "run 3: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 3: frame 12: the PC's memory bytes are ffffffff",
+  "run 4: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 4: frame 0: the PC's memory bytes are ffffffff",
+  "run 4: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 1: the PC's memory bytes are ffffffff",
+  "run 4: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 2: the PC's memory bytes are ffffffff",
+  "run 4: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 3: the PC's memory bytes are ffffffff",
+  "run 4: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 4: the PC's memory bytes are ffffffff",
+  "run 4: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 5: the PC's memory bytes are ffffffff",
+  "run 4: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 6: the PC's memory bytes are ffffffff",
+  "run 4: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 7: the PC's memory bytes are ffffffff",
+  "run 4: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 8: the PC's memory bytes are ffffffff",
+  "run 4: frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 9: the PC's memory bytes are ffffffff",
+  "run 4: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 10: the PC's memory bytes are ffffffff",
+  "run 4: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 11: the PC's memory bytes are ffffffff",
+  "run 4: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 4: frame 12: the PC's memory bytes are ffffffff",
+  "run 5: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 5: frame 0: the PC's memory bytes are ffffffff",
+  "run 5: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 1: the PC's memory bytes are ffffffff",
+  "run 5: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 2: the PC's memory bytes are ffffffff",
+  "run 5: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 3: the PC's memory bytes are ffffffff",
+  "run 5: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 4: the PC's memory bytes are ffffffff",
+  "run 5: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 5: the PC's memory bytes are ffffffff",
+  "run 5: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 6: the PC's memory bytes are ffffffff",
+  "run 5: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 7: the PC's memory bytes are ffffffff",
+  "run 5: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 5: frame 8: the PC's memory bytes are fdfdfdfd",
+  "run 5: frame 9: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 5: frame 9: the PC's memory bytes are ffffffff",
+  "run 5: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 5: frame 10: the PC's memory bytes are fdfdfdfd",
+  "run 5: frame 11: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 5: frame 11: the PC's memory bytes are ffffffff",
+  "run 5: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 5: frame 12: the PC's memory bytes are ffffffff",
+  "run 6: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 6: frame 0: the PC's memory bytes are ffffffff",
+  "run 6: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+  "run 6: frame 1: the PC's memory bytes are bf000000",
+  "run 6: frame 2: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 6: frame 2: the PC's memory bytes are ffffffff",
+  "run 6: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 3: the PC's memory bytes are ffffffff",
+  "run 6: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 4: the PC's memory bytes are ffffffff",
+  "run 6: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 6: frame 5: the PC's memory bytes are fdfdfdfd",
+  "run 6: frame 6: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 6: frame 6: the PC's memory bytes are ffffffff",
+  "run 6: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 7: the PC's memory bytes are ffffffff",
+  "run 6: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 8: the PC's memory bytes are ffffffff",
+  "run 6: frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 9: the PC's memory bytes are ffffffff",
+  "run 6: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 10: the PC's memory bytes are ffffffff",
+  "run 6: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 6: frame 11: the PC's memory bytes are ffffffff",
+  "run 6: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 6: frame 12: the PC's memory bytes are fdfdfdfd",
+  "run 7: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 7: frame 0: the PC's memory bytes are ffffffff",
+  "run 7: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 1: the PC's memory bytes are ffffffff",
+  "run 7: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 7: frame 2: the PC's memory bytes are fdfdfdfd",
+  "run 7: frame 3: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 7: frame 3: the PC's memory bytes are ffffffff",
+  "run 7: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 4: the PC's memory bytes are ffffffff",
+  "run 7: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 5: the PC's memory bytes are ffffffff",
+  "run 7: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 6: the PC's memory bytes are ffffffff",
+  "run 7: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 7: the PC's memory bytes are ffffffff",
+  "run 7: frame 8: the PC sees a missing acknowledge: fffffffffffffffffffffe",
+  "run 7: frame 8: the PC's memory bytes are bf000000",
+  "run 7: frame 9: the PC sees a missing acknowledge: 000000000000000103070e",
+  "run 7: frame 9: the PC's memory bytes are bf000000",
+  "run 7: frame 10: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 7: frame 10: the PC's memory bytes are ffffffff",
+  "run 7: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 11: the PC's memory bytes are ffffffff",
+  "run 7: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 7: frame 12: the PC's memory bytes are ffffffff",
+  "run 8: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 8: frame 0: the PC's memory bytes are ffffffff",
+  "run 8: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 1: the PC's memory bytes are ffffffff",
+  "run 8: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 2: the PC's memory bytes are ffffffff",
+  "run 8: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+  "run 8: frame 3: the PC's memory bytes are bf000000",
+  "run 8: frame 4: the PC sees a missing acknowledge: 000000000000000103070e",
+  "run 8: frame 4: the PC's memory bytes are bf000000",
+  "run 8: frame 5: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 8: frame 5: the PC's memory bytes are ffffffff",
+  "run 8: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 6: the PC's memory bytes are ffffffff",
+  "run 8: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 7: the PC's memory bytes are ffffffff",
+  "run 8: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 8: the PC's memory bytes are ffffffff",
+  "run 8: frame 9: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 9: the PC's memory bytes are ffffffff",
+  "run 8: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 10: the PC's memory bytes are ffffffff",
+  "run 8: frame 11: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 11: the PC's memory bytes are ffffffff",
+  "run 8: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 8: frame 12: the PC's memory bytes are ffffffff",
+  "run 9: frame 0: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 9: frame 0: the PC's memory bytes are ffffffff",
+  "run 9: frame 1: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 1: the PC's memory bytes are ffffffff",
+  "run 9: frame 2: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 2: the PC's memory bytes are ffffffff",
+  "run 9: frame 3: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 3: the PC's memory bytes are ffffffff",
+  "run 9: frame 4: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 4: the PC's memory bytes are ffffffff",
+  "run 9: frame 5: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 5: the PC's memory bytes are ffffffff",
+  "run 9: frame 6: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 6: the PC's memory bytes are ffffffff",
+  "run 9: frame 7: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 7: the PC's memory bytes are ffffffff",
+  "run 9: frame 8: the PC sees a missing acknowledge: fefcf8f0e0c0800103070e",
+  "run 9: frame 8: the PC's memory bytes are bf000000",
+  "run 9: frame 9: the PC sees a missing acknowledge: 000000000000000103070f",
+  "run 9: frame 9: the PC's memory bytes are ffffffff",
+  "run 9: frame 10: the PC sees a missing acknowledge: fefcf8f0e0c08000000001",
+  "run 9: frame 10: the PC's memory bytes are fdfdfdfd",
+  "run 9: frame 11: the PC sees a missing acknowledge: faf4e8d0a040800103070f",
+  "run 9: frame 11: the PC's memory bytes are ffffffff",
+  "run 9: frame 12: the PC sees a missing acknowledge: fefcf8f0e0c0800103070f",
+  "run 9: frame 12: the PC's memory bytes are ffffffff"
+ ]
+}

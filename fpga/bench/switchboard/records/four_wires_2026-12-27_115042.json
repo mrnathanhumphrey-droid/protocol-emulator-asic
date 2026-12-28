@@ -1,0 +1,21 @@
+{
+ "mode": "wires",
+ "when": "2026-12-27T11:50:42",
+ "provenance": {
+  "bench": {
+   "commit": "eaa70220b73c53698d3c8a86487b9b501ffc6156",
+   "branch": "a2/four",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  }
+ },
+ "record": "four_capture_2026-12-27_115021.json",
+ "capture_sha256": "9e7637083198d2ca0e1692960d2f3226435f0a8b963c29ea1dbc1c6f01f0fc93",
+ "samples_a_second": 25000000.0,
+ "glitches_dropped": 27,
+ "frames": [],
+ "problems": [
+  "103 flash reads, want 26"
+ ]
+}

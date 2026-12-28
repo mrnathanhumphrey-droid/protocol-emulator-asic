@@ -1,0 +1,164 @@
+{
+ "mode": "wires",
+ "when": "2026-12-27T12:04:36",
+ "provenance": {
+  "bench": {
+   "commit": "eaa70220b73c53698d3c8a86487b9b501ffc6156",
+   "branch": "a2/four",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  }
+ },
+ "record": "four_capture_2026-12-27_115334.json",
+ "capture_sha256": "2fd4611b722f5c9e04639867a64d3a60425e264995b1ee7ebc4334ad9e26c160",
+ "samples_a_second": 25000000.0,
+ "glitches_dropped": 8,
+ "frames": [
+  {
+   "frame": 0,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0000 R 6134B7",
+   "pulse_us": 1000.0,
+   "gap_us": null,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 1,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0001 R B0683E",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 2,
+   "command": "L",
+   "memory": "ffffffff",
+   "text": "0002 L 77E5E1",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 3,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0003 R 0AEEF6",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 4,
+   "command": "L",
+   "memory": "ffffffff",
+   "text": "0004 L 567A94",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 5,
+   "command": "L",
+   "memory": "fdfdfdfd",
+   "text": "0005 L EFC7DF",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 6,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0006 R A9A51B",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 7,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0007 R D915E5",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 8,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0008 R FD50FF",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 9,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0009 R 58A37C",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 10,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0010 R B77EE2",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 11,
+   "command": "L",
+   "memory": "fdfdfdfd",
+   "text": "0011 L 365EC6",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 12,
+   "command": "R",
+   "memory": "ffffffff",
+   "text": "0012 R 8E2BC4",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  }
+ ],
+ "problems": [
+  "frame 0: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written 6134b752",
+  "frame 1: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written b0683e52",
+  "frame 2: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written 77e5e14c",
+  "frame 3: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written 0aeef652",
+  "frame 4: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written 567a944c",
+  "frame 5: the memory read shows [[(160, True), (0, True), (16, True)], [(161, False), (253, True), (253, True), (253, True), (253, False)]], written efc7df4c",
+  "frame 6: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written a9a51b52",
+  "frame 7: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written d915e552",
+  "frame 8: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written fd50ff52",
+  "frame 9: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written 58a37c52",
+  "frame 10: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written b77ee252",
+  "frame 11: the memory read shows [[(160, True), (0, True), (16, True)], [(161, False), (253, True), (253, True), (253, True), (253, False)]], written 365ec64c",
+  "frame 12: the memory read shows [[(160, False), (0, False), (16, False)], [(161, False), (255, True), (255, True), (255, True), (255, False)]], written 8e2bc452"
+ ]
+}

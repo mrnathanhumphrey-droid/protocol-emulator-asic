@@ -1,0 +1,150 @@
+{
+ "mode": "wires",
+ "when": "2026-12-27T12:01:31",
+ "provenance": {
+  "bench": {
+   "commit": "eaa70220b73c53698d3c8a86487b9b501ffc6156",
+   "branch": "a2/four",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  }
+ },
+ "record": "four_capture_2026-12-27_120116.json",
+ "capture_sha256": "6c6877b742c1209459935bd678fb1397c54b5fbadd25a52692c306c611aa57f9",
+ "samples_a_second": 25000000.0,
+ "glitches_dropped": 10,
+ "frames": [
+  {
+   "frame": 0,
+   "command": "R",
+   "memory": "738b2352",
+   "text": "0000 R 738B23",
+   "pulse_us": 1000.0,
+   "gap_us": null,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 1,
+   "command": "L",
+   "memory": "cea11e4c",
+   "text": "0001 L CEA11E",
+   "pulse_us": 1800.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 2,
+   "command": "L",
+   "memory": "4747804c",
+   "text": "0002 L 474780",
+   "pulse_us": 1000.0,
+   "gap_us": 19999.92,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 3,
+   "command": "L",
+   "memory": "cefc604c",
+   "text": "0003 L CEFC60",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 4,
+   "command": "R",
+   "memory": "7782a452",
+   "text": "0004 R 7782A4",
+   "pulse_us": 1000.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 5,
+   "command": "L",
+   "memory": "512bee4c",
+   "text": "0005 L 512BEE",
+   "pulse_us": 1800.0,
+   "gap_us": 20000.24,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 6,
+   "command": "R",
+   "memory": "1cd8a452",
+   "text": "0006 R 1CD8A4",
+   "pulse_us": 1000.0,
+   "gap_us": 19999.92,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 7,
+   "command": "L",
+   "memory": "ceefe44c",
+   "text": "0007 L CEEFE4",
+   "pulse_us": 1800.0,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 8,
+   "command": "R",
+   "memory": "1938f852",
+   "text": "0008 R 1938F8",
+   "pulse_us": 1000.0,
+   "gap_us": 19999.92,
+   "together_us": 28.76,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 9,
+   "command": "R",
+   "memory": "2b3c5252",
+   "text": "0009 R 2B3C52",
+   "pulse_us": 1799.96,
+   "gap_us": 20000.28,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 10,
+   "command": "R",
+   "memory": "6f581b52",
+   "text": "0010 R 6F581B",
+   "pulse_us": 1800.0,
+   "gap_us": 19999.92,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 11,
+   "command": "R",
+   "memory": "f14ed452",
+   "text": "0011 R F14ED4",
+   "pulse_us": 1800.0,
+   "gap_us": 19999.92,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.7
+  },
+  {
+   "frame": 12,
+   "command": "L",
+   "memory": "306cce4c",
+   "text": "0012 L 306CCE",
+   "pulse_us": 1800.0,
+   "gap_us": 19999.92,
+   "together_us": 28.8,
+   "memory_and_serial_us": 1292.8
+  }
+ ],
+ "problems": []
+}

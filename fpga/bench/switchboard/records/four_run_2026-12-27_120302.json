@@ -1,0 +1,215 @@
+{
+ "mode": "run",
+ "want": null,
+ "when": "2026-12-27T12:03:02",
+ "provenance": {
+  "bench": {
+   "commit": "eaa70220b73c53698d3c8a86487b9b501ffc6156",
+   "branch": "a2/four",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a"
+ },
+ "runs": [
+  {
+   "sent": [
+    [
+     "07073d",
+     "L"
+    ],
+    [
+     "f4716b",
+     "L"
+    ],
+    [
+     "e2bd33",
+     "L"
+    ],
+    [
+     "ae824f",
+     "L"
+    ],
+    [
+     "7fa3bf",
+     "L"
+    ],
+    [
+     "37d0e9",
+     "L"
+    ],
+    [
+     "e8c31e",
+     "L"
+    ],
+    [
+     "3b7ed7",
+     "R"
+    ],
+    [
+     "18c438",
+     "L"
+    ],
+    [
+     "52f882",
+     "R"
+    ],
+    [
+     "1c5427",
+     "R"
+    ],
+    [
+     "6af469",
+     "L"
+    ],
+    [
+     "3b4bd5",
+     "L"
+    ]
+   ],
+   "pc": "000000",
+   "problems": [
+    "status bit 4: TX-FULL",
+    "the PC got 3 bytes, want 273"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "78516c",
+     "R"
+    ],
+    [
+     "f71999",
+     "L"
+    ],
+    [
+     "ea3182",
+     "L"
+    ],
+    [
+     "02ad7e",
+     "R"
+    ],
+    [
+     "39f590",
+     "L"
+    ],
+    [
+     "b980b7",
+     "L"
+    ],
+    [
+     "e7573c",
+     "R"
+    ],
+    [
+     "8eab3c",
+     "R"
+    ],
+    [
+     "472e0c",
+     "L"
+    ],
+    [
+     "41f91b",
+     "L"
+    ],
+    [
+     "2ae8f5",
+     "R"
+    ],
+    [
+     "68bd8c",
+     "R"
+    ],
+    [
+     "286d0c",
+     "R"
+    ]
+   ],
+   "pc": "000000",
+   "problems": [
+    "status bit 4: TX-FULL",
+    "the PC got 3 bytes, want 273"
+   ]
+  },
+  {
+   "sent": [
+    [
+     "f3d199",
+     "R"
+    ],
+    [
+     "cad5a5",
+     "L"
+    ],
+    [
+     "c372c2",
+     "L"
+    ],
+    [
+     "36d990",
+     "L"
+    ],
+    [
+     "e3671b",
+     "R"
+    ],
+    [
+     "db0ba8",
+     "L"
+    ],
+    [
+     "ea3bcf",
+     "L"
+    ],
+    [
+     "5cbd5a",
+     "L"
+    ],
+    [
+     "e6706a",
+     "L"
+    ],
+    [
+     "f7c9df",
+     "L"
+    ],
+    [
+     "8adf99",
+     "L"
+    ],
+    [
+     "cbaf18",
+     "L"
+    ],
+    [
+     "0f90b4",
+     "L"
+    ]
+   ],
+   "pc": "000000",
+   "problems": [
+    "status bit 4: TX-FULL",
+    "the PC got 3 bytes, want 273"
+   ]
+  }
+ ],
+ "problems": [
+  "run 0: status bit 4: TX-FULL",
+  "run 0: the PC got 3 bytes, want 273",
+  "run 1: status bit 4: TX-FULL",
+  "run 1: the PC got 3 bytes, want 273",
+  "run 2: status bit 4: TX-FULL",
+  "run 2: the PC got 3 bytes, want 273"
+ ]
+}
