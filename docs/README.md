@@ -34,12 +34,12 @@ here, the page here and the CI gates (`ci/run_gates.sh`) are current.
 | [HW_BENCH.md](HW_BENCH.md) | parts, pins and the wiring sheet for every bench test |
 | [`../fpga/bench/switchboard/records/`](../fpga/bench/switchboard/records/) | one record per run, with its index |
 
-## Coming
+## Paper and film
 
 | | |
 |---|---|
-| [paper/](paper/) | the write-up |
-| video | linked here when published |
+| [Paper](https://media.resolveresearcher.com/protocol-emulator/paper.pdf) | the write-up, a draft that is updated as it changes |
+| [Film](https://resolveresearcher.com/protocol-emulator/#film) | 1:19 on the bench: UART, Ethernet, a stage light, a USB keyboard, music with lights |
 
 ## Design record (`dev/`)
 
