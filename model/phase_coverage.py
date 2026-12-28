@@ -116,6 +116,9 @@ ROWS = {
                      "(test/run_pit_capture.py): it plays a recorded uio "
                      "stimulus on negedges and checks the stored bytes bit "
                      "for bit against the golden encoder; no peer-timing claim"),
+    "test/tb_blind.v": ("NOT_TIMING", "the blind test's push recorder (fpga/host/blind_bench.py): one chip, one "
+                        "image, no peer; it logs the program's host pushes and pin changes so the bench can feed "
+                        "the same bytes. No input pin but the host's moves; no peer-timing claim"),
     "test/tb_gcd.v": ("NOT_TIMING", "PIT stage 3 pieces 2-3 (run_pit_gcd): pe_pit_s12 started "
                       "at the GCD on a PRELOADED store -- no peer, no input pin moves; "
                       "the claim is the 16-byte record bit for bit against pit_golden"),

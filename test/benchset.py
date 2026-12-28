@@ -69,6 +69,12 @@ EXCLUDED = {
         "spec, judged by `test/run_pit_rt.py` in `ci/run_gates.sh`. Its arms "
         "are captured line traces a fixed arm list does not express "
         "(coverage: gate_coverage's waivers)."),
+    "tb_blind.v": (
+        "THE BLIND TEST'S PUSH RECORDER (12-26). One chip, one image built from what the listener "
+        "claimed, no peer: it logs the host pushes and pin changes that `fpga/host/blind_bench.py` "
+        "feeds to the board and checks (`selfcheck`: entry by entry against tb_t0 + pushlog_mon). Run "
+        "by hand, not in CI. Its images are drawn at random, which a fixed arm list cannot "
+        "express, and what the sweep leaves uncovered is gate_coverage's."),
     "tb_spitgt.v": (
         "THE SPI-TARGET WITNESS (build plan B3/B4). An SPI master on its own "
         "clock drives each arm with a mode, a rate and host timing (tCSS, "

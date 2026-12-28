@@ -147,6 +147,14 @@ DECLARED = {
                                "the push schedule for the switchboard's 'F' command"),
     # (12-21, the video finale) the glue's content engine (pe_bench_song) and the melody's song on
     # the whole bench; run by hand before a board session, its take judged by capture_judge
+    # (12-26 / 12-27) the simulations run by hand before the blind test's and the Ethernet ping's
+    # board sessions; the board's own results are in fpga/bench/switchboard/records/. Not in CI.
+    "fpga/sim/run_blind.py": ("manual", "fpga/host/blind_bench.py",
+                              "the blind test's random signals through the RTL's capture and playback, "
+                              "against the listener's model of the chip, run before the board's trials"),
+    "fpga/sim/run_eth_rx.py": ("manual", "fpga/host/eth_ping.py",
+                               "the two-way ping: 10BASE-T frames through the RTL's capture, the reply off "
+                               "its pins, and their must-fires, run before `eth_ping.py` on the board"),
     "fpga/sim/run_glue_song.py": ("manual", "fpga/host/capture_judge.py",
                                   "the melody's song through the glue's content engine, frame "
                                   "exact, and its must-fires"),
@@ -224,6 +232,9 @@ RESOURCES = {
     # the bench switchboard (12-16): sigrok in WSL off-Linux via t0_common, as its Track 0 runners
     "fpga/sim/run_bench_core.py": _W,
     "fpga/sim/bench_feed.py": _W,
+    # (12-26 / 12-27) Verilator through run_pit_capture; run_eth_rx also through t0_common
+    "fpga/sim/run_blind.py": _W,
+    "fpga/sim/run_eth_rx.py": _W,
     "test/run_smbus.py": _W,
 }
 #: a detected hit that is NOT a use, each with why (measured: the 11-14

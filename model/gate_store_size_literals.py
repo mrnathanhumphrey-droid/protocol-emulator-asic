@@ -108,6 +108,18 @@ ALLOWED = {
         "the I2C memory peer's 256-byte array (tb_t0's memory image), not the store",
     ("fpga/sim/tb_bench_core.v", "for (i = 0; i < 256; i = i + 1) ic_mem[i]"):
         "fills the I2C memory peer's 256-byte array, not the store",
+    # the blind test (12-26 / 12-27). These files' sha256 are frozen in docs/dev/BLIND_FREEZE_2.md, so a
+    # literal cannot be replaced there without breaking the record's link to the code that ran
+    ("fpga/host/blind.py", "n == 255:"):
+        "the PIT record's saturated message count (one byte), not the store",
+    ("fpga/host/blind.py", "at_ + ln < 512:"):
+        "THIS ONE IS the store's size, typed: the end of the chip's 512-byte dump the reader walks. Frozen "
+        "evidence for the one bitstream it ran on; a reader for another store size must use pe_isa.STORE_BYTES",
+    ("fpga/host/blind.py", "* 512)[8:384]"):
+        "THIS ONE IS the store's size, typed: the model's 512-byte dump, its scratch part filled with junk. "
+        "Frozen evidence, as above",
+    ("fpga/host/blind_bench.py", 'pb["raw_feed"][:256]'):
+        "tb_t0's repeating host feed holds at most 256 bytes, not the store",
 }
 
 

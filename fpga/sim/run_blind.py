@@ -25,6 +25,7 @@ for _d in ("test", "model", os.path.join("fpga", "host"), os.path.join("fpga", "
 os.environ.setdefault("PE_SIM", "verilator")
 import run_pit_capture as RP                     # noqa: E402
 import run_pit_clk as RC                         # noqa: E402
+import pe_isa as I                               # noqa: E402
 import blind as H                                # noqa: E402
 import blind_src as B                            # noqa: E402
 
@@ -65,7 +66,7 @@ class Rtl(H.Model):
                                             RP.sniff_image(mask, H.BUDGET_B, s), stim, 1 << 24)
         pc = int((st or {}).get("pc", 0))
         self.cyc += pc
-        got = bytes(mem.get(i, 0) & 0xFF for i in range(512))
+        got = bytes(mem.get(i, 0) & 0xFF for i in range(I.STORE_BYTES))
         tag = "mask %02x s %d" % (mask, s)
         if (st or {}).get("s12done") != "1":
             self.bad.append("%s: the analysis never finished (cycle %d)" % (tag, pc))
