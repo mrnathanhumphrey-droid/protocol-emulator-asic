@@ -1,0 +1,197 @@
+{
+ "mode": "ping",
+ "when": "2026-12-27T15:23:10",
+ "provenance": {
+  "bench": {
+   "commit": "1d99333b62007a12eff2f01abbe98f70deb4435c",
+   "branch": "a2/eth-rx",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a"
+ },
+ "phy": [
+  {
+   "what": "set to 10 Mb/s",
+   "registers": {
+    "2": "0007",
+    "3": "C0F1",
+    "0": "0000",
+    "18": "6081",
+    "31": "0044",
+    "1": "7809"
+   },
+   "link": false,
+   "problems": []
+  },
+  {
+   "what": "after the link pulses",
+   "registers": {
+    "2": "0007",
+    "3": "C0F1",
+    "0": "0000",
+    "18": "6081",
+    "31": "0044",
+    "1": "780D"
+   },
+   "link": true,
+   "problems": []
+  }
+ ],
+ "pc_port": {
+  "Status": "Up",
+  "LinkSpeed": "1 Gbps"
+ },
+ "answered": 4,
+ "requests": 6,
+ "steps": [
+  {
+   "edges": 104,
+   "heard": "ARP",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "eaa38be3baadc840114eb9d586c5abe7f9f54061de0ac107c4a48bab994454bf",
+   "frame": "ffffffffffff0a0000000001080600010800060400010a0000000001c0a84d01000000000000c0a84d0200000000000000000000000000000000000084e11b76",
+   "for_us": true,
+   "reply": "0a000000000102000000000308060001080006040002020000000001c0a84d020a0000000001c0a84d01000000000000000000000000000000000000",
+   "seconds": 0.471,
+   "windows": {
+    "ok": false,
+    "status": "not waited for",
+    "ms": null,
+    "data_ok": false
+   },
+   "control": false
+  },
+  {
+   "edges": 155,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "6cb989b56ecda4a1cbc425559672066ef84437520a6dcae722b2fd08f9e2a53f",
+   "frame": "0200000000010a000000000108004500002c40d20000ff015faac0a84d01c0a84d020800085100010f42812358912a1e1084b119ec946816c64f0000afee044f",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40d2000040011eabc0a84d02c0a84d010000105100010f42812358912a1e1084b119ec946816c64f0000",
+   "seconds": 0.458,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 316,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 180,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "42d68da8634027356be5275d729b6b15fac02b71fa67b0e4df4e4b40cf0493ca",
+   "frame": "0200000000010a000000000108004500002c40d30000ff015fa9c0a84d01c0a84d020800642600010f43961c9102d2540b764d18e9854400050d000078cf8201",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40d3000040011eaac0a84d02c0a84d0100006c2600010f43961c9102d2540b764d18e9854400050d0000",
+   "seconds": 0.459,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 240,
+   "heard": null,
+   "why": "FCS bad",
+   "answered": false,
+   "capture_sha256": "b15c84dfc748095f1d0300d19a6c80f3b188626b57b09dbee84512027ffb267f",
+   "seconds": 0.298,
+   "windows": {
+    "ok": false,
+    "status": "not waited for",
+    "ms": null,
+    "data_ok": false
+   },
+   "control": false
+  },
+  {
+   "edges": 190,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "421083213187bd3cf751754bcac6a7bceb26a6a86edcb0540ec938dd6d8b3abe",
+   "frame": "0200000000010a000000000108004500002c40d50000ff015fa7c0a84d01c0a84d0208005c7300010f451e553fbb0e602ca6f1ecd733cded5c2100005803f199",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40d5000040011ea8c0a84d02c0a84d010000647300010f451e553fbb0e602ca6f1ecd733cded5c210000",
+   "seconds": 0.459,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 159,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "efa2d88ea8201b1a190f6e58c1d38ecd4074404984f64cbd4cff771e480392be",
+   "frame": "0200000000010a000000000108004500002c40d60000ff015fa6c0a84d01c0a84d02080095c500010f46bc900382bc0266b3710ec613d3e765200000c1d7f312",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40d6000040011ea7c0a84d02c0a84d0100009dc500010f46bc900382bc0266b3710ec613d3e765200000",
+   "seconds": 0.458,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 157,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": false,
+   "capture_sha256": "cc01c5b637e26b4da4930be70d0217a785b5bb5ec36a808e365b9941c687e5e1",
+   "frame": "0200000000010a000000000108004500002c40d70000ff015fa5c0a84d01c0a84d020800d34200010f470e435bd8a5554767419bf3fb7cd70c2e00007f70d9f4",
+   "for_us": true,
+   "seconds": 0.296,
+   "windows": {
+    "ok": false,
+    "status": 11010,
+    "ms": null,
+    "data_ok": false
+   },
+   "control": true
+  },
+  {
+   "edges": 164,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": false,
+   "capture_sha256": "1ed1cc81f6c9a9341cb67cb165a45330f4d88e4eb0016b5aaa36c6e9e0f30499",
+   "frame": "0200000000010a000000000108004500002c40d80000ff015fa4c0a84d01c0a84d020800ded400010f48bc631d7ccc50876295853b1ea4e666c400006663c9fc",
+   "for_us": true,
+   "seconds": 0.299,
+   "windows": {
+    "ok": false,
+    "status": 11010,
+    "ms": null,
+    "data_ok": false
+   },
+   "control": true
+  }
+ ],
+ "problems": []
+}

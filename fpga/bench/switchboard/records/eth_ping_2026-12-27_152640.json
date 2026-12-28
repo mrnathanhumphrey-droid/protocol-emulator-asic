@@ -1,0 +1,470 @@
+{
+ "mode": "ping",
+ "when": "2026-12-27T15:26:16",
+ "provenance": {
+  "bench": {
+   "commit": "1d99333b62007a12eff2f01abbe98f70deb4435c",
+   "branch": "a2/eth-rx",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": []
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": "09872a6945bba64229bf2054fe67b5855a8d0715671f7283c357a9867ee0d95a"
+ },
+ "phy": [
+  {
+   "what": "set to 10 Mb/s",
+   "registers": {
+    "2": "0007",
+    "3": "C0F1",
+    "0": "0000",
+    "18": "6081",
+    "31": "0044",
+    "1": "780D"
+   },
+   "link": true,
+   "problems": []
+  },
+  {
+   "what": "after the link pulses",
+   "registers": {
+    "2": "0007",
+    "3": "C0F1",
+    "0": "0000",
+    "18": "6081",
+    "31": "0044",
+    "1": "780D"
+   },
+   "link": true,
+   "problems": []
+  }
+ ],
+ "pc_port": {
+  "Status": "Up",
+  "LinkSpeed": "1 Gbps"
+ },
+ "answered": 20,
+ "requests": 21,
+ "steps": [
+  {
+   "edges": 157,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "45c388565d18a0eed94c9d605414208d6fb25b4fc400efd8fe6a1a288943a20b",
+   "frame": "0200000000010a000000000108004500002c40f00000ff015f8cc0a84d01c0a84d0208007d1a00010f608f3b7b578396aede331ed806dce5467100009e96a613",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f0000040011e8dc0a84d02c0a84d010000851a00010f608f3b7b578396aede331ed806dce546710000",
+   "seconds": 0.462,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 164,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "2f06edebf06c3bb5120d4da0da5f6e2e3d08627e8813eecbd317102052d630dd",
+   "frame": "0200000000010a000000000108004500002c40f10000ff015f8bc0a84d01c0a84d020800ca1c00010f616360aa78b873a523dbe17380bee6a4c700009c2bb6d9",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f1000040011e8cc0a84d02c0a84d010000d21c00010f616360aa78b873a523dbe17380bee6a4c70000",
+   "seconds": 0.46,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 203,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "77b6154acff3ab7f566518da8834200d1087cf82276e9d05f8a358026343babe",
+   "frame": "0200000000010a000000000108004500002c40f20000ff015f8ac0a84d01c0a84d020800614c00010f62a6b66e0f5b2d1a88000bdd8c637ebbbe00008aeb28cf",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f2000040011e8bc0a84d02c0a84d010000694c00010f62a6b66e0f5b2d1a88000bdd8c637ebbbe0000",
+   "seconds": 0.458,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 316,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 165,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "f6debe7e37014377c755c6f8012d15a9dc8d03a5a3b619dcc0fc070fa7639eb2",
+   "frame": "0200000000010a000000000108004500002c40f30000ff015f89c0a84d01c0a84d0208007b9a00010f63cc23ccd1576d099379d4d8cbb9456725000092679031",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f3000040011e8ac0a84d02c0a84d010000839a00010f63cc23ccd1576d099379d4d8cbb94567250000",
+   "seconds": 0.46,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 318,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 158,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "220f42bce1d276bced24b8de430a7f78ed68806ba686b6371ea61121659eaec0",
+   "frame": "0200000000010a000000000108004500002c40f40000ff015f88c0a84d01c0a84d020800291900010f64d01f6ce3657825696ccde3052f2a789f00009520230d",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f4000040011e89c0a84d02c0a84d010000311900010f64d01f6ce3657825696ccde3052f2a789f0000",
+   "seconds": 0.458,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 159,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "0926fd192fe16dd78d37642e746473dfed2a36ceba4cb8e4b39ef2732c456e17",
+   "frame": "0200000000010a000000000108004500002c40f50000ff015f87c0a84d01c0a84d020800a2b500010f65527215c233e1d42de2278d1617294f39000013b8a8e2",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f5000040011e88c0a84d02c0a84d010000aab500010f65527215c233e1d42de2278d1617294f390000",
+   "seconds": 0.46,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 184,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "edd5c221b4c03cd3a5e31e516e498418a3b48e30795008f1d44a42d5f41336cb",
+   "frame": "0200000000010a000000000108004500002c40f60000ff015f86c0a84d01c0a84d0208009fd000010f66ae14934610e6821909de65e7d6112e96000009d8b5d4",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f6000040011e87c0a84d02c0a84d010000a7d000010f66ae14934610e6821909de65e7d6112e960000",
+   "seconds": 0.462,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 318,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 238,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "ecebc6e85a86c731fe879502ea6d66e8985c4fb78ed2a2b7185138d6b237ef23",
+   "frame": "0200000000010a000000000108004500002c40f70000ff015f85c0a84d01c0a84d0208004b7a00010f674b86ccacf024dd61f44660adcb01976d00005a934742",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f7000040011e86c0a84d02c0a84d010000537a00010f674b86ccacf024dd61f44660adcb01976d0000",
+   "seconds": 0.46,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 316,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 154,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "f899f3c00a1fb2e568a3d16e542c6ef886c103805650e6805d6fc69c2e513658",
+   "frame": "0200000000010a000000000108004500002c40f80000ff015f84c0a84d01c0a84d0208009a7900010f687208292bf973cea73a6875f2585de2150000762f8c0a",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f8000040011e85c0a84d02c0a84d010000a27900010f687208292bf973cea73a6875f2585de2150000",
+   "seconds": 0.463,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 319,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 155,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "a834dbf806d2ec16c334e73d45f40a28ea120e08a091b9755842c96612bf61fc",
+   "frame": "0200000000010a000000000108004500002c40f90000ff015f83c0a84d01c0a84d02080018a700010f69745a2165defff9bf7d7a3e13391a6cc70000aa125ce7",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40f9000040011e84c0a84d02c0a84d01000020a700010f69745a2165defff9bf7d7a3e13391a6cc70000",
+   "seconds": 0.461,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 316,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 237,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "29ee4b9ce7e957bc95c180abbc9d9435cc61b38b83d034d06dd37baaf8d90cf1",
+   "frame": "0200000000010a000000000108004500002c40fa0000ff015f82c0a84d01c0a84d020800778600010f6aaf1d5905e773274c55c232ef8c8544f40000655e1805",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40fa000040011e83c0a84d02c0a84d0100007f8600010f6aaf1d5905e773274c55c232ef8c8544f40000",
+   "seconds": 0.467,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 319,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 156,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "03663000953a0d5ee5b926ac2edb5eca565edcae06e6190232a1fcab93172550",
+   "frame": "0200000000010a000000000108004500002c40fb0000ff015f81c0a84d01c0a84d020800ea6400010f6bee3a032a10baab3771c1ea9231abc2d800002bf577cb",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40fb000040011e82c0a84d02c0a84d010000f26400010f6bee3a032a10baab3771c1ea9231abc2d80000",
+   "seconds": 0.458,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 316,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 183,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "218e8aabcf36d7c38ffbfd9be98495d9c010137c1130371a0d05fb00382d4e79",
+   "frame": "0200000000010a000000000108004500002c40fc0000ff015f80c0a84d01c0a84d02080040a800010f6c27a220ee15abd41417865dcaefa810a10000d1b1672c",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40fc000040011e81c0a84d02c0a84d01000048a800010f6c27a220ee15abd41417865dcaefa810a10000",
+   "seconds": 0.461,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 154,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "b5864914988e94fad54707286cf7d69cdbd60dd27d0c4ca7d28ace1f909a8a5d",
+   "frame": "0200000000010a000000000108004500002c40fd0000ff015f7fc0a84d01c0a84d0208007f8f00010f6d7c4cd6a0f6ad057054663ef736ac4fed0000633781fa",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40fd000040011e80c0a84d02c0a84d010000878f00010f6d7c4cd6a0f6ad057054663ef736ac4fed0000",
+   "seconds": 0.46,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 155,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "0240f57b2574e85a7df60b40331e21e4b5693b43859f14437011af2e38ab84eb",
+   "frame": "0200000000010a000000000108004500002c40fe0000ff015f7ec0a84d01c0a84d0208006d1b00010f6e7ea25228ba6a3223fcd44ac47757ff2b0000710bb8c9",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40fe000040011e7fc0a84d02c0a84d010000751b00010f6e7ea25228ba6a3223fcd44ac47757ff2b0000",
+   "seconds": 0.46,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 185,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "c5856cb2bd82539c78990f0de6fc8dae0d0ddf883950024fd31b1a50dc3df119",
+   "frame": "0200000000010a000000000108004500002c40ff0000ff015f7dc0a84d01c0a84d020800c42e00010f6f285b19f6dd1e2bed855ba1a2ef52c2b20000120c7cc4",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c40ff000040011e7ec0a84d02c0a84d010000cc2e00010f6f285b19f6dd1e2bed855ba1a2ef52c2b20000",
+   "seconds": 0.461,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 160,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "bde9303d9e1d3930d3857b650a29f36f8bfc4084a46df3a7c3fb7b6bb15bf32d",
+   "frame": "0200000000010a000000000108004500002c41000000ff015f7cc0a84d01c0a84d02080090be00010f703e831cef1c2d978c830d793ef509574e0000bb09bdac",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c4100000040011e7dc0a84d02c0a84d01000098be00010f703e831cef1c2d978c830d793ef509574e0000",
+   "seconds": 0.459,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 104,
+   "heard": "ARP",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "eaa38be3baadc840114eb9d586c5abe7f9f54061de0ac107c4a48bab994454bf",
+   "frame": "ffffffffffff0a0000000001080600010800060400010a0000000001c0a84d01000000000000c0a84d0200000000000000000000000000000000000084e11b76",
+   "for_us": true,
+   "reply": "0a000000000102000000000308060001080006040002020000000001c0a84d020a0000000001c0a84d01000000000000000000000000000000000000",
+   "seconds": 0.461,
+   "windows": {
+    "ok": false,
+    "status": "not waited for",
+    "ms": null,
+    "data_ok": false
+   },
+   "control": false
+  },
+  {
+   "edges": 160,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "c6a46ece60da2aa1682c0acbd0f6d5fadb3d2a2fc5adfb87a0d9aef200e0c2f1",
+   "frame": "0200000000010a000000000108004500002c41020000ff015f7ac0a84d01c0a84d02080080e700010f724c6e161cd116576bc0d9604513ada7cc0000c36f5d1e",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c4102000040011e7bc0a84d02c0a84d01000088e700010f724c6e161cd116576bc0d9604513ada7cc0000",
+   "seconds": 0.459,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 186,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "7f5b4c0ada87bdc952594dead7ddfd513b309120c10170556d97b6c3179a9847",
+   "frame": "0200000000010a000000000108004500002c41030000ff015f79c0a84d01c0a84d020800e10200010f732ab1a3ca9804152d1a79b2036cba52a40000794c9b47",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c4103000040011e7ac0a84d02c0a84d010000e90200010f732ab1a3ca9804152d1a79b2036cba52a40000",
+   "seconds": 0.459,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 316,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 169,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": true,
+   "capture_sha256": "5ca912afd446128b558e5890f6d8915b748f9d7fb73091c1bb7bd7a56463686b",
+   "frame": "0200000000010a000000000108004500002c41040000ff015f78c0a84d01c0a84d020800776400010f741cc365b26c9d7188bc877fc592ca417300001c36189a",
+   "for_us": true,
+   "reply": "0a000000000102000000000308004500002c4104000040011e79c0a84d02c0a84d0100007f6400010f741cc365b26c9d7188bc877fc592ca41730000",
+   "seconds": 0.459,
+   "windows": {
+    "ok": true,
+    "status": 0,
+    "ms": 317,
+    "data_ok": true
+   },
+   "control": false
+  },
+  {
+   "edges": 154,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": false,
+   "capture_sha256": "2a96d5fa26b44afbf91bdc7ffcbea536eec8cebc50cdc8af76898631c3082f3c",
+   "frame": "0200000000010a000000000108004500002c41050000ff015f77c0a84d01c0a84d020800a29600010f7546b02193cba24cf2d4bf6a4627bf5e55000056714c02",
+   "for_us": true,
+   "seconds": 0.301,
+   "windows": {
+    "ok": false,
+    "status": 11010,
+    "ms": null,
+    "data_ok": false
+   },
+   "control": true
+  },
+  {
+   "edges": 156,
+   "heard": "ping",
+   "why": "FCS good",
+   "answered": false,
+   "capture_sha256": "443da2018483a62a78591828e7d8200c3a74580d7d16411c017a64bbefb6cab0",
+   "frame": "0200000000010a000000000108004500002c41060000ff015f76c0a84d01c0a84d02080074d400010f76e8caefdf76c0ef02b88a4a5aaf4f83110000731f6138",
+   "for_us": true,
+   "seconds": 0.301,
+   "windows": {
+    "ok": false,
+    "status": 11010,
+    "ms": null,
+    "data_ok": false
+   },
+   "control": true
+  }
+ ],
+ "problems": []
+}

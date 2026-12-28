@@ -1,0 +1,67 @@
+{
+ "mode": "rehearse",
+ "when": "2026-12-27T08:47:41",
+ "provenance": {
+  "bench": {
+   "commit": "ab6ba7b2578a795ad18199d51eccc15fcd605ac4",
+   "branch": "a2/eth-rx",
+   "src_tree": "1bc3a29bb527d930431cd4936b1e86eb9d5a1c99",
+   "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+   "uncommitted": [
+    "M fpga/host/eth_ping.py"
+   ]
+  },
+  "program_log": {
+   "file": "prog_bench_2026-12-26_hwsb6_blind.log",
+   "sha256": "c6c694ae7b16061456abb232b3dde55672d68beb1ada8e7384406f1310c48412",
+   "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-25 19:01:39)",
+   "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+   "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+  },
+  "bitstream_sha256": null
+ },
+ "seed": 1,
+ "steps": [
+  {
+   "kind": "pulses",
+   "seen": "5 of them, [6, 7] cycles wide, [16.0] ms apart",
+   "problems": []
+  },
+  {
+   "kind": "arp",
+   "request": "ffffffffffff0a1b2c3d4e5f080600010800060400010a1b2c3d4e5fc0a84d01000000000000c0a84d02000000000000000000000000000000000000c403e34d",
+   "heard": "ffffffffffff0a1b2c3d4e5f080600010800060400010a1b2c3d4e5fc0a84d01000000000000c0a84d02000000000000000000000000000000000000c403e34d",
+   "edges": 111,
+   "sfd": 4,
+   "reply": "0a1b2c3d4e5f02000000000108060001080006040002020000000001c0a84d020a1b2c3d4e5fc0a84d010000000000000000000000000000000000006f54314f",
+   "problems": []
+  },
+  {
+   "kind": "ping0",
+   "request": "0200000000010a1b2c3d4e5f08004500001c204f00008001ff3dc0a84d01c0a84d020800b333000144cb000000000000000000000000000000000000d72c0454",
+   "heard": "0200000000010a1b2c3d4e5f08004500001c204f00008001ff3dc0a84d01c0a84d020800b333000144cb000000000000000000000000000000000000d72c0454",
+   "edges": 112,
+   "sfd": 4,
+   "reply": "0a1b2c3d4e5f02000000000108004500001c204f000040013f3ec0a84d02c0a84d010000bb33000144cb00000000000000000000000000000000000038a7de05",
+   "problems": []
+  },
+  {
+   "kind": "ping16",
+   "request": "0200000000010a1b2c3d4e5f08004500002ca286000080017cf6c0a84d01c0a84d0208009b4a00013457823cfde6f1c26b30f90ec7dd01e488750000c09aadb4",
+   "heard": "0200000000010a1b2c3d4e5f08004500002ca286000080017cf6c0a84d01c0a84d0208009b4a00013457823cfde6f1c26b30f90ec7dd01e488750000c09aadb4",
+   "edges": 174,
+   "sfd": 4,
+   "reply": "0a1b2c3d4e5f02000000000108004500002ca28600004001bcf6c0a84d02c0a84d010000a34a00013457823cfde6f1c26b30f90ec7dd01e48875000071ae19ef",
+   "problems": []
+  },
+  {
+   "kind": "deaf",
+   "request": "0200000000010a1b2c3d4e5f08004500002c0b0000008001147dc0a84d01c0a84d0208001b590001945e0f0b0d04c36ed80e71e0fd77b07670eb0000f741aa7f",
+   "heard": null,
+   "edges": 17,
+   "sfd": null,
+   "reply": null,
+   "problems": []
+  }
+ ]
+}
