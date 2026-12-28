@@ -1,6 +1,6 @@
 {
  "kind": "a2_suite",
- "sha": "e6075155e63bce2482b1546271f32e08aef59d2c",
+ "sha": "d4526960a63da7799c7d31450538d30bb64bf799",
  "result": {
   "passed": 48,
   "total": 48,
@@ -68,6 +68,9 @@
    "fpga/sim/i2c_fram.py",
    "fpga/sim/run_bench_core.py",
    "fpga/sim/run_bench_live.py",
+   "fpga/sim/run_blind.py",
+   "fpga/sim/run_eth_rx.py",
+   "fpga/sim/run_four.py",
    "fpga/sim/run_fpga_i2c.py",
    "fpga/sim/run_fpga_loader.py",
    "fpga/sim/run_fpga_loader_xsim.py",
@@ -226,6 +229,7 @@
    "test/run_nec.py",
    "test/run_onewire.py",
    "test/run_pit_capture.py",
+   "test/run_pit_clk.py",
    "test/run_pit_s0.py",
    "test/run_pit_s12.py",
    "test/run_ps2.py",
@@ -258,6 +262,7 @@
    "test/t0_common.py",
    "test/tb.v",
    "test/tb_arm2.v",
+   "test/tb_blind.v",
    "test/tb_ckack.v",
    "test/tb_cktx.v",
    "test/tb_crc.v",
@@ -314,6 +319,6 @@
    "test/v3_table.vh",
    "test/ws2812_sub3_rearm21.hex"
   ],
-  "sha256": "a1b92c71bb8ec2b9a22c73dc6378cc72da76cf62c76cc2c75f1d4746910f5357"
+  "sha256": "293af035a001f8b76850172ccd7963549065f8ac14ad6469c6e8b8e9598b7717"
  }
 }
