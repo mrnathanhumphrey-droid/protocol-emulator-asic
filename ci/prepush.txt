@@ -47,6 +47,7 @@ prepush model/gate_lean_anchors.py
 prepush model/gen_op_reads.py
 prepush model/gate_sim_runs.py
 prepush model/gate_formal_miters.py
+prepush model/gate_engine_proof.py
 prepush model/gate_rowmux_equiv.py
 prepush model/gate_yosys_check.py
 prepush model/gate_clock_consistency.py

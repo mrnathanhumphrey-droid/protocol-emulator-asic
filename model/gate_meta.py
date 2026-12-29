@@ -195,6 +195,9 @@ SEAMS = (
     ("test/gate_corpus_trace.py", "gate_corpus_trace.pin_problem", "slow", "NONE"),
     ("model/gate_formal_miters.py", "gate_formal_miters.verdict", "slow", "OK"),
     ("model/gate_rowmux_equiv.py", "gate_rowmux_equiv.verdict", "slow", "OK"),
+    # `judge` always clean -> a planted engine that proves, a goal that does not, read green
+    ("model/gate_engine_proof.py", "gate_engine_proof.judge", "slow", "E"),
+    ("model/gate_engine_proof.py", "gate_engine_proof.scope_problems", "slow", "E"),
     ("model/gate_rtl_lint.py", "gate_rtl_lint.judge", "slow", "E0"),
     ("model/gate_hold_offset.py", "gate_hold_offset.judge", "slow", "E0"),
     ("model/gate_replay_k6.py", "gate_replay_k6.judge", "slow", "E"),

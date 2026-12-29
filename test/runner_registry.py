@@ -181,6 +181,7 @@ RESOURCES = {
     "fpga/sim/run_fpga_loader.py": _W,
     "fpga/sim/run_fpga_onewire.py": _W,
     "model/gate_cdc_qual.py": _W,
+    "model/gate_engine_proof.py": _W,
     "model/gate_formal_miters.py": _W,
     "model/gate_halt_reset.py": _W,
     "model/gate_macro_inputs.py": _W,

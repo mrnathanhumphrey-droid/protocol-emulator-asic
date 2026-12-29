@@ -14,11 +14,11 @@
   },
   {
    "id": "gates.head",
-   "value": 167,
-   "text": "167",
+   "value": 168,
+   "text": "168",
    "at": "HEAD",
    "source": "ci/run_gates.sh GATES (gate_meta.gate_list)",
-   "sentence": "The gate suite (ci/run_gates.sh) has 167 gates on the branch head.",
+   "sentence": "The gate suite (ci/run_gates.sh) has 168 gates on the branch head.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -38,11 +38,11 @@
   },
   {
    "id": "gates.prepush.head",
-   "value": 79,
-   "text": "79",
+   "value": 80,
+   "text": "80",
    "at": "HEAD",
    "source": "ci/prepush.txt `prepush` rows",
-   "sentence": "79 of the gates also run before every push (.githooks/pre-push).",
+   "sentence": "80 of the gates also run before every push (.githooks/pre-push).",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"

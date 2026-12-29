@@ -104,8 +104,8 @@ which is inside the certified range; it ran on the bench at 0 and ±3 %
 
 `ci/run_gates.sh` is the one entry point, run in CI on the integration branches in
 <!--claim:gates.shards.head-->11<!--/claim--> shards: **<!--claim:gates.tag-->164<!--/claim--> gates at the `v2.2-lock` tag**, and
-<!--claim:gates.head-->167<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
-`test/run_contracts.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; `src/` is unchanged). <!--claim:gates.prepush.head-->79<!--/claim--> of them also run before every push
+<!--claim:gates.head-->168<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
+`test/run_contracts.py`, the scheduler proof `model/gate_engine_proof.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; `src/` is unchanged). <!--claim:gates.prepush.head-->80<!--/claim--> of them also run before every push
 (`.githooks/pre-push`), and a red gate refuses the push. A complete GitHub run of
 the suite is green on the tagged commit of `v2.2-lock` ([run <!--claim:ci.run_of_record-->49933070951<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
 of 12 jobs). Every number on this page is in the claims ledger, `docs/claims.json`,
@@ -205,6 +205,29 @@ with six mutants that must be refuted:
 Two more were run at the locks: a chip-wide split equivalence showing that with
 `EN_PITW=0` everything outside that stage is v2, and a proof that with the CRC
 unit switched off (`EN_CRC=0`) the chip is the pre-CRC RTL.
+
+**The scheduler's contracts, on the engine's Verilog (k-induction,
+`model/gate_engine_proof.py`).** The Lean closures take facts about the RTL as
+premises (`model/rtl_contracts.py`), each checked by a simulation monitor. Eight
+of them are also proved on `src/pe_engine.v` at the chip's own parameters, for
+every program and every pin waveform in the scope below, with no limit on run
+length:
+- the dispatcher names only a live lane whose release time has come
+  (`disp_released_only`), whose next word is loaded (`sched_bprime`), and it names
+  one whenever such a lane is ready (`sched_names_ready`);
+- the lane it names has the earliest deadline, compared as the RTL compares it, on
+  16-bit wrapped keys (`edf_order`);
+- an untimed `ARM` is never released (`untimed_unreleased`), and an edge acts only
+  on a lane armed in an earlier cycle (`K10`);
+- a lane is never flushed twice within 2 cycles (`K8`), and the prefetch slot never
+  serves a halted lane (`slot_req_live`).
+
+Two more are proved in part: `K11` (not that a timed `ARM`'s writeback sets its
+deadline) and `flag_gate` (not how a POST and a WAIT move the count). Ten faulty
+engines must each be refuted at the property they break. Scope: a lane past its
+release is under 24,576 cycles late unless a `FLAG_WAIT` or an untimed `ARM` holds
+it, a windowed `ARM` names one pin, and a recovered-receive bit is at least 16
+cycles. The gate checks all three on every certified image.
 
 **Clock-domain crossing (yosys induction, `model/gate_cdc_qual.py`).** No flop
 changes on a raw strobe-qualified pin unless the synchronised strobe is up:
@@ -387,7 +410,8 @@ flow's netlist.
   every push (`model/gate_replay_k6.py`). The step-by-step comparisons between
   that twin and the Lean step (`model/diff_step_*.py`) are not in a gate.
 - **The equivalence proofs compare the RTL with a build switch off against the
-  earlier RTL.** There is no proof of the RTL against a specification.
+  earlier RTL.** The scheduler contracts of section 3 are proved on the RTL; there
+  is no proof of the whole RTL against a specification.
 - **On the bench, not yet:** a SENT sensor (SENT frames from a stand-in are
   classified). Five lanes at once ran on real parts with 7 of their 11 lines on
   the analyser; the full 11-line run needs a board with more probe pins.

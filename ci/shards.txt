@@ -119,6 +119,7 @@ fast model/gate_image_bounds.py
 fast model/gen_op_reads.py
 fast model/gate_sim_runs.py
 fast model/gate_formal_miters.py
+fast model/gate_engine_proof.py
 fast model/gate_rowmux_equiv.py
 fast model/gate_yosys_check.py
 fast model/gate_clock_consistency.py
