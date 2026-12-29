@@ -91,7 +91,7 @@ the end of this page). Removing a lane
 can only help non-preemptive EDF, so the five-lane numbers bound every subset;
 that is checked against pyRTA on all 31 subsets, every one of which fits the pins (80 lane–subset
 pairs), with 0 disagreements. The whole analysis suite is green at 60 MHz,
-<!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates, bound to commit <!--claim:a2.commit-->567ea872<!--/claim--> (`model/a2_of_record.json`).
+<!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates, bound to commit <!--claim:a2.commit-->e085a56d<!--/claim--> (`model/a2_of_record.json`).
 
 The assembler certifies the UART receive program down to 232
 cycles per bit, which is up to about 258.6 kbaud at the 60 MHz design clock.
@@ -188,7 +188,7 @@ inflated arrival counts `⌈(t + J_j)/T_j⌉` for every interfering lane.
   Three stress images fail the rule and are not certified: `ckdense`,
   `ckhold_over`, `half_image`.
 - The analysis suite runs <!--claim:a2.passed-->48<!--/claim--> of <!--claim:a2.total-->48<!--/claim--> gates green at 60 MHz, recorded against
-  commit <!--claim:a2.commit-->567ea872<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
+  commit <!--claim:a2.commit-->e085a56d<!--/claim--> (`model/a2_of_record.json`; the re-certification at 60 MHz
   was 0e94f47a, and the record is re-bound whenever its inputs move).
 
 ## 3. Formal proofs

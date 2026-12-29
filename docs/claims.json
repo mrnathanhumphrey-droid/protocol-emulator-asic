@@ -256,8 +256,8 @@
   },
   {
    "id": "a2.commit",
-   "value": "567ea872",
-   "text": "567ea872",
+   "value": "e085a56d",
+   "text": "e085a56d",
    "at": "model/a2_of_record.json",
    "source": "model/a2_of_record.json sha",
    "sentence": "The analysis suite of record is bound to this commit (gate_a2_record re-hashes its inputs on every run).",
