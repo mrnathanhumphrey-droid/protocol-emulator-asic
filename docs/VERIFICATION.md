@@ -319,7 +319,7 @@ pin to any of eight board pins as input, push-pull or open-drain, and replays a
 recorded host schedule into the chip. Changing protocol means loading a new
 routing table and schedule over the UART, not a new build. The glue itself was
 rebuilt as the bench grew (HW-SB to HW-SB6; HW-SB6 adds the live host feed USB
-enumeration needs). The PASS records ran on <!--claim:bench.bitstreams-->6<!--/claim--> builds; HW-SB5 and
+enumeration needs). The PASS records ran on <!--claim:bench.bitstreams-->7<!--/claim--> builds; HW-SB5 and
 HW-SB6 are the `v2.2-lock` source, the earlier ones earlier RTL (v2.1-lock for HW-SB4).
 Each record names its bitstream's SHA-256 and `src` tree, and the index below
 lists every build.

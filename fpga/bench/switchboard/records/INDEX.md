@@ -12,6 +12,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 
 | short | build | src tree |
 |---|---|---|
+| `01c4436b` | HW-SB7, the v2.3 source; HW-SB6's glue | d6f5819 |
 | `09872a69` | HW-SB6, the locked `v2.2-lock` source; the glue adds the live host feed (USB enumeration) | 1bc3a29 |
 | `f2d3e55a` | HW-SB6, the locked `v2.2-lock` source; the melody branch's glue (the song sequencer on 'G' bit 1, before the merge moved it to bit 2) | 1bc3a29 |
 | `3ad4e4df` | HW-SB5, the locked `v2.2-lock` source | 1bc3a29 |
@@ -58,7 +59,7 @@ WS2812 loop) were made from a worktree without the `.bit`; their build is named 
 | B15 DShot600 ESC | `dshot600` | 4 | 4 | `dshot600_2026-12-20_hwsb5_run4_noesc.json` | `dshot600_2026-12-20_hwsb5_run4_noesc.dsl` | `3ad4e4df` |
 | B15b servo PWM | `servo` | 1 | 1 | `servo_2026-12-19_hwsb5.json` | `servo_2026-12-19_hwsb5.dsl` | `3ad4e4df` |
 | B16 board clock | `clockout` | 1 | 1 | `clockout_2026-12-15_hwsb5.json` | `clockout_2026-12-15_hwsb5.dsl` | `3ad4e4df` |
-| B17 USB low speed | `usb` | 10 | 4 | `usb_live_2026-12-26_hwsb6_run7.json` | `usb_live_2026-12-26_hwsb6_run7.dsl` | `09872a69` |
+| B17 USB low speed | `usb` | 12 | 5 | `usb_live_2026-12-29_hwsb7_run2.json` | `usb_live_2026-12-29_hwsb7_run2.dsl` | `01c4436b` |
 | B17 USB low speed | `usb_desc8` | 2 | 2 | `usb_desc8_2026-12-23_hwsb5.json` | `usb_desc8_2026-12-23_hwsb5.dsl` | `3ad4e4df` |
 | B18 event window | `window` | 2 | 2 | `window_2026-12-16_hwsb5_run2.json` | `window_2026-12-16_hwsb5_run2.dsl` | `3ad4e4df` |
 | B19 PIT width loopback | `pitw_lb_bdry_in_s2` | 2 | 2 | `pitw_lb_bdry_in_s2_2026-12-19_hwsb5.json` | - | `3ad4e4df` |

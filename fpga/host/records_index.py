@@ -58,6 +58,7 @@ capture (`capture_verdict`) pass. A record without a capture is judged by its ch
 
 | short | build | src tree |
 |---|---|---|
+| `01c4436b` | HW-SB7, the v2.3 source; HW-SB6's glue | d6f5819 |
 | `09872a69` | HW-SB6, the locked `v2.2-lock` source; the glue adds the live host feed (USB enumeration) | 1bc3a29 |
 | `f2d3e55a` | HW-SB6, the locked `v2.2-lock` source; the melody branch's glue (the song sequencer on 'G' bit 1, before the merge moved it to bit 2) | 1bc3a29 |
 | `3ad4e4df` | HW-SB5, the locked `v2.2-lock` source | 1bc3a29 |
