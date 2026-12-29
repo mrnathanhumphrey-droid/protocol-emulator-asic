@@ -114,11 +114,17 @@ IMAGES = ("dw1", "fall", "loop", "spare", "quick", "quick_b7", "parkft", "parkqu
           "refetch")
 #: the flip window per image, relative to its first arming (the buffered case sits at wb + 1)
 WINDOW = {"dw1": (-6, 21), "dwrace": (-6, 21), "dwrace2": (-6, 21), "parkpp": (-6, 21),
-          "fall_b2_t1": (-6, 21), "tmoscan": (-6, 21), "tmoscan_d8": (-6, 21), "refetch": (-6, 21)}
+          "fall_b2_t1": (-6, 21), "tmoscan": (-6, 21), "tmoscan_d8": (-6, 21), "refetch": (-6, 21),
+          "tmofly": (-6, 21)}
 #: V2E7's witnesses (12-28, docs/dev/V2_DEFECTS.md): `tmoscan_image(d)`, d = the delay of the looping
 #: REARM at the FT ARM's PC+1. The lane times out with its edge word still owed, on a cycle the
 #: fetch port scans it. Shrunk 12-29 from a random hunt image (28 action words -> 20), constants only
 TMOSCAN = {"tmoscan": 1, "tmoscan_d8": 8}
+#: `tmofly` (12-29, the coverage re-sweep): the `tmoscan` image with lane 0's timeout at 1, not 2. With no
+#: edge, one of its timeouts comes with the edge word's own fetch still in flight, and the K6 drop must kill
+#: that fetch (`pkill` at the timeout, which no other swept image reaches). Judged on the clean build like
+#: IMAGES; kept out of that tuple because model/gate_replay_k6.py replays it image by image
+FLY = ("tmofly",)
 #: the V2E1 witnesses: dw_image(n, ds, wd) at their own timeout (found 11-24, 76 of 320 images)
 RACE = {"dwrace": (1, 2, 8, 2), "dwrace2": (2, 6, 4, 16)}
 #: an image at its own timeout: name -> (the image it is, the timeout)
@@ -218,6 +224,8 @@ def image(name):
         return dw_image(n, ds, wd, tmo)
     if name in TMOSCAN:
         return tmoscan_image(TMOSCAN[name])
+    if name in FLY:
+        return tmoscan_image(1, t=1)
     if name == "refetch":
         return refetch_image()
     if name.startswith("dw"):
@@ -299,8 +307,8 @@ def dw_image(n, ds=4, wd=6, tmo=None):
     return I.join_image(headers, prog)
 
 
-def tmoscan_image(d):
-    """V2E7's WITNESS (12-28): lane 0 = two waits, a FALLTHROUGH ARM with timeout 2, a REARM looping
+def tmoscan_image(d, t=2):
+    """V2E7's WITNESS (12-28): lane 0 = two waits, a FALLTHROUGH ARM with timeout `t`, a REARM looping
     to the lane's base at PC+1 (delay `d`), a LEVEL that drives UO0 low at PC+2 (the edge word). Four
     busy lanes, one with an FT ARM of its own, hold the fetch port so that lane 0's ARM times out
     with its edge word not yet fetched, in a cycle whose scan picks lane 0. With no edge the
@@ -309,7 +317,7 @@ def tmoscan_image(d):
     arm = lambda t: [I.act_arm(A.PIN_A, 0, t, ft=True)]
     loop = lambda x: [I.act(I.OP_REARM, 0, 1, x)]
     # (the header's delay, the lane's words)
-    lanes = ((13, w(6, 2) + arm(2) + loop(d) + [I.act(I.OP_LEVEL, I.UO0, 0, D1)] + loop(D1)),
+    lanes = ((13, w(6, 2) + arm(t) + loop(d) + [I.act(I.OP_LEVEL, I.UO0, 0, D1)] + loop(D1)),
              (18, w(1, 3) + arm(1) + w(6) + loop(1)),
              (11, w(5) + loop(8)),
              (11, w(9) + loop(8)),
@@ -432,7 +440,7 @@ def main() -> int:
     imgs = {}
     vvp = os.path.join(tmp, "ftflush.vvp")
     A.build(vvp)
-    for k in IMAGES:
+    for k in IMAGES + FLY:
         p = os.path.join(tmp, "ftflush_%s.hex" % k)
         I.write_image(p, image(k))
         sim_run.scratch_image(GEN, p)
@@ -533,7 +541,7 @@ COV_DIR = "probe_cov_ftflush"
 #: and this runner's names (fall, quick, dw1) are generic
 COV_PREFIX = "ftf_"
 COV_FLIPS = (("quick", 123), ("dw1", 127), ("fall", 120), ("fall", 157), ("refetch", 163))
-COV_ONE = ("fall_b2_t1", "dwrace", "dwrace2", "parkpp")
+COV_ONE = ("fall_b2_t1", "dwrace", "dwrace2", "parkpp", "tmofly")
 
 
 def coverage_arms():

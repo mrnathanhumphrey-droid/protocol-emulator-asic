@@ -675,11 +675,11 @@
   },
   {
    "id": "certs.images",
-   "value": 204,
-   "text": "204",
+   "value": 206,
+   "text": "206",
    "at": "HEAD",
    "source": "model/branch_budget.json images",
-   "sentence": "The certificate record covers 204 tracked images (every image the gates load).",
+   "sentence": "The certificate record covers 206 tracked images (every image the gates load).",
    "kind": "computed",
    "docs": []
   },

@@ -1,5 +1,5 @@
-# uncovered toggle points of src/pe_engine.v: 2280 -- the list behind its TOGGLE_CEILING
-# data: probe_cov/merged.dat -- the 12-07 sweep on a1/pitarea with the CRC coverage arms (538 arms x 3 reset modes, 1,614 / 1,614 ok; pinned 5.053, local WSL)
+# uncovered toggle points of src/pe_engine.v: 2252 -- the list behind its TOGGLE_CEILING
+# data: probe_cov/merged.dat -- the 12-29 re-sweep on the V2E7 / V2E8 RTL (562 arms x 3 reset modes, all ok; pinned 5.053, local WSL)
 # tool: Verilator 5.053 devel rev v5.052-258-ga419e9157 (mod)
 # lines -> modules from: this checkout
 # format: <count> <module> <signal[bit]:edge>; written by gate_coverage.py --write-points
@@ -483,7 +483,6 @@
 1 pe_engine l_act[7][6]:1->0
 1 pe_engine l_act[8][31]:0->1
 1 pe_engine l_act[8][31]:1->0
-1 pe_engine l_act[9][13]:1->0
 1 pe_engine l_act[9][31]:0->1
 1 pe_engine l_act[9][31]:1->0
 1 pe_engine l_armpin[0][2]:1->0
@@ -571,9 +570,6 @@
 1 pe_engine l_buf[1][10]:1->0
 1 pe_engine l_buf[1][11]:0->1
 1 pe_engine l_buf[1][11]:1->0
-1 pe_engine l_buf[1][12]:0->1
-1 pe_engine l_buf[1][12]:1->0
-1 pe_engine l_buf[1][13]:0->1
 1 pe_engine l_buf[1][13]:1->0
 1 pe_engine l_buf[1][16]:0->1
 1 pe_engine l_buf[1][16]:1->0
@@ -654,7 +650,6 @@
 1 pe_engine l_buf[3][11]:0->1
 1 pe_engine l_buf[3][11]:1->0
 1 pe_engine l_buf[3][12]:1->0
-1 pe_engine l_buf[3][13]:1->0
 1 pe_engine l_buf[3][16]:0->1
 1 pe_engine l_buf[3][16]:1->0
 1 pe_engine l_buf[3][17]:0->1
@@ -690,8 +685,6 @@
 1 pe_engine l_buf[4][0]:1->0
 1 pe_engine l_buf[4][10]:0->1
 1 pe_engine l_buf[4][10]:1->0
-1 pe_engine l_buf[4][12]:1->0
-1 pe_engine l_buf[4][13]:0->1
 1 pe_engine l_buf[4][13]:1->0
 1 pe_engine l_buf[4][18]:0->1
 1 pe_engine l_buf[4][18]:1->0
@@ -881,7 +874,6 @@
 1 pe_engine l_ftpc[1][3]:1->0
 1 pe_engine l_ftpc[1][4]:1->0
 1 pe_engine l_ftpc[1][5]:1->0
-1 pe_engine l_ftpc[1][6]:0->1
 1 pe_engine l_ftpc[1][6]:1->0
 1 pe_engine l_ftpc[1][7]:0->1
 1 pe_engine l_ftpc[1][7]:1->0
@@ -911,7 +903,6 @@
 1 pe_engine l_ftpc[3][3]:1->0
 1 pe_engine l_ftpc[3][4]:1->0
 1 pe_engine l_ftpc[3][5]:1->0
-1 pe_engine l_ftpc[3][6]:0->1
 1 pe_engine l_ftpc[3][6]:1->0
 1 pe_engine l_ftpc[3][7]:0->1
 1 pe_engine l_ftpc[3][7]:1->0
@@ -921,14 +912,12 @@
 1 pe_engine l_ftpc[4][0]:1->0
 1 pe_engine l_ftpc[4][1]:0->1
 1 pe_engine l_ftpc[4][1]:1->0
-1 pe_engine l_ftpc[4][2]:0->1
 1 pe_engine l_ftpc[4][2]:1->0
 1 pe_engine l_ftpc[4][3]:1->0
 1 pe_engine l_ftpc[4][4]:1->0
 1 pe_engine l_ftpc[4][5]:1->0
 1 pe_engine l_ftpc[4][6]:0->1
 1 pe_engine l_ftpc[4][6]:1->0
-1 pe_engine l_ftpc[4][7]:0->1
 1 pe_engine l_ftpc[4][7]:1->0
 1 pe_engine l_ftpc[4][8]:0->1
 1 pe_engine l_ftpc[4][8]:1->0
@@ -979,8 +968,6 @@
 1 pe_engine l_hval[3]:1->0
 1 pe_engine l_hval[4]:0->1
 1 pe_engine l_hval[4]:1->0
-1 pe_engine l_hwait[0][5]:0->1
-1 pe_engine l_hwait[0][5]:1->0
 1 pe_engine l_hwait[0][6]:0->1
 1 pe_engine l_hwait[0][6]:1->0
 1 pe_engine l_hwait[0][7]:0->1
@@ -1593,7 +1580,6 @@
 1 pe_engine sh_b[4][0]:1->0
 1 pe_engine sh_b[4][1]:0->1
 1 pe_engine sh_b[4][1]:1->0
-1 pe_engine sh_b[4][7]:0->1
 1 pe_engine sh_b[4][7]:1->0
 1 pe_engine sh_b[4][8]:0->1
 1 pe_engine sh_b[4][8]:1->0
@@ -1656,24 +1642,12 @@
 1 pe_engine sq_old[17]:1->0
 1 pe_engine sq_old[18]:0->1
 1 pe_engine sq_old[18]:1->0
-1 pe_engine sq_old[19]:0->1
-1 pe_engine sq_old[19]:1->0
-1 pe_engine sq_old[1]:0->1
-1 pe_engine sq_old[1]:1->0
-1 pe_engine sq_old[20]:0->1
-1 pe_engine sq_old[20]:1->0
 1 pe_engine sq_old[21]:0->1
 1 pe_engine sq_old[21]:1->0
 1 pe_engine sq_old[22]:0->1
 1 pe_engine sq_old[22]:1->0
-1 pe_engine sq_old[23]:0->1
-1 pe_engine sq_old[23]:1->0
 1 pe_engine sq_old[24]:0->1
 1 pe_engine sq_old[24]:1->0
-1 pe_engine sq_old[4]:0->1
-1 pe_engine sq_old[4]:1->0
-1 pe_engine sq_old[5]:0->1
-1 pe_engine sq_old[5]:1->0
 1 pe_engine sq_old[6]:0->1
 1 pe_engine sq_old[6]:1->0
 1 pe_engine sq_old[7]:0->1
@@ -1707,8 +1681,6 @@
 1 pe_engine st_fkc[3]:1->0
 1 pe_engine st_fkc[4]:0->1
 1 pe_engine st_fkc[4]:1->0
-1 pe_engine st_fkn[0]:0->1
-1 pe_engine st_fkn[0]:1->0
 1 pe_engine st_fkn[1]:0->1
 1 pe_engine st_fkn[1]:1->0
 1 pe_engine st_fkn[2]:0->1

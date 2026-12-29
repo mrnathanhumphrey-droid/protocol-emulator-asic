@@ -619,16 +619,16 @@ CLASSIFIED[('src/pe_engine.v', 4030, 'v_branch', 'if')] = (
 CLASSIFIED[('src/pe_engine.v', 4034, 'v_branch', 'if')] = (
     OWED, "OWED, REACHABLE (Nathan 12-02, Q1): the assertion's condition can hold before the first reset -- a corpus run (3a8f49d's corpus_trace) saw six monitors fire pre-reset (FLAG1, SLOTRAISE, TAGSTALE, SLOTORD, PARKFLAGS and STRETCHFALSE) -- and then this arm IS taken, its report suppressed by the `ck_live` print gate at line 3860 (whose ELSE arm is OWED with it); after the first reset a passing run never reaches it. The sweep's benches start in reset and leave it dark. the TAGSTALE assertion's fire arm (the edge tag only on a full buffer (its buffer clause)). After the first reset a passing run never reaches it. It fires under `M_TAG_STALE`, measured 11-24 on ftflush spare / quick / dw1, no edge, killed by test/run_ftflush.py and listed in monitor_mustfire; the coverage sweep does not build mutants. A tripwire, not a path.")
 CLASSIFIED[('src/pe_engine.v', 4704, 'v_branch', 'if')] = (
-    OWED, "`tg_s[hix[winner]]` at an FT timeout: the edge word in the HEAD while the lane is FT-armed. Agent 2's lemma (a) (Wilson 11-24, the K6 placement ruling) says it never is: the RTL never files the edge word into the head while armed (`cix = pedge ? six : ...`). 0 hits over the 11-24 probes (740 images, ~10,360 runs) and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
+    UNREACHABLE, "`tg_s[hix[winner]]` at an FT timeout: the edge word in the HEAD while the lane is FT-armed. model/gate_engine_proof.py (formal/engine_props.sv, 12-29) proves the parts by induction on this RTL, for every program inside its scope S1..S3: DLIVE (the lane that times out is live), CARMD (a live lane on an FT ARM has its chain open, waiting), CWP (a waiting live lane has NO edge word in its head) and TAGV (a tag stands only on a valid slot). Together: at the drop the head's tag is 0. The exact condition of this line is the gated property TMOHEAD there, proved for all five lanes; its planted fault F_EDGE_TO_HEAD (the edge word filed in the head) refutes it. It was OWED to agent 2's lemma (a), Wilson 11-24.")
 CLASSIFIED[('src/pe_engine.v', 6133, 'v_line', 'elsif')] = (
-    OWED, "the FT edge's keep from the HEAD (`ft_kv[i][0]`): the edge word in the head at the edge. Same claim as the timeout's head clause -- agent 2's lemma (a) (Wilson 11-24). 0 hits over the 11-24 probes and the 8,448 offset-1 runs. OWED until lemma (a) lands; then UNREACHABLE citing it.")
+    OWED, "the FT edge's keep from the HEAD (`ft_kv[i][0]`): the edge word in the head at the edge. Same claim as the timeout's head clause -- agent 2's lemma (a) (Wilson 11-24). 0 hits over the 11-24 probes and the 8,448 offset-1 runs. PROVED ONLY FOR A LIVE LANE: in model/gate_engine_proof.py CARMD (a live lane on an FT ARM has its chain open, waiting) and CWP (a waiting live lane has NO edge word in its head) rule it out there. `ft_edge_flush` does not itself ask for `l_live`, and no gated property covers an FT edge on a lane that is not live. OWED until one does.")
 # (12-29: `keepnone`, the FT edge with the edge word nowhere -- the refetch branch, l.6138's else -- was OWED
 # here, "never absent" by an 11-22 expectation. It is reached: the run_ftflush coverage arms ftf_refetch_f161..165
-# put an edge there, and refetch_section judges every word executed after it. Not re-swept yet.)
-CLASSIFIED[('src/pe_engine.v', 4708, 'v_branch', 'if')] = (
-    OWED, "the K6 drop killing the winner's own in-flight edge-word fetch (P_REQ / P_WAIT with `pedge`) at its FT timeout. No image reaches it: the 11-24 probes (740 images, start-up order with timeouts 2..40) gave 0. ft_tmo_drop (agent 2, FtDrop.lean) proves the drop CORRECT if reached, not that it is unreachable. OWED to an image that times out with the edge word's fetch still in flight, or a lemma that it cannot be.")
+# put an edge there, and refetch_section judges every word executed after it. RETIRED.)
+# (12-29: l.4708, the K6 drop killing the winner's own edge-word fetch in flight, was OWED here. The run_ftflush
+# coverage arm ftf_tmofly reaches it: an FT timeout with that fetch in P_REQ. RETIRED.)
 CLASSIFIED[('src/pe_engine.v', 4710, 'v_branch', 'if')] = (
-    OWED, "the K6 drop of the winner's own capture when it lands in the BUFFER (`cap_tobuf`) in the timeout's cycle. The slot arm is reached (run_ftflush fall_b2_t1, killed by M_FT_TMO_CAPKEEP); the buffer arm is not -- 0 over the 11-24 probes. OWED to an image whose timeout lands on a buffered edge-word capture, or a lemma that it cannot.")
+    UNREACHABLE, "the K6 drop of the winner's own capture landing in the BUFFER (`cap_tobuf`) in the timeout's cycle. `cap_tobuf` needs the spare slot valid (`cap_sv`). model/gate_engine_proof.py (formal/engine_props.sv, 12-29) proves the parts by induction on this RTL, for every program inside its scope S1..S3: DLIVE (the lane that times out is live), CARMD (a live lane on an FT ARM has its chain open, waiting), CWP (a waiting live lane's spare, if valid, IS the edge word), CFLY (an edge word in flight is still owed, `ft_ne`) and CONE (the edge word is in exactly one of head, spare, buffer, owed). With the edge word in flight the spare cannot hold it, so the spare is empty and the capture goes to a slot: the else arm, reached by ftf_fall_b2_t1. TMOPC1 alone does not give this. The exact condition of this line is the gated property TMOBUF there, proved for all five lanes; its planted fault F_BUF_NOSPARE (a capture filed in the buffer with the spare empty) refutes it, and the gate shows the drop does meet such a capture (vacuity claim tmosecond).")
 
 #: ⭐ 11-18 (Wilson): EACH CEILING HAS ITS POINT LIST in test/coverage_points/ (see
 #: point_list_problems). pe_engine.v's list is the 11-04 sweep's (cc6166d), the
@@ -734,7 +734,11 @@ TOGGLE_CEILING = {
     # the low byte is 1 in every width (8 / 16 / 32), so those bits never fall; crc_n[3] both edges
     # (2) -- pe_isa refuses an EMIT / CHECK count above width/8 (at most 4), so the count register's
     # bit 3 is never set.
-    "src/pe_engine.v": 2280,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70; 12-06 SJW d/4 -48; 12-07 CRC arms -144
+    # ⚠ 2280 -> 2252 (-28) 12-29: the re-sweep on the V2E7 / V2E8 RTL (local, Verilator 5.053, 562 arms x 3
+    # modes): 28 PAID, 0 NEW. All 28 come from the two images added to run_ftflush's coverage arms: refetch pays 20,
+    # tmofly 8 more (without both, the count is 2280 exactly). They are sq_old 12, l_buf 6, l_ftpc 4,
+    # l_hwait 2, st_fkn 2, sh_b 1, l_act 1. The new nets of the fix (tmo_flush, ck_ffl, ck_tmo) are all driven.
+    "src/pe_engine.v": 2252,      # primitive 2's CMP arms: -97; pre-decode +12; 60 MHz l_ckwdog +8, stimulus -1; 11-24 re-record +677; 12-03 v2 re-record +765; 12-03 V2E6 l_lpw +70; 12-06 SJW d/4 -48; 12-07 CRC arms -144; 12-29 refetch / tmofly arms -28
     # ⚠ 6 -> 28 (+22) for v2: the wide read's reserved bits (16), the row
     # index's top bits (4: v1 images fit rows 0..31) and wraddr bits 0-1 (4:
     # the engine writes whole words) -- same field-by-field check, 0 lost.
@@ -1056,7 +1060,6 @@ ANCHOR_TEXT.update({
     ('src/pe_engine.v', 4030): 'if (tg_s[ck_k] && !l_actv[ck_k])',
     ('src/pe_engine.v', 4034): 'if (tg_b[ck_k] && !l_bufv[ck_k])',
     ('src/pe_engine.v', 4704): "if (tg_s[hix[winner]]) l_actv[hix[winner]] <= 1'b0;",
-    ('src/pe_engine.v', 4708): "if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;",
     ('src/pe_engine.v', 4710): "if (cap_tobuf) l_bufv[winner] <= 1'b0;",
     ('src/pe_engine.v', 6133): 'end else if (ft_kv[i][0]) begin',
 })

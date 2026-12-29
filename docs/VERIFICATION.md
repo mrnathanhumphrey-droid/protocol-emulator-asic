@@ -239,13 +239,13 @@ timeout until the lane's next `ARM` of that kind is fetched, no word fetched as 
 edge word is in either slot or in the buffer, none is in flight unless killed, and
 none is still owed. So a lane that timed out cannot run the edge path's word.
 
-This is an induction proof: 106 properties, 210 solver runs. Each step starts from
+This is an induction proof: 108 properties, 212 solver runs. Each step starts from
 any state the proved properties allow, and the base checks 20 cycles from reset. 20
 cycles is too short to reach a first timeout, so timeouts from reset are checked by
 simulation (`test/run_ftflush.py`, `test/run_contracts.py`), not by this proof. The
-gate also shows that 15 situations (a timeout with the edge word in each place it can
-be, for one) are allowed by the assumptions, and that 43 faulty engines are refuted,
-48 refutations in all, each at the property it breaks.
+gate also shows that 16 situations (a timeout with the edge word in each place it can
+be, for one) are allowed by the assumptions, and that 45 faulty engines are refuted,
+50 refutations in all, each at the property it breaks.
 
 Scope, three premises: a lane past its release is under 24,576 cycles late unless a
 `FLAG_WAIT` or an untimed `ARM` holds it (S1), a windowed `ARM` names one pin (S2),

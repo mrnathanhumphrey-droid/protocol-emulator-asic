@@ -593,8 +593,9 @@ and `refetch`, with the edge in the scan, capture and buffer-load cycles and wit
 dispatched 6 to 12 cycles after the edge on a lightly loaded port, more when other lanes fetch first, against 2
 to 6 when it was held. The certificates of record charge this refetch at every FT edge.
 
-**Still owed.** The coverage re-sweep, the full suite, a harden and the relock on the fixed RTL
-(docs/V2_PLAN.md DEF-28).
+**Coverage.** The re-sweep on the fixed RTL (562 arms, each in three reset modes) passed on 12-29.
+
+**Still owed.** The full suite, a harden and the relock on the fixed RTL (docs/V2_PLAN.md DEF-28).
 
 ## V2E8 — the V2E2 backstop's PC+2 does not wrap at the store's end (found 2026-12-29) — RTL fix in the tree, relock owed
 
@@ -639,5 +640,6 @@ is not this defect: PC+1 is one add at the PC's width and wraps. A separate chec
 inner ARM halted in the 4 runs that time out; in the other 18 the edge comes first, PC+1 is skipped and the
 inner ARM is never dispatched. The same pair in the middle of the store gives the same 4 and 18.
 
-**Still owed.** The same as V2E7: the coverage re-sweep, the full suite, a harden and the relock
-(docs/V2_PLAN.md DEF-29).
+**Coverage.** The same re-sweep as V2E7's, passed on 12-29.
+
+**Still owed.** The same as V2E7: the full suite, a harden and the relock (docs/V2_PLAN.md DEF-29).

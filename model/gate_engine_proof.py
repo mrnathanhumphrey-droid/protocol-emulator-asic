@@ -123,6 +123,8 @@ FAULTS = {
     "F_KILL_FILES": [("            if (!pkill) begin\n            // MSB", "            if (1'b1) begin\n            // MSB")],
     "F_NEST_RAISE": [("(cap_word[ACT_W-1 -: OP_W] == OP_ARM) && !ft_ne[pl] && !ft_nt[pl];",
                       "(cap_word[ACT_W-1 -: OP_W] == OP_ARM);")],              # an ARM at an FT ARM's PC+1 / PC+2 raises
+    "F_EDGE_TO_HEAD": [("((cap_hv | pedge) ? six[pl] : hix[pl])", "(cap_hv ? six[pl] : hix[pl])")],   # hord lost
+    "F_BUF_NOSPARE": [("cap_tobuf = pb & cap_sv & (cap_hv | pedge);", "cap_tobuf = pb & (cap_hv | pedge);")],
 }
 #: (plant, the goal it must break): a define of pe_engine.v, or run_contracts' scratch edit
 PLANTS = (
@@ -135,6 +137,7 @@ PLANTS = (
     ("M_FT_TMO_CAPKEEP", "DROPS"), ("M_FT_TMO_KEEP", "DROPS"), ("M_FT_TMO_KEEP", "DROPB"),
     ("F_TMO_OWED", "DROPO"), ("F_TMO_NOKILL", "DROPF"), ("F_TMO_NOKILL", "K5T"), ("F_KILL_FILES", "K5K"),
     ("M_GLOBAL_STALL", "TMOPC1"), ("F_NEST_RAISE", "TAG1"),
+    ("F_EDGE_TO_HEAD", "TMOHEAD"), ("F_BUF_NOSPARE", "TMOBUF"),
     ("M_FT_HALTS", "FTEND"), ("M_V2E2_WIDE", "CARMD"), ("M_V2E2_NO_BACKSTOP", "CARMD"),
     # the FT edge
     ("M_FT_DROP_EDGE", "K1S"), ("M_FT_DROP_EDGE", "K1H"), ("M_FT_CAP_LOST", "K1B"), ("M_FT_KEEP_TMO", "K2"),

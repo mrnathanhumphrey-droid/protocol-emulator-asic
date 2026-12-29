@@ -3598,6 +3598,32 @@
       },
       "lanes": {}
     },
+    "ftf_refetch.hex": {
+      "sha": "0b4a655d75e5686e2523ff493d4dfe676c3ba91d6cebcfd4704aa75fdeb4f7a7",
+      "branch_lanes": [],
+      "B": null,
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "cert": {
+        "status": "uncertified",
+        "reason": "compute_j refuses: d_min = 1 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 1 cycles saturate it. LANE 3 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
+        "d_min": null,
+        "J": null
+      },
+      "lanes": {}
+    },
+    "ftf_tmofly.hex": {
+      "sha": "209eea95e73aea75e61de3b64e4a0b499162949872368a1921f8c8ee9d1f318c",
+      "branch_lanes": [],
+      "B": null,
+      "reason": "lane 0: no lateness certificate at B = 0; EDF response bounds: lane 0: no lateness certificate at B = 0",
+      "cert": {
+        "status": "uncertified",
+        "reason": "compute_j refuses: d_min = 1 is below D* = 20: with 5 lanes a refill occupies the single fetch port for 4 cycles, so 5 lanes consuming one action every 1 cycles saturate it. LANE 0 carries the tightest spacing. The timing guarantee is SCOPED to d_min >= D*; below it the steady-state jitter is measured at 8..12 and no bound is published.",
+        "d_min": null,
+        "J": null
+      },
+      "lanes": {}
+    },
     "guard_noto.hex": {
       "sha": "0b25edf8ff25431ec0ec7c7836a0439007f62a8719e280079ee9c672ccf50ff1",
       "branch_lanes": [],

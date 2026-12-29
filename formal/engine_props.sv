@@ -271,6 +271,8 @@
     wire hv = l_actv[hix[gi]], sv = l_actv[six[gi]], bv = l_bufv[gi], lv = l_live[gi];
     wire th = tg_s[hix[gi]] & hv, ts = tg_s[six[gi]] & sv, tb = tg_b[gi] & bv;
     wire fly = (pst == P_REQ || pst == P_WAIT || pst == P_CAP) && !pkill && pl == gi;
+    wire drp = st == ST_IDLE && primed && !config_err && dec_v && winner == gi && l_armed[gi] && l_armft[gi] &&
+               !ft_edge_flush[gi];                                          // the drop, as the dispatch writes it
     wire ne = ft_ne[gi], nt = ft_nt[gi], op = g_open[gi];
     wire inb = op && g_in[gi] && g_buf[gi];                                 // the ARM is in the buffer,
     wire ins = op && g_in[gi] && !g_buf[gi] && g_sl[gi] != l_sel[gi];       // ... the spare,
@@ -292,6 +294,10 @@
       assert (!g_drop[gi] || !(ne || nt || op)); // @DROPO
       assert (!(p_ok && p_af[gi] && !(l_armed[gi] && l_armft[gi])) || p_fl[gi] || (p_tmo && p_win == gi)); // @FTEND
       assert (!(tmo_drop && winner == gi) || (hv && !nt)); // @TMOPC1
+      // two arms of the drop that are never taken (test/gate_coverage.py cites them), each as the RTL
+      // line's own condition with every enclosing test of the drop, spelled out and not `tmo_drop`
+      assert (!(drp && tg_s[hix[gi]])); // @TMOHEAD
+      assert (!(drp && pl == gi && pedge && pst == P_CAP && !pkill && cap_tobuf)); // @TMOBUF
       // the chain: closed, nothing owed, tagged or in flight as an edge word; open, exactly one edge word
       assert (op || !(ne || nt || th || ts || tb || (fly && pedge))); // @CSHUT
       assert (!op || {2'b0, th} + {2'b0, ts} + {2'b0, tb} + {2'b0, ne} == 3'd1); // @CONE
@@ -339,6 +345,7 @@
     //  tmoload     (!(tmo && tb && !(hv && sv)))
     //  tmoflight   (!(tmo && fly && pedge && pst != P_CAP))
     //  tmocapture  (!(tmo && fly && pedge && pst == P_CAP))
+    //  tmosecond   (!(drp && pl == gi && pedge && pst == P_CAP && !pkill && pb))
     //  tmoowed     (!(tmo && ne && !(fly && pedge)))
     //  tmoscan     (!(tmo && ne && hv && !bv && sq_n[gi] != 0 && pst == P_SCAN))
     //  dropped     (!(g_drop[gi] && lv && fly))
