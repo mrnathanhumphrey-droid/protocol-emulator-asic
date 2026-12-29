@@ -810,7 +810,7 @@ def main():
     plants = (
         ("a wrong `base` range (temp copy)", mf_tempcopy(), None),
         ("a wrong `count` range", planted_doc("| 11:8 | `count` | 4 |", "| 12:9 | `count` | 4 |"), None),
-        ("a cited line moved", planted_doc("`src/pe_engine.v:2358`", "`src/pe_engine.v:2357`"), None),
+        ("a cited line moved", planted_doc("`src/pe_engine.v:2362`", "`src/pe_engine.v:2361`"), None),
         ("a worked-example value changed",
          planted_doc("| `count` | 11:8 | `0111` | 7 |", "| `count` | 11:8 | `0111` | 6 |"), None),
         ("the RTL count slice moved",

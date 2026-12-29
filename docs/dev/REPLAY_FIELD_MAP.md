@@ -116,7 +116,7 @@ default export. Signal names are `pe_engine`'s.
 |---|---|---|
 | `buf` | `l_bufv` | |
 | `bnpf` | no-prefetch(`l_buf[l]`) | **no flop**: the buffer word's class is recomputed at its load (`pre_cls(l_buf)`). The monitor computes it from the word, so it is still compared |
-| `pb` | `pb` | |
+| `pb` | `pb` | the model marks a killed fetch by setting its `pb` (a proof device), the RTL does not; compared: the value the last scan wrote (`replay_k6.pb_scan`, 12-29) |
 | `npf` | no-prefetch(slot) from `l_cls[s]` / `l_act[s]` | **no flop**: folded into the slot's class (`g_sreq` `h_npf`/`s_npf`). Computed, so compared. Invalid slots carry the class of their last word |
 | `pkill` | `pkill` | |
 | `pedge` | `pedge && pst != P_SCAN` | the P_CAP step does not clear `pedge`. The next scan does. Every RTL read of `pedge` is gated off P_SCAN, so the masked value is the RTL's effective tag |

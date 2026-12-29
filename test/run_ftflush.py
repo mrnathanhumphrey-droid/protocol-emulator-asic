@@ -28,13 +28,21 @@ the lane loops and its later armings are captured after `primed`):
                  goes to the buffer and LOADS into the spare (the tag moves)
   ftflush_quick  a 2-cycle word, then ARM(FT): the ARM retires right after its capture, so its
                  fetches can be in flight at the edge; `_b7`: four busy lanes contend for the port
+  ftflush_tmoscan  (V2E7, 12-28) a short FT ARM timeout under a busy port: lane 0 times out with its
+                 edge word still owed, in a cycle the scan picks it; PC+1 is a looping REARM (`_d8`:
+                 delay 8). Also judged on the wire (tmoscan_section)
 plus each image with no flip at all (the timeout path only).
 
 Clean: no assertion in any run, and the summed +SLOTSTAT counts show each situation: an FT raise,
 the edge word kept in a slot / from the buffer / from the edge cycle's own capture (the tight
-case), a timeout, and a tag moved by a load. The edge word ABSENT at an edge (the refetch branch)
-is counted and reported, not required: 0 over 3,253 runs, agent 2's "never absent" lemma decides
-it (Wilson 11-22).
+case), a timeout, a tag moved by a load, and the edge word ABSENT at an edge (the refetch branch,
+`keepnone`; required since 12-29).
+
+THE REFETCH BRANCH (12-29, refetch_section). An edge can come before its edge word has been fetched. The
+flush then empties the lane and PC+2 is fetched afresh. test/ft_refetch_mon.v prints every word every
+lane executes; the runner walks each lane's program in the image itself and demands, word by word, that
+the lane runs PC+2 (never PC+1) after an edge and PC+1 after a timeout, once each and in order, with
+the bits the image holds at that address. The same walk judges the edges that find the word held.
 
 Must-fires (each RED somewhere in its image's sweep, by its assertion):
   M_FT_DROP_EDGE   K1  the edge word not kept                          FTKEEP
@@ -52,7 +60,8 @@ Must-fires (each RED somewhere in its image's sweep, by its assertion):
   M_TMO_TAG_KEEP   tag the K6 drop empties a slot, keeps its tag    TAGSTALE (slot; 11-24, loop)
   M_FT_TAG_LOST        the edge tag lost when its word moves           FTKEEP
   M_FT_SCAN_RACE   K9  the scan selects a flushing lane (11-14)        K9 (ScanOk)
-  M_FT_USB_NORAISE K9  the scan fetches in an FT timeout cycle (12-06) K9TMO (on fall_t3)
+  M_FT_TMO_WIDE    K9  the timeout's scan guard blocks every lane      SLOTUSB (refetch, 12-29)
+  M_FT_TMO_SCAN    K9  the scan fetches in an FT timeout cycle (V2E7) K9TMO, SLOTORD, wire (tmoscan)
 Piece 4 (Wilson 11-20 / 11-22), the scheduler contracts, on the same images:
   M_K10_EARLY      K10 an edge acting in its arming writeback cycle   K10
   M_K11_EARLY      K11 an armed lane released before its deadline     K11 (reworded 11-22 (b))
@@ -101,22 +110,28 @@ FLIP_LO, FLIP_HI = -6, 150   # the flip, relative to the image's first arming (o
 #: PC+2 -- the usbdev / L*_seq placement the loader keeps legal -- loads and runs with SLOTORD / FTTMO /
 #: FTKEEP silent (the clean build below demands no asserts); timeout 40 and 2
 IMAGES = ("dw1", "fall", "loop", "spare", "quick", "quick_b7", "parkft", "parkqual", "dwrace", "dwrace2",
-          "parkpp", "fall_b2_t1", "plain1", "plain2", "plain1_t2", "plain2_t2", "fall_t3")
+          "parkpp", "fall_b2_t1", "plain1", "plain2", "plain1_t2", "plain2_t2", "tmoscan", "tmoscan_d8",
+          "refetch")
 #: the flip window per image, relative to its first arming (the buffered case sits at wb + 1)
 WINDOW = {"dw1": (-6, 21), "dwrace": (-6, 21), "dwrace2": (-6, 21), "parkpp": (-6, 21),
-          "fall_b2_t1": (-6, 21)}
+          "fall_b2_t1": (-6, 21), "tmoscan": (-6, 21), "tmoscan_d8": (-6, 21), "refetch": (-6, 21)}
+#: V2E7's witnesses (12-28, docs/dev/V2_DEFECTS.md): `tmoscan_image(d)`, d = the delay of the looping
+#: REARM at the FT ARM's PC+1. The lane times out with its edge word still owed, on a cycle the
+#: fetch port scans it. Shrunk 12-29 from a random hunt image (28 action words -> 20), constants only
+TMOSCAN = {"tmoscan": 1, "tmoscan_d8": 8}
 #: the V2E1 witnesses: dw_image(n, ds, wd) at their own timeout (found 11-24, 76 of 320 images)
 RACE = {"dwrace": (1, 2, 8, 2), "dwrace2": (2, 6, 4, 16)}
 #: an image at its own timeout: name -> (the image it is, the timeout)
-#: `fall_t3` (12-06, K9TMO's must-fire): fall at timeout 3 -- under M_FT_USB_NORAISE the lane's FT
-#: words come by refill and the scan fetches for it in its timeout cycle; clean, both are held first
-TMOS = {"fall_b2_t1": ("fall_b2", 1), "plain1_t2": ("plain1", 2), "plain2_t2": ("plain2", 2),
-        "fall_t3": ("fall", 3)}
+#: (12-29: `fall_t3` = fall at timeout 3, K9TMO's must-fire since 12-06 under M_FT_USB_NORAISE, is
+#: RETIRED. V2E7's scan guard refuses the timeout-cycle fetch that mutant provoked: with the guard
+#: all 157 runs of fall_t3 are without an assertion; with the guard also removed it is red with no edge.
+#: M_FT_TMO_SCAN on `tmoscan` replaces it; M_FT_USB_NORAISE keeps its killer, run_usbaddr)
+TMOS = {"fall_b2_t1": ("fall_b2", 1), "plain1_t2": ("plain1", 2), "plain2_t2": ("plain2", 2)}
 STATS = ("ftraise", "keepslot", "keepbuf", "keepcap", "keepnone", "fttmo", "tagmove")
-#: counted but NOT required: the edge word ABSENT at an FT edge (the refetch branch) -- 0 over
-#: 3,253 runs; agent 2's "never absent" lemma decides it (Wilson 11-22), so it is reported, not
-#: demanded, until the lemma lands (UNREACHABLE by proof) or a case reaches it
-PENDING = ("keepnone",)
+#: ⚠ keepnone (the edge word ABSENT at an FT edge, the refetch branch) was PENDING until 12-29: 0 over
+#: 3,253 runs, and expected never to happen. That was the image set, not the engine: with a second FT lane
+#: ahead in the slot queue the edge can beat the fetch. `tmoscan` / `tmoscan_d8` / `refetch` reach it, and
+#: refetch_section proves what the branch must do, so it is required like the others
 #: mutant -> (contract, what it plants, the images tried in order, the assertion tags)
 #: each mutant's images in the order tried, the image that turned it red first (11-22) leading
 MUTANTS = [
@@ -163,11 +178,17 @@ MUTANTS = [
     # that keeps a dropped slot untagged
     ("M_TMO_TAG_KEEP", "tag", "the K6 drop empties a slot and keeps its tag", ("loop", "fall"),
      ("TAGSTALE",)),
-    # K9TMO (12-06, agent 2: K6's FlushOk covers timeout flushes): K9 widened to the FT timeout.
-    # Clean, both FT words are held before the ARM arms, so no scan fetch can meet the timeout;
-    # with no early raise (the words come by refill) the scan fetches for the lane in that cycle
-    ("M_FT_USB_NORAISE", "K9", "the scan fetches for a lane in its FT timeout cycle", ("fall_t3",),
+    # K9TMO (K9 widened to the FT timeout 12-06, agent 2: K6's FlushOk covers timeout flushes; its
+    # must-fire since 12-29). V2E7 (12-28): the timeout can come with the edge word still owed, and
+    # the scan then issued it in the drop's own cycle. The mutant removes the timeout's scan guard
+    # alone; `tmoscan_section` also demands SLOTORD and the wrong wire from it
+    ("M_FT_TMO_SCAN", "K9", "the scan fetches in an FT timeout cycle", ("tmoscan", "tmoscan_d8"),
      ("K9TMO",)),
+    # the opposite fault (12-29): the guard blocks every lane in a timeout's cycle, so another lane's
+    # issuable slot request is not served. SLOTUSB sees it since the slot checks stopped reading the
+    # guard itself (`ck_ffl`, from the flush events)
+    ("M_FT_TMO_WIDE", "K9", "the timeout's scan guard blocks every lane", ("refetch", "quick_b7"),
+     ("SLOTUSB",)),
 ]
 
 #: THE PARK WITNESS (Wilson 11-23, item 2): lane 0 an open-drain clocked lane that WRITES, idles
@@ -195,6 +216,10 @@ def image(name):
     if name in RACE:
         n, ds, wd, tmo = RACE[name]
         return dw_image(n, ds, wd, tmo)
+    if name in TMOSCAN:
+        return tmoscan_image(TMOSCAN[name])
+    if name == "refetch":
+        return refetch_image()
     if name.startswith("dw"):
         return dw_image(int(name[2:]))
     if name.startswith("park"):
@@ -272,6 +297,49 @@ def dw_image(n, ds=4, wd=6, tmo=None):
                 base += I.ACT_BYTES
             headers.append(I.hdr(k + 1, k + 1, 0, 500, 0, 200, 240, park))
     return I.join_image(headers, prog)
+
+
+def tmoscan_image(d):
+    """V2E7's WITNESS (12-28): lane 0 = two waits, a FALLTHROUGH ARM with timeout 2, a REARM looping
+    to the lane's base at PC+1 (delay `d`), a LEVEL that drives UO0 low at PC+2 (the edge word). Four
+    busy lanes, one with an FT ARM of its own, hold the fetch port so that lane 0's ARM times out
+    with its edge word not yet fetched, in a cycle whose scan picks lane 0. With no edge the
+    program never runs PC+2, so UO0 must never move."""
+    w = lambda *ds: [I.act(I.OP_LEVEL, I.PIN_NONE, 0, x) for x in ds]
+    arm = lambda t: [I.act_arm(A.PIN_A, 0, t, ft=True)]
+    loop = lambda x: [I.act(I.OP_REARM, 0, 1, x)]
+    # (the header's delay, the lane's words)
+    lanes = ((13, w(6, 2) + arm(2) + loop(d) + [I.act(I.OP_LEVEL, I.UO0, 0, D1)] + loop(D1)),
+             (18, w(1, 3) + arm(1) + w(6) + loop(1)),
+             (11, w(5) + loop(8)),
+             (11, w(9) + loop(8)),
+             (2, w(1, 9, 9, 1) + loop(9)))
+    return lanes_image(lanes, I.UO0)
+
+
+def lanes_image(lanes, pin0):
+    """`lanes`: per lane (the header's delay, its words). Lane 0 drives `pin0`, the others no pin."""
+    headers, prog, base = [], [], I.ACT_BASE
+    for k, (hd, words) in enumerate(lanes):
+        pin = pin0 if k == 0 else I.PIN_NONE
+        headers.append(I.hdr(pin, pin, 1, hd, 0, hd, 2 * hd, base))
+        prog += words
+        base += len(words) * I.ACT_BYTES
+    return I.join_image(headers, prog)
+
+
+def refetch_image():
+    """THE REFETCH BRANCH'S IMAGE (12-29, from a random search, constants only): three lanes with a
+    FALLTHROUGH ARM on the same pin and two busy ones. An edge near lane 0's arming finds its edge word
+    not yet fetched, and a sweep of the edge meets the fetch port in every state."""
+    w = lambda *ds: [I.act(I.OP_LEVEL, I.PIN_NONE, 0, x) for x in ds]
+    arm = lambda t: [I.act_arm(A.PIN_A, 0, t, ft=True)]
+    loop = lambda x: [I.act(I.OP_REARM, 0, 1, x)]
+    return lanes_image(((7, w(9, 5) + arm(4) + loop(6) + w(4, 3) + loop(5)),
+                        (14, w(6, 5, 9, 10) + loop(2)),
+                        (19, w(4, 7, 8, 2) + loop(10)),
+                        (16, w(3) + arm(13) + w(1, 7, 3) + loop(6)),
+                        (7, w(10, 8) + arm(12) + loop(6) + w(9, 9) + loop(9))), I.PIN_NONE)
 
 
 #: the park lane: open-drain, data uio[2], clock uio[3] (both pulled up on tb_arm2, so a released
@@ -397,9 +465,7 @@ def main() -> int:
         totals[k] = tot
     for s in STATS:
         n = sum(t[s] for t in totals.values())
-        if s in PENDING:
-            print("    %s = %d (pending agent 2's lemma: reported, not required)" % (s, n))
-        elif n <= 0:
+        if n <= 0:
             probs.append("vacuous: %s never happened on any image" % s)
     print("\n  must-fires (each RED somewhere in its images' sweeps)")
     for d, kk, what, ks, want in MUTANTS:
@@ -419,6 +485,8 @@ def main() -> int:
                                            if hit else "*** SURVIVED on %s" % "/".join(ks)))
         if not hit:
             probs.append("%s (%s) survived on %s (no %s)" % (d, kk, "/".join(ks), "/".join(want)))
+    probs += tmoscan_section(tmp, vvp, imgs)     # V2E7 (12-28): no edge, so no edge word on the wire
+    probs += refetch_section(tmp, imgs)     # the edge word absent at the edge (12-29)
     # ---- the park witness (Wilson 11-23, item 2), at CK_PRE = WIT_PRE
     print("\n  park witness: a clocked write, %d idle cycles past the stretch bound (CK_PRE %d), "
           "then a plain ARM released at cycle %d" % (WIT_IDLE, WIT_PRE, WIT_FLIP))
@@ -456,6 +524,7 @@ def main() -> int:
 #:   dw1@127    the edge word in the buffer at the edge (keep from the buffer)
 #:   fall@120   the edge word arriving in the edge cycle's capture (keep from the capture)
 #:   fall@157   the edge on the timeout's own cycle (the edge wins: no K6 drop)
+#:   refetch@163 the edge word not fetched yet at the edge (keepnone, the refetch branch; 12-29)
 #:   fall_b2 at timeout 1, no edge: the timeout lands on the winner's own capture into a slot
 #:             (the K6 drop's P_CAP clear, 4142; 462 runs in the 11-24 probe)
 #:   dwrace / dwrace2 / parkpp, no edge: V2E1's two witnesses and the push-pull clocked lane
@@ -463,7 +532,7 @@ COV_DIR = "probe_cov_ftflush"
 #: the images' name prefix: the universe is keyed by image NAME (image_universe NameCollision),
 #: and this runner's names (fall, quick, dw1) are generic
 COV_PREFIX = "ftf_"
-COV_FLIPS = (("quick", 123), ("dw1", 127), ("fall", 120), ("fall", 157))
+COV_FLIPS = (("quick", 123), ("dw1", 127), ("fall", 120), ("fall", 157), ("refetch", 163))
 COV_ONE = ("fall_b2_t1", "dwrace", "dwrace2", "parkpp")
 
 
@@ -587,6 +656,165 @@ def n2_section(tmp):
                           if not probs else "*** %d problem(s)" % len(probs)))
     return probs
 
+
+# ⭐ V2E7 (12-28) ON THE WIRE. The assertions above are the engine's own; this reads the pin. Each
+# TMOSCAN image runs with NO edge at all, so lane 0's PC+2 (LEVEL UO0 0) is never reached:
+#   clean           no assertion, at least one FT timeout, UO0 never moves
+#   M_FT_TMO_SCAN   K9TMO and SLOTORD, and UO0 falls: the lane runs the word it dropped
+# K9TMO on the mutant is also the non-vacuity check. The two builds are identical up to the timeout
+# whose cycle issues lane 0's fetch, so that timeout, with a word still owed, is in the clean run too.
+def tmoscan_run(vvp, img):
+    """(assertion tag -> count, FT timeouts, the cycle UO0 first moves or -1, ended), no edge"""
+    args = [vvp, "+IMG=%s" % img, "+IDLE=1", "+PHA=-1", "+PHB=-1", "+NCYC=%d" % NCYC,
+            "+PHA_ABS=-1", "+SLOTSTAT", "+QUIESCENT"]
+    r = A.run(sim_run.vvp(args, images=[img]))
+    out = r.stdout + r.stderr
+    tags = {}
+    for m in re.finditer(r"^\s*\*\*\* ASSERT pe_engine (\w+):", out, re.M):
+        tags[m.group(1)] = tags.get(m.group(1), 0) + 1
+    tmo = re.search(r"^SLOTSTAT .*\bfttmo=(\d+)", out, re.M)
+    uo0 = re.search(r"^ARM2 .*\bout=(-?\d+)", out, re.M)
+    return tags, int(tmo.group(1)) if tmo else 0, int(uo0.group(1)) if uo0 else None, uo0 is not None
+
+
+def tmoscan_section(tmp, clean_vvp, imgs):
+    """the wire on the clean build, then on M_FT_TMO_SCAN (built above); -> [problem]"""
+    print("\n  V2E7 an FT timeout with its edge word still owed (12-28): no edge, so UO0, driven "
+          "only by the word at PC+2, must never move")
+    probs = []
+    for d, vvp in ((None, clean_vvp), ("M_FT_TMO_SCAN", os.path.join(tmp, "ftflush_M_FT_TMO_SCAN.vvp"))):
+        for k in TMOSCAN:
+            tags, tmo, uo0, ended = tmoscan_run(vvp, imgs[k][0])
+            print("    %-13s %-10s FT timeouts %d  UO0 first moves at %s  %s"
+                  % (d or "clean", k, tmo, uo0, ("asserts %s" % tags) if tags else "no asserts"))
+            if not ended or tmo <= 0:
+                probs.append("V2E7 %s %s: vacuous (ended %s, FT timeouts %d)" % (d or "clean", k, ended, tmo))
+            elif d is None and (tags or uo0 != -1):
+                probs.append("V2E7 clean %s: asserts %s, UO0 moved at %s" % (k, tags or "none", uo0))
+            elif d and not (tags.get("K9TMO") and tags.get("SLOTORD") and uo0 >= 0):
+                probs.append("V2E7 %s on %s: wanted K9TMO, SLOTORD and UO0 moving, saw %s, UO0 at %s"
+                             % (d, k, tags or "no asserts", uo0))
+    return probs
+
+
+
+#: the refetch section's images, and what the edges that find the word absent must meet between them
+REFETCH_IMAGES = ("tmoscan", "tmoscan_d8", "refetch")
+#: the fetch port at such an edge -> how it is recognised (the monitor's E line)
+REFETCH_CASES = {
+    "scan, this lane next": lambda d: d["pst"] == "0" and d["want"] == "1",
+    "scan, another turn": lambda d: d["pst"] == "0" and d["want"] == "0",
+    "edge word in flight": lambda d: d["pst"] in "12" and d["own"] == "1" and d["pedge"] == "1",
+    "other word in flight": lambda d: d["pst"] in "12" and d["own"] == "1" and d["pedge"] == "0",
+    "other word captured": lambda d: d["pst"] == "3" and d["own"] == "1",
+    "another lane in flight": lambda d: d["pst"] in "12" and d["own"] == "0",
+    "another lane captured": lambda d: d["pst"] == "3" and d["own"] == "0",
+    "another lane's load": lambda d: d["load"] == "1",
+    "on the deadline": lambda d: d["tmo"] == "1",
+    "others fetch first": lambda d: d["steal"] > 0,
+}
+#: the walk's must-fires: the assertions report these too, but here the EXECUTED words must be wrong
+REFETCH_MUTANTS = ("M_FT_NO_PKILL", "M_FT_SCAN_RACE", "M_FT_NOSKIP")
+
+
+def refetch_walk(img, out):
+    """([problem], [edge record], words judged): every lane's executed words against its program."""
+    exp = {ln: I.read_header(img, ln)["base"] for ln in range(I.N_LANES)}
+    base, armed, after, probs, edges, n = dict(exp), {}, {}, [], [], 0
+    for ln in out.splitlines():
+        if not ln.startswith("FTREF "):
+            continue
+        t = ln.split()
+        kind, cyc, y = t[1], int(t[2]), int(t[3])
+        if kind in "ET":                   # an FT ARM's end: the edge goes to PC+2, the timeout to PC+1
+            if y not in armed:
+                probs.append("lane %d: an FT end with no FT ARM waiting, cycle %d" % (y, cyc))
+                continue
+            a = armed.pop(y)
+            exp[y] = a + (2 if kind == "E" else 1) * I.ACT_BYTES
+            after.pop(y, None)
+            if kind == "E":
+                d = dict(x.split("=") for x in t[4:])
+                d.update(steal=0, first=None, at=cyc)
+                edges.append(d)
+                after[y] = d
+        elif kind == "W":                  # an action's writeback: the word it ran, and where from
+            pc, word = int(t[4]), int(t[5], 16)
+            n += 1
+            if y in armed:
+                probs.append("lane %d ran byte %d while its FT ARM waits, cycle %d" % (y, pc, cyc))
+            want = int.from_bytes(bytes(img[pc:pc + I.ACT_BYTES]), "big")
+            if pc != exp[y] or word != want:
+                probs.append("lane %d ran byte %d (%08x), wanted byte %d (byte %d holds %08x), cycle %d"
+                             % (y, pc, word, exp[y], pc, want, cyc))
+            if y in after:
+                after.pop(y)["first"] = cyc
+            x = I._unpack(I.ACT_FIELDS, bytes(img[pc:pc + I.ACT_BYTES]), I.ACT_BYTES)
+            if x["op"] == I.OP_ARM and x["mod"] & I.ARM_MOD_FT:
+                armed[y] = pc
+            exp[y] = base[y] if x["op"] == I.OP_REARM and x["level"] else pc + I.ACT_BYTES
+        elif kind == "F":                  # a fetch issued: who gets the port before the refetch
+            for z, d in after.items():
+                if z == y:
+                    d["fetched"] = True
+                elif d["kv"] == "0000" and "fetched" not in d:
+                    d["steal"] += 1
+    return probs, edges, n
+
+
+def refetch_section(tmp, imgs):
+    """the edge word absent at the FT edge: every executed word, on the clean build and the
+    walk's must-fires; -> [problem]"""
+    probs = []
+    print("\n  the refetch branch (12-29): the edge word absent at the FT edge; every executed word of "
+          "every lane against the image")
+    for m in (None,) + REFETCH_MUTANTS:
+        vvp = os.path.join(tmp, "ftflush_ref_%s.vvp" % (m or "clean"))
+        r = A.run([A.tool("iverilog"), "-g2012", "-I", ROOT, "-o", vvp, "-s", "tb_arm2", "-s",
+                   "ft_refetch_mon"] + (["-D%s" % m] if m else []) + [A.BENCH, "test/ft_refetch_mon.v"] + A.RTL)
+        if r.returncode != 0:
+            return probs + ["build %s failed: %s" % (vvp, (r.stdout + r.stderr)[-400:])]
+        wrong, words, runs, cases = [], 0, 0, dict.fromkeys(REFETCH_CASES, 0)
+        lat = {True: [], False: []}
+        for k in REFETCH_IMAGES:
+            path, flips = imgs[k]
+            img = image(k)
+            for f in flips:
+                r = A.run(sim_run.vvp([vvp, "+IMG=%s" % path, "+IDLE=1", "+PHA=-1", "+PHB=-1",
+                                       "+NCYC=%d" % NCYC, "+PHA_ABS=%d" % f, "+QUIESCENT"], images=[path]))
+                out = r.stdout + r.stderr
+                bad, edges, n = refetch_walk(img, out)
+                runs, words = runs + 1, words + n
+                if n < 20 or "ARM2 " not in out:
+                    bad = bad + ["vacuous: %d words executed" % n]
+                wrong += ["%s flip %d: %s" % (k, f, b) for b in bad[:1]]
+                for d in edges:
+                    absent = d["kv"] == "0000"
+                    if d["first"] is not None:
+                        lat[absent].append(d["first"] - d["at"])
+                    if absent:
+                        for c, test in REFETCH_CASES.items():
+                            cases[c] += bool(test(d))
+                if m and wrong:
+                    break
+            if m and wrong:
+                break
+        if m:
+            print("    %-14s %s" % (m, ("RED: " + wrong[0]) if wrong else "*** SURVIVED"))
+            if not wrong:
+                probs.append("refetch: %s survived (no executed word wrong)" % m)
+            continue
+        print("    clean: %d runs, %d words executed, %d wrong; FT edges with the word absent %d, held %d"
+              % (runs, words, len(wrong), len(lat[True]), len(lat[False])))
+        print("    edge to the edge word's writeback, cycles: absent %d..%d, held %d..%d"
+              % ((min(lat[True]), max(lat[True]), min(lat[False]), max(lat[False]))
+                 if lat[True] and lat[False] else (-1,) * 4))
+        print("    at an absent edge: " + "; ".join("%s %d" % kv for kv in cases.items()))
+        probs += ["refetch, clean: " + w for w in wrong[:5]]
+        probs += ["refetch: vacuous, no absent edge met '%s'" % c for c, v in cases.items() if not v]
+        if not lat[False]:
+            probs.append("refetch: vacuous, no edge found its word held (nothing to compare with)")
+    return probs
 
 if __name__ == "__main__":
     sys.exit(main())

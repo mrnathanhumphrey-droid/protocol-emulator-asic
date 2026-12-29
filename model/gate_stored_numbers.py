@@ -921,10 +921,19 @@ SPEC_SYMBOLS = {
     # probes reached the point). Reach only: the RESULT is the coverage record, and
     # run_ftflush judges the images.
     ("test/run_ftflush.py", "COV_FLIPS"),
+    # REFETCH_CASES (12-29): how each fetch-port state is recognised in the monitor's line (state
+    # encodings, flags) -- design. The counts are measured live and each must be above 0.
+    ("test/run_ftflush.py", "REFETCH_CASES"),
+    # gate_engine_proof's FAULTS (12-29): the text edits of its planted engines -- Verilog literals,
+    # design. Each must be refuted live at the property it breaks.
+    ("model/gate_engine_proof.py", "FAULTS"),
     # TMOS (11-24 / 11-25): the chosen timeout of each image run at its own timeout (fall_b2_t1:
     # 4142's must-fire; plain1_t2 / plain2_t2: V2E2's narrowing at the short timeout) -- design.
     # The RESULTS are tb_arm2's assertions, judged live (the clean build: none).
     ("test/run_ftflush.py", "TMOS"),
+    # V2E8 (12-29): END_ARMS says where each store-end test image puts its two FT ARMs (a word, a byte
+    # address) and whether the lane must halt -- chosen inputs of the test, no measured value.
+    ("test/run_v2e2_backstop.py", "END_ARMS"),
     # the symbol generator (Wilson 11-17): CFGS are the chosen table instances
     # (WS2812, Manchester, NRZI, biphase, the SPI data phase) from
     # test/symgen_model.py, FEED the four bytes tb_pair feeds queue 0 -- design and

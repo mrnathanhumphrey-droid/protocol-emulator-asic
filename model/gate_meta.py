@@ -376,7 +376,8 @@ NOT_STUBBABLE = {
                               "arms, past the seam time limit. Its own must-fire is M_WIN_HI_GT",
     "test/run_v2e2_backstop.py": "verdict made inline in main() from the bench's S line (live0 / "
                                  "timeout0) and pe_isa's V2E2 refusal per image; priced by its "
-                                 "M_V2E2_NO_BACKSTOP arm (the pc1 lane runs on, or the run wedges)",
+                                 "M_V2E2_NO_BACKSTOP arm (the pc1 lane runs on, or the run wedges) "
+                                 "and its M_V2E2_WIDE arm (V2E8: the end_wrap lane runs on)",
     # Track 0 (12-06): judged by a host check AND sigrok, which is pinned in sim2 only -- a
     # stubbed run would be red for the missing decoder, not for the stub
     "test/run_swd.py": "verdicts in main() from host_judge (the chip's 40 samples), the peer's "

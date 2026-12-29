@@ -60,7 +60,11 @@ FIELDS = {
     "armed": (lambda A: list(A["armed"]), "armed"),
     "buf": (lambda A: list(A["X"]["x"]["buf"]), "buf"),
     "bnpf": (lambda A: list(A["X"]["x"]["bnpf"]), "bnpf"),
-    "pb": (lambda A: A["X"]["x"]["pb"], "pb"),
+    # `pb` AFTER A KILL (12-29): the model marks a killed fetch by setting its `pb`
+    # (FlushKill.EngBK.base, a proof device), and the mark stays until the next scan; the RTL's
+    # register is written by the scan alone. So the compared value is the one the model's last scan
+    # wrote (`pb_scan`): the RTL's `pb` is still checked on every row
+    "pb": (lambda A: pb_scan(A), "pb"),
     "npf": (lambda A: [list(p) for p in A["X"]["x"]["npf"]], "npf"),
     "pkill": (lambda A: A["X"]["pkill"], "pkill"),
     "pedge": (lambda A: A["X"]["pedge"], "pedge"),
@@ -74,6 +78,14 @@ FIELDS = {
               "sedge",
               lambda r: _spare_tags(r["actv"], r["sel"], r["sedge"])),
 }
+
+
+def pb_scan(A, A2=None):
+    """`pb` as the model's last scan wrote it; with the next state A2: carried over the step."""
+    was = A.get("pb_scan", A["X"]["x"]["pb"])
+    if A2 is None:
+        return was
+    return A2["X"]["x"]["pb"] if A["X"]["x"]["pst"] == "scan" else was
 
 
 def _spare_tags(actv, sel, sedge):
@@ -417,6 +429,12 @@ def replay(P, rows, facts, usb_on=False, stop=True):
         return rep
     for t in range(len(rows) - 1):
         r = rows[t]
+        # this cycle's FALLTHROUGH flushes first: the port's scan is masked by them (step_b.port_mask), so
+        # the fetch the facts tag is the one the masked scan issues
+        Bs = dict(lat, A=A)
+        tm = [B.tmo_p(Bs, l, r["win"]) for l in range(K)]
+        fl = [(B.hit_a(A, l) or tm[l]) and lat["ft"][l] for l in range(K)]
+        P_OF[0] = B.port_mask(P, fl)
         f = facts.facts(t, rows, A, gh, r["sreq"])
         ext = {"win": r["win"], "sreq": r["sreq"], "pick": r["pick"],
                "usb_rx": bool(r.get("usb_rx", False)), "ret": r["ret"], "xd": r["xd"],
@@ -432,10 +450,6 @@ def replay(P, rows, facts, usb_on=False, stop=True):
                 rep["fired"][c] += 1
             for c in badc:
                 rep["tagprov_bad"].append((t, c, y))
-        win = ext["win"]
-        Bs = dict(lat, A=A)
-        tm = [B.tmo_p(Bs, l, win) for l in range(K)]
-        fl = [(B.hit_a(A, l) or tm[l]) and lat["ft"][l] for l in range(K)]
         rep["count"]["flush"] += any(fl)
         rep["count"]["tmo"] += any(tm)
         rep["count"]["surv"] += B.surv_k(A["X"], fl, tm, ext["k"])
@@ -447,6 +461,7 @@ def replay(P, rows, facts, usb_on=False, stop=True):
                 rep["count"]["nwk"] += B.nw_k(ext["ftw"], A["X"], l)
         B2 = B.step_bpr6(P, Bs, ext)
         A2 = B2["A"]
+        A2 = dict(A2, pb_scan=pb_scan(A, A2))
         lat = {kk: B2[kk] for kk in ("ft", "off", "nt", "halt")}
         B.gh_track(gh, A, ext, A2)
         for l in range(K):
@@ -495,7 +510,7 @@ def _row_of(A, ext, oracle):
          "prr": x["prr"], "pbr1": x["pbr1"], "pslot": x["pslot"], "winq": x["winq"],
          "ts": list(x["ts"]), "sel": list(x["sel"]), "actv": [list(p) for p in x["actv"]],
          "armed": list(A["armed"]), "buf": list(x["buf"]), "bnpf": list(x["bnpf"]),
-         "pb": x["pb"], "npf": [list(p) for p in x["npf"]], "pkill": A["X"]["pkill"],
+         "pb": pb_scan(A), "npf": [list(p) for p in x["npf"]], "pkill": A["X"]["pkill"],
          "pedge": A["X"]["pedge"], "bedge": list(A["X"]["bedge"]),
          "sedge": [list(p) for p in A["X"]["sedge"]],
          "hit": [B.hit_a(A, l) for l in range(K)]}
@@ -529,6 +544,7 @@ def synth_trace(seed, cycles, ft_rate=0.6, mut=None, decoder_bug=False):
             A2 = B.step_bt6(P, A, ext_rtl)
         finally:
             B.K6_MUT = None
+        A2 = dict(A2, pb_scan=pb_scan(A, A2))
         B.gh_track(gh, A, ext, A2)
         A = A2
     rows.append(_row_of(A, None, None))

@@ -156,6 +156,7 @@ KILLERS = {
     "M_CAN_SJW_FIXED": "test/run_can.py",   # 12-06: the worst-case drift frame (r->d every 10 bits, ERR -22)
     "M_RECV_NO_REANCHOR": "test/run_recv.py",
     "M_V2E2_NO_BACKSTOP": "test/run_v2e2_backstop.py",
+    "M_V2E2_WIDE": "test/run_v2e2_backstop.py",   # V2E8 (12-29): an FT ARM at byte 504, PC+2 = byte 0
     "M_WIN_LATE_PASS": "test/run_window.py", "M_WIN_NOTE_SIDE": "test/run_window.py",
     "M_WIN_NO_BLIND": "test/run_window.py", "M_WIN_NO_EARLY": "test/run_window.py",
     "M_WIN_PRESCALE_X1": "test/run_window.py", "M_WIN_STALE": "test/run_window.py",
@@ -184,6 +185,8 @@ KILLERS = {
     "M_FT_TMO_LOADRACE": "test/run_ftflush.py", "M_TMOPICK_DISPATCH": "test/run_ftflush.py",
     "M_PARKARM_MARK": "test/run_ftflush.py", "M_FT_TMO_CAPKEEP": "test/run_ftflush.py",
     "M_TMO_TAG_KEEP": "test/run_ftflush.py",
+    "M_FT_TMO_WIDE": "test/run_ftflush.py",      # 12-29: the timeout's scan guard blocks every lane (SLOTUSB)
+    "M_FT_TMO_SCAN": "test/run_ftflush.py",      # V2E7 (12-28): the scan fetches in an FT timeout's cycle
     "M_N2_NOGUARD": "test/run_ftflush.py",       # N2 (ruling 12-03): a park's rise runs the SOF writes (TB_N2_BYPASS)
     "M_FT_REFLUSH": "test/run_arm2.py",          # A4-K8 a second flush at f + 1 (K8's check)
     # the slot buffer, piece 2 (Wilson 11-21): pe_engine's SLOT assertions

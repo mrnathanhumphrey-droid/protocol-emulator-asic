@@ -28,7 +28,7 @@ EARLY = ("REL", "KEY", "DLIVE", "CLS", "RNGW", "NOARM", "BUSY", "LATE")
 
 SELECT = """  // ---- the goal selector (formal/make_engine_props.py)
   (* keep, anyseq *)   wire       f_last;
-  (* keep, anyconst *) wire [5:0] f_sel;
+  (* keep, anyconst *) wire [6:0] f_sel;
   (* keep, anyconst *) wire [2:0] f_lane;
   (* keep, anyconst *) wire       f_lay;
   reg [3:0] f_cnt;
@@ -104,11 +104,14 @@ def build(edits=(), base=False, props=None):
     if len(tags(props)) != len(set(tags(props))) or len(re.findall(r"^\s*assert\b", props, re.M)) != len(tags(props)):
         raise Refused("every assert in engine_props.sv needs one unique tag")
     goals, out = [], []
-    split = props.index("end endgenerate")
-    pos = 0
+    lane = False
+    at = -1                                    # where this line starts
     for line in props.split("\n"):
-        lane = pos < split
-        pos += len(line) + 1
+        at = props.index(line, at + 1) if line.strip() == "//@VACUITY" else at
+        if re.search(r"\bgenerate for \(gi\b", line):
+            lane = True
+        elif "end endgenerate" in line:
+            lane = False
         m = re.match(r"(\s*)assert \((.*)\); // @([A-Z0-9]+)$", line)
         if m and base:
             out.append(line)
@@ -119,7 +122,7 @@ def build(edits=(), base=False, props=None):
                 m[1], " || f_lay" if m[3] in EARLY else "", m[2], n,
                 " && f_lane == gi" if lane else "", m[2], m[3]))
         elif line.strip() == "//@VACUITY" and not base:
-            for name, claim in vacuity(props):
+            for name, claim in vacuity(props[props.index(line, at):].split("//@VACUITY", 2)[1]):
                 out.append("    always @* if (f_ok && f_last && f_sel == %d && f_lane == gi) assert %s; // @V_%s"
                            % (len(goals), claim, name.upper()))
                 goals.append(("V_" + name.upper(), True))
@@ -127,8 +130,8 @@ def build(edits=(), base=False, props=None):
             out.append("" if base else SELECT)
         else:
             out.append(line)
-    if len(goals) > 64:
-        raise Refused("f_sel is 6 bits, %d goals" % len(goals))
+    if len(goals) > 128:
+        raise Refused("f_sel is 7 bits, %d goals" % len(goals))
     k = eng.rindex("endmodule")
     text = rtl.replace(eng, eng[:k] + "\n".join(out) + "\n" + eng[k:])
     return text + "\n" + _module(read(TOP), "pe_dup_ffe") + "\n", goals

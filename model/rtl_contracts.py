@@ -265,7 +265,9 @@ RTL_CONTRACTS = {
         "lean": "FlushHeld.ScanOk; premise of ComposeB.flushOk_runBA / flush_spacing_runBA, "
                 "OrderH.ready_ft_edge_head",
         # PRESENT (12-24, named): M_FT_SCAN_RACE, the engine's K9 assert, killed by
-        # test/run_ftflush.py (timeout side: M_FT_USB_NORAISE, K9TMO)
+        # test/run_ftflush.py (timeout side: M_FT_TMO_SCAN, K9TMO -- V2E7, 12-28; until then
+        # M_FT_USB_NORAISE, which the timeout's scan guard now keeps off K9TMO). A guard too WIDE is
+        # SLOTUSB's: M_FT_TMO_WIDE, 12-29
         "must_fire": {"status": PRESENT, "name": "M_FT_SCAN_RACE"}},
     "K10": {
         "what": "edge timing (Wilson 11-20 ruling 3): a lane's edge detector fires only when its "

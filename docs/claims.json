@@ -98,11 +98,11 @@
   },
   {
    "id": "mutants.head.planted",
-   "value": 241,
-   "text": "241",
+   "value": 244,
+   "text": "244",
    "at": "HEAD",
    "source": "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-   "sentence": "On the branch head (after the tag; src/ unchanged), 241 defects are planted.",
+   "sentence": "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), 244 defects are planted.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -110,11 +110,11 @@
   },
   {
    "id": "mutants.head.killed",
-   "value": 234,
-   "text": "234",
+   "value": 237,
+   "text": "237",
    "at": "HEAD",
    "source": "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-   "sentence": "On the branch head (after the tag; src/ unchanged), 234 defects have a named killer.",
+   "sentence": "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), 237 defects have a named killer.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -126,7 +126,7 @@
    "text": "7",
    "at": "HEAD",
    "source": "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-   "sentence": "On the branch head (after the tag; src/ unchanged), 7 defects are declared survivors.",
+   "sentence": "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), 7 defects are declared survivors.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"

@@ -1547,7 +1547,11 @@ module pe_engine #(
   // would be filed at P_CAP into a slot the edge had just emptied. Only FT
   // ARMs: an ordinary ARM's edge changes no PC, so its refills are untouched
   // (and every pre-batch program stays bit-identical).
+  // ⛔ V2E7 (12-28, docs/dev/V2_DEFECTS.md): NOR a lane whose FT TIMEOUT drops its edge word this
+  // cycle (`tmo_flush`, below). A fetch the scan issues in the drop's own cycle is in no state the
+  // drop kills, so the edge word is filed after it, and a looping REARM at PC+1 then runs PC+2.
   wire [N_LANES-1:0] ft_flush;
+  wire [N_LANES-1:0] tmo_flush;
   // (`ck_parked` is declared ahead, beside its first use, `ck_any_park`)
   wire [N_LANES-1:0] ck_hit;    // a clocked SHIFTIN's rise, OBSERVED
   wire [N_LANES-1:0] ck_bit;    // ... and the data pin at that instant
@@ -2176,7 +2180,7 @@ module pe_engine #(
 `ifdef M_FT_SCAN_RACE
       assign ft_flush[gi] = 1'b0;                      // the mutant: the old scan
 `else
-      assign ft_flush[gi] = arm_hit[gi] & l_armft[gi] & ft_skip_on;
+      assign ft_flush[gi] = (arm_hit[gi] & l_armft[gi] & ft_skip_on) | tmo_flush[gi];
 `endif
     end
   endgenerate
@@ -3711,6 +3715,15 @@ module pe_engine #(
 `else
     assign tmo_ldblk[gtl] = tmo_drop && (winner == gtl) && tg_b[gtl];
 `endif
+    // V2E7: the scan guard of the drop's cycle. `M_FT_TMO_SCAN` removes it (K9TMO, SLOTORD).
+    // `M_FT_TMO_WIDE` blocks every lane, not only the one that times out (SLOTUSB).
+`ifdef M_FT_TMO_SCAN
+    assign tmo_flush[gtl] = 1'b0;
+`elsif M_FT_TMO_WIDE
+    assign tmo_flush[gtl] = tmo_drop;
+`else
+    assign tmo_flush[gtl] = tmo_drop && (winner == gtl);
+`endif
   end endgenerate
 `ifndef SYNTHESIS
   // ---- piece 2's checks: sim only, and every simulation runs them. Each
@@ -3778,6 +3791,10 @@ module pe_engine #(
   reg [AW-1:0]      ck_ta;
   wire              ck_tmo = (st == ST_IDLE) && primed && !config_err && winner_v && w_armed &&
                              ft_fall_on && l_armft[winner] && !ft_edge_flush[winner];
+  // the lanes a flush really takes this cycle, for the slot checks (SLOTNPF, SLOTUSB, SLOTFCFS): built
+  // from the two events, NOT from `ft_flush`, the scan guard they judge (12-29: a guard too wide
+  // hid the requests it blocked from its own checks)
+  wire [N_LANES-1:0] ck_ffl = ft_edge_flush | ({{(N_LANES-1){1'b0}}, ck_tmo} << winner);
   wire [N_LANES-1:0] ck_ehv, st_fks, st_fkb, st_fkc, st_fkn, st_tgm;
   // piece 4 (Wilson 11-20 / 11-22): the scheduler contracts, each judged independently of
   // what its must-fire changes. K9 ScanOk: a flushed lane's scan issues no fetch for it.
@@ -3885,7 +3902,7 @@ module pe_engine #(
       ck_scan <= hdr_done && (pst == P_SCAN);
       ck_pr   <= primed;
       if (ck_scan && pst == P_REQ) ck_slotf <= pbr1 && ck_hv[pl];
-      ck_usbp <= pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ft_flush[pf_q] &&
+      ck_usbp <= pf_v_q && l_live[pf_q] && !l_actv[hix[pf_q]] && !ck_ffl[pf_q] &&
                  (pf_q == USB_LANE[LW-1:0]) && usb_on;
       for (ck_k = 0; ck_k < N_LANES; ck_k = ck_k + 1) begin
         ck_hv[ck_k] <= l_actv[hix[ck_k]];
@@ -3893,10 +3910,10 @@ module pe_engine #(
         // (piece 3: an FT ARM's timeout word, owed after its edge word, is the
         // ARM's own successor, not a fetch past the held edge word)
         ck_ok[ck_k] <= l_live[ck_k] && l_actv[hix[ck_k]] && !l_bufv[ck_k] &&
-                       (!ck_npfv[ck_k] || (ft_nt[ck_k] && !ft_ne[ck_k])) && !ft_flush[ck_k];
+                       (!ck_npfv[ck_k] || (ft_nt[ck_k] && !ft_ne[ck_k])) && !ck_ffl[ck_k];
         ck_sq[ck_k] <= l_live[ck_k] && l_actv[hix[ck_k]] && !l_bufv[ck_k] &&
                        (!ck_npfv[ck_k] || (ft_nt[ck_k] && !ft_ne[ck_k])) &&
-                       !ft_flush[ck_k] && (sq_n[ck_k] != 2'd0) && primed;
+                       !ck_ffl[ck_k] && (sq_n[ck_k] != 2'd0) && primed;
       end
       // SLOTORD: the shadow addresses, filed as the words are
       if (hdr_done && pst == P_CAP && !pkill) begin
@@ -3958,9 +3975,9 @@ module pe_engine #(
       // ---- piece 4: the scheduler contracts ----
       // K9 (ScanOk): the scan of a cycle in which lane l is flushed issues no fetch for l.
       // Widened 12-06 (agent 2, K6's FlushOk covers timeout flushes): a flush is the FT
-      // EDGE or the FT TIMEOUT (`ck_tmo`, the K6 drop). At a timeout no scan guard is
-      // needed -- both FT words are captured before the ARM arms (measured 12-06: 54,891
-      // timeouts, PC+1 held at every one) -- so this clause checks that, every run.
+      // EDGE or the FT TIMEOUT (`ck_tmo`, the K6 drop). Both have a scan guard
+      // (`ft_flush`). The timeout's was added 12-28 (V2E7): 12-06 had measured no K9TMO over 1,056
+      // images (54,891 timeouts, PC+1 in the head at each), which was those images, not every program.
       if (ck_k9v && pst != P_SCAN && ck_k9f[pl])
         if (ck_live) $display("*** ASSERT pe_engine K9: the scan issued a fetch for lane %0d in the cycle its FT edge flushed it, at %0t",
                  pl, $time);
@@ -5210,10 +5227,16 @@ module pe_engine #(
             // placement at load; an image that bypasses the loader still reaches dispatch, and
             // there the lane HALTS with config_err -- the switched-off-opcode path, never a
             // silent misorder. `M_V2E2_NO_BACKSTOP` removes the halt (its must-fire).
+            // V2E8: the sum stays AW bits wide, so PC+2 wraps as l_pc does (`2 *` made it 32 bits,
+            // and an FT ARM at byte 504 was missed). `M_V2E2_WIDE` is the old sum (its must-fire).
             if (a_mod[1] && (EN_SLOTBUF != 0)) begin
 `ifndef M_V2E2_NO_BACKSTOP
               if (l_ftv[cur] && ((l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0]) ||
+`ifdef M_V2E2_WIDE
                                  (l_pc[cur] == l_ftpc[cur] + 2 * ACT_BYTES[AW-1:0]))) begin
+`else
+                                 (l_pc[cur] == l_ftpc[cur] + ACT_BYTES[AW-1:0] + ACT_BYTES[AW-1:0]))) begin
+`endif
                 config_err_m <= 1'b1;
                 live_n[cur]  = 1'b0;
               end

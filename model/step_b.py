@@ -419,6 +419,21 @@ def sel_r(x, l, ret, nw):
     return x["sel"][l] if nw[l] else sel_next(x, l, ret)
 
 
+#: must-fire switch (gate_replay_k6 M_RK6_NOFLMASK): the scan's flush mask dropped
+FLMASK_MUT = False
+
+
+def port_mask(P, fl):
+    """The RTL's `ft_flush` on the scan (pe_engine P_SCAN: branch 1 and the round robin both read
+    `!ft_flush[lane]`): the program as the port sees it in a cycle that flushes the lanes `fl`. The
+    Lean step has no mask: it takes FlushOk (no fetch issues for a flushed lane) as a premise, and
+    wherever that premise holds this changes nothing. The RTL reaches the other cycles too -- the
+    registered pick names the lane its edge flushes -- and then the port passes over it (12-29)."""
+    if FLMASK_MUT or not fl or not any(fl):
+        return P
+    return dict(P, live=[P["live"][l] and not fl[l] for l in range(K)])
+
+
 def step_br(P, x, ext):
     """SwapRen.stepBR: the RTL's buffered step."""
     win = _g(ext, "win")
@@ -429,7 +444,8 @@ def step_br(P, x, ext):
     nw = _g(ext, "nw", [False] * K)
     usb = usb_of(P, x)
     S = (False, True)
-    pst, pl, prr, pbr1, pslot = port_next_b(P, usb, sreq, x)
+    Pp = port_mask(P, _g(ext, "ftfl"))          # the RTL-side run's flush mask on the scan (12-29)
+    pst, pl, prr, pbr1, pslot = port_next_b(Pp, usb, sreq, x)
     st, cur = disp_next(win, x)
     y = {
         "now": x["now"] + 1,
@@ -442,10 +458,10 @@ def step_br(P, x, ext):
         "npf": [[npf_r(x, l, s, fnpf) for s in S] for l in range(K)],
         "buf": [buf_r(x, l) for l in range(K)],
         "bnpf": [bnpf_b(x, l, fnpf) for l in range(K)],
-        "pb": pb_next(P, usb, sreq, x),
+        "pb": pb_next(Pp, usb, sreq, x),
         "sq": [[sq_r(x, l, s) for s in S] for l in range(K)],
         "bsq": [bsq_b(x, l) for l in range(K)],
-        "psq": psq_b(P, usb, sreq, x),
+        "psq": psq_b(Pp, usb, sreq, x),
         "nr": [nr_b(x, l, ret) for l in range(K)],
     }
     if "usb_on" in x:
@@ -986,6 +1002,7 @@ def step_bpr6(P, Bs, ext):
     P2["live"] = [P["live"][l] and not Bs["halt"][l] for l in L]      # Program.haltP
     ext2 = dict(ext)
     ext2["win"] = win_a(win, mask)
+    ext2["ftfl"] = fl
     X2 = dict(step_bk6(P2, A["X"], ext2, ftw, fl, tm, k))
     X2["x"] = dict(X2["x"])
     ts0 = x["ts"]
@@ -1022,11 +1039,18 @@ def a0_k6(usb_on=False, now=0):
             "armed": [False] * K, "armE": [0] * K}
 
 
+#: must-fire switch (gate_replay_k6 M_RK6_KEEP_TMO): the word being captured at an FT edge that finds no
+#: edge word is taken for the kept one (the index rule until 12-29)
+KKEEP_MUT = False
+
+
 def k_kept(gh, A):
     """The kept index per lane, in FETCH order (12-05, RTL-6 desk; K6Ord.Ord6 / OrderH: indices
     number words as fetched, and on K6 the edge word may be fetched before PC+1):
       * an FT edge (the hit) keeps the TAGGED word -- the edge word (K1 / FTKEEP): the valid
-        slot whose tag is set, else the tagged buffer, else the tagged in-flight fetch;
+        slot whose tag is set, else the tagged buffer, else the tagged in-flight fetch; with the
+        edge word held nowhere (12-29) an index no held or in-flight word has, so none is kept
+        (an untagged word being captured in the edge's cycle is PC+1, and the RTL drops it);
       * otherwise (a timeout, Lean `keepT`) the head's index if the head is valid, else the
         in-flight fetch of the lane (K5's survive), else the next index.
     `gh` is kept for the call shape; the old program-order rule (nr + 1 on an FT edge) gave the
@@ -1047,7 +1071,8 @@ def k_kept(gh, A):
                 k = x["bsq"][l]
             if k is None and X["pedge"] and x["pst"] != "scan" and x["pl"] == l and not X["pkill"]:
                 k = x["psq"]
-            out.append(nxt if k is None else k)
+            fly = x["pst"] != "scan" and x["pl"] == l and not KKEEP_MUT
+            out.append(nxt + int(fly) if k is None else k)
         else:
             # Lean keepT: the head if valid; else the next word to retire (index nr) -- which,
             # in flight, is K5's survive (Ord6.o4: an in-flight fetch carries nr + nslots)

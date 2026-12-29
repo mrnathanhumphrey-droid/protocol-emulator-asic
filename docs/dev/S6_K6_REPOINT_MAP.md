@@ -197,6 +197,12 @@ timeout-survive.
 
 ### On every push: `model/gate_replay_k6.py` (item 7b, 12-07)
 
+*12-29: 19 images, and three of them (`tmoscan`, `tmoscan_d8`, `refetch`) with the edge at every cycle
+0 to 20 after the arming. They reach two cases the first set did not, and each needed a correction on
+the model's side: the port's registered pick naming the lane flushed that cycle (`step_b.port_mask`;
+the Lean step takes this as its premise FlushOk), and an edge while PC+1 is being captured with the
+edge word not yet fetched (`step_b.k_kept` took PC+1 for the kept word). The text below is as of 12-07.*
+
 The replay now runs in CI on traces simulated from the commit under test: run_ftflush's 16 images
 at five edge phases and check 26's hnpf image at seven (87 runs × 4,000 cycles, 348,000 rows).
 Widening it past `quick_b7` found three places where the replay or the Lean had not caught up with

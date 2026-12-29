@@ -205,6 +205,8 @@ COV_SLOTBUF = {
                        "(dw_image(1, 2, 8), timeout 2)"),
     "ftf_dwrace2.hex": ({OVERLOAD, PORT}, "run_ftflush `dwrace2`, V2E1's second witness "
                         "(dw_image(2, 6, 4), timeout 16)"),
+    "ftf_refetch.hex": ({OVERLOAD, PORT}, "run_ftflush `refetch` (12-29): the FT edge before its "
+                       "edge word is fetched (the refetch branch), three FT lanes on one port"),
     "sb_fcfs.hex": ({OVERLOAD, PORT}, "run_slotbuf `fcfs`: two ARM lanes unblocked on one edge "
                     "beside a late lane 0 (two slot requests issuable at one scan)"),
     "sb_usb.hex": ({OVERLOAD, PORT}, "run_slotbuf `usb`: `fcfs` with a USB receive on lane 0 "

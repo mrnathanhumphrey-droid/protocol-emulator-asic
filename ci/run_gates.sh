@@ -329,9 +329,9 @@ GATES=(
   # only the tree they last ran on. Each mutant must FAIL BY COUNTEREXAMPLE on
   # the assertion it breaks; no sby is COULD NOT RUN, red. 6 runs, seconds.
   model/gate_formal_miters.py
-  # THE SCHEDULER'S CONTRACTS, PROVED ON src/pe_engine.v (k-induction, every program and every pin
+  # THE SCHEDULER'S AND FETCH PATH'S CONTRACTS, PROVED ON src/pe_engine.v (k-induction, every program and every pin
   # waveform): the premises the Lean closures take from the RTL, until now simulation monitors only.
-  # Ten faulty engines must each be refuted at their own property. ~3 min.
+  # 43 faulty engines must each be refuted at their own property. ~16 min on one core (12-29; was ~3).
   model/gate_engine_proof.py
   # ⛔ THE ROW-READ TREE'S TWO TEXTS (Wilson 11-02): synthesis reads the flat
   # pe_rowmux, simulation the unpacked one (~6.7x faster); Yosys proves them

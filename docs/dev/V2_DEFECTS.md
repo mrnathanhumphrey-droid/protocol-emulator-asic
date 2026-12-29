@@ -505,3 +505,139 @@ its expected reason in `test/run_branch_check.py` are removed (those three files
 `test/gate_coverage.py` re-keyed by the git-diff line map (after l.205 +1, after l.1135 +5, after
 l.5506 +8, after l.5858 +15). The line numbers cited above (l.205, l.5506, l.2940-2949) are the
 pre-fix ones.
+
+## V2E7 — a fetch issued in an FT timeout's own cycle files the edge word after the drop (found 2026-12-28) — RTL fix in the tree, relock owed
+
+**What.** At a FALLTHROUGH timeout the K6 drop removes the lane's edge word (PC+2) from the slots,
+the buffer and a fetch in flight. If the edge word has not been fetched yet, none of those holds it.
+When the fetch port is at `P_SCAN` in that same cycle, the scan still sees the lane's edge word owed
+and can issue it. A fetch issued in the drop's cycle is in no state the drop kills, so the word is
+filed after the lane has fallen through to PC+1. The FT edge has had a guard against this since
+11-14 (`ft_flush`: the scan never picks a lane its edge flushes that cycle); the timeout had none.
+
+**Effect.** If the word at PC+1 is a looping REARM, the lane's next address is its loop base, but the
+filed PC+2 word is taken as its next word: K9TMO fires in the timeout's cycle, then SLOTORD ("lane 0's
+head holds the word of 48, its PC is 32"). The lane runs a word the program reaches only on an edge.
+It shows on the wire: in the witness below PC+2 drives UO0 low, no edge ever comes, and UO0 falls.
+The lane stays live: nothing halts it.
+
+**Seen on.** Scratch images only, from a random search over FT-timeout programs run on `tb_arm2`. The
+first hit was shrunk from 28 action words to 20 and is built from constants by
+`run_ftflush.tmoscan_image(d)`: lane 0 = two waits, an FT ARM with timeout 2, a REARM looping to the
+base with delay `d`, `LEVEL UO0 0`, a looping REARM; four busy lanes, one with an FT ARM of its own,
+keep the fetch port contended. d = 1, 2, 4 and 8 all show it. One of the no-edge run's 12 timeouts
+(11 at d = 8) comes with the edge word still owed, and that one is hit. No image of record is known
+to reach it (the 12-06 count below was 0).
+
+**Introduced in.** e15edaa (slot buffer piece 3, the K6 drop at every timeout), read from the code:
+the drop came in without a scan guard. The witness was not run on that commit.
+
+**Which tags carry it.** `v2-lock`, `v2-lock.1`, `v2.1-lock` and `v2.2-lock`: `src/pe_engine.v` is the
+same file (blob 6d3426d) in all four, and it is the unfixed engine measured below. **v1.** Not present:
+`v1-lock` has no slot buffer and no FALLTHROUGH.
+
+**Why it was missed.** K9 was widened to the timeout (K9TMO) on 12-06, and the clean RTL gave 0 over
+1,056 images and 54,891 FT timeouts. That was read as "no scan guard is needed: both FT words are
+captured before the ARM arms". The count was over the images at hand, not over every program; a short
+timeout under a contended port arms the lane, and times it out, with the edge word still owed. The
+must-fire of the time (`M_FT_USB_NORAISE`) showed that the check could fire, not that the clean RTL
+could not reach it.
+
+**Fix.** `tmo_flush[l] = tmo_drop && (winner == l)` is ORed into the scan's `ft_flush[l]`, so neither
+scan branch issues a fetch for the lane in its drop's cycle. The dropped word is refetched only if the
+program reaches it. The must-fire `M_FT_TMO_SCAN` removes that term alone.
+
+**Measured (12-29).** `tb_arm2`, 360 cycles; "swept" = 27 runs, one edge at each cycle from 6 before to
+20 after the lane's first arming:
+
+| image | engine | no edge: assertions | no edge: UO0 first moves | swept: red runs |
+|---|---|---|---|---|
+| `tmoscan` (d = 1) | unfixed (f0e2284d) | K9TMO 1, SLOTORD 3 | cycle 199 | 10 of 27 |
+| `tmoscan` | fixed | none | never | 0 of 27 |
+| `tmoscan` | fixed + `M_FT_TMO_SCAN` | K9TMO 1, SLOTORD 3 | cycle 199 | 10 of 27 |
+| `tmoscan_d8` (d = 8) | unfixed (f0e2284d) | K9TMO 1, SLOTORD 6 | cycle 202 | 10 of 27 |
+| `tmoscan_d8` | fixed | none | never | 0 of 27 |
+| `tmoscan_d8` | fixed + `M_FT_TMO_SCAN` | K9TMO 1, SLOTORD 6 | cycle 202 | 10 of 27 |
+
+(Since the slot monitors were made independent of the guard, below, the mutant also gives one SLOTNPF in the
+no-edge runs.)
+
+On the fixed engine the edge word is still owed at the same one timeout of the no-edge run, so the
+clean result is not vacuous. `test/run_ftflush.py` runs both images on every pass, demands K9TMO,
+SLOTORD and the UO0 fall from the mutant, and demands no assertion and a still UO0 from the clean build.
+
+**The older must-fire.** `M_FT_USB_NORAISE` reached K9TMO on `fall_t3` through the missing guard. With the
+guard, all 157 runs of `fall_t3` are free of assertions under that mutant; with the guard removed as well
+it is red again with no edge. K9TMO's must-fire is now `M_FT_TMO_SCAN`; the `M_FT_USB_NORAISE` row and
+`fall_t3` are retired from `run_ftflush`, and `test/run_usbaddr.py` remains that mutant's killer.
+
+**The guard is not too wide.** `M_FT_TMO_WIDE` drops the `winner` test, so one lane's timeout blocks every
+lane's fetch. The slot monitors now build the flush term they expect from the edge and the timeout
+themselves instead of reading `ft_flush`, and SLOTUSB goes red under that mutant on `refetch` (below) with
+no edge.
+
+**Proved.** `model/gate_engine_proof.py` proves the discard by induction for every program and pin waveform
+in its scope (premises S1 to S3, docs/VERIFICATION.md section 3): from an FT timeout until the lane's next FT
+ARM is fetched, no edge word is in a slot (DROPS), in the buffer (DROPB), in flight un-killed (DROPF) or
+owed (DROPO), and the scan never picks the lane in the timeout's cycle (K9T). `M_FT_TMO_SCAN` is refuted at
+DROPF and K9T. The proof's base is 20 cycles, too short to reach a timeout from reset; that side is the
+simulation above.
+
+**Looked at alongside: an FT edge that finds its edge word not fetched.** Until 12-29 the notes said this
+never happens (0 over the images at hand, the same reasoning that missed V2E7). It happens: on `tmoscan` it
+is reached in 17 of the 27 swept runs. It is not a defect. The lane empties its slots, fetches PC+2 again and
+runs it once, never PC+1. Checked on random and targeted images: 4,946 runs, 553,573 executed words, 97 such
+edges, 0 wrong words. `run_ftflush`'s `refetch_section` checks it on every pass, on `tmoscan`, `tmoscan_d8`
+and `refetch`, with the edge in the scan, capture and buffer-load cycles and with other lanes on the port; `M_FT_NO_PKILL`,
+`M_FT_SCAN_RACE` and `M_FT_NOSKIP` are red there by a wrong executed word. The cost is time: the edge word is
+dispatched 6 to 12 cycles after the edge on a lightly loaded port, more when other lanes fetch first, against 2
+to 6 when it was held. The certificates of record charge this refetch at every FT edge.
+
+**Still owed.** The coverage re-sweep, the full suite, a harden and the relock on the fixed RTL
+(docs/V2_PLAN.md DEF-28).
+
+## V2E8 — the V2E2 backstop's PC+2 does not wrap at the store's end (found 2026-12-29) — RTL fix in the tree, relock owed
+
+**What.** The V2E2 backstop halts a lane with config_err when it dispatches a FALLTHROUGH ARM at another
+FT ARM's PC+1 or PC+2. The PC+2 address was written `l_ftpc[cur] + 2 * ACT_BYTES[AW-1:0]`. The literal
+`2` is 32 bits wide, so the comparison is made at 32 bits and the sum never wraps. The PC is 9 bits. For
+an FT ARM at byte 504 the backstop looks for 512, and the lane's real PC+2 is byte 0.
+
+**Effect.** An FT ARM at byte 0, reached as the PC+2 of an FT ARM at byte 504, is not halted. The lane
+runs on without config_err, in the shape V2E2 showed breaks its word order; FTTMO ("lane 0 kept its PC+2
+word past a timeout") fires in 13 of the 23 runs below.
+
+**Seen on.** Test images only, written past the loader: byte 0 is lane 0's header, so the header itself has
+to read as an FT ARM. `pe_isa` refuses the image, because an FT ARM in the store's last two words has no
+edge path. No image the loader accepts is known to reach it.
+
+**Introduced in.** 186964b8 (12-01), the backstop itself. **Which tags carry it.** `v2-lock`, `v2-lock.1`,
+`v2.1-lock` and `v2.2-lock` (the same file in all four). **v1.** Not present: `v1-lock` has no FALLTHROUGH.
+
+**Why it was missed.** The backstop's own test places the pair in the middle of the store, where the
+32-bit and the 9-bit sums agree.
+
+**Fix.** The sum is `l_ftpc[cur] + ACT_BYTES[AW-1:0] + ACT_BYTES[AW-1:0]`, every operand AW bits, so it
+wraps as the PC does. The must-fire `M_V2E2_WIDE` is the old sum. The two other places that write
+`2 * ACT_BYTES` assign the result to the AW-bit `l_fpc`, which truncates it; they are correct and unchanged.
+
+**Measured (12-29).** `tb_arm2`, 500 cycles, 23 runs per cell: no edge, then one edge at each of cycles 150
+to 213 in steps of 3. Every run dispatched both FT ARMs.
+
+| arm | unfixed backstop | fixed | fixed + `M_V2E2_WIDE` |
+|---|---|---|---|
+| `end_wrap`: FT ARM at 504, the inner one at byte 0 | ran on in 23 | halted, config_err, in 23 | ran on in 23 |
+| `end_pc2`: FT ARM at 232, the inner one at its PC+2 (no wrap) | halted in 23 | halted in 23 | halted in 23 |
+| `end_legal`: FT ARM at 232, the next one at its PC+3 | live in 23 | live in 23 | live in 23 |
+
+`test/run_v2e2_backstop.py` runs these arms on every pass (`M_V2E2_WIDE` on the first two). The engine proof's
+CARMD (a live lane armed by an FT ARM is waiting on the ARM whose PC+1 and PC+2 the engine tracks) is refuted
+under `M_V2E2_WIDE` and holds on the fix. The defect was found while that proof was being closed.
+
+**Not covered.** An outer FT ARM at byte 508 (PC+1 is byte 0, PC+2 is byte 4) is not in the test. It
+is not this defect: PC+1 is one add at the PC's width and wraps. A separate check (12-29, 22 runs) saw the
+inner ARM halted in the 4 runs that time out; in the other 18 the edge comes first, PC+1 is skipped and the
+inner ARM is never dispatched. The same pair in the middle of the store gives the same 4 and 18.
+
+**Still owed.** The same as V2E7: the coverage re-sweep, the full suite, a harden and the relock
+(docs/V2_PLAN.md DEF-29).

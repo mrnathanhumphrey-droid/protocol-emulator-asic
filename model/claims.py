@@ -289,7 +289,7 @@ def compute(root=None, tag_ok=None):
     for k, v in zip(names, mutants(None, root)):
         E.append(_entry("mutants.head." + k, v, _n(v), "HEAD",
                         "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-                        "On the branch head (after the tag; src/ unchanged), N defects %s."
+                        "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), N defects %s."
                         % {"planted": "are planted", "killed": "have a named killer",
                            "survivors": "are declared survivors"}[k], docs=(V,)))
 

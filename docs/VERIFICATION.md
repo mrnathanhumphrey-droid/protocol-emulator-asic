@@ -105,7 +105,7 @@ which is inside the certified range; it ran on the bench at 0 and ±3 %
 `ci/run_gates.sh` is the one entry point, run in CI on the integration branches in
 <!--claim:gates.shards.head-->11<!--/claim--> shards: **<!--claim:gates.tag-->164<!--/claim--> gates at the `v2.2-lock` tag**, and
 <!--claim:gates.head-->168<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
-`test/run_contracts.py`, the scheduler proof `model/gate_engine_proof.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; `src/` is unchanged). <!--claim:gates.prepush.head-->80<!--/claim--> of them also run before every push
+`test/run_contracts.py`, the engine proof `model/gate_engine_proof.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; the only changes under `src/` are the V2E7 and V2E8 fixes in `pe_engine.v`, docs/dev/V2_DEFECTS.md). <!--claim:gates.prepush.head-->80<!--/claim--> of them also run before every push
 (`.githooks/pre-push`), and a red gate refuses the push. A complete GitHub run of
 the suite is green on the tagged commit of `v2.2-lock` ([run <!--claim:ci.run_of_record-->49933070951<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
 of 12 jobs). Every number on this page is in the claims ledger, `docs/claims.json`,
@@ -116,8 +116,8 @@ computed from its source by `model/claims.py` and checked by `model/gate_claims.
 <!--claim:mutants.tag.killed-->233<!--/claim--> have a named gate that kills them, and <!--claim:mutants.tag.survivors-->7<!--/claim--> are declared
 survivors, each with the reason no check should see it
 (`model/gate_mutant_kills.py`). On the branch head, which adds one planted fault in a
-test-side contract monitor (`M_CMON_DISP_UNREL`, `test/contract_mon.v`), the count is <!--claim:mutants.head.planted-->241<!--/claim--> planted,
-<!--claim:mutants.head.killed-->234<!--/claim--> killed and <!--claim:mutants.head.survivors-->7<!--/claim--> survivors. A kill is confirmed by its failure message: drive an open-drain clock high instead of releasing it, and the
+test-side contract monitor (`M_CMON_DISP_UNREL`, `test/contract_mon.v`) and the three must-fires `M_FT_TMO_SCAN`, `M_FT_TMO_WIDE` (V2E7) and `M_V2E2_WIDE` (V2E8), the count is <!--claim:mutants.head.planted-->244<!--/claim--> planted,
+<!--claim:mutants.head.killed-->237<!--/claim--> killed and <!--claim:mutants.head.survivors-->7<!--/claim--> survivors. A kill is confirmed by its failure message: drive an open-drain clock high instead of releasing it, and the
 bus check must report the 2,680 cycles of hard-driven high the clean design does
 not have.
 
@@ -206,12 +206,12 @@ Two more were run at the locks: a chip-wide split equivalence showing that with
 `EN_PITW=0` everything outside that stage is v2, and a proof that with the CRC
 unit switched off (`EN_CRC=0`) the chip is the pre-CRC RTL.
 
-**The scheduler's contracts, on the engine's Verilog (k-induction,
-`model/gate_engine_proof.py`).** The Lean closures take facts about the RTL as
-premises (`model/rtl_contracts.py`), each checked by a simulation monitor. Eight
-of them are also proved on `src/pe_engine.v` at the chip's own parameters, for
-every program and every pin waveform in the scope below, with no limit on run
-length:
+**The scheduler's and the fetch path's contracts, on the engine's Verilog
+(k-induction, `model/gate_engine_proof.py`).** The Lean closures take facts about
+the RTL as premises (`model/rtl_contracts.py`), each checked by a simulation
+monitor. Twenty of them are also proved whole on `src/pe_engine.v` at the chip's
+own parameters, for every program and every pin waveform in the scope below, with
+no limit on run length:
 - the dispatcher names only a live lane whose release time has come
   (`disp_released_only`), whose next word is loaded (`sched_bprime`), and it names
   one whenever such a lane is ready (`sched_names_ready`);
@@ -220,14 +220,37 @@ length:
 - an untimed `ARM` is never released (`untimed_unreleased`), and an edge acts only
   on a lane armed in an earlier cycle (`K10`);
 - a lane is never flushed twice within 2 cycles (`K8`), and the prefetch slot never
-  serves a halted lane (`slot_req_live`).
+  serves a halted lane (`slot_req_live`);
+- at a FALLTHROUGH `ARM`'s edge the lane keeps its edge word if it is loaded and
+  nothing else (`K1`, `K2`, `K3`), and a fetch in flight for it is killed and files
+  nothing (`K5`);
+- the port issues no fetch for a lane in the cycle its edge or its timeout flushes
+  it (`K9`);
+- the prefetch slot: when a request is raised, how long it lasts, whom it serves
+  first, and what it may not overtake (`K12`, `K13`, `issue_at_capture`,
+  `slot_fcfs_capture`, `slot_below_usb_rx`, `slot_traffic_iff_arm`), and no fetch past
+  a branch (`no_fetch_past_branch`).
 
-Two more are proved in part: `K11` (not that a timed `ARM`'s writeback sets its
-deadline) and `flag_gate` (not how a POST and a WAIT move the count). Ten faulty
-engines must each be refuted at the property they break. Scope: a lane past its
-release is under 24,576 cycles late unless a `FLAG_WAIT` or an untimed `ARM` holds
-it, a windowed `ARM` names one pin, and a recovered-receive bit is at least 16
-cycles. The gate checks all three on every certified image.
+Seven more are proved in part, and the gate prints what each leaves out: `K11`,
+`flag_gate`, `K4`, `K6`, `K7`, `pedge` and `slot_owe`.
+
+*The discard at a timeout* (the property V2E7 broke): from a FALLTHROUGH `ARM`'s
+timeout until the lane's next `ARM` of that kind is fetched, no word fetched as its
+edge word is in either slot or in the buffer, none is in flight unless killed, and
+none is still owed. So a lane that timed out cannot run the edge path's word.
+
+This is an induction proof: 106 properties, 210 solver runs. Each step starts from
+any state the proved properties allow, and the base checks 20 cycles from reset. 20
+cycles is too short to reach a first timeout, so timeouts from reset are checked by
+simulation (`test/run_ftflush.py`, `test/run_contracts.py`), not by this proof. The
+gate also shows that 15 situations (a timeout with the edge word in each place it can
+be, for one) are allowed by the assumptions, and that 43 faulty engines are refuted,
+48 refutations in all, each at the property it breaks.
+
+Scope, three premises: a lane past its release is under 24,576 cycles late unless a
+`FLAG_WAIT` or an untimed `ARM` holds it (S1), a windowed `ARM` names one pin (S2),
+and a recovered-receive bit is at least 16 cycles (S3). The gate checks all three on
+every certified image.
 
 **Clock-domain crossing (yosys induction, `model/gate_cdc_qual.py`).** No flop
 changes on a raw strobe-qualified pin unless the synchronised strobe is up:
@@ -407,7 +430,9 @@ flow's netlist.
 - **The Lean replay of RTL traces** runs on request only, and is
   to be re-run on the v2 RTL. Its record predates v2 (`gate_ln1_record` marks
   it stale). The Python twin of the Lean step is replayed against RTL traces on
-  every push (`model/gate_replay_k6.py`). The step-by-step comparisons between
+  every push (`model/gate_replay_k6.py`). The twin has one term the Lean step takes
+  as a premise instead: the port's scan passes over a lane flushed in the same
+  cycle, which the engine proof covers (`K9`). The step-by-step comparisons between
   that twin and the Lean step (`model/diff_step_*.py`) are not in a gate.
 - **The equivalence proofs compare the RTL with a build switch off against the
   earlier RTL.** The scheduler contracts of section 3 are proved on the RTL; there

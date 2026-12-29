@@ -320,6 +320,8 @@ EXPECT = {
     "M_FT_CAP_FILES":     (1, None),   # K5: the edge cycle's other capture filed
     "M_FT_TMO_KEEP":      (3, None),   # K6: the held PC+2 left valid after a timeout
     "M_FT_TMO_LOADRACE":  (2, None),   # V2E1 (11-24): the load block removed, the drop misses the word
+    "M_FT_TMO_WIDE":      (2, None),   # 12-29: the timeout's scan guard blocks every lane, not only its own
+    "M_FT_TMO_SCAN":      (2, None),   # V2E7 (12-28): the timeout's scan guard removed, the edge's kept
     "M_TMOPICK_DISPATCH": (1, None),   # TMOPICK (Wilson 11-24): the pick dispatches the head
     "M_PARKARM_MARK":     (1, None),   # PARKARM (Wilson 11-24): a mark with no park
     "M_FT_TMO_CAPKEEP":   (1, None),   # K6 (Wilson 11-24, 4142): the timeout's own slot capture left filed
@@ -376,6 +378,7 @@ EXPECT = {
     "M_WIN_PRESCALE_X1":  (5, "one substitution, declared: the 4-way prescale tick expression (w_ps 0 / 1 / 2 / 3 against win_pre's 0 / 4 / 8 / 12 low bits) spans four lines and the mutant replaces it with one `1'b1` -- 4 removed + 1 added; no shorter form of the expression exists"),
     # the V2E2 backstop (Wilson 12-01): run_v2e2_backstop.py's must-fire
     "M_V2E2_NO_BACKSTOP": (5, "a BLOCK deletion, declared: the mutation removes the whole backstop if-block -- its two-line condition (the lane's last FT ARM at PC+1 / PC+2), the config_err raise, the halt, and its `end` -- and there is no single expression whose value expresses 'do not halt'; 5 removed, 0 added"),
+    "M_V2E2_WIDE":        (2, None),   # V2E8 (12-29): PC+2 summed at 32 bits, so it never wraps
     # clock recovery (Wilson 11-26): run_recv.py's must-fire
     "M_RECV_NO_REANCHOR": (2, None),   # the recovered re-anchor's capture tied to 0
     # CAN mode on lane 1 (Wilson 11-26): run_can.py's must-fires

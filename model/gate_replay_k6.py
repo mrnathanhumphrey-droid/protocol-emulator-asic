@@ -15,10 +15,10 @@ window LATE (B stays low). The model takes the RTL's fire (win_fire: ts := now, 
 cleared) as its input `wf`; each run must match field by field. Must-fire M_RK6_NOWF: the input
 dropped -> red. Required: at least one fire over the runs.
 
-THE RUNS: run_ftflush's 16 images (the slot buffer's FT flush set) with the edge never / at
+THE RUNS: run_ftflush's 19 images (the slot buffer's FT flush set) with the edge never / at
 2, 5, 10, 30 cycles after arming (uio[0], +PHA), and gate_lane_cert check 26's hnpf image (an FT
 ARM whose PC+2 is a no-prefetch word) with the edge on uio[1] (+PHB) never / at 2, 5, 10, 20, 30,
-plus +PHA 30. NCYC rows each.
+plus +PHA 30; and the refetch images with the edge at every cycle 0 to 20 after arming. NCYC rows each.
 
 CHECKS (judge):
   1. replay_k6's own self-test (synthetic traces; TagProv judged on them since 7a).
@@ -30,7 +30,12 @@ CHECKS (judge):
      TagProv ret.
 MUST-FIRES (each RED through judge):
   M_RK6_FLIP    a field flipped mid-trace in one real trace (the replay reads the trace)
+  M_RK6_FLIP_PB `pb` flipped at the first row with a killed fetch in flight (12-29: the compared
+                value there is the one the model issued, not its kill mark)
   M_RK6_NWRAW   the model with the no-swap writeback taken raw (step_b K6_MUT "nw_raw")
+  M_RK6_NOFLMASK the model's scan without the RTL's flush mask (step_b.port_mask, 12-29), against the
+                images where the edge finds its word unfetched -> must diverge
+  M_RK6_KEEP_TMO the model keeps PC+1 when it is being captured at an edge whose word is absent
   M_RK6_ASSERT  a run with one pe_engine assertion
   M_RK6_VACUOUS the runs with no tagged issue (coverage floor)
 Verdict: `GATE replay-k6: PASSED`.
@@ -54,6 +59,9 @@ import gate_lane_cert as LC               # noqa: E402
 GEN = "gate_replay_k6"
 NCYC = 4000
 PHA_RUNS = (-1, 2, 5, 10, 30)
+#: the images where the edge finds its word unfetched (12-29): every phase the walk of run_ftflush's
+#: refetch section meets a coincidence in, so the model replays an edge in each state of the port
+REFETCH_RUNS = tuple(p for p in range(21) if p not in PHA_RUNS)
 HNPF_RUNS = [(-1, p) for p in (-1, 2, 5, 10, 20, 30)] + [(30, -1)]
 #: required at least once over the runs. "surv" (a fetch surviving its lane's timeout as the kept
 #: word) and TagProv `surv` / `ret` are REPORTED, not required: no run here reaches a survive
@@ -93,6 +101,7 @@ def images(tmp):
 def plan(imgs):
     runs = [(k, pha, -1) for k in RF.IMAGES for pha in PHA_RUNS]
     runs += [(k, pha, -1) for k in imgs if k.startswith("win") for pha in WIN_RUNS]
+    runs += [(k, pha, -1) for k in RF.REFETCH_IMAGES for pha in REFETCH_RUNS]
     return runs + [("hnpf", pha, phb) for pha, phb in HNPF_RUNS]
 
 
@@ -193,6 +202,37 @@ def main():
         B.WF_MUT = False
     # red only by a DIVERGENCE (a windowed subset can miss a required count on its own)
     mf.append(("M_RK6_NOWF", [p for p in judge(mrec) if "diverges" in p]))
+    # M_RK6_FLIP_PB (12-29): the RTL's `pb` flipped under a pending kill, on a refetch image
+    pbad = []
+    for (n, _a, _r), (t, i) in zip(recs, files):
+        if n.split()[0] in RF.REFETCH_IMAGES:
+            _m, rows = R.read_trace(t)
+            at = [j for j, r in enumerate(rows) if r["pkill"]]
+            if at:
+                rows[at[0]]["pb"] = not rows[at[0]]["pb"]
+                rep = R.replay_file(t, i, rows=rows)
+                if rep["divergence"] and rep["divergence"][0] == at[0] and \
+                        [b[0] for b in rep["divergence"][1]] == ["pb"]:
+                    pbad = [p for p in judge([(n, 0, rep)]) if "diverges" in p]
+                break
+    mf.append(("M_RK6_FLIP_PB", pbad))
+    # M_RK6_NOFLMASK (12-29): the scan's flush mask dropped, against run_ftflush's refetch images. Red
+    # only by a DIVERGENCE (a subset can miss a required count on its own)
+    B.FLMASK_MUT = True
+    try:
+        mrec = [(n, 0, R.replay_file(t, i)) for (n, _a, _r), (t, i) in zip(recs, files)
+                if n.split()[0] in RF.REFETCH_IMAGES]
+    finally:
+        B.FLMASK_MUT = False
+    mf.append(("M_RK6_NOFLMASK", [p for p in judge(mrec) if "diverges" in p]))
+    # M_RK6_KEEP_TMO (12-29): the kept-index rule as it was, on the same images
+    B.KKEEP_MUT = True
+    try:
+        mrec = [(n, 0, R.replay_file(t, i)) for (n, _a, _r), (t, i) in zip(recs, files)
+                if n.split()[0] in RF.REFETCH_IMAGES]
+    finally:
+        B.KKEEP_MUT = False
+    mf.append(("M_RK6_KEEP_TMO", [p for p in judge(mrec) if "diverges" in p]))
     # M_RK6_ASSERT: one run carries a pe_engine assertion
     mf.append(("M_RK6_ASSERT", judge([(recs[0][0], 1, recs[0][2])] + recs[1:])))
     # M_RK6_VACUOUS: only the runs with no tagged issue

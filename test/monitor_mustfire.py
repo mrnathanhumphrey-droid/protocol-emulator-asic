@@ -63,7 +63,8 @@ MUST_FIRE: dict = {
         'runner': 'test/run_ftflush.py',
         'build': 'ftflush_%s.vvp' % _m,
         'define': _m,
-        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTKEEP|FTDROP|FTREL|FTTMO|SLOTORD|K9|K9TMO|K10|K11|NAMES|BPRIME|TMOPICK|PARKFLAGS|PARKEND|PARKARM|STRETCHFALSE|TAGSTALE):',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTKEEP|FTDROP|FTREL|FTTMO|SLOTORD|K9|K9TMO|K10|K11|NAMES|BPRIME|TMOPICK|PARKFLAGS|PARKEND|PARKARM|STRETCHFALSE|TAGSTALE%s):'
+                  % {'M_FT_SCAN_RACE': '|SLOTNPF', 'M_FT_TMO_SCAN': '|SLOTNPF', 'M_FT_TMO_WIDE': '|SLOTUSB'}.get(_m, ''),
         'why': "piece 3 / 4's planted case for %s (Wilson 11-22 / 11-23): the FT flush / scheduler / park checks must report it" % _w,
     } for _m, _w in (
         ('M_FT_DROP_EDGE', 'K1, the edge word not kept'),
@@ -88,7 +89,24 @@ MUST_FIRE: dict = {
         ('M_PARKARM_MARK', "PARKARM, the park mark set on a push-pull clocked phase that never parks (Wilson 11-24)"),
         ('M_FT_TMO_CAPKEEP', "K6, the timeout's own slot capture left filed (4142, Wilson 11-24)"),
         ('M_TMO_TAG_KEEP', "TAGSTALE's slot clause, the K6 drop emptying a slot that keeps its tag (11-24)"),
-        ('M_FT_USB_NORAISE', "K9TMO, K9's timeout clause (12-06): the USB lane's FT words come by refill, and the scan fetches for the lane in its timeout cycle"))},
+        # (12-29: M_FT_USB_NORAISE's row retired here -- V2E7's scan guard keeps it off K9TMO; its
+        # killer is run_usbaddr, below)
+        # (12-29: the slot checks judge a flush by its events, not by the scan guard, so SLOTNPF also
+        # reports a fetch for a flushed lane, and SLOTUSB a guard that blocks a lane nobody flushes)
+        ('M_FT_TMO_WIDE', "SLOTUSB, the timeout's scan guard blocking every lane: an issuable slot request the port does not serve"),
+        ('M_FT_TMO_SCAN', "K9TMO, K9's timeout clause (V2E7, 12-28): the scan issues a lane's owed edge word in its FT timeout's cycle"))},
+    # the refetch branch (12-29): run_ftflush's refetch_section walks every executed word; these
+    # mutants run a wrong one, and the engine's own checks report it as well
+    **{'run_ftflush:ftflush_ref_%s' % _m: {
+        'runner': 'test/run_ftflush.py',
+        'build': 'ftflush_ref_%s.vvp' % _m,
+        'define': _m,
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTKEEP|FTDROP|FTREL|FTTMO|SLOTORD|SLOTNPF|K9|K9TMO):',
+        'why': "refetch_section's planted case for %s (12-29): the lane runs a wrong word after an FT edge or timeout" % _w,
+    } for _m, _w in (
+        ('M_FT_NO_PKILL', 'the fetch in flight at the edge not killed'),
+        ('M_FT_SCAN_RACE', 'the scan fetching for a lane as it is flushed'),
+        ('M_FT_NOSKIP', 'the edge not skipping PC+1'))},
     # POS-4 (Wilson 12-01, OD-12 route (b)): run_usbaddr's FT must-fires on the device image.
     # M_FT_USB_NORAISE: the USB lane's FT ARM raises no slot request, so the handshake wait's
     # edge word is not ready (kept) at its edge -- FTUSB (and FTKEEP: an untagged copy held).
@@ -99,6 +117,16 @@ MUST_FIRE: dict = {
         'image': 'usbdev_dev.hex',
         'expect': '^\\s*\\*\\*\\* ASSERT pe_engine (?:FTUSB|FTKEEP|FTDROP|SLOTORD):',
         'why': "POS-4's planted case (Wilson 12-01, OD-12): the USB lane's FT edge word not fetched first must be reported at the edge",
+    },
+    # M_V2E2_WIDE (V2E8, 12-29): the backstop misses the nested FT ARM at the store's end, so the
+    # lane runs on with V2E2's broken word order, which the engine's own checks report
+    'run_v2e2_backstop:v2e2_end_M_V2E2_WIDE:v2e2_end_wrap': {
+        'runner': 'test/run_v2e2_backstop.py',
+        'build': 'v2e2_end_M_V2E2_WIDE.vvp',
+        'define': 'M_V2E2_WIDE',
+        'image': 'v2e2_end_wrap.hex',
+        'expect': '^\\s*\\*\\*\\* ASSERT pe_engine FTTMO:',
+        'why': "V2E8's planted case: the backstop's PC+2 at 32 bits misses an FT ARM at byte 0; the unhalted lane keeps its PC+2 word past a timeout",
     },
     # M_FT_NOSKIP (11-14): the FT edge leaves PC at PC+1 -- with the slot buffer's kept edge word
     # (piece 3) the wire stays right, so the address checks are what report it (red in A13b

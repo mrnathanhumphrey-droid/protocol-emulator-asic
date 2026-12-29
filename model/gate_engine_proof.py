@@ -1,10 +1,19 @@
-"""THE SCHEDULER'S CONTRACTS, PROVED ON THE ENGINE'S VERILOG, EVERY PUSH.
+"""THE SCHEDULER'S AND THE FETCH PATH'S CONTRACTS, PROVED ON THE ENGINE'S VERILOG, EVERY PUSH.
 
 WHY. The Lean timing theorems are about a model of the engine; what they need from the RTL is the
 list in model/rtl_contracts.py, and each of those is a simulation monitor with a planted fault. This
-gate proves the scheduler's part of that list on src/pe_engine.v itself, for every program, every
+gate proves the scheduler's and the fetch path's part of that list on src/pe_engine.v itself, for every program, every
 pin waveform and every run length (k-induction, yosys-smtbmc + yices). Text: formal/engine_props.sv;
 how one property becomes one goal: formal/make_engine_props.py.
+
+THE FETCH PATH (12-29). Group A: what one cycle may do, judged from the state of the cycle before.
+Group B: which word is where, by ghost state (each held word's address, an EDGE MARK set at the fetch
+that no timeout clears, each lane's chain from an FT ARM's raise to its edge or timeout).
+THE DISCARD (DROPS DROPB DROPF DROPO): from a FALLTHROUGH timeout of a lane until the lane's next
+raise, no word fetched as an edge word is valid in either slot or in the buffer, none is in flight
+un-killed (REQ, WAIT, CAP), and none is owed, so none can be issued or filed. ATAG + CMARK: such a
+word is the one at the ARM's PC+2. FTEND: an FT ARM ends only at its edge or at this drop. TMOPC1: at a
+timeout the timeout word is held, never owed; only the edge word can still be owed.
 
   CONTRACTS maps each contract to its goals. `whole`: the goals are the contract as
   rtl_contracts words it. `part`: the scheduler's half, and the rest is named.
@@ -15,8 +24,12 @@ ARMS
            reach; an uncertified image outside S2 / S3 is listed by name
   base     every property from reset, BASE_DEPTH cycles
   goals    each property, per lane: `Temporal induction successful`, from fewer cycles than the base
-  vacuity  a lane is dispatched, two compete, a flush, an edge, a window, a capped WAIT: each claim
-           that it never happens MUST be refuted under the same assumptions
+  vacuity  a lane is dispatched, two compete, a flush, an edge, a window, a capped WAIT; an FT timeout
+           with its edge word in the spare, loading from the buffer, in flight, being captured, still
+           owed, and in a scan that would fetch it: each claim that it never happens MUST be refuted
+           under the same assumptions. The base is too short to show these from reset (the first
+           timeout is past 130 cycles, after the header load); the claims say only that the
+           hypotheses allow them
   plants   PLANTS: a faulty engine for each contract; its own goal MUST be refuted
 
 A PLANT'S REFUTATION IS OF THE INDUCTION STEP: a legal-looking state from which the faulty engine
@@ -60,9 +73,12 @@ except Exception:
     pass
 
 K = 3                    # the longest induction tried (cycles before the last)
-BASE_DEPTH = 8
+BASE_DEPTH = 20
 #: proved lane by lane: arithmetic on the stamps, slow with the lane left free
-SPLIT = ("REL", "KEY", "DLIVE", "DEDF", "ANCH", "LATE")
+SPLIT = ("REL", "KEY", "DLIVE", "DEDF", "ANCH", "LATE",
+         # which word is where: address sums, or a count over all the lane's places
+         "K1B", "TAG1", "TAGV", "CONE", "CMARK", "CARM", "CIH", "CINS", "CWP", "CURH", "AHEAD", "ASPARE",
+         "ABUF", "AFPC", "AFLY", "AARM", "AFP", "ATAG", "ATMO", "UHEAD")
 GOAL_TIMEOUT = 120       # seconds; the slowest measured is a few
 LATE_MAX = (1 << 14) + (1 << 13)
 WAIT_CAP = 1 << 14
@@ -80,13 +96,56 @@ CONTRACTS = {
     "slot_req_live": (("SQL",), "whole"),
     "K11": (("REL", "DARM"), "that a timed ARM's writeback sets the stamp to its deadline"),
     "flag_gate": (("DFLAG",), "how a POST and a WAIT move the count"),
+    # the fetch path
+    "K1": (("K1S", "K1H", "K1B", "CMARK", "ATAG"), "whole"),
+    "K2": (("K2",), "whole"),
+    "K3": (("K1S", "K1H", "K1B"), "whole"),
+    "K4": (("K4", "REL"), "that a HALF ARM's release, half a bit later, is the model's"),
+    "K5": (("K5E", "K5T", "K5K", "K2", "DROPS", "DROPB"), "whole"),
+    "K6": (("CWP", "CIH", "TMOPC1", "FTEND", "DROPS", "DROPB", "DROPF", "DROPO"),
+           "that PC+1 is captured by the deadline (timing), and the renaming onto the model"),
+    "K7": (("AFPC", "AFLY", "AFP", "AFLE"), "the replay's comparison of fetch indices"),
+    "K9": (("K9", "K9T"), "whole"),
+    "K12": (("K12",), "whole"),
+    "K13": (("K13", "SERVED"), "whole"),
+    "pedge": (("AFLE", "ATAG"), "the replay's comparison with the model's pett"),
+    "issue_at_capture": (("SQNX", "SERVED"), "whole"),
+    "slot_fcfs_capture": (("FCFS", "SQOLD", "OASYM", "OTRANS"), "whole"),
+    "slot_below_usb_rx": (("BELOW", "SERVED"), "whole"),
+    "no_fetch_past_branch": (("NPF",), "whole"),
+    "slot_owe": (("SQNX", "OWE", "SQN"), "the count over a window (arithmetic on these steps)"),
+    "slot_traffic_iff_arm": (("SQNX",), "whole"),
 }
-#: (plant, the goal it must break): an `ifdef` of pe_engine.v, or run_contracts' scratch edit
+#: scratch faults of this gate's own (text edits of the copy), for goals no define of the engine reaches
+FAULTS = {
+    "F_TMO_OWED": [("                     ft_ne[winner]     <= 1'b0;\n", "")],           # the drop leaves the word owed
+    "F_TMO_NOKILL": [("if ((pl == winner) && pedge && (pst == P_REQ || pst == P_WAIT)) pkill <= 1'b1;", "")],
+    "F_KILL_FILES": [("            if (!pkill) begin\n            // MSB", "            if (1'b1) begin\n            // MSB")],
+    "F_NEST_RAISE": [("(cap_word[ACT_W-1 -: OP_W] == OP_ARM) && !ft_ne[pl] && !ft_nt[pl];",
+                      "(cap_word[ACT_W-1 -: OP_W] == OP_ARM);")],              # an ARM at an FT ARM's PC+1 / PC+2 raises
+}
+#: (plant, the goal it must break): a define of pe_engine.v, or run_contracts' scratch edit
 PLANTS = (
     ("S_HALT_NAMED", "DLIVE"), ("M_GLOBAL_STALL", "DHEAD"), ("M_SCHED_SKIP", "DNAME"),
     ("S_EDF_LATER", "DEDF"), ("M_TF1_LATE", "KEY"), ("M_NOTMO_WRAP", "REL"),
     ("M_FT_REFLUSH", "K8"), ("M_K10_EARLY", "K10"), ("S_SQ_HALTED", "SQL"),
     ("M_FLAG_NOGATE", "DFLAG"),
+    # the discard at an FT timeout
+    ("M_FT_TMO_SCAN", "DROPF"), ("M_FT_TMO_SCAN", "K9T"), ("M_FT_TMO_LOADRACE", "DROPS"),
+    ("M_FT_TMO_CAPKEEP", "DROPS"), ("M_FT_TMO_KEEP", "DROPS"), ("M_FT_TMO_KEEP", "DROPB"),
+    ("F_TMO_OWED", "DROPO"), ("F_TMO_NOKILL", "DROPF"), ("F_TMO_NOKILL", "K5T"), ("F_KILL_FILES", "K5K"),
+    ("M_GLOBAL_STALL", "TMOPC1"), ("F_NEST_RAISE", "TAG1"),
+    ("M_FT_HALTS", "FTEND"), ("M_V2E2_WIDE", "CARMD"), ("M_V2E2_NO_BACKSTOP", "CARMD"),
+    # the FT edge
+    ("M_FT_DROP_EDGE", "K1S"), ("M_FT_DROP_EDGE", "K1H"), ("M_FT_CAP_LOST", "K1B"), ("M_FT_KEEP_TMO", "K2"),
+    ("M_FT_LOAD_LATE", "K1B"), ("M_FT_REL_LATE", "K4"), ("M_FT_NO_PKILL", "K5E"), ("M_FT_CAP_FILES", "K2"),
+    ("M_FT_SCAN_RACE", "K9"),
+    # the slot requester, and which word is where
+    ("M_SLOT_BEFORE_PRIME", "K12"), ("M_SLOT_YIELD_UNGATED", "SERVED"), ("M_SLOT_LIFO", "FCFS"),
+    ("M_SLOT_PAST_NPF", "NPF"), ("M_SLOT_OVER_USB", "BELOW"), ("M_SLOT_BELOW_BR1", "SERVED"),
+    ("M_SLOT_RAISE_LATE", "SQNX"), ("S_SLOT_OWE_NODEC", "SQNX"), ("S_ARM_NORAISE", "SQNX"),
+    ("M_SLOT_NOMASK", "AFLY"), ("S_K7_OWN_PTR", "AFLY"), ("S_PEDGE_UNTAGGED", "AFLE"),
+    ("M_FT_TAG_LOST", "CMARK"), ("M_TAG_STALE", "TAGV"),
 )
 OKLINE, BADLINE = "Temporal induction successful.", "Temporal induction failed!"
 FAILED_AT = re.compile(r"Assert failed in [^\n]*?\.sv:(\d+)")
@@ -181,9 +240,9 @@ class Solver:
 
     def prove(self, model, jobs):
         """jobs: [(id, goal index, lane or None = every lane at once, tag)]; <id>.log, <id>.rc."""
-        s = []
+        s, cores = [], max(1, int(os.environ.get("PE_PROOF_CORES", "1")))
         for jid, n, lane, tag in jobs:
-            pins = ["(= [f_sel] (_ bv%d 6))" % n,
+            pins = ["(= [f_sel] (_ bv%d 7))" % n,
                     "(= [f_lay] %s)" % ("false" if tag in M.EARLY else "true")]
             if lane is not None:
                 pins.append("(= [f_lane] (_ bv%d 3))" % lane)
@@ -192,7 +251,8 @@ class Solver:
             s.append("timeout %d yosys-smtbmc -s yices --presat --unroll --noprogress -i -t %d "
                      "--smtc %s.smtc %s.smt2 > %s.log 2>&1; echo $? > %s.rc"
                      % (GOAL_TIMEOUT, K, jid, model, jid, jid))
-        self.bash("\n".join(s))
+        # PE_PROOF_CORES solver streams (default 1), dealt round robin
+        self.bash("".join("(\n%s\n) &\n" % "\n".join(s[c::cores]) for c in range(cores) if s[c::cores]) + "wait")
 
 
 def mustfires(real_images):
@@ -247,7 +307,7 @@ def mustfires(real_images):
 
 
 def main() -> int:
-    print("GATE engine-proof: the scheduler contracts, proved on src/pe_engine.v")
+    print("GATE engine-proof: the scheduler and fetch-path contracts, proved on src/pe_engine.v")
     images = dict(GB.corpus())
     bad = mustfires(images)
     unknown = [c for c in CONTRACTS if c not in rtl_contracts.RTL_CONTRACTS]
@@ -342,19 +402,21 @@ def proofs(sv):
         if report(jid, judge("FAIL", log, rc, lines, tag)):
             print("  ok  not vacuous: %s" % tag[2:].lower())
 
-    for plant, tag in PLANTS:
-        sub = run_contracts.SUBS.get(plant)
-        if sub is None and "`ifdef %s\n" % plant not in M.read(M.RTL):
-            report(plant, ["neither an `ifdef` of pe_engine.v nor a scratch plant"])
+    for plant in dict(PLANTS):
+        sub, hits = FAULTS.get(plant) or run_contracts.SUBS.get(plant), [t for p, t in PLANTS if p == plant]
+        if sub is None and not re.search(r"^`(?:ifdef|ifndef|elsif) %s\b" % plant, M.read(M.RTL), re.M):
+            report(plant, ["neither a define of pe_engine.v nor a scratch plant"])
             continue
         text, _ = M.build(edits=sub or ())
         err = sv.model(plant, text, None if sub else plant)
-        if not err:
-            lane = 1
-            sv.prove(plant, [(plant + "_p", index[tag], lane, tag)])
-            rc, log = sv.result(plant + "_p")
-        if report(plant, [err] if err else judge("FAIL", log, rc, text.split("\n"), tag)):
-            print("  ok  plant %-16s refuted at %s" % (plant, tag))
+        if err:
+            report(plant, [err])
+            continue
+        sv.prove(plant, [("%s_%s" % (plant, t), index[t], 1, t) for t in hits])
+        for t in hits:
+            rc, log = sv.result("%s_%s" % (plant, t))
+            if report(plant, judge("FAIL", log, rc, text.split("\n"), t)):
+                print("  ok  plant %-20s refuted at %s" % (plant, t))
     print("  proof time %.0f s" % (time.time() - t0))
     return bad
 
