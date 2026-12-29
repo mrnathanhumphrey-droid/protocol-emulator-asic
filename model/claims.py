@@ -11,7 +11,7 @@ validation plan, the records index, the paper and the product page disagreed in 
 contracts, an A2 record bound to the wrong commit, RP2350B vs RP2040, a stale hand-kept table.
 Most pairs were both true -- at different commits. So every entry here says WHEN it is true:
 
-    at = "v2.2-lock"   counted at the lock tag (the submitted design; the owner's ruling is that
+    at = TAG           counted at the lock tag, TAG below (the submitted design; the owner's ruling is that
                        the headline numbers are reported at the tag)
     at = "HEAD"        counted on the commit under test (the branch after the tag)
     at = <record>      read from a committed record (a bench run, the harden, the A2 suite)
@@ -249,7 +249,8 @@ def compute(root=None, tag_ok=None):
     tc = tag_commit(root) if tag_ok else None
     E.append(_entry("lock.tag_commit", tc and tc[:8], tc and tc[:8], TAG,
                     "git rev-parse %s^{commit}" % TAG,
-                    "The submitted design is the tag v2.2-lock; nothing under src/ changes after it."))
+                    "The design of record is the tag %s; after it, src/ changes only by the V2E7 and "
+                    "V2E8 fixes in pe_engine.v." % TAG))
 
     # ---- the gate suite --------------------------------------------------------------------
     g_head = len(gates_of(read("ci/run_gates.sh", None, root)))
@@ -260,8 +261,8 @@ def compute(root=None, tag_ok=None):
         g_tag = len(gates_of(read("ci/run_gates.sh", TAG, root)))
         E.append(_entry("gates.tag", g_tag, _n(g_tag), TAG,
                         "ci/run_gates.sh GATES at the tag",
-                        "At v2.2-lock the gate suite had N gates (the GitHub run of record is on "
-                        "the tagged commit).", docs=(V,)))
+                        "At %s the gate suite had N gates (the GitHub run of record is on "
+                        "the tagged commit)." % TAG, docs=(V,)))
     else:
         E.append(None)
     pp = len(prepush_of(read("ci/prepush.txt", None, root)))
@@ -277,12 +278,13 @@ def compute(root=None, tag_ok=None):
         for k, v in zip(names, mutants(TAG, root)):
             E.append(_entry("mutants.tag." + k, v, _n(v), TAG,
                             "gate_mutant_kills.discover / KILLERS / SURVIVORS at the tag",
-                            {"planted": "At v2.2-lock, N defects are planted in the RTL or the "
-                                        "benches (the headline, reported at the tag).",
-                             "killed": "At v2.2-lock, N of the planted defects have a named gate "
-                                       "that kills them.",
-                             "survivors": "At v2.2-lock, N planted defects are declared survivors, "
-                                          "each with its reason."}[k],
+                            "At %s, N %s" % (TAG, {
+                                "planted": "defects are planted in the RTL or the benches (the "
+                                           "headline, reported at the tag).",
+                                "killed": "of the planted defects have a named gate that kills "
+                                          "them.",
+                                "survivors": "planted defects are declared survivors, each with "
+                                             "its reason."}[k]),
                             docs=(V,)))
     else:
         E.extend([None] * 3)
@@ -297,10 +299,10 @@ def compute(root=None, tag_ok=None):
     if tag_ok:
         f, t = lean_counts(TAG, root)
         E.append(_entry("lean.files.tag", f, _n(f), TAG, "lean/JLane/JLane/*.lean at the tag",
-                        "At v2.2-lock the Lean library had N files.", docs=(V,)))
+                        "At %s the Lean library had N files." % TAG, docs=(V,)))
         E.append(_entry("lean.theorems.tag", t, _n(t), TAG, "gate_lean_build.KEY at the tag",
-                        "At v2.2-lock N published theorems were checked by gate_lean_build "
-                        "(axioms, premises).", docs=(V, "lean/JLane/README.md")))
+                        "At %s N published theorems were checked by gate_lean_build "
+                        "(axioms, premises)." % TAG, docs=(V, "lean/JLane/README.md")))
     else:
         E.extend([None] * 2)
     f, t = lean_counts(None, root)
@@ -314,16 +316,16 @@ def compute(root=None, tag_ok=None):
         v = premises(thm)
         E.append(_entry(cid, v, _n(v), "HEAD", "gate_lean_build.PREMISES[%s] binders" % thm,
                         "%s has N premises, each classed in gate_lean_build (HEAD; the theorem "
-                        "is after the tag)." % thm, docs=(V,)))
+                        "was proved after v2.2-lock)." % thm, docs=(V,)))
 
     # ---- RTL contracts ---------------------------------------------------------------------
     if tag_ok:
         pres, tot = contracts(TAG, root)
         E.append(_entry("contracts.tag.present", pres, _n(pres), TAG,
-                        "rtl_contracts.summary at the tag", "At v2.2-lock, N RTL contracts had a "
-                        "planted-fault must-fire present (the rest owed).", docs=(V,)))
+                        "rtl_contracts.summary at the tag", "At %s, N RTL contracts had a "
+                        "planted-fault must-fire present (the rest owed)." % TAG, docs=(V,)))
         E.append(_entry("contracts.tag.total", tot, _n(tot), TAG, "rtl_contracts.summary at the tag",
-                        "At v2.2-lock the contract list had N RTL contracts.", docs=(V,)))
+                        "At %s the contract list had N RTL contracts." % TAG, docs=(V,)))
     else:
         E.extend([None] * 2)
     pres, tot = contracts(None, root)
@@ -352,7 +354,7 @@ def compute(root=None, tag_ok=None):
                     "run N.", docs=(V,)))
     E.append(_entry("harden.commit", h["sha"][:7], h["sha"][:7], "model/harden_of_record.json",
                     "model/harden_of_record.json sha", "The harden of record ran on this commit "
-                    "(the v2.2-lock design; src/ identical to the tag).", docs=(V,)))
+                    "(the %s design; src/ identical to the tag)." % TAG, docs=(V,)))
     E.append(_entry("harden.target_density_pct", t["ship_density_pct"], str(t["ship_density_pct"]),
                     "model/timing_of_record.json", "timing_of_record.ship_density_pct "
                     "(= src/config.json PL_TARGET_DENSITY_PCT)",
@@ -457,7 +459,7 @@ def manual():
                docs=(V, A)),
         _entry("ci.run_of_record", "49933070951", "49933070951", TAG,
                "manual: GitHub Actions run page (12 of 12 jobs) on the tagged commit",
-               "A complete GitHub run of the suite is green on the tagged commit of v2.2-lock.",
+               "A complete GitHub run of the suite is green on the tagged commit of %s." % TAG,
                kind="manual", docs=(V,)),
         _entry("host.demo_mcu", "RP2350B", "RP2350B", "Tiny Tapeout demo board v3",
                "manual: Tiny Tapeout's own SDK, tt-micropython-firmware src/ttboard/pins/"

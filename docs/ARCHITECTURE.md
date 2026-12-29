@@ -8,7 +8,9 @@ executes it. Everything a protocol needs beyond that (bit order, drive class,
 timing, framing, decisions) is in the program, or in a small set of shared
 helper units the program configures.
 
-The design of record is tag `v2.2-lock`. The RTL is `src/project.v` (top level,
+The design of record is tag `v2.2-lock`. `src/` on this branch is that tag plus
+two fixes in `src/pe_engine.v`, V2E7 and V2E8
+([V2_DEFECTS.md](dev/V2_DEFECTS.md)). The RTL is `src/project.v` (top level,
 host interface, loader, Protocol Inference Tile), `src/pe_engine.v` (scheduler,
 fetch, dispatch, helper units) and `src/pe_store.v` (the program store).
 
@@ -198,7 +200,8 @@ spec feeds the assembler, so a sniffed bus can become a program.
 | `EN_PITW` | the chip is formally equivalent to v2 (no pulse-width class) |
 
 Both are on in the design of record. The equivalences are proved with
-SymbiYosys ([VERIFICATION.md](VERIFICATION.md)).
+SymbiYosys ([VERIFICATION.md](VERIFICATION.md)). The chip-wide proofs predate the
+V2E7 and V2E8 fixes, which are in the engine whatever the switches are set to.
 
 ## 9. Physical design
 

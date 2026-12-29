@@ -8,7 +8,7 @@
    "text": "3206826a",
    "at": "v2.2-lock",
    "source": "git rev-parse v2.2-lock^{commit}",
-   "sentence": "The submitted design is the tag v2.2-lock; nothing under src/ changes after it.",
+   "sentence": "The design of record is the tag v2.2-lock; after it, src/ changes only by the V2E7 and V2E8 fixes in pe_engine.v.",
    "kind": "computed",
    "docs": []
   },
@@ -188,7 +188,7 @@
    "text": "43",
    "at": "HEAD",
    "source": "gate_lean_build.PREMISES[closeA_joint_rel_t_PSH] binders",
-   "sentence": "closeA_joint_rel_t_PSH has 43 premises, each classed in gate_lean_build (HEAD; the theorem is after the tag).",
+   "sentence": "closeA_joint_rel_t_PSH has 43 premises, each classed in gate_lean_build (HEAD; the theorem was proved after v2.2-lock).",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -200,7 +200,7 @@
    "text": "44",
    "at": "HEAD",
    "source": "gate_lean_build.PREMISES[closeA_joint_rel_t_PSHFO] binders",
-   "sentence": "closeA_joint_rel_t_PSHFO has 44 premises, each classed in gate_lean_build (HEAD; the theorem is after the tag).",
+   "sentence": "closeA_joint_rel_t_PSHFO has 44 premises, each classed in gate_lean_build (HEAD; the theorem was proved after v2.2-lock).",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"

@@ -2,7 +2,7 @@
 
 This page is the written specification of the 512-byte image the chip loads: where each
 byte sits, every bit of a lane header, and every bit of an action word. Each field is
-cited to the RTL line that decodes it (`src/`, the locked design). The encoder in
+cited to the RTL line that decodes it (`src/`). The encoder in
 [`test/pe_isa.py`](../test/pe_isa.py) is the reference implementation of this layout
 (`HDR_FIELDS`, `ACT_FIELDS`, `hdr()`, `act()`), and
 [`model/gate_encoding_doc.py`](../model/gate_encoding_doc.py) checks on every push that the
@@ -13,7 +13,9 @@ not machine-checked. What each opcode
 *does* is in [ISA.md](ISA.md); how a host loads an image is in
 [HOST_INTERFACE.md](HOST_INTERFACE.md).
 
-Line numbers below refer to the RTL as locked at tag `v2.2-lock`.
+Line numbers below refer to `src/` on this branch: the RTL locked at tag `v2.2-lock`
+plus the V2E7 and V2E8 fixes in `src/pe_engine.v`
+([V2_DEFECTS.md](dev/V2_DEFECTS.md)). The bit layout is the same in both.
 
 ## 1. Conventions
 

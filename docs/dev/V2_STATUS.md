@@ -27,6 +27,8 @@ it) and a complete GitHub run of the suite is green on the tagged commit (run
 49933070951, 12 of 12 jobs). Between `v2.1-lock` and `v2.2-lock` the RTL changes
 only inside the width class's stage (`pe_pit_s12` in `src/project.v`), plus one
 placement setting in `src/config.json`. Every tag is kept and never moved.
+After `v2.2-lock`, `src/pe_engine.v` has two fixes, V2E7 and V2E8 (25c4e035,
+2026-12-29; [V2_DEFECTS.md](V2_DEFECTS.md)); nothing else under `src/` changed.
 
 What is left to do, with owners and state, is in [V2_PLAN.md](../V2_PLAN.md), the
 working plan (an internal working document); this page says only what is

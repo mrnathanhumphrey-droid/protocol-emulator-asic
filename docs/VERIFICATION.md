@@ -204,7 +204,8 @@ with six mutants that must be refuted:
 
 Two more were run at the locks: a chip-wide split equivalence showing that with
 `EN_PITW=0` everything outside that stage is v2, and a proof that with the CRC
-unit switched off (`EN_CRC=0`) the chip is the pre-CRC RTL.
+unit switched off (`EN_CRC=0`) the chip is the pre-CRC RTL. Both predate the V2E7
+and V2E8 fixes in `src/pe_engine.v`.
 
 **The scheduler's and the fetch path's contracts, on the engine's Verilog
 (k-induction, `model/gate_engine_proof.py`).** The Lean closures take facts about
@@ -260,8 +261,8 @@ through registers.
 
 **Lean 4 (`lean/JLane/`).** At the `v2.2-lock` tag: <!--claim:lean.files.tag-->151<!--/claim--> files and
 <!--claim:lean.theorems.tag-->966<!--/claim--> published theorems checked by `model/gate_lean_build.py`; on the branch
-head, <!--claim:lean.files.head-->180<!--/claim--> files and <!--claim:lean.theorems.head-->1,234<!--/claim--> (proof work after the tag; the RTL is
-unchanged). A model of the engine's fetch and
+head, <!--claim:lean.files.head-->180<!--/claim--> files and <!--claim:lean.theorems.head-->1,234<!--/claim--> (proof work after the tag; the only
+RTL changes since are the V2E7 and V2E8 fixes). A model of the engine's fetch and
 dispatch, placed the way the RTL places its slots. The closures below are stated
 on this model; where it differs from the RTL is listed at the end of this page.
 [LEAN_IN_PLAIN_WORDS.md](LEAN_IN_PLAIN_WORDS.md) gives the same on one page,
@@ -278,8 +279,7 @@ without Lean.
   (`closeA_joint_rel_t_PSHFO`). For `FLAG_WAIT`, that each acknowledgement's
   writeback happens is derived from a progress lemma; which writebacks count as
   acknowledgements is a premise (see the limits). Both closures take as scope
-  that no lane parks (`hpk`). These two were proved after the tag (12-25, on the
-  branch head). Each of their <!--claim:lean.premises.psh-->43<!--/claim--> and <!--claim:lean.premises.pshfo-->44<!--/claim--> premises is classed in
+  that no lane parks (`hpk`). These two were proved after `v2.2-lock` (12-25). Each of their <!--claim:lean.premises.psh-->43<!--/claim--> and <!--claim:lean.premises.pshfo-->44<!--/claim--> premises is classed in
   `model/gate_lean_build.py` as one of: a certificate condition checked per
   image by `gate_lane_cert` (the restart terms at every plain edge, check 20p);
   an RTL contract with a monitor and a planted fault (`model/rtl_contracts.py`:
@@ -390,7 +390,7 @@ flow's netlist.
 
 - **The refill-spacing rule `D* = 20` has no general proof** for the shipped
   engine; it is measured. What Lean does prove:
-  - after the tag, with the shipped dispatcher rule, on the proof model (`runBT6`,
+  - after `v2.2-lock`, with the shipped dispatcher rule, on the proof model (`runBT6`,
     not the RTL step), `D* = 20` gives `J = 1` only for programs with no `ARM` at
     all, equal relative deadlines and every delay at least 20 (`dstar20_k6`). Its
     premises include the on-time certificate, the span fact (one writeback moves a
