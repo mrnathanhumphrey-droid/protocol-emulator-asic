@@ -50,6 +50,10 @@ BASELINE = "v1-lock"
 
 #: gate -> why its record is stale on purpose, and what re-binds it
 DECLARED = {
+    # v2.3 (12-29): pe_engine changed (V2E7, V2E8) after V21-9's harden of record
+    "model/gate_harden_record.py":
+        "V2E7 and V2E8 changed pe_engine after the harden of record; the v2.3 harden "
+        "re-runs it and the record re-binds",
     "model/gate_ce5_freeze.py":
         "CE5 was certified on v1's frozen set; step 2 widens its RTL and "
         "bench, so CE5 is re-certified and FREEZE_BLOBS re-pinned at v2",
@@ -111,6 +115,7 @@ DECLARED = {
 #: must equal DECLARED's (`debt_problems`).
 _V2_LOCK = "the v2 lock (PE_TAG=1, where STALE blocks)"
 DEBT = {
+    "model/gate_harden_record.py": ("the v2.3 harden (harden.yml on this RTL)", _V2_LOCK),
     "model/gate_ce5_freeze.py": ("CE5 re-certification at v2", _V2_LOCK),
     "model/gate_ln1_record.py": ("the LN1 --record re-run on v2", "before step 2 merges"),
     "model/gate_a2_record.py": ("the A2 re-certification", "before the entry is final"),
