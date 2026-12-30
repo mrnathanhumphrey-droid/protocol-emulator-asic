@@ -1,6 +1,6 @@
 {
  "kind": "a2_suite",
- "sha": "567ea872b270d9e10dc8744c5a26a15c3c286c54",
+ "sha": "b7e45d0f7367891d5df5887455ca5a99b53ecf92",
  "result": {
   "passed": 48,
   "total": 48,
@@ -321,6 +321,6 @@
    "test/v3_table.vh",
    "test/ws2812_sub3_rearm21.hex"
   ],
-  "sha256": "092fa6689c5fe9b08002e6c284ad81f5ff961588f7537db8a309ff9baa3bbb94"
+  "sha256": "65267dc2af3205add267d8967b43ada6c6ab2660a2193d4116fe95f94b902b91"
  }
 }
