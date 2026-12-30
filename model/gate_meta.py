@@ -474,9 +474,11 @@ SELF_EXCLUSIVE = {"model/gate_sim_runs.py"}
 #: 48851775204, 48955810434), its slowest seam uart_rx.build 16.8 / 20.9 / 30.0 min -- the third killed at
 #: the limit; run_pit_s0.table_problems went 26.6 -> >30 min the same way (48851775204 meta-1). meta-slow's
 #: job limit (330 min) still bounds a part. SEAM_TIMEOUT: a seam that needs MORE than the tier's limit,
-#: each with its measured time (none today).
+#: each with its measured time.
+#: run_poset_compile.judge (fast tier, 600 s): timed out at 600 s on a CI runner (52449929313, the only red
+#: of its part); alone on one local core it goes red, as it must, in 174 s (12-29).
 SLOW_SEAM_S = 3600
-SEAM_TIMEOUT = {}
+SEAM_TIMEOUT = {"run_poset_compile.judge": 1800}
 
 
 def batches(todo):
