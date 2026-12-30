@@ -105,7 +105,7 @@ which is inside the certified range; it ran on the bench at 0 and ±3 %
 `ci/run_gates.sh` is the one entry point, run in CI on the integration branches in
 <!--claim:gates.shards.head-->11<!--/claim--> shards: **<!--claim:gates.tag-->164<!--/claim--> gates at the `v2.2-lock` tag**, and
 <!--claim:gates.head-->168<!--/claim--> on the branch head (added after the tag: the RTL-contract monitors,
-`test/run_contracts.py`, the engine proof `model/gate_engine_proof.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; the only changes under `src/` are the V2E7 and V2E8 fixes in `pe_engine.v`, docs/dev/V2_DEFECTS.md). <!--claim:gates.prepush.head-->80<!--/claim--> of them also run before every push
+`test/run_contracts.py`, the engine proof `model/gate_engine_proof.py`, this ledger's `model/gate_claims.py`, and the bit-layout gate `model/gate_encoding_doc.py`; the only changes under `src/` are the V2E7 and V2E8 fixes in `pe_engine.v`, docs/dev/V2_DEFECTS.md, and the layout step `Project.FillWireNotch` in `config.json`). <!--claim:gates.prepush.head-->80<!--/claim--> of them also run before every push
 (`.githooks/pre-push`), and a red gate refuses the push. A complete GitHub run of
 the suite is green on the tagged commit of `v2.2-lock` ([run <!--claim:ci.run_of_record-->49933070951<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49933070951), 12
 of 12 jobs). Every number on this page is in the claims ledger, `docs/claims.json`,
@@ -357,11 +357,11 @@ part's answers, the timing windows, and the hash of the program that ran.
 ## Harden
 
 Tiny Tapeout's flow (LibreLane 3.1.0rc1, release ttihp27a), GitHub `harden.yml`
-[run <!--claim:harden.run-->49537013293<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49537013293) on commit <!--claim:harden.commit-->63004a9<!--/claim-->, the `v2.2-lock` design: precheck and
-gate-level test pass; <!--claim:harden.utilisation_pct-->61.36<!--/claim--> % utilisation at sign-off (the placer's target
+[run <!--claim:harden.run-->52680396610<!--/claim-->](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/52680396610) on commit <!--claim:harden.commit-->5b14b27<!--/claim-->, `v2.2-lock` plus the V2E7 and V2E8 fixes and the Metal2 notch fill: precheck and
+gate-level test pass; <!--claim:harden.utilisation_pct-->61.39<!--/claim--> % utilisation at sign-off (the placer's target
 density is 60 %); detailed route
-49,895 → 0 violations; worst setup <!--claim:timing.setup_ns.slow-->+3.85<!--/claim--> / <!--claim:timing.setup_ns.typical-->+8.58<!--/claim--> / <!--claim:timing.setup_ns.fast-->+10.24<!--/claim--> ns and worst hold
-<!--claim:timing.hold_ns.slow-->+0.267<!--/claim--> / <!--claim:timing.hold_ns.typical-->+0.173<!--/claim--> / <!--claim:timing.hold_ns.fast-->+0.072<!--/claim--> ns (slow / typical / fast corner), 0 violations at
+43,771 → 0 violations; worst setup <!--claim:timing.setup_ns.slow-->+3.31<!--/claim--> / <!--claim:timing.setup_ns.typical-->+8.32<!--/claim--> / <!--claim:timing.setup_ns.fast-->+10.03<!--/claim--> ns and worst hold
+<!--claim:timing.hold_ns.slow-->+0.090<!--/claim--> / <!--claim:timing.hold_ns.typical-->+0.103<!--/claim--> / <!--claim:timing.hold_ns.fast-->+0.063<!--/claim--> ns (slow / typical / fast corner), 0 violations at
 60 MHz. Records: `model/timing_of_record.json`, `model/harden_of_record.json`.
 The tool flow's own synthesis also runs in CI, to confirm that registers
 duplicated for timing survive as separate copies; generic synthesis kept them

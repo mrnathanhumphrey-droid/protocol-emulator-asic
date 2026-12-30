@@ -8,7 +8,7 @@
    "text": "3206826a",
    "at": "v2.2-lock",
    "source": "git rev-parse v2.2-lock^{commit}",
-   "sentence": "The design of record is the tag v2.2-lock; after it, src/ changes only by the V2E7 and V2E8 fixes in pe_engine.v.",
+   "sentence": "The design of record is the tag v2.2-lock; after it, src/ changes only by the V2E7 and V2E8 fixes in pe_engine.v and one layout step in config.json.",
    "kind": "computed",
    "docs": []
   },
@@ -102,7 +102,7 @@
    "text": "244",
    "at": "HEAD",
    "source": "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-   "sentence": "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), 244 defects are planted.",
+   "sentence": "On the branch head (after the tag; the RTL changed by the V2E7 and V2E8 fixes only), 244 defects are planted.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -114,7 +114,7 @@
    "text": "237",
    "at": "HEAD",
    "source": "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-   "sentence": "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), 237 defects have a named killer.",
+   "sentence": "On the branch head (after the tag; the RTL changed by the V2E7 and V2E8 fixes only), 237 defects have a named killer.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -126,7 +126,7 @@
    "text": "7",
    "at": "HEAD",
    "source": "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-   "sentence": "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), 7 defects are declared survivors.",
+   "sentence": "On the branch head (after the tag; the RTL changed by the V2E7 and V2E8 fixes only), 7 defects are declared survivors.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -292,11 +292,11 @@
   },
   {
    "id": "harden.run",
-   "value": "49537013293",
-   "text": "49537013293",
+   "value": "52680396610",
+   "text": "52680396610",
    "at": "model/harden_of_record.json",
    "source": "model/harden_of_record.json run",
-   "sentence": "The harden of record is GitHub harden.yml run 49537013293.",
+   "sentence": "The harden of record is GitHub harden.yml run 52680396610.",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -304,11 +304,11 @@
   },
   {
    "id": "harden.commit",
-   "value": "63004a9",
-   "text": "63004a9",
+   "value": "5b14b27",
+   "text": "5b14b27",
    "at": "model/harden_of_record.json",
    "source": "model/harden_of_record.json sha",
-   "sentence": "The harden of record ran on this commit (the v2.2-lock design; src/ identical to the tag).",
+   "sentence": "The harden of record ran on this commit (v2.2-lock plus the V2E7 and V2E8 fixes and the Metal2 notch fill).",
    "kind": "computed",
    "docs": [
     "docs/VERIFICATION.md"
@@ -326,8 +326,8 @@
   },
   {
    "id": "timing.setup_ns.slow",
-   "value": 3.85,
-   "text": "+3.85",
+   "value": 3.31,
+   "text": "+3.31",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record.timing[slow].slow_setup_ns",
    "sentence": "Worst setup slack at the slow corner, ns, at 60 MHz.",
@@ -338,8 +338,8 @@
   },
   {
    "id": "timing.setup_ns.typical",
-   "value": 8.58,
-   "text": "+8.58",
+   "value": 8.32,
+   "text": "+8.32",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record.timing[typical].slow_setup_ns",
    "sentence": "Worst setup slack at the typical corner, ns, at 60 MHz.",
@@ -350,8 +350,8 @@
   },
   {
    "id": "timing.setup_ns.fast",
-   "value": 10.24,
-   "text": "+10.24",
+   "value": 10.03,
+   "text": "+10.03",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record.timing[fast].slow_setup_ns",
    "sentence": "Worst setup slack at the fast corner, ns, at 60 MHz.",
@@ -362,8 +362,8 @@
   },
   {
    "id": "timing.hold_ns.slow",
-   "value": 0.267,
-   "text": "+0.267",
+   "value": 0.09,
+   "text": "+0.090",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record.timing[slow].worst_hold_ns",
    "sentence": "Worst hold slack at the slow corner, ns.",
@@ -374,8 +374,8 @@
   },
   {
    "id": "timing.hold_ns.typical",
-   "value": 0.173,
-   "text": "+0.173",
+   "value": 0.103,
+   "text": "+0.103",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record.timing[typical].worst_hold_ns",
    "sentence": "Worst hold slack at the typical corner, ns.",
@@ -386,8 +386,8 @@
   },
   {
    "id": "timing.hold_ns.fast",
-   "value": 0.072,
-   "text": "+0.072",
+   "value": 0.063,
+   "text": "+0.063",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record.timing[fast].worst_hold_ns",
    "sentence": "Worst hold slack at the fast corner, ns.",
@@ -398,8 +398,8 @@
   },
   {
    "id": "timing.setup_ns.headline",
-   "value": 3.85,
-   "text": "+3.85",
+   "value": 3.31,
+   "text": "+3.31",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record slow-corner setup",
    "sentence": "Signoff setup slack (slow corner).",
@@ -410,8 +410,8 @@
   },
   {
    "id": "timing.hold_ns.headline",
-   "value": 0.07,
-   "text": "+0.07",
+   "value": 0.06,
+   "text": "+0.06",
    "at": "model/timing_of_record.json",
    "source": "timing_of_record worst hold over the corners",
    "sentence": "Signoff hold slack (worst corner).",
@@ -602,11 +602,11 @@
   },
   {
    "id": "harden.utilisation_pct",
-   "value": 61.36,
-   "text": "61.36",
-   "at": "harden run 49537013293",
-   "source": "manual: the sign-off utilisation in run 49537013293's reports (no record field)",
-   "sentence": "61.36 % utilisation at sign-off (the target density is 60 %).",
+   "value": 61.39,
+   "text": "61.39",
+   "at": "harden run 52680396610",
+   "source": "manual: the sign-off utilisation in run 52680396610's reports (no record field)",
+   "sentence": "61.39 % utilisation at sign-off (the target density is 60 %).",
    "kind": "manual",
    "docs": [
     "docs/VERIFICATION.md",

@@ -250,7 +250,7 @@ def compute(root=None, tag_ok=None):
     E.append(_entry("lock.tag_commit", tc and tc[:8], tc and tc[:8], TAG,
                     "git rev-parse %s^{commit}" % TAG,
                     "The design of record is the tag %s; after it, src/ changes only by the V2E7 and "
-                    "V2E8 fixes in pe_engine.v." % TAG))
+                    "V2E8 fixes in pe_engine.v and one layout step in config.json." % TAG))
 
     # ---- the gate suite --------------------------------------------------------------------
     g_head = len(gates_of(read("ci/run_gates.sh", None, root)))
@@ -291,7 +291,7 @@ def compute(root=None, tag_ok=None):
     for k, v in zip(names, mutants(None, root)):
         E.append(_entry("mutants.head." + k, v, _n(v), "HEAD",
                         "gate_mutant_kills.discover / KILLERS / SURVIVORS",
-                        "On the branch head (after the tag; src/ changed by the V2E7 and V2E8 fixes only), N defects %s."
+                        "On the branch head (after the tag; the RTL changed by the V2E7 and V2E8 fixes only), N defects %s."
                         % {"planted": "are planted", "killed": "have a named killer",
                            "survivors": "are declared survivors"}[k], docs=(V,)))
 
@@ -354,7 +354,7 @@ def compute(root=None, tag_ok=None):
                     "run N.", docs=(V,)))
     E.append(_entry("harden.commit", h["sha"][:7], h["sha"][:7], "model/harden_of_record.json",
                     "model/harden_of_record.json sha", "The harden of record ran on this commit "
-                    "(the %s design; src/ identical to the tag)." % TAG, docs=(V,)))
+                    "(%s plus the V2E7 and V2E8 fixes and the Metal2 notch fill)." % TAG, docs=(V,)))
     E.append(_entry("harden.target_density_pct", t["ship_density_pct"], str(t["ship_density_pct"]),
                     "model/timing_of_record.json", "timing_of_record.ship_density_pct "
                     "(= src/config.json PL_TARGET_DENSITY_PCT)",
@@ -453,9 +453,9 @@ def manual():
     """Numbers with no machine source in the repo; each names where it came from."""
     V, R, I, A = "docs/VERIFICATION.md", "README.md", "docs/info.md", "docs/ARCHITECTURE.md"
     return [
-        _entry("harden.utilisation_pct", 61.36, "61.36", "harden run 49537013293",
-               "manual: the sign-off utilisation in run 49537013293's reports (no record field)",
-               "61.36 % utilisation at sign-off (the target density is 60 %).", kind="manual",
+        _entry("harden.utilisation_pct", 61.39, "61.39", "harden run 52680396610",
+               "manual: the sign-off utilisation in run 52680396610's reports (no record field)",
+               "61.39 % utilisation at sign-off (the target density is 60 %).", kind="manual",
                docs=(V, A)),
         _entry("ci.run_of_record", "49933070951", "49933070951", TAG,
                "manual: GitHub Actions run page (12 of 12 jobs) on the tagged commit",

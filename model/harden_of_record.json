@@ -1,7 +1,7 @@
 {
- "sha": "63004a93a78ce016514280b048d269db18918849",
- "run": "49537013293",
- "workflow": "harden.yml (J1-J4, TT precheck, gl_test, and the sign-off STA reports kept as sta-j4) -- the record computed with gds.yaml's own recipe over git blobs; every hashed file is identical at this sha and at the rebind commit. V21-9: placement coefficient 0.026 in src/config.json (08d7143's run 49433157325, the same layout by override, gave identical numbers)",
+ "sha": "5b14b27c259924af772fcbe3ce00bf61cca0cb6c",
+ "run": "52680396610",
+ "workflow": "harden.yml (J1-J4, TT precheck, gl_test, and the sign-off STA reports kept as sta-j4) -- the record computed with gds.yaml's own recipe over git blobs; every hashed file is identical at this sha and at the rebind commit. v2.3: V2E7 and V2E8 fixed in pe_engine; Project.FillWireNotch closes the one Metal2 notch.",
  "chip_rtl": {
   "files": [
    "src/pe_cells_ihp.v",
@@ -10,14 +10,14 @@
    "src/pe_store.v",
    "src/project.v"
   ],
-  "sha256": "c9f48580ab1363c13e7650b888d49fd1bc71d7058145dc05ddc9287b9b8345b9"
+  "sha256": "d7408ff6535e13d398caad7fd3f211d3e6daf6775918b04effbeecc92de9b07f"
  },
  "flow_config": {
   "files": [
    "src/config.json",
    "info.yaml"
   ],
-  "sha256": "86963921f9cc254e46761e29872b1a95ce890c5a42793e2a71dfd950e3a2f1ea",
+  "sha256": "23d388bb5061275ffc6ed16e9364177903cf07e2f77f6b57a05f02f7ece5af5e",
   "action": "tt-gds-action@715292c32fb10dbb8efe8e4378e66828e6977c05",
   "tools_ref": "a329b99ef7e38e8c7953c06e2a02fb94bf67dbdd",
   "pdk": "ihp-sg13cmos5l"

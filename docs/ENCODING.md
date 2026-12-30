@@ -15,7 +15,8 @@ not machine-checked. What each opcode
 
 Line numbers below refer to `src/` on this branch: the RTL locked at tag `v2.2-lock`
 plus the V2E7 and V2E8 fixes in `src/pe_engine.v`
-([V2_DEFECTS.md](dev/V2_DEFECTS.md)). The bit layout is the same in both.
+([V2_DEFECTS.md](dev/V2_DEFECTS.md)); the one other change under `src/` is a layout
+step in `src/config.json`. The bit layout is the same in both.
 
 ## 1. Conventions
 

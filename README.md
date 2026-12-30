@@ -71,7 +71,7 @@ Each is a program on the same design. Per-protocol results and records:
 | | |
 |---|---|
 | Process | IHP SG13CMOS5L (130 nm), Tiny Tapeout, 8×4 tiles |
-| Clock | 60 MHz; signoff setup <!--claim:timing.setup_ns.headline-->+3.85<!--/claim--> ns, hold <!--claim:timing.hold_ns.headline-->+0.07<!--/claim--> ns |
+| Clock | 60 MHz; signoff setup <!--claim:timing.setup_ns.headline-->+3.31<!--/claim--> ns, hold <!--claim:timing.hold_ns.headline-->+0.06<!--/claim--> ns |
 | Engine | 5 lanes on one scheduled engine, 20 opcodes |
 | Program memory | 512 bytes in an on-die SRAM |
 | Hardware helpers | CRC to 32 bits, NRZI / Manchester coding, clock recovery, CAN and USB receive |
@@ -82,7 +82,7 @@ Each is a program on the same design. Per-protocol results and records:
 | What the brief asks for | Where it is |
 |---|---|
 | RTL and tests | [`src/`](src/), [`test/`](test/) |
-| Tiny Tapeout build and precheck | [The build of record](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/49537013293): every stage passed |
+| Tiny Tapeout build and precheck | [The build of record](https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/actions/runs/52680396610): every stage passed |
 | Architecture and instruction set | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`docs/ISA.md`](docs/ISA.md) |
 | Assembler, with example programs | [`docs/PROGRAMMING.md`](docs/PROGRAMMING.md) |
 | Verification approach | [`docs/VERIFICATION.md`](docs/VERIFICATION.md), and [what is not yet proven or shown](docs/VERIFICATION.md#what-is-not-yet-proven-or-shown) |

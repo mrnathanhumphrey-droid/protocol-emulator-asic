@@ -10,7 +10,8 @@ helper units the program configures.
 
 The design of record is tag `v2.2-lock`. `src/` on this branch is that tag plus
 two fixes in `src/pe_engine.v`, V2E7 and V2E8
-([V2_DEFECTS.md](dev/V2_DEFECTS.md)). The RTL is `src/project.v` (top level,
+([V2_DEFECTS.md](dev/V2_DEFECTS.md)), and one layout step in `src/config.json`
+(section 9). The RTL is `src/project.v` (top level,
 host interface, loader, Protocol Inference Tile), `src/pe_engine.v` (scheduler,
 fetch, dispatch, helper units) and `src/pe_store.v` (the program store).
 
@@ -209,13 +210,16 @@ V2E7 and V2E8 fixes, which are in the engine whatever the switches are set to.
 way Tiny Tapeout's SRAM example does it: a flow plugin
 (`librelane_plugin_sram_pdn.py`) moves the Metal4 stripes onto the macro's power
 columns. Harden of record ([VERIFICATION.md](VERIFICATION.md#harden)):
-<!--claim:harden.utilisation_pct-->61.36<!--/claim--> % utilisation at sign-off; detailed route 49,895 → 0 violations; worst
-setup <!--claim:timing.setup_ns.slow-->+3.85<!--/claim--> / <!--claim:timing.setup_ns.typical-->+8.58<!--/claim--> / <!--claim:timing.setup_ns.fast-->+10.24<!--/claim--> ns and worst hold <!--claim:timing.hold_ns.slow-->+0.267<!--/claim--> / <!--claim:timing.hold_ns.typical-->+0.173<!--/claim--> / <!--claim:timing.hold_ns.fast-->+0.072<!--/claim--> ns
+<!--claim:harden.utilisation_pct-->61.39<!--/claim--> % utilisation at sign-off; detailed route 43,771 → 0 violations; worst
+setup <!--claim:timing.setup_ns.slow-->+3.31<!--/claim--> / <!--claim:timing.setup_ns.typical-->+8.32<!--/claim--> / <!--claim:timing.setup_ns.fast-->+10.03<!--/claim--> ns and worst hold <!--claim:timing.hold_ns.slow-->+0.090<!--/claim--> / <!--claim:timing.hold_ns.typical-->+0.103<!--/claim--> / <!--claim:timing.hold_ns.fast-->+0.063<!--/claim--> ns
 (slow / typical / fast); precheck and gate-level test pass. Two flow settings
 differ from the defaults, neither a design change: the post-route hold report
 cannot stop its step, and the IR-drop report is off because the tool's power
 analysis rejects stripes crossing the macro's obstruction band (the GDS was
-checked: no metal in that band). Every per-corner number is in
+checked: no metal in that band). One flow step is added after detailed routing:
+`Project.FillWireNotch` (`librelane_plugin_notch_fill.py`) fills the one 0.2099 µm
+Metal2 notch the router leaves inside a single wire (rule M2.b asks for 0.21 µm),
+and stops the build on any layout that does not have exactly that one flaw. Every per-corner number is in
 `model/timing_of_record.json`.
 
 ## Sources
