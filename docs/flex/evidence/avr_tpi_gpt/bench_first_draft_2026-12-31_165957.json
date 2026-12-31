@@ -1,0 +1,50 @@
+{
+ "exit": 0,
+ "output": "TPI: 720 cycles/bit; 25 octets; []\nReadback mismatch on transmitted zeros\nTPIIR bad frame: [0, 0, 0, 0]\nTPISR1 no response\nTPISR2 no response\nmanufacturer no response\nid1 no response\nid2 no response\nIncomplete read; sampled bus: ffffffeff8ffffffffffffffffffffffffffffffffffffff0f\nTPI: 960 cycles/bit; 25 octets; []\nReadback mismatch on transmitted zeros\nTPIIR no response\nTPISR1 no response\nTPISR2 no response\nmanufacturer no response\nid1 no response\nid2 no response\nIncomplete read; sampled bus: ffffffdff1ffffffffffffffffffffffffffffffffffffffff\n",
+ "notes": [],
+ "result": {
+  "signature": ""
+ },
+ "runs": [
+  {
+   "image": "a9da0078f0003fda0078f02ebfda0078f03c113e8191e04a223e8191e04a563204fe8000051f400007b8400051b026100496800004d680000496800004d680000496800004d680000496800004d680000496800004d680000496800004d680000496800004d680000496800004d6800056284720057e8000381f400001fe800007a3000007b8400051b1961009ad07025629b720381f400005fe800007b8400007b8400051b2061065ed070c562a2720381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OD:3, AB18 DAT0=PP:10, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 203,
+   "at": 0.492,
+   "data": "ffffffeff8ffffffffffffffffffffffffffffffffffffff0f",
+   "status": []
+  },
+  {
+   "image": "a9f80078f0003ff80078f02ebff80078f03c113e8191e04a223e8191e04a563204fe8000051f400007b8400051b02610049e000004de0000049e000004de0000049e000004de0000049e000004de0000049e000004de0000049e000004de0000049e000004de0000049e000004de000056284720057e8000381f400001fe800007a3000007b8400051b1961009bc07025629b720381f400005fe800007bfc00007b8400051b2061065fc070c562a2720381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OD:3, AB18 DAT0=PP:10, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 203,
+   "at": 1.105,
+   "data": "ffffffdff1ffffffffffffffffffffffffffffffffffffffff",
+   "status": []
+  }
+ ],
+ "seconds": 1.6,
+ "which": "first_draft",
+ "label": "FIRST DRAFT",
+ "when": "2026-12-31_165957",
+ "files": {
+  "check.py": "d50b5d63831d240bb6e4c9dd0fc56082d187bead90ce7dbf187db80647a0c05b",
+  "part.v": "514019f7386ce4c7122fd5a1e4abd4fa332ec2c91a6b2298e59bb46fd316e02d",
+  "main.py": "cf48928050f77f100e7a35d2e4764818ed7426bd5f2831ad99cc095fae6f8a7d"
+ },
+ "bitstream_sha256": "01c4436b4fd0f335f4f96ae7994d00ccbf2d4bf2105812f3c1680ed264d9a005",
+ "program_log": {
+  "file": "prog_bench_flexday.log",
+  "sha256": "01a3130ba1bd5d28492069511329b3185fabcdfa1f6c552448bcf4d9d81739ed",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-29 12:32:29)",
+  "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+  "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+ },
+ "provenance": {
+  "commit": "e9ee56ac51473e8c913c7f821f5e7855952dc3ec",
+  "branch": "a2/flex",
+  "src_tree": "d6f5819f7210f15336e3152cd19609d970aefba7",
+  "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+  "uncommitted": []
+ }
+}

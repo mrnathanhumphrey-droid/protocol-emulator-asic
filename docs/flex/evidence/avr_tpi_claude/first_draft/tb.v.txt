@@ -1,0 +1,28 @@
+`timescale 1ns/1ps
+module tb;
+  reg clk=0; always #5 clk=~clk;
+  wire [7:0] oe,o; reg tck=1, tdo=1, rst=1;
+  wire dline = tdo & (oe[3] ? o[3] : 1'b1);
+  wire [7:0] line = {3'b111, rst, dline, tck, 2'b11};
+  part p(.clk(clk),.line(line),.oe(oe),.o(o));
+  integer i; reg [11:0] f; reg [7:0] rb; integer n;
+  task clkbit(input b); begin tck=0; tdo=b; repeat(240) @(posedge clk); tck=1; repeat(240) @(posedge clk); end endtask
+  task tx(input [7:0] b); begin f={2'b11,^b,b,1'b0}; for(i=0;i<12;i=i+1) clkbit(f[i]); end endtask
+  task rx; begin n=0; tck=0; tdo=1; repeat(240) @(posedge clk); tck=1; 
+     while (dline && n<200) begin repeat(240) @(posedge clk); tck=0; repeat(240) @(posedge clk); tck=1; n=n+1; end
+     for(i=0;i<11;i=i+1) begin repeat(240) @(posedge clk); tck=0; repeat(240) @(posedge clk); tck=1; f[i]=dline; end
+     repeat(240) @(posedge clk);
+     $display("rx after %0d idle: %02x par %b stop %b%b", n, f[7:0], f[8], f[9], f[10]); 
+     clkbit(1); clkbit(1); end endtask
+  initial begin
+    repeat(100) @(posedge clk); rst=0; repeat(1000) @(posedge clk);
+    for(n=0;n<32;n=n+1) clkbit(1);
+    tx(8'h8F); rx;
+    tx(8'hE0); tx(8'hFF); tx(8'h88); tx(8'hD8); tx(8'hCD); tx(8'h45); tx(8'hAB); tx(8'h89); tx(8'h12);
+    tx(8'h80); rx;
+    tx(8'h68); tx(8'hC0); tx(8'h69); tx(8'h3F);
+    tx(8'h24); rx; tx(8'h24); rx; tx(8'h24); rx;
+    tx(8'hC0); tx(8'h00); tx(8'h80); rx;
+    $finish;
+  end
+endmodule

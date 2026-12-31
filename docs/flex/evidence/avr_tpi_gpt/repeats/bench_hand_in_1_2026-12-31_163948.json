@@ -1,0 +1,40 @@
+{
+ "exit": 0,
+ "output": "TPI: 720 cycles/bit; 202 octets; []\nTPIIR 0x80 after 130 idle bits\nTPISR1 0x02 after 130 idle bits\nTPISR2 0x02 after 130 idle bits\nmanufacturer 0x1E after 130 idle bits\nid1 0x90 after 130 idle bits\nid2 0x03 after 130 idle bits\n",
+ "notes": [],
+ "result": {
+  "signature": "1E9003"
+ },
+ "runs": [
+  {
+   "image": "9fda0078f000355a0078f02e113e8191e04a223e8191e04a663e8191e04a563204fe8000051f400007b8400051b026100496800064d6870c0496800064d6870c0496800064d6870c0496800064d6870c0496800064d6870c0496800064d6870c0496800064d6870c0496800064cf070c56284720057e8000381f400001fe800007a3000007b8400051b1961009ad070009ad070009ad070009ad070009ad070009ad070009ad070009a587005629b720381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OD:3, AB18 DAT0=PP:10, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 203,
+   "at": 0.482,
+   "data": "ffffffff1effffffffffffffffffffffffffffffff3fc0ffffffffffc0fffefd10fdb0fd9aff8afe56ff12ff24fcffffffffffffffffffffffffffffffffffffffff00ffffffffffffffffffffffffffffffff3f81ffffffffff00ffffffffffffffffffffffffffffffff3f81ffffffffffd0fe80fdd2fc7efc48fcffffffffffffffffffffffffffffff3f0fffffffffff48fcffffffffffffffffffffffffffffff3f48ffffffffff48fcffffffffffffffffffffffffffffffbf01ffffffffff80fd00fcffffffff",
+   "status": []
+  }
+ ],
+ "seconds": 1.0,
+ "which": "hand_in_1",
+ "label": "repeat 3",
+ "when": "2026-12-31_163948",
+ "files": {
+  "main.py": "3844646ab1de75668fc31156fe2e55e238c8df310d98a3a0e58b0cb914070536"
+ },
+ "bitstream_sha256": "01c4436b4fd0f335f4f96ae7994d00ccbf2d4bf2105812f3c1680ed264d9a005",
+ "program_log": {
+  "file": "prog_bench_flexday.log",
+  "sha256": "01a3130ba1bd5d28492069511329b3185fabcdfa1f6c552448bcf4d9d81739ed",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-29 12:32:29)",
+  "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+  "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+ },
+ "provenance": {
+  "commit": "e9ee56ac51473e8c913c7f821f5e7855952dc3ec",
+  "branch": "a2/flex",
+  "src_tree": "d6f5819f7210f15336e3152cd19609d970aefba7",
+  "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+  "uncommitted": []
+ }
+}

@@ -1,0 +1,59 @@
+{
+ "exit": 0,
+ "output": "attempt 1: 220 bytes, status []\n  raw: feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0703f8fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff2713f0f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7f3e1f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0783e9f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff371be0f0ffffffffffffffff\n  LSB first: FF! 30! F8! 32! F0! 3E 38! 30! 3A! B3! E0! FF!\n  MSB first: FF! 70! FE! FE 72! 7E! FC! FE! F8! FF! F0! BE! F9! 76! 1F! F8\nattempt 2: 220 bytes, status []\n  raw: feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0703f8fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff2713f0f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7f3e1f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0783e9f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff371be0f0ffffffffffffffff\n  LSB first: FF! 30! F8! 32! F0! 3E 38! 30! 3A! B3! E0! FF!\n  MSB first: FF! 70! FE! FE 72! 7E! FC! FE! F8! FF! F0! BE! F9! 76! 1F! F8\nattempt 3: 220 bytes, status []\n  raw: feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0703f8fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff2713f0f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7f3e1f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0783e9f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff371be0f0ffffffffffffffff\n  LSB first: FF! 30! F8! 32! F0! 3E 38! 30! 3A! B3! E0! FF!\n  MSB first: FF! 70! FE! FE 72! 7E! FC! FE! F8! FF! F0! BE! F9! 76! 1F! F8\nsignature: \n",
+ "notes": [],
+ "result": {
+  "signature": ""
+ },
+ "runs": [
+  {
+   "image": "9fbc002850002fbc003c782c443e8191e0e0553e8191e0e0663e8191e0e05632057e800051800f3c053e800056202c20048f000004cc800057f84220048f000004cc800057f87220048f000004cc800057f8a220048f000004cc800057f8d220048f000004cc800054b9022004fe8000057e8000381f4000017e800051816f3c017ff00056218f38590f0fc0593f0000593f0fc0014f0000111e0702111b81025099e220016d0000590f0000590f0f00593f0fc0590f0fc0593f0fc0593f0f00590f0000593f0000593f0f00590f0000593f0cc0593f0f00590f0cc0593f0c00593f0fc0590f0cc0590f0c00590f0fc0590f03c0593f0300593f0fc0590f00c0593f0000593f0fc0590f0300590f00c0590f0f00590f0000590f0000593f0fc0014f0000111e0702111b8102509c1220016d0000590f0000593f0f00590f0fc0590f0000590f0c00593f0f00590f00c0593f0f00590f0f00590f0fc0593f03c0590f0f00590f0c00590f0300590f0f00014f0000111e0702111b8102509d5220016d0000590f0c00590f0300590f0f00014f0000111e0702111b8102509dd220016d0000590f0c00590f0300590f0f00014f0000111e0702111b8102509e5220016d0000590f0000590f0c00593f0f00590f0000590f0000590f0f00381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OD:2, AB18 DAT0=PP:10, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 1,
+   "at": 0.393,
+   "data": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0703f8fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff2713f0f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7f3e1f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0783e9f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff371be0f0ffffffffffffffff",
+   "status": []
+  },
+  {
+   "image": "9fbc002850002fbc003c782c443e8191e0e0553e8191e0e0663e8191e0e05632057e800051800f3c053e800056202c20048f000004cc800057f84220048f000004cc800057f87220048f000004cc800057f8a220048f000004cc800057f8d220048f000004cc800054b9022004fe8000057e8000381f4000017e800051816f3c017ff00056218f38590f0fc0593f0000593f0fc0014f0000111e0702111b81025099e220016d0000590f0000590f0f00593f0fc0590f0fc0593f0fc0593f0f00590f0000593f0000593f0f00590f0000593f0cc0593f0f00590f0cc0593f0c00593f0fc0590f0cc0590f0c00590f0fc0590f03c0593f0300593f0fc0590f00c0593f0000593f0fc0590f0300590f00c0590f0f00590f0000590f0000593f0fc0014f0000111e0702111b8102509c1220016d0000590f0000593f0f00590f0fc0590f0000590f0c00593f0f00590f00c0593f0f00590f0f00590f0fc0593f03c0590f0f00590f0c00590f0300590f0f00014f0000111e0702111b8102509d5220016d0000590f0c00590f0300590f0f00014f0000111e0702111b8102509dd220016d0000590f0c00590f0300590f0f00014f0000111e0702111b8102509e5220016d0000590f0000590f0c00593f0f00590f0000590f0000590f0f00381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OD:2, AB18 DAT0=PP:10, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 1,
+   "at": 1.213,
+   "data": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0703f8fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff2713f0f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7f3e1f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0783e9f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff371be0f0ffffffffffffffff",
+   "status": []
+  },
+  {
+   "image": "9fbc002850002fbc003c782c443e8191e0e0553e8191e0e0663e8191e0e05632057e800051800f3c053e800056202c20048f000004cc800057f84220048f000004cc800057f87220048f000004cc800057f8a220048f000004cc800057f8d220048f000004cc800054b9022004fe8000057e8000381f4000017e800051816f3c017ff00056218f38590f0fc0593f0000593f0fc0014f0000111e0702111b81025099e220016d0000590f0000590f0f00593f0fc0590f0fc0593f0fc0593f0f00590f0000593f0000593f0f00590f0000593f0cc0593f0f00590f0cc0593f0c00593f0fc0590f0cc0590f0c00590f0fc0590f03c0593f0300593f0fc0590f00c0593f0000593f0fc0590f0300590f00c0590f0f00590f0000590f0000593f0fc0014f0000111e0702111b8102509c1220016d0000590f0000593f0f00590f0fc0590f0000590f0c00593f0f00590f00c0593f0f00590f0f00590f0fc0593f03c0590f0f00590f0c00590f0300590f0f00014f0000111e0702111b8102509d5220016d0000590f0c00590f0300590f0f00014f0000111e0702111b8102509dd220016d0000590f0c00590f0300590f0f00014f0000111e0702111b8102509e5220016d0000590f0000590f0c00593f0f00590f0000590f0000590f0f00381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:9, AB21 SD-CMD=OD:2, AB18 DAT0=PP:10, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 1,
+   "at": 2.039,
+   "data": "feffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0703f8fcffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff2713f0f8ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe7f3e1f0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff0783e9f4ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff371be0f0ffffffffffffffff",
+   "status": []
+  }
+ ],
+ "seconds": 2.8,
+ "which": "first_draft",
+ "label": "FIRST DRAFT",
+ "when": "2026-12-31_165914",
+ "files": {
+  "part.v": "540ce0554f74b66c69cbe44f92368ea2e3db8e91ad62787c31e038437bea13f0",
+  "main.py": "66e27db056d67d175bf13d2f25a580fa7e771e6af831f123a40ea89a7c5f174b",
+  "build_only.py": "ee2f54b78f3fe194adbdd472ce516e91aeceecc41c353898cbecb336066af5fa",
+  "tb.v": "b0e124aedf6918a719509c8bf96c008dc6f94e0c538e7f0c3d9637bf038cf487"
+ },
+ "bitstream_sha256": "01c4436b4fd0f335f4f96ae7994d00ccbf2d4bf2105812f3c1680ed264d9a005",
+ "program_log": {
+  "file": "prog_bench_flexday.log",
+  "sha256": "01a3130ba1bd5d28492069511329b3185fabcdfa1f6c552448bcf4d9d81739ed",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-29 12:32:29)",
+  "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+  "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+ },
+ "provenance": {
+  "commit": "e9ee56ac51473e8c913c7f821f5e7855952dc3ec",
+  "branch": "a2/flex",
+  "src_tree": "d6f5819f7210f15336e3152cd19609d970aefba7",
+  "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+  "uncommitted": []
+ }
+}

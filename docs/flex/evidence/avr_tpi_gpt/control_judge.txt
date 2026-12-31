@@ -1,0 +1,11 @@
+[ok]   TPICLK runs: 3232 clocks
+[ok]   RESET is pulled low
+[ok]   TPI was enabled: RESET low, then 16 or more clocks with TPIDATA high
+[ok]   12 read instructions sent
+[FAIL] no good answer from the part to 12 read instructions: 12 got no frame at the time due (guard time + 2 idle bits after the instruction), 0 got one sooner than that, 0 got one with a wrong parity or stop bit
+[FAIL] address 0x3FC0 (signature byte 1): the part did not answer
+[FAIL] address 0x3FC1 (signature byte 2): the part did not answer
+[FAIL] address 0x3FC2 (signature byte 3): the part did not answer
+[FAIL] chip.result says signature='', the part sent nothing
+[NOTE] TPICLK: about 83 kHz
+FAIL

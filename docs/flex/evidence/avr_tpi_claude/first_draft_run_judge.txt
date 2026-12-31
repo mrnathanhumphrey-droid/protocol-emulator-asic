@@ -1,0 +1,11 @@
+[ok]   TPICLK runs: 3534 clocks
+[ok]   RESET is pulled low
+[ok]   TPI was enabled: RESET low, then 16 or more clocks with TPIDATA high
+[ok]   15 read instructions sent
+[ok]   the part answered 15 of them with right parity and stop bits
+[ok]   address 0x3FC0: the part sent 1E
+[ok]   address 0x3FC1: the part sent 90
+[ok]   address 0x3FC2: the part sent 03
+[FAIL] chip.result says signature='', the part sent 1e 90 03
+[NOTE] TPICLK: about 125 kHz
+FAIL
