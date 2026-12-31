@@ -1,0 +1,13 @@
+[ok]   ALONE: 4 start signal(s) on the data line
+[ok]   ALONE: the sensor answered with 40 bits and a right checksum, 4 times
+[ok]   ALONE: chip.result's raw bytes are the ones on the wire: 01 f3 00 fa ee
+[ok]   ALONE: humidity: 49.9 %, reported the same
+[ok]   ALONE: temperature_c: 25.0 C, reported the same
+[ok]   BREATHED ON: 4 start signal(s) on the data line
+[ok]   BREATHED ON: the sensor answered with 40 bits and a right checksum, 4 times
+[ok]   BREATHED ON: chip.result's raw bytes are the ones on the wire: 03 da 01 1a f8
+[ok]   BREATHED ON: humidity: 98.6 %, reported the same
+[ok]   BREATHED ON: temperature_c: 28.2 C, reported the same
+[ok]   the second reading came 16.0 s after the first (by the two captures' own clocks)
+[ok]   the humidity rose from 49.9 % to 98.6 %
+PASS

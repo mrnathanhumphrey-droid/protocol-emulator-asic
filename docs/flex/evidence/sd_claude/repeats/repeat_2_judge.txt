@@ -1,0 +1,13 @@
+[ok]   CLK runs: 92234 clocks
+[ok]   16 commands with a right CRC7 on CMD
+[ok]   the card answered 15 of them in native mode, with a right CRC
+[ok]   the card sent its CID with a right CRC7: 035344534c333247802e03aeeb01aac1
+[ok]   chip.result's cid is the CID on the wire
+[ok]   block 1000000 was written and the card answered with the CRC status 010, accepted
+[ok]   a separate read of block 1000000 after the write, with a right CRC16
+[ok]   the 512 bytes read are the 512 bytes written
+[ok]   the data are not 512 equal bytes
+[ok]   chip.result's written is what the wire carried
+[ok]   chip.result's read_back is what the wire carried
+[NOTE] fastest CLK in a command or a data block: 0.303 MHz
+PASS

@@ -1,0 +1,56 @@
+{
+ "exit": 1,
+ "output": "CMD8: \nAttempt 1 failed: response header/length\nCMD8: \nAttempt 2 failed: response header/length\nCMD8: \nAttempt 3 failed: response header/length\nTraceback (most recent call last):\n  File \"<string>\", line 1, in <module>\n    import sys,chip,runpy; sys.argv=sys.argv[1:]; sys.path.insert(0,'/work'); runpy.run_path(sys.argv[0], run_name='__main__')\n                                                                              ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"<frozen runpy>\", line 287, in run_path\n  File \"<frozen runpy>\", line 98, in _run_module_code\n  File \"<frozen runpy>\", line 88, in _run_code\n  File \"main.py\", line 330, in <module>\n    main()\n    ~~~~^^\n  File \"main.py\", line 326, in main\n    raise CardError('SD transaction failed')\nCardError: SD transaction failed\n",
+ "notes": [],
+ "result": null,
+ "runs": [
+  {
+   "image": "2f9f003cc8003f9f0050c80c5f9f0064c84a443e8191e04e663e8191e04e56320107c0000142c000b8028000480002200107c000381f4000078d000057a8622059af8000598f8000598f8000598f8000598f8000599f8a80078d000057a8e220078d000057a9022059af8100598f8000598f8000598f8800599f8540599f8e0001c60000078d000041c19220118f8802118f8802118f8802118f8802118f8802118f8802078d00005082122080028000381f400002cf8000381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:2, AB21 SD-CMD=OD:3, AB18 DAT0=OD:4, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=PP:5",
+   "pushes": 1,
+   "at": 0.4,
+   "data": "",
+   "status": []
+  },
+  {
+   "image": "2f9f003cc8003f9f0050c80c5f9f0064c84a443e8191e04e663e8191e04e56320107c0000142c000b8028000480002200107c000381f4000078d000057a8622059af8000598f8000598f8000598f8000598f8000599f8a80078d000057a8e220078d000057a9022059af8100598f8000598f8000598f8800599f8540599f8e0001c60000078d000041c19220118f8802118f8802118f8802118f8802118f8802118f8802078d00005082122080028000381f400002cf8000381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:2, AB21 SD-CMD=OD:3, AB18 DAT0=OD:4, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=PP:5",
+   "pushes": 1,
+   "at": 0.917,
+   "data": "",
+   "status": []
+  },
+  {
+   "image": "2f9f003cc8003f9f0050c80c5f9f0064c84a443e8191e04e663e8191e04e56320107c0000142c000b8028000480002200107c000381f4000078d000057a8622059af8000598f8000598f8000598f8000598f8000599f8a80078d000057a8e220078d000057a9022059af8100598f8000598f8000598f8800599f8540599f8e0001c60000078d000041c19220118f8802118f8802118f8802118f8802118f8802118f8802078d00005082122080028000381f400002cf8000381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=PP:2, AB21 SD-CMD=OD:3, AB18 DAT0=OD:4, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=PP:5",
+   "pushes": 1,
+   "at": 1.433,
+   "data": "",
+   "status": []
+  }
+ ],
+ "seconds": 1.9,
+ "which": "first_draft",
+ "label": "first draft",
+ "when": "2026-12-30_225718",
+ "files": {
+  "check.py": "8c05d6722c2ff4e8a993f3590ce5563e83142663c0b2ee6541435f297ce6d6c9",
+  "part.v": "5ecf70d9942ef6982cf94bd0a844591e02691d98cc63b6eae796bb151479bc0e",
+  "main.py": "f5f984a6eed784a08be4f98120f4cab35aae527af70c98b2bba43c694d8548cb"
+ },
+ "bitstream_sha256": "01c4436b4fd0f335f4f96ae7994d00ccbf2d4bf2105812f3c1680ed264d9a005",
+ "program_log": {
+  "file": "prog_bench_flexday.log",
+  "sha256": "01a3130ba1bd5d28492069511329b3185fabcdfa1f6c552448bcf4d9d81739ed",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-29 12:32:29)",
+  "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+  "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+ },
+ "provenance": {
+  "commit": "e9ee56ac51473e8c913c7f821f5e7855952dc3ec",
+  "branch": "a2/flex",
+  "src_tree": "d6f5819f7210f15336e3152cd19609d970aefba7",
+  "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+  "uncommitted": []
+ }
+}

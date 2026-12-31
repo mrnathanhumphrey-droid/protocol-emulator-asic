@@ -30,6 +30,7 @@ here, the page here and the CI gates (`ci/run_gates.sh`) are current.
 
 | document | what it is |
 |---|---|
+| [flex/README.md](flex/README.md) | the flexibility trial: two AI models program the chip for randomly drawn protocols, first try on hardware; results so far, rules and evidence |
 | [HW_VALIDATION_PLAN.md](HW_VALIDATION_PLAN.md) | the bench test plan and its status table: every run, its record and capture, failures kept |
 | [HW_BENCH.md](HW_BENCH.md) | parts, pins and the wiring sheet for every bench test |
 | [`../fpga/bench/switchboard/records/`](../fpga/bench/switchboard/records/) | one record per run, with its index |

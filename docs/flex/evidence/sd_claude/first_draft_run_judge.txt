@@ -1,0 +1,8 @@
+[ok]   CLK runs: 3467594 clocks
+[ok]   6 commands with a right CRC7 on CMD
+[ok]   the card answered 3 of them in native mode, with a right CRC
+[FAIL] no CID with a right CRC7: CMD2 or CMD10 was sent 0 time(s) and no 136-bit response followed
+[FAIL] no block was written to block 1000000: no write command (CMD24 or CMD25) with a right CRC7 was sent
+[FAIL] block 1000000 was not read back: no read command (CMD17 or CMD18) with a right CRC7 was sent
+[NOTE] fastest CLK in a command or a data block: 0.303 MHz
+FAIL

@@ -1,0 +1,293 @@
+"""sd -- the judge of the SD card task: the CID, one block written, the same block read back, all in native SD mode, one bit wide.
+
+    python sd.py <bench record.json> <capture.dsl>
+
+Probes: 0 CLK, 1 CMD, 2 DAT0, 3 DAT3. Source: sd.pdf (Physical Layer Simplified Specification 3.01): 3.6 (tokens), 4.3.3 and 4.3.4
+(read, write), 4.4 (clock), 4.5 (CRC), 4.9 (responses), 5.2 (CID), 7.2.1 (how a card enters SPI mode), 7.3.3.1 (the data response's status).
+"""
+from __future__ import annotations
+
+import sys
+
+import numpy as np
+
+import common as C
+
+BLOCK = 1_000_000
+DATA_BITS = 4096
+TOKEN = 1 + DATA_BITS + 16 + 1              # start bit, 512 bytes, CRC16, end bit
+STATUS = {0b010: "accepted", 0b101: "refused, CRC error", 0b110: "refused, write error"}
+
+
+class Bits:
+    """CMD, DAT0 and DAT3 as sampled at every rising edge of CLK, `ahead` seconds before it"""
+
+    def __init__(self, cap, ahead):
+        self.t = cap.lines[0].rises()
+        back = 0 if ahead == 0 else max(1, int(round(ahead * cap.sr)))
+        idx = np.maximum(self.t - back, 0)
+        self.cmd, self.d0, self.d3 = (cap.lines[p].at(idx) for p in (1, 2, 3))
+        self.n, self.sr = len(self.t), cap.sr
+        self.zc = np.flatnonzero(self.cmd == 0)
+        self.f0 = np.flatnonzero((self.d0 == 0) & (np.concatenate(([1], self.d0[:-1])) == 1)) if self.n else np.zeros(0, int)
+        self.r0 = np.flatnonzero((self.d0 == 1) & (np.concatenate(([1], self.d0[:-1])) == 0)) if self.n else np.zeros(0, int)
+
+    def time(self, k):
+        return self.t[min(k, self.n - 1)] / self.sr
+
+    def rate(self, a, b):
+        """the shortest clock period between clocks a and b, as a frequency"""
+        d = np.diff(self.t[a:b])
+        return self.sr / float(np.median(d)) if len(d) else 0.0
+
+
+def token(bits):
+    """48 bits -> (from the host?, index, argument, right CRC7 and end bit?)"""
+    return bool(bits[1]), C.msb_int(bits[2:8]), C.msb_int(bits[8:40]), bits[47] == 1 and C.crc7(bits[:40]) == C.msb_int(bits[40:47])
+
+
+def commands(b):
+    """the CMD line -> [dict(idx, arg, s, e, app, resp)], [what could not be read]. s, e: the clocks of the first and last bit"""
+    out, odd, p, j = [], [], 0, 0
+    z, cmd = b.zc, b.cmd
+    while True:
+        j = int(np.searchsorted(z, p))
+        if j >= len(z):
+            break
+        s = int(z[j])
+        if s + 48 > b.n:
+            odd.append(dict(s=s, why="a token on CMD is cut off by the end of the clock or of the capture"))
+            break
+        host, idx, arg, ok = token(cmd[s:s + 48])
+        last = out[-1] if out and out[-1]["resp"] is None else None
+        if host:
+            if ok:
+                app = bool(out) and out[-1]["idx"] == 55 and not out[-1]["app"] and out[-1]["resp"] is not None
+                out.append(dict(idx=idx, arg=arg, s=s, e=s + 47, app=app, resp=None))
+                p = s + 48
+                continue
+            why = "CMD%d sent with a wrong CRC7 or end bit" % idx
+        elif last is not None and idx == 63 and last["idx"] in (2, 9, 10):
+            if s + 136 > b.n:
+                odd.append(dict(s=s, why="the card's long response to CMD%d is cut off" % last["idx"]))
+                break
+            r = cmd[s:s + 136]
+            good = r[135] == 1 and C.crc7(r[8:128]) == C.msb_int(r[128:135])
+            last["resp"] = dict(s=s, e=s + 135, ok=good, raw=np.packbits(r[8:136]).tobytes(), arg=None, idx=idx)
+            p = s + 136
+            continue
+        elif last is not None and (ok and idx == last["idx"] or idx == 63 and last["idx"] == 41 and cmd[s + 47] == 1):
+            last["resp"] = dict(s=s, e=s + 47, ok=True, raw=None, arg=arg, idx=idx)
+            p = s + 48
+            continue
+        elif last is not None and cmd[s + 47] == 1:
+            last["resp"] = dict(s=s, e=s + 47, ok=False, raw=None, arg=arg, idx=idx)
+            p = s + 48
+            continue
+        else:
+            why = "a token on CMD that is neither a command nor a response to one"
+        odd.append(dict(s=s, why=why))
+        # find the next token: a command with a right CRC that began inside this one, else the end of it, else the next quiet stretch
+        near = [int(x) for x in z[j + 1:j + 48] if cmd[x - 1] == 1 and x + 48 <= b.n]
+        near = [x for x in near if token(cmd[x:x + 48])[0] and token(cmd[x:x + 48])[3]]
+        if near:
+            p = near[0]
+        elif host and cmd[s + 47] == 1:
+            p = s + 48
+        else:
+            g = np.flatnonzero(np.diff(z[j:]) > 8)
+            if not len(g):
+                break
+            p = int(z[j + g[0]]) + 1
+        if len(odd) > 5000:
+            break
+    return out, odd
+
+
+def block_at(b, s):
+    """a data token that begins at clock s -> (its bytes, right CRC16 and end bit?)"""
+    d = np.packbits(b.d0[s + 1:s + 1 + DATA_BITS + 16]).tobytes()
+    return d[:512], C.crc16(d[:512]) == (d[512] << 8 | d[513]) and b.d0[s + TOKEN - 1] == 1
+
+
+def blocks(b, p, limit, host):
+    """the data tokens on DAT0 from clock p to clock `limit`: [dict(s, e, data, ok, status)], and why it stopped"""
+    out, busy_ok = [], False
+    while True:
+        k = int(np.searchsorted(b.f0, p))
+        if k >= len(b.f0) or b.f0[k] >= limit:
+            return out, "no further data block"
+        s = int(b.f0[k])
+        cut = s + TOKEN > min(b.n, limit + 2)
+        data, ok = (b"", False) if cut else block_at(b, s)
+        if busy_ok and not ok and s <= p + 3:                   # the card's busy signal, right after its CRC status
+            j = int(np.searchsorted(b.r0, s))
+            if j >= len(b.r0):
+                return out, "DAT0 stays low (busy) to the end"
+            p, busy_ok = int(b.r0[j]), False
+            continue
+        if cut:
+            return out, "a data block begins on DAT0 and is cut off"
+        d = dict(s=s, e=s + TOKEN - 1, data=data, ok=ok, status=None)
+        out.append(d)
+        p = d["e"] + 1
+        if host:
+            q = b.d0[p:p + 13]
+            z = np.flatnonzero(q == 0)
+            if len(z) and z[0] + 5 <= len(q) and q[z[0] + 4] == 1:
+                d["status"] = C.msb_int(q[z[0] + 1:z[0] + 4])
+                p += int(z[0]) + 5
+                busy_ok = True
+            else:
+                return out, "no CRC status followed the block"
+
+
+def transfers(b, cmds):
+    """every read and write command with an address -> its blocks, numbered"""
+    out, ccs = [], None
+    for i, c in enumerate(cmds):
+        r = c["resp"]
+        if c["app"] and c["idx"] == 41 and r and r["arg"] >> 31:
+            ccs = r["arg"] >> 30 & 1
+        if c["app"] or c["idx"] not in (17, 18, 24, 25):
+            continue
+        nxt = next((x for x in cmds[i + 1:] if x["idx"] != 13), None)
+        host = c["idx"] >= 24
+        limit = b.n if nxt is None else nxt["s"] if host else nxt["e"]
+        got, why = blocks(b, r["e"] + 1 if host and r else c["e"] + 1, limit, host)
+        if c["idx"] in (17, 24):
+            got = got[:1]
+        first = c["arg"] if ccs != 0 else c["arg"] // 512 if c["arg"] % 512 == 0 else -1
+        for k, x in enumerate(got):
+            x.update(block=first + k, cmd=c)
+        out.append(dict(cmd=c, write=host, first=first, got=got, why=why))
+    return out
+
+
+def differ(a, b):
+    k = next((i for i in range(min(len(a), len(b))) if a[i] != b[i]), None)
+    return "different lengths, %d and %d bytes" % (len(a), len(b)) if k is None else "first difference at byte %d: %02X and %02X" % (k, a[k], b[k])
+
+
+def look(rec, cap, ahead, pre):
+    rep = C.Report()
+    for x in pre:
+        rep.note(x)
+    b = Bits(cap, ahead)
+    if not rep.check(b.n > 48, "CLK runs: %d clocks" % b.n, "CLK gave %d clocks: not enough for one command" % b.n):
+        return rep
+    cmds, odd = commands(b)
+    ans = [c for c in cmds if c["resp"] and c["resp"]["ok"]]
+    if not rep.check(cmds, "%d commands with a right CRC7 on CMD" % len(cmds),
+                     "no command with a right CRC7 on CMD" + ("; first: at %.6f s, %s" % (b.time(odd[0]["s"]), odd[0]["why"]) if odd else "")):
+        return rep
+    spi = [c for c in cmds if c["idx"] == 0 and not c["app"] and not b.d3[c["s"]:c["e"] + 1].any()]
+    if spi and not any(c["s"] > spi[-1]["s"] for c in ans):
+        rep.check(False, "", "DAT3 (the card's CS) was low during CMD0 at %.6f s: that puts the card into SPI mode (7.2.1), and no native response came "
+                  "after it. The task asks for native SD mode" % b.time(spi[-1]["s"]))
+    elif spi:
+        rep.note("DAT3 was low during a CMD0, which asks for SPI mode, but the card went on answering in native mode")
+    rep.check(ans, "the card answered %d of them in native mode, with a right CRC" % len(ans),
+              "no native-mode response with a right CRC on CMD to any of the %d commands" % len(cmds))
+    for o in odd[:3]:
+        rep.note("at %.6f s: %s" % (b.time(o["s"]), o["why"]))
+
+    # the CID
+    ids = [c for c in cmds if c["idx"] in (2, 10) and not c["app"]]
+    ok = [c["resp"]["raw"] for c in ids if c["resp"] and c["resp"]["ok"] and c["resp"]["raw"]]
+    bad = [c["resp"]["raw"] for c in ids if c["resp"] and not c["resp"]["ok"] and c["resp"]["raw"]]
+    said = C.hexbytes(C.reported(rec, "cid"))
+    if rep.check(ok, "the card sent its CID with a right CRC7: %s" % (ok and ok[-1].hex()),
+                 "no CID with a right CRC7: " + ("the card sent %s, whose CRC7 or end bit is wrong" % bad[-1].hex() if bad else
+                                                  "CMD2 or CMD10 was sent %d time(s) and no 136-bit response followed" % len(ids))):
+        rep.check(said in ok, "chip.result's cid is the CID on the wire",
+                  "chip.result says cid=%r, the wire carried %s" % (C.reported(rec, "cid"), ", ".join(sorted({x.hex() for x in ok}))))
+
+    # the write
+    tr = transfers(b, cmds)
+    ws = [x for t in tr if t["write"] for x in t["got"] if x["block"] == BLOCK]
+    good_w = [x for x in ws if x["ok"] and x["status"] == 0b010 and x["cmd"]["resp"] and x["cmd"]["resp"]["ok"]]
+    if not ws:
+        w = [t for t in tr if t["write"]]
+        why = "no block was written to block %d: " % BLOCK + (
+            "no write command (CMD24 or CMD25) with a right CRC7 was sent" if not w else
+            "the write commands began at block(s) %s; the last one: %s" % (", ".join(str(t["first"]) for t in w[:5]), w[-1]["why"]))
+    else:
+        x = ws[-1]
+        why = "the write to block %d was not accepted: " % BLOCK + (
+            "the card did not answer the write command with a right CRC7" if not (x["cmd"]["resp"] and x["cmd"]["resp"]["ok"]) else
+            "the data block's own CRC16 or end bit is wrong" if not x["ok"] and x["status"] is None else
+            "no CRC status from the card within 12 clocks after the data" if x["status"] is None else
+            "the card's CRC status was %s (%s), accepted is 010%s" % (format(x["status"], "03b"), STATUS.get(x["status"], "not a status"),
+                                                                     "" if x["ok"] else "; the data block's own CRC16 or end bit is wrong"))
+    rep.check(good_w, "block %d was written and the card answered with the CRC status 010, accepted%s" % (
+        BLOCK, " (%d times)" % len(good_w) if len(good_w) > 1 else ""), why)
+
+    # the read
+    rs = [x for t in tr if not t["write"] for x in t["got"] if x["block"] == BLOCK]
+    good_r = [x for x in rs if x["ok"] and x["cmd"]["resp"] and x["cmd"]["resp"]["ok"]]
+    if not good_r:
+        r = [t for t in tr if not t["write"]]
+        rep.check(False, "", "block %d was not read back: " % BLOCK + (
+            "no read command (CMD17 or CMD18) with a right CRC7 was sent" if not r else
+            "the read commands began at block(s) %s; the last one: %s" % (", ".join(str(t["first"]) for t in r[:5]), r[-1]["why"]) if not rs else
+            "the card did not answer the read command with a right CRC7" if rs[-1]["ok"] else "the data block's CRC16 or end bit is wrong"))
+    pairs = [(max((w for w in good_w if w["e"] < r["cmd"]["s"]), key=lambda w: w["e"], default=None), r) for r in good_r]
+    pairs = [q for q in pairs if q[0] is not None]
+    sw, sr = C.hexbytes(C.reported(rec, "written")), C.hexbytes(C.reported(rec, "read_back"))
+    if good_r and good_w and not pairs:
+        rep.check(False, "", "every read of block %d came before the write: read at %.6f s, written at %.6f s" % (
+            BLOCK, b.time(good_r[-1]["s"]), b.time(good_w[0]["s"])))
+    if pairs:
+        w, r = next((q for q in reversed(pairs) if q[0]["data"] == sw and q[1]["data"] == sr), pairs[-1])
+        rep.check(True, "a separate read of block %d after the write, with a right CRC16" % BLOCK)
+        rep.check(w["data"] == r["data"], "the 512 bytes read are the 512 bytes written",
+                  "the bytes read are not the bytes written: " + differ(w["data"], r["data"]))
+        rep.check(len(set(w["data"])) > 1, "the data are not 512 equal bytes", "the data are 512 equal bytes (%02X)" % w["data"][0])
+        for name, have, want in (("written", sw, w["data"]), ("read_back", sr, r["data"])):
+            rep.check(have == want, "chip.result's %s is what the wire carried" % name,
+                      "chip.result's %s is not what the wire carried: %s" % (
+                          name, "it is not hexadecimal text: %.40r" % (C.reported(rec, name),) if have is None else differ(have, want)))
+
+    # timing: notes only
+    slow = [c for c in cmds if c["idx"] in (0, 2, 3, 8, 41, 55)]
+    ready = next((c["s"] for c in cmds if c["idx"] == 3), None)
+    fast = [b.rate(c["s"], c["e"]) for c in slow if ready is None or c["s"] <= ready]
+    if fast and max(fast) > 410e3:
+        rep.note("CLK ran at %.0f kHz during identification, the spec's limit is 400 kHz" % (max(fast) / 1e3))
+    top = max([b.rate(c["s"], c["e"]) for c in cmds] + [b.rate(x["s"], x["e"]) for t in tr for x in t["got"]])
+    rep.note("fastest CLK in a command or a data block: %.3f MHz" % (top / 1e6))
+    if top > 25.5e6:
+        rep.note("that is above the 25 MHz of default speed")
+    if cmds[0]["s"] < 74:
+        rep.note("%d clocks came before the first command, the spec wants at least 74" % cmds[0]["s"])
+    return rep
+
+
+def judge(recs, paths):
+    raw = C.read_capture(paths[0], [0, 1, 2, 3])
+    # A CLK above 10 MHz is legal and has halves under 50 ns. The 50 ns rule is for glitches; it must not erase the signal itself. So if CLK
+    # has many such pulses the capture is read a second time, with a limit of half their usual width. The CRCs tell which reading is right.
+    tries = [(C.GLITCH_S, [])]
+    d = np.diff(raw.lines[0].e)
+    quick = d[d < 1.2 * C.GLITCH_S * raw.sr]
+    if len(quick) > 1000:
+        half = float(np.median(quick)) / raw.sr
+        lim = max(half, 2 / raw.sr) / 2
+        why = ["CLK has halves of about %.0f ns, so only pulses under %.0f ns are ignored in this reading, not 50 ns" % (half * 1e9, lim * 1e9)]
+        if half * raw.sr < 2:
+            why.append("BENCH: %.0f MHz is too slow a sample rate for this CLK: if this run fails, capture it again, faster" % (raw.sr / 1e6))
+        tries.append((lim, why))
+
+    def readings():
+        for lim, why in tries:
+            cap = C.Capture(raw.sr, raw.n, dict(raw.lines), raw.trigger_ms).filter(seconds=lim)
+            for ahead in (10e-9, 0, 20e-9):
+                r = look(recs[0], cap, ahead, why)
+                C.about(r, recs[0], cap, lim=lim)
+                yield r
+    return C.best(readings())
+
+
+if __name__ == "__main__":
+    sys.exit(C.cli(judge, sys.argv[1:], 1, "python sd.py <bench record.json> <capture.dsl>"))

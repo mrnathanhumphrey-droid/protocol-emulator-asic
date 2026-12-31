@@ -3,7 +3,7 @@
 A chip that speaks whatever protocol you load into it. Built for Jane Street's
 Protocol Emulator ASIC Competition on Tiny Tapeout: IHP 130 nm, 8×4 tiles, 60 MHz.
 
-[Film](https://resolveresearcher.com/protocol-emulator/#film)  ·  [Paper (draft)](https://media.resolveresearcher.com/protocol-emulator/paper.pdf)  ·  [Product page](https://resolveresearcher.com/protocol-emulator/)  ·  [Judges: start here](#judges-start-here)
+[Film](https://resolveresearcher.com/protocol-emulator/#film)  ·  [Paper (draft)](https://media.resolveresearcher.com/protocol-emulator/paper.pdf)  ·  [Product page](https://resolveresearcher.com/protocol-emulator/)  ·  [AI first-try results](docs/flex/README.md)  ·  [Judges: start here](#judges-start-here)
 
 [![The bench: the chip plays music through a DAC and drives a stage light at the same time](docs/images/film.jpg)](https://resolveresearcher.com/protocol-emulator/#film)
 
@@ -30,6 +30,7 @@ stage light in one program.*
 
 | Test | Result |
 |---|---|
+| **AI models programming the chip, first try** | **4 of 4 so far.** Claude and GPT each wrote programs for randomly drawn protocols from the manual, a simulator and the public spec, without seeing this repository. Each sealed program passed on its first valid run on a real part, unchanged, then 9 times out of 9. One had two earlier runs spoiled by our own wiring and setup. First try on hardware, not zero-shot: they could practise in the simulator. Six programs are still to run. [Results, rules and evidence](docs/flex/README.md) |
 | **Naming unknown signals, blind** | **Round 1: 37 of 40. Round 2: 40 of 40.** No wrong claim in either. A Pico 2 draws a random signal and seals the answer. The chip listens, the PC names the signal from the chip's captures, and the chip plays it back. The listener was improved between the rounds, and round 2 used new signals. [Rules and limits](docs/dev/BLIND_FREEZE_2.md) |
 | **Two-way Ethernet** | The chip answers a Windows PC's pings through an ordinary switch: 47 of 48 requests (44 of 45 pings, all 3 ARP). The PC works out each reply's bytes. [Notes](fpga/bench/switchboard/records/eth_ping_2026-12-27_NOTES.md) |
 | **Four protocols in one program** | SPI flash, I²C memory, UART and a servo together, the servo steered by a byte the chip has just read. [Notes](fpga/bench/switchboard/records/four_2026-12-27_NOTES.md) |

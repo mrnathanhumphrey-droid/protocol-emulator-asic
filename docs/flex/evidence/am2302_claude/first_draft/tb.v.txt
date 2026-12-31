@@ -1,0 +1,16 @@
+`timescale 1ns/1ps
+module tb;
+  reg clk = 0; always #8 clk = ~clk;
+  reg hostlow = 0;
+  wire [7:0] oe, o;
+  wire [7:0] line = {4'b0, ~(hostlow | (oe[3] & ~o[3])), 3'b0};
+  part p(clk, line, oe, o);
+  integer i;
+  initial begin
+    $dumpfile("/tmp/tb.vcd"); $dumpvars(0, tb);
+    #1000; hostlow = 1; #(16*60000); hostlow = 0;
+    #(16*400000);
+    $finish;
+  end
+  always @(line[3]) $display("%0d %b", $time/16, line[3]);
+endmodule

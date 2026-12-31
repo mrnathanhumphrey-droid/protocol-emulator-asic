@@ -1,0 +1,9 @@
+[NOTE] ALONE: main.py ended with exit code 1
+[ok]   ALONE: 2 start signal(s) on the data line
+[FAIL] ALONE: no complete answer with a right checksum. The last start signal: nobody pulled the line low within 1 ms after the start signal was released (spec: the sensor does after 20-40 us)
+[NOTE] BREATHED ON: main.py ended with exit code 1
+[ok]   BREATHED ON: 2 start signal(s) on the data line
+[FAIL] BREATHED ON: no complete answer with a right checksum. The last start signal: nobody pulled the line low within 1 ms after the start signal was released (spec: the sensor does after 20-40 us)
+[ok]   the second reading came 96.0 s after the first (between the starts of the two runs, by the records)
+[FAIL] without two good readings a rise of the humidity cannot be shown
+FAIL

@@ -1,0 +1,59 @@
+{
+ "exit": 0,
+ "output": "transfer A: 186 bytes, status [], frame 01bc00f5b2\n  samples: 0f00f8ff07e003f001f8007c003e001f800fc0ff0fc0ff07e003f0ff03f0ff03f8ff01f8ff01f8007c003e001f800fc007e003f001fc007e00ff3f00ff3f00ff3f80ff1f800fc0ff0fc007e0ff03f0ff03f001f8ff01fcff007c003e00ff3f001f80ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n  reading 1: 01bc00f5b2  24.5 C  44.4 %RH\ntransfer A: 186 bytes, status [], frame 01b700f4ac\n  samples: 0f00f8ff07e003f001f8007c003e001f800fc0ff0fc0ff07e003f0ff03f0ff03f001f8ff00fcff00fcff007c003e801fc00fe007f003f801fc00fe7f00fe7f00fe7f00ff3f001f80ff1f800fc007e0ff07f003f8ff01f800fcff00fc7f003e001f80ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n  reading 2: 01b700f4ac  24.4 C  43.9 %RH\ntransfer A: 186 bytes, status [], frame 01b500f4aa\n  samples: 0f00f0ff07e003f001f8007c003e001f800fc0ff0fc0ff0fe007f0ff03f0ff03f001f8ff007c00fe7f003e001f800fc007e003f001f8007c00fe7f00ff3f00ff3f00ff3f801fc0ff0fc007e003f0ff03f001f8ff007c00fe7f003e00ff3f801fc0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\n  reading 3: 01b500f4aa  24.4 C  43.7 %RH\nresult: 01b500f4aa  24.4 C  43.7 %RH\n",
+ "notes": [],
+ "result": {
+  "raw": "01b500f4aa",
+  "temperature_c": 24.4,
+  "humidity": 43.7
+ },
+ "runs": [
+  {
+   "image": "332580507800223e8191e020443e8191e020553e8191e020663e8191e020563201be800053a00c2001d0b0001190b80057a032041190b80057a052041190b80057a072041190b80057a092041190b80057a0b2041190b80057a0d204381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OD:3, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 1,
+   "at": 0.397,
+   "data": "0f00f8ff07e003f001f8007c003e001f800fc0ff0fc0ff07e003f0ff03f0ff03f8ff01f8ff01f8007c003e001f800fc007e003f001fc007e00ff3f00ff3f00ff3f80ff1f800fc0ff0fc007e0ff03f0ff03f001f8ff01fcff007c003e00ff3f001f80ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "status": []
+  },
+  {
+   "image": "332580507800223e8191e020443e8191e020553e8191e020663e8191e020563201be800053a00c2001d0b0001190b80057a032041190b80057a052041190b80057a072041190b80057a092041190b80057a0b2041190b80057a0d204381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OD:3, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 1,
+   "at": 3.031,
+   "data": "0f00f8ff07e003f001f8007c003e001f800fc0ff0fc0ff07e003f0ff03f0ff03f001f8ff00fcff00fcff007c003e801fc00fe007f003f801fc00fe7f00fe7f00fe7f00ff3f001f80ff1f800fc007e0ff07f003f8ff01f800fcff00fc7f003e001f80ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "status": []
+  },
+  {
+   "image": "332580507800223e8191e020443e8191e020553e8191e020663e8191e020563201be800053a00c2001d0b0001190b80057a032041190b80057a052041190b80057a072041190b80057a092041190b80057a0b2041190b80057a0d204381f4000381f40003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff0003fbff000",
+   "table": "J11 B20=OFF, J11 A20=OFF, AA20 SD-CLK=OFF, AB21 SD-CMD=OD:3, AB18 DAT0=OFF, AA18 DAT1=OFF, AB22 DAT2=OFF, AA21 DAT3=OFF",
+   "pushes": 1,
+   "at": 5.656,
+   "data": "0f00f0ff07e003f001f8007c003e001f800fc0ff0fc0ff0fe007f0ff03f0ff03f001f8ff007c00fe7f003e001f800fc007e003f001f8007c00fe7f00ff3f00ff3f00ff3f801fc0ff0fc007e003f0ff03f001f8ff007c00fe7f003e00ff3f801fc0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+   "status": []
+  }
+ ],
+ "seconds": 6.1,
+ "which": "hand_in_1",
+ "label": "repeat 7 alone",
+ "when": "2026-12-30_201237",
+ "files": {
+  "part.v": "ab1261cf9e7ee55c996caaad5224a19f2729549e024918bb545985edbe542571",
+  "main.py": "bbbe380e6d5f743f79d2c68953b8acc53b5142cb4ee9602fccf71a414707b0b1"
+ },
+ "bitstream_sha256": "01c4436b4fd0f335f4f96ae7994d00ccbf2d4bf2105812f3c1680ed264d9a005",
+ "program_log": {
+  "file": "prog_bench_flexday.log",
+  "sha256": "01a3130ba1bd5d28492069511329b3185fabcdfa1f6c552448bcf4d9d81739ed",
+  "bitstream_line": "PE_PROGRAM: bitstream fpga/build/pa100t_bench/pa100t_bench.bit (3825996 bytes, built 2026-12-29 12:32:29)",
+  "device_line": "PE_PROGRAM: device xc7a100t_0 part xc7a100t IDCODE 0x13631093",
+  "startup_line": "PE_PROGRAM: programmed -- check the log for 'End of startup status: HIGH'"
+ },
+ "provenance": {
+  "commit": "e9ee56ac51473e8c913c7f821f5e7855952dc3ec",
+  "branch": "a2/flex",
+  "src_tree": "d6f5819f7210f15336e3152cd19609d970aefba7",
+  "glue_tree": "5885103e8792dc49ad50876bf40ffb7d669d88c9",
+  "uncommitted": []
+ }
+}

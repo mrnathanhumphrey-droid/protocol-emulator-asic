@@ -1,0 +1,2 @@
+# sealed files: the bytes are the evidence, so git must never change a line ending
+* -text
